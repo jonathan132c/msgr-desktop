@@ -123,6 +123,7 @@ export function checkProvenance(artifact, exportsText) {
   for (const [name, radius] of Object.entries(artifact.radius?.named ?? {})) cites(`radius.${name}`, `${radius.value}px`, radius.source);
   for (const [name, size] of Object.entries(artifact.size ?? {})) cites(`size.${name}`, `${size.value}px`, size.source);
   for (const [name, token] of Object.entries(artifact.toast ?? {})) cites(`toast.${name}`, token.value, token.source);
+  if (artifact.storyStageShadow) cites('storyStageShadow', artifact.storyStageShadow.value, artifact.storyStageShadow.source);
   return failures;
 }
 
@@ -157,6 +158,7 @@ export function renderCss(artifact, mode = 'dark') {
   (artifact.spacing?.scale ?? []).forEach((v, i) => lines.push(`  --space-${i + 1}: ${v}px;`));
   for (const [name, size] of Object.entries(artifact.size ?? {})) lines.push(`  --size-${name}: ${size.value}px;`);
   for (const [name, token] of Object.entries(artifact.toast ?? {})) lines.push(`  --toast-${name}: ${toastCss(name, token.value)};`);
+  if (artifact.storyStageShadow) lines.push(`  --story-stage-shadow: ${artifact.storyStageShadow.value};`);
   lines.push(`  --hit-target-desktop: ${artifact.hitTarget.desktop}px;`, `  --hit-target-touch: ${artifact.hitTarget.touch}px;`, '}');
   return lines.join('\n') + '\n';
 }

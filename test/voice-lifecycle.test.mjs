@@ -171,11 +171,14 @@ test('main.ts wires every playback invalidation signal into the production compo
   const main = readFileSync(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   const suspend = 'voiceSuspended = true; voice.protect();';
   assert.match(main, /export const protection = voiceProtection\(createMediaProtection\(/, 'lock / hide drive the ONE policy through the voice wrapper');
-  assert.match(main, /\{ protect: \(\) => voice\.protect\(\) \}\)/, 'the wrapper protects the production controller');
-  assert.ok(main.includes(`renewingPorts({ context: () => link.context(), protect: () => { ${suspend} }`), 'unlink / revocation / idle expiry entry protects first');
+  assert.match(main, /\{ protect: \(\) => \{ storiesViewer\.protect\(\); return voice\.protect\(\); \} \}\)/,
+    'lock and hide protect both private players');
+  assert.ok(main.includes(`renewingPorts({ context: () => link.context(), protect: () => { ${suspend} storiesViewer.close(); }`),
+    'unlink, revocation and idle expiry protect both players first');
   assert.ok(main.includes(`stopLink: () => { ${suspend}`), 'the wipe sequence suspends playback before the link stops');
   assert.ok(main.includes(`app.on('before-quit', () => { ${suspend}`), 'quit stops output');
-  assert.equal(main.split('changed: () => voice.revalidate()').length - 1, 2, 'snapshot and account-state changes revalidate the active note directly');
+  assert.equal(main.split('changed: revalidatePlayback').length - 1, 2, 'snapshot and account-state changes revalidate playback directly');
+  assert.match(main, /function revalidatePlayback\(\)\s*\{\s*storiesViewer\.revalidate\(\);\s*voice\.revalidate\(\);\s*\}/);
   // History writes are the hot path (every receive, receipt, edit and import batch): coalesced per microtask turn.
   assert.equal(main.split('changed: () => voice.revalidateSoon()').length - 1, 1, 'history changes revalidate the active note');
   assert.ok(main.includes('...voiceBoundary(() => voice)'), 'the voice capabilities are registered');

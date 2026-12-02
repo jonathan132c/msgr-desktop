@@ -1,14 +1,14 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { acceptedPeers, readAccountState } from './account-sync-reducers.js';
+import { accountStateRecordId, readAccountState } from './account-sync-reducers.js';
 import { decodeFile, encodeFileValue } from './attachments-codec.js';
 import { attachmentNamespace, attachmentRecordId } from './attachments.js';
 import { thumbNamespace, thumbRecordId } from './attachment-thumbs.js';
-import type { ChatMember } from './chats.js';
+import { activityRecordId, chatsNamespace, removedRecordId, startedRecordId, type ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { activeIn } from './messages-group.js';
 import { blockDecides } from './messages-policy.js';
 import { isStoryGroupId, storyBackgrounds, storyFonts, type PeerStory, type StoryText } from './messages-codec.js';
-import { readApplied } from './sync.js';
+import { linkedStateRecordId, readApplied, syncNamespace } from './sync.js';
 import { isLowerUuid } from './sync-codec.js';
 
 /**
@@ -59,6 +59,13 @@ export type StorySnapshot = Readonly<{ rows: readonly StoryRow[]; current(): boo
 export type StoryRefusal = 'blocked' | 'unknown-sender' | 'unsupported' | 'unavailable' | null;
 export type StoryTitles = Readonly<{ direct: ReadonlyMap<string, string>; groups: ReadonlyMap<string, string> }>;
 export type StoriesStore = Pick<DeviceStore, 'get' | 'put' | 'ids'>;
+/** Commit tokens for the synced policy and the local starts, removals and activity used by chats.members(). */
+export function viewerPolicyCurrent(store: Pick<DeviceStore, 'recordToken'>): () => boolean {
+  const records = [[syncNamespace, linkedStateRecordId], [syncNamespace, accountStateRecordId],
+    [chatsNamespace, startedRecordId], [chatsNamespace, removedRecordId], [chatsNamespace, activityRecordId]] as const;
+  const tokens = records.map(([namespace, id]) => store.recordToken(namespace, id));
+  return () => records.every(([namespace, id], index) => store.recordToken(namespace, id) === tokens[index]);
+}
 export interface StoriesPorts {
   /** The open device store while linked, else null. */
   store(): StoriesStore | null;
@@ -69,13 +76,17 @@ export interface StoriesPorts {
   titles?(store: StoriesStore): StoryTitles;
   /** chats.ts's accepted rows, including local starts; never used to override a synced pending direct conversation. */
   members?(): readonly ChatMember[];
+  /** Capture all inputs of this store's admission policy, including the supplied members port. */
+  viewerPolicyCurrent?(): () => boolean;
+  changed?(): void;
 }
+export type StoryViewerRow = Readonly<{ name: string; entries: readonly StoredStory[]; viewed: string; owner: StoriesStore; now(): number; current(index: number): boolean }>;
 export interface Stories {
   accept(senderAci: string, story: PeerStory, groupTag: string | null): Promise<StoryRefusal>;
   enabled(): boolean;
   setEnabled(on: boolean): Promise<boolean>;
-  /** The viewer's seam (MSGR-23.7-DESKTOP): marks one story viewed. */
-  markViewed(authorAci: string, timestamp: number): Promise<boolean>;
+  markViewed(authorAci: string, timestamp: number, current?: () => boolean): Promise<boolean>;
+  viewerRow(ref: string): StoryViewerRow | null;
   list(): readonly StoryRow[];
   snapshot(): StorySnapshot | null;
   revision(): number;
@@ -95,8 +106,14 @@ const entryFields = ['authorAci', 'timestamp', 'groupId', 'text', 'attachment', 
 const validText = (t: unknown) => t === null || (isObject(t) && keysAre(t, ['body', 'background', 'font']) && typeof t.body === 'string'
   && (storyBackgrounds as readonly unknown[]).includes(t.background) && (storyFonts as readonly unknown[]).includes(t.font));
 const https = (v: unknown) => { try { return typeof v === 'string' && new URL(v).protocol === 'https:'; } catch { return false; } };
+const validAttachment = (v: unknown) => {
+  const file = decodeFile(v);
+  if (!file) return false;
+  file.key.fill(0); file.nonce.fill(0); file.digest.fill(0);
+  return true;
+};
 const validEntry = (e: unknown): e is StoredStory => isObject(e) && keysAre(e, entryFields) && isLowerUuid(e.authorAci) && time(e.timestamp)
-  && (e.groupId === null || isStoryGroupId(e.groupId)) && validText(e.text) && (e.attachment === null || decodeFile(e.attachment) !== null)
+  && (e.groupId === null || isStoryGroupId(e.groupId)) && validText(e.text) && (e.attachment === null || validAttachment(e.attachment))
   && (e.text === null) !== (e.attachment === null) && optText(e.caption) && (e.link === null || https(e.link)) && time(e.receivedAt)
   && time(e.expiresAt) && e.expiresAt === Math.min(e.timestamp, e.receivedAt) + storyLifetimeMs && typeof e.viewed === 'boolean';
 /** The stored stories: [] when absent, null when off-schema (fail closed: never listed, never overwritten). */
@@ -120,7 +137,10 @@ export function storiesEnabled(store: Pick<StoriesStore, 'get'>): boolean {
 }
 /** The synced names: a direct conversation's title (else the contact's username) by aci, a group's title (else its name) by groupId. */
 export function syncedTitles(store: Pick<StoriesStore, 'get'>): StoryTitles {
-  const applied = readApplied(store), direct = new Map<string, string>(), groups = new Map<string, string>();
+  return titlesFrom(readApplied(store));
+}
+function titlesFrom(applied: ReturnType<typeof readApplied>): StoryTitles {
+  const direct = new Map<string, string>(), groups = new Map<string, string>();
   for (const c of applied?.contacts ?? []) if (c.username) direct.set(c.aci, c.username);
   for (const g of applied?.groups ?? []) if (g.name) groups.set(g.groupId, g.name);
   for (const c of applied?.conversations ?? []) {
@@ -131,33 +151,42 @@ export function syncedTitles(store: Pick<StoriesStore, 'get'>): StoryTitles {
 }
 /** The meta line's age: "N min ago" under an hour, "N h ago" after (whole units, never negative). */
 export const storyAge = (ms: number) => (ms < 3_600_000 ? `${Math.floor(Math.max(0, ms) / 60_000)} min ago` : `${Math.floor(ms / 3_600_000)} h ago`);
+const rowKey = (e: StoredStory) => e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`;
 
-/** Who may post: the rule over the store as it is NOW (fails closed on an unreadable state). */
-function admits(store: StoriesStore, aci: string, story: PeerStory, groupTag: string | null, members: StoriesPorts['members']): StoryRefusal {
-  if (groupTag !== null && story.groupId !== groupTag) return 'unsupported';
+function readStoryPolicy(store: StoriesStore) {
+  try { return { applied: readApplied(store), versions: readAccountState(store).versions }; }
+  catch { return null; }
+}
+/** Share the policy within one synchronous read. A later operation must check the store again. */
+function admits(policy: ReturnType<typeof readStoryPolicy>, aci: string, groupId: string | null, members: StoriesPorts['members']): StoryRefusal {
+  if (!policy) return 'unavailable';
+  const { applied, versions } = policy, convs = applied?.conversations ?? [];
   try {
-    const applied = readApplied(store), versions = readAccountState(store).versions, convs = applied?.conversations ?? [];
     if (!isLowerUuid(aci)) return 'unknown-sender';
     if (blockDecides(versions, convs, aci)) return 'blocked';
-    if (story.groupId !== null) return activeIn(applied, story.groupId, aci) ? null : 'unknown-sender';
+    if (groupId !== null) return activeIn(applied, groupId, aci) ? null : 'unknown-sender';
     const direct = convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
-    if (direct) return direct.requestState === 'accepted' || acceptedPeers(store).has(aci) ? null : 'unknown-sender';
+    if (direct) return direct.requestState === 'accepted' || Object.hasOwn(versions, `accept:${aci}`) ? null : 'unknown-sender';
     return members?.().some((m) => m.row.kind === 'direct' && m.aci === aci) ? null : 'unknown-sender';
   } catch { return 'unavailable'; }
 }
 
 export function createStories(ports: StoriesPorts): Stories {
   let revision = 0, cancel: (() => void) | null = null, stopped = false, generation = 0, queue: Promise<unknown> = Promise.resolve();
+  // One list revision can cover several writes. Each commit invalidates any row cached by the viewer.
+  let recordVersion = 0;
   // This service is the sole story writer. Discover IDs once per open store, then retain at most maxStories live IDs.
   // DeviceStore keeps null tombstones: neither those nor unrelated inbox traffic belong in the one-second status path.
   let indexedStore: StoriesStore | null = null, liveIds: Set<string> | null = null;
   const expired = new Set<string>();
+  // Stories markViewed() flipped since the indexed store opened, so an already bound viewer row reports them viewed.
+  const marked = new Set<string>();
   const refKey = randomBytes(32);
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   const ref = (key: string) => createHmac('sha256', refKey).update(key, 'utf8').digest('hex').slice(0, 32);
   const read = (s: StoriesStore) => {
     try {
-      if (s !== indexedStore) { indexedStore = s; liveIds = null; expired.clear(); }
+      if (s !== indexedStore) { indexedStore = s; liveIds = null; expired.clear(); marked.clear(); }
       const entries = readStories(s, liveIds === null ? undefined : [...liveIds]);
       // An invalid bootstrap is never cached; it must keep failing closed until its actual records are readable.
       if (entries !== null) liveIds = new Set(entries.map((e) => storyRecordId(e.authorAci, e.timestamp)));
@@ -168,6 +197,7 @@ export function createStories(ports: StoriesPorts): Stories {
   const write = async (s: StoriesStore, story: StoredStory) => {
     const id = storyRecordId(story.authorAci, story.timestamp);
     await s.put(storiesNamespace, id, { format: storiesFormat, ...story });
+    recordVersion++;
     if (s === indexedStore) liveIds?.add(id);
   };
   const purge = async (s: StoriesStore, list: readonly StoredStory[], changed: () => void) => {
@@ -180,12 +210,13 @@ export function createStories(ports: StoriesPorts): Stories {
     for (const e of list) {
       const id = storyRecordId(e.authorAci, e.timestamp);
       await s.put(storiesNamespace, id, null);
-      if (s === indexedStore) liveIds?.delete(id);
+      recordVersion++;
+      if (s === indexedStore) { liveIds?.delete(id); marked.delete(id); }
       if (!expired.delete(id)) changed(); // expiry already changed the visible list, even if its cleanup needed retries
     }
   };
   /** A serialized operation emits at most one revision, including a partially completed deletion followed by a disk failure. */
-  const change = () => { let moved = false; return () => { if (!moved) { revision++; moved = true; } }; };
+  const change = () => { let moved = false; return () => { if (!moved) { revision++; moved = true; ports.changed?.(); } }; };
   const noteExpiry = (list: readonly StoredStory[], changed = change()) => {
     const now = ports.now();
     for (const e of list) {
@@ -225,7 +256,7 @@ export function createStories(ports: StoriesPorts): Stories {
     for (const e of list) {
       if (e.expiresAt <= now) continue; // an expired story never renders, swept or not
       expiresAt = Math.min(expiresAt, e.expiresAt);
-      const key = e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`, at = Math.min(e.timestamp, e.receivedAt);
+      const key = rowKey(e), at = Math.min(e.timestamp, e.receivedAt);
       const row = rows.get(key) ?? { key, group: e.groupId !== null, count: 0, newest: 0, unviewed: false,
         name: (e.groupId !== null ? titles.groups.get(e.groupId) : titles.direct.get(e.authorAci)) ?? 'Unknown' };
       row.count++; row.newest = Math.max(row.newest, at); row.unviewed ||= !e.viewed;
@@ -244,7 +275,8 @@ export function createStories(ports: StoriesPorts): Stories {
       const s = ports.store();
       if (!s) return 'unavailable';
       if (!on(s)) return 'unsupported';
-      const verdict = admits(s, aci, story, groupTag, ports.members);
+      if (groupTag !== null && story.groupId !== groupTag) return 'unsupported';
+      const verdict = admits(readStoryPolicy(s), aci, story.groupId, ports.members);
       if (verdict !== null) return verdict;
       const now = ports.now(), expiresAt = Math.min(story.timestamp, now) + storyLifetimeMs, list = read(s);
       if (list === null) return 'unavailable';
@@ -280,21 +312,61 @@ export function createStories(ports: StoriesPorts): Stories {
         return true;
       } finally { arm(failed); }
     }),
-    markViewed: (aci: string, timestamp: number) => serial(async () => {
-      const s = ports.store(), list = s ? read(s) : null;
-      const i = list ? list.findIndex((e) => e.authorAci === aci && e.timestamp === timestamp && !e.viewed) : -1;
-      if (!s || !list || i < 0) return false;
-      await write(s, { ...list[i]!, viewed: true });
+    markViewed: (aci: string, timestamp: number, current?: () => boolean) => serial(async () => {
+      if (stopped || current?.() === false) return false;
+      const s = ports.store(), id = storyRecordId(aci, timestamp);
+      if (!s || !on(s)) return false;
+      // A story of the indexed collection is read alone (its id is already a validated live record), so a viewer
+      // stepping through a full row costs one record per view, not one collection scan per view.
+      const list = s === indexedStore && liveIds?.has(id) ? (() => { try { return readStories(s, [id]); } catch { return null; } })() : read(s);
+      const found = list?.find((e) => e.authorAci === aci && e.timestamp === timestamp && e.expiresAt > ports.now() && !e.viewed);
+      if (!found) return false;
+      // Only the viewed flag flips: identities and order are unchanged, so rows the viewer already bound stay current
+      // (recordVersion is not moved) and read the flag through `marked`. The list revision still moves once.
+      await s.put(storiesNamespace, id, { format: storiesFormat, ...found, viewed: true });
+      if (s === indexedStore) marked.add(id);
       revision++;
       return true;
     }),
+    viewerRow: (rowRef: string) => {
+      const owner = ports.store(), now = ports.now();
+      const list = !stopped && owner && on(owner) ? read(owner) : null;
+      if (!owner || !list) return null;
+      const atVersion = recordVersion, atGeneration = generation;
+      const refs = new Map<string, string>();
+      const admitted = new Map<string, boolean>();
+      const policy = readStoryPolicy(owner);
+      if (!policy) return null;
+      const entries = list.filter((e) => {
+        if (e.expiresAt <= now) return false;
+        const key = rowKey(e);
+        const opaque = refs.get(key) ?? ref(key);
+        refs.set(key, opaque);
+        if (opaque !== rowRef) return false;
+        if (!admitted.has(e.authorAci)) admitted.set(e.authorAci, admits(policy, e.authorAci, e.groupId, ports.members) === null);
+        return admitted.get(e.authorAci);
+      }).sort((a, b) => a.timestamp - b.timestamp || a.authorAci.localeCompare(b.authorAci));
+      const first = entries[0];
+      if (!first) return null;
+      try {
+        const titles = ports.titles ? ports.titles(owner) : titlesFrom(policy.applied);
+        const name = first.groupId === null ? titles.direct.get(first.authorAci) : titles.groups.get(first.groupId);
+        const expiresAt = Math.min(...entries.map((entry) => entry.expiresAt));
+        const policyCurrent = ports.viewerPolicyCurrent?.();
+        return { owner, now: () => ports.now(), name: name ?? 'Unknown', entries,
+          get viewed() { return entries.map((entry) => entry.viewed || marked.has(storyRecordId(entry.authorAci, entry.timestamp)) ? '1' : '0').join(''); },
+          current: (index: number) => !stopped && generation === atGeneration && recordVersion === atVersion
+            && ports.store() === owner && ports.now() < expiresAt && on(owner) && !!entries[index]
+            && !ports.titles && policyCurrent?.() === true };
+      } catch { return null; }
+    },
     list: () => snapshot()?.rows ?? [],
     snapshot,
     revision: () => revision,
     stored: () => { const s = ports.store(); return s ? read(s) : null; },
     sweep: () => serial(sweep),
     start: async () => { stopped = false; generation++; await service.sweep(); },
-    stop: () => { stopped = true; generation++; cancel?.(); cancel = null; },
+    stop: () => { stopped = true; generation++; cancel?.(); cancel = null; ports.changed?.(); },
     settled: async () => { await queue.catch(() => undefined); },
   });
   return service;

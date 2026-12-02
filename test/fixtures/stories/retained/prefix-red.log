@@ -1,0 +1,18 @@
+Gantry targeted check exit code: 1
+✖ selected Stories row renders the second story and advances at five seconds (10.424292ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 156.117792
+
+test at test/stories_viewer.test.mjs:9:1
+✖ selected Stories row renders the second story and advances at five seconds (10.424292ms)
+  AssertionError [ERR_ASSERTION]: selected row renders the stage content
+  + actual - expected
+
+  + undefined
+  - 'Mara Okafor'

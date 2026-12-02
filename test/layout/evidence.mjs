@@ -8,6 +8,12 @@ import { readFile } from 'node:fs/promises';
 import { linkWidthChecks } from './link-width.mjs';
 import { toastChecks } from './toasts.mjs';
 
+export const storyLayoutChecks = Object.freeze([
+  'MSGR-23.13: the viewer measures the stage, controls, progress bars and hints at 1440 × 900',
+  'MSGR-23.13: reduced motion, fonts, media, accessible names and native keyboard focus',
+  'MSGR-23.13: all 500 progress bars have width and the current bar is in view',
+]);
+
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
 // with the multi-chat columns measured at 1600 px (limit 4) and 1599 px (limit 3); MSGR-13.10-DESKTOP with the transcript
@@ -67,7 +73,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-19.3-DESKTOP: the in-app toast script, its theme file and the layout probe's toast measurement.
   'src/renderer/toasts.js', 'src/renderer/toasts.css', 'test/layout/toasts.mjs',
   // MSGR-23.4-DESKTOP: the Stories column's script (its styles live in workspace.css above).
-  'src/renderer/stories.js',
+  'src/renderer/stories.js', 'src/renderer/stories-viewer.js', 'src/main/stories.ts', 'src/main/stories-viewer-boundary.ts',
+  'src/main/story-viewer-response.ts', 'test/layout/stories-viewer.mjs', 'test/fixtures/stories/state.mjs', 'test/fixtures/stories/stories-ui.mjs',
   // MSGR-16.1-DESKTOP: the privacy script and the synced settings it shows in Settings > Privacy.
   'src/renderer/privacy.js',
   // MSGR-11.59-DESKTOP: the link screen width measurement.
@@ -207,4 +214,5 @@ export const requiredChecks = Object.freeze([
   'MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
   'MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',
   'MSGR-14.28: the bubble-less own row keeps its time and delivery state visible: text and meta in the regular text / muted colours, the meta at its regular size',
+  ...storyLayoutChecks,
 ]);

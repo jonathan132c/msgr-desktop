@@ -36,7 +36,7 @@ import { createHistoryImport, type HistoryImport } from './history-import.js';
 import { idleBoundary } from './idle-boundary.js';
 import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';
 import { linkBoundary } from './link-boundary.js';
-import { linksBoundary } from './links-boundary.js';
+import { messageLinksBoundary, storedLinkOpener } from './links-boundary.js';
 import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';
 import { linkPreviewBoundary } from './link-preview-boundary.js';
 import { previewFetcher } from './link-preview-ports.js';
@@ -66,7 +66,7 @@ import { createPrekeyWorker } from './prekey-ports.js';
 import { createSafetyNumbers } from './safety-numbers.js';
 import { safetyBoundary } from './safety-boundary.js';
 import { electronSecretStore } from './secret-store.js';
-import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
+import { capabilities, dispatchWindowCapability, storyPixelsRevoked, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { createQuoteAuthors } from './quotes.js';
 import { reactionsBoundary } from './reactions-boundary.js';
@@ -78,8 +78,11 @@ import { createMessageSearch } from './search.js';
 import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';
 import { createDisappearing } from './disappearing.js';
 import { disappearingBoundary } from './disappearing-boundary.js';
-import { createStories } from './stories.js';
+import { createStories, viewerPolicyCurrent } from './stories.js';
 import { storiesBoundary } from './stories-boundary.js';
+import { storiesViewerBoundary } from './stories-viewer-boundary.js';
+import { storyMedia } from './story-media.js';
+import { electronStoryVideo } from './story-video-electron.js';
 import { createPrivacy } from './privacy.js';
 import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
@@ -157,8 +160,8 @@ export const updater = composeUpdater(release, { currentVersion: app.getVersion(
 export function serveCapabilities(handlers: CapabilityHandlers): void {
   for (const channel of Object.keys(capabilities)) {
     ipcMain.removeHandler(channel);
-    ipcMain.handle(channel, (event, payload: unknown) => dispatchCapability(handlers,
-      { senderUrl: event.senderFrame?.url ?? '', entrypoint, channel, payload }));
+    ipcMain.handle(channel, (event, payload: unknown) =>
+      dispatchWindowCapability(handlers, entrypoint, channel, payload, event, mainWindow?.webContents ?? null));
   }
 }
 // The device link flow (MSGR-12.6-DESKTOP): main-process only. The server origin comes only from the validated
@@ -238,12 +241,16 @@ const delivery = createDeliverySession({ context: () => link.context(), mailbox,
 // a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
 // corrected from the server's 409/410 answers the delivery session reports) leaves only through the encrypted outbox. The
 // applied state is read by the renderer only through sync-boundary.ts. A wipe stops it; a relink composes a fresh one.
+function revalidatePlayback() {
+  storiesViewer.revalidate();
+  voice.revalidate();
+}
 function composeSync(): InitialSync {
   return createInitialSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
-    account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: () => voice.revalidate(),
+    account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: revalidatePlayback,
     snapshotApplied: () => { void profiles.refreshKnown('snapshot'); }, profileRevision: () => profiles.revision(),
     conversationTitle: conversationTitle((aci) => profiles.name(aci)) });
 }
@@ -256,7 +263,7 @@ function composeAccountSync(): AccountSync {
   return createAccountSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), now: Date.now, history: () => search, activity: () => chats,
-    drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work), changed: () => voice.revalidate(),
+    drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work), changed: revalidatePlayback,
     refreshOwnProfile: () => { void profiles.refreshOwn('sentSync'); } });
 }
 // Encrypted 1:1 text and drafts (MSGR-14.1-DESKTOP): peer libsignal sessions (sessions installed only from GET /v1/keys bundles
@@ -297,7 +304,7 @@ export const media = createMediaDecoder(spawnMediaWorker);
 // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
 // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
 export const protection = voiceProtection(createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' }),
-  { protect: () => voice.protect() });
+  { protect: () => { storiesViewer.protect(); return voice.protect(); } });
 const ownAci = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; };
 function composeProfiles() {
   const send = httpsAuthed(deliveryOrigin, 20_000, profileResponseLimit, compatHeaders);
@@ -311,9 +318,11 @@ export const refreshOwn = () => profiles.refreshOwn();
 function profilesOpened(): void {
   void profiles.refreshKnown('launch'); void refreshOwn();
 }
+const attachmentAuth = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; };
+const attachmentRoutePorts = attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders),
+  (advice) => delivery.incompatible(advice)));
 function composeAttachments(): Attachments {
-  return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
-    routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+  return createAttachments({ store: () => openStore, auth: attachmentAuth, routes: attachmentRoutePorts,
     transfer: signedTransfer(), messages: () => messages, chats: () => chats, live: (ref) => liveMessage(search, chats, ref), dialogs: electronDialogs(dialog), readPicked,
     writeChosen: writeChosenFile, media });
 }
@@ -393,7 +402,20 @@ const disappearing = createDisappearing({ store: () => openStore, linked: () => 
   search: () => search, chats: () => chats, emit: (event) => accountSync.emit(event) });
 // Stories (MSGR-23.4-DESKTOP): received stories (messages.ts hands each decrypted one over) each kept in a sealed inbox/story/ record
 // of the same store, swept at launch (composeLink, before the link flow) and by ONE unref'd timer for the next expiresAt.
-const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
+const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+  members: () => chats.members(), viewerPolicyCurrent: () => openStore ? viewerPolicyCurrent(openStore) : () => false,
+  changed: () => storiesViewer.revalidate() });
+const openStoredLink = storedLinkOpener((url) => shell.openExternal(url), () => performance.now());
+const storiesViewer = storiesViewerBoundary({
+  service: () => link.context().state === 'ready-for-initial-sync' && openStore !== null ? stories : null,
+  members: () => chats.members(), allowed: () => !voiceSuspended && protection.revealAllowed(),
+  media: storyMedia({ auth: attachmentAuth, routes: attachmentRoutePorts, transfer: signedTransfer(), decoder: media }),
+  video: electronStoryVideo, openLink: openStoredLink,
+  revokePixels: () => {
+    const contents = mainWindow?.webContents;
+    if (contents && !contents.isDestroyed()) contents.send(storyPixelsRevoked);
+  },
+});
 // The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
 // ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
 const privacy = createPrivacy({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
@@ -481,7 +503,7 @@ function composeUnlink(): UnlinkService {
   const send = httpsAuthed(origin);
   const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
-    stopLink: () => { voiceSuspended = true; voice.protect(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
+    stopLink: () => { voiceSuspended = true; voice.protect(); storiesViewer.close(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate
     // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
@@ -493,7 +515,7 @@ function composeUnlink(): UnlinkService {
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
-  const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; voice.protect(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
+  const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; voice.protect(); storiesViewer.close(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
     probe: httpsProbe(probeSend),
     markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
     wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store-unavailable'); throw error; } } },
@@ -564,7 +586,7 @@ void app.whenReady().then(async () => {
     ...voiceBoundary(() => voice),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
-    ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()),
+    ...messageLinksBoundary(() => search, () => chats, openStoredLink),
     ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats, (ref) => messages.draft(ref), () => performance.now()),
     // MSGR-14.5-DESKTOP: reactions by opaque refs, re-derived in the main process, applied locally, sealed 1:1 + the sentSync.
     ...reactionsBoundary(() => messages),
@@ -587,6 +609,7 @@ void app.whenReady().then(async () => {
     ...appearanceBoundary(() => appearance, paintTheme), // MSGR-16.5-DESKTOP: System / Light / Dark per device.
     // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
     ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)),
+    ...storiesViewer.handlers,
     // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
     ...privacyBoundary(() => privacy),
     // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once.
@@ -617,7 +640,7 @@ void app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
 });
 // MSGR-16.4-DESKTOP: a Copied username link still within its 60 s is cleared now (only if the clipboard still holds it).
-app.on('before-quit', () => { voiceSuspended = true; voice.protect(); updater.stop(); void usernamesSettings.flushCopy(); });
+app.on('before-quit', () => { voiceSuspended = true; voice.protect(); storiesViewer.close(); updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
 app.on('will-quit', () => { const profileStopped = profiles.stop(); if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then(async (result) => { await profileStopped; if (result.ok) result.store.close(); }); });

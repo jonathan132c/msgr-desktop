@@ -9,6 +9,7 @@ import { loadStoriesUi, storedStory } from './fixtures/stories/stories-ui.mjs';
 import { within } from './fixtures/settings/settings-ui.mjs';
 import { storyMediaRef, storyRecordId, storyLifetimeMs, storiesNamespace } from '../dist/main/stories.js';
 import { thumbNamespace, thumbRecordId } from '../dist/main/attachment-thumbs.js';
+import { opened as openedViewer, position, v } from './fixtures/stories/viewer-ui.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const hour = 3_600_000, NOW = 1_800_000_000_000;
@@ -277,6 +278,8 @@ test('MSGR-23.4 AC6: the column carries "Stories", "My story", the phase-2 subti
 test('MSGR-23.4 AC6: the theme file pins the artboard\'s 360 px column, 1 px raised border, 44 px / 15 px Story settings button and the rows', async () => {
   const workspace = await read('src/renderer/workspace.css');
   const css = workspace.slice(workspace.indexOf('/* Stories list (MSGR-23.4-DESKTOP)')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual([...workspace.matchAll(/--st-column-width:\s*([^;]+);/g)].map(match => match[1]), ['360px']);
+  assert.deepEqual([...workspace.matchAll(/--st-head-pad:\s*([^;]+);/g)].map(match => match[1]), ['var(--space-2)']);
   for (const pin of [/--st-column-width: 360px;/, /--st-button: 44px;/, /--st-button-radius: 15px;/, /--st-row-height: 64px;/, /--st-avatar: 48px;/,
     /--st-ring-new: 2\.5px;/, /--st-ring-viewed: 2px;/, /--st-ring-mine: 2px;/, /--st-title-size: 1\.75rem;/, /--st-section-size: 0\.75rem;/, /--st-section-tracking: 0\.6px;/,
     /--st-meta-size: 0\.8125rem;/, /--st-viewed-opacity: 0\.8;/, /--st-mine-radius: var\(--radius-3\);/, /--st-row-radius: var\(--radius-2\);/,
@@ -344,4 +347,24 @@ test('MSGR-23.4: a refused status hides the entry and clears old rows until a ne
   refused = false; await ui.tick('status recovered');
   assert.equal(ui.by('rail').dataset.stories, 'enabled');
   assert.equal(ui.by('privacy-stories').disabled, false);
+});
+
+test('MSGR-23.13: Go to chat with no listed chat says so, keeps the story and returns focus to More options', async () => {
+  const ui = await openedViewer({ ports: { members: () => [] } });
+  const note = v(ui, 'chat-note');
+  assert.equal(note.hidden, true);
+  assert.equal(note.getAttribute('role'), 'status');
+  ui.click(v(ui, 'more'));
+  ui.click(v(ui, 'chat')); await ui.idle('Go to chat without a chat');
+  assert.equal(ui.body.dataset.view, 'stories', 'the viewer stays open');
+  assert.equal(v(ui, 'menu').hidden, true);
+  assert.equal(note.hidden, false, 'the missing chat is shown and announced');
+  assert.equal(note.textContent, 'This chat isn’t on this computer yet.');
+  assert.equal(ui.document.activeElement, v(ui, 'more'));
+  assert.match(position(ui), /2 of 3$/);
+  ui.click(v(ui, 'more'));
+  assert.equal(note.hidden, true, 'reopening the menu clears the note');
+  ui.key('Escape', v(ui, 'chat'));
+  ui.click(v(ui, 'next')); await ui.idle('next story');
+  assert.equal(note.hidden, true);
 });

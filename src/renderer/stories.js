@@ -10,7 +10,7 @@
 //     differs, on entering Stories and once a minute (the "N h ago" ages move with the clock); otherwise a poll fetches no rows.
 //     Each row is a keyboard-focusable button named "View <Name>’s story, <meta>", its ring and initials aria-hidden.
 //     Opening Stories selects the first New row (aria-current="true", the only current row); a trusted click selects a row
-//     (the viewer that opens it is MSGR-23.7-DESKTOP). #stories[data-renders] counts the row rebuilds (one per revision move).
+//     (MSGR-23.13-DESKTOP opens its viewer). #stories[data-renders] counts the row rebuilds.
 //     A refresh returns keyboard focus to the same opaque row ref if it survives, including a move between sections.
 //     One always-present polite region announces section counts while Stories shows; unchanged counts never rewrite it.
 //   - Story settings (the 44 px button): a trusted activation opens Settings (the rail's own Settings entry) and asks
@@ -21,6 +21,7 @@
 (() => {
   const by = (id) => document.getElementById(id);
   const rail = by('rail'), view = by('stories'), fresh = by('stories-new'), seen = by('stories-viewed');
+  const viewer = by('story-viewer');
   const settingsButton = by('stories-settings'), toggle = by('privacy-stories'), live = by('stories-live'), bridge = window.msgr;
   if (!rail || !view || !fresh || !seen) return;
   const setRail = (on) => { const v = on ? 'enabled' : 'disabled'; if (rail.dataset.stories !== v) rail.dataset.stories = v; };
@@ -35,6 +36,7 @@
   const count = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : 0);
 
   let selected = null, revision = null, shown = [], enabled = false, available = false, renders = 0, polls = 0, busy = false;
+  let selectedInView = false;
   const announce = (text) => { if (live && live.textContent !== text) live.textContent = text; };
   const announceRows = () => {
     if (document.body.dataset.view !== 'stories') return;
@@ -43,7 +45,15 @@
   };
   const nodes = () => [...fresh.children, ...seen.children];
   const paintSelection = () => { for (const n of nodes()) n.setAttribute('aria-current', n.dataset.ref === selected ? 'true' : 'false'); };
-  const selectFirstNew = () => { selected = shown.find((r) => r.section === 'new')?.ref ?? null; paintSelection(); };
+  const publish = (name, detail) => viewer?.dispatchEvent(new CustomEvent(name, { detail }));
+  const select = (ref, open) => {
+    selected = ref; selectedInView ||= ref !== null;
+    paintSelection();
+    if (open && ref !== null) publish('msgr:story-open', ref);
+  };
+  const selectFirstNew = () => select(shown.find((r) => r.section === 'new')?.ref ?? null, true);
+  const publishRows = (reset = false) => publish('msgr:story-rows', { rows: shown, reset });
+  viewer?.addEventListener('msgr:story-current', (event) => select(event.detail || null, false));
   const row = (r) => {
     const name = typeof r.name === 'string' && r.name !== '' ? r.name : 'Unknown', meta = typeof r.meta === 'string' ? r.meta : '';
     const b = el('button', 'story-row'), t = tint(r.ref);
@@ -56,7 +66,7 @@
     const text = el('span', 'story-text'), n = el('span', 'story-name'), m = el('span', 'story-meta');
     n.textContent = name; m.textContent = meta;
     text.appendChild(n); text.appendChild(m); b.appendChild(avatar); b.appendChild(text);
-    b.addEventListener('click', (event) => { if (event.isTrusted) { selected = r.ref; paintSelection(); } });
+    b.addEventListener('click', (event) => { if (event.isTrusted) { publishRows(true); select(r.ref, true); } });
     return b;
   };
   const render = (list) => {
@@ -65,7 +75,11 @@
     fresh.textContent = ''; seen.textContent = '';
     for (const r of list) (r.section === 'new' ? fresh : seen).appendChild(row(r));
     if (!list.some((r) => r.ref === selected)) selected = null;
-    if (selected === null && document.body.dataset.view === 'stories') selectFirstNew(); else paintSelection();
+    if (document.body.dataset.view === 'stories') {
+      publishRows();
+      if (selected === null && !selectedInView) selectFirstNew();
+      else paintSelection();
+    } else paintSelection();
     if (focused && document.body.dataset.view === 'stories') nodes().find((n) => n.dataset.ref === focused)?.focus({ preventScroll: true });
     view.dataset.renders = String(++renders);
     announceRows();
@@ -111,9 +125,11 @@
   };
   new MutationObserver(() => {
     if (document.body.dataset.view !== 'stories') { announce(''); return; }
+    selectedInView = false;
+    publishRows(true);
     selectFirstNew();
     announceRows();
-    void refresh(true).then(() => { if (selected === null) selectFirstNew(); });
+    void refresh(true);
   }).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
   if (settingsButton) {
     settingsButton.addEventListener('click', (event) => {

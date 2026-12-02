@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop stories</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+.theme-root{--bg:#0F1315;--bg-deep:#0A0D0E;--surface:#171C1F;--surface-2:#131719;--raised:#1F262A;--line:#2A3338;--line-strong:#4A565B;--text:#EEF1EC;--muted:#9BA7A6;--accent:#C8F169;--on-accent:#111A00;--accent-soft:#1F2A14;--warn:#FFB199;--tint-green:#2B3A1C;--tint-orange:#3A2A1C;--tint-blue:#1C2F3A;--tint-purple:#2E1F3A;--ink-blue:#9BD3F5;--ink-purple:#D8B4F5;color-scheme:dark}
+.theme-root[data-theme="light"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--warn:#B93A10;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}
+@media (prefers-color-scheme: light){.theme-root[data-theme="system"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#4A6A00;--on-accent:#FFFFFF;--accent-soft:#E8F5C8;--warn:#B93A10;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}}
+a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
+.ds-stage{background:linear-gradient(160deg,#2E4A12 0%,#162A1E 55%,#0B1512 100%)}
+@keyframes ds-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.ds-run{transform-origin:left;animation:ds-fill 5s linear infinite}
+@media (prefers-reduced-motion: reduce){.ds-run{animation:none;transform:scaleX(.5)}}
+kbd{padding:2px 6px;border-radius:6px;border:1px solid var(--line);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;color:var(--text)}
+</style>
+</helmet>
+<div class="theme-root" data-theme="{{theme}}" style="width: 1440px; height: 900px; box-sizing: border-box; background: var(--bg); color: var(--text); font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; display: flex; overflow: hidden">
+
+<nav aria-label="App" style="flex: 0 0 72px; box-sizing: border-box; padding: 20px 0; border-right: 1px solid var(--raised); display: flex; flex-direction: column; align-items: center; gap: 8px">
+<a href="Desktop.dc.html" aria-label="Chats" style="width: 48px; height: 48px; border-radius: 16px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg></a>
+<a href="DesktopCall.dc.html" aria-label="Calls" style="width: 48px; height: 48px; border-radius: 16px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></a>
+<a href="DesktopStories.dc.html" aria-label="Stories" aria-current="page" style="width: 48px; height: 48px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5" stroke-dasharray="4 3"/><circle cx="12" cy="12" r="3.5"/></svg></a>
+<a href="DesktopSettings.dc.html" aria-label="Settings" style="margin-top: auto; width: 48px; height: 48px; border-radius: 16px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></a>
+<span aria-label="Your profile" style="width: 40px; height: 40px; border-radius: 13px; background: var(--tint-green); color: var(--accent); font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center">RO</span>
+</nav>
+
+<aside style="flex: 0 0 360px; box-sizing: border-box; border-right: 1px solid var(--raised); padding: 20px 12px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px; height: 44px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 28px; letter-spacing: -0.5px">Stories</h1>
+<button aria-label="Story settings" title="Story privacy and who can see" style="width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 15px; background: none; color: var(--text); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+</div>
+
+<div style="margin: 14px 4px 4px 4px; padding: 10px; border-radius: 16px; background: var(--surface); display: flex; align-items: center; gap: 12px">
+<span style="position: relative; width: 48px; height: 48px; flex-shrink: 0"><span style="position: absolute; inset: 0; border-radius: 17px; border: 2px dashed var(--line-strong)"></span><span style="position: absolute; inset: 4px; border-radius: 13px; background: var(--tint-green); color: var(--accent); font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center">RO</span></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">My story</span><span style="font-size: 12px; color: var(--muted); line-height: 1.35">Post from your phone. Desktop posting comes in phase 2.</span></span>
+</div>
+
+<h2 style="margin: 0; padding: 16px 12px 6px 12px; font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--muted)">New</h2>
+<sc-for list="{{fresh}}" as="s" hint-placeholder-count="3">
+<a href="DesktopStories.dc.html" aria-current="{{s.current}}" style="display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 12px; border-radius: 14px; background: {{s.bg}}">
+<span style="position: relative; width: 48px; height: 48px; flex-shrink: 0"><span style="position: absolute; inset: 0; border-radius: 17px; border: 2.5px solid var(--accent)"></span><span style="position: absolute; inset: 4px; border-radius: 13px; background: {{s.tint}}; color: {{s.ink}}; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center">{{s.initials}}</span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{s.name}}</span><span style="font-size: 13px; color: var(--muted)">{{s.meta}}</span></span>
+</a>
+</sc-for>
+<h2 style="margin: 0; padding: 16px 12px 6px 12px; font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--muted)">Viewed</h2>
+<sc-for list="{{seen}}" as="s" hint-placeholder-count="2">
+<a href="DesktopStories.dc.html" style="display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 12px; border-radius: 14px; opacity: .8">
+<span style="position: relative; width: 48px; height: 48px; flex-shrink: 0"><span style="position: absolute; inset: 0; border-radius: 17px; border: 2px solid var(--line-strong)"></span><span style="position: absolute; inset: 4px; border-radius: 13px; background: {{s.tint}}; color: {{s.ink}}; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center">{{s.initials}}</span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{s.name}}</span><span style="font-size: 13px; color: var(--muted)">{{s.meta}}</span></span>
+</a>
+</sc-for>
+<p style="margin: auto 12px 0 12px; font-size: 12px; color: var(--muted); line-height: 1.45">End-to-end encrypted. Stories disappear after 24 hours. Turn Stories off in Settings, Privacy.</p>
+</aside>
+
+<main style="flex: 1; min-width: 0; background: var(--bg-deep); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; position: relative">
+<div style="display: flex; align-items: center; gap: 28px">
+<a href="DesktopStories.dc.html" aria-label="Previous story" title="Previous (←)" style="width: 48px; height: 48px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>
+
+<div class="ds-stage" style="width: 400px; height: 700px; border-radius: 24px; position: relative; overflow: hidden; color: #fff; box-shadow: 0 24px 60px rgba(0,0,0,.35)">
+<div style="position: absolute; left: 12px; right: 12px; top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px">
+<span style="height: 3px; border-radius: 2px; background: rgba(255,255,255,.95)"></span>
+<span style="height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden"><span class="ds-run" style="display: block; height: 100%; background: #fff"></span></span>
+<span style="height: 3px; border-radius: 2px; background: rgba(255,255,255,.3)"></span>
+</div>
+<div style="position: absolute; left: 12px; right: 6px; top: 24px; height: 48px; display: flex; align-items: center; gap: 10px">
+<span style="width: 34px; height: 34px; border-radius: 12px; background: #2B3A1C; color: #C8F169; font-weight: 600; font-size: 13px; display: flex; align-items: center; justify-content: center">MO</span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 600; font-size: 14px">Mara Okafor</span><span style="font-size: 12px; opacity: .75">2 h ago · 2 of 3</span></span>
+<button aria-label="Pause" title="Pause (Space)" style="width: 40px; height: 40px; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+<button aria-label="Mute" title="Mute (M)" style="width: 40px; height: 40px; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l4 6M21 9l-4 6" stroke-linecap="round"/></svg></button>
+<button aria-label="More options" style="width: 40px; height: 40px; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+</div>
+<div style="position: absolute; left: 32px; right: 32px; top: 230px; text-align: center">
+<p style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.12; letter-spacing: -0.4px">First tomatoes of the year. Bring a bag Saturday.</p>
+<p style="margin: 18px 0 0 0; font-size: 14px; opacity: .7">Community garden, plot 14</p>
+</div>
+<div style="position: absolute; left: 12px; right: 12px; bottom: 14px; display: flex; align-items: center; gap: 8px">
+<label style="flex: 1; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,.35); display: flex; align-items: center; padding: 0 16px; font-size: 14px; color: rgba(255,255,255,.7)">Reply to Mara…</label>
+<sc-for list="{{reacts}}" as="r" hint-placeholder-count="3">
+<button aria-label="React {{r}}" style="width: 40px; height: 40px; border-radius: 20px; border: 0; background: rgba(255,255,255,.12); font-size: 18px">{{r}}</button>
+</sc-for>
+</div>
+</div>
+
+<a href="DesktopStories.dc.html" aria-label="Next story" title="Next (→)" style="width: 48px; height: 48px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
+</div>
+<div style="display: flex; gap: 16px; font-size: 13px; color: var(--muted)">
+<span><kbd>←</kbd> <kbd>→</kbd> previous / next</span><span><kbd>Space</kbd> pause</span><span><kbd>M</kbd> mute</span><span><kbd>R</kbd> reply</span><span><kbd>Esc</kbd> close</span>
+</div>
+<a href="Desktop.dc.html" aria-label="Close stories" title="Close (Esc)" style="position: absolute; top: 20px; right: 20px; width: 44px; height: 44px; border-radius: 15px; background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["system","light","dark"],"default":"system"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+var mk = function (r, i) { return { initials: r[0], name: r[1], meta: r[2], tint: r[3], ink: r[4], current: i === 0 ? 'true' : 'false', bg: i === 0 ? 'var(--surface)' : 'transparent' }; };
+return {
+theme: this.props.theme || 'system',
+reacts: ['❤️', '😂', '🔥'],
+fresh: [['MO', 'Mara Okafor', '3 updates · 2 h ago', 'var(--tint-green)', 'var(--accent)'], ['TU', 'Tenants Union', 'Group story · 4 h ago', 'var(--tint-orange)', 'var(--warn)'], ['JR', 'Jonas Reyes', '1 update · 7 h ago', 'var(--tint-purple)', 'var(--ink-purple)']].map(mk),
+seen: [['DK', 'Dad', '1 update · 9 h ago', 'var(--tint-blue)', 'var(--ink-blue)'], ['PL', 'Priya Lal', '2 updates · 20 h ago', 'var(--raised)', 'var(--text)']].map(function (r) { return mk(r, 9); })
+};
+}
+}
+</script>
+</body>
+</html>

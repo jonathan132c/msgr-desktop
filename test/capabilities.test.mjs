@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { capabilities, validateCapabilityRequest, dispatchCapability } from '../dist/main/security.js';
+import { runInNewContext } from 'node:vm';
+import { capabilities, validateCapabilityRequest, dispatchCapability, storyPixelsRevoked } from '../dist/main/security.js';
 
 const entry = 'file:///app/dist/renderer/index.html';
 const status = { schemaVersion: 1, boundary: 'native-stub' };
@@ -73,7 +74,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.
       'privacy.status', 'privacy.set',
       // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref).
-      'notify.next', 'profiles.view']);
+      'notify.next', 'profiles.view',
+      'stories.open', 'stories.story', 'stories.view', 'stories.media', 'stories.openLink', 'stories.chat']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {
@@ -150,5 +152,18 @@ test('the sandboxed preload bridges exactly the registry channels', async () => 
   assert.ok(list, 'preload declares its frozen channel list');
   assert.deepEqual(JSON.parse(list[1].replaceAll("'", '"')), Object.keys(capabilities));
   assert.match(source, /exposeInMainWorld\('msgr', Object\.freeze\(\{ invoke:/);
-  assert.doesNotMatch(source, /ipcRenderer\.(send|on|once|sendSync|postMessage)\b/);
+  assert.doesNotMatch(source, /ipcRenderer\.(send|once|sendSync|postMessage)\b/);
+  const listeners = new Map(), window = new EventTarget();
+  runInNewContext(source, { window, Event, require: () => ({
+    contextBridge: { exposeInMainWorld: (name, api) => { window[name] = api; } },
+    ipcRenderer: { on: (name, listener) => listeners.set(name, listener) },
+  }) });
+  assert.deepEqual(Object.keys(window.msgr), ['invoke']);
+  assert.deepEqual([...listeners.keys()], [storyPixelsRevoked]);
+  let signal;
+  window.addEventListener(storyPixelsRevoked, (event) => { signal = event; });
+  listeners.get(storyPixelsRevoked)({ sender: 'private' }, 'private payload');
+  assert.equal(signal?.type, storyPixelsRevoked);
+  assert.equal(signal.detail, undefined);
+  assert.equal(signal.sender, undefined);
 });

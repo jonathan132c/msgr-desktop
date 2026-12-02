@@ -1,3 +1,4 @@
+import { integerBetween, storyViewerResponse } from './story-viewer-response.js';
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
     webSecurity: true, allowRunningInsecureContent: false, webviewTag: false } as const;
@@ -25,6 +26,10 @@ export function permissionDecision(): false { return false; }
 /** The private audio process can load exactly its page and script, never another bundled file or a media URL. */
 export function mayVoiceMediaRequest(url: string, entry: string): boolean {
   return entry.startsWith('file:///') && entry.endsWith('/voice-media.html') && (url === entry || url === new URL('./voice-media.js', entry).href);
+}
+/** The private host makes local blob reads through Chromium. Its only file requests are the bundled page and script. */
+export function mayStoryVideoRequest(url: string, entry: string): boolean {
+  return entry.startsWith('file:///') && entry.endsWith('/story-video.html') && (url === entry || url === new URL('./story-video.js', entry).href);
 }
 
 /** Shared listing cap; kept here so response validation and sync-boundary need no runtime cycle. */
@@ -233,6 +238,7 @@ const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', r
 const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) as FieldSpec;
 const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec;
 const voiceView = Object.freeze({ schemaVersion: 'number', state: 'string', messageRef: 'string', position: 'number', duration: 'number', rate: 'number', revision: 'number' }) as FieldSpec;
+const storyTarget = Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec;
 const imagePixels = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec;
 const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string', username: 'string' }) as FieldSpec;
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
@@ -399,6 +405,14 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', body: 'string' }) as FieldSpec }),
   'profiles.view': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ ...imagePixels, found: 'boolean', name: 'string', about: 'string', members: 'number', revision: 'number' }) as FieldSpec }),
+  'stories.open': Object.freeze({ request: storyTarget, response: Object.freeze({ schemaVersion: 'number', count: 'number', index: 'number' }) as FieldSpec }),
+  'stories.story': Object.freeze({ request: storyTarget, response: Object.freeze({ schemaVersion: 'number', name: 'string', age: 'string', count: 'number',
+    viewed: 'string', kind: 'string', text: 'string', font: 'string', background: 'string', caption: 'string', hasLink: 'boolean', duration: 'number', reveal: 'boolean' }) as FieldSpec }),
+  'stories.view': Object.freeze({ request: storyTarget, response: folderDone }),
+  'stories.media': Object.freeze({ request: Object.freeze({ ...storyTarget, muted: 'boolean', paused: 'boolean' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string', duration: 'number', position: 'number' }) as FieldSpec }),
+  'stories.openLink': Object.freeze({ request: storyTarget, response: Object.freeze({ schemaVersion: 'number', opened: 'boolean' }) as FieldSpec }),
+  'stories.chat': Object.freeze({ request: storyTarget, response: Object.freeze({ schemaVersion: 'number', ref: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -407,6 +421,7 @@ type FolderDone = { schemaVersion: number; done: boolean };
 type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
+type StoryTarget = { ref: string; index: number };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
@@ -524,6 +539,13 @@ export interface CapabilityContract {
     numberVisibility: string; findByNumber: string } };
   'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
   'notify.next': { request: Record<string, never>; response: { schemaVersion: number; found: boolean; ref: string; title: string; body: string } };
+  'stories.open': { request: StoryTarget; response: { schemaVersion: number; count: number; index: number } };
+  'stories.story': { request: StoryTarget; response: { schemaVersion: number; name: string; age: string; count: number;
+    viewed: string; kind: string; text: string; font: string; background: string; caption: string; hasLink: boolean; duration: number; reveal: boolean } };
+  'stories.view': { request: StoryTarget; response: FolderDone };
+  'stories.media': { request: StoryTarget & { muted: boolean; paused: boolean }; response: ImagePixels & { duration: number; position: number } };
+  'stories.openLink': { request: StoryTarget; response: { schemaVersion: number; opened: boolean } };
+  'stories.chat': { request: StoryTarget; response: { schemaVersion: number; ref: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
@@ -573,6 +595,8 @@ function boundedProfileView(value: Record<string, unknown>): boolean {
   const bytes = Buffer.from(rgba, 'base64');
   return bytes.length === size && bytes.toString('base64') === rgba;
 }
+export const isStoryViewerCapability = (channel: string) => ['stories.open', 'stories.story', 'stories.view', 'stories.media', 'stories.openLink', 'stories.chat'].includes(channel);
+export const storyPixelsRevoked = 'msgr:story-pixels-revoked';
 /** Only bounded playback state can cross the public voice boundary, even if a handler returns a mistyped native result. */
 function boundedVoiceView(value: Record<string, unknown>): boolean {
   return value.schemaVersion === 1 && typeof value.state === 'string'
@@ -590,6 +614,10 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   if (!exactRecord(payload, spec)) return { ok: false, reason: 'malformed-request' };
   if (known === 'profiles.view' && (!voiceRef(payload.ref) || !Number.isSafeInteger(payload.index)
     || Number(payload.index) < -1 || Number(payload.index) >= profileMemberLimit)) return { ok: false, reason: 'malformed-request' };
+  if (isStoryViewerCapability(known) && (!integerBetween(payload.index, known === 'stories.open' ? -2 : 0, 499)
+    || !(voiceRef(payload.ref) || (known === 'stories.open' && payload.ref === '' && payload.index === -1)))) {
+    return { ok: false, reason: 'malformed-request' };
+  }
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -631,7 +659,17 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
       || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
-      || (verdict.channel.startsWith('voice.') && !boundedVoiceView(response))) throw new Error('capability refused');
+      || (verdict.channel.startsWith('voice.') && !boundedVoiceView(response))
+      || (isStoryViewerCapability(verdict.channel) && !storyViewerResponse(verdict.channel, response))) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
   return response;
+}
+
+/** Electron's workspace receiver adds frame identity to the dispatcher’s exact URL check. */
+export async function dispatchWindowCapability(handlers: Partial<CapabilityHandlers>, entrypoint: string, channel: string, payload: unknown,
+  event: { sender: object; senderFrame: { url: string } | null }, workspace: { mainFrame: object } | null): Promise<unknown> {
+  if (isStoryViewerCapability(channel) && (!workspace || event.sender !== workspace || event.senderFrame !== workspace.mainFrame)) {
+    throw new Error('capability refused');
+  }
+  return dispatchCapability(handlers, { senderUrl: event.senderFrame?.url ?? '', entrypoint, channel, payload });
 }

@@ -328,6 +328,54 @@ for (const { name, report } of reports) {
     // Each theme's screenshot is its own painted frame: a capture taken before the theme repainted repeats the other one.
     assert.ok(!shots[0].equals(shots[1]), 'the dark and light toast screenshots are different frames');
   });
+  test(`${name}: Stories viewer records real rectangles, reduced motion and Chromium accessibility`, async () => {
+    const { geometry: g, a11y, dense } = report.measurements.storiesViewer;
+    assert.equal(g.shadow, 'rgba(0, 0, 0, 0.35) 0px 24px 60px 0px');
+    const size = (value) => [value.width, value.height];
+    assert.deepEqual(g.viewport, [1440, 900]);
+    assert.deepEqual(size(g.stage), [400, 700]);
+    assert.equal(g.radius, '24px');
+    assert.deepEqual([g.stage.left - g.prev.right, g.next.left - g.stage.right], [28, 28]);
+    // The stage row and hint row are one group, 18 px apart, centred vertically in the main area as on the artboard.
+    assert.equal(g.vertical?.gap, 18, 'the hint row sits 18 px below the stage row');
+    assert.ok(Math.abs(g.vertical.centerOffset) < 1, `the stage and hints are vertically centred (offset ${g.vertical.centerOffset})`);
+    assert.deepEqual([g.prev, g.next, g.close, g.avatar, ...g.header].map(size), [[48, 48], [48, 48], [44, 44], [34, 34], [40, 40], [40, 40], [40, 40]]);
+    assert.deepEqual(g.compactControls.map(size), [[48, 48], [48, 48], [40, 40], [40, 40], [40, 40]]);
+    assert.ok(g.compactControls.every((control) => control.reachable));
+    for (const box of [g.compactList.open, g.compactList.closed]) {
+      assert.deepEqual(box, [72, 360, '8px', '8px'], 'Stories list keeps its original column and header padding');
+    }
+    assert.equal(g.compactList.rowReachable, true, 'Stories list remains selectable during compact playback');
+    assert.deepEqual(g.progress, { ariaHidden: 'true', height: 3, gap: '4px', insets: [12, 12] });
+    assert.deepEqual(g.motion, { animation: 'none', scale: .5 });
+    assert.deepEqual(g.hints, ['← → previous / next', 'Space pause', 'M mute', 'Esc close']);
+    assert.ok(Array.isArray(g.compactLabels), 'layout probe measured the author, position and keyboard hints at 480 px');
+    assert.deepEqual(g.compactLabels.map(label => label.text), ['MO', 'Mara Okafor', '1 h ago · 5 of 5', ...g.hints]);
+    assert.ok(g.compactLabels.every(label => label.visible));
+    assert.deepEqual(size(g.compactLabels[0]), [34, 34]);
+    assert.deepEqual(a11y.names, ['First tomatoes of the year. Bring a bag Saturday.', 'Photo Garden plot', 'Video Garden plot']);
+    assert.deepEqual(a11y.fonts.map((style) => style.weight), ['700', '600', '500']);
+    for (const style of a11y.fonts) assert.ok(style.centerOffset?.every((px) => Math.abs(px) < 1), 'story text is centered on the stage');
+    assert.equal(dense.count, 500);
+    assert.ok(dense.minWidth >= 4 && dense.visible);
+    const families = ['Bricolage Grotesque', 'Hanken Grotesk', 'JetBrains Mono'];
+    for (const [index, style] of a11y.fonts.entries()) {
+      assert.equal(style.font.split(',')[0].replaceAll('"', '').trim(), families[index]);
+      assert.equal(style.color, 'rgb(255, 255, 255)');
+    }
+    assert.deepEqual(a11y.fonts.map((style) => style.background), ['rgb(62, 107, 20)', 'rgb(31, 95, 139)', 'rgb(107, 63, 160)']);
+    assert.equal(a11y.media.length, 2);
+    for (const style of a11y.media) {
+      assert.deepEqual(style.caption, ['14px', '0.7', 'rgb(255, 255, 255)']);
+      assert.deepEqual(style.media, [200, 100, 'contain']);
+    }
+    assert.deepEqual(a11y.focus.map((f) => f.id), ['close', 'prev', 'pause', 'mute', 'more', 'chat', 'link', 'next'].map((id) => `story-viewer-${id}`));
+    assert.ok(a11y.focus.every((f) => f.visible && f.style === 'solid' && f.width === '2px'));
+    assert.equal(g.screenshot, `${report.platform}-${report.arch}-stories-viewer.png`);
+    const image = await readFile(new URL(g.screenshot, reportsDir));
+    const [width, height] = [image.readUInt32BE(16), image.readUInt32BE(20)];
+    assert.equal(width / height, 1440 / 900);
+  });
   test(`${name}: the report carries no host-absolute path`, async () => {
     const text = await readFile(new URL(name, reportsDir), 'utf8');
     assert.doesNotMatch(text, /\/Users\/|\/home\/|[A-Za-z]:[\\/]+Users[\\/]/);

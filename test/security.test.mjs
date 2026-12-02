@@ -97,7 +97,7 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       // and withdraws notes for another version).
       ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''],
       // MSGR-23.4-DESKTOP: the Stories list and the Privacy Stories switch, after the Settings list (it hands Story settings to it).
-      ['src="./stories.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
+      ['src="./stories-viewer.js" defer', ''], ['src="./stories.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
       ['src="./about.js" defer', ''],
       // MSGR-16.1-DESKTOP: the privacy script (Settings > Privacy), before the appearance script.
       ['src="./privacy.js" defer', ''],

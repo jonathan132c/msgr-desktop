@@ -1,0 +1,88 @@
+key: MSGR-23.13-DESKTOP
+exposedSurface:
+  capabilities:
+  - stories.open
+  - stories.story
+  - stories.view
+  - stories.media
+  - stories.openLink
+  - stories.chat
+  registrationApi: false
+  recoveryKeyApi: false
+exposes: []
+dependsOn: []
+viewer:
+  storyProducer: MSGR-23.2-ANDROID story documents, received through the Desktop message path
+  requestProducer: src/renderer/stories-viewer.js via the frozen workspace preload
+  requestConsumer: src/main/stories-viewer-boundary.ts via the workspace main-frame dispatcher
+  rows: >
+    stories.open binds a listed opaque row ref and an oldest-first snapshot of live story identities.
+    A successful stories.story refresh can extend that snapshot with appended live entries
+    only while every previously bound index still resolves to the same story.
+    Viewer reads and media polls recheck the receive policy against current block, acceptance and
+    group membership state. Losing eligibility clears the active story and stops outstanding media.
+    Index -1 starts at the first unviewed story (or oldest when all are viewed). Index -2 starts at
+    the newest. An empty ref with -1 closes. Other viewer requests name the current row ref and zero-based index.
+    stories.story selects the index and returns name, formatted age, count, viewed flags, kind, text, font,
+    background, caption, link presence, duration in milliseconds and media protection state.
+    Protected media returns reveal false, an empty caption and hasLink false. Main also refuses
+    stories.openLink while protection is active or the selected media target is revoked.
+    stories.chat returns an opaque existing chat ref or an empty ref.
+  limits: >
+    All six replies use schemaVersion 1. A row ref has 32 lowercase hexadecimal characters.
+    Nonnegative indices range from 0 through 499 and row counts are capped at 500.
+    The viewed flags are an ASCII string of 0 (unviewed) and 1 (viewed), one character per row entry.
+    The story name is capped at 4096 UTF-16 code units and text and caption at 1048576 each.
+    A video duration is capped at 86400000 milliseconds and the position cannot exceed it.
+    Photo and video frames encode exactly width times height times four RGBA bytes in base64.
+  viewedState: >
+    stories.view writes the existing viewed field of the selected msgr-story/1 record through stories.ts
+    after successful display. A write returns done true. A duplicate or canceled write returns done false.
+    The renderer retries a rejected or incomplete write while the same story is displayed as unviewed.
+    When a view is queued behind a store operation, the writer checks that the same story is still
+    selected and exposed before updating the record. Media protection preserves exposure of displayed
+    text and revokes exposure of media. Closing the viewer cancels the queued view.
+    Each story has one successful sealed write and revision change. Viewing submits
+    zero receipts, outbox records or relay envelopes. No new serialized fields.
+  media: >
+    stories.media takes ref, index, muted and paused. MSGR-14.10-DESKTOP attachmentRoutes sends an
+    authenticated GET to MSGR-5.1-SERVER download-url. The bounded signed GET returns sealed bytes.
+    Main verifies ciphertext length and SHA-256 before opening the existing MSGR-5.5-IOS chunked
+    AEAD. JPEG and PNG go to media-decoder.view. The workspace receives bounded RGBA, up to 1600 px
+    long edge for photos and 700 px for video, or a failure state with an empty pixel payload.
+    When protection revokes selected media or the active story becomes invalid, main sends a fixed, payload-free notification to
+    the workspace preload which clears the viewer and invalidates pending renderer replies.
+    An unchanged pause renews the video lease and returns state paused with empty pixels after
+    the host has applied the controls and delivered its paused frame.
+    After the last decoded frame, stories.media can return state held-frame with width 0, height 0,
+    and an empty rgba string. Duration and position are integer milliseconds. When decoding ends early,
+    duration is the declared story duration and position advances up to duration, freezing while paused.
+    The private host stops after its final frame or when playback reaches the declared duration.
+    The workspace retains the last painted frame and stops polling when position reaches duration,
+    including while reduced motion keeps that story selected.
+  video: >
+    The private msgr-story-video/1 port carries a single checked ISO base-media MP4 up to 64 MiB
+    and playback controls to the sandboxed private host. The host replies with bounded RGBA and
+    decoded duration and position in milliseconds. The viewer uses the producer's declared duration
+    when present and holds the last frame if decoding ends early. For stored pointers without a
+    duration, stories.story reports 0 and stories.media supplies the validated host duration.
+    The host stops when the viewer changes or closes,
+    protection engages, the story is no longer live or 750 ms elapses without a poll. Frame replies
+    do not renew the lease. The workspace
+    receives neither compressed media nor an object URL.
+  link: >
+    stories.openLink resolves a stored HTTPS link through allowedLinkUrl and shares messages.openUrl's
+    one-per-second shell.openExternal port and returns opened. The workspace supplies neither a URL nor
+    a chat identifier.
+  verification:
+  - test/stories_viewer.test.mjs
+  - test/story_viewer_boundary.test.mjs
+  - test/story_media.test.mjs
+  - test/story_video.test.mjs
+  - test/story-contract.test.mjs
+  - test/attachment-contract.test.mjs
+  designNotes: >
+    The viewer uses the shared display, body and mono font stacks. The build does not bundle font
+    files, so Chromium uses the stack's system fallback when the named face is unavailable locally.
+    The link chip, More options menu and failure card use desktop controls.
+  designArtboard: subprojects/boards/MSGR/design/msgr/DesktopStories.dc.html

@@ -1,7 +1,7 @@
 {
   "schema": "msgr-gif-cases/1",
   "ticket": "MSGR-14.12-DESKTOP",
-  "sourceDigest": "d261f4dfd0c791d3a3dde4b49adc533313f34d243cd0be2f379d02ae7691ac18",
+  "sourceDigest": "0ff3b13db72daef9749927f3c9c0c8aa6f5c5d19321248d0c25c54d9858b845a",
   "generated": "npm run gif:evidence (plain node, the production worker code and reply checks over the controlled fixtures)",
   "cases": [
     {

@@ -123,6 +123,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/renderer/toasts.js', 'src/renderer/toasts.css',
   // MSGR-23.4-DESKTOP: the store-backed Stories service, its typed boundary and the renderer's new capability caller.
   'src/main/stories.ts', 'src/main/stories-boundary.ts', 'src/renderer/stories.js',
+  'src/main/stories-viewer-boundary.ts', 'src/main/story-viewer-response.ts', 'src/main/story-media.ts', 'src/main/story-video.ts', 'src/main/story-video-electron.ts',
+  'src/preload/story-video.cjs', 'src/renderer/story-video.html', 'src/renderer/story-video.js', 'src/renderer/stories-viewer.js',
+  'test/probe/story-video.mjs',
   // MSGR-19.6-DESKTOP: the reaction notifier main.ts composes at launch (its OS Notification sender) and its in-window feed boundary.
   'src/main/reaction-notify.ts', 'src/main/notify-boundary.ts']);
 

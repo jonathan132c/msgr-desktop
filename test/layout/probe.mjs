@@ -17,6 +17,7 @@ import { probeAnchors } from './anchor.mjs';
 import { probeLinkWidth } from './link-width.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
+import { probeStoriesViewer } from './stories-viewer.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
 
@@ -583,6 +584,7 @@ async function main() {
     win.showInactive();
     await probe(win);
     await probeTextSize({ check, report, within });
+    await probeStoriesViewer({ check, report, within, reportsDir });
     report.sourceDigest = await layoutDigest();
     report.result = report.checks.length > 0 && report.checks.every((c) => c.pass) ? 'pass' : 'fail';
     code = report.result === 'pass' ? 0 : 1;

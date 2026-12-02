@@ -95,6 +95,14 @@ authority. Settings shows the existing settings sections (diagnostics, Linked de
 Search, compose and calls are later tickets: search and the composer render as disabled placeholders, and the transcript
 and details content come from those tickets (the chat rows are MSGR-13.2-DESKTOP, below).
 
+The Stories viewer (MSGR-23.13-DESKTOP) plays text, photos and MP4 videos from the selected row. Arrow keys and
+the side buttons move between stories and across rows. Click the left third of the stage to go back or the
+rest to go forward. Advancing past the final story leaves the list open with no selection. Space pauses,
+M toggles video sound, and Esc returns to Chats. Reduced motion keeps each story on screen until you advance.
+Choose **Go to chat** under **More options** to open the matching conversation; when that chat is not on this
+computer, the viewer stays open and says so. **Open link** opens the
+story’s stored link in the default browser. Viewing updates the encrypted local record without sending a receipt.
+
 `npm run layout` (after downloading Electron) measures the workspace in the production-sandboxed window at 1280, 800 and
 600 px with the design's sample chats as controlled content, and writes `test/layout/reports/<platform>-<arch>.json`
 plus one screenshot per width. Commit them. `test/workspace-layout.test.mjs` gates the retained report against the

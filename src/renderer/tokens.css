@@ -69,6 +69,7 @@
   --toast-duration: 260ms;
   --toast-easing: cubic-bezier(.2,.9,.3,1.1);
   --toast-entry-distance: 24px;
+  --story-stage-shadow: 0 24px 60px rgba(0,0,0,.35);
   --hit-target-desktop: 32px;
   --hit-target-touch: 44px;
 }
@@ -145,6 +146,7 @@
     --toast-duration: 260ms;
     --toast-easing: cubic-bezier(.2,.9,.3,1.1);
     --toast-entry-distance: 24px;
+    --story-stage-shadow: 0 24px 60px rgba(0,0,0,.35);
     --hit-target-desktop: 32px;
     --hit-target-touch: 44px;
   }
@@ -221,6 +223,7 @@
   --toast-duration: 260ms;
   --toast-easing: cubic-bezier(.2,.9,.3,1.1);
   --toast-entry-distance: 24px;
+  --story-stage-shadow: 0 24px 60px rgba(0,0,0,.35);
   --hit-target-desktop: 32px;
   --hit-target-touch: 44px;
 }

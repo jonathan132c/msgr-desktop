@@ -827,11 +827,95 @@ button.privacy-row { width: 100%; cursor: pointer; }
   .workspace .conversation-back { display: flex; }
 }
 
+/* Story stage, DesktopStories.dc.html main area: the stage row and hint row centred as one group, 18 px apart. The block
+   padding is symmetric (it clears the 20 px + 44 px Close button on short windows) so it never moves that centre. */
+#story-viewer { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 64px 12px; }
+#story-viewer [hidden] { display: none; }
+.ds-player { width: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; gap: min(28px, 3vw); }
+/* The artboard's stage is dark in every theme under its white chrome, so media and failure states keep the dark bg-deep;
+   a text story paints its own producer background over it. */
+.ds-stage { width: 400px; height: min(700px, calc(100vh - 166px)); min-width: 0; position: relative; overflow: hidden; container: story-stage / inline-size;
+  border-radius: 24px; color: var(--light-color-on-accent); background: var(--dark-color-bg-deep);
+  box-shadow: var(--story-stage-shadow); }
+.ds-step, .ds-close, .ds-head-button { display: grid; place-items: center; padding: 0; flex-shrink: 0; cursor: pointer; }
+.ds-step { width: 48px; height: 48px; border: 1px solid var(--color-line); border-radius: 50%;
+  background: var(--color-surface); color: var(--color-text); }
+.ds-close { position: absolute; top: 20px; right: 20px; width: 44px; height: 44px; border-radius: 15px;
+  border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-text); }
+.ds-progress { position: absolute; z-index: 1; inset: 12px 12px auto; display: flex; gap: 4px; overflow: hidden; pointer-events: none; }
+.ds-progress > span { min-width: 4px; flex: 1; height: 3px; border-radius: 2px; overflow: hidden;
+  background: color-mix(in oklab, currentColor 30%, transparent); }
+.ds-progress > .ds-watched { background: color-mix(in oklab, currentColor 95%, transparent); }
+.ds-run { display: block; height: 100%; background: currentColor; transform: scaleX(0); transform-origin: left;
+  animation: ds-fill var(--ds-duration, 5s) linear var(--ds-offset, 0ms) both; }
+.ds-stage[data-paused="true"] .ds-run { animation-play-state: paused; }
+@keyframes ds-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .ds-run { animation: none; transform: scaleX(.5); } }
+.ds-head { position: absolute; z-index: 2; inset: 24px 6px auto 12px; height: 48px; display: flex; align-items: center; gap: 10px; }
+.ds-avatar { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 12px;
+  background: var(--color-tint-green); color: var(--color-accent); font-size: .8125rem; font-weight: 600; }
+.ds-author { flex: 1; min-width: 0; display: grid; font-size: .875rem; font-weight: 600; }
+.ds-author > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-subtitle { font-size: .75rem; font-weight: 400; opacity: .75; }
+.ds-head-button { width: 40px; height: 40px; border: 0; border-radius: var(--radius-2); background: transparent; color: inherit; }
+.ds-dots { fill: currentColor; stroke: none; }
+.ds-head-button[aria-disabled="true"] { opacity: .6; }
+.ds-icon-play, .ds-silent, #story-viewer-pause[data-paused="true"] .ds-icon-pause, #story-viewer-mute[data-muted="true"] .ds-sound { display: none; }
+#story-viewer-pause[data-paused="true"] .ds-icon-play, #story-viewer-mute[data-muted="true"] .ds-silent { display: block; }
+.ds-menu { position: absolute; inset: 48px 6px auto auto; color: var(--color-text); min-width: max-content; }
+/* Named gap: no artboard for a missing Go to chat target; the note reuses the failure card's surface where the menu was. */
+.ds-chat-note { position: absolute; inset: 48px 6px auto auto; margin: 0; max-width: calc(100% - 12px); font-size: .875rem; }
+.ds-content { position: absolute; inset: 76px 0 20px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; text-align: center; gap: 18px; padding: 0 24px; overflow: auto; }
+.ds-content:has(canvas:not([hidden])) { justify-content: flex-start; }
+.ds-content:has(.ds-text:not([hidden])) { bottom: 76px; display: grid; gap: 0;
+  grid-template-rows: minmax(0, 1fr) auto minmax(min-content, 1fr); justify-content: stretch; }
+.ds-content:not(:has(.ds-text:not([hidden]))) .ds-details { display: contents; }
+.ds-content:has(.ds-text:not([hidden])) .ds-text { grid-row: 2; }
+.ds-content:has(.ds-text:not([hidden])) .ds-details { grid-row: 3; align-self: start; justify-self: center;
+  display: grid; justify-items: center; gap: 18px; padding-top: 18px; }
+.ds-details:not(:has(:not([hidden]))) { padding-top: 0; }
+.ds-content canvas { min-height: min(120px, 50%); width: 100%; flex: 1 1 auto; object-fit: contain; }
+.ds-text { margin: 0; color: inherit; font: 700 2.125rem/1.12 var(--font-display); letter-spacing: -.4px; overflow-wrap: anywhere; }
+.ds-stage[data-font="body"] .ds-text { font-family: var(--font-body); font-weight: 600; }
+.ds-stage[data-font="mono"] .ds-text { font-family: var(--font-mono); font-weight: 500; }
+.ds-caption { margin: 0; color: inherit; font-size: .875rem; opacity: .7; overflow-wrap: anywhere; }
+.ds-status { padding: 12px 16px; border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-text); }
+.ds-link { font: inherit; font-size: .875rem; padding: 8px 14px; border: 1px solid var(--color-line);
+  background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-2); cursor: pointer; }
+.ds-hints { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; color: var(--color-muted); font-size: .8125rem; }
+.ds-hints kbd { padding: 2px 6px; border-radius: 6px; border: 1px solid var(--color-line);
+  font: .75rem var(--font-mono); color: var(--color-text); }
+#story-viewer button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+@media (max-width: 800px) {
+  .ds-head { gap: 2px; }
+  .ds-content { padding-inline: 12px; }
+  #story-viewer { padding: 68px 0 4px; justify-content: flex-start; gap: 8px; }
+  .ds-close { right: max(0px, min(12px, calc((100% - 44px) / 2))); }
+  .ds-player { display: grid; grid-template-columns: repeat(2, 1fr); justify-items: center; gap: 4px; }
+  .ds-stage { grid-row: 1; grid-column: 1 / -1; width: min(400px, 100%); height: min(700px, calc(100vh - 184px)); }
+}
+@media (max-width: 680px) {
+  /* Stack the active viewer below the scrollable list when the two columns cannot fit. */
+  #stories:not([hidden]):has(.ds-player:not([hidden])) { display: grid; grid-template: minmax(0, 1fr) minmax(0, 2fr) / minmax(0, 1fr); }
+  #story-viewer:has(.ds-player:not([hidden])) { min-height: 0; padding: 4px 0; }
+  .ds-close { top: 4px; right: 2px; }
+  .ds-player { flex: 1; grid-template: minmax(0, 1fr) / 48px minmax(0, 400px) 48px; align-items: center; }
+  .ds-stage { grid-column: 2; width: 100%; height: min(700px, 100%); }
+}
+@container story-stage (max-width: 300px) {
+  .ds-head { display: grid; grid-template-columns: repeat(3, 1fr); height: auto; }
+  .ds-avatar { width: 34px; }
+  .ds-author { grid-column: span 2; }
+  .ds-menu { top: 100%; }
+  .ds-stage .ds-content { top: 108px; }
+}
+
 /* Stories list (MSGR-23.4-DESKTOP): workspace.css owns the Stories column's visual values, laid out as the board's
    design of record design/msgr/DesktopStories.dc.html (its aside: the 360 px column beside the 72 px rail). Colors, fonts and
    radii are var()s from tokens.css (MSGR-12.3-DESKTOP); the reference values the token export does not carry are named once
-   below (--st-*) so they can be swapped for tokens later. The main area beside the column is the viewer's (MSGR-23.7-DESKTOP):
-   only its var(--color-bg-deep) ground is drawn here. The rail entry's hide rule stays workspace.css's
+   below (--st-*) so they can be swapped for tokens later. MSGR-23.13-DESKTOP draws the viewer in the main area.
+   The rail entry's hide rule stays workspace.css's
    (.rail[data-stories="disabled"] .rail-stories). Fonts fall back to system-ui (the renderer CSP forbids remote font sheets). */
 :root {
   --st-column-width: 360px;          /* reference aside: flex 0 0 360px */

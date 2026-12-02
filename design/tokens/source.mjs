@@ -70,6 +70,9 @@ export function artifactFromCanvas(exportsText, manifest) {
   const controlLine = exportsText.DesktopMultiChat?.split('\n').find((line) => line.includes('aria-label="New message"'));
   const controlRadius = controlLine?.match(/border-radius: (\d+)px;/)?.[1];
   if (!controlRadius) fail('DesktopMultiChat is missing the New message control radius');
+  const stageLine = lineOf(exportsText.DesktopStories, 'class="ds-stage"');
+  const stageShadow = exportsText.DesktopStories.split('\n')[stageLine - 1].match(/box-shadow: ([^;"]+)/)?.[1];
+  if (!stageShadow) fail('DesktopStories is missing the stage shadow');
   const fonts = { display: 'Bricolage Grotesque', body: 'Hanken Grotesk', mono: 'JetBrains Mono' };
   const a = { format: 'msgr-design-tokens/1', version: '1.0.0', ticket: 'MSGR-12.3-DESKTOP',
     modes: ['dark', 'light'], exports: manifest, color: canvasPalette(text),
@@ -84,6 +87,7 @@ export function artifactFromCanvas(exportsText, manifest) {
       .map(([name, value, platforms]) => [name, { value, interactive: true, platforms,
         source: { export: 'Desktop', line: lineOf(exportsText.Desktop, `height: ${value}px`) } }])),
     toast: toastTokens(exportsText.DesktopInAppNotification),
+    storyStageShadow: { value: stageShadow, source: { export: 'DesktopStories', line: stageLine } },
     contrastPairs: canvasPairs(text), prerequisites: [] };
   return parseArtifact(a);
 }
@@ -93,11 +97,12 @@ export function assertReleaseReady(artifact, exportsText) {
   const a = parseArtifact(artifact);
   for (const id of requiredExports) if (!a.exports?.[id] || !exportsText[id]) fail(`missing required export ${id}`);
   if (!a.exports?.DesktopInAppNotification || !exportsText.DesktopInAppNotification) fail('missing required export DesktopInAppNotification');
+  if (!a.exports?.DesktopStories || !exportsText.DesktopStories) fail('missing required export DesktopStories');
   for (const [id, entry] of Object.entries(a.exports)) {
     if (!exportsText[id] || hash(exportsText[id]) !== entry.sha256) fail(`export digest mismatch: ${id}`);
   }
   const expected = artifactFromCanvas(exportsText, a.exports);
-  for (const field of ['color', 'font', 'radius', 'spacing', 'hitTarget', 'size', 'toast', 'contrastPairs']) {
+  for (const field of ['color', 'font', 'radius', 'spacing', 'hitTarget', 'size', 'toast', 'storyStageShadow', 'contrastPairs']) {
     if (JSON.stringify(a[field]) !== JSON.stringify(expected[field])) fail(`${field} differs from canonical canvas data`);
   }
   if (a.prerequisites?.some((p) => p.status === 'missing')) fail('missing design prerequisites');

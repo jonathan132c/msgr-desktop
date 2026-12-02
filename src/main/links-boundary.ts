@@ -23,9 +23,24 @@ export const minOpenIntervalMs = 1000;
 const isRef = (v: string) => /^[0-9a-f]{32}$/.test(v);
 const refused = () => new Error('links refused');
 
+/** One OS-browser budget for both stored-link surfaces. Callers still resolve their own live record. */
+export function storedLinkOpener(open: (url: string) => Promise<void>, now: () => number) {
+  let last = Number.NEGATIVE_INFINITY;
+  return async (url: string) => {
+    const at = now();
+    if (at - last < minOpenIntervalMs) return false;
+    last = at;
+    try { await open(url); return true; } catch { return false; }
+  };
+}
+
 export function linksBoundary(search: () => MessageSearch, chats: () => Chats, open: (url: string) => Promise<void>, now: () => number)
   : CapabilityHandlersFor<'messages.openUrl'> {
-  let last = Number.NEGATIVE_INFINITY;
+  return messageLinksBoundary(search, chats, storedLinkOpener(open, now));
+}
+
+export function messageLinksBoundary(search: () => MessageSearch, chats: () => Chats, open: (url: string) => Promise<boolean>)
+  : CapabilityHandlersFor<'messages.openUrl'> {
   return Object.freeze({
     'messages.openUrl': async ({ chatRef, messageRef, index }: { chatRef: string; messageRef: string; index: number }) => {
       if (!isRef(chatRef) || !isRef(messageRef) || !Number.isSafeInteger(index) || index < 0) throw refused();
@@ -36,11 +51,7 @@ export function linksBoundary(search: () => MessageSearch, chats: () => Chats, o
       const link = messageLinks(m.text)[index];
       const url = link === undefined ? null : allowedLinkUrl(link.url);
       if (url === null) throw refused();
-      const at = now();
-      if (at - last < minOpenIntervalMs) return { schemaVersion: 1, opened: false };
-      last = at;
-      try { await open(url); } catch { return { schemaVersion: 1, opened: false }; }
-      return { schemaVersion: 1, opened: true };
+      return { schemaVersion: 1, opened: await open(url) };
     },
   });
 }

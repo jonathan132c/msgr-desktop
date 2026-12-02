@@ -66,6 +66,9 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status',
   'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
   'stories.status', 'stories.list', 'stories.setEnabled',
-  'privacy.status', 'privacy.set', 'notify.next', 'profiles.view']);
+  'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
+  'stories.open', 'stories.story', 'stories.view', 'stories.media', 'stories.openLink', 'stories.chat']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
+// Main sends a fixed, payload-free signal. No IPC event or new callable surface reaches the page.
+ipcRenderer.on('msgr:story-pixels-revoked', () => window.dispatchEvent(new Event('msgr:story-pixels-revoked')));

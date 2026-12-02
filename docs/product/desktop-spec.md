@@ -383,6 +383,10 @@ A dark laptop and a light phone is a common setup, and messaging apps keep theme
 Stories on desktop
 Phase 1: view, reply and turn stories off. Phase 2: post text and image stories.
 Signal's own help describes posting only from the phone and puts the desktop control under Privacy (Signal support). Viewing covers most desktop use; posting follows later.
+
+MSGR-23.13-DESKTOP implements the selected-row viewer with keyboard and pointer navigation. Text and photos
+advance after five seconds, and video advances over its declared duration when available. The reduced-motion
+setting keeps navigation manual. Story viewing writes only the existing encrypted local viewed field.
 Next steps
 [ ] Record the Electron decision in the MSGR-10.1-XREPO ADR.
 [ ] Add a DESKTOP repo tag and repo description to the MSGR board config.

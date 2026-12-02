@@ -12,7 +12,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const entry = 'file:///app/dist/renderer/index.html';
 
 test('the registry gains exactly notify.next, newest last: nothing in; a flag, an opaque row ref, a title and a body out', () => {
-  assert.equal(Object.keys(capabilities).at(-2), 'notify.next');
+  assert.equal(Object.keys(capabilities).at(-8), 'notify.next');
   assert.deepEqual(capabilities['notify.next'], { request: {}, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', body: 'string' } });
   for (const field of Object.keys(capabilities['notify.next'].response)) {
     assert.doesNotMatch(field, /aci|hash|number|uuid|guid|key|^id$|conversation|author|reactor|emoji|timestamp/i, field);
@@ -22,7 +22,7 @@ test('the registry gains exactly notify.next, newest last: nothing in; a flag, a
 
 test('the preload bridges notify.next and main.ts serves it over the one notifier, whose OS sender is the main-process Notification', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view'\]\);/);
+  assert.match(preload, /'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'stories\.open', 'stories\.story', 'stories\.view', 'stories\.media', 'stories\.openLink', 'stories\.chat'\]\);/);
   assert.match(main, /\.\.\.notifyBoundary\(\(\) => reactionNotes\)/);
   assert.match(main, /reactionNotify: \(conversationId, aci, own, doc, outcome\) => reactionNotes\.reacted\(conversationId, aci, own, doc, outcome\)/);
   assert.match(main, /new Notification\(\{ title, body \}\)\.show\(\)/);

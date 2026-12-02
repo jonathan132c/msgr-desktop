@@ -18,7 +18,7 @@ const memoryStore = () => { const m = new Map(); return { get: (ns, id) => m.get
 const call = (handlers, channel, payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload });
 
 test('MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-7, -4), ['stories.status', 'stories.list', 'stories.setEnabled']);
+  assert.deepEqual(Object.keys(capabilities).slice(-13, -10), ['stories.status', 'stories.list', 'stories.setEnabled']);
   assert.deepEqual(capabilities['stories.status'], { request: {}, response: { schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['stories.list'], { request: { index: 'number' },
     response: { schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' } });
@@ -177,9 +177,11 @@ test('MSGR-23.4: expiry invalidates an aggregated snapshot before the sweep even
 
 test('MSGR-23.4: main.ts composes stories as the ONE store-backed service: handed to the message path, swept at launch before the link flow, served while linked, stopped at quit', async () => {
   const main = await read('src/main/main.ts');
-  assert.match(main, /import \{ createStories \} from '\.\/stories\.js';/); assert.match(main, /import \{ storiesBoundary \} from '\.\/stories-boundary\.js';/);
+  assert.match(main, /import \{\s*(?:\w+,\s*)*createStories\b[^}\n]*\} from '\.\/stories\.js';/);
+  assert.match(main, /import \{ storiesBoundary \} from '\.\/stories-boundary\.js';/);
   assert.match(main, /const stories = createStories\(\{ store: \(\) => openStore, now: Date\.now, timer: \(fn, ms\) => \{ const t = setTimeout\(fn, ms\); t\.unref\(\);/);
-  assert.match(main, /const stories = createStories\([^\n]*members: \(\) => chats\.members\(\)/, 'local acceptance comes from the production chat list');
+  const storyOptions = main.match(/const stories = createStories\(\{([\s\S]*?)\}\);/)?.[1] ?? '';
+  assert.match(storyOptions, /members: \(\) => chats\.members\(\)/, 'local acceptance comes from the production chat list');
   const compose = main.slice(main.indexOf('export async function composeLink'), main.indexOf('// Unlinking (MSGR-12.9-DESKTOP)'));
   assert.ok(compose.indexOf('await stories.start()') > 0 && compose.indexOf('await stories.start()') < compose.indexOf('link = createLinkFlow('), 'swept before the link flow exists');
   const messages = main.slice(main.indexOf('function composeMessages'), main.indexOf('// Encrypted attachments'));

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "0b397a18375e43895310f0c5efcdbbe128ebe35beb1708a87568e94dd8f37769",
-  "startedAt": "2026-12-01T09:22:11.560Z",
+  "sourceDigest": "3bc39d7c7b3ec84cd41b56492046b0feae1350ea73308d3f479a9d4169ec6994",
+  "startedAt": "2026-12-02T01:17:48.771Z",
   "result": "pass",
   "checks": [
     {
@@ -5338,13 +5338,13 @@
           16,
           24
         ],
-        "elements": 709,
-        "textElements": 227,
+        "elements": 762,
+        "textElements": 240,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
         "textlessControlFont": {
-          "count": 85,
+          "count": 109,
           "elements": [
             "button#rail-chats.rail-item: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
@@ -5429,6 +5429,30 @@
             "path: 13.3333 -> 21.3333",
             "circle: 13.3333 -> 21.3333",
             "circle: 13.3333 -> 21.3333",
+            "button#story-viewer-close.ds-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#story-viewer-prev.ds-step: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#story-viewer-pause.ds-head-button: 13.3333 -> 21.3333",
+            "svg.icon.ds-icon-pause: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "svg.icon.ds-icon-play: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#story-viewer-mute.ds-head-button: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "path.ds-sound: 13.3333 -> 21.3333",
+            "path.ds-silent: 13.3333 -> 21.3333",
+            "button#story-viewer-more.ds-head-button: 13.3333 -> 21.3333",
+            "svg.icon.ds-dots: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "circle: 13.3333 -> 21.3333",
+            "button#story-viewer-next.ds-step: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
             "input#diagnostics-opt-in: 13.3333 -> 21.3333",
             "input#sounds-toggle: 13.3333 -> 21.3333"
           ]
@@ -5969,6 +5993,372 @@
           }
         }
       ]
+    },
+    {
+      "name": "MSGR-23.13: the viewer measures the stage, controls, progress bars and hints at 1440 × 900",
+      "pass": true,
+      "observed": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "stage": {
+          "left": 736,
+          "right": 1136,
+          "top": 83.25,
+          "bottom": 783.25,
+          "width": 400,
+          "height": 700
+        },
+        "vertical": {
+          "gap": 18,
+          "centerOffset": 0
+        },
+        "radius": "24px",
+        "shadow": "rgba(0, 0, 0, 0.35) 0px 24px 60px 0px",
+        "prev": {
+          "left": 660,
+          "right": 708,
+          "top": 409.25,
+          "bottom": 457.25,
+          "width": 48,
+          "height": 48
+        },
+        "next": {
+          "left": 1164,
+          "right": 1212,
+          "top": 409.25,
+          "bottom": 457.25,
+          "width": 48,
+          "height": 48
+        },
+        "close": {
+          "left": 1376,
+          "right": 1420,
+          "top": 20,
+          "bottom": 64,
+          "width": 44,
+          "height": 44
+        },
+        "avatar": {
+          "left": 748,
+          "right": 782,
+          "top": 114.25,
+          "bottom": 148.25,
+          "width": 34,
+          "height": 34
+        },
+        "header": [
+          {
+            "left": 990,
+            "right": 1030,
+            "top": 111.25,
+            "bottom": 151.25,
+            "width": 40,
+            "height": 40
+          },
+          {
+            "left": 1040,
+            "right": 1080,
+            "top": 111.25,
+            "bottom": 151.25,
+            "width": 40,
+            "height": 40
+          },
+          {
+            "left": 1090,
+            "right": 1130,
+            "top": 111.25,
+            "bottom": 151.25,
+            "width": 40,
+            "height": 40
+          }
+        ],
+        "progress": {
+          "ariaHidden": "true",
+          "height": 3,
+          "gap": "4px",
+          "insets": [
+            12,
+            12
+          ]
+        },
+        "motion": {
+          "animation": "none",
+          "scale": 0.5
+        },
+        "hints": [
+          "← → previous / next",
+          "Space pause",
+          "M mute",
+          "Esc close"
+        ],
+        "screenshot": "darwin-arm64-stories-viewer.png",
+        "compactList": {
+          "open": [
+            72,
+            360,
+            "8px",
+            "8px"
+          ],
+          "closed": [
+            72,
+            360,
+            "8px",
+            "8px"
+          ],
+          "rowReachable": true
+        },
+        "compactControls": [
+          {
+            "width": 48,
+            "height": 48,
+            "reachable": true
+          },
+          {
+            "width": 48,
+            "height": 48,
+            "reachable": true
+          },
+          {
+            "width": 40,
+            "height": 40,
+            "reachable": true
+          },
+          {
+            "width": 40,
+            "height": 40,
+            "reachable": true
+          },
+          {
+            "width": 40,
+            "height": 40,
+            "reachable": true
+          }
+        ],
+        "compactLabels": [
+          {
+            "text": "MO",
+            "width": 34,
+            "height": 34,
+            "visible": true
+          },
+          {
+            "text": "Mara Okafor",
+            "width": 124,
+            "height": 16.5,
+            "visible": true
+          },
+          {
+            "text": "1 h ago · 5 of 5",
+            "width": 124,
+            "height": 14,
+            "visible": true
+          },
+          {
+            "text": "← → previous / next",
+            "width": 128.015625,
+            "height": 15.5,
+            "visible": true
+          },
+          {
+            "text": "Space pause",
+            "width": 90.25,
+            "height": 15.5,
+            "visible": true
+          },
+          {
+            "text": "M mute",
+            "width": 55.453125,
+            "height": 15.5,
+            "visible": true
+          },
+          {
+            "text": "Esc close",
+            "width": 71.359375,
+            "height": 15.5,
+            "visible": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "MSGR-23.13: reduced motion, fonts, media, accessible names and native keyboard focus",
+      "pass": true,
+      "observed": {
+        "names": [
+          "First tomatoes of the year. Bring a bag Saturday.",
+          "Photo Garden plot",
+          "Video Garden plot"
+        ],
+        "fonts": [
+          {
+            "font": "\"Bricolage Grotesque\", system-ui, sans-serif",
+            "weight": "700",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(62, 107, 20)",
+            "centerOffset": [
+              0,
+              0
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              0,
+              0,
+              "contain"
+            ]
+          },
+          {
+            "font": "\"Hanken Grotesk\", system-ui, sans-serif",
+            "weight": "600",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(31, 95, 139)",
+            "centerOffset": [
+              0,
+              0
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              0,
+              0,
+              "contain"
+            ]
+          },
+          {
+            "font": "\"JetBrains Mono\", ui-monospace, monospace",
+            "weight": "500",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(107, 63, 160)",
+            "centerOffset": [
+              0,
+              0
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              0,
+              0,
+              "contain"
+            ]
+          }
+        ],
+        "focus": [
+          {
+            "id": "story-viewer-close",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-prev",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-pause",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-mute",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-more",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-chat",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-link",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-next",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          }
+        ],
+        "media": [
+          {
+            "font": "\"Bricolage Grotesque\", system-ui, sans-serif",
+            "weight": "700",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(10, 13, 14)",
+            "centerOffset": [
+              -936,
+              -433.25
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              200,
+              100,
+              "contain"
+            ]
+          },
+          {
+            "font": "\"Bricolage Grotesque\", system-ui, sans-serif",
+            "weight": "700",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(10, 13, 14)",
+            "centerOffset": [
+              -936,
+              -433.25
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              200,
+              100,
+              "contain"
+            ]
+          }
+        ],
+        "longCaption": {
+          "visibleHeight": 80,
+          "scrollable": true
+        }
+      }
+    },
+    {
+      "name": "MSGR-23.13: all 500 progress bars have width and the current bar is in view",
+      "pass": true,
+      "observed": {
+        "count": 500,
+        "minWidth": 4,
+        "visible": true
+      }
     }
   ],
   "measurements": {
@@ -10412,13 +10802,13 @@
         16,
         24
       ],
-      "elements": 709,
-      "textElements": 227,
+      "elements": 762,
+      "textElements": 240,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
       "textlessControlFont": {
-        "count": 85,
+        "count": 109,
         "elements": [
           "button#rail-chats.rail-item: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
@@ -10503,6 +10893,30 @@
           "path: 13.3333 -> 21.3333",
           "circle: 13.3333 -> 21.3333",
           "circle: 13.3333 -> 21.3333",
+          "button#story-viewer-close.ds-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#story-viewer-prev.ds-step: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#story-viewer-pause.ds-head-button: 13.3333 -> 21.3333",
+          "svg.icon.ds-icon-pause: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "svg.icon.ds-icon-play: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#story-viewer-mute.ds-head-button: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "path.ds-sound: 13.3333 -> 21.3333",
+          "path.ds-silent: 13.3333 -> 21.3333",
+          "button#story-viewer-more.ds-head-button: 13.3333 -> 21.3333",
+          "svg.icon.ds-dots: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "circle: 13.3333 -> 21.3333",
+          "button#story-viewer-next.ds-step: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
           "input#diagnostics-opt-in: 13.3333 -> 21.3333",
           "input#sounds-toggle: 13.3333 -> 21.3333"
         ]
@@ -10630,6 +11044,362 @@
           }
         }
       ]
+    },
+    "storiesViewer": {
+      "geometry": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "stage": {
+          "left": 736,
+          "right": 1136,
+          "top": 83.25,
+          "bottom": 783.25,
+          "width": 400,
+          "height": 700
+        },
+        "vertical": {
+          "gap": 18,
+          "centerOffset": 0
+        },
+        "radius": "24px",
+        "shadow": "rgba(0, 0, 0, 0.35) 0px 24px 60px 0px",
+        "prev": {
+          "left": 660,
+          "right": 708,
+          "top": 409.25,
+          "bottom": 457.25,
+          "width": 48,
+          "height": 48
+        },
+        "next": {
+          "left": 1164,
+          "right": 1212,
+          "top": 409.25,
+          "bottom": 457.25,
+          "width": 48,
+          "height": 48
+        },
+        "close": {
+          "left": 1376,
+          "right": 1420,
+          "top": 20,
+          "bottom": 64,
+          "width": 44,
+          "height": 44
+        },
+        "avatar": {
+          "left": 748,
+          "right": 782,
+          "top": 114.25,
+          "bottom": 148.25,
+          "width": 34,
+          "height": 34
+        },
+        "header": [
+          {
+            "left": 990,
+            "right": 1030,
+            "top": 111.25,
+            "bottom": 151.25,
+            "width": 40,
+            "height": 40
+          },
+          {
+            "left": 1040,
+            "right": 1080,
+            "top": 111.25,
+            "bottom": 151.25,
+            "width": 40,
+            "height": 40
+          },
+          {
+            "left": 1090,
+            "right": 1130,
+            "top": 111.25,
+            "bottom": 151.25,
+            "width": 40,
+            "height": 40
+          }
+        ],
+        "progress": {
+          "ariaHidden": "true",
+          "height": 3,
+          "gap": "4px",
+          "insets": [
+            12,
+            12
+          ]
+        },
+        "motion": {
+          "animation": "none",
+          "scale": 0.5
+        },
+        "hints": [
+          "← → previous / next",
+          "Space pause",
+          "M mute",
+          "Esc close"
+        ],
+        "screenshot": "darwin-arm64-stories-viewer.png",
+        "compactList": {
+          "open": [
+            72,
+            360,
+            "8px",
+            "8px"
+          ],
+          "closed": [
+            72,
+            360,
+            "8px",
+            "8px"
+          ],
+          "rowReachable": true
+        },
+        "compactControls": [
+          {
+            "width": 48,
+            "height": 48,
+            "reachable": true
+          },
+          {
+            "width": 48,
+            "height": 48,
+            "reachable": true
+          },
+          {
+            "width": 40,
+            "height": 40,
+            "reachable": true
+          },
+          {
+            "width": 40,
+            "height": 40,
+            "reachable": true
+          },
+          {
+            "width": 40,
+            "height": 40,
+            "reachable": true
+          }
+        ],
+        "compactLabels": [
+          {
+            "text": "MO",
+            "width": 34,
+            "height": 34,
+            "visible": true
+          },
+          {
+            "text": "Mara Okafor",
+            "width": 124,
+            "height": 16.5,
+            "visible": true
+          },
+          {
+            "text": "1 h ago · 5 of 5",
+            "width": 124,
+            "height": 14,
+            "visible": true
+          },
+          {
+            "text": "← → previous / next",
+            "width": 128.015625,
+            "height": 15.5,
+            "visible": true
+          },
+          {
+            "text": "Space pause",
+            "width": 90.25,
+            "height": 15.5,
+            "visible": true
+          },
+          {
+            "text": "M mute",
+            "width": 55.453125,
+            "height": 15.5,
+            "visible": true
+          },
+          {
+            "text": "Esc close",
+            "width": 71.359375,
+            "height": 15.5,
+            "visible": true
+          }
+        ]
+      },
+      "a11y": {
+        "names": [
+          "First tomatoes of the year. Bring a bag Saturday.",
+          "Photo Garden plot",
+          "Video Garden plot"
+        ],
+        "fonts": [
+          {
+            "font": "\"Bricolage Grotesque\", system-ui, sans-serif",
+            "weight": "700",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(62, 107, 20)",
+            "centerOffset": [
+              0,
+              0
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              0,
+              0,
+              "contain"
+            ]
+          },
+          {
+            "font": "\"Hanken Grotesk\", system-ui, sans-serif",
+            "weight": "600",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(31, 95, 139)",
+            "centerOffset": [
+              0,
+              0
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              0,
+              0,
+              "contain"
+            ]
+          },
+          {
+            "font": "\"JetBrains Mono\", ui-monospace, monospace",
+            "weight": "500",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(107, 63, 160)",
+            "centerOffset": [
+              0,
+              0
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              0,
+              0,
+              "contain"
+            ]
+          }
+        ],
+        "focus": [
+          {
+            "id": "story-viewer-close",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-prev",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-pause",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-mute",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-more",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-chat",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-link",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          },
+          {
+            "id": "story-viewer-next",
+            "visible": true,
+            "style": "solid",
+            "width": "2px"
+          }
+        ],
+        "media": [
+          {
+            "font": "\"Bricolage Grotesque\", system-ui, sans-serif",
+            "weight": "700",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(10, 13, 14)",
+            "centerOffset": [
+              -936,
+              -433.25
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              200,
+              100,
+              "contain"
+            ]
+          },
+          {
+            "font": "\"Bricolage Grotesque\", system-ui, sans-serif",
+            "weight": "700",
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(10, 13, 14)",
+            "centerOffset": [
+              -936,
+              -433.25
+            ],
+            "caption": [
+              "14px",
+              "0.7",
+              "rgb(255, 255, 255)"
+            ],
+            "media": [
+              200,
+              100,
+              "contain"
+            ]
+          }
+        ],
+        "longCaption": {
+          "visibleHeight": 80,
+          "scrollable": true
+        }
+      },
+      "dense": {
+        "count": 500,
+        "minWidth": 4,
+        "visible": true
+      }
     }
   },
   "screenshots": [

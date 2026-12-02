@@ -88,7 +88,7 @@ export interface MediaDecoder {
   /** The sanitized image + its dimensions and thumbnail, or why the worker refused it; rejects on any transport failure. */
   prepare(bytes: Uint8Array): Promise<MediaResult>;
   /** MSGR-14.11-DESKTOP: the viewer rendition (long edge <= viewEdge) of the SANITIZED image, or why the worker refused it; rejects like prepare(). */
-  view(bytes: Uint8Array): Promise<MediaViewResult>;
+  view(bytes: Uint8Array, signal?: AbortSignal): Promise<MediaViewResult>;
   /** MSGR-14.12-DESKTOP: the inline player's frames of the SANITIZED GIF (bounded by animEdge / animBudget / gifMaxFrames), or why the worker refused it; rejects like prepare(). */
   frames(bytes: Uint8Array, signal?: AbortSignal): Promise<MediaFramesResult>;
   /** MSGR-14.16-DESKTOP: the title / description of a fetched page, read as text in the worker; rejects on any failure (a refusal too). */
@@ -217,8 +217,11 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
   };
   const fail = (error: Error) => { const p = pending; pending = null; if (p) { p.cancel(); finish(p.job, error); } };
   // Only worker-owned returned pixels are erased here. Input belongs to the caller, which zeroes it after settlement.
-  const eraseFrames = (message: unknown) => {
-    if (isObject(message) && isObject(message.frames) && message.frames.rgba instanceof Uint8Array) message.frames.rgba.fill(0);
+  const erasePixels = (message: unknown) => {
+    if (!isObject(message)) return;
+    for (const rendition of [message.frames, message.view]) {
+      if (isObject(rendition) && rendition.rgba instanceof Uint8Array) rendition.rgba.fill(0);
+    }
   };
   const discardChannel = (c: MediaChannel) => { if (channel === c) channel = null; c.kill(); };
   const open = (): MediaChannel => {
@@ -226,13 +229,13 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
     const c = spawn();
     c.onMessage((message) => {
       const p = pending;
-      if (!p || channel !== c) { eraseFrames(message); return; }
+      if (!p || channel !== c) { erasePixels(message); return; }
       // A duplicate/late reply to a drained request cannot fail (or satisfy) a newer request on this channel.
-      if (isObject(message) && Number.isSafeInteger(message.id) && (message.id as number) < p.id) { eraseFrames(message); return; }
+      if (isObject(message) && Number.isSafeInteger(message.id) && (message.id as number) < p.id) { erasePixels(message); return; }
       const result = checks[p.job.purpose](message, p.id, p.job.bytes as Uint8Array);
       pending = null; p.cancel();
-      if (result === null) { eraseFrames(message); discardChannel(c); finish(p.job, new Error('media reply refused')); }
-      else if (p.job.signal?.aborted) { eraseFrames(message); finish(p.job, new Error('media request cancelled')); }
+      if (result === null) { erasePixels(message); discardChannel(c); finish(p.job, new Error('media reply refused')); }
+      else if (p.job.signal?.aborted) { erasePixels(message); finish(p.job, new Error('media request cancelled')); }
       else finish(p.job, null, result);
     });
     c.onExit(() => { if (channel === c) { channel = null; fail(new Error('media worker exited')); } });
@@ -277,7 +280,7 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
   };
   return Object.freeze({
     prepare: (bytes: Uint8Array) => enqueue(bytes, 'prepare') as Promise<MediaResult>,
-    view: (bytes: Uint8Array) => enqueue(bytes, 'view') as Promise<MediaViewResult>,
+    view: (bytes: Uint8Array, signal?: AbortSignal) => enqueue(bytes, 'view', signal) as Promise<MediaViewResult>,
     frames: (bytes: Uint8Array, signal?: AbortSignal) => enqueue(bytes, 'frames', signal) as Promise<MediaFramesResult>,
     preview: (page: Uint8Array) => enqueue(page, 'preview') as Promise<MediaPreview>,
     stop() {
