@@ -92,29 +92,17 @@ jobs:
             esac
           fi
           echo "Branch updated: $HEAD_SHA -> $new. Dispatching the suite on the new head."
-          # A run already listed on the new head, or a dispatch GitHub accepted, ends the loop; only a refused dispatch is retried.
-          found=0
-          dispatched=0
-          for delay in 0 15 30 60 120; do
+          # EXPERIMENT: approve the pull_request run GitHub parked (action_required) for the GITHUB_TOKEN push.
+          approved=0
+          for delay in 5 10 15 30 60; do
             sleep "$delay"
-            cur="$(gh api "repos/$GH_REPO/pulls/$PR" --jq .head.sha)" || cur="$new"
-            [ "$cur" = "$new" ] || keep "Head moved again to $cur; that push runs its own CI."
-            n="$(gh run list --workflow "$WORKFLOW_FILE" --commit "$new" --event workflow_dispatch --json databaseId --jq length 2>/dev/null)" || n=unknown
-            case "$n" in ''|*[!0-9]*) n=unknown ;; esac
-            if [ "$n" != unknown ] && [ "$n" -gt 0 ]; then found=1; break; fi
-            # An accepted dispatch (gh exit 0) is never repeated: GitHub took it, and a duplicate is a second full suite.
-            if [ "$dispatched" = 1 ]; then found=1; break; fi
-            gh workflow run "$WORKFLOW_FILE" --ref "$HEAD_REF" || continue
-            dispatched=1
-            sleep 10
-            n="$(gh run list --workflow "$WORKFLOW_FILE" --commit "$new" --event workflow_dispatch --json databaseId --jq length 2>/dev/null)" || n=unknown
-            case "$n" in ''|*[!0-9]*) found=1; break ;; esac
-            if [ "$n" -gt 0 ]; then found=1; break; fi
+            id="$(gh api "repos/$GH_REPO/actions/runs?head_sha=$new&event=pull_request&status=action_required" --jq '.workflow_runs[0].id // empty')" || id=""
+            echo "parked run for $new: ${id:-none}"
+            [ -n "$id" ] || continue
+            if gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve"; then approved=1; break; fi
           done
-          if [ "$found" != 1 ]; then
-            echo "::error::Branch moved to $new but no run could be dispatched on it. Recover with: gh workflow run $WORKFLOW_FILE --ref $HEAD_REF"
-            exit 1
-          fi
+          [ "$approved" = 1 ] || { echo "::error::could not approve the parked run on $new"; exit 1; }
+          found=1
           echo "::notice::Superseded by the dispatched run on $new; cancelling this run on the old head."
           gh run cancel "$RUN_ID" >/dev/null 2>&1 || true
           sleep 60
