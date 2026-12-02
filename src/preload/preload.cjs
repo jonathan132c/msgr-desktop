@@ -48,10 +48,11 @@
 // rows by index and the local Settings > Privacy Stories switch (MSGR-23.4-DESKTOP).
 // privacy.status and privacy.set read and change the Privacy screen's four synced settings by name + value (MSGR-16.1-DESKTOP).
 // notify.next takes the next in-window reaction notification: title, body and an opaque row ref (MSGR-19.6-DESKTOP).
+// chats.profile reads a direct chat's contact-profile Username row by its opaque row ref (MSGR-18.3-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
-  'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations', 'chats.status', 'chats.list', 'chats.contact', 'chats.start',
+  'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations', 'chats.profile', 'chats.status', 'chats.list', 'chats.contact', 'chats.start',
   'search.run', 'search.result', 'messages.open', 'messages.list',
   'chats.layout', 'chats.setLayout',
   'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',

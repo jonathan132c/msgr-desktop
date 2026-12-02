@@ -9,8 +9,8 @@
   if (!region || !rows || !bridge) return;
   const cards = new Map(), lifetime = 6000, cap = 3;
   // compose.js's `held` copy (MSGR-15.2-DESKTOP), verbatim.
-  const held = 'Not sent yet: the safety number with this contact changed. Review and accept it in Details to send.';
-  const heldGroup = "Not sent yet: the safety number of someone in this group changed. Open your chat with them and accept it in that chat's Details to send.";
+  const held = 'Not sent yet: the safety number with this contact changed. Review and accept it above the messages to send.';
+  const heldGroup = "Not sent yet: the safety number of someone in this group changed. Open your chat with them and accept it there to send.";
   let changes = 0, sends = 0;
   const signal = () => { region.dataset.changed = String(++changes); };
   const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };

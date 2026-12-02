@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "0b397a18375e43895310f0c5efcdbbe128ebe35beb1708a87568e94dd8f37769",
-  "startedAt": "2026-12-01T09:22:11.560Z",
+  "sourceDigest": "099d70b342d7adc8135a253a423e112c7d8d65094d47c45f7f66405bfcbbef5a",
+  "startedAt": "2026-12-02T01:54:49.196Z",
   "result": "pass",
   "checks": [
     {
@@ -3943,12 +3943,12 @@
           "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1379,
-              "y": 77,
+              "x": 1625,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1405,
-              "bottom": 103,
+              "right": 1651,
+              "bottom": 47,
               "shown": true
             },
             "text": "4",
@@ -4403,8 +4403,8 @@
         },
         "after": {
           "top": 1596,
-          "max": 3495,
-          "client": 577,
+          "max": 3439,
+          "client": 633,
           "width": 408,
           "count": 42,
           "anchor": {
@@ -4635,8 +4635,8 @@
         },
         "after": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3827,
+          "client": 581,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -4658,8 +4658,8 @@
       "observed": {
         "before": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3827,
+          "client": 581,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -5338,13 +5338,13 @@
           16,
           24
         ],
-        "elements": 709,
-        "textElements": 227,
+        "elements": 752,
+        "textElements": 233,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
         "textlessControlFont": {
-          "count": 85,
+          "count": 98,
           "elements": [
             "button#rail-chats.rail-item: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
@@ -5422,6 +5422,19 @@
             "svg.icon: 13.3333 -> 21.3333",
             "path: 13.3333 -> 21.3333",
             "button#details-close.button-icon.details-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#contact-profile-back.button-icon.contact-profile-back: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#contact-profile-voice.button-icon.contact-profile-action: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#contact-profile-video.button-icon.contact-profile-action: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "rect: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#safety-back.button-icon.safety-back: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
             "path: 13.3333 -> 21.3333",
             "button#stories-settings.stories-settings: 13.3333 -> 21.3333",
@@ -8894,12 +8907,12 @@
           "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1379,
-              "y": 77,
+              "x": 1625,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1405,
-              "bottom": 103,
+              "right": 1651,
+              "bottom": 47,
               "shown": true
             },
             "text": "4",
@@ -9073,11 +9086,11 @@
           "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1549,
+              "x": 1441,
               "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1575,
+              "right": 1467,
               "bottom": 47,
               "shown": true
             },
@@ -9363,8 +9376,8 @@
         },
         "after": {
           "top": 1596,
-          "max": 3495,
-          "client": 577,
+          "max": 3439,
+          "client": 633,
           "width": 408,
           "count": 42,
           "anchor": {
@@ -9579,8 +9592,8 @@
         },
         "after": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3827,
+          "client": 581,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -9598,8 +9611,8 @@
       "columnClose": {
         "before": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3827,
+          "client": 581,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -10412,13 +10425,13 @@
         16,
         24
       ],
-      "elements": 709,
-      "textElements": 227,
+      "elements": 752,
+      "textElements": 233,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
       "textlessControlFont": {
-        "count": 85,
+        "count": 98,
         "elements": [
           "button#rail-chats.rail-item: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
@@ -10496,6 +10509,19 @@
           "svg.icon: 13.3333 -> 21.3333",
           "path: 13.3333 -> 21.3333",
           "button#details-close.button-icon.details-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#contact-profile-back.button-icon.contact-profile-back: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#contact-profile-voice.button-icon.contact-profile-action: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#contact-profile-video.button-icon.contact-profile-action: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "rect: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#safety-back.button-icon.safety-back: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
           "path: 13.3333 -> 21.3333",
           "button#stories-settings.stories-settings: 13.3333 -> 21.3333",

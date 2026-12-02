@@ -72,12 +72,13 @@
   const attachButton = by('composer-attach'), conversation = by('conversation'), transcript = by('transcript');
   if (!composer || !field || !sendButton || !rows) return;
   const say = (text) => { if (note) { note.hidden = text === ''; note.textContent = text; } };
-  // MSGR-15.2-DESKTOP `held`: taken, but kept unsent until the changed safety number is accepted (Details).
+  // MSGR-15.2-DESKTOP `held`: taken, but kept unsent until the changed safety number is accepted (MSGR-18.3-DESKTOP: in the
+  // warning above the messages, which stays in the conversation).
   // MSGR-11.79-DESKTOP: `unsupported` also says the text was kept (restore() puts it back; main refuses before writing anything).
   const told = Object.freeze({ unsupported: "Can't send to this chat. Your message is still here.", failed: "Couldn't send. Your message is still here. Try again.", sent: '',
-    held: 'Not sent yet: the safety number with this contact changed. Review and accept it in Details to send.',
-    // A group's Details has no safety number (safety.js is direct-only): the member's own chat is where it is accepted.
-    heldGroup: "Not sent yet: the safety number of someone in this group changed. Open your chat with them and accept it in that chat's Details to send." });
+    held: 'Not sent yet: the safety number with this contact changed. Review and accept it above the messages to send.',
+    // A group has no safety number (safety.js is direct-only): the member's own chat is where it is accepted.
+    heldGroup: "Not sent yet: the safety number of someone in this group changed. Open your chat with them and accept it there to send." });
   const toldFile = Object.freeze({ 'too-large': 'This file is too large. Attachments can be up to 100 MB.', unsupported: "Can't send attachments to this chat.",
     failed: "Couldn't send the attachment. Select Send to try again.", unavailable: "Couldn't add the file now. If attachments are waiting, select Send to retry them first.", other: "Couldn't send the attachment. Try again.",
     unavailableOtherChat: "Couldn't add the file now. Attachments are waiting in another chat. Return to that chat to retry them, then add this file again.",
@@ -86,7 +87,7 @@
     'image-malformed': "This image couldn't be checked for hidden details (like location), so it wasn't sent.",
     'image-too-large': "This image is too large to remove its hidden details (like location). Images can be up to 32 MB.",
     // MSGR-15.2-DESKTOP: taken, kept unsent until the changed safety number is accepted.
-    held: 'Attachment not sent yet: the safety number with this contact changed. Review and accept it in Details to send.' });
+    held: 'Attachment not sent yet: the safety number with this contact changed. Review and accept it above the messages to send.' });
   const toldSave = "Couldn't save the file. Try again.", toldSending = 'Sending the attachment…';
   const grow = () => { if (field.style) { field.style.height = ''; if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight}px`; } };
   // MSGR-11.79-DESKTOP: a change of the field's WIDTH (window resize, details panel, columns) rewraps its text, so its height is
@@ -304,7 +305,7 @@
   });
   // MSGR-14.6-DESKTOP: editing an own message.
   const toldEdit = Object.freeze({ expired: "This message can't be edited any more. Messages can be edited for 24 hours.", unsupported: "Can't edit messages in this chat.",
-    failed: "Couldn't save the edit. Your text is still here. Try again.", held: 'Edit not sent yet: the safety number with this contact changed. Review and accept it in Details to send.', editing: 'Editing your message. Press Escape to cancel.' });
+    failed: "Couldn't save the edit. Your text is still here. Try again.", held: 'Edit not sent yet: the safety number with this contact changed. Review and accept it above the messages to send.', editing: 'Editing your message. Press Escape to cancel.' });
   // MSGR-14.7-DESKTOP: the menu's second item, Delete for me, hands the row to its Delete action (delete.js confirms first).
   const menu = by('message-menu'), menuEdit = by('message-menu-edit'), menuDelete = by('message-menu-delete');
   const menuItems = [menuEdit, menuDelete].filter((n) => n !== null);

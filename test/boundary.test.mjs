@@ -17,6 +17,8 @@ import { chatRequestsBoundary } from '../dist/main/chat-requests-boundary.js';
 import { createChatReport } from '../dist/main/chat-report.js';
 import { chatReportBoundary } from '../dist/main/chat-report-boundary.js';
 import { chatsBoundary } from '../dist/main/chats-boundary.js';
+import { createContactProfile } from '../dist/main/contact-profile.js';
+import { contactProfileBoundary } from '../dist/main/contact-profile-boundary.js';
 import { createDiagnosticsHandlers } from '../dist/main/diagnostics.js';
 import { createDisappearing } from '../dist/main/disappearing.js';
 import { disappearingBoundary } from '../dist/main/disappearing-boundary.js';
@@ -177,6 +179,15 @@ test('MSGR-16.1-DESKTOP: on an unlinked computer privacy.status is unsynced and 
 const notifyHandlers = notifyBoundary(() => null);
 const profileHandlers = profileBoundary({ profiles: () => null, store: () => null, chats: () => null, own: () => null,
   protection: { revealAllowed: () => false, revision: () => 0 } });
+// MSGR-18.3-DESKTOP: chats.profile over an unlinked computer (no listed chat: every ref refused, nothing read).
+const contactProfileHandlers = contactProfileBoundary(() => createContactProfile({ store: () => null, linked: () => false, members: () => [] }));
+
+test('MSGR-18.3-DESKTOP: on an unlinked computer chats.profile refuses whole (no listed direct chat), and a malformed ref too', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  const call = (payload) => dispatchCapability(contactProfileHandlers, { senderUrl: entry, entrypoint: entry, channel: 'chats.profile', payload });
+  await assert.rejects(call({ ref: 'a'.repeat(32) }), /capability refused/);
+  await assert.rejects(call({ ref: 'nope' }), /capability refused/);
+});
 
 test('MSGR-19.6-DESKTOP: with no notifier notify.next finds nothing; an extended payload refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
@@ -231,7 +242,7 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
-    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers].map((table) => Object.keys(table));
+    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, contactProfileHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

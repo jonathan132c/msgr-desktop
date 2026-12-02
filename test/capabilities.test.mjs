@@ -33,7 +33,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
   assert.deepEqual(Object.keys(capabilities),
     ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install', 'link.status', 'link.newCode',
       'settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations',
-      'chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
+      // MSGR-18.3-DESKTOP: the contact profile's read-only chats.profile, just before chats.status.
+      'chats.profile', 'chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
       'chats.layout', 'chats.setLayout',
       'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
       // MSGR-13.5-DESKTOP: the folder delete's Undo, kept beside the other chats.folder* channels.

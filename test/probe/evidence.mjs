@@ -108,6 +108,8 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/username.ts', 'src/main/username-ports.ts', 'src/main/username-boundary.ts', 'src/renderer/username.js', 'src/renderer/username.css',
   // MSGR-15.7-DESKTOP: Block / Unblock: the service, its block-list client and boundary main.ts composes at launch, and its script.
   'src/main/chat-block.ts', 'src/main/chat-block-ports.ts', 'src/main/chat-block-boundary.ts', 'src/renderer/block.js',
+  // MSGR-18.3-DESKTOP: the contact profile's read-only service and boundary main.ts composes at launch, and its script.
+  'src/main/contact-profile.ts', 'src/main/contact-profile-boundary.ts', 'src/renderer/contact-profile.js',
   // MSGR-16.12-DESKTOP: Help and About's boundary main.ts composes at launch, the settings scripts and the license-list build step.
   'src/main/about-boundary.ts', 'src/renderer/settings-nav.js', 'src/renderer/settings-sections.js', 'src/renderer/about.js', 'scripts/licenses.mjs',
   // and the installed version's release-notes build step and its input.

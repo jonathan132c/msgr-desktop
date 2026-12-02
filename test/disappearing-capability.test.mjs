@@ -49,7 +49,8 @@ test('timer.js is the only renderer script that invokes the timer channels, only
   assert.deepEqual(callers, ['timer.js']);
   const timer = await read('src/renderer/timer.js');
   assert.doesNotMatch(timer, /localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|console\.|innerHTML|outerHTML|insertAdjacentHTML/);
-  assert.equal((timer.match(/if \(!event\.isTrusted/g) ?? []).length, 4, 'the menu button, a menu choice, a Settings click and a Settings key each refuse a synthetic event');
+  assert.equal((timer.match(/if \(!event\.isTrusted/g) ?? []).length, 5,
+    'the menu button, (MSGR-18.3-DESKTOP) the contact profile row, a menu choice, a Settings click and a Settings key each refuse a synthetic event');
 });
 
 test('MSGR-11.109 AC6: disappearing.ts is the sole executable owner of the presets, labels and announcement wording; timer.js holds no copy', async () => {

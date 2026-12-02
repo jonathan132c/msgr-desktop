@@ -10,6 +10,8 @@
 //     #row-menu data-ref; it acts on THAT ref, never a row index).
 //   - a direct request's button.request-block in #request-rows (requests.js renders it beside Accept / Report; requests.js
 //     reloads its list when #block-confirm data-acted moves).
+//   - MSGR-18.3-DESKTOP: the contact profile's #contact-profile-block for the same selected direct chat, labelled here from the
+//     same chats.blockStatus answer ("Block <first name>" / "Unblock <first name>", hidden while unknown).
 // Each only OPENS the modal #block-confirm (naming the person; focus on Cancel; Tab stays inside; its copy discloses what
 // happens), and only on a trusted click. Cancel or Escape closes it, sends NOTHING and returns focus to the opener; only a
 // TRUSTED click on #block-ok sends ONE chats.block / chats.unblock for the ref it was opened on. Nothing here unblocks on its
@@ -78,7 +80,9 @@
   const selected = () => (rows ? Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null : null);
   const directRow = () => { const row = selected(); return row && row.dataset.kind === 'direct' ? row : null; };
   let ref = '', loads = 0, timer = null, shown = null;
-  const clear = () => { shown = null; if (section) { section.hidden = true; section.dataset.state = 'none'; } };
+  const profileBlock = by('contact-profile-block');
+  const firstName = (title) => (title || 'Unknown').trim().split(/\s+/)[0] || 'Unknown';
+  const clear = () => { shown = null; if (profileBlock) profileBlock.hidden = true; if (section) { section.hidden = true; section.dataset.state = 'none'; } };
   const load = async () => {
     if (!section || !stateNode || !opener) return;
     const to = ref;
@@ -90,6 +94,7 @@
       shown = s.blocked === true;
       stateNode.textContent = shown ? 'You blocked this person' : 'Not blocked';
       opener.textContent = shown ? 'Unblock' : 'Block';
+      if (profileBlock) { profileBlock.textContent = `${shown ? 'Unblock' : 'Block'} ${firstName(directRow()?.dataset.title)}`; profileBlock.hidden = false; }
       section.hidden = false; section.dataset.state = shown ? 'blocked' : 'unblocked';
     }
     section.dataset.loads = String(++loads);
@@ -116,6 +121,12 @@
       if (event.isTrusted !== true || ref === '' || shown === null) return;
       ask(ref, directRow()?.dataset.title ?? '', shown, opener);
     });
+    if (profileBlock) {
+      profileBlock.addEventListener('click', (event) => {
+        if (event.isTrusted !== true || ref === '' || shown === null) return;
+        ask(ref, directRow()?.dataset.title ?? '', shown, profileBlock);
+      });
+    }
     follow();
   }
 

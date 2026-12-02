@@ -467,7 +467,7 @@ test('reply-accepted-states: a production held answer clears the field, keeps th
   assert.deepEqual([answer.sent, answer.state], [true, 'held']);
   const card = v.card('mara'); assert.ok(card, 'a held reply keeps its card so the user learns it was not delivered');
   assert.deepEqual([card.dataset.state, field.value, card.children[3].hidden], ['held', '', false], 'taken: the field clears, the note shows');
-  assert.equal(card.children[3].textContent, 'Not sent yet: the safety number with this contact changed. Review and accept it in Details to send.');
+  assert.equal(card.children[3].textContent, 'Not sent yet: the safety number with this contact changed. Review and accept it above the messages to send.');
   assert.equal((await f.transcript(names.mara)).filter((m) => m.outgoing && m.text === 'accepted held').length, 1);
   await v.advance(6000); same(v.card('mara'), null, 'the held card still expires on its own timer');
 }));

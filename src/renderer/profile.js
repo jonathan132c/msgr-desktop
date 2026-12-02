@@ -8,7 +8,8 @@
   // profile name is written here, into #details-name under it.
   const portrait = by('details-avatar'), detailsName = by('details-name'), about = by('details-about'), members = by('details-members');
   const roster = by('details-members-section');
-  const rail = by('rail-profile'), bridge = window.msgr;
+  // MSGR-18.3-DESKTOP: the contact profile's large avatar mirrors the details portrait (same answer, same withdrawal).
+  const rail = by('rail-profile'), contactAvatar = by('contact-profile-avatar'), bridge = window.msgr;
   if (!bridge || !rows || !header || !workspace || !portrait || !detailsName || !about || !members || !roster || !rail) return;
   const refPattern = /^[0-9a-f]{32}$/;
   const paintings = new Map();
@@ -49,7 +50,7 @@
     paintings.set(node, { key, canvas });
   }
   function clearDetails() {
-    clear(portrait);
+    clear(portrait); if (contactAvatar) clear(contactAvatar);
     portrait.hidden = true; about.hidden = true; write(portrait, ''); write(about, '');
     for (const row of [...members.children]) clear(row.firstElementChild);
     roster.hidden = true; members.replaceChildren(); members.removeAttribute('aria-busy'); rosterRevision = -1;
@@ -91,6 +92,7 @@
     portrait.hidden = false;
     if (answer?.found) {
       paint(portrait, answer, `${ref}:${answer.revision}`);
+      if (contactAvatar) paint(contactAvatar, answer, `${ref}:${answer.revision}`);
       write(about, answer.about); about.hidden = !answer.about;
     }
   }
@@ -110,7 +112,7 @@
     if (selected !== ref) {
       cancelRefresh(); selected = ref; clear(header); clearDetails(); showName(current?.row.dataset.title || '');
     }
-    const allowed = new Set([...items.map((item) => item.node), header, portrait, rail,
+    const allowed = new Set([...items.map((item) => item.node), header, portrait, rail, contactAvatar,
       ...[...members.children].map((row) => row.firstElementChild)]);
     for (const node of paintings.keys()) if (!allowed.has(node)) clear(node);
     if (!current) { clear(header); clearDetails(); showName(''); }

@@ -39,7 +39,8 @@ test('the registry gains exactly chats.status, chats.list, chats.contact and cha
       assert.doesNotMatch(field, /aci|hash|number|phone|profile|uuid|guid|query|search|key/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'sync\.conversation', 'sync\.conversations', 'chats\.status', 'chats\.list', 'chats\.contact', 'chats\.start',\n/);
+  // MSGR-18.3-DESKTOP's read-only chats.profile sits between the sync channels and these (test/contact-profile-capability.test.mjs).
+  assert.match(await read('src/preload/preload.cjs'), /'sync\.conversation', 'sync\.conversations', 'chats\.profile', 'chats\.status', 'chats\.list', 'chats\.contact', 'chats\.start',\n/);
 });
 
 test('AC1 production UI: the rows show pinned first then newest, with the Pinned label, unread and @ badges, the draft preview and Note to Self', async () => {

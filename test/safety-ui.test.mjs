@@ -1,5 +1,5 @@
-// MSGR-15.2-DESKTOP through the verbatim renderer scripts (fixtures/chats/chats-ui.mjs `safety: true, composer: true`: ui.js +
-// chats.js + compose.js + safety.js in one vm context) over the production dispatcher and the real message path
+// MSGR-15.2-DESKTOP through the verbatim renderer scripts (fixtures/chats/chats-ui.mjs `safety: true, composer: true,
+// contactProfile: true`: ui.js + chats.js + compose.js + safety.js + contact-profile.js in one vm context) over the production dispatcher and the real message path
 // (fixtures/messages/harness.mjs `safety: true`). Waits are on the scripts' own data-* signals (until(), bounded and named).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,15 +12,23 @@ import { alice, bob, messagesFixture } from './fixtures/messages/harness.mjs';
 import { peerDevice, textDoc } from './fixtures/messages/peers.mjs';
 
 const ALICE = 'Alice Liddell';
-const ui = (f) => loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), { safety: true, composer: true });
+// MSGR-18.3-DESKTOP: the safety-number screen is reached through the contact profile (contact-profile.js): the header's avatar +
+// name block opens the profile, its Verify safety number row opens this screen. (chats.profile / profiles.view are not served by
+// this harness: refused, so the profile's Username / Profile name rows stay hidden; the navigation is what these suites need.)
+const ui = (f) => loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), { safety: true, composer: true, contactProfile: true });
 const loads = (c) => Number(c.by('safety').dataset.loads ?? 0);
-/** Opens Alice's chat in the UI; resolves once safety.js rendered its first answer for it. */
+const profileLoads = (c) => Number(c.by('contact-profile').dataset.loads ?? 0);
+/** Opens Alice's chat in the UI, then (trusted) her contact profile and its Verify safety number row; resolves on the screen. */
 async function openAlice(f) {
   const c = await ui(f);
   await c.rendered(1);
   await c.until(() => c.row(ALICE) !== null, 'Alice listed');
   c.row(ALICE).click();
   await c.until(() => loads(c) >= 1, 'first safety.status answered');
+  c.by('conversation-profile').dispatch('click', { isTrusted: true });
+  await c.until(() => profileLoads(c) >= 1, 'the contact profile answered');
+  c.by('contact-profile-verify').dispatch('click', { isTrusted: true });
+  await c.until(() => !c.by('safety').hidden, 'the safety-number screen shows');
   return c;
 }
 const shown = (c) => ({ groups: c.by('safety-digits').children.map((g) => g.textContent), state: c.by('safety-state').textContent,
@@ -35,6 +43,27 @@ async function pinnedFixture() {
   for (const n of [1, 2]) await f.reads(f.device(alice, n));
   return f;
 }
+
+test('MSGR-18.3 the safety-number screen is reached only through the contact profile: selecting a direct chat shows none, its banner stays in the conversation', async () => {
+  const f = await pinnedFixture();
+  try {
+    const c = await ui(f);
+    await c.rendered(1);
+    await c.until(() => c.row(ALICE) !== null, 'Alice listed');
+    c.row(ALICE).click();
+    await c.until(() => loads(c) >= 1, 'first safety.status answered');
+    assert.equal(c.by('safety').hidden, true, 'not in the default Details any more');
+    assert.equal(c.by('safety-changed').parentNode.id, 'conversation', 'the changed warning and Accept live in the conversation');
+    c.by('conversation-profile').dispatch('click', { isTrusted: true });
+    await c.until(() => profileLoads(c) >= 1, 'the contact profile answered');
+    assert.equal(c.by('safety').hidden, true, 'nor in the profile itself');
+    assert.equal(c.by('contact-profile-verify-value').textContent, 'Not verified', 'the row says the state');
+    c.by('contact-profile-verify').dispatch('click', { isTrusted: true });
+    assert.deepEqual([c.by('safety').hidden, c.by('safety-back').hidden, c.by('details').dataset.screen], [false, false, 'safety'], 'its Verify row opens the screen, with Back');
+    c.by('safety-back').dispatch('click', { isTrusted: true });
+    assert.deepEqual([c.by('safety').hidden, c.by('contact-profile').hidden], [true, false], 'Back returns to the profile');
+  } finally { await f.cleanup(); }
+});
 
 test('AC1 the details show the 60 digits as 12 groups of 5 and paint the QR module matrix, one dark square per dark module', async () => {
   const f = await pinnedFixture();

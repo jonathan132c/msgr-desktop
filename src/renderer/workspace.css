@@ -71,6 +71,7 @@
   --ws-safety-digits-tracking: 1px;
   --ws-reaction-columns: 6;              /* MSGR-14.5: the picker's rows of six, the phone's quick row width (no reference artboard) */
   --ws-safety-qr-max: 200px;            /* MSGR-15.2: the QR fits the details column's card (no reference artboard); painted in link.css's QR pair */
+  --ws-profile-avatar: 96px;             /* MSGR-18.3: the contact profile's large rounded-square avatar (ticket row list; no desktop artboard in design/exports) */
   --ws-timer-option-min: 150px;          /* MSGR-14.9: DesktopSettings.dc.html default-timer grid: minmax(150px, 1fr), gap 8px */
   --ws-timer-option-gap: 8px;
   --ws-timer-option-height: 48px;        /* reference option button min-height 48px, radius 14px, checked border 2px */
@@ -674,7 +675,7 @@ button:disabled { cursor: default; }
 .details-row { min-height: var(--size-control); padding: 0 var(--space-4); display: flex; align-items: center;
   justify-content: space-between; gap: var(--space-2); border-bottom: var(--ws-line) solid var(--color-bg); }
 .details-row:last-child { border-bottom: 0; }
-.avatar[data-profile-ref], #details-avatar, .rail-profile, .profile-member .avatar { position: relative; overflow: hidden; }
+.avatar[data-profile-ref], #details-avatar, #contact-profile-avatar, .rail-profile, .profile-member .avatar { position: relative; overflow: hidden; }
 .profile-pixels { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .profile-member { justify-content: flex-start; }
 /* Named gap (MSGR-15.18-DESKTOP; MSGR-11.204-DESKTOP nit 9): no artboard has the details portrait or the Members list;
@@ -700,6 +701,35 @@ button:disabled { cursor: default; }
   background: var(--color-warn-soft); color: var(--color-warn); }
 .safety-changed-text { margin: 0; line-height: 1.4; }
 .safety-help { margin: 0; font-size: var(--ws-meta-size); }
+/* MSGR-18.3-DESKTOP contact profile (contact-profile.js), rendered to the ticket's Contact info row list (design of record: the
+   claude.ai artifact JFYEPyG36XYffcSr2oavRU; design/exports holds no desktop Contact info artboard, named gap). The header's avatar
+   + name block is one 44 px quiet button. The panel is the details column's own vocabulary: the 44 px icon Back, the large
+   rounded-square avatar on the accent-dim fill, the name at the details title size with the accent check, 44 px actions, two 16 px
+   surface cards of 44 px rows (value muted, Verified in the accent, the username mono, a chevron), and a full-width 44 px
+   destructive button on the warn pair. A sub-screen (#details data-screen profile | safety) replaces the default details content;
+   the changed-identity warning sits in the conversation, inset as the pinned banner. */
+.conversation-who { flex: 1 1 200px; min-width: 0; min-height: var(--size-control); display: flex; align-items: center; gap: var(--space-3); padding: 0;
+  border: 0; border-radius: var(--ws-control-radius); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.conversation-who:focus-visible, .contact-profile-row:focus-visible, .contact-profile-block:focus-visible, .contact-profile-action:focus-visible,
+.contact-profile-back:focus-visible, .safety-back:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.details[data-screen="profile"] > :not(#contact-profile), .details[data-screen="safety"] > :not(#safety) { display: none; }
+.contact-profile { display: flex; flex-direction: column; gap: var(--space-4); }
+.contact-profile-back, .safety-back { align-self: flex-start; }
+.contact-profile-avatar { align-self: center; width: var(--ws-profile-avatar); height: var(--ws-profile-avatar); border-radius: var(--radius-6);
+  font-size: var(--ws-details-title); background: var(--color-accent-soft); color: var(--color-accent); }
+.details .contact-profile-name { margin: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-1); font-family: var(--font-display);
+  font-weight: 700; font-size: var(--ws-details-title); text-transform: none; letter-spacing: normal; color: var(--color-text); overflow-wrap: anywhere; }
+.contact-profile-actions { display: flex; justify-content: center; gap: var(--space-2); }
+.contact-profile-action:disabled { opacity: var(--ws-typing-dim); }
+.contact-profile-row { min-height: var(--size-control); width: 100%; border: 0; background: none; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.contact-profile-row:disabled { cursor: default; }
+.contact-profile-card:not(:has(> .details-row:not([hidden]))) { display: none; }
+.contact-profile-value { display: inline-flex; align-items: center; gap: var(--space-1); }
+.contact-profile-mono { font-family: var(--font-mono); }
+.details-value[data-state="verified"] { color: var(--color-accent); }
+.contact-profile-block { width: 100%; min-height: var(--size-control); border: 0; border-radius: var(--ws-control-radius); padding: 0 var(--space-4);
+  background: var(--color-warn-soft); color: var(--color-warn); font: inherit; font-weight: 600; cursor: pointer; }
+.conversation > .safety-changed { margin: var(--space-3) var(--space-6) 0; }
 /* MSGR-13.5-DESKTOP deleting a chat folder (folders.js; no reference artboard, named gap). The confirm is a modal over the
    whole window (the workspace and Settings alike): the folder menu's surface panel (radius 16, surface) centred, holding its
    own heading and copy (below; not link.css .unlink-dialog h3 / p) and the Unlink this computer confirm's Cancel / Delete

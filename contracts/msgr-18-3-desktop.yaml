@@ -1,0 +1,33 @@
+# Blackboard contract record for MSGR-18.3-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below,
+# the other tickets' lists and the registry in src/main/security.ts in agreement; test/contact-profile-capability.test.mjs
+# pins the schema and its whole-call refusals.
+key: MSGR-18.3-DESKTOP
+
+# The ONE renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated, read-only). A chat
+# crosses only as the chat list's opaque 32-hex row ref of a DIRECT chat listed now, re-derived in the main process
+# (contact-profile.ts); a malformed, unknown, group or Note to Self ref refuses the whole call.
+#   chats.profile {ref} -> {username}: the Username row; the phone-synced contact's username ('' when unknown), a deliberate
+#     widening the Username row requires (chats.list never returns a titled chat's username).
+# No aci, number hash, conversation id, profile key or identity key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - chats.profile
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Reused, not added: the panel's other rows drive the flows that already exist, over their own published capabilities.
+reuses:
+  profileName: 'profiles.view (MSGR-15.18-DESKTOP): the decrypted profile name for the Profile name row (hidden when none is shared); profile.js paints the shared picture on the large avatar, else the initials tile'
+  timer: 'chats.timer / chats.setTimer (MSGR-14.9-DESKTOP): the row opens timer.js''s existing preset menu; one sentSync timerUpdate as before'
+  safetyNumber: 'safety.status / safety.verify (MSGR-15.2-DESKTOP): Verify safety number opens the existing screen, now reached only from the profile; the changed-identity warning and Accept stay in the conversation'
+  block: 'chats.blockStatus / chats.block / chats.unblock (MSGR-15.7-DESKTOP): Block <first name> opens block.js''s existing confirm; the server block list first, then one blockSync, as before'
+
+localState:
+  stored: 'nothing: chats.profile reads the synced contacts the initial sync already owns'
+  noLog: 'nothing in contact-profile.ts, contact-profile-boundary.ts or contact-profile.js logs'
+
+prerequisites:
+  calls: 'Voice and Video render only where the conversation header offers calls; desktop calls are not built, so they never show today'
+  mute: 'omitted: desktop has no mute setting'
+  artboard: 'design of record is the claude.ai artifact JFYEPyG36XYffcSr2oavRU (Contact info); design/exports holds no desktop Contact info artboard, so the panel reuses the details column vocabulary'

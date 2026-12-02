@@ -3,6 +3,10 @@
 // authority is window.msgr.invoke over safety.status / safety.verify / safety.accept, naming the selected DIRECT chat only by
 // its opaque row ref (#chat-rows, as compose.js does); the main process re-derives everything. Text is written with
 // textContent only.
+//   - MSGR-18.3-DESKTOP: #safety is the Verify safety number screen the contact profile opens (contact-profile.js shows and
+//     hides it; this script never does); the changed warning (#safety-changed, with Accept) lives in the conversation. This
+//     script also writes the profile's Verify safety number value (#contact-profile-verify-value: Verified / Not verified,
+//     data-state verified | unverified) and the profile title's check (#contact-profile-verified), as it writes the header badge.
 //   - #safety in #details shows the 60-digit safety number as 12 groups of 5 (span.safety-group, the mono token font) and
 //     paints the QR module matrix (the phone scans it; this computer never uses a camera) on #safety-qr, as link.js paints
 //     the link code, in the same QR pair (link.css --link-qr-light / --link-qr-dark: dark on light in both modes); #safety-state says Not verified / Verified / Changed.
@@ -21,6 +25,7 @@
   const digitsNode = by('safety-digits'), qr = by('safety-qr'), stateNode = by('safety-state'), verify = by('safety-verify');
   const changed = by('safety-changed'), accept = by('safety-accept'), note = by('safety-note'), badge = by('conversation-verified');
   const help = by('safety-help');
+  const profileRow = by('contact-profile-verify'), profileValue = by('contact-profile-verify-value'), profileCheck = by('contact-profile-verified');
   const bridge = window.msgr;
   if (!bridge) return;
   const refreshMs = 3000;
@@ -55,9 +60,19 @@
     verify.hidden = !(s.state === 'unverified' && shown !== ''); verify.disabled = busy;
     changed.hidden = s.state !== 'changed'; accept.disabled = busy || shown === '';
     if (badge) badge.hidden = s.state !== 'verified';
-    section.hidden = false; section.dataset.state = s.state;
+    profile(s.state === 'verified');
+    section.dataset.state = s.state;
   };
-  const clear = () => { shown = ''; section.hidden = true; changed.hidden = true; if (badge && ref !== '') badge.hidden = true; say(''); section.dataset.state = 'none'; };
+  /** The contact profile's Verify safety number value and title check (MSGR-18.3-DESKTOP). */
+  const profile = (verified) => {
+    const value = verified ? words.verified : words.unverified;
+    if (profileValue) { profileValue.textContent = value; profileValue.dataset.state = verified ? 'verified' : 'unverified'; }
+    if (profileRow) profileRow.setAttribute('aria-label', `Verify safety number, ${value}`);
+    if (profileCheck) profileCheck.hidden = !verified;
+  };
+  const clear = () => {
+    shown = ''; changed.hidden = true; if (badge && ref !== '') badge.hidden = true; say(''); profile(false); section.dataset.state = 'none';
+  };
   const load = async () => {
     const to = ref;
     if (to === '') return;

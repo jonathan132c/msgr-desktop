@@ -23,6 +23,8 @@ import { createChatBlock } from './chat-block.js';
 import { chatBlockBoundary } from './chat-block-boundary.js';
 import { httpsChatBlocks } from './chat-block-ports.js';
 import { chatsBoundary } from './chats-boundary.js';
+import { createContactProfile } from './contact-profile.js';
+import { contactProfileBoundary } from './contact-profile-boundary.js';
 import { createChats } from './chats.js';
 import { createDeliverySession } from './delivery.js';
 import { deliveryBoundary } from './delivery-boundary.js';
@@ -457,6 +459,10 @@ const usernamesSettings = createUsernames({ store: () => openStore, linked: () =
 const blockClient = usernameSend ? httpsChatBlocks(usernameSend, deviceAuth) : null;
 const chatBlock = createChatBlock({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', members: () => chats.members(),
   pending: () => chats.pending(), client: () => blockClient, emit: (event) => accountSync.emit(event), now: Date.now });
+// The contact profile's Username row (MSGR-18.3-DESKTOP): a listed direct chat's peer re-derived from the renderer's row ref
+// here, read-only over the synced contacts; the panel's timer, safety number and Block use the existing services above.
+const contactProfile = createContactProfile({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
+  members: () => chats.members() });
 // Private link previews (MSGR-14.16-DESKTOP): built ONLY here on the sending computer, only on the user's explicit Generate
 // preview with the synced "Generate link previews" setting on, for a direct chat's first https link. The page is fetched in
 // this process over node:https with every hop's resolved address validated first (no private / local target, <= 3
@@ -580,6 +586,8 @@ void app.whenReady().then(async () => {
     ...usernameBoundary(() => usernamesSettings),
     // MSGR-15.7-DESKTOP: Block / Unblock a direct chat or request by its opaque row ref (server first, then one own-device blockSync).
     ...chatBlockBoundary(() => chatBlock),
+    // MSGR-18.3-DESKTOP: the contact profile's Username row for a direct chat, by its opaque row ref (read-only).
+    ...contactProfileBoundary(() => contactProfile),
     // MSGR-16.12-DESKTOP: Help and About: this app's version, and a fixed named link (never a renderer URL) in the OS default browser.
     ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
     // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).

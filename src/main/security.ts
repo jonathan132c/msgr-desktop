@@ -227,6 +227,10 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * numberPrivacySync. No aci, number, hash or key crosses.
  * notify.next (MSGR-19.6-DESKTOP, notify-boundary.ts): READ-ONLY toward the store; takes the oldest in-window reaction
  * notification (title, body and the chat's opaque row ref) composed while the window was focused. No aci, id or emoji crosses.
+ * chats.profile (MSGR-18.3-DESKTOP, contact-profile-boundary.ts, kept just before chats.status): READ-ONLY; the contact profile's
+ * Username row for a DIRECT chat by the chat list's opaque row ref (re-derived against the chats listed now; anything else
+ * refuses whole): the phone-synced contact's username, '' when unknown (the ticket's deliberate widening). The panel's other
+ * rows use the existing channels. No aci, conversation id, hash or key crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -264,6 +268,8 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', title: 'string', kind: 'string', onTop: 'boolean' }) as FieldSpec }),
   'sync.conversations': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', rows: 'conversationRows' }) as FieldSpec }),
+  'chats.profile': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', username: 'string' }) as FieldSpec }),
   'chats.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number', contacts: 'number', revision: 'number' }) as FieldSpec }),
   'chats.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
@@ -524,6 +530,7 @@ export interface CapabilityContract {
     numberVisibility: string; findByNumber: string } };
   'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
   'notify.next': { request: Record<string, never>; response: { schemaVersion: number; found: boolean; ref: string; title: string; body: string } };
+  'chats.profile': { request: { ref: string }; response: { schemaVersion: number; username: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };

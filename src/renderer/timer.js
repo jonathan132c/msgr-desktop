@@ -14,6 +14,9 @@
 //     presets, shown once a default is synced (chats.timer's default-only form, ref ''); one roving tabindex (the checked radio
 //     0, the others -1); arrows move AND select, Home / End jump; only a trusted click or key sends ONE
 //     settings.setDefaultTimer; #timers-status says the answer.
+// MSGR-18.3-DESKTOP: the contact profile's Disappearing messages row (#contact-profile-timer) is a second trigger of the SAME
+// menu (placed under the row, focus returned to it), shown with this script's current label (#contact-profile-timer-value,
+// Off when none) and disabled where the header button is hidden; nothing else differs.
 // MSGR-11.109-DESKTOP: no preset table, label or sentence lives here. The presets and their labels are the latest chats.timer
 // answer's (`presets` / `presetLabels`, owned by src/main/disappearing.ts) and every announcement is the setter answer's own
 // `announcement`; only the two failure lines are this script's. Each answered chat's header line is kept on its row
@@ -27,6 +30,8 @@
   if (!rows || !button || !menu || !live || !line || !lineText) return;
   const bridge = window.msgr;
   if (!bridge) return;
+  const profileRow = by('contact-profile-timer'), profileValue = by('contact-profile-timer-value');
+  let opener = button;
   const pollMs = 3000;
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
   const rowOf = (ref) => Array.from(rows.children).find((r) => r.dataset.ref === ref) ?? null;
@@ -45,6 +50,11 @@
     write(lineText, text); line.hidden = !on;
     button.hidden = !(t !== null && t.found === true && t.settable === true);
     current = t !== null && t.found === true ? t.seconds : 0; button.dataset.seconds = String(current);
+    if (profileRow && profileValue) {
+      const label = t !== null && t.found === true ? String(t.label) : '';
+      write(profileValue, label); profileRow.setAttribute('aria-label', label === '' ? 'Disappearing messages' : `Disappearing messages, ${label}`);
+      profileRow.disabled = button.hidden;
+    }
   };
   /** Keeps an answered chat's line on its own row (ui.js shows it at the next switch); a failed ask changes nothing. */
   const keep = (ref, t) => {
@@ -83,25 +93,27 @@
   };
 
   const items = () => Array.from(menu.children);
-  const closeMenu = (focus) => { if (menu.hidden) return; menu.hidden = true; button.setAttribute('aria-expanded', 'false'); if (focus) button.focus(); };
+  const closeMenu = (focus) => { if (menu.hidden) return; menu.hidden = true; opener.setAttribute('aria-expanded', 'false'); if (focus) opener.focus(); };
   /** Under the trigger, end-aligned to it, kept inside the window. */
   const place = () => {
-    const r = button.getBoundingClientRect?.();
+    const r = opener.getBoundingClientRect?.();
     if (!r || !menu.style) return;
     const w = Number(menu.offsetWidth) || 0, h = Number(menu.offsetHeight) || 0;
     menu.style.left = `${fit((Number(r.right) || 0) - w, w, window.innerWidth)}px`;
     menu.style.top = `${fit(Number(r.bottom) || 0, h, window.innerHeight)}px`;
   };
-  const openMenu = () => {
+  const openMenu = (from = button) => {
     if (presets.length === 0) return;
+    opener = from;
     menu.replaceChildren(...presets.map(([seconds, label]) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'folder-menu-item'; b.setAttribute('role', 'menuitemradio'); b.tabIndex = -1;
       b.dataset.seconds = String(seconds); b.setAttribute('aria-checked', String(seconds === current)); b.textContent = label; return b;
     }));
-    menu.hidden = false; button.setAttribute('aria-expanded', 'true'); place();
+    menu.hidden = false; opener.setAttribute('aria-expanded', 'true'); place();
     (items().find((b) => b.getAttribute('aria-checked') === 'true') ?? items()[0])?.focus();
   };
-  button.addEventListener('click', (event) => { if (!event.isTrusted) return; if (menu.hidden) openMenu(); else closeMenu(true); });
+  button.addEventListener('click', (event) => { if (!event.isTrusted) return; if (menu.hidden) openMenu(button); else closeMenu(true); });
+  if (profileRow) profileRow.addEventListener('click', (event) => { if (!event.isTrusted || profileRow.disabled) return; if (menu.hidden) openMenu(profileRow); else closeMenu(true); });
   menu.addEventListener('keydown', (event) => {
     const list = items(), at = list.indexOf(event.target);
     const move = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[event.key];
@@ -121,7 +133,7 @@
     live.textContent = r && r.done === true && typeof r.announcement === 'string' && r.announcement !== '' ? r.announcement : 'The timer could not be changed';
     void ask();
   });
-  document.addEventListener('click', (event) => { if (!menu.hidden && !menu.contains(event.target) && event.target !== button && !button.contains(event.target)) closeMenu(false); });
+  document.addEventListener('click', (event) => { if (!menu.hidden && !menu.contains(event.target) && event.target !== opener && !opener.contains(event.target)) closeMenu(false); });
   if (options && status && section) {
     /** The one Settings update path, for a click and a key alike: ONE settings.setDefaultTimer, then its own sentence. */
     const choose = async (b) => {

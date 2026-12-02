@@ -25,7 +25,8 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
   // chats.* channels (none links or names a device).
   const channels = Object.keys(capabilities), at = channels.indexOf('settings.devices');
   assert.deepEqual(channels.slice(at, at + 7), ['settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations']);
-  assert.deepEqual(channels.slice(at + 7), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
+  // MSGR-18.3-DESKTOP's read-only chats.profile sits just before chats.status (it links or names no device either).
+  assert.deepEqual(channels.slice(at + 7), ['chats.profile', 'chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
     'chats.layout', 'chats.setLayout',
     'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
     'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
