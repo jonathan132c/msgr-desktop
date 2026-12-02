@@ -175,13 +175,14 @@ export function createGroups(ports: GroupsPorts) {
     return true;
   };
   /** The groupKey document 1:1 to each member over the message path's lane (sealed per device there; retained offline); false
-   *  when the lane is down, so nothing was handed over and the caller keeps the hand-off owed. */
+   *  when the lane is down, so nothing was handed over and the caller keeps the hand-off owed. Each queue is a first attempt, so a
+   *  member's stalled bundle download holds Create at most firstFetchWaitMs; its key stays retained and leaves once that fetch lands. */
   const handOff = async (groupId: string, key: Buffer, revision: number, members: readonly string[]) => {
     const lane = ports.lane(), r = lane?.ready() ?? null;
     if (!lane || !r) return false;
     for (const aci of members) {
       const doc = pad(encodeGroupKeyDocument(groupId, key, revision));
-      try { await lane.queue(r, { peerAci: aci, timestamp: lane.stamp(), doc: doc.toString('base64') }); } catch { /* retained by the lane or refused */ } finally { doc.fill(0); }
+      try { await lane.queue(r, { peerAci: aci, timestamp: lane.stamp(), doc: doc.toString('base64') }, true); } catch { /* retained by the lane or refused */ } finally { doc.fill(0); }
     }
     return true;
   };

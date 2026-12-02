@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { nonceBytes, openChunked } from '../dist/main/attachments-codec.js';
 import { defaultPermissions, groupAvatarKey, openGroupAvatar, openGroupState, sealGroupState } from '../dist/main/groups-codec.js';
 import { createRecordId, infoRecordId, refreshEveryMs } from '../dist/main/groups.js';
+import { firstFetchWaitMs as FIRST_FETCH_WAIT } from '../dist/main/messages.js';
 import { jpegFixture, metadataIn, pngFixture } from './fixtures/attachments/exif-fixtures.mjs';
 import { alice, bob, bookClub, bookClubKey, groupsFixture, within } from './fixtures/groups/state.mjs';
 
@@ -159,6 +160,32 @@ test('MSGR-15.3 AC1 key hand-off: created while the message lane is down, the gr
     assert.deepEqual(await keys(), [{ v: 1, kind: 'groupKey', groupId: id, key: group.key, revision: 1 }], 'Bob got the key once');
     assert.equal(x.relay.used('POST', '/v1/groups').length, 1, 'no second POST');
   } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.3 AC1 key hand-off: stalled member bundle downloads hold Create at most firstFetchWaitMs per member; the key stays owed and leaves once they arrive', async () => {
+  const x = await groupsFixture();
+  let first = null, second = null;
+  try {
+    const refs = refsOf(await x.contacts()).join(' ');
+    first = x.f.holdFetches();
+    const creating = x.call('groups.create', { refs, name: NAME });
+    await within(first.entered, 'the first member\'s bundle fetch reached the relay edge', 20_000);
+    assert.equal(x.f.fetchWaits().length, 1, 'the first member\'s hand-off armed its bounded wait on the injected timer');
+    second = x.f.holdFetches();
+    x.f.advance(FIRST_FETCH_WAIT);
+    await within(second.entered, 'the lane moved on to the second member while the first download still stalls', 20_000);
+    assert.equal(x.f.fetchWaits().length, 1, 'the second member\'s hand-off is bounded too');
+    x.f.advance(FIRST_FETCH_WAIT);
+    const answer = await within(creating, 'groups.create answered while both downloads still stall', 20_000);
+    assert.deepEqual([answer.created, answer.state], [true, 'created']);
+    const id = groupIdOf(x), group = x.group(id), keys = async () => (await x.f.reads(x.f.device(bob))).map((d) => JSON.parse(d.text)).filter((d) => d.kind === 'groupKey');
+    const put = x.f.h.holdNextPut(`/v1/messages/${bob}`);
+    first.release(); second.release();
+    await within(put.entered, 'Bob\'s retained key reached the relay once its bundle arrived', 20_000);
+    put.release(); await x.settled('late bundles arrived');
+    assert.deepEqual(await keys(), [{ v: 1, kind: 'groupKey', groupId: id, key: group.key, revision: 1 }], 'the retained key left once its bundle arrived');
+    assert.equal((await x.call('groups.create', { refs, name: 'Another group' })).state, 'created', 'the single-flight was released');
+  } finally { first?.release(); second?.release(); await x.cleanup(); }
 });
 
 test('MSGR-15.3 AC2 member sync: an edit another member made reaches this computer when the details panel reads the group', async () => {
