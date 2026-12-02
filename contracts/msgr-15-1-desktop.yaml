@@ -1,0 +1,150 @@
+key: MSGR-15.1-DESKTOP
+exposedSurface:
+  capabilities:
+  - profiles.editView
+  - profiles.editSave
+  - profiles.pickPicture
+  registrationApi: false
+  recoveryKeyApi: false
+exposes: []
+dependsOn:
+- name: profile-cipher-v1
+  requires:
+    fields:
+    - profileKeyBytes
+    - kdf
+    - fieldInfo
+    - algorithm
+    - nonceBytes
+    - tagBytes
+    - sealedForm
+    - versionByte
+    - paddingBuckets
+    - vectors
+- name: msgr-server-profile-put-request-v1
+  requires:
+    fields:
+    - nameCiphertext
+    - aboutCiphertext
+    - avatarKey
+    wire:
+      nameCiphertext:
+        name: nameCiphertext
+        nullable: false
+        optional: false
+      aboutCiphertext:
+        name: aboutCiphertext
+        nullable: false
+        optional: false
+      avatarKey:
+        name: avatarKey
+        nullable: false
+        optional: true
+- name: msgr-server-avatar-upload-url-request-v1
+  requires:
+    fields:
+    - contentLength
+    wire:
+      contentLength:
+        name: contentLength
+        nullable: false
+        optional: false
+- name: msgr-server-avatar-upload-url-response-v1
+  requires:
+    fields:
+    - avatarKey
+    - uploadUrl
+    - uploadHeaders
+    wire:
+      avatarKey:
+        name: avatarKey
+        nullable: false
+        optional: false
+      uploadUrl:
+        name: uploadUrl
+        nullable: false
+        optional: false
+      uploadHeaders:
+        name: uploadHeaders
+        nullable: false
+        optional: false
+      uploadHeaders.content-length:
+        name: content-length
+        nullable: false
+        optional: false
+- name: msgr-server-avatar-blob-put-v1
+  requires:
+    fields:
+    - content-length
+localBoundary:
+  owner: src/main/profile-edit-boundary.ts
+  service: src/main/profile-edit.ts
+  client: src/main/profile-edit-ports.ts
+  codec: src/main/profile-codec.ts (MSGR-15.18-DESKTOP's, reused unchanged; no crypto or validation of its own here)
+  view: profiles.editView {} -> {schemaVersion, state ready|unavailable, name, about, picture none|set|unknown|picked}
+  pick: profiles.pickPicture {} -> {schemaVersion, state picked|none|refused|unsupported|failed|unavailable}; the OS
+    open dialog runs in the main process, the file is read there (at most 32 MiB) and checked + metadata-stripped in
+    the isolated media worker (media-decoder.ts prepare); only a sanitized JPEG is staged (in memory, one slot)
+  save: profiles.editSave {name, about, picture keep|new|remove} -> {schemaVersion, state saved|refused|picture|upload|
+    rejected|offline|failed|unavailable}; name / about bounded to 4096 code units at IPC (a size bound only; the codec
+    alone validates), picture a closed word
+  states: refused = the shared codec refused (name empty / NUL / over 128 bytes, about over 512 bytes, sealed avatar
+    over 1048576 bytes); upload = upload-url or presigned PUT failed (distinct from refused); rejected = PUT answered
+    400; offline = PUT not answered 204 / 400; picture = Keep while this computer does not know the avatarKey of a
+    picture set elsewhere (the server would remove it); each of these publishes nothing further and keeps the
+    previous profile, never truncating
+  renderer: strings and state words only; never a key, ciphertext, aci, path, URL, avatarKey or picture byte
+consumes:
+- name: profile-cipher-v1
+  producer: MSGR-2.9-IOS
+  source: msgr-ios docs/profile-cipher.md (normative), transcribed in contracts/msgr-15-18-desktop.yaml and
+    implemented once by src/main/profile-codec.ts
+  facts:
+    seal: AES-256-GCM per HKDF-SHA256 field key (info msgr-profile-v1/<name|about|avatar>), fresh random
+      12-byte nonce per seal, no associated data, 16-byte tag; sealed = 0x01 || nonce || ciphertext || tag
+    name: 128-byte zero-padded bucket, standard padded base64 nameCiphertext
+    about: 512-byte bucket, aboutCiphertext
+    avatar: the sanitized JPEG sealed once, unpadded, raw on the presigned PUT; at most 1048576 sealed bytes
+- name: msgr-server-profile-put-request-v1
+  producer: MSGR-1.13-SERVER
+  source: msgr-server contracts/msgr-1-13-server.yaml + src/profiles/routes.ts (PUT /v1/profile, 204; an omitted
+    avatarKey removes the avatar; an avatarKey must be the current one or an unclaimed key upload-url issued to
+    this account, else 400 VALIDATION_FAILED)
+- name: msgr-server-avatar-upload-url-request-v1
+  producer: MSGR-1.13-SERVER
+  source: POST /v1/profile/avatar/upload-url {contentLength 1..1048576 = the SEALED size}
+- name: msgr-server-avatar-upload-url-response-v1
+  producer: MSGR-1.13-SERVER
+  source: '200 {avatarKey avatars/<aci>/<22 base64url>, uploadUrl, uploadHeaders {content-length}}; re-derived
+    whole (exactly those keys, the key bound to this account, an https URL, exactly the requested length) or refused'
+- name: msgr-server-avatar-blob-put-v1
+  producer: MSGR-1.13-SERVER
+  source: the presigned PUT (attachment-ports.ts signedTransfer.put) sends exactly the signed headers; the header is
+    written lowercase content-length (HTTP header names are case-insensitive; the server record spells it
+    Content-Length); never an Authorization header, cookie or device credential
+routes:
+  publish: PUT /v1/profile (device Basic auth, the validated server origin) -> 204 | 400 | other
+  avatar: POST /v1/profile/avatar/upload-url, then the presigned https PUT of the sealed avatar's raw bytes
+  neverCalled: GET /v1/profile/{aci} is the resolve piece's (MSGR-15.18-DESKTOP); after a 204 this piece calls
+    profile.ts refreshOwn() and nothing else (no second refresh implementation)
+storage:
+  record: 'inbox/profile-edit msgr-profile-edit/1 {format, name, about, avatarKey | null, publishedAt}: written only
+    after a 204, sealed per-record in the encrypted device store, off-schema fails closed and is never overwritten,
+    gone with the one wipe; its avatarKey is what Keep re-sends'
+  zeroing: the profile key, the picked file, the sanitized JPEG and the sealed avatar are zeroed on every path
+design:
+  artboard: subprojects/boards/MSGR/design/msgr/OnboardProfile.dc.html (88 px photo button with its camera badge,
+    First name (required) / Last name (optional) / About (optional, maxlength 140) fields, Continue disabled as
+    "Add your first name to continue"); onboarding step 2 and Settings > Profile (src/renderer/profile-edit.js,
+    profile-edit.css)
+  nameFields: the artboard's First and Last name are joined by one space into the codec's one name field (the codec's
+    field set is unchanged); the maxlengths (64 / 64 / 140) are an affordance only
+  namedGaps: no desktop profile-settings artboard (the onboarding column reused); the photo button shows initials,
+    the published picture is painted by profiles.view in the rail, header and details; a PNG or GIF photo is
+    refused as unsupported (no JPEG re-encoder exists; the wire avatar is a JPEG)
+evidence:
+  local: npm run check runs test/profile-edit.test.mjs, test/profile-edit-capability.test.mjs and
+    test/profile-edit-ui.test.mjs over the production path with only the OS dialog and the node:https exchange
+    faked; retained under test/fixtures/profile-edit/retained/
+  incomplete: a real OS file dialog on a native host, a real presigned object-store endpoint, live relay
+    publication and phone / linked-device interop on the shared record remain INCOMPLETE, never passed

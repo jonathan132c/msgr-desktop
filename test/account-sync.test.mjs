@@ -348,7 +348,8 @@ test('AC1 the received hook is wired in the production composition root (main.ts
   // MSGR-14.3-DESKTOP: the same reconnect clears every shown typing indicator.
   // MSGR-12.8-DESKTOP: and resumes an accepted, unfinished history import (only its missing parts).
   assert.match(main, /connected: \(\) => \{ void accountSync\.resume\(\); void messages\.resume\(\); typing\.reset\(\); void historyImport\.resume\(\); void profiles\.refreshKnown\('reconnect'\); \}/, 'every authenticated (re)connect resumes retained changes and refreshes profiles');
-  assert.match(main, /await profileStopped;[\s\S]*?profiles = composeProfiles\(\); initialSync = composeSync\(\); accountSync = composeAccountSync\(\);\s+messages = composeMessages\(\);/, 'a wipe drains profile work and creates fresh services');
+  // MSGR-15.1-DESKTOP: the own-profile editor is drained (await editStopped) and recreated beside the resolver.
+  assert.match(main, /await profileStopped; await editStopped;[\s\S]*?profiles = composeProfiles\(\); profileEdit = composeProfileEdit\(\); initialSync = composeSync\(\); accountSync = composeAccountSync\(\);\s+messages = composeMessages\(\);/, 'a wipe drains profile work and creates fresh services');
 });
 
 // MSGR-16.1: each family has its own offline, replay and restart case. The counterpart's ordering state uses the production

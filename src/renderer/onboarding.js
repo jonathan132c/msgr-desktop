@@ -7,7 +7,7 @@
 // of onboarding.status (or a finished onboarding.complete); ui.js turns that into the view. The steps go in order: username
 // (no Skip: Continue stays disabled while the field is empty, being checked, invalid, taken or unreachable, and an answer for
 // an older text is dropped; an unreachable check is asked again by the status poll, MSGR-11.95-DESKTOP), then profile setup and find contacts, each with Skip; skipping both finishes onboarding with only
-// the username. Text is written with textContent only. No answer, no write: a failed status poll changes nothing.
+// the username. MSGR-15.1-DESKTOP: profile setup's fields and Continue are profile-edit.js's; its saved answer leads on here. Text is written with textContent only. No answer, no write: a failed status poll changes nothing.
 (() => {
   const by = (id) => document.getElementById(id);
   const root = by('onboarding');
@@ -91,6 +91,9 @@
     }, () => { busy = false; reset(); setField('offline', copy.offline, true); });
   });
   skipProfile.addEventListener('click', () => show('contacts'));
+  // MSGR-15.1-DESKTOP: profile-edit.js publishes the step's name / photo; a saved answer moves data-saved, and only then does
+  // Continue lead on (a refused or offline save keeps the step, its note says why).
+  new MutationObserver(() => { if (step === 'profile') show('contacts'); }).observe(steps.profile, { attributes: true, attributeFilter: ['data-saved'] });
   skipContacts.addEventListener('click', () => {
     if (busy) return;
     busy = true; skipContacts.disabled = true; write(note, '');

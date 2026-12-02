@@ -1,0 +1,42 @@
+/* The own-profile editor's ONE theme file (MSGR-15.1-DESKTOP): onboarding step 2 and Settings > Profile. tokens.css var()s
+   plus the named reference values of the board's design/msgr/OnboardProfile.dc.html (the photo button, its camera badge and
+   the 52 px fields); labels and the primary action reuse onboarding.css. Named gap: no desktop profile-settings artboard. */
+:root {
+  --pe-photo: 88px;                      /* reference photo button */
+  --pe-photo-radius: var(--radius-6);    /* reference 28 px */
+  --pe-photo-type: 1.875rem;             /* reference 30 px initials */
+  --pe-badge: 32px;                      /* reference camera badge */
+  --pe-badge-radius: 11px;
+  --pe-badge-ring: 3px;                  /* reference badge border, the page background */
+  --pe-badge-offset: -4px;
+  --pe-row-gap: var(--space-4);          /* reference 16 px photo row gap */
+  --pe-text-gap: var(--space-1);         /* reference 4 px */
+  --pe-hint-size: 0.8125rem;             /* reference 13 px hint */
+  --pe-fields-gap: var(--space-3);       /* reference 12 px between fields */
+  --pe-field-gap: 6px;                   /* reference 6 px label to field */
+  --pe-field-height: 52px;               /* reference field */
+  --pe-field-radius: var(--radius-3);    /* reference 16 px */
+  --pe-field-type: 1rem;                 /* reference 16 px */
+  --pe-line: 1px;
+  --pe-focus: 2px;                       /* keyboard focus ring width (the board has no focus state; as onboarding.css) */
+}
+.profile-edit[hidden] { display: none; }
+.profile-edit { display: flex; flex-direction: column; gap: var(--pe-fields-gap); }
+.profile-edit-photo-row { display: flex; align-items: center; gap: var(--pe-row-gap); }
+.profile-edit-photo { position: relative; width: var(--pe-photo); height: var(--pe-photo); flex-shrink: 0; border: 0; border-radius: var(--pe-photo-radius);
+  background: var(--color-tint-green); color: var(--color-accent); font-family: var(--font-display); font-weight: 700; font-size: var(--pe-photo-type);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.profile-edit-photo:focus-visible { outline: var(--pe-focus) solid var(--color-accent); outline-offset: var(--pe-focus); }
+.profile-edit-badge { position: absolute; right: var(--pe-badge-offset); bottom: var(--pe-badge-offset); width: var(--pe-badge); height: var(--pe-badge);
+  box-sizing: border-box; border-radius: var(--pe-badge-radius); background: var(--color-accent); color: var(--color-on-accent);
+  border: var(--pe-badge-ring) solid var(--color-bg); display: flex; align-items: center; justify-content: center; }
+.profile-edit-badge svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.profile-edit-photo-text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pe-text-gap); }
+.profile-edit-photo-label { font-weight: 600; }
+.profile-edit-photo-hint { font-size: var(--pe-hint-size); color: var(--color-muted); line-height: 1.4; }
+.profile-edit-fields { display: flex; flex-direction: column; gap: var(--pe-fields-gap); }
+.profile-edit-group { display: flex; flex-direction: column; gap: var(--pe-field-gap); }
+.profile-edit-input { height: var(--pe-field-height); padding: 0 var(--space-4); box-sizing: border-box; border-radius: var(--pe-field-radius);
+  background: var(--color-surface); border: var(--pe-line) solid var(--color-line); color: var(--color-text); font: inherit; font-size: var(--pe-field-type); outline: 0; }
+.profile-edit-input:focus-visible { outline: var(--pe-focus) solid var(--color-accent); outline-offset: 0; }
+.profile-edit-save { align-self: stretch; }

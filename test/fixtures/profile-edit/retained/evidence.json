@@ -1,0 +1,125 @@
+{
+  "schema": "msgr-profile-edit-evidence/1",
+  "ticket": "MSGR-15.1-DESKTOP",
+  "host": "darwin-arm64",
+  "node": "26.13.1",
+  "sourceDigests": {
+    "src/main/profile-edit.ts": "4ffdd823a6db0a407d931172722dedb4391709c5d6c1a6ea1c839c67600eac52",
+    "src/main/profile-edit-ports.ts": "3a9dde29af9fb73d1486a2eecb866de86b49689ea96df5b27dce25aa1f470596",
+    "src/main/profile-edit-boundary.ts": "e50a44594ff86e53fe3caa49e4ecb79ad047bdbcdc3759d04b310c841d194b3a",
+    "src/main/profile-codec.ts": "0fea60ea09a9ce85767a09da2854564d1b65c33643ca82e9c462085b3d457c35",
+    "src/renderer/profile-edit.js": "125973114ae496c680b7a74951182011f3cd09d63dca67731896d639ccfdcb59",
+    "src/renderer/profile-edit.css": "13bb474b7a23a6bfa469f6e493d27588c1f2d489145b1b5fa0dd42a0a57f7cf4",
+    "src/renderer/index.html": "05daa11b212ba66f0d09fbbe2504f5b60a61c231044d4af2cba11f3e0bfae73a"
+  },
+  "groups": {
+    "service": {
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "test/profile-edit.test.mjs"
+      ],
+      "exitCode": 0,
+      "tapDigest": "f65978ba7d51e887beab5a320ae79456420b8d2de7cd77a32428ef0b7c81e2fb",
+      "cases": [
+        {
+          "name": "MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC1: after the 204 the ONE own-profile resolve path refreshes, and the shown name, about and portrait change",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC1: two seals of the same value use different nonces, and Keep re-sends the published avatarKey",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC2: an upload failure is a state distinct from a codec refusal; a refused or unanswered PUT keeps the previous profile",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1: a picture set on another device is never removed by Keep; Remove publishes no avatarKey",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC3: the driven runs write no secret, name or picture reference to the console",
+          "ok": true
+        }
+      ]
+    },
+    "capability": {
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "test/profile-edit-capability.test.mjs"
+      ],
+      "exitCode": 0,
+      "tapDigest": "9cf925fd139d8399b8e2822aad9981a5f50d35e971758c0c366a5534a3070b57",
+      "cases": [
+        {
+          "name": "MSGR-15.1 AC3: the registry and the sandboxed preload carry exactly the three editor channels, with exact schemas",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC3: off-schema requests are refused whole before the editor runs",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC3: a handler answer off the closed words, or carrying anything more, never reaches the renderer",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC3: through a whole pick + publish, no answer names a path, URL, aci, avatarKey, key or ciphertext",
+          "ok": true
+        }
+      ]
+    },
+    "ui": {
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "test/profile-edit-ui.test.mjs"
+      ],
+      "exitCode": 0,
+      "tapDigest": "29ba142638a24ebbdba813773d8de359d865aab4c85bcf95f6bc33483eeb5b6d",
+      "cases": [
+        {
+          "name": "MSGR-15.1 AC1: Settings > Profile edits name, about and picture through the production UI and the main-process picker, and the resolved profile changes",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC2: the UI adds no validation of its own: an over-long name reaches the codec, whose refusal is one note and publishes nothing",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1: onboarding step 2 publishes through the same channels and only a saved answer leads on (data-saved)",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1: profile-edit.css is the editor's ONE theme file, its values the board artboard's, and the markup loads it",
+          "ok": true
+        }
+      ]
+    }
+  },
+  "controlled": "the production editor, codec, relay client, presigned PUT, picked-file reader, isolated media worker (a separate process) and own-profile resolve path; only the OS dialog and the node:https exchange are faked",
+  "incomplete": {
+    "nativeFileDialog": "INCOMPLETE: the real Electron dialog.showOpenDialog on a native macOS / Windows / Linux host was not driven",
+    "objectStore": "INCOMPLETE: no real presigned S3 endpoint received the sealed avatar",
+    "relayPublication": "INCOMPLETE: no live msgr-server accepted PUT /v1/profile",
+    "phoneInterop": "INCOMPLETE: no phone or other linked device opened the published profile-cipher-v1 record",
+    "utilityProcess": "INCOMPLETE here: the worker ran in a forked Node process; the Electron utilityProcess fork is the media probe's (test/probe/media.mjs)"
+  }
+}

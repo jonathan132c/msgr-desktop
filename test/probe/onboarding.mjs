@@ -134,7 +134,9 @@ async function firstLaunch({ check, within, ui, serve }) {
     const main = await ui.until("s.view === 'workspace' && s.workspace", 'main screen after both skips');
     const record = h.store().get(onboardingNamespace, onboardingRecordId);
     check('onboarding AC4: profile setup and find contacts each show one Skip; skipping both lands on the main screen with only the username stored',
-      sameList(profile.buttons.profile, ['Skip']) && sameList(contacts.buttons.contacts, ['Skip']) && /never reads an address book/.test(contacts.contactsText)
+      // MSGR-15.1-DESKTOP: the step also holds the editor's photo button and Continue (disabled without a first name); still ONE Skip.
+      sameList(profile.buttons.profile.filter((b) => b === 'Skip'), ['Skip']) && profile.buttons.profile.includes('Add your first name to continue')
+      && sameList(contacts.buttons.contacts, ['Skip']) && /never reads an address book/.test(contacts.contactsText)
       && main.workspace && main.rail && !main.onboarding && main.route === 'done'
       && sameList(record, { format: onboardingFormat, username: 'mara.42', claimedAt: T, completedAt: T })
       && sameList(client.calls.map((c) => c.op), ['reserve', 'reserve', 'reserve', 'confirm']) && otherRequests(h).length === 0,

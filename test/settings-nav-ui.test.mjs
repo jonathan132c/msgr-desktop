@@ -10,7 +10,8 @@ import { loadSettingsUi } from './fixtures/settings/settings-ui.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 /** The story's sections, in the page's order (MSGR-11.172-DESKTOP), each with the section (and so the owning feature) its entry must reach. */
-const story = [['Linked devices', 'devices'], ['Chat folders', 'folders'], ['Username', 'username'], ['Disappearing messages', 'timers'], ['Appearance', 'appearance'],
+// MSGR-15.1-DESKTOP: Settings > Profile (profile-edit.js) follows Username, its section right after #username in the page.
+const story = [['Linked devices', 'devices'], ['Chat folders', 'folders'], ['Username', 'username'], ['Profile', 'profile'], ['Disappearing messages', 'timers'], ['Appearance', 'appearance'],
   ['Privacy', 'privacy'], ['Notifications', 'notifications'], ['Calls', 'calls'], ['Secure backups', 'backups'], ['Help and About', 'about']];
 // MSGR-16.9-DESKTOP: Secure backups stays here: with no backup status (these bridges serve none) it is unavailable with no control;
 // its read-only phone-synced values are test/backups-ui.test.mjs's.

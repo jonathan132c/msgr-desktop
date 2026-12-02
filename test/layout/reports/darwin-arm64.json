@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "0b397a18375e43895310f0c5efcdbbe128ebe35beb1708a87568e94dd8f37769",
-  "startedAt": "2026-12-01T09:22:11.560Z",
+  "sourceDigest": "35f20ba5ed3657f1eb021c86412e843562b8c388f182bb3514db9f0f680c95b2",
+  "startedAt": "2026-12-02T01:32:35.370Z",
   "result": "pass",
   "checks": [
     {
@@ -5338,8 +5338,8 @@
           16,
           24
         ],
-        "elements": 709,
-        "textElements": 227,
+        "elements": 762,
+        "textElements": 250,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
@@ -5447,6 +5447,17 @@
           },
           {
             "id": "h2#sounds-title",
+            "base": {
+              "h": 30.5,
+              "px": 26
+            },
+            "large": {
+              "h": 45.5,
+              "px": 39
+            }
+          },
+          {
+            "id": "h2#profile-title",
             "base": {
               "h": 30.5,
               "px": 26
@@ -10412,8 +10423,8 @@
         16,
         24
       ],
-      "elements": 709,
-      "textElements": 227,
+      "elements": 762,
+      "textElements": 250,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
@@ -10521,6 +10532,17 @@
         },
         {
           "id": "h2#sounds-title",
+          "base": {
+            "h": 30.5,
+            "px": 26
+          },
+          "large": {
+            "h": 45.5,
+            "px": 39
+          }
+        },
+        {
+          "id": "h2#profile-title",
           "base": {
             "h": 30.5,
             "px": 26
