@@ -400,15 +400,18 @@ async function linkProbe() {
   // MSGR-14.1-DESKTOP composer, workspace-only (a chat must be open), and the MSGR-12.13-DESKTOP onboarding username field, in
   // the #onboarding section that stays hidden unless a LINKED account without a username is routed to it, and the
   // MSGR-16.4-DESKTOP Settings > Username field, in the #username section that stays hidden unless a linked account has a username,
-  // and the MSGR-20.6-DESKTOP Settings > Sounds checkbox, which cannot carry typed text and is stored only in this window's localStorage.
+  // and the MSGR-20.6-DESKTOP Settings > Sounds checkbox, which cannot carry typed text and is stored only in this window's localStorage,
+  // and the MSGR-15.1-DESKTOP own-profile fields: onboarding step 2's (inside the hidden #onboarding) and Settings > Profile's (the
+  // data-settings-only #profile section, hidden outside the settings view).
   const inputs = JSON.parse(await run(`JSON.stringify({ link: document.querySelector('.link-layout')?.querySelectorAll('input, textarea, select, [contenteditable], form').length ?? -1,
     page: [...document.querySelectorAll('input, textarea, select, [contenteditable], form')].map((e) => e.id + ':' + (e.type ?? e.tagName)),
     foldersHidden: document.getElementById('folders')?.hidden === true, onboardingHidden: document.getElementById('onboarding')?.hidden === true,
-    usernameHidden: document.getElementById('username')?.hidden === true })`, 'input scan'));
+    usernameHidden: document.getElementById('username')?.hidden === true, profileHidden: document.getElementById('profile')?.hidden === true })`, 'input scan'));
   check('link screen has no text input of any kind',
-    inputs.link === 0 && inputs.foldersHidden && inputs.onboardingHidden && inputs.usernameHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text', 'search-field:search',
-      'chat-search-field:search', 'composer-field:textarea', 'onboarding-name:text', 'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',
-      'username-input:text']), inputs);
+    inputs.link === 0 && inputs.foldersHidden && inputs.onboardingHidden && inputs.usernameHidden && inputs.profileHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text', 'search-field:search',
+      'chat-search-field:search', 'composer-field:textarea', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
+      'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',
+      'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text']), inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "95c4580aa997210edd8f106ffd40c8bd748e80e5929bf17b002a60c6644d8f7c",
-  "startedAt": "2026-12-01T09:32:25.515Z",
+  "sourceDigest": "1f6d5ab0041e8771353e45f00c9e7008e69a90a03dadd3e217e8632358f49ea4",
+  "startedAt": "2026-12-02T01:32:06.777Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -535,15 +535,22 @@
           "chat-search-field:search",
           "composer-field:textarea",
           "onboarding-name:text",
+          "ob-profile-first:text",
+          "ob-profile-last:text",
+          "ob-profile-about:text",
           "diagnostics-opt-in:checkbox",
           "sounds-toggle:checkbox",
           "folders-rename-name:text",
           "folders-new-name:text",
-          "username-input:text"
+          "username-input:text",
+          "profile-edit-first:text",
+          "profile-edit-last:text",
+          "profile-edit-about:text"
         ],
         "foldersHidden": true,
         "onboardingHidden": true,
-        "usernameHidden": true
+        "usernameHidden": true,
+        "profileHidden": true
       }
     },
     {
@@ -698,7 +705,9 @@
             "Continue"
           ],
           "profile": [
-            "Skip"
+            "Skip",
+            "?",
+            "Add your first name to continue"
           ],
           "contacts": [
             "Skip"
@@ -767,7 +776,9 @@
       "pass": true,
       "observed": {
         "profileButtons": [
-          "Skip"
+          "Skip",
+          "?",
+          "Add your first name to continue"
         ],
         "contactsButtons": [
           "Skip"
@@ -890,7 +901,7 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "f8449024f6c266fe6a0ab5fc477778009f217f00d7b61fcdb733594f892732b5"
+            "sha256": "761d346b0ee8e46064c7e4f55cba4c96fe1c46625d37cf0bfc863d62685694ce"
           },
           {
             "file": "darwin-arm64-preview-loading.png",
@@ -1012,6 +1023,6 @@
       }
     }
   ],
-  "finishedAt": "2026-12-01T09:32:38.324Z",
+  "finishedAt": "2026-12-02T01:32:26.751Z",
   "result": "pass"
 }

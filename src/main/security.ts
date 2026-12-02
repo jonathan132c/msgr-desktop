@@ -227,6 +227,10 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * numberPrivacySync. No aci, number, hash or key crosses.
  * notify.next (MSGR-19.6-DESKTOP, notify-boundary.ts): READ-ONLY toward the store; takes the oldest in-window reaction
  * notification (title, body and the chat's opaque row ref) composed while the window was focused. No aci, id or emoji crosses.
+ * profiles.editView, profiles.pickPicture and profiles.editSave (MSGR-15.1-DESKTOP, profile-edit-boundary.ts): this account's
+ * own name / about prefill and picture state, the main-process OS picker (checked and stripped in the isolated media worker)
+ * and the publish of name / about / picture through the shared profile codec (PUT /v1/profile + the presigned avatar PUT,
+ * main process only). State words and the prefill text out; no key, ciphertext, aci, path, URL, avatarKey or byte crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -399,6 +403,11 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', body: 'string' }) as FieldSpec }),
   'profiles.view': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ ...imagePixels, found: 'boolean', name: 'string', about: 'string', members: 'number', revision: 'number' }) as FieldSpec }),
+  'profiles.editView': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', name: 'string', about: 'string', picture: 'string' }) as FieldSpec }),
+  'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
+  'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -524,6 +533,9 @@ export interface CapabilityContract {
     numberVisibility: string; findByNumber: string } };
   'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
   'notify.next': { request: Record<string, never>; response: { schemaVersion: number; found: boolean; ref: string; title: string; body: string } };
+  'profiles.editView': { request: Record<string, never>; response: { schemaVersion: number; state: string; name: string; about: string; picture: string } };
+  'profiles.editSave': { request: { name: string; about: string; picture: string }; response: { schemaVersion: number; state: string } };
+  'profiles.pickPicture': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
@@ -573,6 +585,15 @@ function boundedProfileView(value: Record<string, unknown>): boolean {
   const bytes = Buffer.from(rgba, 'base64');
   return bytes.length === size && bytes.toString('base64') === rgba;
 }
+/** MSGR-15.1-DESKTOP: the own-profile editor answers words from closed sets and the bounded prefill text only. */
+const profileEditStates: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'profiles.editView': ['ready', 'unavailable'], 'profiles.pickPicture': ['picked', 'none', 'refused', 'unsupported', 'failed', 'unavailable'],
+  'profiles.editSave': ['saved', 'refused', 'picture', 'upload', 'rejected', 'offline', 'failed', 'unavailable'] });
+function boundedProfileEdit(channel: string, value: Record<string, unknown>): boolean {
+  if (value.schemaVersion !== 1 || !profileEditStates[channel]?.includes(value.state as string)) return false;
+  return channel !== 'profiles.editView' || ((value.name as string).length <= 4096 && (value.about as string).length <= 4096
+    && ['none', 'set', 'unknown', 'picked'].includes(value.picture as string) && (value.state === 'ready' || (value.name === '' && value.about === '')));
+}
 /** Only bounded playback state can cross the public voice boundary, even if a handler returns a mistyped native result. */
 function boundedVoiceView(value: Record<string, unknown>): boolean {
   return value.schemaVersion === 1 && typeof value.state === 'string'
@@ -590,6 +611,9 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   if (!exactRecord(payload, spec)) return { ok: false, reason: 'malformed-request' };
   if (known === 'profiles.view' && (!voiceRef(payload.ref) || !Number.isSafeInteger(payload.index)
     || Number(payload.index) < -1 || Number(payload.index) >= profileMemberLimit)) return { ok: false, reason: 'malformed-request' };
+  // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
+  if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
+    || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -631,6 +655,7 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
       || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
+      || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
       || (verdict.channel.startsWith('voice.') && !boundedVoiceView(response))) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
   return response;

@@ -115,11 +115,16 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   assert.match(linkScreen, /id="link-new-code"/, 'the sliced region is the link screen');
   assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]),
-    ['picker-filter', 'search-field', 'chat-search-field', 'onboarding-name', 'diagnostics-opt-in',
+    ['picker-filter', 'search-field', 'chat-search-field', 'onboarding-name',
+      // MSGR-15.1-DESKTOP: onboarding step 2's profile fields, inside the hidden #onboarding section (asserted below).
+      'ob-profile-first', 'ob-profile-last', 'ob-profile-about', 'diagnostics-opt-in',
       // MSGR-20.6-DESKTOP: Settings > Sounds' Message sounds checkbox, outside the link screen; it cannot carry typed text.
       'sounds-toggle', 'folders-rename-name', 'folders-new-name',
       // MSGR-16.4-DESKTOP: Settings > Username's field, in a section hidden unless a linked account has a username.
-      'username-input']);
+      'username-input',
+      // MSGR-15.1-DESKTOP: Settings > Profile's fields, in a settings-only section hidden in the markup.
+      'profile-edit-first', 'profile-edit-last', 'profile-edit-about']);
+  assert.match(html, /<section id="profile" class="devices settings-section profile-edit"[^>]* hidden>/, 'the profile section is hidden in the markup');
   assert.match(html, /<section id="username" class="devices username"[^>]* hidden>/, 'the username section is hidden in the markup');
   // MSGR-12.13-DESKTOP: the onboarding username field, in a section hidden until a LINKED account without a username is routed to it.
   assert.match(html, /<section id="onboarding" class="onboarding" aria-label="Set up your account" hidden>/);

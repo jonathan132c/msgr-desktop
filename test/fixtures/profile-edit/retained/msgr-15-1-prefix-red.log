@@ -1,0 +1,50 @@
+# MSGR-15.1-DESKTOP pre-fix red runs: node --test --test-reporter=tap test/profile-edit.test.mjs, one broken candidate per run
+# Node 26.13.1 on darwin-arm64
+## refresh: exit 1; red: MSGR-15.1 AC1: after the 204 the ONE own-profile resolve path refreshes, and the shown name, about and portrait change | MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload | MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated
+ok 1 - MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec
+not ok 2 - MSGR-15.1 AC1: after the 204 the ONE own-profile resolve path refreshes, and the shown name, about and portrait change
+ok 3 - MSGR-15.1 AC1: two seals of the same value use different nonces, and Keep re-sends the published avatarKey
+not ok 4 - MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload
+not ok 5 - MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated
+ok 6 - MSGR-15.1 AC2: an upload failure is a state distinct from a codec refusal; a refused or unanswered PUT keeps the previous profile
+ok 7 - MSGR-15.1: a picture set on another device is never removed by Keep; Remove publishes no avatarKey
+ok 8 - MSGR-15.1 AC3: the driven runs write no secret, name or picture reference to the console
+# tests 8
+# pass 5
+# fail 3
+## strip: exit 1; red: MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec | MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload
+not ok 1 - MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec
+ok 2 - MSGR-15.1 AC1: after the 204 the ONE own-profile resolve path refreshes, and the shown name, about and portrait change
+ok 3 - MSGR-15.1 AC1: two seals of the same value use different nonces, and Keep re-sends the published avatarKey
+not ok 4 - MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload
+ok 5 - MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated
+ok 6 - MSGR-15.1 AC2: an upload failure is a state distinct from a codec refusal; a refused or unanswered PUT keeps the previous profile
+ok 7 - MSGR-15.1: a picture set on another device is never removed by Keep; Remove publishes no avatarKey
+ok 8 - MSGR-15.1 AC3: the driven runs write no secret, name or picture reference to the console
+# tests 8
+# pass 6
+# fail 2
+## truncate: exit 1; red: MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated
+ok 1 - MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec
+ok 2 - MSGR-15.1 AC1: after the 204 the ONE own-profile resolve path refreshes, and the shown name, about and portrait change
+ok 3 - MSGR-15.1 AC1: two seals of the same value use different nonces, and Keep re-sends the published avatarKey
+ok 4 - MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload
+not ok 5 - MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated
+ok 6 - MSGR-15.1 AC2: an upload failure is a state distinct from a codec refusal; a refused or unanswered PUT keeps the previous profile
+ok 7 - MSGR-15.1: a picture set on another device is never removed by Keep; Remove publishes no avatarKey
+ok 8 - MSGR-15.1 AC3: the driven runs write no secret, name or picture reference to the console
+# tests 8
+# pass 7
+# fail 1
+## production (no candidate): exit 0; red: none
+ok 1 - MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec
+ok 2 - MSGR-15.1 AC1: after the 204 the ONE own-profile resolve path refreshes, and the shown name, about and portrait change
+ok 3 - MSGR-15.1 AC1: two seals of the same value use different nonces, and Keep re-sends the published avatarKey
+ok 4 - MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload
+ok 5 - MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated
+ok 6 - MSGR-15.1 AC2: an upload failure is a state distinct from a codec refusal; a refused or unanswered PUT keeps the previous profile
+ok 7 - MSGR-15.1: a picture set on another device is never removed by Keep; Remove publishes no avatarKey
+ok 8 - MSGR-15.1 AC3: the driven runs write no secret, name or picture reference to the console
+# tests 8
+# pass 8
+# fail 0

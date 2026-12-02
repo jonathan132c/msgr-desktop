@@ -471,8 +471,8 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.
       '<script src="./emoji-only.js" defer>', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       '<script src="./gif.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>',
-      // MSGR-16.1-DESKTOP: the Settings > Privacy script.
-      '<script src="./privacy.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      // MSGR-16.1-DESKTOP: the Settings > Privacy script; MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2 and Settings > Profile), sorted before profile.js.
+      '<script src="./privacy.js" defer>', '<script src="./profile-edit.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
       '<script src="./sounds-settings.js" defer>', '<script src="./sounds.js" defer>',
       // MSGR-23.4-DESKTOP: the Stories list and its Settings > Privacy switch.
@@ -611,10 +611,14 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const notifyList = [...(notify.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const profiles = await readFile(new URL('contracts/msgr-15-18-desktop.yaml', root), 'utf8');
   const profilesList = [...(profiles.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  // MSGR-15.1-DESKTOP: the own-profile editor's three channels.
+  const profileEdit = await readFile(new URL('contracts/msgr-15-1-desktop.yaml', root), 'utf8');
+  const profileEditList = [...(profileEdit.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(profileEditList, ['profiles.editView', 'profiles.editSave', 'profiles.pickPicture']);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...storiesList, ...privacyList, ...notifyList, ...profilesList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...storiesList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {
@@ -622,7 +626,6 @@ test('contract: the canary fixture digest is pinned so the proof inputs cannot d
   assert.match(contract, new RegExp(`path: ${fixturePath.replaceAll('.', '\\.')}\\n\\s+sha256: ${digest}\\n`));
   assert.deepEqual(leaks(contract), []);
 });
-
 
 test('encrypted diagnostics: ciphertext round-trips across restart, plaintext and tampering fail closed', async () => {
   const dir = await tempDir();
@@ -665,7 +668,6 @@ test('encrypted diagnostics: absent OS store and Linux plaintext backends create
     } finally { await rm(dir, { recursive: true, force: true }); }
   }
 });
-
 
 test('legacy diagnostics migrate atomically; plaintext consent cannot opt in and plaintext appends refuse', async () => {
   const dir = await tempDir();

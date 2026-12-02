@@ -301,7 +301,7 @@ test('the conversation header exposes avatar, name, verified state, timer, call,
   const order = ['data-region="conversation-header"', 'data-region="pinned"', 'data-region="transcript"', 'data-region="composer"'].map((s) => html.indexOf(s));
   assert.deepEqual([...order].sort((a, b) => a - b), order); assert.ok(order[0] > 0);
 });
-test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields and the folder names', async () => {
+test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields, the folder names and the profile fields', async () => {
   const html = await read('src/renderer/index.html');
   // MSGR-14.1-DESKTOP: the composer is a real field (compose.js), the design's 48 px field as a textarea; Send is enabled by
   // compose.js once there is text; Add attachment is disabled in the markup and enabled by compose.js once a chat is open
@@ -320,6 +320,11 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     // MSGR-12.13-DESKTOP: onboarding's username field (onboarding.js; the nickname leaves only through onboarding.username to
     // the main process, which asks the server; shown only in the onboarding view).
     '<input id="onboarding-name" class="onboarding-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="onboarding-help">',
+    // MSGR-15.1-DESKTOP: onboarding step 2's profile fields (profile-edit.js; name and about leave only through
+    // profiles.editSave to the main process, which seals them with profile-codec.ts before anything is sent).
+    '<input id="ob-profile-first" class="profile-edit-input" type="text" maxlength="64" autocomplete="given-name">',
+    '<input id="ob-profile-last" class="profile-edit-input" type="text" maxlength="64" autocomplete="family-name">',
+    '<input id="ob-profile-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">',
     '<input type="checkbox" id="diagnostics-opt-in" disabled>',
     // MSGR-20.6-DESKTOP: Settings > Sounds' Message sounds checkbox (sounds-settings.js; this window's storage only, never sent).
     '<input type="checkbox" id="sounds-toggle" checked aria-describedby="sounds-note">',
@@ -327,7 +332,11 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     '<input id="folders-new-name" class="folders-field" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Folder name" aria-label="New folder name">',
     // MSGR-16.4-DESKTOP: Settings > Username's field (username.js; the nickname leaves only through username.check to the main
     // process, which asks the server; shown only for an account with a username; MSGR-11.113-DESKTOP: described by its suffix too).
-    '<input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-suffix username-hint">']);
+    '<input id="username-input" class="username-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-suffix username-hint">',
+    // MSGR-15.1-DESKTOP: Settings > Profile's fields (profile-edit.js; the same profiles.editSave path as onboarding's).
+    '<input id="profile-edit-first" class="profile-edit-input" type="text" maxlength="64" autocomplete="given-name">',
+    '<input id="profile-edit-last" class="profile-edit-input" type="text" maxlength="64" autocomplete="family-name">',
+    '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
   // Validate CSS declarations, excluding the artboard's token aliases quoted in comments.

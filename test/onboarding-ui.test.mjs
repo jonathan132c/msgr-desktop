@@ -174,7 +174,9 @@ test('AC4: profile setup and find contacts each show ONE Skip; skipping both lan
     ui.click('onboarding-next');
     await ui.until(() => ui.shown('onboarding-profile'), 'profile step');
     assert.equal(ui.shown('onboarding-username'), false);
-    assert.deepEqual(buttons(ui.by('onboarding-profile')).map(textOf), ['Skip']);
+    // MSGR-15.1-DESKTOP: the step also holds the editor's photo button and Continue (profile-edit.js, not loaded here); still ONE Skip.
+    assert.deepEqual(buttons(ui.by('onboarding-profile')).map((b) => b.id), ['onboarding-profile-skip', 'ob-profile-photo', 'ob-profile-save']);
+    assert.deepEqual(buttons(ui.by('onboarding-profile')).map(textOf).filter((t) => t === 'Skip'), ['Skip']);
     ui.click('onboarding-profile-skip');
     await ui.until(() => ui.shown('onboarding-contacts'), 'find contacts step');
     assert.deepEqual(buttons(ui.by('onboarding-contacts')).map(textOf), ['Skip']);
