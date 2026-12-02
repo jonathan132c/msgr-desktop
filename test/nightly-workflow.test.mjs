@@ -112,8 +112,8 @@ test('MSGR-17.11 the matcher goes red on a UI step, a second job, a PR trigger o
 });
 
 // The quality gate's `update-branch` job (claude-quality-gate.yml) brings a behind pull request up to date before the
-// suite runs: it merges the base into the branch, dispatches the gate on the updated head (hence workflow_dispatch) and
-// cancels itself; every refusal runs the suite as before. Pinned here, in the workflow test already in `npm run lint`,
+// suite runs: it merges the base into the branch, approves the pull_request run GitHub parks for that push (a
+// workflow_dispatch run's checks never reach the PR's status rollup) and cancels itself; every refusal runs the suite as before. Pinned here, in the workflow test already in `npm run lint`,
 // because a new test file would have to be listed in package.json, a digested launch source. This pins what would fail
 // silently: the job is first, `build` waits for it unconditionally, it holds exactly three write scopes, never checks
 // out pull request code, acts only on a same-repository pull_request run's first attempt, passes values through env
@@ -173,7 +173,9 @@ function updateBranchProblems(text) {
   const build = jobBlock(text, 'build')
   if (!build.includes('    needs: [update-branch]')) problems.push('build does not wait for update-branch')
   if (build.some((l) => /^ {4}if:/.test(l))) problems.push('build is conditional')
-  if (!topLevel(text, 'on').includes('  workflow_dispatch: {}')) problems.push('the gate cannot be dispatched on the updated head')
+  if (!body.includes('actions/runs/$id/approve')) problems.push('update-branch does not approve the parked pull_request run')
+  // A workflow_dispatch run's checks never reach the pull request's status rollup, so the lane would see no CI.
+  if (body.includes('gh workflow run')) problems.push('update-branch dispatches a run the pull request cannot see')
   return problems
 }
 
@@ -195,5 +197,7 @@ test('the quality gate updates a behind pull request before its suite, and each 
   assert.ok(mutated(`[ "$ATTEMPT" = 1 ] || keep`, 'true').includes(`update-branch lacks [ "$ATTEMPT" = 1 ] || keep`));
   assert.ok(mutated(`expected_head_sha="$HEAD_SHA"`, 'true').includes(`update-branch lacks expected_head_sha="$HEAD_SHA"`));
   assert.ok(mutated('keep() { echo', 'echo "${{ github.head_ref }}"\n          keep() { echo').includes('update-branch interpolates an expression into its script'));
-  assert.ok(mutated('  workflow_dispatch: {}\n', '').includes('the gate cannot be dispatched on the updated head'));
+  const dispatching = mutated('gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve"', 'gh workflow run "$WORKFLOW_FILE" --ref "$HEAD_REF"');
+  assert.ok(dispatching.includes('update-branch does not approve the parked pull_request run'));
+  assert.ok(dispatching.includes('update-branch dispatches a run the pull request cannot see'));
 });
