@@ -2,33 +2,63 @@ TAP version 13
 # Subtest: MSGR-15.1 AC1: Settings > Profile edits name, about and picture through the production UI and the main-process picker, and the resolved profile changes
 ok 1 - MSGR-15.1 AC1: Settings > Profile edits name, about and picture through the production UI and the main-process picker, and the resolved profile changes
   ---
-  duration_ms: 955.82625
+  duration_ms: 4972.960791
   type: 'test'
   ...
 # Subtest: MSGR-15.1 AC2: the UI adds no validation of its own: an over-long name reaches the codec, whose refusal is one note and publishes nothing
 ok 2 - MSGR-15.1 AC2: the UI adds no validation of its own: an over-long name reaches the codec, whose refusal is one note and publishes nothing
   ---
-  duration_ms: 482.335333
+  duration_ms: 1073.381375
   type: 'test'
   ...
 # Subtest: MSGR-15.1: onboarding step 2 publishes through the same channels and only a saved answer leads on (data-saved)
 ok 3 - MSGR-15.1: onboarding step 2 publishes through the same channels and only a saved answer leads on (data-saved)
   ---
-  duration_ms: 192.923042
+  duration_ms: 915.266958
   type: 'test'
   ...
 # Subtest: MSGR-15.1: profile-edit.css is the editor's ONE theme file, its values the board artboard's, and the markup loads it
 ok 4 - MSGR-15.1: profile-edit.css is the editor's ONE theme file, its values the board artboard's, and the markup loads it
   ---
-  duration_ms: 1.357708
+  duration_ms: 0.944416
   type: 'test'
   ...
-1..4
-# tests 4
+# Subtest: MSGR-11.206 N2: an empty required First name carries data-warn, which the shipped CSS draws in the artboard's warn border
+ok 5 - MSGR-11.206 N2: an empty required First name carries data-warn, which the shipped CSS draws in the artboard's warn border
+  ---
+  duration_ms: 881.20275
+  type: 'test'
+  ...
+# Subtest: MSGR-11.206 N3a: an unavailable prefill is said in the note at load, never an editor that looks editable and empty
+ok 6 - MSGR-11.206 N3a: an unavailable prefill is said in the note at load, never an editor that looks editable and empty
+  ---
+  duration_ms: 1322.611208
+  type: 'test'
+  ...
+# Subtest: MSGR-11.206 N3b: a failed (rejected) prefill is said in the note at load, not swallowed
+ok 7 - MSGR-11.206 N3b: a failed (rejected) prefill is said in the note at load, not swallowed
+  ---
+  duration_ms: 927.906542
+  type: 'test'
+  ...
+# Subtest: MSGR-11.206 N4: refusal and error notes carry data-warn (the warn colour), a saved answer does not
+ok 8 - MSGR-11.206 N4: refusal and error notes carry data-warn (the warn colour), a saved answer does not
+  ---
+  duration_ms: 1266.467625
+  type: 'test'
+  ...
+# Subtest: MSGR-11.206 N5: profile-edit.css reuses onboarding.css's hint size, field gap and focus width instead of duplicating them
+ok 9 - MSGR-11.206 N5: profile-edit.css reuses onboarding.css's hint size, field gap and focus width instead of duplicating them
+  ---
+  duration_ms: 12.270333
+  type: 'test'
+  ...
+1..9
+# tests 9
 # suites 0
-# pass 4
+# pass 9
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1993.584042
+# duration_ms 11826.158792
