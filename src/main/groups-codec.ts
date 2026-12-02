@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
+import { nonceBytes, openChunked, sealChunked, sealedLength } from './attachments-codec.js';
 import { canonicalJson, isLowerUuid, strictBase64 } from './sync-codec.js';
 
 /**
@@ -19,7 +20,8 @@ import { canonicalJson, isLowerUuid, strictBase64 } from './sync-codec.js';
  *   - desktop-PROPOSED (contracts/msgr-15-3-desktop.yaml, named gap): the published state names the avatar only by an
  *     attachment id and no published document carries its file key, so a member could never open it. groupAvatarKey() derives
  *     that key from what every member holds: HKDF-SHA256(group key, no salt, info "msgr-group-avatar-v1" 0x00 attachmentId),
- *     the file sealed with attachments-codec.ts's chunked AEAD under the zero base nonce (one key per attachment id, used once).
+ *     the file sealed with attachments-codec.ts's chunked AEAD under a fresh random 12-byte base nonce that leads the uploaded
+ *     blob (nonce || chunked AEAD), so a relay that repeats an attachment id never gets two avatars under one key and nonce.
  */
 export const groupsPath = '/v1/groups';
 export const groupPath = (groupId: string) => `${groupsPath}/${groupId}`;
@@ -137,10 +139,24 @@ export function openGroupState(sealed: Uint8Array, key: Uint8Array): GroupState 
     return decodeGroupState(plain);
   } catch { return null; } finally { plain?.fill(0); }
 }
-/** desktop-PROPOSED: the file key of the group avatar stored under `attachmentId` (see the header). */
+/** desktop-PROPOSED: the file key of the group avatar stored under `attachmentId` (see the header; never used without a fresh nonce). */
 export function groupAvatarKey(groupKey: Uint8Array, attachmentId: string): Buffer {
   if (groupKey.length !== groupKeyBytes || !isLowerUuid(attachmentId)) throw new Error('group avatar refused');
   return Buffer.from(hkdfSync('sha256', groupKey, Buffer.alloc(0), Buffer.from(`${groupAvatarInfo}\0${attachmentId}`, 'utf8'), groupKeyBytes));
+}
+/** desktop-PROPOSED: the uploaded avatar blob's length for a `size`-byte JPEG (the leading nonce + the chunked AEAD). */
+export const groupAvatarLength = (size: number): number => nonceBytes + sealedLength(size);
+/** desktop-PROPOSED: the avatar blob, nonce (12 random bytes) || chunked AEAD under groupAvatarKey; the file key is zeroed after use. */
+export function sealGroupAvatar(groupKey: Uint8Array, attachmentId: string, jpeg: Uint8Array, nonce: Uint8Array = randomBytes(nonceBytes)): Buffer {
+  if (nonce.length !== nonceBytes) throw new Error('group avatar refused');
+  const key = groupAvatarKey(groupKey, attachmentId);
+  try { return Buffer.concat([Buffer.from(nonce), sealChunked(key, nonce, jpeg)]); } finally { key.fill(0); }
+}
+/** desktop-PROPOSED: the JPEG a member opens from the avatar blob stored under `attachmentId`; throws on any doubt. */
+export function openGroupAvatar(groupKey: Uint8Array, attachmentId: string, blob: Uint8Array): Buffer {
+  if (blob.length < nonceBytes) throw new Error('group avatar refused');
+  const key = groupAvatarKey(groupKey, attachmentId);
+  try { return openChunked(key, blob.subarray(0, nonceBytes), blob.subarray(nonceBytes)); } finally { key.fill(0); }
 }
 /** The 1:1 groupKey content document (content-schema.md, MSGR-6.3-IOS), canonical; sync-codec.ts pad() before sealing. */
 export function encodeGroupKeyDocument(groupId: string, key: Uint8Array, revision: number): Buffer {

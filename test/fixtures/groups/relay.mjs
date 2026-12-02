@@ -11,7 +11,7 @@
 //   - GET /v1/groups/:id: the record for an active member (403 for anyone else, 404 unknown).
 //   - PATCH /v1/groups/:id: 403 for a member when editInfo is admins (or `mode.patch` 'forbidden'), 409 {error REVISION_MISMATCH,
 //     revision} for a stale revision, else the state replaced and the revision bumped -> 200 {revision}; 'down' -> unreachable.
-//   - POST /v1/attachments/upload-url: a fresh attachment id and a signed https URL for exactly the requested content-length.
+//   - POST /v1/attachments/upload-url: a fresh attachment id (mode.attachmentId: a hostile relay repeating one) and a signed https URL for exactly the requested content-length.
 // Every request reaches this edge through the harness's recorded http (h.requests); `calls` lists this relay's own.
 import { randomUUID } from 'node:crypto';
 import { unsentError } from '../../../dist/main/unlink-ports.js';
@@ -56,7 +56,7 @@ export function groupRelay(f, { own, accounts }) {
       return json(200, { revision: g.revision });
     }
     if (method === 'POST' && path === '/v1/attachments/upload-url') {
-      const { contentLength } = JSON.parse(body), attachmentId = randomUUID();
+      const { contentLength } = JSON.parse(body), attachmentId = relay.mode.attachmentId ?? randomUUID();
       relay.calls.push({ method, path, body: { contentLength } });
       return json(200, { attachmentId, uploadUrl: `https://objects.example/attachments/${attachmentId}?X-Amz-Signature=1`, uploadHeaders: { 'content-length': String(contentLength) } });
     }

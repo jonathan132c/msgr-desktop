@@ -1,11 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { AttachmentRoutes, PickedFile, SignedTransfer } from './attachment-ports.js';
 import { maxImageBytes } from './attachment-thumbs.js';
-import { nonceBytes, sealChunked, sealedLength } from './attachments-codec.js';
 import { chatRef, type Chats } from './chats.js';
 import { timerLabel } from './disappearing.js';
-import { defaultPermissions, encodeCreateBody, encodeGroupKeyDocument, encodePatchBody, groupAvatarKey, groupKeyBytes, maxGroupMembers,
-  maxGroupText, openGroupState, sealGroupState, type GroupRecord, type GroupState } from './groups-codec.js';
+import { defaultPermissions, encodeCreateBody, encodeGroupKeyDocument, encodePatchBody, groupAvatarLength, groupKeyBytes, maxGroupMembers,
+  maxGroupText, openGroupState, sealGroupAvatar, sealGroupState, type GroupRecord, type GroupState } from './groups-codec.js';
 import type { GroupsClient } from './groups-ports.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { MediaDecoder } from './media-decoder.js';
@@ -41,7 +40,7 @@ import { readApplied, type SyncStore } from './sync.js';
  *     (no account-sync kind is published for group state): msgr-ios refreshes it on Group info and before each group send, and
  *     here info() re-reads it at most every refreshEveryMs and applies a newer revision. Keep re-sends the avatar this computer knows for the shown revision
  *     (else one GET reads it). A new picture is the main-process picker's file, checked + metadata-stripped in the isolated
- *     media worker (a sanitized JPEG only), sealed under groupAvatarKey (desktop-PROPOSED) and uploaded over MSGR-5.1's
+ *     media worker (a sanitized JPEG only), sealed under groupAvatarKey with a fresh random nonce (desktop-PROPOSED) and uploaded over MSGR-5.1's
  *     upload-url route; `upload` / `offline` / `refused` / `picture` distinct.
  * Off-schema records fail closed and are never overwritten; everything is wiped with the store. Keys and buffers are zeroed.
  * Nothing logs. Out of scope (MSGR-15.4 / 15.5): member add / remove / roles, leave, invite links.
@@ -227,21 +226,28 @@ export function createGroups(ports: GroupsPorts) {
     } finally { key.fill(0); }
   }
   /** Member convergence (as msgr-ios GroupManager.refresh on Group info / before a send): the details panel's info() reads the
-   *  relay record at most every refreshEveryMs per group, on the edit queue, and applies it when its revision is newer and its
-   *  state opens under the key held, so an edit another member made shows here without any notice being sent. */
-  const refreshedAt = new Map<string, number>();
+   *  relay record at most every refreshEveryMs per group OFF the edit queue (a slow GET never holds a Save back), then applies it
+   *  on the edit queue when its revision is newer than the record held then and its state opens under that key, so an edit
+   *  another member made shows here without any notice being sent. */
+  const refreshedAt = new Map<string, number>(), refreshing = new Set<Promise<void>>();
+  const heldGroup = (r: Ready, groupId: string) => (ready()?.store === r.store ? readApplied(r.store)?.groups.find((g) => g.groupId === groupId) : undefined);
   const refreshSoon = (r: Ready, groupId: string) => {
     const last = refreshedAt.get(groupId), now = ports.now();
     if (last !== undefined && now - last < refreshEveryMs) return;
     refreshedAt.set(groupId, now);
-    void serial(async () => {
-      const client = ports.client(), current = ready()?.store === r.store ? readApplied(r.store)?.groups.find((g) => g.groupId === groupId) : undefined;
-      if (!client || !current) return;
+    const run = (async () => {
+      const client = ports.client();
+      if (!client || !heldGroup(r, groupId)) return;
       const fresh = await client.get(groupId);
-      if (fresh.state !== 'found' || fresh.record.revision <= current.revision) return;
-      const key = Buffer.from(current.key, 'base64');
-      try { await applyFresh(r, current, fresh.record, key); } finally { key.fill(0); }
-    }).catch(() => undefined);
+      if (fresh.state !== 'found') return;
+      await serial(async () => {
+        const current = heldGroup(r, groupId);
+        if (!current || fresh.record.revision <= current.revision) return;
+        const key = Buffer.from(current.key, 'base64');
+        try { await applyFresh(r, current, fresh.record, key); } finally { key.fill(0); }
+      });
+    })().catch(() => undefined).finally(() => refreshing.delete(run));
+    refreshing.add(run);
   };
   const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const run = (work: () => Promise<CreateState>): Promise<CreateState> => {
@@ -253,14 +259,14 @@ export function createGroups(ports: GroupsPorts) {
   async function upload(r: Ready, groupKey: Buffer, jpeg: Buffer): Promise<string | null> {
     const routes = ports.attachments();
     if (!routes) return null;
-    let fileKey: Buffer | null = null, sealed: Buffer | null = null;
+    let sealed: Buffer | null = null;
     try {
-      const ticket = await routes.uploadTicket(r.ctx.deviceAuth(), sealedLength(jpeg.length));
-      fileKey = groupAvatarKey(groupKey, ticket.attachmentId);
-      sealed = sealChunked(fileKey, Buffer.alloc(nonceBytes), jpeg);
+      // A fresh random nonce per upload (groups-codec.ts sealGroupAvatar): a relay-chosen id that repeats never reuses key + nonce.
+      const ticket = await routes.uploadTicket(r.ctx.deviceAuth(), groupAvatarLength(jpeg.length));
+      sealed = sealGroupAvatar(groupKey, ticket.attachmentId, jpeg);
       await ports.transfer.put(ticket.uploadUrl, ticket.uploadHeaders, sealed);
       return ticket.attachmentId;
-    } catch { return null; } finally { fileKey?.fill(0); sealed?.fill(0); }
+    } catch { return null; } finally { sealed?.fill(0); }
   }
 
   async function publish(r: Ready, ref: string, name: string, about: string, picture: PictureChoice): Promise<EditState> {
@@ -391,7 +397,7 @@ export function createGroups(ports: GroupsPorts) {
         try { return await publish(r, ref, name, about, picture); } catch (error) { if ((error as Error).message === 'group refused') throw error; return 'unavailable'; }
       });
     },
-    async settled(): Promise<void> { await queue.catch(() => undefined); await creating?.catch(() => undefined); },
+    async settled(): Promise<void> { await Promise.all([...refreshing]); await queue.catch(() => undefined); await creating?.catch(() => undefined); },
     /** Drops the staged picture (zeroed) and waits for running work; the wipe recomposes the service. */
     async stop(): Promise<void> { stopped = true; drop(); await queue.catch(() => undefined); await creating?.catch(() => undefined); },
   });

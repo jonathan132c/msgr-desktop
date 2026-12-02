@@ -35,6 +35,12 @@ test('MSGR-15.3 AC1 (UI): New group creates ONE group of the picked contacts, on
     assert.deepEqual([ui.by('group-create-count').textContent, submit.disabled, submit.textContent], ['2', true, 'Name the group']);
     ui.type('group-create-filter', 'ali');
     assert.deepEqual(people.map((p) => p.hidden), [true, false], 'the local filter hides, never unpicks');
+    assert.equal(ui.by('group-create-nomatch').hidden, true);
+    ui.type('group-create-filter', 'zed');
+    assert.deepEqual([ui.by('group-create-nomatch').hidden, ui.by('group-create-nomatch').textContent], [false, 'No one matches "zed"'], 'the artboard\'s empty search state');
+    ui.type('group-create-filter', 'ali');
+    assert.equal(ui.by('group-create-nomatch').hidden, true);
+    assert.deepEqual(people.map((p) => p.children[1].children.map((n) => [n.localName, n.children[0]?.getAttribute('d')])), [[['svg', 'M5 12.5l4.5 4.5L19 7.5']], [['svg', 'M5 12.5l4.5 4.5L19 7.5']]], 'each check box holds the artboard\'s tick');
     ui.type('group-create-name', 'Tenants Union');
     assert.deepEqual([submit.disabled, submit.textContent], [false, 'Create group']);
     ui.click(submit, { untrusted: true });
@@ -63,9 +69,13 @@ test('MSGR-15.3 AC1 (UI): an offline Create keeps the panel and says so; pressin
     x.relay.mode.create = 'down';
     ui.click('group-create-submit'); await ui.idle('offline');
     assert.deepEqual([ui.by('group-create').hidden, ui.said], [false, ['Can’t reach the server. The group wasn’t created yet. Press Create again to retry.']]);
+    const note = ui.by('group-create-note');
+    assert.ok(note, 'a visible note in #group-create');
+    assert.deepEqual([note.hidden, note.textContent, note.getAttribute('aria-live')], [false, ui.said[0], null], 'the failure is SHOWN too, not only said (non-live: said once)');
     x.relay.mode.create = 'ok';
     ui.click('group-create-submit'); await ui.idle('retried');
     assert.equal(ui.said.at(-1), 'Group created.');
+    assert.deepEqual([note.hidden, note.textContent], [true, ''], 'a created group clears the note');
     assert.equal(x.relay.groups.size, 2, 'still ONE new group');
   } finally { await x.cleanup(); }
 });
@@ -119,6 +129,42 @@ test('MSGR-15.3 (UI): the refresh is paused while the page is hidden; a remove /
     ui.click('group-edit-photo'); await ui.idle('picker cancelled');
     assert.deepEqual([x.dialog.opened, ui.said.length], [1, 1], 'a cancelled picker says nothing');
   } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.3 (UI): New group reopened while its contacts are still loading lists each contact once', async () => {
+  const x = await groupsFixture();
+  try {
+    const ui = await loadGroupsUi(x.handlers);
+    ui.click('group-new'); // the first load is in flight
+    ui.dom.dispatch(ui.by('group-create-name'), 'keydown', { key: 'Escape' });
+    ui.click('group-new'); await ui.idle('reloaded');
+    assert.deepEqual(ui.by('group-create-list').children.map((p) => p.textContent), ['Unknown', 'Alice Liddell'], 'no duplicate rows from the stale load');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.3 (UI): a refused edit is SHOWN in a visible note beside Save, cleared by a save that lands', async () => {
+  const x = await groupsFixture();
+  try {
+    const ui = await loadGroupsUi(x.handlers);
+    ui.setRows(await listed(x)); ui.open('Book club'); await ui.idle('shown');
+    const note = ui.by('group-edit-note');
+    assert.ok(note, 'a visible note in #group-edit');
+    assert.equal(note.hidden, true);
+    x.relay.groups.get(bookClub).revision = 9; // another admin changed it first
+    ui.type('group-edit-name', 'Readers'); ui.click('group-edit-save'); await ui.idle('stale');
+    assert.deepEqual([note.hidden, note.textContent, note.getAttribute('aria-live')], [false, ui.said.at(-1), null], 'stale is shown, not only said');
+    await x.settled('stale settled');
+    ui.type('group-edit-name', 'Readers'); ui.click('group-edit-save'); await ui.idle('saved');
+    assert.equal(ui.said.at(-1), 'Saved. Everyone in the group sees the change.');
+    assert.deepEqual([note.hidden, note.textContent], [true, ''], 'a save that lands clears it');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.3: #group-live is outside #details (hidden with no chat selected or details closed), so a New group answer is always heard', async () => {
+  const html = await read('src/renderer/index.html');
+  const live = html.indexOf('id="group-live"'), start = html.indexOf('<aside id="details"'), end = html.indexOf('</aside>', start);
+  assert.ok(live > 0 && start > 0 && end > start);
+  assert.equal(live > start && live < end, false, '#group-live has no .details ancestor');
 });
 
 test('MSGR-15.3: groups.css is the feature\'s ONE theme file with DesktopAddMembers.dc.html\'s reference values, and the markup loads it', async () => {

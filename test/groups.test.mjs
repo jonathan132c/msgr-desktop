@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nonceBytes, openChunked } from '../dist/main/attachments-codec.js';
-import { defaultPermissions, groupAvatarKey, openGroupState, sealGroupState } from '../dist/main/groups-codec.js';
+import { defaultPermissions, groupAvatarKey, openGroupAvatar, openGroupState, sealGroupState } from '../dist/main/groups-codec.js';
 import { createRecordId, infoRecordId, refreshEveryMs } from '../dist/main/groups.js';
 import { jpegFixture, metadataIn, pngFixture } from './fixtures/attachments/exif-fixtures.mjs';
 import { alice, bob, bookClub, bookClubKey, groupsFixture, within } from './fixtures/groups/state.mjs';
@@ -245,7 +245,8 @@ test('MSGR-15.3 AC2 avatar: a picked photo is sanitized in the isolated worker, 
     assert.deepEqual(Object.keys(upload.headers), ['content-length'], 'exactly the signed header: no Authorization');
     const attachmentId = new URL(upload.url).pathname.split('/').pop(), state = stateOf(x, id, key);
     assert.equal(state.avatarAttachmentId, attachmentId);
-    const jpeg = openChunked(groupAvatarKey(key, attachmentId), Buffer.alloc(nonceBytes), upload.bytes);
+    const jpeg = openGroupAvatar(key, attachmentId, upload.bytes);
+    assert.throws(() => openChunked(groupAvatarKey(key, attachmentId), Buffer.alloc(nonceBytes), upload.bytes.subarray(nonceBytes)), /attachment refused/, 'never the zero nonce');
     assert.deepEqual([...jpeg.subarray(0, 2)], [0xff, 0xd8], 'a JPEG');
     assert.deepEqual(metadataIn(jpeg), [], 'stripped of Exif / GPS in the isolated worker before sealing');
     assert.equal((await x.call('groups.info', { ref: answer.ref })).picture, 'set');
@@ -253,5 +254,26 @@ test('MSGR-15.3 AC2 avatar: a picked photo is sanitized in the isolated worker, 
     assert.equal(stateOf(x, id, key).avatarAttachmentId, attachmentId, 'Keep re-sends it');
     assert.equal((await x.call('groups.edit', { ref: answer.ref, name: NAME, about: '', picture: 'new' })).state, 'picture', 'nothing staged any more');
     assert.equal(x.f.h.store().get('inbox', infoRecordId(id)).avatarAttachmentId, attachmentId);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.3 AC2 avatar: a relay that issues the SAME attachment id twice never gets two avatars under one key and nonce', async () => {
+  const x = await groupsFixture();
+  try {
+    const answer = await created(x);
+    x.relay.mode.attachmentId = '0b6c8f1e-3a52-4d7e-9c1b-2f4e6a8d0c13'; // a hostile relay repeats an id it already issued
+    for (const about of ['first', 'second']) {
+      await x.choose('photo.jpg', jpegFixture({ metadata: true }));
+      assert.equal((await x.call('groups.pickPicture')).state, 'picked');
+      assert.equal((await x.call('groups.edit', { ref: answer.ref, name: NAME, about, picture: 'new' })).state, 'saved');
+      await x.settled(`photo ${about}`);
+    }
+    const [one, two] = x.relay.uploads;
+    assert.equal(x.relay.uploads.length, 2);
+    // The same sanitized JPEG sealed twice: identical bytes would mean the same key AND nonce (the keystream reused).
+    assert.equal(one.bytes.equals(two.bytes), false, 'client randomness makes each seal unique even under a repeated id');
+    assert.equal(one.bytes.subarray(0, nonceBytes).equals(two.bytes.subarray(0, nonceBytes)), false, 'two different leading nonces');
+    const key = Buffer.from(x.group(groupIdOf(x)).key, 'base64');
+    assert.ok(openGroupAvatar(key, x.relay.mode.attachmentId, one.bytes).equals(openGroupAvatar(key, x.relay.mode.attachmentId, two.bytes)), 'members still open both');
   } finally { await x.cleanup(); }
 });

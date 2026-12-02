@@ -12,13 +12,20 @@
 //     (#group-edit) is shown only while canEdit, and is no authority: the main process re-checks every edit (a forged one answers
 //     forbidden). Choose photo / Remove photo / Save act only on a trusted click; Save sends ONE groups.edit with the picture
 //     choice (keep | new | remove).
-// Every answer is said once in #group-live, the one always-present polite status region. Signals: #group-create data-state
-// (open | closed) / data-answer; #group-info data-state (ready | none) / data-loads / data-answer.
+// Every answer is said once in #group-live, the one page-level polite status region (outside #details, which is hidden with no
+// chat selected), and a failure is also SHOWN in the non-live #group-create-note / #group-edit-note (data-warn) until the next
+// success, open, chat switch or input. Signals: #group-create data-state (open | closed) / data-answer; #group-info data-state
+// (ready | none) / data-loads / data-answer.
 (() => {
   const by = (id) => document.getElementById(id);
   const bridge = window.msgr, live = by('group-live');
   if (!bridge || !live) return;
   const say = (text) => { live.textContent = ''; live.textContent = text; };
+  const note = (el, text) => {
+    if (!el) return;
+    el.textContent = text; el.hidden = text === '';
+    if (text === '') delete el.dataset.warn; else el.dataset.warn = 'true';
+  };
   const told = Object.freeze({
     created: 'Group created.', pending: 'Still creating the group you started. Press Create again to retry it.',
     offline: 'Can’t reach the server. The group wasn’t created yet. Press Create again to retry.',
@@ -36,8 +43,9 @@
   const opener = by('group-new'), panel = by('group-create'), nameField = by('group-create-name'), filter = by('group-create-filter');
   const list = by('group-create-list'), empty = by('group-create-empty'), count = by('group-create-count'), submit = by('group-create-submit');
   const cancel = by('group-create-cancel'), closer = by('group-create-close'), compose = by('new-message'), pickerClose = by('picker-close');
+  const createNote = by('group-create-note'), noMatch = by('group-create-nomatch'), svgNs = 'http://www.w3.org/2000/svg';
   const chosen = new Set();
-  let creating = false;
+  let creating = false, loadGen = 0;
   const ready = () => {
     const n = chosen.size, named = (nameField?.value ?? '').trim() !== '';
     if (count) count.textContent = String(n);
@@ -47,21 +55,35 @@
     }
   };
   const applyFilter = () => {
-    const q = (filter?.value ?? '').trim().toLowerCase();
-    for (const row of Array.from(list.children)) row.hidden = q !== '' && !String(row.dataset.name).toLowerCase().includes(q);
+    const raw = (filter?.value ?? '').trim(), q = raw.toLowerCase(), people = Array.from(list.children);
+    for (const row of people) row.hidden = q !== '' && !String(row.dataset.name).toLowerCase().includes(q);
+    // DesktopAddMembers.dc.html's empty search state: No one matches "{{query}}".
+    if (noMatch) { noMatch.hidden = !(people.length > 0 && people.every((row) => row.hidden)); noMatch.textContent = noMatch.hidden ? '' : `No one matches "${raw}"`; }
+  };
+  // The artboard's checked-box tick (a 14 px stroked path in --on-accent); groups.css shows it only in a checked row.
+  const tick = () => {
+    const svg = document.createElementNS(svgNs, 'svg'), path = document.createElementNS(svgNs, 'path');
+    for (const [k, v] of [['width', '14'], ['height', '14'], ['viewBox', '0 0 24 24'], ['fill', 'none'], ['stroke', 'currentColor'],
+      ['stroke-width', '2.8'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) svg.setAttribute(k, v);
+    path.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5'); svg.appendChild(path);
+    return svg;
   };
   const load = async () => {
+    const gen = ++loadGen; // a reopen mid-load starts a new generation; the old loop stops appending
     list.textContent = ''; chosen.clear();
     const s = await bridge.invoke('chats.status', {}).catch(() => null);
+    if (gen !== loadGen) return;
     const total = s ? Math.min(s.contacts, 1000) : 0;
     for (let index = 0; index < total; index++) {
       const c = await bridge.invoke('chats.contact', { index }).catch(() => null);
+      if (gen !== loadGen) return;
       if (!c || c.found !== true || panel.hidden) break;
       const row = document.createElement('button');
       row.type = 'button'; row.className = 'group-person'; row.setAttribute('role', 'checkbox'); row.setAttribute('aria-checked', 'false');
       row.dataset.ref = c.ref; row.dataset.name = c.name || 'Unknown';
       const name = document.createElement('span'); name.className = 'group-person-name'; name.textContent = c.name || 'Unknown';
       const check = document.createElement('span'); check.className = 'group-check'; check.setAttribute('aria-hidden', 'true');
+      check.appendChild(tick());
       row.appendChild(name); row.appendChild(check);
       list.appendChild(row);
     }
@@ -70,14 +92,14 @@
   };
   const close = (restore) => {
     if (panel.hidden) return;
-    panel.hidden = true; panel.dataset.state = 'closed';
+    panel.hidden = true; panel.dataset.state = 'closed'; note(createNote, '');
     if (restore) compose?.focus();
   };
   if (opener && panel && nameField && filter && list && empty && submit && cancel && closer) {
     opener.addEventListener('click', (event) => {
       if (event.isTrusted !== true) return; // a script-made click opens nothing
       pickerClose?.click();
-      nameField.value = ''; filter.value = '';
+      nameField.value = ''; filter.value = ''; note(createNote, '');
       panel.hidden = false; panel.dataset.state = 'open';
       nameField.focus();
       void load();
@@ -102,7 +124,7 @@
       creating = false;
       const state = r && Object.hasOwn(told, r.state) ? r.state : 'failed';
       tell(state); panel.dataset.answer = state;
-      if (state === 'created') close(true); else ready();
+      if (state === 'created') close(true); else { note(createNote, told[state]); ready(); }
     });
   }
 
@@ -110,13 +132,13 @@
   const section = by('group-info'), rows = by('chat-rows'), members = by('group-info-members'), role = by('group-info-role');
   const timer = by('group-info-timer'), photo = by('group-info-picture'), readonly = by('group-info-readonly'), edit = by('group-edit');
   const editName = by('group-edit-name'), editAbout = by('group-edit-about'), pickButton = by('group-edit-photo'), removeButton = by('group-edit-remove');
-  const save = by('group-edit-save');
+  const save = by('group-edit-save'), editNote = by('group-edit-note');
   if (!section || !rows || !members || !role || !timer || !photo || !readonly || !edit || !editName || !editAbout || !pickButton || !removeButton || !save) return;
   const refreshMs = 3000, roles = Object.freeze({ admin: 'Admin', member: 'Member', pending: 'Pending', none: 'Not a member' });
   const pictures = Object.freeze({ set: 'Set', none: 'None', unknown: 'Set on another device' });
   let ref = '', loads = 0, timerId = null, dirty = false, picture = 'keep', saving = false;
   const selected = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null;
-  const clear = () => { section.hidden = true; section.dataset.state = 'none'; edit.hidden = true; };
+  const clear = () => { section.hidden = true; section.dataset.state = 'none'; edit.hidden = true; note(editNote, ''); };
   const show = async (force) => {
     const to = ref;
     if (to === '') return;
@@ -149,14 +171,15 @@
   rows.addEventListener('click', () => follow());
   rows.addEventListener('keydown', () => follow());
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ref !== '') void show(false).then(schedule); });
-  editName.addEventListener('input', () => { dirty = true; });
-  editAbout.addEventListener('input', () => { dirty = true; });
+  editName.addEventListener('input', () => { dirty = true; note(editNote, ''); });
+  editAbout.addEventListener('input', () => { dirty = true; note(editNote, ''); });
   pickButton.addEventListener('click', async (event) => {
     if (event.isTrusted !== true || ref === '') return;
     const r = await bridge.invoke('groups.pickPicture', {}).catch(() => null);
-    const state = r?.state ?? 'failed';
+    const state = r?.state ?? 'failed', shown = state === 'refused' ? 'unsupported' : state;
     if (state === 'picked') { picture = 'new'; dirty = true; }
-    if (state !== 'none') tell(state === 'refused' ? 'unsupported' : state);
+    if (state !== 'none') tell(shown);
+    if (state !== 'none') note(editNote, state === 'picked' ? '' : told[shown] ?? told.failed);
     void show(false);
   });
   removeButton.addEventListener('click', (event) => {
@@ -170,7 +193,8 @@
     const r = await bridge.invoke('groups.edit', { ref, name: editName.value, about: editAbout.value, picture }).catch(() => null);
     saving = false; save.disabled = false;
     const state = r && Object.hasOwn(told, r.state) ? r.state : 'failed';
-    tell(state === 'refused' ? 'editRefused' : state); section.dataset.answer = state;
+    const shown = state === 'refused' ? 'editRefused' : state;
+    tell(shown); section.dataset.answer = state; note(editNote, state === 'saved' ? '' : told[shown] ?? told.failed);
     if (state === 'saved' || state === 'stale') { picture = 'keep'; dirty = false; await show(true); }
   });
   follow();

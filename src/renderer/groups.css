@@ -13,6 +13,8 @@
   --gr-check-border: 2px;
   --gr-field-height: var(--size-control);
   --gr-field-radius: var(--radius-2);
+  --gr-search-gap: 10px;
+  --gr-search-inset: 14px;
   --gr-label-size: 0.8125rem;
   --gr-label-tracking: 0.6px;
   --gr-heading-gap: 6px;
@@ -37,13 +39,27 @@
 .group-person-name { flex: 1; min-width: 0; font-weight: 600; }
 .group-check {
   width: var(--gr-check); height: var(--gr-check); box-sizing: border-box; flex-shrink: 0; border-radius: var(--gr-check-radius);
-  border: var(--gr-check-border) solid var(--color-line-strong);
+  border: var(--gr-check-border) solid var(--color-line-strong); color: var(--color-on-accent);
+  display: flex; align-items: center; justify-content: center;
 }
+.group-check svg { display: none; }
 .group-person[aria-checked="true"] .group-check { border-color: var(--color-accent); background: var(--color-accent); }
+.group-person[aria-checked="true"] .group-check svg { display: block; }
+/* The artboard's search label: an 18 px magnifier, a 10 px gap, 14 px inset, the field borderless inside it. */
+.group-search {
+  display: flex; align-items: center; gap: var(--gr-search-gap); height: var(--gr-field-height); box-sizing: border-box; padding: 0 var(--gr-search-inset);
+  border-radius: var(--gr-field-radius); background: var(--color-bg); color: var(--color-muted);
+}
+.group-search:focus-within { outline: var(--gr-focus) solid var(--color-accent); outline-offset: var(--gr-focus); }
+.group-search-icon { flex-shrink: 0; }
+.group-search-field { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--color-text); font: inherit; }
 .group-label { margin: 0; font-size: var(--gr-label-size); font-weight: 600; letter-spacing: var(--gr-label-tracking); text-transform: uppercase; color: var(--color-muted); }
 .group-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .group-info { display: flex; flex-direction: column; gap: var(--space-2); }
 .group-edit { display: flex; flex-direction: column; gap: var(--gr-heading-gap); }
 .group-note { margin: 0; color: var(--color-muted); line-height: var(--gr-leading); }
+/* A failed Create / edit SHOWN beside its button (groups.js; non-live, #group-live says it once), as #profile-edit-note[data-warn]. */
+.group-note[hidden] { display: none; }
+.group-note[data-warn] { color: var(--color-warn); }
 .group-photo { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .group-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

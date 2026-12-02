@@ -1,6 +1,6 @@
 // TEST BUILD ONLY (MSGR-15.3-DESKTOP): the PRODUCTION renderer script src/renderer/groups.js (verbatim) in a vm context over
 // fixtures/settings/dom.mjs: the shipped index.html's #chat-list aside (the New message picker with #group-new, the
-// #group-create panel, #chat-rows) and #details aside (#group-info, #group-live). The bridge is the production dispatcher
+// #group-create panel, #chat-rows), #details aside (#group-info) and the page-level #group-live. The bridge is the production dispatcher
 // (security.ts dispatchCapability) over the handler table the test passes (fixtures/groups/state.mjs). #chat-rows holds the row
 // signals chats.js and ui.js write (data-ref / data-kind / data-title from chats.list, aria-selected for the open chat), not
 // those scripts themselves. The DOM fake adds an input's `value`; the page's timers are a controlled list fired by tick();
@@ -19,6 +19,8 @@ export async function loadGroupsUi(handlers) {
   const dom = createDom();
   dom.body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
   dom.body.appendChild(dom.parse(html, '<aside id="details"', 'aside'));
+  dom.body.appendChild(dom.parse(html, '<p id="group-live"', 'p')); // page level, outside #details
+  dom.document.createElementNS = (_ns, tag) => dom.element(tag); // the check box's tick (an svg + path)
   for (const node of dom.all(dom.html)) {
     if (node.localName !== 'input') continue;
     let value = node.attrs.value ?? '';

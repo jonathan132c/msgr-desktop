@@ -111,7 +111,7 @@ consumes:
   newGroupPermissions: 'msgr-ios GroupPermissions.defaults: addMembers members, sendMessages members, editInfo admins, pinMessages admins'
 
 proposed:
-  groupAvatarKey: 'desktop-PROPOSED: the published state names the avatar only by avatarAttachmentId and no published document carries its file key, so a member could never open it; desktop seals the sanitized JPEG with the MSGR-5.5-IOS chunked AEAD under HKDF-SHA256(group key, no salt, info msgr-group-avatar-v1 0x00 attachmentId, 32 bytes) and the zero base nonce (one key per attachment id, used once), uploaded over MSGR-5.1 POST /v1/attachments/upload-url and the signed PUT'
+  groupAvatarKey: 'desktop-PROPOSED: the published state names the avatar only by avatarAttachmentId and no published document carries its file key, so a member could never open it; desktop seals the sanitized JPEG with the MSGR-5.5-IOS chunked AEAD under HKDF-SHA256(group key, no salt, info msgr-group-avatar-v1 0x00 attachmentId, 32 bytes) and a fresh random 12-byte base nonce per upload; the uploaded blob is that nonce (12 bytes) || the chunked AEAD, and its upload-url content-length is 12 + the sealed length, so a relay that repeats an attachment id never gets two avatars under one key and nonce; uploaded over MSGR-5.1 POST /v1/attachments/upload-url and the signed PUT'
   phones: 'named gap: msgr-ios and msgr-android neither set nor render a group avatar today; a phone shows no picture for a desktop-set one until it adopts this proposal or a published alternative replaces it'
 
 design:
