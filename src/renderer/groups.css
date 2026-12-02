@@ -24,9 +24,11 @@
 .group-create { gap: var(--space-3); }
 .group-create[hidden], .group-info[hidden], .group-edit[hidden] { display: none; }
 .group-new { min-height: var(--size-control); align-self: flex-start; }
+/* #group-edit-name / #group-edit-about sit in .details, which paints --color-bg: the field is surface-filled with .picker-filter's
+   line border, so it shows unfocused there and inside the surface-coloured .picker alike. */
 .group-field {
-  height: var(--gr-field-height); box-sizing: border-box; padding: 0 var(--space-3); border: 0; border-radius: var(--gr-field-radius);
-  background: var(--color-bg); color: var(--color-text); font: inherit;
+  height: var(--gr-field-height); box-sizing: border-box; padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
+  border-radius: var(--gr-field-radius); background: var(--color-surface); color: var(--color-text); font: inherit;
 }
 .group-field:focus-visible, .group-person:focus-visible { outline: var(--gr-focus) solid var(--color-accent); outline-offset: var(--gr-focus); }
 .group-people { display: flex; flex-direction: column; max-height: var(--ws-picker-max); overflow-y: auto; }

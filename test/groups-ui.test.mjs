@@ -178,6 +178,10 @@ test('MSGR-15.3: groups.css is the feature\'s ONE theme file with DesktopAddMemb
   assert.match(css, /\.group-create\[hidden\], \.group-info\[hidden\], \.group-edit\[hidden\] \{ display: none; \}/);
   assert.match(css, /\.group-person\[aria-checked="true"\] \{ background: var\(--color-accent-soft\); \}/, 'the picked row is the artboard\'s accent-soft');
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'no colour outside tokens.css');
+  // The edit fields sit in .details, which paints --color-bg: a borderless --color-bg field would be invisible until focused.
+  const field = /\n\.group-field \{([^}]*)\}/.exec(css)?.[1] ?? '';
+  assert.match(field, /border: var\(--ws-line\) solid var\(--color-line\);/, '.group-field has .picker-filter\'s line border');
+  assert.match(field, /background: var\(--color-surface\);/, '.group-field is surface-filled, unlike .details\' --color-bg');
   const ui = await read('src/renderer/groups.js');
   assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|localStorage|fetch\(|XMLHttpRequest|WebSocket|console\./);
   assert.match(ui, /^'use strict';\n/); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
