@@ -14,7 +14,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const OWN = '6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8', PEER = '11111111-1111-4111-8111-111111111111';
 
 test('the registry gains exactly messages.pin and messages.pins (followed only by MSGR-14.9-DESKTOP\'s three timer channels): opaque refs + flags / an index in; a flag + state, or a count, revision and one row out; no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-33, -30), ['messages.react', 'messages.pin', 'messages.pins']); // then the timers, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
+  assert.deepEqual(Object.keys(capabilities).slice(-44, -41), ['messages.react', 'messages.pin', 'messages.pins']); // then the timers, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
   assert.deepEqual(capabilities['messages.pin'], { request: { ref: 'string', messageRef: 'string', on: 'boolean', replace: 'boolean' },
     response: { schemaVersion: 'number', applied: 'boolean', state: 'string' } });
   assert.deepEqual(capabilities['messages.pins'], { request: { ref: 'string', index: 'number' },
@@ -29,7 +29,7 @@ test('the registry gains exactly messages.pin and messages.pins (followed only b
 
 test('the preload bridges both channels; main.ts composes pins over the listed chats, the one message path\'s lane and the account sync, and serves the boundary', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view'\]\);/);
+  assert.match(preload, /'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'voice\.recordStatus', 'voice\.recordList', 'voice\.recordDevice', 'voice\.recordChoose',\n {2}'voice\.recordStart', 'voice\.recordStop', 'voice\.recordCancel', 'voice\.recordSend',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'profiles\.editView', 'profiles\.editSave', 'profiles\.pickPicture'\]\);/);
   assert.match(main, /createPins\(\{ members: \(\) => chats\.members\(\), lane: \(\) => messages\.pinLane\(\), emit: \(event\) => accountSync\.emit\(event\) \}\)/);
   assert.match(main, /\.\.\.pinsBoundary\(\(\) => pins, Date\.now\)/);
 });

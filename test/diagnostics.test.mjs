@@ -14,7 +14,6 @@ import vm from 'node:vm';
 import * as diagnostics from '../dist/main/diagnostics.js';
 import * as rawStore from '../dist/main/diagnostics-store.js';
 import { cipher } from './fixtures/diagnostics/cipher.mjs';
-import { openDiagnosticsCipher, diagnosticsKeyFile } from '../dist/main/diagnostics-crypto.js';
 const store = { ...rawStore,
   loadConsent: (dir) => rawStore.loadConsent(dir, cipher),
   saveConsent: (dir, value) => rawStore.saveConsent(dir, value, cipher),
@@ -472,8 +471,8 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.
       '<script src="./emoji-only.js" defer>', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       '<script src="./gif.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>',
-      // MSGR-16.1-DESKTOP: the Settings > Privacy script.
-      '<script src="./privacy.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      // MSGR-16.1-DESKTOP: the Settings > Privacy script; MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2 and Settings > Profile), sorted before profile.js.
+      '<script src="./privacy.js" defer>', '<script src="./profile-edit.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
       '<script src="./sounds-settings.js" defer>', '<script src="./sounds.js" defer>',
       // MSGR-23.4-DESKTOP: the Stories list and its Settings > Privacy switch.
@@ -483,7 +482,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-16.4-DESKTOP: Settings > Username.
       '<script src="./username.js" defer>', '<script src="./viewer.js" defer>',
       // MSGR-14.24-DESKTOP: received voice-note playback controls.
-      '<script src="./voice.js" defer>'],
+      '<script src="./voice-record.js" defer>', '<script src="./voice.js" defer>'],
     'exactly the reviewed bundled scripts, including MSGR-19.3-DESKTOP toasts, all external');
   assert.doesNotMatch(html, /<script>|<script[^>]*>[^<]+<\/script>|\son[a-z]+=/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
@@ -505,76 +504,4 @@ test('UI: the consent disclosure names every kind of fact a crash record holds, 
     'never messages, names or files', 'never uploaded']) assert.ok(disclosure.includes(fact), fact);
 });
 // The contract-record checks live in test/diagnostics-contract.test.mjs (split out for the file-size gate).
-
-test('encrypted diagnostics: ciphertext round-trips across restart, plaintext and tampering fail closed', async () => {
-  const dir = await tempDir();
-  const provider = {
-    isAsyncEncryptionAvailable: async () => true,
-    encryptStringAsync: async (text) => Buffer.from(cipher.encrypt(text)),
-    decryptStringAsync: async (bytes) => ({ result: cipher.decrypt(bytes.toString()) }),
-  };
-  try {
-    const first = await openDiagnosticsCipher(dir, provider, 'darwin');
-    rawStore.saveConsent(dir, { optIn: true }, first);
-    rawStore.appendCrashRecord(dir, '{"event":"renderer.gone"}', first);
-    const bytes = await readFile(join(dir, store.consentFileName), 'utf8');
-    assert.ok(!bytes.includes('optIn') && !bytes.includes('true'), 'no plaintext preference');
-    const crash = await readFile(join(dir, crashFile), 'utf8');
-    assert.ok(!crash.includes('renderer.gone'), 'no plaintext crash record');
-    const next = await openDiagnosticsCipher(dir, provider, 'darwin');
-    assert.deepEqual(rawStore.loadConsent(dir, next), { optIn: true });
-    assert.equal(next.decrypt(crash), '{"event":"renderer.gone"}');
-    await writeFile(join(dir, store.consentFileName), '{"schemaVersion":1,"optIn":true}');
-    assert.deepEqual(rawStore.loadConsent(dir, next), { optIn: false }, 'plaintext cannot opt in');
-    const tampered = bytes.slice(0, -8) + 'AAAAAAAA';
-    await writeFile(join(dir, store.consentFileName), tampered);
-    assert.deepEqual(rawStore.loadConsent(dir, next), { optIn: false }, 'authentication required');
-    assert.ok(!(await readFile(join(dir, diagnosticsKeyFile), 'utf8')).includes('optIn'));
-  } finally { await rm(dir, { recursive: true, force: true }); }
-});
-test('encrypted diagnostics: absent OS store and Linux plaintext backends create no fallback', async () => {
-  for (const backend of ['basic_text', 'unknown']) {
-    const dir = await tempDir();
-    try {
-      const provider = { isAsyncEncryptionAvailable: async () => true,
-        getSelectedStorageBackend: () => backend,
-        encryptStringAsync: async () => { throw new Error('must not wrap'); },
-        decryptStringAsync: async () => { throw new Error('must not unwrap'); } };
-      await assert.rejects(openDiagnosticsCipher(dir, provider, 'linux'), /unavailable/);
-      await assert.rejects(openDiagnosticsCipher(dir, { ...provider,
-        isAsyncEncryptionAvailable: async () => false }, 'darwin'), /unavailable/);
-      assert.deepEqual(await readdir(dir), []);
-    } finally { await rm(dir, { recursive: true, force: true }); }
-  }
-});
-
-
-test('legacy diagnostics migrate atomically; plaintext consent cannot opt in and plaintext appends refuse', async () => {
-  const dir = await tempDir();
-  try {
-    await writeFile(join(dir, store.consentFileName), '{"schemaVersion":1,"optIn":true}');
-    await mkdir(join(dir, store.crashDirName));
-    const legacy = '{"event":"renderer.gone"}';
-    await writeFile(join(dir, crashFile), legacy + '\n');
-    assert.throws(() => rawStore.appendCrashRecord(dir, legacy, cipher), /unencrypted/);
-    rawStore.migrateDiagnostics(dir, cipher);
-    assert.deepEqual(store.loadConsent(dir), { optIn: false });
-    const consentBytes = await readFile(join(dir, store.consentFileName), 'utf8');
-    const crashBytes = await readFile(join(dir, crashFile), 'utf8');
-    assert.ok(!consentBytes.includes('optIn') && !crashBytes.includes('renderer.gone'));
-    assert.equal(cipher.decrypt(crashBytes), legacy);
-    rawStore.appendCrashRecord(dir, legacy, cipher);
-    assert.equal(records(await readFile(join(dir, crashFile), 'utf8')).length, 2);
-    assert.deepEqual((await readdir(dir, { recursive: true })).filter((n) => n.endsWith('.tmp')), []);
-    const malformed = Buffer.concat([Buffer.from('{\"event\":\"PRIVATE-LEGACY-MARKER'), Buffer.from([255, 254]), Buffer.from('\"}')]);
-    await writeFile(join(dir, crashFile), malformed);
-    assert.throws(() => rawStore.migrateDiagnostics(dir, cipher));
-    assert.throws(() => rawStore.appendCrashRecord(dir, legacy, cipher));
-    const quarantine = await readFile(join(dir, store.crashDirName, rawStore.quarantineFileName), 'utf8');
-    assert.deepEqual(Buffer.from(cipher.decrypt(quarantine), 'base64'), malformed);
-    assert.ok(!JSON.stringify(await artifacts(dir)).includes('PRIVATE-LEGACY-MARKER'));
-    await assert.rejects(readFile(join(dir, crashFile)), { code: 'ENOENT' });
-    assert.deepEqual(store.loadConsent(dir), { optIn: false });
-    assert.throws(() => rawStore.migrateDiagnostics(dir, cipher), /recovery required/);
-  } finally { await rm(dir, { recursive: true, force: true }); }
-});
+// The encrypted-store tests (ciphertext at rest, no plaintext fallback, legacy migration) live in diagnostics-encrypted.test.mjs.

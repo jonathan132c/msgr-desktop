@@ -1,5 +1,9 @@
-import { readAccountState, type AccountState } from './account-sync-reducers.js';
+import { acceptedPeers, readAccountState, type AccountState } from './account-sync-reducers.js';
+import type { ChatMember } from './chats.js';
+import type { DeliveredEnvelope } from './delivery-codec.js';
+import type { MessageRefusal } from './messages-api.js';
 import { decodePeerDocument } from './messages-codec.js';
+import { activeIn } from './messages-group.js';
 import { readPrivacySettings } from './privacy-state.js';
 import { readApplied, type Ready } from './sync.js';
 
@@ -45,4 +49,32 @@ export function retainedReceiptGated(r: Ready, item: Readonly<{ peerAci: string;
   const bytes = Buffer.from(item.doc, 'base64'), doc = decodePeerDocument(bytes);
   bytes.fill(0);
   return doc?.kind === 'receipt' && (blockedDirect(r, item.peerAci) || (doc.type === 'read' && !readReceiptsOn(r)));
+}
+/**
+ * The chat an authorized sender's 1:1 text belongs to, or a refusal reason (decided BEFORE anything is decrypted; messages.ts
+ * authorize(), split out unchanged for the size gate). `trusted`: the chat is accepted (synced requestState 'accepted' or this
+ * account's accept: key, as chats.ts derives it) or was started locally; a pending request's peer is authorized but never
+ * trusted (fails closed on an unreadable state).
+ */
+export function authorizeEnvelope(r: Ready, e: DeliveredEnvelope, members: () => readonly ChatMember[]):
+  { conversation: string | null; group: string | null; timer: number; trusted: boolean } | MessageRefusal {
+  if (e.sourceAci === null || e.sourceDeviceId === null || e.sourceAci === r.ctx.aci) return 'foreign-sender';
+  let applied: ReturnType<typeof readApplied>, account: ReturnType<typeof readAccountState>;
+  try { applied = readApplied(r.store); account = readAccountState(r.store); } catch { return 'unavailable'; }
+  const aci = e.sourceAci, convs = applied?.conversations ?? [];
+  // A blocked peer's every envelope is refused, group ones included: MSGR-15.7-DESKTOP blockDecides (the block:<aci> key decides
+  // when present, else its direct conversation's flag), so a stale snapshot flag never outlives a newer Unblock.
+  if (blockDecides(account.versions, convs, aci)) return 'blocked';
+  const direct = convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
+  if (e.groupId !== undefined) {
+    const conv = convs.find((c) => c.kind === 'group' && c.groupId === e.groupId);
+    if (!conv || !activeIn(applied, e.groupId, aci)) return 'unknown-sender';
+    return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds, trusted: false };
+  }
+  const local = direct ? null : members().find((m) => m.row.kind === 'direct' && m.aci === aci) ?? null;
+  const conversation = direct?.id ?? local?.id ?? null;
+  // Without a chat, only an active member of a synced, unblocked group (its sender-key hand-off) is known.
+  if (conversation === null && !(applied?.groups ?? []).some((g) => activeIn(applied, g.groupId, aci))) return 'unknown-sender';
+  const trusted = direct ? direct.requestState === 'accepted' || acceptedPeers(r.store).has(aci) : local !== null;
+  return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0, trusted };
 }

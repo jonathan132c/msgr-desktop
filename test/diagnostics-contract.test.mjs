@@ -110,6 +110,8 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   // MSGR-14.24-DESKTOP: received voice-note playback.
   const voice = await readFile(new URL('contracts/msgr-14-24-desktop.yaml', root), 'utf8');
   const voiceList = [...(voice.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const recording = await readFile(new URL('contracts/msgr-14-13-desktop.yaml', root), 'utf8');
+  const recordList = [...(recording.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   // MSGR-23.4-DESKTOP: the Stories list and its local switch.
   const stories = await readFile(new URL('contracts/msgr-23-4-desktop.yaml', root), 'utf8');
   const storiesList = [...(stories.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
@@ -124,10 +126,14 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   // MSGR-18.3-DESKTOP: the contact profile's read-only Username row, just before chats.status.
   const contact = await readFile(new URL('contracts/msgr-18-3-desktop.yaml', root), 'utf8');
   const contactList = [...(contact.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
-  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
+  // MSGR-15.1-DESKTOP: the own-profile editor's three channels.
+  const profileEdit = await readFile(new URL('contracts/msgr-15-1-desktop.yaml', root), 'utf8');
+  const profileEditList = [...(profileEdit.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(profileEditList, ['profiles.editView', 'profiles.editSave', 'profiles.pickPicture']);
+  assert.deepEqual([...baseList,...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...contactList, ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...storiesList, ...privacyList, ...notifyList, ...profilesList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

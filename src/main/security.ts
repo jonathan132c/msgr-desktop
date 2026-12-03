@@ -1,3 +1,7 @@
+import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
+import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
+export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
+
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
     webSecurity: true, allowRunningInsecureContent: false, webviewTag: false } as const;
@@ -29,7 +33,7 @@ export function mayVoiceMediaRequest(url: string, entry: string): boolean {
 
 /** Shared listing cap; kept here so response validation and sync-boundary need no runtime cycle. */
 export const maxListedConversations = 500;
-type FieldType = 'string' | 'number' | 'boolean' | 'conversationRows';
+type FieldType = 'string' | 'number' | 'boolean' | 'conversationRows' | 'recordDevices';
 type FieldSpec = Readonly<Record<string, FieldType>>;
 type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 'noteToSelf'; onTop: boolean }>;
 /**
@@ -231,12 +235,18 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * Username row for a DIRECT chat by the chat list's opaque row ref (re-derived against the chats listed now; anything else
  * refuses whole): the phone-synced contact's username, '' when unknown (the ticket's deliberate widening). The panel's other
  * rows use the existing channels. No aci, conversation id, hash or key crosses.
+ * profiles.editView, profiles.pickPicture and profiles.editSave (MSGR-15.1-DESKTOP, profile-edit-boundary.ts): this account's
+ * own name / about prefill and picture state, the main-process OS picker (checked and stripped in the isolated media worker)
+ * and the publish of name / about / picture through the shared profile codec (PUT /v1/profile + the presigned avatar PUT,
+ * main process only). State words and the prefill text out; no key, ciphertext, aci, path, URL, avatarKey or byte crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
 const folderDone = Object.freeze({ schemaVersion: 'number', done: 'boolean' }) as FieldSpec;
 const attachmentSent = Object.freeze({ schemaVersion: 'number', sent: 'boolean', state: 'string', messageRef: 'string' }) as FieldSpec;
 const voiceView = Object.freeze({ schemaVersion: 'number', state: 'string', messageRef: 'string', position: 'number', duration: 'number', rate: 'number', revision: 'number' }) as FieldSpec;
+const recordView = Object.freeze({ schemaVersion: 'number', state: 'string', elapsed: 'number', devices: 'number', device: 'number', limit: 'boolean', revision: 'number' }) as FieldSpec;
+const recordDevice = Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', label: 'string', selected: 'boolean' }) as FieldSpec;
 const imagePixels = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' }) as FieldSpec;
 const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string', username: 'string' }) as FieldSpec;
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
@@ -392,6 +402,14 @@ export const capabilities = Object.freeze({
   'voice.setSpeed': Object.freeze({ request: Object.freeze({ messageRef: 'string', rate: 'number' }) as FieldSpec, response: voiceView }),
   'voice.stop': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: voiceView }),
   'voice.status': Object.freeze({ request: Object.freeze({ revision: 'number' }) as FieldSpec, response: voiceView }),
+  'voice.recordStatus': Object.freeze({ request: Object.freeze({ revision: 'number' }) as FieldSpec, response: recordView }),
+  'voice.recordList': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ ...recordView, refreshed: 'boolean', entries: 'recordDevices' }) as FieldSpec }),
+  'voice.recordDevice': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec, response: recordDevice }),
+  'voice.recordChoose': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: recordView }),
+  'voice.recordStart': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: recordView }),
+  'voice.recordStop': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: recordView }),
+  'voice.recordCancel': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: recordView }),
+  'voice.recordSend': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: recordView }),
   'stories.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' }) as FieldSpec }),
   'stories.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
@@ -405,6 +423,11 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', body: 'string' }) as FieldSpec }),
   'profiles.view': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
     response: Object.freeze({ ...imagePixels, found: 'boolean', name: 'string', about: 'string', members: 'number', revision: 'number' }) as FieldSpec }),
+  'profiles.editView': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', name: 'string', about: 'string', picture: 'string' }) as FieldSpec }),
+  'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
+  'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -523,6 +546,14 @@ export interface CapabilityContract {
   'voice.setSpeed': { request: { messageRef: string; rate: number }; response: VoiceView };
   'voice.stop': { request: Record<string, never>; response: VoiceView };
   'voice.status': { request: { revision: number }; response: VoiceView };
+  'voice.recordStatus': { request: { revision: number }; response: RecordView };
+  'voice.recordList': { request: Record<string, never>; response: RecordList };
+  'voice.recordDevice': { request: { index: number }; response: RecordDevice };
+  'voice.recordChoose': { request: { ref: string }; response: RecordView };
+  'voice.recordStart': { request: { chatRef: string }; response: RecordView };
+  'voice.recordStop': { request: Record<string, never>; response: RecordView };
+  'voice.recordCancel': { request: Record<string, never>; response: RecordView };
+  'voice.recordSend': { request: Record<string, never>; response: RecordView };
   'stories.status': { request: Record<string, never>; response: { schemaVersion: number; enabled: boolean; rows: number; revision: number } };
   'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
   'stories.setEnabled': { request: { on: boolean }; response: FolderDone };
@@ -531,6 +562,9 @@ export interface CapabilityContract {
   'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
   'notify.next': { request: Record<string, never>; response: { schemaVersion: number; found: boolean; ref: string; title: string; body: string } };
   'chats.profile': { request: { ref: string }; response: { schemaVersion: number; username: string } };
+  'profiles.editView': { request: Record<string, never>; response: { schemaVersion: number; state: string; name: string; about: string; picture: string } };
+  'profiles.editSave': { request: { name: string; about: string; picture: string }; response: { schemaVersion: number; state: string } };
+  'profiles.pickPicture': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
@@ -548,7 +582,7 @@ function exactRecord(value: unknown, spec: FieldSpec): value is Record<string, u
   return own.length === fields.length && fields.every((f) => {
     const field = Object.getOwnPropertyDescriptor(value, f);
     return field !== undefined && 'value' in field && (spec[f] === 'conversationRows'
-      ? conversationRows(field.value) : typeof field.value === spec[f]);
+      ? conversationRows(field.value) : spec[f] === 'recordDevices' ? recordDevices(field.value, (row) => exactRecord(row, recordDevice)) : typeof field.value === spec[f]);
   });
 }
 /** Only dense, ordinary arrays of closed data rows. Never invoke a row/array accessor while validating. */
@@ -564,7 +598,6 @@ function conversationRows(value: unknown): value is readonly SyncConversationRow
   }
   return true;
 }
-const voiceRef = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
 const profileMemberLimit = 1000; // Relay and desktop group roster limit.
 const natural = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
 function boundedProfileView(value: Record<string, unknown>): boolean {
@@ -579,6 +612,15 @@ function boundedProfileView(value: Record<string, unknown>): boolean {
   if (rgba.length !== Math.ceil(size / 3) * 4) return false;
   const bytes = Buffer.from(rgba, 'base64');
   return bytes.length === size && bytes.toString('base64') === rgba;
+}
+/** MSGR-15.1-DESKTOP: the own-profile editor answers words from closed sets and the bounded prefill text only. */
+const profileEditStates: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'profiles.editView': ['ready', 'unavailable'], 'profiles.pickPicture': ['picked', 'none', 'refused', 'unsupported', 'failed', 'unavailable'],
+  'profiles.editSave': ['saved', 'refused', 'picture', 'upload', 'rejected', 'offline', 'failed', 'unavailable'] });
+function boundedProfileEdit(channel: string, value: Record<string, unknown>): boolean {
+  if (value.schemaVersion !== 1 || !profileEditStates[channel]?.includes(value.state as string)) return false;
+  return channel !== 'profiles.editView' || ((value.name as string).length <= 4096 && (value.about as string).length <= 4096
+    && ['none', 'set', 'unknown', 'picked'].includes(value.picture as string) && (value.state === 'ready' || (value.name === '' && value.about === '')));
 }
 /** Only bounded playback state can cross the public voice boundary, even if a handler returns a mistyped native result. */
 function boundedVoiceView(value: Record<string, unknown>): boolean {
@@ -597,10 +639,16 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   if (!exactRecord(payload, spec)) return { ok: false, reason: 'malformed-request' };
   if (known === 'profiles.view' && (!voiceRef(payload.ref) || !Number.isSafeInteger(payload.index)
     || Number(payload.index) < -1 || Number(payload.index) >= profileMemberLimit)) return { ok: false, reason: 'malformed-request' };
+  // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
+  if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
+    || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
-    || (known === 'voice.status' && (!Number.isSafeInteger(payload.revision) || Number(payload.revision) < -1))) {
+    || ((known === 'voice.status' || known === 'voice.recordStatus') && !integerBetween(payload.revision, -1))
+    || (known === 'voice.recordStart' && !voiceRef(payload.chatRef))
+    || (known === 'voice.recordChoose' && payload.ref !== '' && !voiceRef(payload.ref))
+    || (known === 'voice.recordDevice' && !integerBetween(payload.index, 0, 31))) {
     return { ok: false, reason: 'malformed-request' };
   }
   // MSGR-11.130: three exact forms on the existing channel. Cancellation conveys no message authority.
@@ -624,7 +672,8 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
  * message (paths, names, content) to the renderer.
  */
 export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
-  call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown }): Promise<unknown> {
+  call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown; trustedRecord?: boolean }): Promise<unknown> {
+  if (call.channel === 'voice.recordStart' && call.trustedRecord !== true) throw new Error('capability refused');
   const verdict = mayNavigate(call.senderUrl, call.entrypoint) ? validateCapabilityRequest(call.channel, call.payload) : null;
   const handler = verdict?.ok && Object.hasOwn(handlers, verdict.channel) ? handlers[verdict.channel] : undefined;
   if (!verdict?.ok || typeof handler !== 'function') throw new Error('capability refused');
@@ -638,7 +687,12 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
       || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
-      || (verdict.channel.startsWith('voice.') && !boundedVoiceView(response))) throw new Error('capability refused');
+      || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
+      || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
+      || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||
+        (response.entries as RecordDevice[]).length !== (response.refreshed ? response.devices : 0)))
+      || (capabilities[verdict.channel].response === recordView && !boundedRecordView(response))
+      || (capabilities[verdict.channel].response === voiceView && !boundedVoiceView(response))) throw new Error('capability refused');
   } catch { throw new Error('capability refused'); }
   return response;
 }

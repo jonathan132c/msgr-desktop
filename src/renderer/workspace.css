@@ -400,6 +400,12 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .composer-cancel { flex-shrink: 0; height: var(--size-control-lg); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-3);
   background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
 .composer-cancel:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.voice-record[hidden], .voice-record [hidden] { display: none; }
+.voice-record { flex-wrap: wrap; padding-bottom: 0; }
+.voice-record .composer-cancel { min-width: var(--size-control-lg); max-width: 100%; }
+.voice-record button:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.voice-record-note, .voice-record-time { color: var(--color-muted); font-size: var(--ws-meta-size); }
+.voice-record-time { font-variant-numeric: tabular-nums; }
 /* MSGR-14.3-DESKTOP: the Desktop.dc.html / DesignSystem.dc.html typing row: muted 13 px "<Name> is typing" with a text
    shimmer (a muted-text-muted gradient sweeping across the clipped text) and three 4 px dots bouncing in turn. It is the
    transcript's last row in the reference; here it follows the transcript (transcript.js owns its children) in its own box

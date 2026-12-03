@@ -1,0 +1,105 @@
+key: MSGR-14.13-DESKTOP
+status: proposed
+provenance:
+  source: input/desktop-2026-10-23/original-spec.md
+  ownership: input/desktop-2026-10-23/coverage.md
+implementation:
+  recorder: src/main/voice-record.ts
+  container: src/main/voice-mux.ts
+  privateChannel: src/main/voice-record-media.ts
+  isolatedCapture: src/main/voice-record-electron.ts
+  captureHost: src/main/voice-record-host.ts
+  boundary: src/main/voice-record-boundary.ts
+  sharedStorageAndUpload: src/main/attachments.ts
+  playbackOwner: MSGR-14.24-DESKTOP
+  privateProtocol: msgr-voice-record/1
+  capturePartition: msgr-voice-record
+  wire: MSGR-5.5-IOS
+  contentType: audio/mp4
+  codec: AAC-LC (mp4a.40.2, 48 kHz mono, WebCodecs AudioEncoder in the capture host)
+  layout: unfragmented M4A (ftyp M4A, one sound track, mdhd at the audio rate, one stts run of 1024, per-frame
+    stsz, one stsc chunk, one stco)
+  durationUnit: milliseconds
+  maxDurationMs: 600000
+  viewOnce: false
+  capabilities:
+    - voice.recordStatus
+    - voice.recordList
+    - voice.recordDevice
+    - voice.recordChoose
+    - voice.recordStart
+    - voice.recordStop
+    - voice.recordCancel
+    - voice.recordSend
+  publicView:
+  - schemaVersion
+  - state
+  - elapsed
+  - devices
+  - device
+  - limit
+  - revision
+  deviceView:
+  - schemaVersion
+  - found
+  - ref
+  - label
+  - selected
+  deviceList: The status fields plus refreshed and entries. A successful refresh returns up to 32 device
+    views in one reply. A failed refresh returns no entries and the picker reports the error.
+  publicBounds:
+    schemaVersion: 1
+    states:
+    - idle
+    - requesting
+    - recording
+    - sending
+    - sent
+    - unsent
+    - denied
+    - device
+    - failed
+    - unsupported
+    - protected
+    chatReference: 32-lowercase-hex
+    microphoneReference: empty-system-default-or-32-lowercase-hex-per-launch
+    elapsed: integer-milliseconds-0-to-600000
+    devices: 0-to-32
+    device: minus-two-selected-input-unavailable-or-minus-one-system-default-or-index
+    revisionWaitMs: 1000
+  extendsPlayback:
+  - This computer's own sent voice note (outgoing, audio/mp4, not view-once, its ciphertext stored at
+    send) is a voice row and plays through the MSGR-14.24-DESKTOP controller under the same live / listed
+    / unblocked rules and digest-before-decrypt; a failed verify is decrypt and keeps the sent record.
+  restrictions:
+  - Listed, unblocked direct chats only; group, Note to Self and unknown refs never open a microphone.
+  - The isolated preload invokes voice.recordStart only from a trusted pointer or keyboard activation of the
+    Record control. Main checks chat eligibility before and after the native Record confirmation. Cancel and media
+    protection invalidate an open confirmation. The workspace invoke bridge cannot start the microphone. Denial
+    leaves recording off.
+  - The capture partition grants audio-only media requests to the live top-level capture host after native authorization.
+    The capture port and start command are delivered after authorization.
+    A listing host can check audio permission without requesting it. The default session denies permissions.
+  - The chosen microphone exactly (getUserMedia deviceId exact); never a fall-back; never switched during
+    a note. Device-change bursts share one enumeration at a time. Stop waits for pending changes before flushing.
+  - PCM never leaves the capture host; only AAC frames cross the private port; main muxes in memory and
+    seals through the existing attachment sealer; no plaintext file.
+  - Explicit stop and the 600000 ms limit (limit true) keep and send the note; cancel discards; a failed
+    upload or failed outbox handoff stays sealed for Send again. A committed outbox entry owns delivery.
+    The outgoing history slot becomes visible and playable only after that handoff.
+    The encrypted device store promotes the managed attachment, history, conversation activity and original
+    outbox envelope together. On reopen it discards abandoned preparations and replays a promoted journal
+    before exposing the mailbox.
+  - Lock, hide, minimize, unlink, revocation, idle expiry and quit stop capture and playback, zero capture
+    buffers and drop unsent staged notes at once. Recording stays cancellable through managed ciphertext,
+    history and activity writes. An aborted publication removes provisional local artifacts before it settles.
+    Main terminates the private capture renderer on interrupted acquisition or recording and destroys its
+    window and port in the same call, so shutdown and reclamation of its media buffers do not depend on renderer
+    responsiveness. Normal Stop releases the tracks and zeroes transferred PCM as it feeds the encoder.
+  - Nothing logs; refusals are payload-free.
+  - Phone owns registration, link authorization and recovery keys.
+evidence:
+  record: docs/evidence/voice-notes-msgr-14.13-desktop.md
+  status: incomplete
+  reason: The evidence ledger records controlled checks and outstanding native OS permission, physical microphone,
+    desktop-to-phone playback and operator-attended signed release observations.

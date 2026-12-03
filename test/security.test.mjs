@@ -79,7 +79,7 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       // MSGR-14.7-DESKTOP: the Delete for me confirm script, after the pin script, last of the head scripts (it only reacts to the rows search.js renders).
       ['src="./delete.js" defer', ''],
       // MSGR-19.3-DESKTOP: the in-app toast script, after delete.js (it presents what search.js reads; no authority beyond messages.send).
-      ['src="./toasts.js" defer', ''], ['src="./diagnostics.js"', ''],
+      ['src="./toasts.js" defer', ''], ['src="./voice-record.js" defer', ''], ['src="./diagnostics.js"', ''],
       // MSGR-15.2-DESKTOP: the safety-number script, deferred, so it still runs after every head script (its row listener follows ui.js's).
       ['src="./safety.js" defer', ''],
       // MSGR-14.9-DESKTOP: the timer script, deferred after it (its row listener follows ui.js's).
@@ -105,12 +105,14 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       ['src="./appearance.js" defer', ''],
       // MSGR-14.24-DESKTOP: the received voice-note controls, deferred last (it owns only the transcript's voice controls).
       ['src="./voice.js" defer', ''], ['src="./profile.js" defer', ''],
+      // MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2, Settings > Profile).
+      ['src="./profile-edit.js" defer', ''],
       // MSGR-18.3-DESKTOP: the contact profile, deferred last (it owns only the header's profile button and #details' screens).
       ['src="./contact-profile.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'contact-profile.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'contact-profile.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

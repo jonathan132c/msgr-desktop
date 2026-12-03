@@ -45,6 +45,7 @@ import { createPrivacy } from '../dist/main/privacy.js';
 import { privacyBoundary } from '../dist/main/privacy-boundary.js';
 import { notifyBoundary } from '../dist/main/notify-boundary.js';
 import { profileBoundary } from '../dist/main/profile-boundary.js';
+import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -63,6 +64,8 @@ import { chatBlockBoundary } from '../dist/main/chat-block-boundary.js';
 import { usernameBoundary } from '../dist/main/username-boundary.js';
 import { voiceBoundary } from '../dist/main/voice-boundary.js';
 import { createVoicePlayback } from '../dist/main/voice-playback.js';
+import { voiceRecordBoundary } from '../dist/main/voice-record-boundary.js';
+import { createVoiceRecorder } from '../dist/main/voice-record.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
 const idle = { state: 'idle', reason: '', offeredVersion: '', notes: '' };
@@ -189,6 +192,18 @@ test('MSGR-18.3-DESKTOP: on an unlinked computer chats.profile refuses whole (no
   await assert.rejects(call({ ref: 'nope' }), /capability refused/);
 });
 
+// MSGR-15.1-DESKTOP: the own-profile editor with no service composed (unlinked): unavailable, nothing picked or published.
+const profileEditHandlers = profileEditBoundary(() => null);
+
+test('MSGR-15.1-DESKTOP: on an unlinked computer the editor is unavailable, a pick or save publishes nothing, an off-list picture refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  const call = (channel, payload) => dispatchCapability(profileEditHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('profiles.editView', {}), { schemaVersion: 1, state: 'unavailable', name: '', about: '', picture: 'none' });
+  assert.deepEqual(await call('profiles.pickPicture', {}), { schemaVersion: 1, state: 'unavailable' });
+  assert.deepEqual(await call('profiles.editSave', { name: 'A', about: '', picture: 'keep' }), { schemaVersion: 1, state: 'unavailable' });
+  await assert.rejects(call('profiles.editSave', { name: 'A', about: '', picture: 'url' }), /capability refused/);
+});
+
 test('MSGR-19.6-DESKTOP: with no notifier notify.next finds nothing; an extended payload refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
   const call = (payload) => dispatchCapability(notifyHandlers, { senderUrl: entry, entrypoint: entry, channel: 'notify.next', payload });
@@ -242,7 +257,8 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
-    appearanceHandlers, voiceHandlers, storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, contactProfileHandlers].map((table) => Object.keys(table));
+    appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
+    storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, contactProfileHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

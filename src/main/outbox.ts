@@ -1,3 +1,4 @@
+import type { RecordingStep, RecordingBatch } from './recording-publication.js';
 import { randomUUID } from 'node:crypto';
 import { decodeEnvelope, isGuid, maxBatchMessages, validGroupBatch, validOutgoing, type CompatAdvice, type DeliveredEnvelope,
   type GroupOutgoingMessage, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
@@ -71,11 +72,11 @@ type MailboxNamespace = typeof mailboxNamespace | typeof inboxNamespace;
 export interface MailboxStore {
   get(namespace: MailboxNamespace, id: string): unknown;
   ids(namespace: MailboxNamespace): readonly string[];
-  put(namespace: MailboxNamespace, id: string, value: unknown): Promise<void>;
+  put(namespace: MailboxNamespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void>;
 }
 export interface Mailbox {
   /** Queues one send (idempotent on `id`) as pending; resolves once it is persisted. */
-  enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }): Promise<OutboxEntry>;
+  enqueue(input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true; commit?: RecordingStep }): Promise<OutboxEntry>;
   outbox(): readonly OutboxEntry[];
   counts(): Readonly<{ pending: number; parked: number }>;
   /** Persists one pushed envelope; resolves only after the encrypted write landed. A known guid is a duplicate. */
@@ -206,9 +207,10 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
     c.lists.set(id, list);
     return list;
   }
-  async function write<T>(id: string, format: string, field: string, list: readonly T[]): Promise<void> {
+  async function write<T>(id: string, format: string, field: string, list: readonly T[], commit?: RecordingStep): Promise<void> {
     const c = cached();
-    await c.store.put(mailboxNamespace, id, { format, [field]: list });
+    await c.store.put(mailboxNamespace, id, { format, [field]: list }, commit?.batch);
+    if (commit && !await commit.finish()) throw new Error('outbox entry refused');
     // Only session/outbox feeds view() (the sent segments clear it in appendSent), so a drafts write keeps the merged view.
     if (cache === c) { c.lists.set(id, Object.freeze([...list])); if (id === outboxRecordId) c.view = null; }
   }
@@ -254,10 +256,10 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
     }
   }
   /** Every outbox write records sent entries in the segments FIRST, then keeps only pending and parked ones (see the header). */
-  const saveOutbox = async (entries: readonly OutboxEntry[]) => {
+  const saveOutbox = async (entries: readonly OutboxEntry[], commit?: RecordingStep) => {
     const state = sentState(), moving = entries.filter((e) => e.state === 'sent' && !state.ids.has(e.id));
     if (moving.length > 0) await appendSent(moving);
-    await write(outboxRecordId, outboxFormat, 'entries', entries.filter((e) => e.state !== 'sent'));
+    await write(outboxRecordId, outboxFormat, 'entries', entries.filter((e) => e.state !== 'sent'), commit);
   };
   /** Rewrites one entry in place (read inside the queue, so a concurrent enqueue is never lost). */
   const update = (id: string, next: Pick<OutboxEntry, 'state' | 'reason'>) => serial(async () => {
@@ -276,7 +278,7 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
     return { sent, parked, stopped: null, advice: null };
   }
   return Object.freeze({
-    enqueue: (input: { id?: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }) => serial(async () => {
+    enqueue: (input: Parameters<Mailbox['enqueue']>[0]) => serial(async () => {
       const group = input.group === true;
       const entry: OutboxEntry = { id: input.id ?? randomUUID(), destinationAci: String(input.destinationAci).toLowerCase(),
         timestamp: input.timestamp, messages: (input.messages ?? []).map((m) => ({
@@ -287,7 +289,7 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
       const entries = outbox(), known = entries.find((e) => e.id === entry.id);
       if (known) return known;
       const frozen = freezeEntry(entry);
-      await saveOutbox([...entries, frozen]);
+      await saveOutbox([...entries, frozen], input.commit);
       return frozen;
     }),
     outbox: () => outbox(),

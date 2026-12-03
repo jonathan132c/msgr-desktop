@@ -495,7 +495,7 @@ async function probeReactionActions({ win, run, until }) {
   // MSGR-11.135-DESKTOP: a probe launched from a background process (a lane, not a foreground terminal) is not the active
   // app, and macOS gives an inactive app's window no document focus; activate the probe app first (no-op when it already is).
   if (process.platform === 'darwin') app.focus({ steal: true });
-  win.focus();
+  win.show(); win.focus(); win.webContents.focus();
   try {
     await until('document.hasFocus()', 'reaction pointer probe window focused');
     for (const kind of ['msg', 'msg-own']) {

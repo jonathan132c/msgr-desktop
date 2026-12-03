@@ -39,6 +39,7 @@ test('macOS: hardened-runtime sign, dmg, sign, notarize, staple, then codesign/s
     'xcrun notarytool submit', 'xcrun stapler staple', 'codesign --verify', 'spctl --assess', 'xcrun stapler validate']);
   const appSign = p.steps.find((s) => s.tool === 'codesign');
   for (const arg of ['--options', 'runtime', '--timestamp', 'build/entitlements.mac.plist', env.MSGR_MAC_SIGN_IDENTITY]) assert.ok(appSign.args.includes(arg), arg);
+  assert.ok(p.steps.some((step) => step.tool === 'plutil' && step.args.includes('NSMicrophoneUsageDescription')));
   assert.deepEqual(p.steps.filter((s) => s.verify).map((s) => s.tool), ['codesign', 'spctl', 'xcrun']);
 });
 test('Windows: signtool signs the app, makensis packages, signtool signs and verifies (/pa) both', () => {
@@ -139,7 +140,7 @@ test('the production runner and staging ports lay out the Debian package; a fail
     assert.equal('sha256' in failing, false);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
-test('the NSIS script and entitlements the plan names exist; entitlements grant only the JIT', async () => {
+test('the NSIS script and entitlements the plan names exist; entitlements grant JIT and audio input', async () => {
   const nsi = await readFile(new URL('../build/installer.nsi', import.meta.url), 'utf8');
   for (const define of ['PRODUCT', 'VERSION', 'SRC', 'OUT', 'EXE']) assert.match(nsi, new RegExp(`!ifndef ${define}\\n`));
   assert.match(nsi, /RequestExecutionLevel user/);
@@ -149,7 +150,8 @@ test('the NSIS script and entitlements the plan names exist; entitlements grant 
   assert.match(nsi, /\nInstallDir "\$LOCALAPPDATA\\Programs\\\$\{PRODUCT\}"\n/);
   assert.doesNotMatch(nsi, /^\s*Page\s+directory\b/mi, 'the install folder is not user-selectable');
   const entitlements = await readFile(new URL('../build/entitlements.mac.plist', import.meta.url), 'utf8');
-  assert.deepEqual([...entitlements.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]), ['com.apple.security.cs.allow-jit']);
+  assert.deepEqual([...entitlements.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]),
+    ['com.apple.security.cs.allow-jit', 'com.apple.security.device.audio-input']);
 });
 test('the per-OS signed-installer contract rows stay incomplete until the operator verifies on the native host', async () => {
   const contract = await readFile(new URL('../contracts/msgr-16-17-desktop.yaml', import.meta.url), 'utf8');

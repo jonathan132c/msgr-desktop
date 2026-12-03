@@ -1,6 +1,6 @@
 {
   "schema": "msgr-profile-cases/1",
-  "sourceDigest": "947657262383c2bc5de96e183af78e75db0e7486af3d4bd29ff479a260344d73",
+  "sourceDigest": "efae7f7e0ba414e15dcbcd56cd2325139d0c411205d63090b593eeaea2a3b167",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "groups": {
@@ -13,7 +13,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "b69696d23fa00e503a4f8b0ae4b7202d5303e2f649894b76e68700419f5c9766",
+      "tapDigest": "2d9c958a974b5a26a6f2d8282da5b4bf96b8eabf15e90d26fa3b23054ed532c3",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -43,7 +43,7 @@
         "test/profile-codec.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "657fea054c39af58802f4ba72315a0d446f79c1cad78b2a7e21f3afcb5f83469",
+      "tapDigest": "ebd9a1b107a4b7c83dfae707317e47d3e3c71556b0e02e09ff37886403a260c6",
       "cases": [
         "iOS vectors pin profile field keys, padded names and about, and the raw avatar seal",
         "native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces",
@@ -59,7 +59,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "850924c9ed4c1f70d6c1fe1963f44836fadad72225095ba0bf6881954d194794",
+      "tapDigest": "fdf028df22fd71fc6ddd0f50eb886e9fdfa8b9ac0a3bd8be38c358ea25d94fb8",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -77,7 +77,7 @@
         "test/media-isolation.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "20b2915c023f9e308ce3bd8fb9ab08ddae4e495a6a4bd077bc6435eabfcb2ca5",
+      "tapDigest": "27744ae21903370b97b5a6b23f3640f83bc3e2fcbf702dd00f0374627e9cd70e",
       "cases": [
         "the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)",
         "a worker process forked with that environment inherits no environment variable (not the test runner's)",
@@ -140,7 +140,7 @@
         "test/lint-coverage.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "a5bdd67a4cc73b50aa1c34b667a291c9c0b4036b1ed696b328ffa87434d6790c",
+      "tapDigest": "c51c71bbbb94cbb2e32208e2dce09edce36b4d9a4e097fde61cf6713947bda57",
       "cases": [
         "AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map",
         "AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling",
@@ -205,6 +205,8 @@
         "the dispatcher reaches the boundary only for a validated request and returns its exact schema",
         "the boundary is never called for a refused request",
         "a boundary response outside the reviewed schema never reaches the renderer",
+        "recording requests accept opaque references and bounded device indices and revisions",
+        "recording status and device replies reject private fields and out-of-contract values",
         "the sandboxed preload bridges exactly the registry channels",
         "the registry gains exactly chats.requests, chats.request and chats.accept: typed, flat, no id, aci, hash, number or key field",
         "malformed payloads and a foreign sender are refused before the boundary runs: nothing is written or sent",

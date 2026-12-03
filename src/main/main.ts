@@ -50,6 +50,9 @@ import { createVoicePlayback } from './voice-playback.js';
 import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';
 import { voiceProtection } from './voice-lifecycle.js';
 import { electronVoiceOutput } from './voice-media-electron.js';
+import { createVoiceRecorder } from './voice-record.js';
+import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';
+import { electronCapture, electronMicrophones } from './voice-record-electron.js';
 import { nativeBoundary } from './native-boundary.js';
 import { createMessages, type Messages } from './messages.js';
 import { messagesBoundary } from './messages-boundary.js';
@@ -68,7 +71,7 @@ import { createPrekeyWorker } from './prekey-ports.js';
 import { createSafetyNumbers } from './safety-numbers.js';
 import { safetyBoundary } from './safety-boundary.js';
 import { electronSecretStore } from './secret-store.js';
-import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
+import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { createQuoteAuthors } from './quotes.js';
 import { reactionsBoundary } from './reactions-boundary.js';
@@ -89,6 +92,10 @@ import { createAccountSync, type AccountSync } from './account-sync.js';
 import { createInitialSync, type InitialSync } from './sync.js';
 import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';
 import { profileBoundary } from './profile-boundary.js';
+import { profileCodec } from './profile-codec.js';
+import { createProfileEdit, type ProfileEdit } from './profile-edit.js';
+import { profileEditBoundary } from './profile-edit-boundary.js';
+import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';
 import { syncBoundary } from './sync-boundary.js';
 import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';
 import { unlinkBoundary } from './unlink-boundary.js';
@@ -156,12 +163,10 @@ export const updater = composeUpdater(release, { currentVersion: app.getVersion(
   fetch: httpsFetch(), stage: fileStage(join(app.getPath('userData'), 'pending-update')),
   install: openerInstall((path) => shell.openPath(path)), timer: systemTimer });
 /** (Re)binds one ipcMain handler per registry channel to `handlers`, always through dispatchCapability(). */
+const confirmVoiceRecord = createVoiceRecordConsent();
 export function serveCapabilities(handlers: CapabilityHandlers): void {
-  for (const channel of Object.keys(capabilities)) {
-    ipcMain.removeHandler(channel);
-    ipcMain.handle(channel, (event, payload: unknown) => dispatchCapability(handlers,
-      { senderUrl: event.senderFrame?.url ?? '', entrypoint, channel, payload }));
-  }
+  bindWorkspaceCapabilities(handlers, { ipc: ipcMain, dialog, window: () => mainWindow, entrypoint, consent: confirmVoiceRecord,
+    eligible: (chat) => !voiceSuspended && protection.revealAllowed() && canRecordVoice(chats, chatBlock, chat) });
 }
 // The device link flow (MSGR-12.6-DESKTOP): main-process only. The server origin comes only from the validated
 // build-time dist/server-config.json; without it linking stays `unconfigured` and makes no request.
@@ -245,7 +250,7 @@ function composeSync(): InitialSync {
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now,
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
-    account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: () => voice.revalidate(),
+    account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: revalidateVoice,
     snapshotApplied: () => { void profiles.refreshKnown('snapshot'); }, profileRevision: () => profiles.revision(),
     conversationTitle: conversationTitle((aci) => profiles.name(aci)) });
 }
@@ -258,7 +263,7 @@ function composeAccountSync(): AccountSync {
   return createAccountSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
     fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     enqueue: (input) => delivery.enqueue(input), now: Date.now, history: () => search, activity: () => chats,
-    drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work), changed: () => voice.revalidate(),
+    drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work), changed: revalidateVoice,
     refreshOwnProfile: () => { void profiles.refreshOwn('sentSync'); } });
 }
 // Encrypted 1:1 text and drafts (MSGR-14.1-DESKTOP): peer libsignal sessions (sessions installed only from GET /v1/keys bundles
@@ -299,7 +304,7 @@ export const media = createMediaDecoder(spawnMediaWorker);
 // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
 // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
 export const protection = voiceProtection(createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' }),
-  { protect: () => voice.protect() });
+  { protect: protectVoice });
 const ownAci = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; };
 function composeProfiles() {
   const send = httpsAuthed(deliveryOrigin, 20_000, profileResponseLimit, compatHeaders);
@@ -313,6 +318,15 @@ export const refreshOwn = () => profiles.refreshOwn();
 function profilesOpened(): void {
   void profiles.refreshKnown('launch'); void refreshOwn();
 }
+// MSGR-15.1-DESKTOP: the own-profile editor, the ONE publisher (PUT /v1/profile + the presigned avatar PUT, sealed only by the
+// shared codec, picture checked/stripped in the isolated worker); it refreshes only through profiles.refreshOwn.
+function composeProfileEdit(): ProfileEdit {
+  const send = observingCompat(httpsAuthed(deliveryOrigin, 20_000, profileEditResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice));
+  return createProfileEdit({ store: () => openStore, context: () => link.context(), codec: profileCodec, media, pick: () => electronDialogs(dialog).pick(), read: readPicked,
+    relay: () => httpsProfileEdit(send, () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? { aci: c.aci, auth: c.deviceAuth() } : null; }),
+    transfer: signedTransfer(), refreshOwn: () => profiles.refreshOwn(), display: (aci) => profiles.display(aci), now: Date.now });
+}
+let profileEdit = composeProfileEdit();
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
@@ -387,6 +401,16 @@ export const voice = createVoicePlayback({
   now: () => performance.now(), wallNow: Date.now,
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
 });
+const voiceRecorder = createVoiceRecorder({
+  allowed: () => !voiceSuspended && protection.revealAllowed(),
+  eligible: (chat) => canRecordVoice(chats, chatBlock, chat),
+  list: electronMicrophones, capture: electronCapture,
+  stage: (bytes, duration) => attachments.stageVoice(bytes, duration),
+  now: () => performance.now(),
+  timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+});
+function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); }
+function revalidateVoice(): void { voiceRecorder.revalidate(); voice.revalidate(); }
 // Disappearing messages (MSGR-14.9-DESKTOP): the ONE expiry scheduler, at launch (composeLink awaits it BEFORE the link flow exists,
 // so nothing reports linked, and no workspace, chat list or transcript shows, until what expired while closed is purged) and every minute on
 // an unref'd interval: each expired message's history slot, search postings, attachment pointer and thumbnail, and its share
@@ -487,19 +511,19 @@ function composeUnlink(): UnlinkService {
   const send = httpsAuthed(origin);
   const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
-    stopLink: () => { voiceSuspended = true; voice.protect(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
+    stopLink: () => { voiceSuspended = true; protectVoice(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate
     // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
     // MSGR-15.18-DESKTOP: the profile resolver is stopped (its transfers aborted) once the store is unreachable, and drained before it closes.
-    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; search.release(); profiles = composeProfiles(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
-  const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; voice.protect(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
+  const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; protectVoice(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
     probe: httpsProbe(probeSend),
     markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
     wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store-unavailable'); throw error; } } },
@@ -537,6 +561,7 @@ async function openWindow(pending?: Promise<number>): Promise<void> {
     if (!mayNavigate(target, entrypoint)) event.preventDefault();
   });
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    protectVoice();
     const gone = { type: 'renderer', reason: details.reason, exitCode: details.exitCode };
     withDiagnostics((d) => { d.log('renderer.gone'); d.recordCrash('renderer.gone', gone); });
   });
@@ -563,11 +588,12 @@ void app.whenReady().then(async () => {
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision()),
     ...profileBoundary({ profiles: () => profiles, store: () => openStore, chats: () => chats, own: ownAci, protection }),
+    ...profileEditBoundary(() => profileEdit),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
       ownAci, () => profiles.revision()), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
-    ...voiceBoundary(() => voice),
+    ...voiceBoundary(() => voice), ...voiceRecordBoundary(voiceRecorder),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
     ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()),
@@ -625,7 +651,7 @@ void app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
 });
 // MSGR-16.4-DESKTOP: a Copied username link still within its 60 s is cleared now (only if the clipboard still holds it).
-app.on('before-quit', () => { voiceSuspended = true; voice.protect(); updater.stop(); void usernamesSettings.flushCopy(); });
+app.on('before-quit', () => { voiceSuspended = true; protectVoice(); updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { const profileStopped = profiles.stop(); if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then(async (result) => { await profileStopped; if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { const profileStopped = profiles.stop(); void profileEdit.stop(); if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then(async (result) => { await profileStopped; if (result.ok) result.store.close(); }); });

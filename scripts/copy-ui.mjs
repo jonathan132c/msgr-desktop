@@ -4,3 +4,4 @@ await cp('src/renderer', 'dist/renderer', { recursive: true });
 await cp('src/assets', 'dist/assets', { recursive: true });
 await cp('src/preload/preload.cjs', 'dist/preload/preload.cjs');
 await cp('src/preload/voice-media.cjs', 'dist/preload/voice-media.cjs');
+await cp('src/preload/voice-record-media.cjs', 'dist/preload/voice-record-media.cjs');
