@@ -64,6 +64,7 @@ export function callPeers(ports: CallPeerPorts): CallPeers {
       if (next.length !== signature.length || next.some((v, i) => v !== signature[i])) { signature = next; revision++; }
       return revision;
     },
-    revealAllowed: () => ports.protection.revealAllowed(),
+    // Delegates to the ONE media-protection.ts policy (test/media-protection.test.mjs: nothing else computes it).
+    revealAllowed(): boolean { return ports.protection.revealAllowed(); },
   });
 }
