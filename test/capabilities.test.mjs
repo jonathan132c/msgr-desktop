@@ -76,8 +76,10 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'privacy.status', 'privacy.set',
       // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref).
       'notify.next', 'profiles.view',
-      // MSGR-15.1-DESKTOP: the own-profile editor's prefill, main-process picker and publish, newest last.
-      'profiles.editView', 'profiles.editSave', 'profiles.pickPicture']);
+      // MSGR-15.1-DESKTOP: the own-profile editor's prefill, main-process picker and publish.
+      'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
+      // MSGR-15.9-DESKTOP: 1:1 voice call controls (a direct chat by opaque row ref), the call peer's view and the media bridge.
+      'call.status', 'call.place', 'call.accept', 'call.end', 'call.peer', 'call.mediaTask', 'call.mediaReport']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

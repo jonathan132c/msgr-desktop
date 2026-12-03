@@ -286,3 +286,54 @@ test('MSGR-16.13 AC1 boundaries: an explicit stop() starts nothing (even if a 42
   bare.incompatible({ acceptedMin: 2, acceptedMax: 2, updateUrl: 'https://attacker.example/fake-update' });
   assert.deepEqual(args, [[]], 'called once with nothing: the unauthenticated updateUrl never reaches the update flow');
 });
+
+// MSGR-15.9-DESKTOP: the OPTIONAL call sink. Without it nothing changes; with it, `call` envelopes are handled, then acked.
+test('without a call sink a `call` envelope is persisted to the inbox and then acked, exactly like any other type', async () => {
+  const h = await deliveryHarness();
+  try {
+    h.server.deposit(frame(guid(1), 1, 'call'));
+    h.service.start(); (await h.sockets.next(0, 'socket')).accept();
+    await h.server.acks.next(0, 'call envelope acknowledged');
+    assert.deepEqual(h.order, [persistedInbox, `ack ${guid(1)}`]);
+    assert.deepEqual(h.mailbox.history().received.map((e) => [e.guid, e.type]), [[guid(1), 'call']]);
+  } finally { await h.cleanup(); }
+});
+test('with a call sink a `call` envelope is acked only AFTER the sink handled it, never stored; other types still persist first', async () => {
+  const handled = [], online = [];
+  let release, saw;
+  const held = new Promise((resolve) => { release = resolve; }), seen = new Promise((resolve) => { saw = resolve; });
+  const h = await deliveryHarness({ calls: { receive: async (e) => { handled.push(e.guid); saw(); await held; }, connection: (up) => online.push(up) } });
+  try {
+    h.server.deposit(frame(guid(1), 1, 'call')); h.server.deposit(frame(guid(2), 2));
+    h.service.start();
+    const socket = await h.sockets.next(0, 'socket'); socket.accept();
+    assert.deepEqual(online, [true], 'the sink hears the socket open');
+    await within(seen, 'the sink received the call envelope');
+    assert.deepEqual(handled, [guid(1)]);
+    assert.deepEqual(h.server.acks.items, [], 'no ack while the sink has not finished');
+    release();
+    await h.server.acks.next(1, 'both acknowledged');
+    assert.deepEqual(h.server.acks.items, [guid(1), guid(2)], 'in arrival order');
+    assert.deepEqual(h.order, [`ack ${guid(1)}`, persistedInbox, `ack ${guid(2)}`], 'the call envelope wrote nothing to the inbox');
+    assert.deepEqual(h.mailbox.history().received.map((e) => e.guid), [guid(2)]);
+    socket.drop(1006);
+    assert.deepEqual(online, [true, false], 'and hears it drop');
+  } finally { release(); await h.cleanup(); }
+});
+test('a call sink that fails gets no ack, so the server redelivers the envelope on the next connect', async () => {
+  let fail = true;
+  const handled = [];
+  const h = await deliveryHarness({ calls: { receive: async (e) => { handled.push(e.guid); if (fail) throw new Error('store closed'); } } });
+  try {
+    h.server.deposit(frame(guid(1), 1, 'call'));
+    h.service.start();
+    const first = await h.sockets.next(0, 'socket'); first.accept();
+    await h.session.settled();
+    assert.deepEqual(h.server.acks.items, []); assert.equal(h.server.pending.size, 1, 'kept on the server');
+    fail = false; first.drop(1006);
+    await (await h.delays.next(0, 'backoff')).release();
+    (await h.sockets.next(1, 'reconnect')).accept();
+    await h.server.acks.next(0, 'acked once handled');
+    assert.deepEqual(handled, [guid(1), guid(1)]);
+  } finally { await h.cleanup(); }
+});

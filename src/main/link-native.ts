@@ -24,6 +24,8 @@ import { strictBase64, type WireBundle } from './sync-codec.js';
  * the only module that loads libsignal. MSGR-12.7-DESKTOP adds the own-device Signal session layer (ownDeviceSessions)
  * the initial sync rides: libsignal's own X3DH/PQXDH + Double Ratchet, never a hand-rolled primitive. MSGR-14.1-DESKTOP adds the
  * peer layer (peerSessions: 1:1 sessions with other accounts and their group sender keys) on the same terms.
+ * The only other module that loads libsignal is call-native.ts (MSGR-15.9-DESKTOP call signaling sessions), also main
+ * process only.
  */
 export const provisioningInfo = 'msgr-provisioning';
 const bytes = (value: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(value);

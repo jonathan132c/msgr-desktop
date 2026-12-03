@@ -43,6 +43,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-12.12-DESKTOP: the delivery session main.ts composes on the watcher's socket, its codec, mailbox, ports, boundary and status UI.
   'src/main/delivery.ts', 'src/main/delivery-codec.ts', 'src/main/outbox.ts', 'src/main/delivery-ports.ts', 'src/main/delivery-boundary.ts',
   'src/renderer/delivery.js', 'src/renderer/update-offer.js',
+  // MSGR-15.9-DESKTOP: the call session main.ts composes at launch, its codec, cipher, ports, media bridge, peer view, boundary and card.
+  'src/main/call.ts', 'src/main/call-codec.ts', 'src/main/call-native.ts', 'src/main/call-ports.ts', 'src/main/call-media.ts',
+  'src/main/call-peer.ts', 'src/main/call-boundary.ts', 'src/main/call-compose.ts', 'src/renderer/call.js', 'src/renderer/call.css',
   // MSGR-12.7-DESKTOP: the initial sync main.ts composes at launch, its codec, ports, boundary and the Conversations region.
   'src/main/sync.ts', 'src/main/sync-codec.ts', 'src/main/sync-ports.ts', 'src/main/sync-boundary.ts', 'src/renderer/sync.js',
   // MSGR-13.1-DESKTOP: the workspace's renderer UI-state script (no authority) and its theme file, loaded by the entrypoint.

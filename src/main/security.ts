@@ -1,6 +1,7 @@
 import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
+import { boundedProfileEdit, boundedProfileView, profileEditStates, profileMemberLimit } from './profile-security.js';
 
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -26,6 +27,8 @@ export function mayRequest(url: string, rendererRoot: string): boolean {
 export function windowOpenAction() { return { action: 'deny' } as const; }
 /** Every permission request and permission check is refused. */
 export function permissionDecision(): false { return false; }
+/** The ONE permission exception, the call's microphone (MSGR-15.9-DESKTOP, docs/adr/0004): call-permission.ts. */
+export { callMediaCheck, callMediaPermission } from './call-permission.js';
 /** The private audio process can load exactly its page and script, never another bundled file or a media URL. */
 export function mayVoiceMediaRequest(url: string, entry: string): boolean {
   return entry.startsWith('file:///') && entry.endsWith('/voice-media.html') && (url === entry || url === new URL('./voice-media.js', entry).href);
@@ -235,6 +238,11 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * own name / about prefill and picture state, the main-process OS picker (checked and stripped in the isolated media worker)
  * and the publish of name / about / picture through the shared profile codec (PUT /v1/profile + the presigned avatar PUT,
  * main process only). State words and the prefill text out; no key, ciphertext, aci, path, URL, avatarKey or byte crosses.
+ * call.*(MSGR-15.9-DESKTOP, call-boundary.ts, newest last): place a 1:1 voice call to a listed direct chat by its opaque row
+ * ref, accept, end; a state, reason code and revision out. call.peer is that person in the profiles.view shape (display
+ * fallback name, decrypted picture pixels, bounded the same way). call.mediaTask / call.mediaReport bridge the sandboxed
+ * renderer's relay-only WebRTC peer: one SDP, relay candidates and `relay`, the relay-only RTCConfiguration as JSON (the ONE
+ * reviewed field carrying the short-lived TURN credential; docs/adr/0004). No aci, protocol key or message crosses.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -248,6 +256,8 @@ const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string',
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
 /** MSGR-11.109-DESKTOP: a timer set's answer carries the sentence disappearing.ts owns ('' when not done). */
 const timerSet = Object.freeze({ schemaVersion: 'number', done: 'boolean', announcement: 'string' }) as FieldSpec;
+const callView = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', revision: 'number' }) as FieldSpec;
+const profileView = Object.freeze({ ...imagePixels, found: 'boolean', name: 'string', about: 'string', members: 'number', revision: 'number' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -415,13 +425,21 @@ export const capabilities = Object.freeze({
   'privacy.set': Object.freeze({ request: Object.freeze({ setting: 'string', value: 'string' }) as FieldSpec, response: folderDone }),
   'notify.next': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', body: 'string' }) as FieldSpec }),
-  'profiles.view': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
-    response: Object.freeze({ ...imagePixels, found: 'boolean', name: 'string', about: 'string', members: 'number', revision: 'number' }) as FieldSpec }),
+  'profiles.view': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec, response: profileView }),
   'profiles.editView': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string', name: 'string', about: 'string', picture: 'string' }) as FieldSpec }),
   'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
+  'call.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: callView }),
+  'call.place': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: callView }),
+  'call.accept': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: callView }),
+  'call.end': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: callView }),
+  'call.peer': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: profileView }),
+  'call.mediaTask': Object.freeze({ request: Object.freeze({}) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', seq: 'number', task: 'string', sdp: 'string', candidates: 'string', relay: 'string' }) as FieldSpec }),
+  'call.mediaReport': Object.freeze({ request: Object.freeze({ seq: 'number', task: 'string', sdp: 'string', candidates: 'string', state: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', accepted: 'boolean' }) as FieldSpec }),
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -431,6 +449,8 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
+type CallView = { schemaVersion: number; state: string; reason: string; revision: number };
+type ProfileView = ImagePixels & { found: boolean; name: string; about: string; members: number; revision: number };
 export interface CapabilityContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
@@ -488,8 +508,7 @@ export interface CapabilityContract {
   'attachments.save': { request: { messageRef: string }; response: { schemaVersion: number; saved: boolean } };
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
   'attachments.thumbnail': { request: { messageRef: string }; response: ImagePixels };
-  'profiles.view': { request: { ref: string; index: number };
-    response: ImagePixels & { found: boolean; name: string; about: string; members: number; revision: number } };
+  'profiles.view': { request: { ref: string; index: number }; response: ProfileView };
   'attachments.image': { request: { messageRef: string }; response: ImagePixels };
   'attachments.animation': { request: { messageRef: string; requestRef: string; cancel: boolean }; response: { schemaVersion: number; state: string; width: number; height: number; frames: number;
     plays: number; delays: string; rgba: string } };
@@ -558,6 +577,13 @@ export interface CapabilityContract {
   'profiles.editView': { request: Record<string, never>; response: { schemaVersion: number; state: string; name: string; about: string; picture: string } };
   'profiles.editSave': { request: { name: string; about: string; picture: string }; response: { schemaVersion: number; state: string } };
   'profiles.pickPicture': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
+  'call.status': { request: Record<string, never>; response: CallView };
+  'call.place': { request: { ref: string }; response: CallView };
+  'call.accept': { request: Record<string, never>; response: CallView };
+  'call.end': { request: Record<string, never>; response: CallView };
+  'call.peer': { request: Record<string, never>; response: ProfileView };
+  'call.mediaTask': { request: Record<string, never>; response: { schemaVersion: number; seq: number; task: string; sdp: string; candidates: string; relay: string } };
+  'call.mediaReport': { request: { seq: number; task: string; sdp: string; candidates: string; state: string }; response: { schemaVersion: number; accepted: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
@@ -591,30 +617,6 @@ function conversationRows(value: unknown): value is readonly SyncConversationRow
   }
   return true;
 }
-const profileMemberLimit = 1000; // Relay and desktop group roster limit.
-const natural = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
-function boundedProfileView(value: Record<string, unknown>): boolean {
-  const { state, width, height, rgba, found, name, about, members, revision } = value;
-  if (value.schemaVersion !== 1 || typeof name !== 'string' || name.length > 4096 || typeof about !== 'string' || about.length > 4096
-    || !natural(members) || Number(members) > profileMemberLimit || !natural(revision)
-    || (found === true ? !name || state === 'protected' : name !== '' || about !== '' || members !== 0)) return false;
-  if (state === 'protected' || state === 'none') return width === 0 && height === 0 && rgba === '';
-  if (state !== 'ready' || found !== true || !natural(width) || !natural(height)
-    || Number(width) < 1 || Number(width) > 160 || Number(height) < 1 || Number(height) > 160 || typeof rgba !== 'string') return false;
-  const size = Number(width) * Number(height) * 4;
-  if (rgba.length !== Math.ceil(size / 3) * 4) return false;
-  const bytes = Buffer.from(rgba, 'base64');
-  return bytes.length === size && bytes.toString('base64') === rgba;
-}
-/** MSGR-15.1-DESKTOP: the own-profile editor answers words from closed sets and the bounded prefill text only. */
-const profileEditStates: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  'profiles.editView': ['ready', 'unavailable'], 'profiles.pickPicture': ['picked', 'none', 'refused', 'unsupported', 'failed', 'unavailable'],
-  'profiles.editSave': ['saved', 'refused', 'picture', 'upload', 'rejected', 'offline', 'failed', 'unavailable'] });
-function boundedProfileEdit(channel: string, value: Record<string, unknown>): boolean {
-  if (value.schemaVersion !== 1 || !profileEditStates[channel]?.includes(value.state as string)) return false;
-  return channel !== 'profiles.editView' || ((value.name as string).length <= 4096 && (value.about as string).length <= 4096
-    && ['none', 'set', 'unknown', 'picked'].includes(value.picture as string) && (value.state === 'ready' || (value.name === '' && value.about === '')));
-}
 /** Only bounded playback state can cross the public voice boundary, even if a handler returns a mistyped native result. */
 function boundedVoiceView(value: Record<string, unknown>): boolean {
   return value.schemaVersion === 1 && typeof value.state === 'string'
@@ -635,6 +637,7 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
   if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
     || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
+  if (known === 'call.place' && !voiceRef(payload.ref)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -679,7 +682,8 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || (verdict.channel === 'chats.list' && (typeof response.activity !== 'number' || !Number.isSafeInteger(response.activity) || response.activity < 0))
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
-      || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
+      || ((verdict.channel === 'profiles.view' || verdict.channel === 'call.peer') && !boundedProfileView(response))
+      || (verdict.channel === 'call.peer' && (response.about !== '' || response.members !== 0))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
       || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||

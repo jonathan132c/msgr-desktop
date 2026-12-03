@@ -105,12 +105,14 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       ['src="./appearance.js" defer', ''],
       // MSGR-14.24-DESKTOP: the received voice-note controls, deferred last (it owns only the transcript's voice controls).
       ['src="./voice.js" defer', ''], ['src="./profile.js" defer', ''],
-      // MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2, Settings > Profile), deferred last.
-      ['src="./profile-edit.js" defer', '']]);
+      // MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2, Settings > Profile).
+      ['src="./profile-edit.js" defer', ''],
+      // MSGR-15.9-DESKTOP: the voice call card and its relay-only media peer, deferred last (its row listener follows ui.js's).
+      ['src="./call.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'call.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);
@@ -151,4 +153,52 @@ test('the provisioning network calls are main-process only: the renderer keeps c
 test('every window.open is denied and every permission request/check is refused', () => {
   assert.deepEqual(windowOpenAction(), { action: 'deny' });
   assert.equal(permissionDecision(), false);
+});
+// MSGR-15.9-DESKTOP: the ONE permission exception, the microphone for a call, scoped three ways.
+test('callMediaPermission grants only audio-only media, only for the exact entrypoint, only while a call asks', async () => {
+  const { callMediaPermission } = await import('../dist/main/security.js');
+  const entry = 'file:///app/dist/renderer/index.html';
+  // Electron's permission-request details for the microphone: the only grant of a capture.
+  assert.equal(callMediaPermission('media', { mediaTypes: ['audio'], requestingUrl: entry }, entry, true), true);
+  for (const [name, permission, details, wanted] of [
+    ['check-shaped details are not a request', 'media', { mediaType: 'audio', requestingUrl: entry }, true],
+    ['no call asking', 'media', { mediaTypes: ['audio'], requestingUrl: entry }, false],
+    ['camera', 'media', { mediaTypes: ['video'], requestingUrl: entry }, true],
+    ['camera and mic', 'media', { mediaTypes: ['audio', 'video'], requestingUrl: entry }, true],
+    ['check: video', 'media', { mediaType: 'video', requestingUrl: entry }, true],
+    ['check: unknown', 'media', { mediaType: 'unknown', requestingUrl: entry }, true],
+    ['no media type', 'media', { requestingUrl: entry }, true],
+    ['screen capture', 'display-capture', { requestingUrl: entry }, true],
+    ['notifications', 'notifications', { requestingUrl: entry }, true],
+    ['geolocation', 'geolocation', { requestingUrl: entry }, true],
+    ['foreign URL', 'media', { mediaTypes: ['audio'], requestingUrl: 'https://evil.example/' }, true],
+    ['other file', 'media', { mediaTypes: ['audio'], requestingUrl: 'file:///etc/passwd' }, true],
+    ['entrypoint with query', 'media', { mediaTypes: ['audio'], requestingUrl: `${entry}?x=1` }, true],
+    ['no URL', 'media', { mediaTypes: ['audio'] }, true], ['no details', 'media', null, true],
+    ['truthy non-boolean wanted', 'media', { mediaTypes: ['audio'], requestingUrl: entry }, 1]]) {
+    assert.equal(callMediaPermission(permission, details, entry, wanted), false, name);
+  }
+});
+// An earlier real-WebRTC attempt refused Chromium's unspecified microphone status check (mediaType null) while the audio
+// request was granted; this pins that check admitted under the same three scopes.
+test('callMediaCheck admits audio and unspecified media checks under the same three scopes, never video', async () => {
+  const { callMediaCheck } = await import('../dist/main/security.js');
+  const entry = 'file:///app/dist/renderer/index.html';
+  for (const [name, details] of [['audio', { mediaType: 'audio', requestingUrl: entry }],
+    ['null media type (the stalled probe)', { mediaType: null, requestingUrl: entry }], ['absent media type', { requestingUrl: entry }]]) {
+    assert.equal(callMediaCheck('media', details, entry, true), true, name);
+  }
+  for (const [name, permission, details, wanted] of [
+    ['no call asking', 'media', { mediaType: null, requestingUrl: entry }, false],
+    ['video', 'media', { mediaType: 'video', requestingUrl: entry }, true],
+    ['unknown', 'media', { mediaType: 'unknown', requestingUrl: entry }, true],
+    ['request-shaped details', 'media', { mediaTypes: ['audio'], requestingUrl: entry }, true],
+    ['request-shaped camera', 'media', { mediaTypes: ['video'], requestingUrl: entry }, true],
+    ['screen capture', 'display-capture', { requestingUrl: entry }, true],
+    ['foreign URL', 'media', { mediaType: null, requestingUrl: 'https://evil.example/' }, true],
+    ['entrypoint with query', 'media', { mediaType: 'audio', requestingUrl: `${entry}?x=1` }, true],
+    ['no URL', 'media', { mediaType: 'audio' }, true], ['no details', 'media', null, true],
+    ['truthy non-boolean wanted', 'media', { mediaType: 'audio', requestingUrl: entry }, 1]]) {
+    assert.equal(callMediaCheck(permission, details, entry, wanted), false, name);
+  }
 });

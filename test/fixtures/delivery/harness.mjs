@@ -68,7 +68,7 @@ function faultableStore(current, order) {
  * same scripted HTTPS fake, so GET /v1/devices is answered by `answer` too. `update` is the session's update port
  * (MSGR-16.13-DESKTOP; main.ts passes the verified updater's check); every call is also signalled on `updates`.
  */
-export async function deliveryHarness({ answer = () => ({ status: 200, body: {} }), probeAnswer = 'linked', device = null, update = () => {} } = {}) {
+export async function deliveryHarness({ answer = () => ({ status: 200, body: {} }), probeAnswer = 'linked', device = null, update = () => {}, calls = undefined } = {}) {
   const linked = device ?? await linkedDevice();
   const order = [], server = fakeServer(order), sockets = signals(), delays = signals(), requests = signals(), updates = signals();
   const store = faultableStore(() => linked.s.store, order);
@@ -82,7 +82,9 @@ export async function deliveryHarness({ answer = () => ({ status: 200, body: {} 
   };
   const session = createDeliverySession({ context: () => linked.flow.context(), mailbox,
     send: httpsSendMessages(observingCompat(http, (advice) => session.incompatible(advice))),
-    update: () => { updates.push({ state: session.status().state }); update(); } });
+    update: () => { updates.push({ state: session.status().state }); update(); },
+    // MSGR-15.9-DESKTOP: the optional call sink, composed only when a test passes one (absent = the 12.12 behavior).
+    ...(calls ? { calls } : {}) });
   const probe = probeAnswer === 'http' ? httpsProbe(observingCompat(http, (advice) => session.incompatible(advice))) : async () => probeAnswer;
   // The platform WebSocket, faked: accept() is the authenticated upgrade succeeding (then the server drains), drop() a close.
   const open = (url, sent) => {
@@ -114,6 +116,6 @@ export const recipient = '6f1e2d3c-4b5a-4968-8776-655443322110';
 export const batch = (n, device = 1) => [{ destinationDeviceId: device, destinationRegistrationId: 4242,
   type: 'ciphertext', content: Buffer.from(`queued-ciphertext-${n}`).toString('base64') }];
 /** A server frame as DeviceConnection.drain() writes it. */
-export const frame = (guid, n = 0) => JSON.stringify({ guid, type: 'ciphertext', sourceAci: recipient, sourceDeviceId: 1,
+export const frame = (guid, n = 0, type = 'ciphertext') => JSON.stringify({ guid, type, sourceAci: recipient, sourceDeviceId: 1,
   timestamp: 1761700000000 + n, content: Buffer.from(`pushed-ciphertext-${n}`).toString('base64') });
 export const guid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

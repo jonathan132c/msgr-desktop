@@ -22,6 +22,10 @@ import { chatReportBoundary } from './chat-report-boundary.js';
 import { createChatBlock } from './chat-block.js';
 import { chatBlockBoundary } from './chat-block-boundary.js';
 import { httpsChatBlocks } from './chat-block-ports.js';
+import { callBoundary } from './call-boundary.js';
+import { composeCall, systemCallTimer } from './call-compose.js';
+import { callPeers } from './call-peer.js';
+import { bundleResponseLimit as callResponseLimit } from './call-ports.js';
 import { chatsBoundary } from './chats-boundary.js';
 import { createChats } from './chats.js';
 import { createDeliverySession } from './delivery.js';
@@ -69,7 +73,7 @@ import { createPrekeyWorker } from './prekey-ports.js';
 import { createSafetyNumbers } from './safety-numbers.js';
 import { safetyBoundary } from './safety-boundary.js';
 import { electronSecretStore } from './secret-store.js';
-import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,
+import { callMediaCheck, callMediaPermission, mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { createQuoteAuthors } from './quotes.js';
 import { reactionsBoundary } from './reactions-boundary.js';
@@ -237,7 +241,15 @@ const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   update: () => { void updater.check(); },
   received: (envelope) => { initialSync.received(envelope); messages.received(envelope); void initialSync.settled().then(() => historyImport.resume()); },
   answered: (entry, answer) => { initialSync.answered(entry, answer); accountSync.answered(entry, answer); messages.answered(entry, answer); },
-  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); void historyImport.resume(); void profiles.refreshKnown('reconnect'); } });
+  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); void historyImport.resume(); void profiles.refreshKnown('reconnect'); },
+  calls: { receive: (envelope) => call.sink.receive(envelope), connection: (online) => call.sink.connection?.(online) } });
+// Calls (MSGR-15.9-DESKTOP, docs/adr/0004): signaling is sealed by the libsignal call cipher over the open store and rides
+// PUT /v1/messages out and the watcher's one socket in (the delivery session's call sink, handled before its ack); TURN comes
+// from GET /v1/calling/turn and the renderer's media peer is built relay-only from it. The microphone is the one permission
+// ever granted, scoped to the entrypoint and a call that asks for it. A wipe stops the call first; a relink composes afresh.
+const composeCalls = () => composeCall({ context: () => link.context(), store: () => openStore, now: Date.now, timer: systemCallTimer,
+  send: observingCompat(httpsAuthed(deliveryOrigin, 30000, callResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)) });
+let call = composeCalls();
 // The initial linked-device sync (MSGR-12.7-DESKTOP): main-process only, over the same store, outbox and inbox. The phone's
 // snapshot arrives as own-device Signal ciphertext in `sync` envelopes; a session to each own device is installed only from
 // a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
@@ -352,6 +364,8 @@ let historyImport = composeHistoryImport();
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
 const chats = createChats({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   drafts: () => mailbox.drafts(), now: Date.now, profileName: (aci) => profiles.name(aci) });
+// MSGR-15.9-DESKTOP: who a call is with, by the chat list's opaque row ref in and the MSGR-15.18 display fallback + picture out.
+const callPeerView = callPeers({ store: () => openStore, profiles: () => profiles, chats: () => chats, protection });
 // The multi-chat columns (MSGR-13.8-DESKTOP): one sealed inbox/chat-layout record of the same store, holding the open
 // chats as the chat list's opaque row refs. It is restored against the rows listed now (inaccessible ones dropped) and
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
@@ -505,7 +519,8 @@ function composeUnlink(): UnlinkService {
   const send = httpsAuthed(origin);
   const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
-    stopLink: () => { voiceSuspended = true; protectVoice(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
+    // MSGR-15.9-DESKTOP: the call stops with playback and recording, before the link and the store (microphone released, timers cancelled, nothing sent).
+    stopLink: () => { voiceSuspended = true; protectVoice(); call.session.stop(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate
     // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
@@ -515,7 +530,7 @@ function composeUnlink(): UnlinkService {
     closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
-    relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
+    relink: async () => { prekeys = composePrekeys(); await composeLink(); call = composeCalls(); unlink = composeUnlink(); unlink.start(); },
   });
   const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; protectVoice(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
     probe: httpsProbe(probeSend),
@@ -616,12 +631,18 @@ void app.whenReady().then(async () => {
     // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
     ...privacyBoundary(() => privacy),
     // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once.
-    ...notifyBoundary(() => reactionNotes) }));
+    ...notifyBoundary(() => reactionNotes),
+    // MSGR-15.9-DESKTOP: 1:1 voice calls (a direct chat by opaque row ref), the peer's display name / picture and the media bridge.
+    ...callBoundary(() => call.session, () => call.bridge, () => callPeerView) }));
 
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
   bindScreenLock(powerMonitor, protection);
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
-  session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
+  // Deny-all (permissionDecision), except the microphone for the entrypoint while a call asks for it (security.ts
+  // callMediaPermission grants the capture request, callMediaCheck answers Chromium's status checks during it).
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) =>
+    callback(callMediaPermission(permission, details, entrypoint, call.micWanted()) || permissionDecision()));
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, _origin, details) =>
+    callMediaCheck(permission, details, entrypoint, call.micWanted()) || permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
   if (wipeFinished) {
     void deviceStore();
@@ -646,4 +667,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => { voiceSuspended = true; protectVoice(); updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { const profileStopped = profiles.stop(); void profileEdit.stop(); if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then(async (result) => { await profileStopped; if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { call.session.stop(); const profileStopped = profiles.stop(); void profileEdit.stop(); if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then(async (result) => { await profileStopped; if (result.ok) result.store.close(); }); });

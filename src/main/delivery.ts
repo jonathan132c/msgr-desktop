@@ -25,7 +25,16 @@ import type { DeviceAuth } from './unlink.js';
  * first time it lands on a running session, the REQUIRED `update` port is called once, with no argument: main.ts starts
  * the MSGR-16.17-DESKTOP signature-verified updater check, whose verified offer the renderer's update prompt shows. The
  * server's compat.updateUrl is unauthenticated advice; it is never passed on, opened or logged.
+ * MSGR-15.9-DESKTOP: call signaling rides the same socket. With the OPTIONAL `calls` port composed, a pushed envelope of
+ * type `call` goes to that sink instead of the inbox (signaling is acted on, never kept as history, like msgr-android's
+ * receiver) and is acknowledged only after the sink's promise resolved; a sink that throws gets no ack, so the server
+ * redelivers it. The sink also hears whether the socket is up (connection(true) on each attach, false when none is
+ * left). Without the port, every envelope, `call` included, is persisted-then-acked exactly as before.
  */
+export interface CallEnvelopeSink {
+  receive(envelope: DeliveredEnvelope): Promise<void>;
+  connection?(online: boolean): void;
+}
 export type DeliveryState = 'unlinked' | 'offline' | 'online' | 'incompatible';
 export const deliveryStates = Object.freeze(['unlinked', 'offline', 'online', 'incompatible'] as const);
 export interface DeliveryPorts {
@@ -49,6 +58,8 @@ export interface DeliveryPorts {
    * what it could not queue while offline. Its failure never changes the session.
    */
   connected?(): void;
+  /** MSGR-15.9-DESKTOP: where `call` envelopes go (handled, then acked); absent = inbox like every other type. */
+  calls?: CallEnvelopeSink;
 }
 export type DeliveryStatus = Readonly<{ state: DeliveryState; pending: number; parked: number }>;
 export interface DeliverySession {
@@ -126,11 +137,19 @@ export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
     attach(connection: DeliveryConnection): FrameSink {
       if (stopped || compat) return Object.freeze({ frame: () => undefined, ended: () => undefined });
       open++;
+      const tell = (online: boolean) => { try { ports.calls?.connection?.(online); } catch { /* the sink never changes delivery */ } };
+      tell(true);
       let ended = false, chain: Promise<void> = Promise.resolve();
-      // Frames are handled one at a time, in arrival order: each is persisted before its ack, and a duplicate is seen.
+      // Frames are handled one at a time, in arrival order: each is persisted (or, for a call, handled) before its ack,
+      // and a duplicate is seen.
       const handle = async (data: unknown) => {
         const envelope = decodeEnvelopeFrame(data);
         if (!envelope || stopped || compat) return;
+        if (envelope.type === 'call' && ports.calls) {
+          await ports.calls.receive(envelope);
+          if (!ended && !stopped && !compat) connection.send(encodeAck(envelope.guid));
+          return;
+        }
         const stored = await ports.mailbox.receive(envelope);
         if (stored === 'stored') { try { ports.received?.(envelope); } catch { /* a consumer's failure never costs the ack */ } }
         if (!ended && !stopped && !compat) connection.send(encodeAck(envelope.guid));
@@ -139,7 +158,7 @@ export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
       try { ports.connected?.(); } catch { /* a consumer's failure never changes the session */ }
       return Object.freeze({
         frame: (data: unknown) => { chain = track(chain.then(() => handle(data)).catch(() => undefined)); },
-        ended: () => { if (!ended) { ended = true; open--; } },
+        ended: () => { if (!ended) { ended = true; open--; if (open === 0) tell(false); } },
       });
     },
     enqueue: async (input: Parameters<Mailbox['enqueue']>[0]) => {

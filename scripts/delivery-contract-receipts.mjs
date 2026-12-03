@@ -70,7 +70,14 @@ export const consumerMutations = Object.freeze([
     from: wire('compat.acceptedMax', 'acceptedMax'), to: wire('compat.acceptedMax', 'acceptedMax') + wire('compat.retryAfter', 'retryAfter') },
 ]);
 
-export async function collectDeliveryReceipts({ kit, instance }) {
+/** This ticket's collector parameters; scripts/call-contract-receipts.mjs (MSGR-15.9-DESKTOP) passes its own. */
+export const deliverySpec = Object.freeze({ ticket, proposalFile, storeName, upstreams, upstreamMutations, consumerMutations, exposedNames, consumedNames,
+  generatedBy: 'scripts/delivery-contract-receipts.mjs', tmpPrefix: 'msgr-delivery-receipts-' });
+export const collectDeliveryReceipts = (options) => collectConsumerReceipts(deliverySpec, options);
+
+/** A consumer-only ticket's receipts: every upstream producer, its mutations, this consumer's mutations, and the no-op. */
+export async function collectConsumerReceipts(spec, { kit, instance }) {
+  const { ticket, proposalFile, storeName, upstreams, upstreamMutations, consumerMutations, exposedNames, consumedNames } = spec;
   const engine = join(kit, '.claude/skills/run-ticket-lane/engine');
   const gate = join(engine, 'contract_gate.py');
   const proposal = await readFile(join(root, proposalFile), 'utf8');
@@ -81,7 +88,7 @@ export async function collectDeliveryReceipts({ kit, instance }) {
   const own = store.filter((r) => r.key === ticket);
   if (own.some((r) => r.file !== `contracts/${storeName}`)) throw new Error(`${ticket} has a published record outside ${storeName}: refusing a second consumer record`);
   const texts = Object.fromEntries(await Promise.all(upstreams.map(async (u) => [u.key, await readFile(join(instance, u.record), 'utf8')])));
-  const tmp = await realpath(await mkdtemp(join(tmpdir(), 'msgr-delivery-receipts-')));
+  const tmp = await realpath(await mkdtemp(join(tmpdir(), spec.tmpPrefix)));
   const scrub = (text) => text.split(tmp).join('<isolated>').split(root.replace(/\/$/, '')).join('<worktree>').split(kit.replace(/\/$/, '')).join('<gantry>');
   try {
     const gateRun = (instanceDir, key, worktree) => {
@@ -149,8 +156,8 @@ export async function collectDeliveryReceipts({ kit, instance }) {
       pass: noop.exit === 0 && u0.names.every((n) => !noopResolved[n].consumers.some((c) => c.key === ticket)) });
     const engineFiles = await Promise.all(['contract_gate.py', 'contract_checkers.py', 'lane_contracts.py'].map(async (file) =>
       ({ file, sha256: sha256(await readFile(join(engine, file), 'utf8')) })));
-    return { ticket, generatedBy: 'scripts/delivery-contract-receipts.mjs',
-      command: 'python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> <MSGR-1.11-SERVER|MSGR-12.6-DESKTOP> --worktree <upstream|mutant>',
+    return { ticket, generatedBy: spec.generatedBy,
+      command: `python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> <${upstreams.map((u) => u.key).join('|')}> --worktree <upstream|mutant>`,
       engine: engineFiles, assignedNames: { exposes: [...exposedNames], dependsOn: [...consumedNames] },
       consumerProposal: { record: proposalFile, sha256: sha256(proposal) },
       upstreamProducers: upstreams.map((x) => ({ key: x.key, record: x.record, names: x.names, sha256: sha256(texts[x.key]) })),

@@ -1,0 +1,167 @@
+# Blackboard contract record for MSGR-15.9-DESKTOP (proposed copy; the lane gates and publishes it to the MSGR board).
+#
+# Assignments: no exposed handoff; this ticket CONSUMES published contracts and adds the call.* renderer capabilities.
+#   - turn-credentials-response and content-document-call (producer MSGR-8.2-ANDROID, contracts/msgr-8-2-android.yaml;
+#     the TURN route itself is MSGR-8.1-SERVER's GET /v1/calling/turn): the production codec is src/main/call-codec.ts.
+#     decodeTurnAnswer() accepts exactly {username, password, uris (>= 2, turn: and turns:, the server's TURN_URI_PATTERN),
+#     ttl}; a 503 UNAVAILABLE is `relay-unavailable`, never a direct path. The call document is the canonical JSON
+#     v, kind, callId, type, sdp?, candidates?, video, reason? zero-padded to 160-byte blocks and sealed per peer device by
+#     libsignal (src/main/call-native.ts) as `call` envelopes; callOffer is set on an offer's items only (MSGR-8.1-SERVER).
+#   - msgr-linked-device-context-v1 (producer MSGR-12.6-DESKTOP): src/main/call*.ts read `state`, `aci`, `deviceId`,
+#     `registrationId`, `identityKeyPair` (the libsignal identity, main process only) and `deviceAuth`. Re-carried unchanged.
+#   - msgr-protocol-compatibility-v1 (producer MSGR-1.11-SERVER): every call request carries the delivery session's
+#     headers through main.ts, and a 426 on one is that session's terminal incompatibility; the facts stay declared once,
+#     in contracts/msgr-12-12-desktop.yaml, whose consumer code (delivery-codec.ts) is unchanged here.
+#
+# What the `mock` checker proves: field names and wire name/nullable/optional facts only. The vectors, relay-only
+# filtering, sealing, the explicit call states and the renderer surface are proven by production-path tests:
+# test/call-codec.test.mjs (msgr-android content-schema vectors, msgr-server TURN vectors in
+# test/fixtures/call/server-turn-vectors.json), test/call-native.test.mjs, test/call.test.mjs, test/call-capability.test.mjs,
+# test/call-unlink.test.mjs and test/call-contract.test.mjs (this record against the production constants, plus the
+# contract_gate.py receipts `npm run contract:call-receipts` retains in test/fixtures/contracts/call-receipts.json:
+# each published producer vs this candidate consumer, field/wire/nullable/optional/enum mutations, and the no-op).
+key: MSGR-15.9-DESKTOP
+
+calls:
+  session: src/main/call.ts
+  codec: src/main/call-codec.ts
+  cipher: src/main/call-native.ts
+  ports: src/main/call-ports.ts
+  media: src/main/call-media.ts
+  process: main
+  mediaPeer: Chromium WebRTC in the sandboxed renderer, built only from the call.mediaTask relay configuration
+  iceTransportPolicy: relay
+  signaling: sealed call envelopes over PUT /v1/messages/:aci out, the MSGR-12.9 watcher's one authenticated socket in
+  storage:
+    namespace: session (call/session, call/identity, call/devices, call/consumed; msgr-call-*/1)
+    encryptedAtRest: true
+  offerTimeoutMs: 60000
+  states: unlinked, idle, requesting-mic, mic-denied, fetching-relay, relay-unavailable, calling, ringing, connecting, in-call, signaling-reconnecting, ended
+  endedReasons: hangup, timeout, peer-hangup, busy, unlinked, failed-signal, failed-media
+  permission: media (audio only), exact entrypoint, only while the call session asks
+  knownLimit: answer-while-in-tray and the incoming-call UX are MSGR-15.13-DESKTOP; video is MSGR-15.10-DESKTOP
+
+exposedSurface:
+  capabilities:
+    - call.status
+    - call.place
+    - call.accept
+    - call.end
+    - call.peer
+    - call.mediaTask
+    - call.mediaReport
+  credentialField: call.mediaTask.relay
+  placeInput: call.place.ref, the opaque chat row ref of a listed unblocked direct chat, never an account id
+  peerView: call.peer, the profiles.view shape with the MSGR-15.18-DESKTOP display fallback name and decrypted picture
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+
+dependsOn:
+- name: turn-credentials-response
+  requires:
+    fields:
+    - username
+    - password
+    - uris
+    - ttl
+    wire:
+      username:
+        name: username
+        nullable: false
+        optional: false
+      password:
+        name: password
+        nullable: false
+        optional: false
+      uris:
+        name: uris
+        nullable: false
+        optional: false
+      ttl:
+        name: ttl
+        nullable: false
+        optional: false
+- name: content-document-call
+  requires:
+    fields:
+    - v
+    - kind
+    - callId
+    - type
+    - sdp
+    - candidates
+    - video
+    - reason
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+      callId:
+        name: callId
+        nullable: false
+        optional: false
+      type:
+        name: type
+        nullable: false
+        optional: false
+      sdp:
+        name: sdp
+        nullable: false
+        optional: true
+      candidates:
+        name: candidates
+        nullable: false
+        optional: true
+      video:
+        name: video
+        nullable: false
+        optional: false
+      reason:
+        name: reason
+        nullable: false
+        optional: true
+- name: msgr-linked-device-context-v1
+  requires:
+    fields:
+    - state
+    - aci
+    - deviceId
+    - registrationId
+    - identityKeyPair
+    - deviceAuth
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unlinked
+        - unreadable
+        - ready-for-initial-sync
+      aci:
+        name: aci
+        nullable: false
+        optional: true
+      deviceId:
+        name: deviceId
+        nullable: false
+        optional: true
+      registrationId:
+        name: registrationId
+        nullable: false
+        optional: true
+      identityKeyPair:
+        name: identityKeyPair
+        nullable: false
+        optional: true
+      deviceAuth:
+        name: deviceAuth
+        nullable: false
+        optional: true

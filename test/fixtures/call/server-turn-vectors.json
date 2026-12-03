@@ -1,0 +1,16 @@
+{
+  "source": "msgr-server src/calling/routes.ts (turnCredentialSchema, 503 UNAVAILABLE), src/calling/turn.ts (username <expiry>:<aci>, ttl TURN_CREDENTIAL_TTL_SECONDS), src/config.ts (TURN_URI_PATTERN), src/testing/fixtures.ts testTurnEnv() URIs; transcribed, never invented",
+  "turnUriPattern": "^turns?:[A-Za-z0-9.-]+(:[0-9]{1,5})?(\\?transport=(udp|tcp))?$",
+  "ok": {
+    "status": 200,
+    "body": {
+      "username": "1700003600:6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8",
+      "password": "q3f2Xx0b8iC1nq8m4H3kG1y7ZQo=",
+      "uris": ["turn:turn.msgr.example.test:3478?transport=udp", "turn:turn.msgr.example.test:3478?transport=tcp", "turns:turn.msgr.example.test:5349?transport=tcp"],
+      "ttl": 3600
+    }
+  },
+  "unavailable": { "status": 503, "body": { "error": { "code": "UNAVAILABLE", "message": "TURN is not configured", "requestId": "req-1" } } },
+  "unauthorized": { "status": 401, "body": { "error": { "code": "UNAUTHORIZED", "message": "unauthorized", "requestId": "req-2" } } },
+  "rateLimited": { "status": 429, "body": { "error": { "code": "RATE_LIMITED", "message": "slow down", "requestId": "req-3" }, "retryAfter": 30 } }
+}

@@ -1,0 +1,39 @@
+/* Voice call theme (MSGR-15.9-DESKTOP): the ONE place every visual value of the call surface lives. The board has no 1:1
+   voice artboard (named gap): design/msgr/DesktopCall.dc.html is the group call window (MSGR-15.11-DESKTOP), so the card
+   reuses its vocabulary for one peer: the participant tile's 22 px radius (--radius-5) with the initials or the decrypted
+   profile picture, the display-font name, the accent "Encrypted · relayed" status line, the surface control bar and its
+   52 px / 18 px buttons with the warn Leave. Every value is a var() from tokens.css except the reference values the token
+   export lacks, named once below. The details column's Call reuses the details vocabulary (h3 heading, 44 px accent button). */
+:root {
+  --call-card-width: 320px;          /* the DesktopCall aside's people column (280 px min) plus its 20 px padding each side */
+  --call-name-size: 1.375rem;        /* DesktopCall h1, 22 px at the 16 px rem base (scales with the OS text size) */
+  --call-status-size: 0.8125rem;     /* DesktopCall "Encrypted · relayed · …" line, 13 px at the rem base */
+  --call-avatar: 64px;               /* DesktopCall large tile's initials size */
+  --call-control: 52px;              /* DesktopCall control bar buttons */
+  --call-bar-radius: 24px;           /* DesktopCall control bar */
+}
+.call { position: fixed; right: var(--space-6); bottom: var(--space-6); z-index: 3; width: min(var(--call-card-width), calc(100% - 2 * var(--space-6)));
+  box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-raised);
+  border-radius: var(--radius-5); background: var(--color-bg); color: var(--color-text); }
+.call[hidden], .call-start[hidden], .call-button[hidden] { display: none; }
+.call-peer { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.call-avatar { position: relative; flex: none; width: var(--call-avatar); height: var(--call-avatar); border-radius: var(--radius-5); overflow: hidden;
+  background: var(--color-raised); color: var(--color-text); font-family: var(--font-display); font-weight: 700; font-size: var(--call-status-size);
+  display: flex; align-items: center; justify-content: center; }
+.call-avatar > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.call-heading { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.call-name { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--call-name-size); overflow-wrap: anywhere; }
+.call-status { margin: 0; font-size: var(--call-status-size); color: var(--color-muted); line-height: 1.35; }
+.call[data-state="calling"] .call-status, .call[data-state="connecting"] .call-status, .call[data-state="in-call"] .call-status,
+.call[data-state="ringing"] .call-status { color: var(--color-accent); }
+.call[data-state="mic-denied"] .call-status, .call[data-state="relay-unavailable"] .call-status,
+.call[data-state="signaling-reconnecting"] .call-status { color: var(--color-warn); }
+.call-actions { align-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); padding: var(--space-2);
+  border-radius: var(--call-bar-radius); background: var(--color-surface); }
+.call-button { min-height: var(--call-control); padding: 0 var(--space-5); border: 0; border-radius: var(--radius-4); font: inherit; font-weight: 600; cursor: pointer; }
+.call-button:disabled { opacity: 0.6; cursor: default; }
+.call-primary { background: var(--color-accent); color: var(--color-on-accent); }
+.call-leave { background: var(--color-warn); color: var(--color-on-warn); }
+.call-secondary { background: var(--color-raised); color: var(--color-text); }
+.call-start { display: flex; flex-direction: column; gap: var(--space-2); }
+.call-start-action { align-self: flex-start; }

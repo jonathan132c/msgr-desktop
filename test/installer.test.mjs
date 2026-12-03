@@ -151,7 +151,7 @@ test('the NSIS script and entitlements the plan names exist; entitlements grant 
   assert.doesNotMatch(nsi, /^\s*Page\s+directory\b/mi, 'the install folder is not user-selectable');
   const entitlements = await readFile(new URL('../build/entitlements.mac.plist', import.meta.url), 'utf8');
   assert.deepEqual([...entitlements.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]),
-    ['com.apple.security.cs.allow-jit', 'com.apple.security.device.audio-input']);
+    ['com.apple.security.cs.allow-jit', 'com.apple.security.device.audio-input'], 'no camera, server or library-validation exemption');
 });
 test('the per-OS signed-installer contract rows stay incomplete until the operator verifies on the native host', async () => {
   const contract = await readFile(new URL('../contracts/msgr-16-17-desktop.yaml', import.meta.url), 'utf8');

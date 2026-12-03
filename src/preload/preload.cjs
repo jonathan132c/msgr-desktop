@@ -50,6 +50,8 @@
 // notify.next takes the next in-window reaction notification: title, body and an opaque row ref (MSGR-19.6-DESKTOP).
 // profiles.editView, profiles.pickPicture and profiles.editSave edit and publish this account's own profile: the prefill, the
 // main-process picker's state word and the publish answer, never a key, path, URL or byte (MSGR-15.1-DESKTOP).
+// call.status, call.place, call.accept, call.end and call.peer are the 1:1 voice call controls (a direct chat by opaque row
+// ref) and the peer's display name / picture; call.mediaTask and call.mediaReport are its relay-only media bridge (MSGR-15.9-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -71,7 +73,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
   'stories.status', 'stories.list', 'stories.setEnabled',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
-  'profiles.editView', 'profiles.editSave', 'profiles.pickPicture']);
+  'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
+  'call.status', 'call.place', 'call.accept', 'call.end', 'call.peer', 'call.mediaTask', 'call.mediaReport']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   && channel !== 'voice.recordStart'
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

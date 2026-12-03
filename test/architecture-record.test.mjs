@@ -177,10 +177,13 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(profilesOwned, ['profiles.view']);
   const profileEditOwned = await owned('msgr-15-1-desktop.yaml');
   assert.deepEqual(profileEditOwned, ['profiles.editView', 'profiles.editSave', 'profiles.pickPicture'], 'MSGR-15.1-DESKTOP owns editing and publishing the own profile');
+  const callOwned = await owned('msgr-15-9-desktop.yaml');
+  assert.deepEqual(callOwned, ['call.status', 'call.place', 'call.accept', 'call.end', 'call.peer', 'call.mediaTask', 'call.mediaReport'],
+    'MSGR-15.9-DESKTOP owns the voice call controls, the call peer view and the media bridge');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
     ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned,
-    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned], Object.keys(capabilities));
+    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned, ...callOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

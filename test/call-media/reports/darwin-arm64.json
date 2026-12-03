@@ -1,0 +1,352 @@
+{
+  "ticket": "MSGR-15.9-DESKTOP",
+  "platform": "darwin",
+  "arch": "arm64",
+  "osVersion": "26.6.2",
+  "electron": "45.0.0",
+  "capture": "chromium fake audio capture device (file-backed tone)",
+  "output": "synthetic AnalyserNode sink (AudioContext sinkId none; window audio muted, no hardware output)",
+  "relay": "local TURN relay fixture (RFC 8656, UDP)",
+  "signaling": "fake msgr-server, phones offline",
+  "sourceDigest": "58d3ae12084b78b5315f2fcca55dbef85e5d2237aacdf94edc8f400a46fff452",
+  "hostCapture": "granted",
+  "result": "pass",
+  "checks": [
+    {
+      "name": "canary: two production renderer windows loaded the bundled entrypoint with the production preload",
+      "pass": true,
+      "observed": {
+        "windows": 2,
+        "bridged": [
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "name": "the Call control (#call-place) is visible and hit-testable at the launcher window size",
+      "pass": true,
+      "observed": {
+        "width": 59,
+        "height": 44,
+        "inViewport": true,
+        "hit": true,
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        }
+      }
+    },
+    {
+      "name": "capture: the sandboxed audio service read the file-backed test tone (the preflight stream carries it)",
+      "pass": true,
+      "observed": {
+        "toneHz": 1000,
+        "heard": {
+          "hz": 1002,
+          "db": -23,
+          "synthetic": true
+        }
+      }
+    },
+    {
+      "name": "both phones are offline: neither phone device ever connected",
+      "pass": true,
+      "observed": {
+        "phoneMailboxes": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "name": "caller places and callee answers through the production call UI, both reach in-call",
+      "pass": true,
+      "observed": {
+        "alice": "in-call",
+        "bob": "in-call"
+      }
+    },
+    {
+      "name": "microphone: only audio-only media permission was requested, granted only while each call asked",
+      "pass": true,
+      "observed": [
+        {
+          "peer": "alice",
+          "permission": "media",
+          "mediaTypes": [
+            "audio"
+          ],
+          "granted": true
+        },
+        {
+          "peer": "bob",
+          "permission": "media",
+          "mediaTypes": [
+            "audio"
+          ],
+          "granted": true
+        }
+      ]
+    },
+    {
+      "name": "audio only: each peer sends and receives exactly one audio track and no video",
+      "pass": true,
+      "observed": {
+        "alice": {
+          "senders": [
+            "audio"
+          ],
+          "receivers": [
+            "audio"
+          ]
+        },
+        "bob": {
+          "senders": [
+            "audio"
+          ],
+          "receivers": [
+            "audio"
+          ]
+        }
+      }
+    },
+    {
+      "name": "each media peer is built relay-only from exactly the TURN URIs the server returned",
+      "pass": true,
+      "observed": {
+        "alice": {
+          "peers": 1,
+          "policy": "relay",
+          "uris": 2
+        },
+        "bob": {
+          "peers": 1,
+          "policy": "relay",
+          "uris": 2
+        }
+      }
+    },
+    {
+      "name": "only relay candidates were gathered, signaled and applied on both sides",
+      "pass": true,
+      "observed": {
+        "alice": {
+          "gathered": [
+            "relay"
+          ],
+          "remote": [
+            "relay"
+          ],
+          "remoteSdp": [
+            "relay",
+            "relay"
+          ],
+          "applied": [
+            "relay",
+            "relay"
+          ]
+        },
+        "bob": {
+          "gathered": [
+            "relay"
+          ],
+          "remote": [
+            "relay"
+          ],
+          "remoteSdp": [
+            "relay",
+            "relay"
+          ],
+          "applied": [
+            "relay",
+            "relay"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the selected ICE pair is relay to relay over UDP TURN on both sides",
+      "pass": true,
+      "observed": {
+        "alice": {
+          "local": "relay",
+          "remote": "relay",
+          "via": "udp"
+        },
+        "bob": {
+          "local": "relay",
+          "remote": "relay",
+          "via": "udp"
+        }
+      }
+    },
+    {
+      "name": "media is encrypted: DTLS connected with an SRTP cipher on both sides",
+      "pass": true,
+      "observed": {
+        "alice": {
+          "connection": "connected",
+          "dtls": "connected",
+          "srtpCipher": "SRTP_AES128_CM_HMAC_SHA1_80",
+          "dtlsCipher": "TLS_AES_128_GCM_SHA256"
+        },
+        "bob": {
+          "connection": "connected",
+          "dtls": "connected",
+          "srtpCipher": "SRTP_AES128_CM_HMAC_SHA1_80",
+          "dtlsCipher": "TLS_AES_128_GCM_SHA256"
+        }
+      }
+    },
+    {
+      "name": "the relay authenticated every allocation with the long-term credential after an unauthenticated challenge",
+      "pass": true,
+      "observed": {
+        "challenged": 4,
+        "refused": 0,
+        "allocated": 4
+      }
+    },
+    {
+      "name": "the relay carried DTLS and SRTP in both directions, and nothing it relayed was unclassified",
+      "pass": true,
+      "observed": {
+        "allocations": 4,
+        "carrying": [
+          {
+            "out": {
+              "stun": 10,
+              "dtls": 3,
+              "srtp": 136,
+              "other": 0
+            },
+            "in": {
+              "stun": 10,
+              "dtls": 3,
+              "srtp": 137,
+              "other": 0
+            }
+          },
+          {
+            "out": {
+              "stun": 12,
+              "dtls": 3,
+              "srtp": 137,
+              "other": 0
+            },
+            "in": {
+              "stun": 10,
+              "dtls": 3,
+              "srtp": 136,
+              "other": 0
+            }
+          }
+        ],
+        "denied": 3
+      }
+    },
+    {
+      "name": "voice flows both ways: each receiver decodes Opus packets with non-zero audio energy",
+      "pass": true,
+      "observed": {
+        "alice": {
+          "codec": "audio/opus",
+          "received": 102,
+          "sent": 102,
+          "energy": 0.0189
+        },
+        "bob": {
+          "codec": "audio/opus",
+          "received": 102,
+          "sent": 102,
+          "energy": 0.003
+        }
+      }
+    },
+    {
+      "name": "tone heard: each receiver's <audio> sink is playing and the sender's tone is measured at the synthetic analyser sink",
+      "pass": true,
+      "observed": {
+        "toneHz": 1000,
+        "output": "synthetic AnalyserNode sink (AudioContext sinkId none; window audio muted, no hardware output)",
+        "heard": {
+          "alice": {
+            "hz": 1002,
+            "db": -42,
+            "synthetic": true
+          },
+          "bob": {
+            "hz": 1002,
+            "db": -42,
+            "synthetic": true
+          }
+        },
+        "sinks": {
+          "alice": {
+            "live": true,
+            "playing": true
+          },
+          "bob": {
+            "live": true,
+            "playing": true
+          }
+        }
+      }
+    },
+    {
+      "name": "signaling was sealed: every signal was a call envelope and the message relay saw no SDP, fingerprint, ICE password or TURN credential",
+      "pass": true,
+      "observed": {
+        "envelopes": 9,
+        "scanned": 10,
+        "leaked": 0
+      }
+    },
+    {
+      "name": "End call ends both sides cleanly: hangup for the caller, peer-hangup for the callee",
+      "pass": true,
+      "observed": {
+        "ended": {
+          "alice": "hangup",
+          "bob": "peer-hangup"
+        },
+        "regions": {
+          "alice": {
+            "state": "ended",
+            "reason": "hangup"
+          },
+          "bob": {
+            "state": "ended",
+            "reason": "peer-hangup"
+          }
+        }
+      }
+    },
+    {
+      "name": "after the end: both peers closed, every microphone track stopped, both sinks cleared, the mic permission withdrawn",
+      "pass": true,
+      "observed": {
+        "alice": {
+          "closed": true,
+          "tracksStopped": true,
+          "sinkCleared": true
+        },
+        "bob": {
+          "closed": true,
+          "tracksStopped": true,
+          "sinkCleared": true
+        },
+        "withdrawn": true
+      }
+    },
+    {
+      "name": "after the end: both relay allocations were released",
+      "pass": true,
+      "observed": {
+        "live": 0,
+        "released": 4
+      }
+    }
+  ]
+}

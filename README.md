@@ -10,7 +10,8 @@ Use Node 22 or newer. Install with `npm ci --ignore-scripts`, then run
 Run `npm run check` for the gate and `npm start` for the local application.
 
 This repository is a sandboxed window whose first screen links the computer to the phone
-(MSGR-12.6-DESKTOP, below). Messaging and calls are specified work that it does not implement yet.
+(MSGR-12.6-DESKTOP, below). It places encrypted, relay-only 1:1 voice calls (MSGR-15.9-DESKTOP, below); the
+incoming-call UX and video calls are specified work that it does not implement yet.
 Account credentials exist only after linking, inside the encrypted device store. The encrypted device store
 (`src/main/device-store.ts`, MSGR-12.4-DESKTOP) is main-process only: AES-256-GCM records and
 attachments under the user-data directory, with the database key wrapped by the OS secret store
@@ -163,6 +164,51 @@ never used. An unconfigured build (no release trust root) makes no update reques
 `npm run compat:evidence` regenerates the named-case transcripts under `test/fixtures/delivery/retained/`, and
 `npm run contract:update-incompat-receipts -- --kit <gantry checkout> --instance <MSGR board dir>` rewrites
 `test/fixtures/contracts/update-incompat-receipts.json` (see `contracts/msgr-16-13-desktop.yaml`).
+
+## Voice calls (MSGR-15.9-DESKTOP)
+
+A linked computer places and ends 1:1 voice calls on its own; the phone may be offline. The main process owns the call
+(`src/main/call.ts`): signaling documents (the MSGR-8.2-ANDROID `call` content document) are sealed by a libsignal session
+scoped to call signaling (`src/main/call-native.ts`, records only in the encrypted device store), sent over
+`PUT /v1/messages/:aci` and received on the one authenticated delivery socket, handled before they are acknowledged.
+TURN credentials come from `GET /v1/calling/turn`; the media peer is Chromium WebRTC in the sandboxed renderer
+(`src/renderer/call.js`), built only from the relay-only configuration the main process hands it over `call.mediaTask`,
+and every candidate is re-filtered to `typ relay` in the main process. The microphone is the only permission ever
+granted, and only while a call asks. A denied microphone, an unavailable relay, a dropped socket, a decrypt failure,
+the 60 s offer timer and an unlink each end in an explicit, recoverable state; none falls back to an unrelayed or
+unencrypted path. See `docs/adr/0004-desktop-calling-architecture.md` and `contracts/msgr-15-9-desktop.yaml`.
+A call is placed from the selected direct chat (`#call-start` in the details column sends `call.place` with the chat
+list's opaque row ref; `src/main/call-peer.ts` resolves it in the main process, so no account id reaches the renderer).
+The `#call` card shows the person by the MSGR-15.18-DESKTOP display fallback (profile name, then username, then contact
+name, `Unknown` only when none exists) with the decrypted profile picture when one is shared, over `call.peer`
+(the `profiles.view` shape, withheld while the media protection holds); `test/call-peer.test.mjs` is its table-driven proof.
+
+`npm run call:media` (`test/call-media/launcher.mjs`, in the pinned Electron) is the controlled two-peer media proof.
+Two linked desktops run with both phones offline. Each one is a production renderer window (index.html, call.js and the
+preload, every request through `dispatchCapability()`, the microphone through `callMediaPermission()`) over the
+production main-process call path. Real Chromium WebRTC connects them through a local long-term-credential TURN relay
+(`test/fixtures/call/turn-server.mjs`), and sealed signaling runs over the fake msgr-server. The call is placed,
+answered and ended through the call UI. Each run checks that the selected pair is relay to relay, that the transport is
+DTLS-connected with an SRTP cipher, and that the relay carried DTLS and SRTP both ways. It also checks that each
+receiver decodes Opus and its `<audio>` sink plays the sender's 1000 Hz tone, and that the end closes both peers, stops
+every track and releases both allocations. The capture device is Chromium's file-backed fake microphone, because an
+unattended run cannot use a physical mic. Its tone file is written where the SANDBOXED audio service can read it: on
+macOS inside the running Electron.app (the audio seatbelt profile reads the app bundle, not `$TMPDIR`, where the file
+failed with "Failed to read ... as input to the fake device"); the sandbox stays on. The windows are 1280 x 800, where
+the details column and its Call control (`#call-place`) are laid out, and the launcher measures that control (inside the
+viewport, hit-testable) before anything else. Received audio is measured at a synthetic analyser sink (an AudioContext
+with no output device, the windows muted), not a hardware output; the report's `output` names it. The relay listens on
+loopback (macOS Local Network privacy drops Chromium's UDP to a LAN address). The run writes
+`test/call-media/reports/<platform>-<arch>.json`, and `test/call-media-evidence.test.mjs` gates it against the current
+media sources (`darwin-arm64.json` is retained from a passing run). A failing run is retained under
+`test/call-media/attempts/` and never gated. Before the call the launcher preflights one bare audio-only capture outside
+the product path (its own session partition); a host where that capture never produces a stream ends the run
+`incomplete` ("host audio capture unavailable", `hostCapture` in the attempt): incomplete evidence, never a failed
+criterion. `docs/manual-tests.md` holds the attended step. The two-machine call on physical microphones and speakers
+against a live msgr-server and coturn is still operator evidence, and it is still incomplete.
+`npm run contract:call-receipts -- --kit <gantry checkout> --instance <MSGR board dir>` rewrites
+`test/fixtures/contracts/call-receipts.json` (contract_gate.py for each upstream producer on an isolated store);
+`test/call-contract.test.mjs` fails until it is re-run after a proposal change.
 
 ## Linking to the phone (MSGR-12.6-DESKTOP)
 

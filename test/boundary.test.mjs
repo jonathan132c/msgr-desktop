@@ -61,6 +61,7 @@ import { createChatBlock } from '../dist/main/chat-block.js';
 import { chatBlockBoundary } from '../dist/main/chat-block-boundary.js';
 import { usernameBoundary } from '../dist/main/username-boundary.js';
 import { voiceBoundary } from '../dist/main/voice-boundary.js';
+import { callBoundary } from '../dist/main/call-boundary.js';
 import { createVoicePlayback } from '../dist/main/voice-playback.js';
 import { voiceRecordBoundary } from '../dist/main/voice-record-boundary.js';
 import { createVoiceRecorder } from '../dist/main/voice-record.js';
@@ -138,6 +139,18 @@ const backupsHandlers = backupsBoundary({ store: () => null, linked: () => false
 const appearanceHandlers = appearanceBoundary(() => createAppearance({ store: () => null }));
 // MSGR-23.4-DESKTOP: the Stories list and its local switch, as main.ts composes it on an unlinked computer (no service).
 const storiesHandlers = storiesBoundary(() => null);
+// MSGR-15.9-DESKTOP: the call table (src/main/call-boundary.ts) over an idle session, no media task and no resolvable peer.
+const callHandlers = callBoundary(() => ({ status: () => ({ state: 'unlinked', reason: '', peer: '' }) }), () => ({ task: () => null, report: () => null }),
+  () => ({ resolve: () => null, identity: () => null, revision: () => 0, revealAllowed: () => false }));
+
+test('MSGR-15.9-DESKTOP: on an unlinked computer call.status is unlinked, call.peer protected, and a malformed ref refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  const call = (channel, payload) => dispatchCapability(callHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('call.status', {}), { schemaVersion: 1, state: 'unlinked', reason: '', revision: 0 });
+  assert.deepEqual(await call('call.place', { ref: 'a'.repeat(32) }), { schemaVersion: 1, state: 'unlinked', reason: '', revision: 0 });
+  assert.deepEqual(await call('call.peer', {}), { schemaVersion: 1, found: false, name: '', about: '', members: 0, state: 'protected', width: 0, height: 0, rgba: '', revision: 0 });
+  await assert.rejects(call('call.place', { ref: 'nope' }), /capability refused/);
+});
 
 test('MSGR-15.7-DESKTOP: on an unlinked computer chats.blockStatus is unknown, Block / Unblock are done: false (unavailable), a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -231,14 +244,16 @@ test('the native boundary module exports only its capability handler table, hold
   // folders (MSGR-13.4-DESKTOP, src/main/chat-folders-boundary.ts) or the message requests (MSGR-13.6-DESKTOP,
   // src/main/chat-requests-boundary.ts) or the composer (MSGR-14.1-DESKTOP, src/main/messages-boundary.ts) or message links
   // (MSGR-14.15-DESKTOP, src/main/links-boundary.ts) or typing indicators (MSGR-14.3-DESKTOP, src/main/typing-boundary.ts) or
-  // the attachments (MSGR-14.10-DESKTOP, src/main/attachments-boundary.ts); main.ts composes all seventeen tables.
+  // the attachments (MSGR-14.10-DESKTOP, src/main/attachments-boundary.ts) or the voice calls (MSGR-15.9-DESKTOP,
+  // src/main/call-boundary.ts); main.ts composes every table.
   assert.deepEqual(Object.keys(boundaryModule.nativeBoundary), ['boundary.status']);
   assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
     && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
     && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
     && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.')), ['boundary.status']);
+    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.')
+    && !c.startsWith('call.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
@@ -246,7 +261,7 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
-    storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers].map((table) => Object.keys(table));
+    storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, callHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());
