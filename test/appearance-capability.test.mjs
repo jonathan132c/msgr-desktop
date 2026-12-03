@@ -31,7 +31,7 @@ async function fixture(t) {
 }
 
 test('the registry gains exactly appearance.status and appearance.set, appended after backups.status (then MSGR-14.24-DESKTOP voice.*, MSGR-23.4-DESKTOP stories.* and MSGR-16.1-DESKTOP privacy.*): a mode word in, a mode word / saved flag out; no id, aci or key field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-25, -23), ['appearance.status', 'appearance.set']);
+  assert.deepEqual(Object.keys(capabilities).slice(-29, -27), ['appearance.status', 'appearance.set']);
   assert.deepEqual(capabilities['appearance.status'], { request: {}, response: { schemaVersion: 'number', mode: 'string' } });
   assert.deepEqual(capabilities['appearance.set'], { request: { mode: 'string' }, response: { schemaVersion: 'number', saved: 'boolean' } });
   for (const channel of ['appearance.status', 'appearance.set']) {
@@ -40,7 +40,7 @@ test('the registry gains exactly appearance.status and appearance.set, appended 
     }
   }
   assert.deepEqual(Object.keys(boundaryModule), ['appearanceBoundary']);
-  assert.match(await read('src/preload/preload.cjs'), /'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'voice\.recordStatus', 'voice\.recordList', 'voice\.recordDevice', 'voice\.recordChoose',\n {2}'voice\.recordStart', 'voice\.recordStop', 'voice\.recordCancel', 'voice\.recordSend',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'profiles\.editView', 'profiles\.editSave', 'profiles\.pickPicture'\]\);/);
+  assert.match(await read('src/preload/preload.cjs'), /'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'voice\.recordStatus', 'voice\.recordList', 'voice\.recordDevice', 'voice\.recordChoose',\n {2}'voice\.recordStart', 'voice\.recordStop', 'voice\.recordCancel', 'voice\.recordSend',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled',\n {2}'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'profiles\.editView', 'profiles\.editSave', 'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit'\]\);/);
   const main = await read('src/main/main.ts');
   assert.match(main, /const appearance = createAppearance\(\{ store: \(\) => openStore \}\);/, 'main.ts composes the service over the one device store, its only port');
   assert.match(main, /\.\.\.appearanceBoundary\(\(\) => appearance, paintTheme\),/, 'main.ts serves the appearance table');

@@ -1,6 +1,7 @@
 import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
+import { groupCapabilities, groupRequestOk, groupResponseOk, type GroupsContract } from './groups-security.js';
 
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -235,6 +236,8 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * own name / about prefill and picture state, the main-process OS picker (checked and stripped in the isolated media worker)
  * and the publish of name / about / picture through the shared profile codec (PUT /v1/profile + the presigned avatar PUT,
  * main process only). State words and the prefill text out; no key, ciphertext, aci, path, URL, avatarKey or byte crosses.
+ * groups.create / groups.info / groups.pickPicture / groups.edit (MSGR-15.3-DESKTOP, groups-boundary.ts, shapes in groups-security.ts):
+ * create a group of picker contacts by opaque refs, a group chat's details and an edit of its name / about / picture. No aci, groupId or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -422,6 +425,7 @@ export const capabilities = Object.freeze({
   'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
+  ...groupCapabilities,
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -431,7 +435,7 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
-export interface CapabilityContract {
+export interface CapabilityContract extends GroupsContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
   'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
@@ -635,6 +639,7 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
   if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
     || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
+  if (Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -681,6 +686,7 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
       || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
+      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response))
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
       || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||
         (response.entries as RecordDevice[]).length !== (response.refreshed ? response.devices : 0)))

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "1a1f096359ea267eb941f198fdfa308c3f83201b1e66da9289ae73bb6e9a4001",
-  "startedAt": "2026-12-02T06:43:24.571Z",
+  "sourceDigest": "acb87c7a726ef975bc86923657fca6ff218cf2fc09e628126dbc24f87f2ee7f8",
+  "startedAt": "2026-12-02T10:20:22.623Z",
   "result": "pass",
   "checks": [
     {
@@ -5338,13 +5338,13 @@
           16,
           24
         ],
-        "elements": 772,
-        "textElements": 255,
+        "elements": 824,
+        "textElements": 278,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
         "textlessControlFont": {
-          "count": 85,
+          "count": 88,
           "elements": [
             "button#rail-chats.rail-item: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
@@ -5368,6 +5368,9 @@
             "circle: 13.3333 -> 21.3333",
             "circle: 13.3333 -> 21.3333",
             "button#picker-close.button-icon.picker-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#group-create-close.button-icon.picker-close: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
             "path: 13.3333 -> 21.3333",
             "button#requests-close.button-icon.picker-close: 13.3333 -> 21.3333",
@@ -10423,13 +10426,13 @@
         16,
         24
       ],
-      "elements": 772,
-      "textElements": 255,
+      "elements": 824,
+      "textElements": 278,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
       "textlessControlFont": {
-        "count": 85,
+        "count": 88,
         "elements": [
           "button#rail-chats.rail-item: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
@@ -10453,6 +10456,9 @@
           "circle: 13.3333 -> 21.3333",
           "circle: 13.3333 -> 21.3333",
           "button#picker-close.button-icon.picker-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#group-create-close.button-icon.picker-close: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
           "path: 13.3333 -> 21.3333",
           "button#requests-close.button-icon.picker-close: 13.3333 -> 21.3333",

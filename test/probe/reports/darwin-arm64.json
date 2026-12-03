@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "cdfcf0e84f9da648cb7f974f032fc3ffdf15a9539a6ef4ba652241db5a7a3ef9",
-  "startedAt": "2026-12-02T06:45:00.018Z",
+  "sourceDigest": "d9cdc8db8de850e46fd354467a18d438df1be40c5422abf50343922b4147ebe3",
+  "startedAt": "2026-12-03T15:10:43.877Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -531,10 +531,14 @@
         "link": 0,
         "page": [
           "picker-filter:text",
+          "group-create-name:text",
+          "group-create-filter:search",
           "search-field:search",
           "chat-search-field:search",
           "voice-record-device:select-one",
           "composer-field:textarea",
+          "group-edit-name:text",
+          "group-edit-about:text",
           "onboarding-name:text",
           "ob-profile-first:text",
           "ob-profile-last:text",
@@ -903,7 +907,7 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "3434830359e1771df47fe97637dbeabaea198b4c464bbfa6244f8867af3ea4d0"
+            "sha256": "a14d9421d977f316dad22f0bb60ba14ccdfd17a2c3fda6035fd9ae0649ae71da"
           },
           {
             "file": "darwin-arm64-preview-loading.png",
@@ -1025,6 +1029,6 @@
       }
     }
   ],
-  "finishedAt": "2026-12-02T06:45:14.394Z",
+  "finishedAt": "2026-12-03T15:10:56.090Z",
   "result": "pass"
 }

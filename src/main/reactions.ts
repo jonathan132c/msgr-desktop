@@ -131,8 +131,8 @@ export interface ReactLane {
   blocked(r: Ready, aci: string): boolean;
   /** A unique outgoing stamp (messages.ts stamp()). */
   stamp(): number;
-  /** Seals and queues one 1:1 item on the lane, else retains it (messages.ts queue()). */
-  queue(r: Ready, item: { peerAci: string; timestamp: number; doc: string }): Promise<SendState>;
+  /** Seals and queues one 1:1 item on the lane, else retains it (messages.ts queue()); `first` bounds its bundle wait (firstFetchWaitMs). */
+  queue(r: Ready, item: { peerAci: string; timestamp: number; doc: string }, first?: boolean): Promise<SendState>;
   /** account-sync.ts emit, never nested in the lane (tracked by messages.ts). */
   emit(event: LinkedEvent): void;
   unsupported(): void;
