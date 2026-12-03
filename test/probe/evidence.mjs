@@ -127,7 +127,10 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-23.4-DESKTOP: the store-backed Stories service, its typed boundary and the renderer's new capability caller.
   'src/main/stories.ts', 'src/main/stories-boundary.ts', 'src/renderer/stories.js',
   // MSGR-19.6-DESKTOP: the reaction notifier main.ts composes at launch (its OS Notification sender) and its in-window feed boundary.
-  'src/main/reaction-notify.ts', 'src/main/notify-boundary.ts']);
+  'src/main/reaction-notify.ts', 'src/main/notify-boundary.ts',
+  // MSGR-15.3-DESKTOP: the group service, its codec, relay client, shapes and boundary main.ts composes at launch, and its script and theme file.
+  'src/main/groups.ts', 'src/main/groups-codec.ts', 'src/main/groups-ports.ts', 'src/main/groups-security.ts', 'src/main/groups-boundary.ts',
+  'src/renderer/groups.js', 'src/renderer/groups.css']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

@@ -1,6 +1,8 @@
 import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
+import { groupCapabilities, groupRequestOk, groupResponseOk, type GroupsContract } from './groups-security.js';
+import { contactProfileCapabilities, type ContactProfileContract } from './contact-profile-security.js';
 
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -231,14 +233,13 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * numberPrivacySync. No aci, number, hash or key crosses.
  * notify.next (MSGR-19.6-DESKTOP, notify-boundary.ts): READ-ONLY toward the store; takes the oldest in-window reaction
  * notification (title, body and the chat's opaque row ref) composed while the window was focused. No aci, id or emoji crosses.
- * chats.profile (MSGR-18.3-DESKTOP, contact-profile-boundary.ts, kept just before chats.status): READ-ONLY; the contact profile's
- * Username row for a DIRECT chat by the chat list's opaque row ref (re-derived against the chats listed now; anything else
- * refuses whole): the phone-synced contact's username, '' when unknown (the ticket's deliberate widening). The panel's other
- * rows use the existing channels. No aci, conversation id, hash or key crosses.
+ * chats.profile (MSGR-18.3-DESKTOP): shape and contract in contact-profile-security.ts.
  * profiles.editView, profiles.pickPicture and profiles.editSave (MSGR-15.1-DESKTOP, profile-edit-boundary.ts): this account's
  * own name / about prefill and picture state, the main-process OS picker (checked and stripped in the isolated media worker)
  * and the publish of name / about / picture through the shared profile codec (PUT /v1/profile + the presigned avatar PUT,
  * main process only). State words and the prefill text out; no key, ciphertext, aci, path, URL, avatarKey or byte crosses.
+ * groups.create / groups.info / groups.pickPicture / groups.edit (MSGR-15.3-DESKTOP, groups-boundary.ts, shapes in groups-security.ts):
+ * create a group of picker contacts by opaque refs, a group chat's details and an edit of its name / about / picture. No aci, groupId or key.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -278,8 +279,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', title: 'string', kind: 'string', onTop: 'boolean' }) as FieldSpec }),
   'sync.conversations': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', rows: 'conversationRows' }) as FieldSpec }),
-  'chats.profile': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', username: 'string' }) as FieldSpec }),
+  ...contactProfileCapabilities,
   'chats.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number', contacts: 'number', revision: 'number' }) as FieldSpec }),
   'chats.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
@@ -428,6 +428,7 @@ export const capabilities = Object.freeze({
   'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
+  ...groupCapabilities,
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -437,7 +438,7 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
-export interface CapabilityContract {
+export interface CapabilityContract extends GroupsContract, ContactProfileContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
   'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
@@ -561,7 +562,6 @@ export interface CapabilityContract {
     numberVisibility: string; findByNumber: string } };
   'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
   'notify.next': { request: Record<string, never>; response: { schemaVersion: number; found: boolean; ref: string; title: string; body: string } };
-  'chats.profile': { request: { ref: string }; response: { schemaVersion: number; username: string } };
   'profiles.editView': { request: Record<string, never>; response: { schemaVersion: number; state: string; name: string; about: string; picture: string } };
   'profiles.editSave': { request: { name: string; about: string; picture: string }; response: { schemaVersion: number; state: string } };
   'profiles.pickPicture': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
@@ -642,6 +642,7 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
   if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
     || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
+  if (Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -688,6 +689,7 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
       || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
+      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response))
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
       || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||
         (response.entries as RecordDevice[]).length !== (response.refreshed ? response.devices : 0)))

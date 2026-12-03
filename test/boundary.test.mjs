@@ -46,6 +46,7 @@ import { privacyBoundary } from '../dist/main/privacy-boundary.js';
 import { notifyBoundary } from '../dist/main/notify-boundary.js';
 import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
+import { groupsBoundary } from '../dist/main/groups-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -194,6 +195,19 @@ test('MSGR-18.3-DESKTOP: on an unlinked computer chats.profile refuses whole (no
 
 // MSGR-15.1-DESKTOP: the own-profile editor with no service composed (unlinked): unavailable, nothing picked or published.
 const profileEditHandlers = profileEditBoundary(() => null);
+// MSGR-15.3-DESKTOP: the group channels with no service composed (unlinked): unavailable / not found, nothing created or sent.
+const groupsHandlers = groupsBoundary(() => null);
+
+test('MSGR-15.3-DESKTOP: on an unlinked computer groups answer unavailable / not found; a malformed ref or picture refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
+  const call = (channel, payload) => dispatchCapability(groupsHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('groups.create', { refs: ref, name: 'G' }), { schemaVersion: 1, created: false, state: 'unavailable', ref: '' });
+  assert.equal((await call('groups.info', { ref })).found, false);
+  assert.deepEqual(await call('groups.pickPicture', {}), { schemaVersion: 1, state: 'unavailable' });
+  assert.deepEqual(await call('groups.edit', { ref, name: 'G', about: '', picture: 'keep' }), { schemaVersion: 1, state: 'unavailable' });
+  await assert.rejects(call('groups.edit', { ref, name: 'G', about: '', picture: 'url' }), /capability refused/);
+  await assert.rejects(call('groups.info', { ref: 'not-a-ref' }), /capability refused/);
+});
 
 test('MSGR-15.1-DESKTOP: on an unlinked computer the editor is unavailable, a pick or save publishes nothing, an off-list picture refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
@@ -250,7 +264,7 @@ test('the native boundary module exports only its capability handler table, hold
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
     && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
     && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.')), ['boundary.status']);
+    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
@@ -258,7 +272,7 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
-    storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, contactProfileHandlers].map((table) => Object.keys(table));
+    storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, contactProfileHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());
