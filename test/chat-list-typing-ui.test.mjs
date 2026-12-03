@@ -207,8 +207,9 @@ test('MSGR-22.5 AC3 the stylesheet: typing-bounce 1.2s ease-in-out infinite, del
   assert.match(rule(outside, '.row-typing'), /--ws-typing-bounce: var\(--ws-row-typing-bounce\); --ws-typing-still: var\(--ws-row-typing-still\);/);
   assert.match(rule(outside, '.row-typing'), /display: inline-flex; align-items: baseline; gap: var\(--ws-typing-gap\); color: var\(--color-accent\); font-size: var\(--ws-row-typing-size\);/);
   assert.match(rule(outside, '.row-typing'), /font-weight: var\(--ws-row-typing-weight\);/);
-  assert.deepEqual(['--ws-row-typing-bounce', '--ws-row-typing-still', '--ws-typing-dim', '--ws-typing-gap', '--ws-row-typing-size', '--ws-row-typing-weight', '--ws-typing-dot', '--ws-typing-dot-radius']
-    .map(value), ['-3px', '0.9', '0.5', '3px', '0.9375rem', '500', '4px', '2px'], '15 px is 0.9375rem at the 16 px base (type scales with the OS text size)');
+  assert.deepEqual(['--ws-row-typing-bounce', '--ws-row-typing-still', '--ws-typing-dim', '--ws-typing-gap', '--ws-row-typing-size', '--ws-row-typing-weight', '--ws-typing-dot', '--ws-typing-dot-radius',
+    '--ws-row-typing-dots-pad'].map(value), ['-3px', '0.9', '0.5', '3px', '0.9375rem', '500', '4px', '2px', '0 0 4px 0'],
+  '15 px is 0.9375rem at the 16 px base (type scales with the OS text size); MSGR-11.213: the row dots pad has no left padding');
   assert.equal(rule(outside, '.row-typing .typing-dot').trim(), 'background: var(--color-accent);');
   assert.ok(![...outside.matchAll(/(?:^|\n|\})\s*([^{}@]+?) \{([^}]*)\}/g)].some((m) => /row-typing/.test(m[1]) && /animation/.test(m[2])), 'no row-typing rule animates');
   // swap-in: 180ms ease-out from opacity 0 / translateY(3px).
@@ -222,6 +223,18 @@ test('MSGR-22.5 AC3 the stylesheet: typing-bounce 1.2s ease-in-out infinite, del
   assert.match(/:root \{[^}]*\}/.exec(tokens)[0], /--color-accent: #C8F169;/);
   assert.match(/:root\[data-theme="light"\] \{[^}]*\}/.exec(tokens)[0], /--color-accent: #4A6A00;/);
   // The design of record's values (the board artboard, read in planning): -3px, .5 / 1, .9, 180ms, 3px.
+});
+
+test('MSGR-11.213 N3 the row\'s dots wrapper drops the transcript\'s 1 px left padding through a scoped pad; the shared rule and transcript pad unchanged', async () => {
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (selector) => css.match(new RegExp(`(?:^|\\n|\\})\\s*${selector.replace(/[.()-]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
+  const value = (name) => new RegExp(`(?:^|[\\s;{])${name}: ([^;]+);`).exec(css)?.[1];
+  // ChatListTyping.dc.html line 43: the row's dots wrapper is gap 3px; padding-bottom 4px (no left padding).
+  assert.match(rule('.row-typing'), /--ws-typing-dots-pad: var\(--ws-row-typing-dots-pad\);/, 'pre-fix red anchor: the row inherited the transcript pad');
+  assert.equal(value('--ws-row-typing-dots-pad'), '0 0 4px 0');
+  // The transcript row (Desktop.dc.html) keeps its own artboard pad over the shared rule, byte-unchanged.
+  assert.equal(value('--ws-typing-dots-pad'), '0 0 4px 1px');
+  assert.equal(rule('.typing-dots').trim(), 'display: flex; align-items: flex-end; gap: var(--ws-typing-gap); padding: var(--ws-typing-dots-pad);');
 });
 
 test('MSGR-22.5 AC8 the renderer gains no authority and no typing code logs', async () => {

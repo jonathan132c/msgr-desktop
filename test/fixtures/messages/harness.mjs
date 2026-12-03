@@ -169,8 +169,8 @@ function compose(h, state) {
   };
   const typing = createTyping({ now: () => h.clock.now, timer: typingTimer, enabled: () => typingIndicatorsOn(h.store()),
     online: () => h.session.status().state === 'online', send: (ref, action) => messages.typing(ref, action), members: () => h.chats.members(),
-    // MSGR-22.5-DESKTOP: the chat list's eligibility, as main.ts composes it.
-    mayShow: (aci) => h.chats.typingMayLeave(aci) });
+    // MSGR-22.5-DESKTOP: the chat list's eligibility, as main.ts composes it (MSGR-11.213-DESKTOP: one batched read).
+    mayShow: (acis) => h.chats.typingMayShow(acis) });
   // MSGR-14.2-DESKTOP: receipts composed as main.ts composes them (the message path's sendReceipt, the account sync's emit).
   const receipts = createReceipts({ context: () => h.context(), store: () => h.store(), now: () => h.clock.now, chats: () => h.chats, search: () => h.search,
     history: () => h.search, emit: (event) => h.account.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });

@@ -1,0 +1,81 @@
+# MSGR-11.213-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 20a462e3cf94ee188dfeb87705bc5208ac0a67d5 (git archive), overlaid with ONLY these test files: test/chat-list-typing.test.mjs, test/chat-list-typing-ui.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/chats/chats-ui.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11.213 test/chat-list-typing.test.mjs test/chat-list-typing-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/typing/prefix-red.mjs.
+✖ MSGR-11.213 N3 the row's dots wrapper drops the transcript's 1 px left padding through a scoped pad; the shared rule and transcript pad unchanged (1.719875ms)
+✖ MSGR-11.213 N1 rowRefs() asks the eligibility port ONCE for every typing peer, not once per peer; a refused or throwing check fails closed (1.165792ms)
+✖ MSGR-11.213 N1 chats.ts typingMayShow admits exactly the peers typingMayLeave admits, over one read (3570.448584ms)
+✖ MSGR-11.213 N2 a chats.status poll while someone types builds the chat list ONCE (no separate members() read); composing unchanged (2518.721125ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6342.658709
+
+✖ failing tests:
+
+test at test/chat-list-typing-ui.test.mjs:228:1
+✖ MSGR-11.213 N3 the row's dots wrapper drops the transcript's 1 px left padding through a scoped pad; the shared rule and transcript pad unchanged (1.719875ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: the row inherited the transcript pad
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing-ui.test.mjs:233:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: ' --ws-typing-bounce: var(--ws-row-typing-bounce); --ws-typing-still: var(--ws-row-typing-still); flex: 1; min-width: 0;\n  display: inline-flex; align-items: baseline; gap: var(--ws-typing-gap); color: var(--color-accent); font-size: var(--ws-row-typing-size);\n  font-weight: var(--ws-row-typing-weight); ',
+    expected: /--ws-typing-dots-pad: var\(--ws-row-typing-dots-pad\);/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing.test.mjs:160:1
+✖ MSGR-11.213 N1 rowRefs() asks the eligibility port ONCE for every typing peer, not once per peer; a refused or throwing check fails closed (1.165792ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: one typingMayLeave per typing peer (3 calls)
+  
+  3 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:166:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing.test.mjs:178:1
+✖ MSGR-11.213 N1 chats.ts typingMayShow admits exactly the peers typingMayLeave admits, over one read (3570.448584ms)
+  TypeError [Error]: f.h.chats.typingMayShow is not a function
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:182:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-list-typing.test.mjs:188:1
+✖ MSGR-11.213 N2 a chats.status poll while someone types builds the chat list ONCE (no separate members() read); composing unchanged (2518.721125ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: rowRefs() built the list a second time (members() once)
+  + actual - expected
+  
+    {
+      mayShow: 1,
+  +   members: 1,
+  -   members: 0,
+      overview: 1
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:202:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { overview: 1, members: 1, mayShow: 1 },
+    expected: { overview: 1, members: 0, mayShow: 1 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

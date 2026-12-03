@@ -9,7 +9,8 @@
 // fixtures/typing/retained/msgr-22-5-desktop-prefix-red.log (node test/fixtures/typing/prefix-red.mjs <base> MSGR-22.5).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { typingShowMs } from '../dist/main/typing.js';
+import { chatsBoundary } from '../dist/main/chats-boundary.js';
+import { createTyping, typingShowMs } from '../dist/main/typing.js';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { textDoc } from './fixtures/messages/peers.mjs';
 
@@ -142,5 +143,68 @@ test('MSGR-22.5 AC8 chats.list carries only the boolean composing: no name, aci 
       assert.ok(!JSON.stringify(r).includes(alice), 'no aci in a row');
     }
     assert.deepEqual((await rows(f)).rows.filter((r) => r.composing).map((r) => r.title), [ALICE], 'only Alice\'s direct row');
+  } finally { await f.cleanup(); }
+});
+
+/** MSGR-11.213: a typing service over fake ports whose `mayShow` is counted (no timers fire: the test never advances). */
+function countedTyping(members, mayShow) {
+  const calls = [];
+  const typing = createTyping({ now: () => 1_000, timer: () => () => {}, enabled: () => false, online: () => false, send: async () => false,
+    members: () => members, mayShow: (acis) => { calls.push([...acis]); return mayShow(acis); } });
+  return { typing, calls };
+}
+const member = (i, kind = 'direct') => Object.freeze({ id: `conv-${i}`, aci: kind === 'direct' ? `00000000-0000-4000-8000-${String(i).padStart(12, '0')}` : null,
+  groupId: kind === 'group' ? `group-${i}` : null, timerSeconds: 0, row: Object.freeze({ ref: String(i).repeat(32).slice(0, 32), title: `P${i}`, kind,
+    pinned: false, lastActivityAt: null, unreadCount: 0, mentioned: false, draft: '' }) });
+
+test('MSGR-11.213 N1 rowRefs() asks the eligibility port ONCE for every typing peer, not once per peer; a refused or throwing check fails closed', () => {
+  const listed = [member(1), member(2), member(3), member(4), member(5, 'group')];
+  const { typing, calls } = countedTyping(listed, (acis) => new Set(acis.filter((a) => a !== listed[1].aci)));
+  for (const m of [listed[0], listed[1], listed[2]]) typing.received(m.id, m.aci, 'started', 1_000);
+  typing.received(listed[4].id, '00000000-0000-4000-8000-000000000099', 'started', 1_000);
+  const refs = typing.rowRefs();
+  assert.equal(calls.length, 1, 'pre-fix red anchor: one typingMayLeave per typing peer (3 calls)');
+  assert.deepEqual(calls[0], [listed[0].aci, listed[1].aci, listed[2].aci], 'exactly the typing direct peers (no idle peer, no group)');
+  assert.deepEqual([...refs], [listed[0].row.ref, listed[2].row.ref], 'only the admitted peers\' rows');
+  // Fail closed: a throwing batched check shows nobody; nothing typing asks nothing.
+  const failing = countedTyping(listed, () => { throw new Error('unreadable'); });
+  failing.typing.received(listed[0].id, listed[0].aci, 'started', 1_000);
+  assert.equal(failing.typing.rowRefs().size, 0);
+  const idle = countedTyping(listed, () => new Set());
+  assert.equal(idle.typing.rowRefs().size, 0);
+  assert.equal(idle.calls.length, 0, 'nothing shown: no eligibility read');
+});
+
+test('MSGR-11.213 N1 chats.ts typingMayShow admits exactly the peers typingMayLeave admits, over one read', async () => {
+  const { f } = await withAlice();
+  try {
+    const peers = [alice, '00000000-0000-4000-8000-000000000042', 'bad', ` ${alice}`];
+    const shown = f.h.chats.typingMayShow(peers);
+    assert.deepEqual([...shown], peers.filter((p) => f.h.chats.typingMayLeave(p)));
+    assert.deepEqual([...shown], [alice], 'the listed, unblocked direct peer with the switch on; an unknown or malformed aci never');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.213 N2 a chats.status poll while someone types builds the chat list ONCE (no separate members() read); composing unchanged', async () => {
+  const { f } = await withAlice();
+  try {
+    const base = f.h.chats, counts = { overview: 0, members: 0, mayShow: 0 };
+    const counted = Object.freeze({ ...base, overview: () => { counts.overview++; return base.overview(); },
+      members: () => { counts.members++; return base.members(); }, typingMayShow: (acis) => { counts.mayShow++; return base.typingMayShow(acis); } });
+    const typing = createTyping({ now: () => f.h.clock.now, timer: () => () => {}, enabled: () => false, online: () => false, send: async () => false,
+      members: () => counted.members(), mayShow: (acis) => counted.typingMayShow(acis) });
+    const handlers = chatsBoundary(() => counted, () => f.h.clock.now, () => 0, () => typing);
+    const a = base.members().find((m) => m.row.title === ALICE);
+    const idle = handlers['chats.status']();
+    typing.received(a.id, a.aci, 'started', f.h.clock.now);
+    counts.overview = 0; counts.members = 0; counts.mayShow = 0;
+    const status = handlers['chats.status']();
+    assert.deepEqual(counts, { overview: 1, members: 0, mayShow: 1 }, 'pre-fix red anchor: rowRefs() built the list a second time (members() once)');
+    assert.notEqual(status.revision, idle.revision, 'the typing change still moves the revision');
+    const listed = Array.from({ length: status.rows }, (_, index) => handlers['chats.list']({ index }));
+    assert.deepEqual(listed.filter((r) => r.composing).map((r) => r.title), [ALICE]);
+    // The standalone path (typing.status / no list given) still reads the list itself.
+    assert.equal(typing.rowRefs().size, 1);
+    assert.equal(counts.members, 1);
   } finally { await f.cleanup(); }
 });

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "6c2d9d3c250b7d7e64bfb9c56247101b891d9f5d9fcb31b0da5ad7374e35036f",
-  "startedAt": "2026-12-03T16:57:00.823Z",
+  "sourceDigest": "ab74333ecae6cdd6b996cb48fc341a454b8f685cae504e4613d4ef92eacdc159",
+  "startedAt": "2026-12-03T19:41:23.451Z",
   "result": "pass",
   "checks": [
     {
@@ -5985,7 +5985,7 @@
       ]
     },
     {
-      "name": "MSGR-22.5: a direct row's .row-typing measures the accent (#4A6A00 light / #C8F169 dark) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line's flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays",
+      "name": "MSGR-22.5: a direct row's .row-typing measures the accent (#4A6A00 light / #C8F169 dark) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line's flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row's keeps 0 0 4px 1px",
       "pass": true,
       "observed": [
         {
@@ -5997,6 +5997,10 @@
             "display": "flex",
             "align": "baseline",
             "gap": "3px"
+          },
+          "pad": {
+            "row": "0px 0px 4px",
+            "transcript": "0px 0px 4px 1px"
           },
           "dots": [
             {
@@ -6043,6 +6047,10 @@
             "display": "flex",
             "align": "baseline",
             "gap": "3px"
+          },
+          "pad": {
+            "row": "0px 0px 4px",
+            "transcript": "0px 0px 4px 1px"
           },
           "dots": [
             {
@@ -10525,6 +10533,10 @@
           "align": "baseline",
           "gap": "3px"
         },
+        "pad": {
+          "row": "0px 0px 4px",
+          "transcript": "0px 0px 4px 1px"
+        },
         "dots": [
           {
             "bg": "rgb(74, 106, 0)",
@@ -10570,6 +10582,10 @@
           "display": "flex",
           "align": "baseline",
           "gap": "3px"
+        },
+        "pad": {
+          "row": "0px 0px 4px",
+          "transcript": "0px 0px 4px 1px"
         },
         "dots": [
           {

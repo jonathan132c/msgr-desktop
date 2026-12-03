@@ -2,109 +2,109 @@ TAP version 13
 # Subtest: profile, username, phone label and Unknown match across list, header, details and active members
 ok 1 - profile, username, phone label and Unknown match across list, header, details and active members
   ---
-  duration_ms: 435.398333
+  duration_ms: 733.384416
   type: 'test'
   ...
 # Subtest: the details portrait sits beside the title block, which takes the free space before Close
 ok 2 - the details portrait sits beside the title block, which takes the free space before Close
   ---
-  duration_ms: 0.579417
+  duration_ms: 0.843958
   type: 'test'
   ...
 # Subtest: the New message picker searches the phone roster and excludes an equally matching resolved profile
 ok 3 - the New message picker searches the phone roster and excludes an equally matching resolved profile
   ---
-  duration_ms: 355.84325
+  duration_ms: 621.410208
   type: 'test'
   ...
 # Subtest: hide clears backing pixels, stale IPC replies are discarded, and unlock reauthorizes portraits
 ok 4 - hide clears backing pixels, stale IPC replies are discarded, and unlock reauthorizes portraits
   ---
-  duration_ms: 342.445333
+  duration_ms: 747.113458
   type: 'test'
   ...
 # Subtest: duplicate direct chats preserve their selected phone labels and unchanged list portraits
 ok 5 - duplicate direct chats preserve their selected phone labels and unchanged list portraits
   ---
-  duration_ms: 423.648708
+  duration_ms: 733.21175
   type: 'test'
   ...
 # Subtest: a visible workspace withdraws portraits and rejects an already authorized reply when the screen locks
 ok 6 - a visible workspace withdraws portraits and rejects an already authorized reply when the screen locks
   ---
-  duration_ms: 419.0375
+  duration_ms: 630.452416
   type: 'test'
   ...
 # Subtest: authorized peer text learns the envelope sender key, reads the profile and updates the same list and header
 ok 7 - authorized peer text learns the envelope sender key, reads the profile and updates the same list and header
   ---
-  duration_ms: 972.824417
+  duration_ms: 1168.219959
   type: 'test'
   ...
 # Subtest: primary phone and another linked device refresh only the own ACI with the linked key
 ok 8 - primary phone and another linked device refresh only the own ACI with the linked key
   ---
-  duration_ms: 475.027083
+  duration_ms: 849.499375
   type: 'test'
   ...
 # Subtest: corrupt name versions, truncation and tag changes preserve the previous display and revision
 ok 9 - corrupt name versions, truncation and tag changes preserve the previous display and revision
   ---
-  duration_ms: 122.88425
+  duration_ms: 335.117625
   type: 'test'
   ...
 # Subtest: signed avatar transport, AEAD and isolated JPEG failures preserve the last display and leave the version retryable
 ok 10 - signed avatar transport, AEAD and isolated JPEG failures preserve the last display and leave the version retryable
   ---
-  duration_ms: 190.961417
+  duration_ms: 425.469
   type: 'test'
   ...
 # Subtest: an isolated worker exit or malformed reply produces no profile display
 ok 11 - an isolated worker exit or malformed reply produces no profile display
   ---
-  duration_ms: 368.646208
+  duration_ms: 623.960042
   type: 'test'
   ...
 # Subtest: launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys
 ok 12 - launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys
   ---
-  duration_ms: 893.329917
+  duration_ms: 4567.897292
   type: 'test'
   ...
 # Subtest: a new received key wins over an active passive result and joins waiting refreshes
 ok 13 - a new received key wins over an active passive result and joins waiting refreshes
   ---
-  duration_ms: 196.388625
+  duration_ms: 1131.7475
   type: 'test'
   ...
 # Subtest: a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does
 ok 14 - a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does
   ---
-  duration_ms: 160.216459
+  duration_ms: 2254.703542
   type: 'test'
   ...
 # Subtest: only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries
 ok 15 - only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries
   ---
-  duration_ms: 236.574083
+  duration_ms: 1016.021834
   type: 'test'
   ...
 # Subtest: stop aborts outstanding signed GET and a released response cannot write after stop
 ok 16 - stop aborts outstanding signed GET and a released response cannot write after stop
   ---
-  duration_ms: 110.054625
+  duration_ms: 847.256125
   type: 'test'
   ...
 # Subtest: stop drains a late decoder result without writing to the old or replacement store
 ok 17 - stop drains a late decoder result without writing to the old or replacement store
   ---
-  duration_ms: 105.064959
+  duration_ms: 682.01725
   type: 'test'
   ...
 # Subtest: a held authorized member reply cannot paint after that member leaves the active roster
 ok 18 - a held authorized member reply cannot paint after that member leaves the active roster
   ---
-  duration_ms: 253.837625
+  duration_ms: 1696.879792
   type: 'test'
   ...
 1..18
@@ -115,4 +115,4 @@ ok 18 - a held authorized member reply cannot paint after that member leaves the
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 5072.718833
+# duration_ms 17491.146584
