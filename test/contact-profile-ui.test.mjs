@@ -246,3 +246,38 @@ test('a chat switch closes the profile and the safety screen; the profile is for
     assert.deepEqual([c.by('contact-profile').hidden, c.by('safety').hidden, c.by('details').dataset.screen], [true, true, 'details']);
   } finally { await p.cleanup(); }
 });
+
+test('review: leaving a chat empties the safety-number screen, so it never shows the previous contact\'s digits or QR', async () => {
+  const p = await profileFixture();
+  try {
+    const c = await ui(p);
+    await select(c, ALICE);
+    await tapHeader(c);
+    trusted(c.by('contact-profile-verify'));
+    assert.equal(c.by('safety-digits').children.length, 12, "Alice's number shown");
+    await select(c, 'Book club');
+    assert.deepEqual([c.by('safety-digits').children.length, c.by('safety-qr').hidden, c.by('safety-verify').hidden, c.by('safety-help').hidden,
+      c.by('safety-state').textContent], [0, true, true, true, ''], 'no digits, QR, Mark as verified, help or state left behind');
+  } finally { await p.cleanup(); }
+});
+
+test('review: opening the profile focuses Back and keeps the profile picture profile.js painted into the avatar', async () => {
+  const p = await profileFixture({ pinned: false });
+  try {
+    const c = await ui(p);
+    await select(c, ALICE);
+    const avatar = c.by('contact-profile-avatar'), picture = c.document.createElement('canvas');
+    picture.className = 'profile-pixels';
+    avatar.append(picture);
+    await tapHeader(c);
+    assert.equal(picture.parentNode, avatar, 'the painted picture survives the initials write');
+    assert.equal(c.focused(), c.by('contact-profile-back'), 'focus moves into the opened panel');
+  } finally { await p.cleanup(); }
+});
+
+test('review: the profile rows keep the details-row divider, and a disabled row is muted', async () => {
+  const css = await read('workspace.css');
+  const rule = css.match(/\.contact-profile-row \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /border-bottom: var\(--ws-line\) solid var\(--color-bg\)/, 'the divider survives the button border reset');
+  assert.match(css, /\.contact-profile-row:disabled \{[^}]*color: var\(--color-muted\)/, 'a disabled row reads as disabled');
+});

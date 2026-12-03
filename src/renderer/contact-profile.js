@@ -5,7 +5,7 @@
 // safety.js does); the main process re-derives everything. Text is written with textContent only; every action needs a trusted
 // activation (event.isTrusted: never a scripted click).
 //   - The conversation header's avatar + name block (#conversation-profile) opens, for a direct chat, the profile in #details
-//     (opening the details column if it was closed); for a group (or Note to Self) it opens the Details view exactly as the
+//     (opening the details column if it was closed; focus moves to its Back); for a group (or Note to Self) it opens the Details view exactly as the
 //     details toggle shows it (ui.js titles a group's Group details). Its accessible name says which.
 //   - #details data-screen is details | profile | safety: this script owns which of #contact-profile and the existing safety-
 //     number screen (#safety, safety.js) shows; a chat switch returns to details.
@@ -30,6 +30,7 @@
     user: by('contact-profile-username'), verify: by('contact-profile-verify') };
   if (Object.values(node).some((n) => !n)) return;
   const write = (n, value) => { if (n.textContent !== value) n.textContent = value; };
+  const pictured = () => Array.from(node.avatar.children).some((child) => child.className === 'profile-pixels');
   const trusted = (event) => Boolean(event) && event.isTrusted === true;
   const selected = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null;
   let ref = '', current = '', loads = 0, profileName = '', username = '';
@@ -43,7 +44,8 @@
   const row = () => { const r = selected(); return r && r.dataset.ref === ref ? r : null; };
   const paint = () => {
     const r = row(), title = (shownName && shownName.textContent) || r?.dataset.title || 'Unknown';
-    write(node.title, title); write(node.avatar, r?.dataset.initials ?? ''); node.avatar.setAttribute('aria-label', title);
+    // The initials only while profile.js has no picture painted in the avatar (a text write would remove its canvas).
+    write(node.title, title); if (!pictured()) write(node.avatar, r?.dataset.initials ?? ''); node.avatar.setAttribute('aria-label', title);
     node.nameRow.hidden = profileName === ''; write(node.name, profileName); node.nameRow.setAttribute('aria-label', `Profile name, ${profileName}`);
     node.userRow.hidden = username === ''; write(node.user, username); node.userRow.setAttribute('aria-label', `Username, ${username}`);
     // Voice / Video exactly where the header offers a call, under the same changed-safety-number gate.
@@ -78,7 +80,7 @@
     if (r.dataset.kind !== 'direct') { ref = ''; setScreen('details'); return; }
     const next = r.dataset.ref ?? '';
     if (next !== ref) { profileName = ''; username = ''; }
-    ref = next; setScreen('profile'); paint();
+    ref = next; setScreen('profile'); paint(); node.back.focus();
     void load();
   };
   rows.addEventListener('click', () => follow());

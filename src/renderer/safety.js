@@ -70,7 +70,10 @@
     if (profileRow) profileRow.setAttribute('aria-label', `Verify safety number, ${value}`);
     if (profileCheck) profileCheck.hidden = !verified;
   };
+  // MSGR-18.3-DESKTOP review: contact-profile.js shows #safety, so clear() empties everything render() wrote (digits, QR,
+  // help, Mark as verified, state): the screen never shows the previous contact's number while the next one's is read.
   const clear = () => {
+    digitsNode.replaceChildren(); qr.hidden = true; if (help) help.hidden = true; verify.hidden = true; stateNode.textContent = '';
     shown = ''; changed.hidden = true; if (badge && ref !== '') badge.hidden = true; say(''); profile(false); section.dataset.state = 'none';
   };
   const load = async () => {
