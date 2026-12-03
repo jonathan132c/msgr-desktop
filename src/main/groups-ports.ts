@@ -1,0 +1,73 @@
+import { decodeCreateAnswer, decodeGroupRecord, decodeRevision, groupPath, groupsPath, type GroupRecord } from './groups-codec.js';
+import type { DeviceAuth } from './unlink.js';
+import { wasUnsent } from './unlink-ports.js';
+
+/**
+ * The production group relay client (MSGR-15.3-DESKTOP), main process only; the renderer keeps connect-src 'none'. It speaks
+ * msgr-server's MSGR-6.1 group routes (transcribed in groups-codec.ts) over unlink-ports httpsAuthed: https only, the validated
+ * server origin, this device's Basic auth, a bounded body, no redirects. Answers are mapped to closed state words:
+ *   - create: POST /v1/groups takes no idempotency key, so the answer says whether the server MAY have created a group:
+ *     200 {id, revision} re-derived whole -> created; 400 (a listed member has no account, too many members) -> refused;
+ *     offline ONLY when nothing can have been created: no credentials, a request that provably never left (unlink-ports
+ *     unsentError: no connection existed), or a status the relay answers before its create handler runs (401, 403, 413, 426,
+ *     429); everything else -> unconfirmed: a transport error after a connection existed (a lost or timed-out answer), a 5xx or
+ *     any other status, an off-shape 200. The caller re-POSTs only after offline, never after unconfirmed;
+ *   - get: 200 record re-derived whole -> found; 403 -> forbidden; 404 -> missing; else offline;
+ *   - patch: 200 {revision} -> saved; 409 {error REVISION_MISMATCH, revision} -> stale (the current revision); 403 -> forbidden;
+ *     else offline.
+ * A group id that is not a lowercase uuid never reaches the network (offline / missing). Nothing here logs: the group id is a
+ * path segment only, the bodies are ciphertext and roster acis the service built.
+ */
+type Authed = (method: 'GET' | 'DELETE' | 'PUT' | 'POST' | 'PATCH', path: string, auth: DeviceAuth, body?: string) => Promise<{ status: number; body: Uint8Array }>;
+/** A record carries at most 1,000 roster rows and a 64 KiB state (base64): a bound on any answer of these routes. */
+export const groupsResponseLimit = 262_144;
+export type CreateAnswer = Readonly<{ state: 'created'; id: string; revision: number } | { state: 'refused' } | { state: 'offline' } | { state: 'unconfirmed' }>;
+/** Statuses msgr-server answers before the create handler runs (device auth, the compat gate, body limit, rate limit). */
+export const createNeverRan: readonly number[] = Object.freeze([401, 403, 413, 426, 429]);
+export type GetAnswer = Readonly<{ state: 'found'; record: GroupRecord } | { state: 'forbidden' } | { state: 'missing' } | { state: 'offline' }>;
+export type PatchAnswer = Readonly<{ state: 'saved'; revision: number } | { state: 'stale'; revision: number } | { state: 'forbidden' } | { state: 'offline' }>;
+export interface GroupsClient {
+  create(body: string): Promise<CreateAnswer>;
+  get(groupId: string): Promise<GetAnswer>;
+  patch(groupId: string, body: string): Promise<PatchAnswer>;
+}
+const lowerUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const offline = Object.freeze({ state: 'offline' as const }), unconfirmed = Object.freeze({ state: 'unconfirmed' as const });
+
+export function httpsGroups(send: Authed, auth: () => DeviceAuth | null): GroupsClient {
+  const call = async (method: 'GET' | 'POST' | 'PATCH', path: string, body?: string) => {
+    const a = auth();
+    if (!a) return null;
+    try { return await send(method, path, a, body); } catch { return null; }
+  };
+  return Object.freeze({
+    create: async (body: string): Promise<CreateAnswer> => {
+      const a = auth();
+      if (!a) return offline;
+      let answer: { status: number; body: Uint8Array };
+      try { answer = await send('POST', groupsPath, a, body); } catch (error) { return wasUnsent(error) ? offline : unconfirmed; }
+      if (answer.status === 400) return Object.freeze({ state: 'refused' });
+      if (createNeverRan.includes(answer.status)) return offline;
+      const created = answer.status === 200 ? decodeCreateAnswer(answer.body) : null;
+      return created ? Object.freeze({ state: 'created', ...created }) : unconfirmed;
+    },
+    get: async (groupId: string): Promise<GetAnswer> => {
+      if (!lowerUuid.test(groupId)) return Object.freeze({ state: 'missing' });
+      const answer = await call('GET', groupPath(groupId));
+      if (!answer) return offline;
+      if (answer.status === 403) return Object.freeze({ state: 'forbidden' });
+      if (answer.status === 404) return Object.freeze({ state: 'missing' });
+      const record = answer.status === 200 ? decodeGroupRecord(answer.body, groupId) : null;
+      return record ? Object.freeze({ state: 'found', record }) : offline;
+    },
+    patch: async (groupId: string, body: string): Promise<PatchAnswer> => {
+      if (!lowerUuid.test(groupId)) return offline;
+      const answer = await call('PATCH', groupPath(groupId), body);
+      if (!answer) return offline;
+      if (answer.status === 403) return Object.freeze({ state: 'forbidden' });
+      const revision = answer.status === 200 || answer.status === 409 ? decodeRevision(answer.body, answer.status === 409) : null;
+      if (revision === null) return offline;
+      return Object.freeze({ state: answer.status === 200 ? 'saved' : 'stale', revision });
+    },
+  });
+}

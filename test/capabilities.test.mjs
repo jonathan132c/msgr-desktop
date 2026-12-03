@@ -78,7 +78,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'notify.next', 'profiles.view',
       // MSGR-15.1-DESKTOP: the own-profile editor's prefill, main-process picker and publish.
       'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
-      // MSGR-15.9-DESKTOP: 1:1 voice call controls (a direct chat by opaque row ref), the call peer's view and the media bridge.
+      // MSGR-15.3-DESKTOP: create a group of picker contacts and a group chat's info / edit.
+      'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
+      // MSGR-15.9-DESKTOP: 1:1 voice call controls (a direct chat by opaque row ref), the call peer's view and the media bridge, newest last.
       'call.status', 'call.place', 'call.accept', 'call.end', 'call.peer', 'call.mediaTask', 'call.mediaReport']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});

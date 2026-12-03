@@ -54,6 +54,9 @@
 // #message-delete-confirm and the two menus' Delete for me items (#message-menu-delete, #quote-menu-delete).
 // MSGR-14.25-DESKTOP: elements also model dispatchEvent() of a script-made event and the context the platform CustomEvent
 // (compose.js signals each text send to search.js as a `msgr-send` CustomEvent on #transcript).
+// MSGR-22.5-DESKTOP: with `intersection: true` the context has the platform IntersectionObserver, as a controlled seam (this DOM
+// does no layout): every observed row starts OFF screen and intersect(rows, on) delivers the platform's callback for them;
+// without it the context has none (chats.js then counts every row as on screen, as before).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -71,7 +74,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
   block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false,
-  profiles: withProfiles = false } = {}) {
+  profiles: withProfiles = false, intersection = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -432,7 +435,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   }
   // The two signals: a Proxy on each dataset records every `state` write with what the list / picker then SHOWS.
   const rowView = (row) => {
-    const [avatar, text] = row.children, [top, bottom] = text.children, [name, time] = top.children, [preview, mention, badge] = bottom.children;
+    // MSGR-22.5-DESKTOP: the bottom line's parts by class (a typing row adds span.row-typing after the preview).
+    const [avatar, text] = row.children, [top, bottom] = text.children, [name, time] = top.children;
+    const [preview, mention, badge] = ['chat-row-preview', 'chat-row-mention', 'chat-row-badge'].map((c) => bottom.children.find((n) => n.className.split(' ').includes(c)));
     return { title: name.textContent, time: time.textContent, preview: preview.textContent, mention: mention.hidden ? null : mention.textContent,
       unread: badge.hidden ? null : badge.textContent, initials: avatar.textContent, avatar: avatar.className, selected: row.getAttribute('aria-selected'),
       label: row.getAttribute('aria-label') };
@@ -499,6 +504,13 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     } }
   class ResizeObserver { constructor(fn) { this.fn = fn; this.targets = new Set(); resizers.push(this); }
     observe(target) { this.targets.add(target); } unobserve(target) { this.targets.delete(target); } disconnect() { this.targets.clear(); } }
+  // MSGR-22.5-DESKTOP: the platform IntersectionObserver (`intersection: true`), observed targets kept per observer.
+  const intersectors = [];
+  class IntersectionObserver { constructor(fn) { this.fn = fn; this.targets = new Set(); intersectors.push(this); }
+    observe(target) { this.targets.add(target); } unobserve(target) { this.targets.delete(target); } disconnect() { this.targets.clear(); } }
+  /** The platform's intersection step: `nodes` (observed rows) entered (`on`) or left the viewport; one callback per observer. */
+  const intersect = (nodes, on) => { for (const o of intersectors) { const entries = nodes.filter((n) => o.targets.has(n)).map((target) => ({ target, isIntersecting: on }));
+    if (entries.length > 0) o.fn(entries); } notify(); };
   /** The platform's resize step after a layout change: every ResizeObserver with targets gets one callback. */
   const relayout = () => { for (const r of resizers) if (r.targets.size > 0) r.fn([...r.targets].map((target) => ({ target }))); notify(); };
   const calls = [], gifResourceEvents = []; let inflight = 0;
@@ -551,7 +563,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     this.isTrusted = false; this.defaultPrevented = false; this.target = null; } preventDefault() { if (this.cancelable) this.defaultPrevented = true; } }
   // MSGR-19.3-DESKTOP: performance.now() is the harness's controlled clock (toasts.js measures its remaining time on it).
   const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader, atob: globalThis.atob,
-    Uint8ClampedArray: RendererRgba, getComputedStyle, CustomEvent, performance: { now: () => clock } });
+    Uint8ClampedArray: RendererRgba, getComputedStyle, CustomEvent, performance: { now: () => clock }, ...(intersection ? { IntersectionObserver } : {}) });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search && emojiSource !== '') vm.runInContext(emojiSource, context);
@@ -714,6 +726,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     privacyLoaded: privacySource !== '', viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
     /** MSGR-20.3-DESKTOP: the vm context, so fixtures/sounds/sounds-ui.mjs can add the platform's Audio / focus and run sounds.js last. */
     context,
+    /** MSGR-22.5-DESKTOP: the rows titled `titles` entered (`on`) or left the viewport (`intersection: true`). */
+    intersect: (titles, on) => intersect(titles.map((t) => row(t)).filter((n) => n !== null), on),
     /** MSGR-14.10-DESKTOP: a dropped or pasted file as the platform's File (name, type, size, slice()). */
     file: (name, type, bytes) => fakeFile(name, type, Buffer.from(bytes), 0),
     /** A drag over then a drop of `files` on `target` (the platform's DataTransfer with types ['Files']); the drop event. */

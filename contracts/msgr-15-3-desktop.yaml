@@ -1,0 +1,139 @@
+# Blackboard contract record for MSGR-15.3-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs keeps the capability list below, the
+# other tickets' lists and the registry in src/main/security.ts in agreement; test/groups-capability.test.mjs pins the schema;
+# test/groups-contract.test.mjs pins every dependsOn fact to the production codec (src/main/groups-codec.ts) and to msgr-server's
+# route constants (src/groups/routes.ts CREATE_GROUP_FIELDS / PATCH_GROUP_FIELDS / GROUP_RECORD_FIELDS, read from the sibling
+# checkout when present), and the group-state facts to msgr-ios docs/content-schema.md "Group state" (also when present).
+key: MSGR-15.3-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, shapes in
+# src/main/groups-security.ts). People cross only as the New message picker's opaque per-launch contact refs (space-joined),
+# a group chat only as the chat list's opaque row ref, both re-derived in the main process against what is listed now.
+#   groups.create {refs, name} -> {created, state created | pending | offline | unconfirmed | refused | unavailable, ref}
+#   groups.info {ref} -> {found, name, about, picture none | set | unknown, membersLabel, role, canEdit, timerLabel}
+#   groups.pickPicture {} -> {state picked | none | refused | unsupported | failed | unavailable}
+#   groups.edit {ref, name, about, picture keep | new | remove} -> {state saved | forbidden | stale | offline | refused |
+#     picture | upload | unavailable}
+# No aci, group id, key, revision or conversation id is accepted or returned.
+exposedSurface:
+  capabilities:
+    - groups.create
+    - groups.info
+    - groups.pickPicture
+    - groups.edit
+  registrationApi: false
+  recoveryKeyApi: false
+
+# No published wire is added. The one desktop-PROPOSED fact (the group avatar's file key) is kept apart under `proposed`.
+exposes: []
+
+dependsOn:
+- name: msgr-server-create-group-request-v1
+  requires:
+    fields:
+    - members
+    - stateCiphertext
+    - permissions
+    - inviteLinkApproval
+    wire:
+      members:
+        name: members
+        nullable: false
+        optional: false
+      stateCiphertext:
+        name: stateCiphertext
+        nullable: false
+        optional: false
+      permissions:
+        name: permissions
+        nullable: false
+        optional: false
+      inviteLinkApproval:
+        name: inviteLinkApproval
+        nullable: false
+        optional: true
+- name: msgr-server-patch-group-request-v1
+  requires:
+    fields:
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+    wire:
+      revision:
+        name: revision
+        nullable: false
+        optional: false
+      stateCiphertext:
+        name: stateCiphertext
+        nullable: false
+        optional: true
+- name: msgr-server-group-record-response-v1
+  requires:
+    fields:
+    - id
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+    wire:
+      id:
+        name: id
+        nullable: false
+        optional: false
+      revision:
+        name: revision
+        nullable: false
+        optional: false
+      members:
+        name: members
+        nullable: false
+        optional: false
+      permissions:
+        name: permissions
+        nullable: false
+        optional: false
+      stateCiphertext:
+        name: stateCiphertext
+        nullable: false
+        optional: false
+      inviteLinkApproval:
+        name: inviteLinkApproval
+        nullable: false
+        optional: false
+
+consumes:
+  groupRoutes: 'msgr-server MSGR-6.1 (src/groups/routes.ts + group-store.ts; server-owned records in contracts/msgr-1-14-server.yaml): POST /v1/groups -> 200 {id, revision}, the caller always an admin, a member with no account 400; GET /v1/groups/:id -> 200 record for an active member, else 403; PATCH /v1/groups/:id {revision, stateCiphertext} -> 200 {revision} | 409 {error REVISION_MISMATCH, revision} | 403 FORBIDDEN; stateCiphertext standard base64 of at most 65536 bytes; roles admin | member (pending only in a roster); permissions addMembers / sendMessages / editInfo / pinMessages each admins | members'
+  groupState: 'msgr-ios docs/content-schema.md Group state (MSGR-6.3-IOS GroupStateCipher.swift; msgr-android GroupStateCipher.kt writes the same): canonical JSON {avatarAttachmentId?, description, name, timerSeconds} (avatarAttachmentId omitted when none, timerSeconds 0 = off) sealed AES-256-GCM under the 32-byte group key as nonce (12) || ciphertext || tag (16); no padding, no associated data'
+  groupKey: 'msgr-ios docs/content-schema.md groupKey {v, kind, groupId, key, revision}, always 1:1: the creator sends it to each member device; desktop seals it over the existing 1:1 message lane (messages.ts pinLane)'
+  newGroupPermissions: 'msgr-ios GroupPermissions.defaults: addMembers members, sendMessages members, editInfo admins, pinMessages admins'
+
+proposed:
+  groupAvatarKey: 'desktop-PROPOSED: the published state names the avatar only by avatarAttachmentId and no published document carries its file key, so a member could never open it; desktop seals the sanitized JPEG with the MSGR-5.5-IOS chunked AEAD under HKDF-SHA256(group key, no salt, info msgr-group-avatar-v1 0x00 attachmentId, 32 bytes) and a fresh random 12-byte base nonce per upload; the uploaded blob is that nonce (12 bytes) || the chunked AEAD, and its upload-url content-length is 12 + the sealed length, so a relay that repeats an attachment id never gets two avatars under one key and nonce; uploaded over MSGR-5.1 POST /v1/attachments/upload-url and the signed PUT'
+  phones: 'named gap: msgr-ios and msgr-android neither set nor render a group avatar today; a phone shows no picture for a desktop-set one until it adopts this proposal or a published alternative replaces it'
+
+design:
+  idempotency: 'POST /v1/groups takes NO client idempotency key and the relay has no list route (routes.ts), so it lives on desktop: ONE sealed inbox/group-create msgr-group-create/1 {format, createId, key, members, name, stateCiphertext, phase pending} written BEFORE the POST; creates single-flight (a duplicate while unanswered answers pending, no second POST); the answer is classified by whether the server MAY have created a group (groups-ports.ts): offline ONLY when it provably did not (no credentials; a request that never left: unlink-ports unsentError, no connection existed; a status answered before the create handler runs: 401, 403, 413, 426, 429), and only then the next Create of the same people and name, or resume() on every authenticated (re)connect, re-POSTs the SAME record; a transport error after a connection existed (lost / timed-out answer), a 5xx or any other status, or an off-shape 200 is unconfirmed: the record becomes phase unconfirmed and is NEVER POSTed again (the same Create and resume() answer unconfirmed, also after a relaunch); only a create of different people or name replaces it; on the 200 the record becomes phase created {groupId, revision} before anything else, so an interrupted apply never re-POSTs, then phase handoff until the message lane took every member''s groupKey (a down lane keeps the hand-off owed for resume() / the next Create, never dropped)'
+  residual: 'named, not solved: a crash (process death) after the POST left and before its answer was classified leaves phase pending, which the next Create / resume() re-POSTs; without a server idempotency key or list route that one window cannot be told apart client-side. An unconfirmed group the server did create stays unknown to desktop and to its members (no key was handed over); the user is told it was not sent again'
+  convergence: 'members converge by reading the relay record (GET /v1/groups/:id) under the key they hold, as msgr-ios does (GroupManager.refresh from Group info, LiveConversationMessaging+Groups.swift, and before every group send, GroupManager.sendText); desktop members do the same: groups.info re-reads the record at most every refreshEveryMs (30 s) per group on the edit queue and applies a newer revision whose state opens under the held key; no notice is sent on an edit and NO account-sync kind is published for group state (the MSGR-7.5 inventory has none), so the msgr-14-1 named gap stays named'
+  authorization: 'groups.edit re-checks the stored group record (permissions.editInfo vs this account''s role) in the main process and answers forbidden with ZERO network calls; the relay''s 403 maps to the same distinct forbidden; the renderer hiding Edit is no authority'
+  stale: 'an edit PATCHes at the revision the user saw; a 409 re-GETs once, applies the fresh record and answers stale (nothing silently overwritten)'
+  apply: 'a created or edited group is written into the applied linked state sync.ts reads (groups keyed by groupId, a kind group conversation desktop-group-<groupId>) on the initial sync''s serial queue, so chats.ts, messages-group.ts and stories.ts read it unchanged; named gap: a later phone snapshot naming the same group under its own conversation id lists it twice'
+
+localState:
+  createRecord: 'inbox/group-create msgr-group-create/1 (above), phase pending | unconfirmed | created | handoff; off-schema fails closed and is never overwritten; wiped with the store'
+  infoRecord: 'inbox/group-info/<groupId> msgr-group-info/1 {format, revision, avatarAttachmentId | null}: what Keep re-sends at that revision'
+  zeroing: 'the group key, the picked file, the sanitized JPEG, the file key and the sealed avatar are zeroed on every path'
+  noLog: 'nothing in the group path logs a name, description, aci, group id, key or ciphertext'
+
+namedGaps:
+  outOfScope: 'member add / remove / roles and leave (MSGR-15.4), invite links (MSGR-15.5); the PATCH members field is never sent'
+  ownDevices: 'cross-repo, not solvable here: the groupKey document goes to the members, not this account''s other devices; the published schema gives no own-device carrier for it (msgr-ios applies a sentSync only for text / reaction / edit / pin / timerUpdate, and a 1:1 groupKey from the own aci is not a documented input), so a group created on desktop is not known to this account''s phone until msgr-ios / msgr-android publish such a carrier (an XREPO ticket)'
+  timer: 'a new group starts with the timer off; changing a group''s timer is not part of this ticket'
+  designArtboard: 'no create-group or group-edit artboard: the Add members picker (design/exports/DesktopAddMembers.dc.html) and the Desktop.dc.html details card are reused (src/renderer/groups.css); no photo preview, only its state word'
+
+evidence:
+  local: 'npm run check runs test/groups.test.mjs, test/groups-capability.test.mjs, test/groups-ui.test.mjs and test/groups-contract.test.mjs over the production path with only the relay, the object store''s signed PUT and the OS dialog faked; the broken-candidate guard proof is retained as test/fixtures/groups/retained/msgr-15-3-broken-candidate.log'
+  incomplete: 'a live relay, a real OS file dialog on a native host, a real presigned object store and phone / member-device convergence on the shared record remain INCOMPLETE, never passed'

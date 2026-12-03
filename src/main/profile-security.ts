@@ -1,7 +1,12 @@
 /**
  * The profile answers' response bounds (MSGR-15.18-DESKTOP profiles.view and MSGR-15.9-DESKTOP call.peer; MSGR-15.1-DESKTOP
- * the own-profile editor), split out of security.ts unchanged for the size gate and used by its dispatcher.
+ * the own-profile editor), split out of security.ts unchanged for the size gate and used by its dispatcher; the view's field
+ * shape is shared by security.ts (profiles.view) and call-security.ts (call.peer).
  */
+export const profileView = Object.freeze({ schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string',
+  found: 'boolean', name: 'string', about: 'string', members: 'number', revision: 'number' } as const);
+export type ProfileView = { schemaVersion: number; state: string; width: number; height: number; rgba: string;
+  found: boolean; name: string; about: string; members: number; revision: number };
 export const profileMemberLimit = 1000; // Relay and desktop group roster limit.
 const natural = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
 export function boundedProfileView(value: Record<string, unknown>): boolean {

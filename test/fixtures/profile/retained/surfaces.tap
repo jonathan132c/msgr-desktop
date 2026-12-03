@@ -2,25 +2,25 @@ TAP version 13
 # Subtest: profile, username, phone label and Unknown match across list, header, details and active members
 ok 1 - profile, username, phone label and Unknown match across list, header, details and active members
   ---
-  duration_ms: 263.855
+  duration_ms: 331.067291
   type: 'test'
   ...
 # Subtest: the details portrait sits beside the title block, which takes the free space before Close
 ok 2 - the details portrait sits beside the title block, which takes the free space before Close
   ---
-  duration_ms: 0.597459
+  duration_ms: 0.675333
   type: 'test'
   ...
 # Subtest: the New message picker searches the phone roster and excludes an equally matching resolved profile
 ok 3 - the New message picker searches the phone roster and excludes an equally matching resolved profile
   ---
-  duration_ms: 173.466583
+  duration_ms: 227.767709
   type: 'test'
   ...
 # Subtest: hide clears backing pixels, stale IPC replies are discarded, and unlock reauthorizes portraits
 ok 4 - hide clears backing pixels, stale IPC replies are discarded, and unlock reauthorizes portraits
   ---
-  duration_ms: 285.616375
+  duration_ms: 256.234125
   type: 'test'
   ...
 1..4
@@ -31,4 +31,4 @@ ok 4 - hide clears backing pixels, stale IPC replies are discarded, and unlock r
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 852.3615
+# duration_ms 959.266125

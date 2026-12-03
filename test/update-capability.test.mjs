@@ -27,7 +27,7 @@ test('the update capabilities are registered with flat, key-free schemas', () =>
     && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.')
     && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
     && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.')
-    && !c.startsWith('call.')),
+    && !c.startsWith('groups.') && !c.startsWith('call.')),
     ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install']);
   assert.deepEqual(capabilities['update.status'].request, {});
   assert.deepEqual(capabilities['update.status'].response,
@@ -51,7 +51,7 @@ test('the update boundary module exports only its handler factory and serves exa
       && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.')
       && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
       && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.')
-      && !c.startsWith('call.')).sort());
+      && !c.startsWith('groups.') && !c.startsWith('call.')).sort());
 });
 test('a verified offer round-trips its version and signed notes through the dispatcher', async () => {
   const trustedCase = updateCases().find((c) => c.name === 'trusted');

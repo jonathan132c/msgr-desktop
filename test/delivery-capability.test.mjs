@@ -37,6 +37,7 @@ test('the registry gains exactly delivery.status: no input; a state and two coun
     'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
     'stories.status', 'stories.list', 'stories.setEnabled', 'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
     'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
+    'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
     'call.status', 'call.place', 'call.accept', 'call.end', 'call.peer', 'call.mediaTask', 'call.mediaReport']);
   assert.deepEqual(capabilities['delivery.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', pending: 'number', parked: 'number' } });
   assert.deepEqual(Object.keys(deliveryBoundaryModule), ['deliveryBoundary']);

@@ -49,6 +49,7 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     'privacy.status', 'privacy.set',
     // MSGR-19.6-DESKTOP: the in-window reaction notification feed (no device, code or provisioning).
     'notify.next', 'profiles.view', 'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
+    'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
     'call.status', 'call.place', 'call.accept', 'call.end', 'call.peer', 'call.mediaTask', 'call.mediaReport']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });

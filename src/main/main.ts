@@ -98,6 +98,9 @@ import { profileCodec } from './profile-codec.js';
 import { createProfileEdit, type ProfileEdit } from './profile-edit.js';
 import { profileEditBoundary } from './profile-edit-boundary.js';
 import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';
+import { createGroups, type Groups } from './groups.js';
+import { groupsBoundary } from './groups-boundary.js';
+import { groupsResponseLimit, httpsGroups } from './groups-ports.js';
 import { syncBoundary } from './sync-boundary.js';
 import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';
 import { unlinkBoundary } from './unlink-boundary.js';
@@ -241,7 +244,7 @@ const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   update: () => { void updater.check(); },
   received: (envelope) => { initialSync.received(envelope); messages.received(envelope); void initialSync.settled().then(() => historyImport.resume()); },
   answered: (entry, answer) => { initialSync.answered(entry, answer); accountSync.answered(entry, answer); messages.answered(entry, answer); },
-  connected: () => { void accountSync.resume(); void messages.resume(); typing.reset(); void historyImport.resume(); void profiles.refreshKnown('reconnect'); },
+  connected: () => { void accountSync.resume(); void messages.resume(); void groups.resume(); typing.reset(); void historyImport.resume(); void profiles.refreshKnown('reconnect'); },
   calls: { receive: (envelope) => call.sink.receive(envelope), connection: (online) => call.sink.connection?.(online) } });
 // Calls (MSGR-15.9-DESKTOP, docs/adr/0004): signaling is sealed by the libsignal call cipher over the open store and rides
 // PUT /v1/messages out and the watcher's one socket in (the delivery session's call sink, handled before its ack); TURN comes
@@ -337,6 +340,15 @@ function composeProfileEdit(): ProfileEdit {
     transfer: signedTransfer(), refreshOwn: () => profiles.refreshOwn(), display: (aci) => profiles.display(aci), now: Date.now });
 }
 let profileEdit = composeProfileEdit();
+// MSGR-15.3-DESKTOP: create / details / edit of groups over msgr-server's MSGR-6.1 routes (device auth); state sealed under the group key.
+function composeGroups(): Groups {
+  const send = observingCompat(httpsAuthed(deliveryOrigin, 20_000, groupsResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice));
+  return createGroups({ store: () => openStore, context: () => link.context(), chats: () => chats, client: () => (deliveryOrigin ? httpsGroups(send, deviceAuth) : null),
+    exclusive: (work) => initialSync.exclusive(work), lane: () => messages.pinLane(), media, pick: () => electronDialogs(dialog).pick(), read: readPicked,
+    attachments: () => attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+    transfer: signedTransfer(), now: Date.now });
+}
+let groups = composeGroups();
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
@@ -452,10 +464,11 @@ const chatReport = createChatReport({ store: () => openStore, linked: () => link
   chats: () => chats, search: () => search, saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now });
 // Typing indicators (MSGR-14.3-DESKTOP): in memory only. A typing document leaves only while the synced Typing indicators
 // switch is on and delivery is online, sealed by the message path to a listed, unblocked direct chat (never a request);
-// received ones show for 15 s on an unref'd timer, end on stopped / the sender's text, and are cleared on every reconnect.
+// received ones show for 15 s on an unref'd timer, end on stopped / the sender's text, and are cleared on every reconnect;
+// MSGR-22.5-DESKTOP: chats.list's `typing` shows them on the direct rows typingMayLeave admits (switch, block, listed).
 const typing = createTyping({ now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
   enabled: () => typingIndicatorsOn(openStore), online: () => delivery.status().state === 'online',
-  send: (ref, action) => messages.typing(ref, action), members: () => chats.members() });
+  send: (ref, action) => messages.typing(ref, action), members: () => chats.members(), mayShow: (aci) => chats.typingMayLeave(aci) });
 // Delivery and read receipts (MSGR-14.2-DESKTOP): one forward-only state per message in the account state. A peer's receipt
 // (decrypted by messages.ts) moves our message's state; reading the ACTIVE chat (messages.read) records its messages read in
 // one own-device readSync and, only with read receipts on in an accepted, unblocked direct chat, seals the peer one read
@@ -527,7 +540,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
     // MSGR-15.18-DESKTOP: the profile resolver is stopped (its transfers aborted) once the store is unreachable, and drained before it closes.
-    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); const groupsStopped = groups.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; await groupsStopped; search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); groups = composeGroups(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); call = composeCalls(); unlink = composeUnlink(); unlink.start(); },
@@ -595,9 +608,9 @@ void app.whenReady().then(async () => {
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
-    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision()),
+    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing),
     ...profileBoundary({ profiles: () => profiles, store: () => openStore, chats: () => chats, own: ownAci, protection }),
-    ...profileEditBoundary(() => profileEdit),
+    ...profileEditBoundary(() => profileEdit), ...groupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groups : null)),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
       ownAci, () => profiles.revision()), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
@@ -667,4 +680,4 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => { voiceSuspended = true; protectVoice(); updater.stop(); void usernamesSettings.flushCopy(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 let idleTimer: ReturnType<typeof setInterval> | null = null;
-app.on('will-quit', () => { call.session.stop(); const profileStopped = profiles.stop(); void profileEdit.stop(); if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then(async (result) => { await profileStopped; if (result.ok) result.store.close(); }); });
+app.on('will-quit', () => { call.session.stop(); const profileStopped = profiles.stop(); void profileEdit.stop(); void groups.stop(); if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then(async (result) => { await profileStopped; if (result.ok) result.store.close(); }); });

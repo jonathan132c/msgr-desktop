@@ -1,0 +1,39 @@
+# Blackboard contract record for MSGR-22.5-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/chats-capability.test.mjs pins the widened chats.list schema to src/main/security.ts; test/chat-list-typing.test.mjs
+# and test/chat-list-typing-ui.test.mjs prove the behavior through the production dispatcher; test/message-contract.test.mjs
+# keeps the consumed typing document (contracts/msgr-14-3-desktop.yaml, unchanged) pinned to src/main/messages-codec.ts.
+key: MSGR-22.5-DESKTOP
+
+# No new capability channel, preload surface or wire field. The only interface change is one REQUIRED response field on the
+# existing chats.list (MSGR-13.2-DESKTOP):
+#   chats.list {index} -> {..., composing: boolean}: the listed DIRECT row's peer is typing now and may show it (typing.ts
+#     rowRefs(): a non-empty in-memory entry AND chats.ts typingMayLeave = the effective Typing indicators switch on, the
+#     peer not blocked by the shared block rule, its direct chat listed, so never a request); false for every other row and
+#     for a missing one. Named `composing`, not `typing`: no capability field may contain "pin" (capabilities.test.mjs).
+# chats.status's revision moves whenever a row's `composing` changes (it digests the rows), which is the renderer's ONE
+# change event (the bridge has no push); a repeated start of a shown pair moves nothing.
+# No aci, name, conversation id, timestamp or count of typers crosses for it.
+exposedSurface:
+  capabilities: []
+  widenedResponses:
+    - chats.list.composing
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Consumed unchanged: msgr-ios docs/content-schema.md `typing` v1 {v, kind, action, timestamp} as contracts/msgr-14-3-desktop.yaml
+# records it. This piece adds nothing to the shared content document: the typing.groupId addition, its vector and its record
+# entry are the group typing piece's. A received typing document that carries ANY groupId is read with an internal flag
+# (messages-codec.ts `grouped`) and refused `unsupported`, never applied to a 1:1 conversation's entry; nothing is written
+# differently.
+consumes:
+  typing: 'msgr-14-3-desktop.yaml typing, unchanged; a groupId-bearing document is never routed to a 1:1 entry'
+
+localState:
+  stored: 'nothing: the typing map stays in memory only (typing.ts, MSGR-14.3-DESKTOP), cleared on every authenticated (re)connect, a wipe and quit; no cap on entries'
+  renderer: 'no new authority: chats.js reads chats.list as before; the on-screen set is an IntersectionObserver over the rows (no windowing exists); the sound mute (folders.js data-muted, window-local) suppresses the row''s typing; no aria-live region on the list'
+  noLog: 'nothing in typing.ts, chats-boundary.ts, chats.js or folders.js logs'
+
+prerequisites:
+  designExport: 'named gap: design/msgr/ChatListTyping.dc.html is not among this repo''s design/exports; the board copy (subprojects/boards/MSGR/design/msgr/ChatListTyping.dc.html) is the design of record, its values named in workspace.css (--ws-row-typing-*, --ws-swap-in-*)'
+  syncedMute: 'the codebase has no synced conversation mute; "muted" is the window-local sound mute (MSGR-11.164-DESKTOP data-muted), suppressed renderer-side'
+  groupTyping: 'group rows never show typing here; the group copy and routing are the group typing piece'

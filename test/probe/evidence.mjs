@@ -45,7 +45,7 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/renderer/delivery.js', 'src/renderer/update-offer.js',
   // MSGR-15.9-DESKTOP: the call session main.ts composes at launch, its codec, cipher, ports, media bridge, peer view, boundary and card.
   'src/main/call.ts', 'src/main/call-codec.ts', 'src/main/call-native.ts', 'src/main/call-ports.ts', 'src/main/call-media.ts',
-  'src/main/call-peer.ts', 'src/main/call-boundary.ts', 'src/main/call-compose.ts', 'src/renderer/call.js', 'src/renderer/call.css',
+  'src/main/call-peer.ts', 'src/main/call-boundary.ts', 'src/main/call-compose.ts', 'src/main/call-security.ts', 'src/renderer/call.js', 'src/renderer/call.css',
   // MSGR-12.7-DESKTOP: the initial sync main.ts composes at launch, its codec, ports, boundary and the Conversations region.
   'src/main/sync.ts', 'src/main/sync-codec.ts', 'src/main/sync-ports.ts', 'src/main/sync-boundary.ts', 'src/renderer/sync.js',
   // MSGR-13.1-DESKTOP: the workspace's renderer UI-state script (no authority) and its theme file, loaded by the entrypoint.
@@ -128,7 +128,10 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-23.4-DESKTOP: the store-backed Stories service, its typed boundary and the renderer's new capability caller.
   'src/main/stories.ts', 'src/main/stories-boundary.ts', 'src/renderer/stories.js',
   // MSGR-19.6-DESKTOP: the reaction notifier main.ts composes at launch (its OS Notification sender) and its in-window feed boundary.
-  'src/main/reaction-notify.ts', 'src/main/notify-boundary.ts']);
+  'src/main/reaction-notify.ts', 'src/main/notify-boundary.ts',
+  // MSGR-15.3-DESKTOP: the group service, its codec, relay client, shapes and boundary main.ts composes at launch, and its script and theme file.
+  'src/main/groups.ts', 'src/main/groups-codec.ts', 'src/main/groups-ports.ts', 'src/main/groups-security.ts', 'src/main/groups-boundary.ts',
+  'src/renderer/groups.js', 'src/renderer/groups.css']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

@@ -26,6 +26,12 @@ import { readPrivacySettings } from './privacy-state.js';
  *   - status(rowRef): only for a chat the chat list shows NOW (a request or an unknown ref shows nothing). The phrase is the
  *     design's "<Name> is typing": a direct chat's title; in a group the sender's direct-chat title, else "Someone" (named
  *     gap: the synced state carries no member names). The newest typer is shown.
+ *   - MSGR-22.5-DESKTOP, the chat list: rowRefs() names the listed DIRECT rows whose entry is non-empty AND whose peer may show
+ *     typing now (the optional `mayShow` port, main.ts: chats.ts typingMayLeave = the effective Typing indicators switch on,
+ *     the peer not blocked by the shared block rule, its direct chat listed, so never a request); without the port nothing
+ *     shows (fail closed). A group row never shows typing here (the group piece owns it). No cap: every entry is kept and
+ *     listed. revision() moves exactly once per EFFECTIVE change of the map: a new entry, a cleared one (stopped, the sender's
+ *     message, the expiry timer's own callback) or a reset() that cleared any; a repeated `started` only re-arms its timer.
  * Nothing here logs, stores or names an aci outside the main process.
  */
 export const typingResendMs = 10_000, typingIdleMs = 5_000, typingShowMs = 15_000;
@@ -42,6 +48,8 @@ export interface TypingPorts {
   send(rowRef: string, action: TypingAction): Promise<boolean>;
   /** The rows the chat list shows now (chats.ts members()). */
   members(): readonly ChatMember[];
+  /** MSGR-22.5-DESKTOP: whether the direct peer `aci`'s typing may show in the chat list now (chats.ts typingMayLeave); absent = never. */
+  mayShow?(aci: string): boolean;
 }
 export type TypingStatus = Readonly<{ active: boolean; phrase: string }>;
 export type TypingStats = Readonly<{ sent: number; suppressed: number; shown: number; expired: number }>;
@@ -54,6 +62,10 @@ export interface Typing {
   /** Clears every shown indicator (each authenticated (re)connect, a wipe). */
   reset(): void;
   stats(): TypingStats;
+  /** MSGR-22.5-DESKTOP: the opaque refs of the listed direct rows that show typing now (see the module comment). */
+  rowRefs(): ReadonlySet<string>;
+  /** MSGR-22.5-DESKTOP: moves exactly once per effective change of the shown entries. */
+  revision(): number;
   /** Resolves when every queued signal has been handed to the outbox (or refused). */
   settled(): Promise<void>;
   stop(): void;
@@ -69,6 +81,7 @@ const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{3
 export function createTyping(ports: TypingPorts): Typing {
   let stopped = false, out: { ref: string; startedAt: number } | null = null, cancelIdle: (() => void) | null = null;
   const stats = { sent: 0, suppressed: 0, shown: 0, expired: 0 };
+  let revision = 0;
   const inFlight = new Set<Promise<unknown>>();
   // conversation id -> sender aci -> when it started and its expiry timer.
   const shown = new Map<string, Map<string, { at: number; cancel: () => void }>>();
@@ -119,15 +132,17 @@ export function createTyping(ports: TypingPorts): Typing {
       if (stopped || typeof conversationId !== 'string' || typeof senderAci !== 'string') return;
       const key = `${conversationId}\u0000${senderAci}`, stoppedAt = lastStopped.get(key);
       if (action === 'started' && stoppedAt !== undefined && sentAt <= stoppedAt) return;
-      clear(conversationId, senderAci);
+      const had = clear(conversationId, senderAci);
       if (action === 'stopped' && Number.isSafeInteger(sentAt) && (stoppedAt === undefined || sentAt > stoppedAt)) lastStopped.set(key, sentAt);
-      if (action !== 'started' || !Number.isSafeInteger(sentAt) || ports.now() - sentAt >= typingShowMs) return;
+      if (action !== 'started' || !Number.isSafeInteger(sentAt) || ports.now() - sentAt >= typingShowMs) { if (had) revision++; return; }
       const chat = shown.get(conversationId) ?? new Map<string, { at: number; cancel: () => void }>();
       shown.set(conversationId, chat);
       // The production expiry path: this timer's own callback clears the indicator.
-      const cancel = ports.timer(() => { if (clear(conversationId, senderAci)) stats.expired++; }, typingShowMs);
+      const cancel = ports.timer(() => { if (clear(conversationId, senderAci)) { stats.expired++; revision++; } }, typingShowMs);
       chat.set(senderAci, { at: ports.now(), cancel });
       stats.shown++;
+      // MSGR-22.5-DESKTOP: a repeated start of a shown pair only re-armed its timer (no effective change).
+      if (!had) revision++;
     },
     status(rowRef: string): TypingStatus {
       const m = member(rowRef), chat = m ? shown.get(m.id) : undefined;
@@ -137,8 +152,19 @@ export function createTyping(ports: TypingPorts): Typing {
         : members().find((x) => x.row.kind === 'direct' && x.aci === aci)?.row.title ?? someone;
       return Object.freeze({ active: true, phrase: `${who || someone} is typing` });
     },
-    reset(): void { for (const chat of shown.values()) for (const e of chat.values()) e.cancel(); shown.clear(); lastStopped.clear(); },
+    reset(): void { if (shown.size > 0) revision++; for (const chat of shown.values()) for (const e of chat.values()) e.cancel(); shown.clear(); lastStopped.clear(); },
     stats: (): TypingStats => Object.freeze({ ...stats }),
+    rowRefs(): ReadonlySet<string> {
+      // Nothing shown: no chat-list read at all (the common case of every chats.status).
+      if (shown.size === 0 || !ports.mayShow) return new Set();
+      const refs = new Set<string>();
+      for (const m of members()) {
+        if (m.row.kind !== 'direct' || m.aci === null || !shown.has(m.id)) continue;
+        try { if (ports.mayShow(m.aci)) refs.add(m.row.ref); } catch { /* fail closed: not shown */ }
+      }
+      return refs;
+    },
+    revision: (): number => revision,
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
     stop(): void { stopped = true; cancelIdle?.(); cancelIdle = null; out = null; for (const chat of shown.values()) for (const e of chat.values()) e.cancel(); shown.clear(); lastStopped.clear(); },
   });

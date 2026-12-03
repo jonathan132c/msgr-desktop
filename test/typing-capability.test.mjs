@@ -12,7 +12,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('the registry gains exactly typing.set and typing.status: an opaque row ref + a flag in; a flag and one phrase out; no id, aci, text or key field', () => {
   // Followed only by MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs).
-  assert.deepEqual(Object.keys(capabilities).slice(-63, -61), ['typing.set', 'typing.status']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
+  assert.deepEqual(Object.keys(capabilities).slice(-67, -65), ['typing.set', 'typing.status']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
   assert.deepEqual(capabilities['typing.set'], { request: { ref: 'string', active: 'boolean' }, response: { schemaVersion: 'number', signalled: 'boolean' } });
   assert.deepEqual(capabilities['typing.status'], { request: { ref: 'string' }, response: { schemaVersion: 'number', active: 'boolean', phrase: 'string' } });
   for (const c of ['typing.set', 'typing.status']) {
@@ -37,8 +37,10 @@ test('the production composition root (main.ts) gates typing on the synced switc
   const main = await read('src/main/main.ts');
   // The harness composes its own createTyping, so only this pins what the app ships.
   assert.match(main, /import \{ createTyping, typingIndicatorsOn \} from '\.\/typing\.js';/);
-  assert.match(main, /const typing = createTyping\(\{ now: Date\.now, timer: \(fn, ms\) => \{ const t = setTimeout\(fn, ms\); t\.unref\(\); return \(\) => clearTimeout\(t\); \},\n {2}enabled: \(\) => typingIndicatorsOn\(openStore\), online: \(\) => delivery\.status\(\)\.state === 'online',\n {2}send: \(ref, action\) => messages\.typing\(ref, action\), members: \(\) => chats\.members\(\) \}\);/,
-    'the privacy gate, the online check and the real timer');
+  assert.match(main, /const typing = createTyping\(\{ now: Date\.now, timer: \(fn, ms\) => \{ const t = setTimeout\(fn, ms\); t\.unref\(\); return \(\) => clearTimeout\(t\); \},\n {2}enabled: \(\) => typingIndicatorsOn\(openStore\), online: \(\) => delivery\.status\(\)\.state === 'online',\n {2}send: \(ref, action\) => messages\.typing\(ref, action\), members: \(\) => chats\.members\(\), mayShow: \(aci\) => chats\.typingMayLeave\(aci\) \}\);/,
+    'the privacy gate, the online check, the real timer and (MSGR-22.5-DESKTOP) the chat list\'s eligibility');
+  // MSGR-22.5-DESKTOP: chats.list reads that same typing service.
+  assert.match(main, /\.\.\.chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing\)/);
   assert.match(main, /typing: \(conversationId, aci, action, sentAt\) => typing\.received\(conversationId, aci, action, sentAt\)/, 'received typing reaches the service');
   assert.match(main, /sendNow: \(input\) => delivery\.sendNow\(input\)/, 'the ephemeral send port');
 });

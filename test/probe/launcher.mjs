@@ -409,8 +409,10 @@ async function linkProbe() {
     usernameHidden: document.getElementById('username')?.hidden === true, profileHidden: document.getElementById('profile')?.hidden === true,
     recorderHidden: document.getElementById('voice-record')?.hidden === true && document.getElementById('voice-record-device')?.hidden === true })`, 'input scan'));
   check('link screen has no text input of any kind',
-    inputs.link === 0 && inputs.foldersHidden && inputs.onboardingHidden && inputs.usernameHidden && inputs.profileHidden && inputs.recorderHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text', 'search-field:search',
-      'chat-search-field:search', 'voice-record-device:select-one', 'composer-field:textarea', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
+    inputs.link === 0 && inputs.foldersHidden && inputs.onboardingHidden && inputs.usernameHidden && inputs.profileHidden && inputs.recorderHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text',
+      // MSGR-15.3-DESKTOP: New group's name / filter and a group's edit fields, workspace-only (inside hidden panels).
+      'group-create-name:text', 'group-create-filter:search', 'search-field:search',
+      'chat-search-field:search', 'voice-record-device:select-one', 'composer-field:textarea', 'group-edit-name:text', 'group-edit-about:text', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
       'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',
       'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text']), inputs);
 

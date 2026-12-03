@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "3f6090fa9022c6ddb03fd7f7e789cfc4bf3385fc52110d96b00d962a88dee3f3",
-  "startedAt": "2026-12-03T15:46:58.006Z",
+  "sourceDigest": "d165f798c6703600128659a0cfd42e8dafaccba9855480f5838dc5eea9fd5f38",
+  "startedAt": "2026-12-03T18:50:10.534Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -531,10 +531,14 @@
         "link": 0,
         "page": [
           "picker-filter:text",
+          "group-create-name:text",
+          "group-create-filter:search",
           "search-field:search",
           "chat-search-field:search",
           "voice-record-device:select-one",
           "composer-field:textarea",
+          "group-edit-name:text",
+          "group-edit-about:text",
           "onboarding-name:text",
           "ob-profile-first:text",
           "ob-profile-last:text",
@@ -1025,6 +1029,6 @@
       }
     }
   ],
-  "finishedAt": "2026-12-03T15:47:09.562Z",
+  "finishedAt": "2026-12-03T18:50:20.141Z",
   "result": "pass"
 }

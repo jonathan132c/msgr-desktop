@@ -27,7 +27,7 @@ export const windowSize = Object.freeze({ width: 1280, height: 800 });
 export const analyserSink = 'synthetic AnalyserNode sink (AudioContext sinkId none; window audio muted, no hardware output)';
 
 export const mediaSources = Object.freeze(['src/main/call.ts', 'src/main/call-codec.ts', 'src/main/call-native.ts', 'src/main/call-ports.ts',
-  'src/main/call-media.ts', 'src/main/call-boundary.ts', 'src/main/delivery.ts', 'src/main/security.ts', 'src/main/profile-security.ts', 'src/main/call-permission.ts', 'src/preload/preload.cjs',
+  'src/main/call-media.ts', 'src/main/call-boundary.ts', 'src/main/delivery.ts', 'src/main/security.ts', 'src/main/profile-security.ts', 'src/main/call-security.ts','src/main/call-permission.ts', 'src/preload/preload.cjs',
   'src/renderer/index.html', 'src/renderer/call.js', 'test/fixtures/call/harness.mjs', 'test/fixtures/call/turn-server.mjs',
   'test/call-media/evidence.mjs', 'test/call-media/launcher.mjs']);
 

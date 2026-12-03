@@ -8,7 +8,7 @@
   "output": "synthetic AnalyserNode sink (AudioContext sinkId none; window audio muted, no hardware output)",
   "relay": "local TURN relay fixture (RFC 8656, UDP)",
   "signaling": "fake msgr-server, phones offline",
-  "sourceDigest": "58d3ae12084b78b5315f2fcca55dbef85e5d2237aacdf94edc8f400a46fff452",
+  "sourceDigest": "472457cffc18691ddf62271f0f7f96b0817c12fa61efb3693d8e9e17fc65f7fb",
   "hostCapture": "granted",
   "result": "pass",
   "checks": [
@@ -44,7 +44,7 @@
         "toneHz": 1000,
         "heard": {
           "hz": 1002,
-          "db": -23,
+          "db": -22,
           "synthetic": true
         }
       }
@@ -216,34 +216,34 @@
         "carrying": [
           {
             "out": {
-              "stun": 10,
+              "stun": 9,
               "dtls": 3,
-              "srtp": 136,
+              "srtp": 137,
               "other": 0
             },
             "in": {
-              "stun": 10,
+              "stun": 9,
               "dtls": 3,
-              "srtp": 137,
+              "srtp": 139,
               "other": 0
             }
           },
           {
             "out": {
-              "stun": 12,
+              "stun": 13,
               "dtls": 3,
-              "srtp": 137,
+              "srtp": 139,
               "other": 0
             },
             "in": {
-              "stun": 10,
+              "stun": 9,
               "dtls": 3,
-              "srtp": 136,
+              "srtp": 137,
               "other": 0
             }
           }
         ],
-        "denied": 3
+        "denied": 7
       }
     },
     {
@@ -252,15 +252,15 @@
       "observed": {
         "alice": {
           "codec": "audio/opus",
-          "received": 102,
-          "sent": 102,
-          "energy": 0.0189
+          "received": 104,
+          "sent": 104,
+          "energy": 0.0178
         },
         "bob": {
           "codec": "audio/opus",
-          "received": 102,
-          "sent": 102,
-          "energy": 0.003
+          "received": 104,
+          "sent": 104,
+          "energy": 0.0031
         }
       }
     },

@@ -1,7 +1,9 @@
 import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
-import { boundedProfileEdit, boundedProfileView, profileEditStates, profileMemberLimit } from './profile-security.js';
+import { boundedProfileEdit, boundedProfileView, profileEditStates, profileMemberLimit, profileView, type ProfileView } from './profile-security.js';
+import { groupCapabilities, groupRequestOk, groupResponseOk, type GroupsContract } from './groups-security.js';
+import { callCapabilities, callRequestOk, callResponseOk, type CallContract } from './call-security.js';
 
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -64,7 +66,7 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * as at most 500 ordered rows from one freshly validated view; these channels never return an aci, number hash, profile key, group key,
  * credential or key. chats.status, chats.list, chats.contact and chats.start (MSGR-13.2-DESKTOP) are served by
  * chats-boundary.ts: the chat list rows (title, kind, onTop, time label, unread count, mention flag, draft preview and an
- * opaque ref), the New message picker's contacts by display name and an opaque per-launch ref only, and the one write,
+ * opaque ref; MSGR-22.5-DESKTOP the required boolean composing = the peer is typing), the New message picker's contacts by display name and an opaque per-launch ref only, and the one write,
  * starting the picked contact's conversation (existing thread or exactly one new one) by that ref, locally; none sends
  * anything or returns an aci, number, hash, conversation id or key. search.run, search.result, messages.open and
  * messages.list (MSGR-13.3-DESKTOP) are served by search-boundary.ts: the on-device search over the encrypted history
@@ -238,8 +240,10 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * own name / about prefill and picture state, the main-process OS picker (checked and stripped in the isolated media worker)
  * and the publish of name / about / picture through the shared profile codec (PUT /v1/profile + the presigned avatar PUT,
  * main process only). State words and the prefill text out; no key, ciphertext, aci, path, URL, avatarKey or byte crosses.
- * call.*(MSGR-15.9-DESKTOP, call-boundary.ts, newest last): place a 1:1 voice call to a listed direct chat by its opaque row
- * ref, accept, end; a state, reason code and revision out. call.peer is that person in the profiles.view shape (display
+ * groups.create / groups.info / groups.pickPicture / groups.edit (MSGR-15.3-DESKTOP, groups-boundary.ts, shapes in groups-security.ts):
+ * create a group of picker contacts by opaque refs, a group chat's details and an edit of its name / about / picture. No aci, groupId or key.
+ * call.*(MSGR-15.9-DESKTOP, call-boundary.ts, shapes in call-security.ts, newest last): place a 1:1 voice call to a listed direct chat by its
+ * opaque row ref, accept, end; a state, reason code and revision out. call.peer is that person in the profiles.view shape (display
  * fallback name, decrypted picture pixels, bounded the same way). call.mediaTask / call.mediaReport bridge the sandboxed
  * renderer's relay-only WebRTC peer: one SDP, relay candidates and `relay`, the relay-only RTCConfiguration as JSON (the ONE
  * reviewed field carrying the short-lived TURN credential; docs/adr/0004). No aci, protocol key or message crosses.
@@ -256,8 +260,6 @@ const usernameAnswer = Object.freeze({ schemaVersion: 'number', state: 'string',
 const blockAnswer = Object.freeze({ schemaVersion: 'number', done: 'boolean', state: 'string' }) as FieldSpec;
 /** MSGR-11.109-DESKTOP: a timer set's answer carries the sentence disappearing.ts owns ('' when not done). */
 const timerSet = Object.freeze({ schemaVersion: 'number', done: 'boolean', announcement: 'string' }) as FieldSpec;
-const callView = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', revision: 'number' }) as FieldSpec;
-const profileView = Object.freeze({ ...imagePixels, found: 'boolean', name: 'string', about: 'string', members: 'number', revision: 'number' }) as FieldSpec;
 export const capabilities = Object.freeze({
   'boundary.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', boundary: 'string' }) as FieldSpec }),
@@ -288,7 +290,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number', contacts: 'number', revision: 'number' }) as FieldSpec }),
   'chats.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', onTop: 'boolean',
-      timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string', activity: 'number' }) as FieldSpec }),
+      timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string', activity: 'number', composing: 'boolean' }) as FieldSpec }),
   'chats.contact': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string' }) as FieldSpec }),
   'chats.start': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
@@ -431,15 +433,8 @@ export const capabilities = Object.freeze({
   'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
-  'call.status': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: callView }),
-  'call.place': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: callView }),
-  'call.accept': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: callView }),
-  'call.end': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: callView }),
-  'call.peer': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: profileView }),
-  'call.mediaTask': Object.freeze({ request: Object.freeze({}) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', seq: 'number', task: 'string', sdp: 'string', candidates: 'string', relay: 'string' }) as FieldSpec }),
-  'call.mediaReport': Object.freeze({ request: Object.freeze({ seq: 'number', task: 'string', sdp: 'string', candidates: 'string', state: 'string' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', accepted: 'boolean' }) as FieldSpec }),
+  ...groupCapabilities,
+  ...callCapabilities,
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -449,9 +444,7 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
-type CallView = { schemaVersion: number; state: string; reason: string; revision: number };
-type ProfileView = ImagePixels & { found: boolean; name: string; about: string; members: number; revision: number };
-export interface CapabilityContract {
+export interface CapabilityContract extends GroupsContract, CallContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
   'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
@@ -472,7 +465,7 @@ export interface CapabilityContract {
   'chats.status': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; rows: number; requests: number; contacts: number;
     revision: number } };
   'chats.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; title: string; kind: string; onTop: boolean;
-    timeLabel: string; unreadCount: number; mentioned: boolean; draftPreview: string; activity: number } };
+    timeLabel: string; unreadCount: number; mentioned: boolean; draftPreview: string; activity: number; composing: boolean } };
   'chats.contact': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string } };
   'chats.start': { request: { ref: string }; response: { schemaVersion: number; started: boolean; ref: string } };
   'search.run': { request: { text: string; chatRef: string }; response: { schemaVersion: number; count: number } };
@@ -577,13 +570,6 @@ export interface CapabilityContract {
   'profiles.editView': { request: Record<string, never>; response: { schemaVersion: number; state: string; name: string; about: string; picture: string } };
   'profiles.editSave': { request: { name: string; about: string; picture: string }; response: { schemaVersion: number; state: string } };
   'profiles.pickPicture': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
-  'call.status': { request: Record<string, never>; response: CallView };
-  'call.place': { request: { ref: string }; response: CallView };
-  'call.accept': { request: Record<string, never>; response: CallView };
-  'call.end': { request: Record<string, never>; response: CallView };
-  'call.peer': { request: Record<string, never>; response: ProfileView };
-  'call.mediaTask': { request: Record<string, never>; response: { schemaVersion: number; seq: number; task: string; sdp: string; candidates: string; relay: string } };
-  'call.mediaReport': { request: { seq: number; task: string; sdp: string; candidates: string; state: string }; response: { schemaVersion: number; accepted: boolean } };
 }
 export type CapabilityHandlersFor<K extends Capability> = { readonly [C in K]:
   (request: CapabilityContract[C]['request']) => CapabilityContract[C]['response'] | Promise<CapabilityContract[C]['response']> };
@@ -637,7 +623,8 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
   if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
     || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
-  if (known === 'call.place' && !voiceRef(payload.ref)) return { ok: false, reason: 'malformed-request' };
+  if (Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
+  if (Object.hasOwn(callCapabilities, known) && !callRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -682,9 +669,10 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || (verdict.channel === 'chats.list' && (typeof response.activity !== 'number' || !Number.isSafeInteger(response.activity) || response.activity < 0))
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
-      || ((verdict.channel === 'profiles.view' || verdict.channel === 'call.peer') && !boundedProfileView(response))
-      || (verdict.channel === 'call.peer' && (response.about !== '' || response.members !== 0))
+      || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
+      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response))
+      || (Object.hasOwn(callCapabilities, verdict.channel) && !callResponseOk(verdict.channel, response))
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
       || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||
         (response.entries as RecordDevice[]).length !== (response.refreshed ? response.devices : 0)))
