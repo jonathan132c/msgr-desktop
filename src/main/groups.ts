@@ -81,9 +81,12 @@ export interface GroupsPorts {
   attachments(): AttachmentRoutes | null;
   transfer: Pick<SignedTransfer, 'put'>;
   now(): number;
-  /** Arms `fn` after `ms` (the hand-off deadline); returns its cancel. */
-  timer(fn: () => void, ms: number): () => void;
+  /** Arms `fn` after `ms` (the hand-off deadline); returns its cancel. Defaults to an unref'd setTimeout. */
+  timer?(fn: () => void, ms: number): () => void;
 }
+
+/** The production hand-off timer: unref'd, so a pending deadline never holds the process open. */
+const unrefTimer = (fn: () => void, ms: number) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); };
 
 const refused = () => new Error('group refused');
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
@@ -196,7 +199,7 @@ export function createGroups(ports: GroupsPorts) {
       try { await lane.queue(r, { peerAci: aci, timestamp: lane.stamp(), doc: doc.toString('base64') }, true); } catch { /* retained by the lane or refused */ } finally { doc.fill(0); }
       return true;
     }, () => false).finally(() => held.fill(0));
-    await settledWithin(work, handOffDeadlineMs, ports.timer, 'late' as const);
+    await settledWithin(work, handOffDeadlineMs, ports.timer ?? unrefTimer, 'late' as const);
     return true;
   };
 
