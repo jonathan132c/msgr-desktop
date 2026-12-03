@@ -621,10 +621,14 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const groups = await readFile(new URL('contracts/msgr-15-3-desktop.yaml', root), 'utf8');
   const groupsList = [...(groups.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual(groupsList, ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit']);
+  // MSGR-15.4-DESKTOP: a group's members, roles, permissions and Leave.
+  const members = await readFile(new URL('contracts/msgr-15-4-desktop.yaml', root), 'utf8');
+  const membersList = [...(members.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(membersList, ['groups.members', 'groups.member', 'groups.setRole', 'groups.removeMember', 'groups.setPermission', 'groups.leave']);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...membersList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

@@ -96,6 +96,7 @@ import { profileEditBoundary } from './profile-edit-boundary.js';
 import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';
 import { createGroups, type Groups } from './groups.js';
 import { groupsBoundary } from './groups-boundary.js';
+import { groupsMembersBoundary } from './groups-members-boundary.js';
 import { groupsResponseLimit, httpsGroups } from './groups-ports.js';
 import { syncBoundary } from './sync-boundary.js';
 import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';
@@ -595,6 +596,7 @@ void app.whenReady().then(async () => {
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision()),
     ...profileBoundary({ profiles: () => profiles, store: () => openStore, chats: () => chats, own: ownAci, protection }),
     ...profileEditBoundary(() => profileEdit), ...groupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groups : null)),
+    ...groupsMembersBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groups : null)),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
       ownAci, () => profiles.revision()), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),

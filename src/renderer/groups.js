@@ -1,8 +1,10 @@
 'use strict';
 // Groups (MSGR-15.3-DESKTOP): a classic deferred script (CSP script-src 'self') wrapped so it adds no global. Its only authority
 // is window.msgr.invoke over chats.status / chats.contact (read-only: the picker's names and opaque per-launch contact refs) and
-// groups.create / groups.info / groups.pickPicture / groups.edit; every person crosses as an opaque contact ref, a group chat as
-// its opaque row ref, and the main process re-derives everything. Text is written with textContent only. Two surfaces:
+// groups.create / groups.info / groups.pickPicture / groups.edit (and, MSGR-15.4-DESKTOP, groups.members / groups.member /
+// groups.setRole / groups.removeMember / groups.setPermission / groups.leave, see the members block below); every person crosses
+// as an opaque contact or member ref, a group chat as its opaque row ref, and the main process re-derives everything. Text is
+// written with textContent only. Two surfaces:
 //   - #group-create, opened from the New message picker's #group-new on a trusted click: a name field, a local filter and the
 //     picker's contacts as role=checkbox rows (a trusted click toggles one); Create (#group-create-submit) is enabled with a name
 //     and at least one person and sends ONE groups.create only on a trusted click, one at a time; Cancel / Close / Escape send
@@ -138,7 +140,7 @@
   const pictures = Object.freeze({ set: 'Set', none: 'None', unknown: 'Not checked yet' });
   let ref = '', loads = 0, timerId = null, dirty = false, picture = 'keep', saving = false;
   const selected = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null;
-  const clear = () => { section.hidden = true; section.dataset.state = 'none'; edit.hidden = true; note(editNote, ''); };
+  const clear = () => { section.hidden = true; section.dataset.state = 'none'; edit.hidden = true; note(editNote, ''); dropMembers(); };
   const show = async (force) => {
     const to = ref;
     if (to === '') return;
@@ -151,6 +153,7 @@
       edit.hidden = info.canEdit !== true; readonly.hidden = info.canEdit === true;
       if (force || !dirty) { editName.value = info.name; editAbout.value = info.about; dirty = false; }
       section.hidden = false; section.dataset.state = 'ready';
+      await showMembers(to, force);
     }
     section.dataset.loads = String(++loads);
   };
@@ -197,5 +200,113 @@
     tell(shown); section.dataset.answer = state; note(editNote, state === 'saved' ? '' : told[shown] ?? told.failed);
     if (state === 'saved' || state === 'stale') { picture = 'keep'; dirty = false; await show(true); }
   });
+
+  // MSGR-15.4-DESKTOP: the members list, permissions and Leave group, under #group-info. Every member crosses as an opaque member
+  // ref; admin actions are rendered only while groups.members says canManage (no authority: main re-checks every action). Rows
+  // are re-read only when the answer's digest moves. One action in flight; trusted clicks only; each answer said once in #group-live
+  // and a failure also SHOWN in #group-members-note. Leave opens ONE modal confirm (#group-leave-confirm, focus on Cancel, Tab kept
+  // inside); Cancel / Escape / a script-made click send nothing and return focus to Leave group; only a trusted Leave sends ONE
+  // groups.leave. Whenever this account is no longer on the roster (groups.members found false) every member row and name is
+  // removed from the DOM. Signals: #group-members data-digest / data-answer; #group-leave-confirm data-state / data-answer.
+  const membersBox = by('group-members'), memberList = by('group-members-list'), perms = by('group-perms'), membersNote = by('group-members-note');
+  const leave = by('group-leave'), confirm = by('group-leave-confirm'), confirmName = by('group-leave-name');
+  const confirmCancel = by('group-leave-cancel'), confirmOk = by('group-leave-ok');
+  const roleWords = Object.freeze({ admin: 'Admin', member: 'Member', pending: 'Waiting for approval' });
+  const permWords = Object.freeze({ sendMessages: 'Who can send', addMembers: 'Who can add members', editInfo: 'Who can edit info', pinMessages: 'Who can pin' });
+  const levelWords = Object.freeze({ members: 'All members', admins: 'Only admins' });
+  const memberTold = Object.freeze({
+    saved: 'Saved. Everyone in the group sees the change.', unchanged: 'Nothing to change.', forbidden: 'Only admins can change members and permissions.',
+    'sole-admin': 'Make someone else an admin first. A group with members needs an admin.', stale: 'Someone changed this group first. The latest members are shown; try again.',
+    offline: 'Can’t reach the server. Nothing was changed. Try again.', refused: 'That change can’t be made. Nothing was changed.',
+    unavailable: 'Groups aren’t available right now.', left: 'You left the group.', failed: 'Could not complete that. Try again.' });
+  let shownDigest = '', shownManage = false, acting = false, leaveOpener = null;
+  const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const action = (label, data) => { const b = node('button', 'devices-button group-member-action', label); b.type = 'button'; for (const [k, v] of Object.entries(data)) b.dataset[k] = v; return b; };
+  function dropMembers() {
+    if (!membersBox) return;
+    memberList.textContent = ''; perms.textContent = ''; shownDigest = ''; membersBox.hidden = true; delete membersBox.dataset.digest;
+  }
+  async function showMembers(to, force) {
+    if (!membersBox || !memberList || !perms || !leave) return;
+    const m = await bridge.invoke('groups.members', { ref: to }).catch(() => null);
+    if (to !== ref) return;
+    if (!m || m.found !== true) { dropMembers(); return; }
+    perms.textContent = '';
+    for (const pair of String(m.permissions).split(' ')) {
+      const [key, level] = pair.split(':'), row = node('div', 'details-row');
+      row.setAttribute('role', 'listitem');
+      row.appendChild(node('span', '', permWords[key] ?? key)); row.appendChild(node('span', 'details-value', levelWords[level] ?? level));
+      if (m.canManage) row.appendChild(action(level === 'members' ? 'Only admins' : 'All members', { permission: key, level: level === 'members' ? 'admins' : 'members' }));
+      perms.appendChild(row);
+    }
+    leave.hidden = m.canLeave !== true; membersBox.hidden = false;
+    if (!force && m.digest === shownDigest && m.canManage === shownManage) return;
+    const built = [];
+    for (let index = 0; index < Math.min(m.count, 1000); index++) {
+      const r = await bridge.invoke('groups.member', { ref: to, index }).catch(() => null);
+      if (to !== ref) return;
+      if (!r || r.found !== true) break;
+      const row = node('div', 'group-member'), text = node('span', 'group-member-text');
+      row.setAttribute('role', 'listitem'); row.dataset.memberRef = r.memberRef;
+      text.appendChild(node('span', 'group-member-name', r.you ? 'You' : r.name));
+      text.appendChild(node('span', 'group-member-role', roleWords[r.role] ?? ''));
+      row.appendChild(text);
+      if (m.canManage && !r.you) {
+        if (r.role !== 'pending') row.appendChild(action(r.role === 'admin' ? 'Remove as admin' : 'Make admin', { memberRef: r.memberRef, role: r.role === 'admin' ? 'member' : 'admin' }));
+        row.appendChild(action('Remove', { memberRef: r.memberRef, remove: 'true' }));
+      }
+      built.push(row);
+    }
+    memberList.textContent = '';
+    for (const row of built) memberList.appendChild(row);
+    shownDigest = m.digest; shownManage = m.canManage === true; membersBox.dataset.digest = m.digest;
+  }
+  const answered = async (r) => {
+    const state = r && Object.hasOwn(memberTold, r.state) ? r.state : 'failed';
+    say(memberTold[state]); membersBox.dataset.answer = state;
+    note(membersNote, state === 'saved' || state === 'left' || state === 'unchanged' ? '' : memberTold[state]);
+    await show(true);
+  };
+  const act = async (event, channel, payload) => {
+    if (event.isTrusted !== true || ref === '' || acting) return;
+    acting = true;
+    try { await answered(await bridge.invoke(channel, { ref, ...payload }).catch(() => null)); } finally { acting = false; }
+  };
+  const targetButton = (event, box) => { let at = event.target; while (at && at !== box && at.localName !== 'button') at = at.parentNode; return at && at !== box ? at : null; };
+  memberList?.addEventListener('click', (event) => {
+    const b = targetButton(event, memberList);
+    if (!b) return;
+    if (b.dataset.remove === 'true') void act(event, 'groups.removeMember', { memberRef: b.dataset.memberRef });
+    else void act(event, 'groups.setRole', { memberRef: b.dataset.memberRef, role: b.dataset.role });
+  });
+  perms?.addEventListener('click', (event) => { const b = targetButton(event, perms); if (b) void act(event, 'groups.setPermission', { permission: b.dataset.permission, level: b.dataset.level }); });
+  const closeConfirm = (answer) => {
+    confirm.hidden = true; confirm.dataset.state = 'closed'; confirm.dataset.answer = answer;
+    (leaveOpener ?? leave).focus(); leaveOpener = null;
+  };
+  if (leave && confirm && confirmCancel && confirmOk) {
+    leave.addEventListener('click', (event) => {
+      if (event.isTrusted !== true || ref === '' || acting) return; // a script-made click opens nothing
+      leaveOpener = leave;
+      if (confirmName) confirmName.textContent = selected()?.dataset.title || 'this group';
+      confirm.hidden = false; confirm.dataset.state = 'open';
+      confirmCancel.focus();
+    });
+    confirmCancel.addEventListener('click', () => closeConfirm('cancelled'));
+    confirm.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); closeConfirm('cancelled'); }
+      else if (event.key === 'Tab') { event.preventDefault(); (document.activeElement === confirmCancel ? confirmOk : confirmCancel).focus(); }
+    });
+    confirmOk.addEventListener('click', async (event) => {
+      if (event.isTrusted !== true || confirm.hidden || acting) return; // only a trusted Leave leaves
+      const to = ref;
+      closeConfirm('confirmed'); // focus back on Leave group BEFORE the round trip
+      acting = true;
+      let r = null;
+      try { r = await bridge.invoke('groups.leave', { ref: to }).catch(() => null); } finally { acting = false; }
+      if (r?.state === 'left') { dropMembers(); selected()?.focus?.(); }
+      await answered(r);
+    });
+  }
   follow();
 })();

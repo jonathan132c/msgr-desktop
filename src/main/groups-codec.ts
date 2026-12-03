@@ -11,7 +11,8 @@ import { canonicalJson, isLowerUuid, strictBase64 } from './sync-codec.js';
  *     pinMessages: admins|members}, inviteLinkApproval?} -> 200 {id, revision} (the caller is always an admin);
  *     GET /v1/groups/:id -> 200 {id, revision, members [{aci, role admin|member|pending}], permissions, stateCiphertext,
  *     inviteLinkApproval} (403 for a non-member); PATCH /v1/groups/:id {revision, members?, permissions?, stateCiphertext?,
- *     inviteLinkApproval?} -> 200 {revision} | 409 {error: REVISION_MISMATCH, revision: <current>} | 403 FORBIDDEN.
+ *     inviteLinkApproval?} -> 200 {revision} | 409 {error: REVISION_MISMATCH, revision: <current>} | 403 FORBIDDEN |
+ *     400 VALIDATION_FAILED (MSGR-15.4-DESKTOP: an invalid roster, e.g. active members left with no admin).
  *     stateCiphertext is standard padded base64 of at most 65536 bytes. The route takes NO client idempotency key.
  *   - the encrypted group state, msgr-ios docs/content-schema.md "Group state" (MSGR-6.3-IOS GroupStateCipher.swift; the same
  *     bytes msgr-android GroupStateCipher.kt writes): the canonical JSON {avatarAttachmentId?, description, name, timerSeconds}
@@ -80,6 +81,21 @@ export function decodeCreateAnswer(body: Uint8Array): Readonly<{ id: string; rev
 export function encodePatchBody(revision: number, stateCiphertext: Uint8Array): string {
   if (!revisionOk(revision) || stateCiphertext.length < 1 || stateCiphertext.length > maxStateCiphertextBytes) throw new Error('group patch refused');
   return JSON.stringify({ revision, stateCiphertext: Buffer.from(stateCiphertext).toString('base64') });
+}
+/**
+ * MSGR-15.4-DESKTOP: the PATCH /v1/groups/:id body changing the roster and / or the permissions at `revision` (schema order:
+ * revision, members, permissions). `members` is the FULL replacement roster (group-store.ts: a pending row that stays pending is
+ * echoed back as pending; an empty roster is the last active member leaving, which deletes the group); every aci a lowercase uuid,
+ * none repeated, each role admin | member | pending; `permissions` exactly the four keys, each admins | members. Throws otherwise.
+ */
+export function encodeMembersPatchBody(revision: number, change: Readonly<{ members?: readonly RosterMember[]; permissions?: Permissions }>): string {
+  const { members, permissions } = change;
+  if (!revisionOk(revision) || (members === undefined && permissions === undefined)) throw new Error('group patch refused');
+  if (members !== undefined && (members.length > maxGroupMembers || new Set(members.map((m) => m.aci)).size !== members.length
+    || !members.every((m) => isLowerUuid(m.aci) && (rosterMemberRoles as readonly unknown[]).includes(m.role)))) throw new Error('group patch refused');
+  if (permissions !== undefined && !permissionsOf(permissions)) throw new Error('group patch refused');
+  return JSON.stringify({ revision, ...(members === undefined ? {} : { members: members.map((m) => ({ aci: m.aci, role: m.role })) }),
+    ...(permissions === undefined ? {} : { permissions: Object.fromEntries(permissionKeys.map((k) => [k, permissions[k]])) }) });
 }
 /** PATCH 200 {revision} or 409 {error, revision}: the revision, else null. */
 export function decodeRevision(body: Uint8Array, conflict: boolean): number | null {

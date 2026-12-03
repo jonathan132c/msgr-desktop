@@ -1,0 +1,46 @@
+# MSGR-15.4-DESKTOP pre-fix red proof (broken candidates), node --test --test-reporter=tap
+# Node 26.13.1 on darwin-arm64
+## member-check over test/groups-members-capability.test.mjs: exit 1; red: MSGR-15.4 AC1: a forged role change / removal / permission change by a non-admin answers forbidden in main with ZERO network calls
+ok 1 - the registry gains exactly the six member channels after the four group channels; opaque refs in, closed words and names out
+ok 2 - the production client maps a PATCH 400 (an invalid roster) to refused, distinct from offline
+not ok 3 - MSGR-15.4 AC1: a forged role change / removal / permission change by a non-admin answers forbidden in main with ZERO network calls
+ok 4 - whole-call refusals: malformed, forged, foreign or stale member refs, closed words and a foreign sender never reach the service or the relay
+ok 5 - no member answer carries an aci, a group id, a key or a revision; member refs are per launch; an unlinked boundary answers not found / unavailable
+ok 6 - the member service and boundary log nothing; the admin re-check precedes every member PATCH; groups.js is the only renderer caller
+# tests 6
+# pass 5
+# fail 1
+## leave-apply over test/groups-members.test.mjs: exit 1; red: MSGR-15.4 AC2: Leave PATCHes the roster without this account; the group is kept with NO member list and nothing of the roster is shown | MSGR-15.4 AC2 regression: after an applied leave, messages.send to the group writes and fetches nothing (zero group PUT, zero outbox entry) | MSGR-15.4 AC2 last member: the last active member's leave deletes the group at the relay and leaves nothing listed of it here
+ok 1 - MSGR-15.4 AC1: an admin's role change and removal are ONE full-replacement PATCH at the held revision; the applied roster is the relay's
+ok 2 - MSGR-15.4 AC1 permissions: an admin's permission change PATCHes the whole permissions at the held revision and the members view reads it back
+ok 3 - MSGR-15.4 AC1 stale: a 409 re-reads the record once, applies the newer roster and permissions and answers stale; made again it lands
+ok 4 - MSGR-15.4 AC1 failure words: the relay's 403 is forbidden, its 400 refused, an unreachable relay offline; nothing is applied
+not ok 5 - MSGR-15.4 AC2: Leave PATCHes the roster without this account; the group is kept with NO member list and nothing of the roster is shown
+not ok 6 - MSGR-15.4 AC2 regression: after an applied leave, messages.send to the group writes and fetches nothing (zero group PUT, zero outbox entry)
+ok 7 - MSGR-15.4 AC2 sole admin: leaving as the only admin of a group with other active members is refused locally (sole-admin), zero network
+not ok 8 - MSGR-15.4 AC2 last member: the last active member's leave deletes the group at the relay and leaves nothing listed of it here
+# tests 8
+# pass 5
+# fail 3
+## production (no candidate) over test/groups-members-capability.test.mjs: exit 0; red: none
+ok 1 - the registry gains exactly the six member channels after the four group channels; opaque refs in, closed words and names out
+ok 2 - the production client maps a PATCH 400 (an invalid roster) to refused, distinct from offline
+ok 3 - MSGR-15.4 AC1: a forged role change / removal / permission change by a non-admin answers forbidden in main with ZERO network calls
+ok 4 - whole-call refusals: malformed, forged, foreign or stale member refs, closed words and a foreign sender never reach the service or the relay
+ok 5 - no member answer carries an aci, a group id, a key or a revision; member refs are per launch; an unlinked boundary answers not found / unavailable
+ok 6 - the member service and boundary log nothing; the admin re-check precedes every member PATCH; groups.js is the only renderer caller
+# tests 6
+# pass 6
+# fail 0
+## production (no candidate) over test/groups-members.test.mjs: exit 0; red: none
+ok 1 - MSGR-15.4 AC1: an admin's role change and removal are ONE full-replacement PATCH at the held revision; the applied roster is the relay's
+ok 2 - MSGR-15.4 AC1 permissions: an admin's permission change PATCHes the whole permissions at the held revision and the members view reads it back
+ok 3 - MSGR-15.4 AC1 stale: a 409 re-reads the record once, applies the newer roster and permissions and answers stale; made again it lands
+ok 4 - MSGR-15.4 AC1 failure words: the relay's 403 is forbidden, its 400 refused, an unreachable relay offline; nothing is applied
+ok 5 - MSGR-15.4 AC2: Leave PATCHes the roster without this account; the group is kept with NO member list and nothing of the roster is shown
+ok 6 - MSGR-15.4 AC2 regression: after an applied leave, messages.send to the group writes and fetches nothing (zero group PUT, zero outbox entry)
+ok 7 - MSGR-15.4 AC2 sole admin: leaving as the only admin of a group with other active members is refused locally (sole-admin), zero network
+ok 8 - MSGR-15.4 AC2 last member: the last active member's leave deletes the group at the relay and leaves nothing listed of it here
+# tests 8
+# pass 8
+# fail 0

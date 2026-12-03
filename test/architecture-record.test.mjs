@@ -179,10 +179,13 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(profileEditOwned, ['profiles.editView', 'profiles.editSave', 'profiles.pickPicture'], 'MSGR-15.1-DESKTOP owns editing and publishing the own profile');
   const groupsOwned = await owned('msgr-15-3-desktop.yaml');
   assert.deepEqual(groupsOwned, ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit'], 'MSGR-15.3-DESKTOP owns creating a group and editing its info');
+  const membersOwned = await owned('msgr-15-4-desktop.yaml');
+  assert.deepEqual(membersOwned, ['groups.members', 'groups.member', 'groups.setRole', 'groups.removeMember', 'groups.setPermission', 'groups.leave'],
+    'MSGR-15.4-DESKTOP owns a group\'s members, roles, permissions and Leave');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
     ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned,
-    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned, ...groupsOwned], Object.keys(capabilities));
+    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned, ...groupsOwned, ...membersOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

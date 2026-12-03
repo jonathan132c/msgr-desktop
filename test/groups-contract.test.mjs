@@ -20,7 +20,7 @@ const listOf = (source, name) => { const m = new RegExp(`export const ${name} = 
 
 test('the proposal exposes only the four group channels and no published wire; it depends on the three MSGR-1.14 server records', () => {
   assert.equal(record.key, 'MSGR-15.3-DESKTOP');
-  assert.deepEqual(record.exposedSurface, { capabilities: Object.keys(capabilities).slice(-4), registrationApi: false, recoveryKeyApi: false });
+  assert.deepEqual(record.exposedSurface, { capabilities: Object.keys(capabilities).slice(-10, -6), registrationApi: false, recoveryKeyApi: false }, 'MSGR-15.4-DESKTOP\'s six follow');
   assert.deepEqual(record.exposes, []);
   assert.deepEqual(record.dependsOn.map((d) => d.name), ['msgr-server-create-group-request-v1', 'msgr-server-patch-group-request-v1', 'msgr-server-group-record-response-v1']);
   for (const fact of ['idempotency', 'residual', 'convergence', 'authorization', 'stale', 'apply']) assert.ok(record.design[fact], fact);

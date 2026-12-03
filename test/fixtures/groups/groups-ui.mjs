@@ -20,6 +20,8 @@ export async function loadGroupsUi(handlers) {
   dom.body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
   dom.body.appendChild(dom.parse(html, '<aside id="details"', 'aside'));
   dom.body.appendChild(dom.parse(html, '<p id="group-live"', 'p')); // page level, outside #details
+  // MSGR-15.4-DESKTOP: the page-level Leave group confirm (its heading, copy and the two buttons).
+  dom.body.appendChild(dom.parse(html, '<div id="group-leave-confirm"', 'div'));
   dom.document.createElementNS = (_ns, tag) => dom.element(tag); // the check box's tick (an svg + path)
   for (const node of dom.all(dom.html)) {
     if (node.localName !== 'input') continue;
@@ -66,5 +68,7 @@ export async function loadGroupsUi(handlers) {
   /** Fires every armed, not cancelled page timer once (the refresh cadence); how many fired. */
   const tick = () => { const due = timers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); return due.length; };
   const used = (channel) => calls.filter((c) => c.channel === channel);
-  return { dom, by, idle, type, click, open, setRows, tick, used, calls, said, invoke, setHidden: (v) => { dom.document.hidden = Boolean(v); } };
+  /** A keydown on `node` (the confirm's Escape / Tab). */
+  const key = (node, k) => dom.dispatch(typeof node === 'string' ? by(node) : node, 'keydown', { key: k });
+  return { dom, by, idle, type, click, key, open, setRows, tick, used, calls, said, invoke, setHidden: (v) => { dom.document.hidden = Boolean(v); } };
 }

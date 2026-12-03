@@ -8,7 +8,9 @@
 // FAKES, all at the edges: msgr-server's group + upload-url routes and the object store's signed PUT (fixtures/groups/relay.mjs),
 // the OS open dialog (the path the test names) and the clock. Every wait is on a production settled() signal, bounded and named.
 // MSGR_GROUPS_BREAK=edit-check loads the broken candidate (fixtures/groups/broken-candidate.mjs: the main-process editInfo
-// re-check removed) instead of the production service, for the retained guard proof only.
+// re-check removed) instead of the production service, for the retained guard proof only. MSGR-15.4-DESKTOP: the member
+// boundary (groups-members-boundary.ts) is composed beside it, as main.ts does; MSGR_GROUPS_BREAK=member-check / leave-apply
+// loads fixtures/groups/broken-candidate-members.mjs's candidates (the admin re-check / the leave's local apply removed).
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -16,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attachmentRoutes, readPicked } from '../../../dist/main/attachment-ports.js';
 import { groupsBoundary } from '../../../dist/main/groups-boundary.js';
+import { groupsMembersBoundary } from '../../../dist/main/groups-members-boundary.js';
 import { sealGroupState } from '../../../dist/main/groups-codec.js';
 import { httpsGroups } from '../../../dist/main/groups-ports.js';
 import { createMediaDecoder, mediaWorkerEnv, utilityChannel } from '../../../dist/main/media-decoder.js';
@@ -25,11 +28,14 @@ import { alice, bob, entrypoint, groupId as bookClub, messagesFixture } from '..
 import { chunkSnapshot, vector } from '../sync/phone.mjs';
 import { groupRelay } from './relay.mjs';
 import { brokenModule } from './broken-candidate.mjs';
+import { brokenMembersModule } from './broken-candidate-members.mjs';
 
 export { alice, bob, bookClub };
 /** The retained vector's Book club key (msgr-ios linked-initial-state vector), 32 bytes. */
 export const bookClubKey = Buffer.from(JSON.parse(vector.snapshot).groups[0].key, 'base64');
-const { createGroups } = process.env.MSGR_GROUPS_BREAK ? await brokenModule(process.env.MSGR_GROUPS_BREAK) : await import('../../../dist/main/groups.js');
+const breakName = process.env.MSGR_GROUPS_BREAK;
+const { createGroups } = !breakName ? await import('../../../dist/main/groups.js')
+  : breakName === 'edit-check' ? await brokenModule(breakName) : await brokenMembersModule(breakName);
 
 /** Bounded, named wait. */
 export async function within(promise, name, ms = 60_000) {
@@ -48,7 +54,7 @@ function compose(f, relay, media, dialog) {
   const groups = createGroups({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth),
     exclusive: (work) => f.h.sync.exclusive(work), lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), media, pick: async () => { dialog.opened++; return dialog.next; },
     read: readPicked, attachments: () => attachmentRoutes(f.h.http), transfer: relay.transfer, now: () => f.h.clock.now, timer });
-  const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups) });
+  const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups), ...groupsMembersBoundary(() => groups) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });

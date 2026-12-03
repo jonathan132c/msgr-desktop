@@ -11,6 +11,10 @@
 //   - GET /v1/groups/:id: the record for an active member (403 for anyone else, 404 unknown).
 //   - PATCH /v1/groups/:id: 403 for a member when editInfo is admins (or `mode.patch` 'forbidden'), 409 {error REVISION_MISMATCH,
 //     revision} for a stale revision, else the state replaced and the revision bumped -> 200 {revision}; 'down' -> unreachable.
+//     MSGR-15.4-DESKTOP: the full-replacement `members` and `permissions` by group-store.ts patch()'s rules (a pending caller only
+//     removes itself; adding needs addMembers and admin for an admin; a role change, removing another or permissions need admin;
+//     a headless roster -> 400 VALIDATION_FAILED; no active member left deletes the group, recorded in `deleted`); the harness's
+//     group roster (msgr-server storeGroupBatch fan-out) follows the new active members.
 //   - POST /v1/attachments/upload-url: a fresh attachment id (mode.attachmentId: a hostile relay repeating one) and a signed https URL for exactly the requested content-length.
 // Every request reaches this edge through the harness's recorded http (h.requests); `calls` lists this relay's own.
 import { randomUUID } from 'node:crypto';
@@ -22,7 +26,7 @@ const groupPath = /^\/v1\/groups\/([0-9a-f-]{36})$/;
 
 /** Chains the relay onto the message fixture `f` (its h.hooks.route and rosters); `own` is this account's aci. */
 export function groupRelay(f, { own, accounts }) {
-  const relay = { groups: new Map(), calls: [], uploads: [], mode: { create: 'ok', patch: 'ok' }, held: [] }, waiters = [];
+  const relay = { groups: new Map(), calls: [], uploads: [], mode: { create: 'ok', patch: 'ok' }, held: [], deleted: [] }, waiters = [];
   const answer = (method, path, body) => {
     if (method === 'POST' && path === '/v1/groups') {
       relay.calls.push({ method, path, body: JSON.parse(body) });
@@ -46,13 +50,42 @@ export function groupRelay(f, { own, accounts }) {
       relay.calls.push({ method, path, body: b });
       if (!g) return json(404, error('NOT_FOUND'));
       const role = g.members.find((x) => x.aci === own)?.role;
-      if (!role || role === 'pending') return json(403, error('FORBIDDEN'));
+      if (!role || (role === 'pending' && method === 'GET')) return json(403, error('FORBIDDEN'));
       if (method === 'GET') return json(200, { id: m[1], revision: g.revision, members: g.members, permissions: g.permissions, stateCiphertext: g.stateCiphertext, inviteLinkApproval: g.inviteLinkApproval });
       if (relay.mode.patch === 'down') return Promise.reject(unsentError('request failed'));
-      if (relay.mode.patch === 'forbidden' || (role !== 'admin' && g.permissions.editInfo === 'admins')) return json(403, error('FORBIDDEN'));
+      if (relay.mode.patch === 'forbidden') return json(403, error('FORBIDDEN'));
+      // MSGR-15.4-DESKTOP: group-store.ts patch(), in its order: a pending caller may only remove itself; a stale revision; then
+      // each field's authority; an unchanged or headless roster is invalid (400); no active member left deletes the group.
+      const others = (b.members ?? []).filter((x) => x.aci !== own), removesOnlySelf = b.members !== undefined && b.permissions === undefined && b.stateCiphertext === undefined
+        && !b.members.some((x) => x.aci === own) && others.length === g.members.length - 1 && others.every((x) => g.members.some((y) => y.aci === x.aci && y.role === x.role));
+      if (role === 'pending' && !removesOnlySelf) return json(403, error('FORBIDDEN'));
       if (b.revision !== g.revision) return json(409, { ...error('REVISION_MISMATCH'), revision: g.revision });
+      const admin = role === 'admin', satisfies = (level) => admin || (level === 'members' && role === 'member');
+      if (b.members !== undefined) {
+        const before = new Map(g.members.map((x) => [x.aci, x.role])), after = new Map(b.members.map((x) => [x.aci, x.role]));
+        for (const [aci, r] of after) {
+          if (!before.has(aci)) {
+            if (r === 'pending') return json(400, error('VALIDATION_FAILED'));
+            if (!satisfies(g.permissions.addMembers) || (r === 'admin' && !admin)) return json(403, error('FORBIDDEN'));
+          } else if (before.get(aci) !== r) {
+            if (r === 'pending') return json(400, error('VALIDATION_FAILED'));
+            if (!admin) return json(403, error('FORBIDDEN'));
+          }
+        }
+        for (const aci of before.keys()) if (!after.has(aci) && aci !== own && !admin) return json(403, error('FORBIDDEN'));
+      }
+      if (b.permissions !== undefined && !admin) return json(403, error('FORBIDDEN'));
+      if (b.stateCiphertext !== undefined && !satisfies(g.permissions.editInfo)) return json(403, error('FORBIDDEN'));
+      const roster = b.members ?? g.members, same = (p, q) => JSON.stringify(p) === JSON.stringify(q);
+      const changes = (b.members !== undefined && !same(b.members, g.members)) || (b.permissions !== undefined && !same(b.permissions, g.permissions))
+        || (b.stateCiphertext !== undefined && b.stateCiphertext !== g.stateCiphertext);
+      if (!changes) return json(400, error('VALIDATION_FAILED'));
+      if (roster.some((x) => x.role !== 'pending') && !roster.some((x) => x.role === 'admin')) return json(400, error('VALIDATION_FAILED'));
       if (b.stateCiphertext !== undefined) g.stateCiphertext = b.stateCiphertext;
+      if (b.members !== undefined) { g.members = b.members; f.rosters.set(m[1], b.members.filter((x) => x.role !== 'pending').map((x) => x.aci)); }
+      if (b.permissions !== undefined) g.permissions = b.permissions;
       g.revision += 1;
+      if (!roster.some((x) => x.role !== 'pending')) { relay.groups.delete(m[1]); relay.deleted.push(m[1]); }
       return json(200, { revision: g.revision });
     }
     if (method === 'POST' && path === '/v1/attachments/upload-url') {

@@ -138,6 +138,15 @@
 <p id="group-edit-note" class="group-note" hidden></p>
 <button id="group-edit-save" class="button-accent safety-action" type="button">Save</button>
 </div>
+<!-- MSGR-15.4-DESKTOP: the members list, permissions and Leave group (groups.js over groups.members / groups.member / groups.setRole / groups.removeMember / groups.setPermission / groups.leave). Admin actions are rendered only while groups.members says canManage, and the main process re-checks every one (a forged one answers forbidden). Member rows are DesktopAddMembers.dc.html's person rows (56 px, name + muted role line); the permission rows are the Desktop.dc.html details card's ("Who can send · All members"; groups.css). Leave opens #group-leave-confirm. Named gap: no members-list or leave artboard. -->
+<div id="group-members" class="group-members" hidden>
+<h3 id="group-members-title" class="group-label">Members</h3>
+<div id="group-members-list" class="group-members-list" role="list" aria-labelledby="group-members-title"></div>
+<h3 id="group-perms-title" class="group-label">Permissions</h3>
+<div id="group-perms" class="details-rows" role="list" aria-labelledby="group-perms-title"></div>
+<p id="group-members-note" class="group-note" hidden></p>
+<button id="group-leave" class="devices-button group-leave" type="button" aria-haspopup="dialog" aria-controls="group-leave-confirm">Leave group</button>
+</div>
 </section>
 </aside>
 </div>
@@ -376,6 +385,12 @@
 <div class="unlink-actions"><button id="block-cancel" class="devices-button" type="button">Cancel</button><button id="block-ok" class="devices-button unlink-confirm" type="button">Block</button></div>
 </div></div>
 <p id="block-live" class="block-live" role="status" aria-live="polite" aria-atomic="true"></p>
+<!-- MSGR-15.4-DESKTOP: Leave group (groups.js) confirms first: the dialog names the group (textContent), Cancel is focused, Cancel / Escape send nothing and return focus to Leave group, only a trusted Leave leaves. The copy discloses what happens. Named gap: the design of record has no leave or confirm artboard; the dialog reuses the folder confirm (workspace.css .folder-confirm). -->
+<div id="group-leave-confirm" class="folder-confirm" role="alertdialog" aria-modal="true" aria-labelledby="group-leave-title" aria-describedby="group-leave-copy" hidden><div class="folder-confirm-panel">
+<h2 id="group-leave-title" class="folder-confirm-title">Leave <span id="group-leave-name"></span>?</h2>
+<p id="group-leave-copy" class="folder-confirm-copy">You stop getting this group's messages and can no longer send to it, and its members list is no longer shown here. Your phone and the members see that you left when they next check the group.</p>
+<div class="unlink-actions"><button id="group-leave-cancel" class="devices-button" type="button">Cancel</button><button id="group-leave-ok" class="devices-button unlink-confirm" type="button">Leave</button></div>
+</div></div>
 <!-- MSGR-15.3-DESKTOP: New group's and group edit's one polite region (groups.js), here beside the other page-level regions and never inside #details, which is display:none with no chat selected or details closed. -->
 <p id="group-live" class="group-live" role="status" aria-live="polite" aria-atomic="true"></p>
 <!-- MSGR-11.135-DESKTOP: a failed Block / Unblock (offline, limit, unavailable, failed) is also SHOWN here, from whichever entry point asked, until the next confirm, a done / unchanged answer or a chat switch. Deliberately not a live region: #block-live stays the one announcement. Reuses the Undo toast's card and the muted line (workspace.css .folder-undo, .picker-empty). -->

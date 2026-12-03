@@ -6,6 +6,7 @@
    description line). Named gaps: no create-group or group-edit artboard (the Add members picker and the details card are reused;
    no avatar initials or tints in the picker rows, no "Selected" side column), no group photo preview (only its state word). */
 .group-create, .group-info {
+  /* MSGR-15.4-DESKTOP: .group-members (inside .group-info) inherits these and adds its --gr-member-* below. */
   --gr-row-height: 56px;
   --gr-row-radius: var(--radius-2);
   --gr-check: 22px;
@@ -65,3 +66,27 @@
 .group-note[data-warn] { color: var(--color-warn); }
 .group-photo { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .group-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* MSGR-15.4-DESKTOP: the members list, permissions and Leave group in #group-info. A member row is DesktopAddMembers.dc.html's
+   person row (56 px min-height, 12 px padding and gap, 14 px radius, the 600-weight name over a 13 px muted line); the
+   permission rows reuse the Desktop.dc.html details card (.details-rows / .details-row: the 16 px surface card with 44 px rows,
+   "Who can send · All members"). Named gaps: no members-list, member-menu or leave artboard (the actions are the details
+   column's .devices-button; the Leave confirm is workspace.css .folder-confirm); no avatar initials or tints in member rows. */
+.group-members {
+  --gr-member-height: var(--gr-row-height);
+  --gr-member-pad: 12px;
+  --gr-member-gap: 12px;
+  --gr-member-sub: 0.8125rem;
+  display: flex; flex-direction: column; gap: var(--space-2);
+}
+.group-members[hidden], .group-leave[hidden] { display: none; }
+.group-members-list { display: flex; flex-direction: column; max-height: var(--ws-picker-max); overflow-y: auto; }
+.group-member {
+  flex-shrink: 0; min-height: var(--gr-member-height); padding: 0 var(--gr-member-pad); border-radius: var(--gr-row-radius);
+  display: flex; align-items: center; gap: var(--gr-member-gap); color: var(--color-text);
+}
+.group-member-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.group-member-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-member-role { font-size: var(--gr-member-sub); color: var(--color-muted); }
+.group-member-action { flex-shrink: 0; min-height: var(--size-control); }
+.group-member-action:focus-visible, .group-leave:focus-visible { outline: var(--gr-focus) solid var(--color-accent); outline-offset: var(--gr-focus); }
+.group-leave { min-height: var(--size-control); align-self: flex-start; color: var(--color-warn); }

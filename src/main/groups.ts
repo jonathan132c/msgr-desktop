@@ -5,6 +5,7 @@ import { chatRef, type Chats } from './chats.js';
 import { timerLabel } from './disappearing.js';
 import { defaultPermissions, encodeCreateBody, encodeGroupKeyDocument, encodePatchBody, groupAvatarLength, groupKeyBytes, maxGroupMembers,
   maxGroupText, openGroupState, sealGroupAvatar, sealGroupState, type GroupRecord, type GroupState } from './groups-codec.js';
+import { createGroupMembers } from './groups-members.js';
 import type { GroupsClient } from './groups-ports.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { MediaDecoder } from './media-decoder.js';
@@ -45,7 +46,8 @@ import { readApplied, type SyncStore } from './sync.js';
  *     media worker (a sanitized JPEG only), sealed under groupAvatarKey with a fresh random nonce (desktop-PROPOSED) and uploaded over MSGR-5.1's
  *     upload-url route; `upload` / `offline` / `refused` / `picture` distinct.
  * Off-schema records fail closed and are never overwritten; everything is wiped with the store. Keys and buffers are zeroed.
- * Nothing logs. Out of scope (MSGR-15.4 / 15.5): member add / remove / roles, leave, invite links.
+ * Nothing logs. MSGR-15.4-DESKTOP: member roles / removal / permissions / leave live in groups-members.ts over these seams
+ * (`members`). Out of scope: adding members (MSGR-15.6), invite links and approving a pending join (MSGR-15.5).
  */
 export const createRecordId = 'group-create', createFormat = 'msgr-group-create/1';
 export const infoRecordId = (groupId: string) => `group-info/${groupId}`;
@@ -273,6 +275,8 @@ export function createGroups(ports: GroupsPorts) {
     })().catch(() => undefined).finally(() => refreshing.delete(run));
     refreshing.add(run);
   };
+  // MSGR-15.4-DESKTOP: members / roles / permissions / leave over the same seams and edit queue (groups-members.ts).
+  const members = createGroupMembers<Ready>({ ready, groupOf, applyGroup, applyFresh, serial, client: () => ports.client(), listed: () => ports.chats().members() });
   const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const run = (work: () => Promise<CreateState>): Promise<CreateState> => {
     const p = work().catch(() => 'unavailable' as const).finally(() => { if (creating === p) creating = null; });
@@ -325,7 +329,7 @@ export function createGroups(ports: GroupsPorts) {
       const state: GroupState = { name, description: about, timerSeconds: group.timerSeconds, avatarAttachmentId: avatar };
       try { sealed = sealGroupState(state, key); } catch { return 'refused'; }
       const answer = await client.patch(group.groupId, encodePatchBody(group.revision, sealed));
-      if (answer.state === 'forbidden' || answer.state === 'offline') return answer.state;
+      if (answer.state === 'forbidden' || answer.state === 'offline' || answer.state === 'refused') return answer.state;
       if (answer.state === 'stale') {
         const fresh = await client.get(group.groupId);
         if (fresh.state === 'found') await applyFresh(r, group, fresh.record, key);
@@ -339,6 +343,8 @@ export function createGroups(ports: GroupsPorts) {
   }
 
   return Object.freeze({
+    /** MSGR-15.4-DESKTOP: the members list, admin actions and Leave (groups-members.ts). */
+    members,
     /** Creates ONE group of the contacts offered under `contactRefs` named `name`; throws (refused whole) on any malformed input. */
     create(contactRefs: readonly string[], name: string): Promise<Readonly<{ state: CreateState; ref: string }>> {
       if (!Array.isArray(contactRefs) || contactRefs.length < 1 || contactRefs.length >= maxGroupMembers || !contactRefs.every(isRef)
