@@ -417,7 +417,8 @@ export function createMessages(ports: MessagePorts): Messages {
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
           // Typing, like a receipt, only outside a group envelope: content-schema.md makes a group non-`text` doc Unsupported.
-        } else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
+          // MSGR-22.5-DESKTOP: one naming any groupId is never applied to the 1:1 entry (`unsupported`; the group piece routes it).
+        } else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null && !doc.grouped) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
         else if (doc?.kind === 'attachment' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
           // MSGR-11.112-DESKTOP: an unreadable account state throws here: `unavailable`, no pointer and no row (fails closed).
@@ -445,7 +446,7 @@ export function createMessages(ports: MessagePorts): Messages {
           // Stored only for a synced, unblocked group the sender is an active member of (bounded by the synced groups).
           refusal = !activeIn(readApplied(r.store), doc.groupId, aci) ? 'unknown-sender'
             : await peers.distribution(aci, from, doc.groupId, doc.distributionMessage) ? null : 'malformed';
-        } else refusal = doc === null ? 'malformed' : doc.kind === 'text' || (doc.kind === 'typing' && verdict.group === null) ? 'unknown-sender' : 'unsupported';
+        } else refusal = doc === null ? 'malformed' : doc.kind === 'text' || (doc.kind === 'typing' && verdict.group === null && !doc.grouped) ? 'unknown-sender' : 'unsupported';
       } catch { refusal = 'unavailable'; }
     }
     if (refusal) counts[refusal]++;

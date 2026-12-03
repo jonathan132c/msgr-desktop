@@ -90,7 +90,9 @@ test('AC1 every named row state through the production dispatcher: pinned, unrea
     const { rows } = await listAll(f);
     const by = (title) => rows.find((r) => r.title === title);
     assert.deepEqual(Object.keys(rows[0]), Object.keys(capabilities['chats.list'].response));
-    const strip = ({ schemaVersion, found, ref, activity, ...rest }) => rest;
+    // MSGR-22.5-DESKTOP: no typing service here, so `composing` is false on every row (chat-list-typing.test.mjs covers it).
+    assert.ok(rows.every((r) => r.composing === false));
+    const strip = ({ schemaVersion, found, ref, activity, composing, ...rest }) => rest;
     assert.deepEqual(strip(by('Mara Okafor')), { title: 'Mara Okafor', kind: 'direct', onTop: true, timeLabel: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(T - 3 * day).getUTCDay()],
       unreadCount: 1, mentioned: false, draftPreview: '' });
     assert.deepEqual(strip(by('Note to Self')), { title: 'Note to Self', kind: 'noteToSelf', onTop: true, timeLabel: '', unreadCount: 0, mentioned: false, draftPreview: '' });
@@ -100,7 +102,7 @@ test('AC1 every named row state through the production dispatcher: pinned, unrea
     assert.deepEqual(strip(rows[4]), { title: '', kind: 'direct', onTop: false, timeLabel: '', unreadCount: 0, mentioned: false, draftPreview: '' });
     assert.equal(new Set(rows.map((r) => r.ref)).size, 5, 'every row has its own stable ref');
     assert.deepEqual((await f.call('chats.list', { index: 5 })), { schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '',
-      unreadCount: 0, mentioned: false, draftPreview: '', activity: 0 });
+      unreadCount: 0, mentioned: false, draftPreview: '', activity: 0, composing: false });
     // A cleared draft disappears; the refs are stable across reads.
     await f.h.mailbox.saveDraft('conv-priya', '', T);
     const again = await listAll(f);

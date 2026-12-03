@@ -16,13 +16,16 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const base = process.argv[2];
 const pattern = process.argv[3] ?? 'MSGR-14.18';
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-14.18', 'MSGR-14.17', 'MSGR-11.134'].includes(pattern)) {
-  process.stderr.write('usage: node test/fixtures/typing/prefix-red.mjs <base-commit> [MSGR-14.18 | MSGR-14.17 | MSGR-11.134]\n'); process.exit(2);
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-14.18', 'MSGR-14.17', 'MSGR-11.134', 'MSGR-22.5'].includes(pattern)) {
+  process.stderr.write('usage: node test/fixtures/typing/prefix-red.mjs <base-commit> [MSGR-14.18 | MSGR-14.17 | MSGR-11.134 | MSGR-22.5]\n'); process.exit(2);
 }
-export const suites = ['test/typing.test.mjs'];
+// MSGR-22.5-DESKTOP: `... <base-commit> MSGR-22.5` runs the chat-list typing suites (main process + renderer, with the chat-list
+// UI fixture's IntersectionObserver seam overlaid) and writes retained/msgr-22-5-desktop-prefix-red.log.
+export const suites = pattern === 'MSGR-22.5' ? ['test/chat-list-typing.test.mjs', 'test/chat-list-typing-ui.test.mjs'] : ['test/typing.test.mjs'];
 /** The test-only files overlaid on the base: the suite and the message harness holding the lane / the next relay round trip. */
-const overlay = [...suites, 'test/fixtures/messages/harness.mjs'];
-const ticket = `${pattern}-DESKTOP`, log = pattern === 'MSGR-14.18' ? 'prefix-red-typing.log' : `prefix-red-typing-${pattern.toLowerCase().replace('.', '-')}.log`;
+const overlay = [...suites, 'test/fixtures/messages/harness.mjs', ...(pattern === 'MSGR-22.5' ? ['test/fixtures/chats/chats-ui.mjs'] : [])];
+const ticket = `${pattern}-DESKTOP`, log = pattern === 'MSGR-14.18' ? 'prefix-red-typing.log'
+  : pattern === 'MSGR-22.5' ? 'msgr-22-5-desktop-prefix-red.log' : `prefix-red-typing-${pattern.toLowerCase().replace('.', '-')}.log`;
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });

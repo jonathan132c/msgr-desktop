@@ -450,10 +450,11 @@ const chatReport = createChatReport({ store: () => openStore, linked: () => link
   chats: () => chats, search: () => search, saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now });
 // Typing indicators (MSGR-14.3-DESKTOP): in memory only. A typing document leaves only while the synced Typing indicators
 // switch is on and delivery is online, sealed by the message path to a listed, unblocked direct chat (never a request);
-// received ones show for 15 s on an unref'd timer, end on stopped / the sender's text, and are cleared on every reconnect.
+// received ones show for 15 s on an unref'd timer, end on stopped / the sender's text, and are cleared on every reconnect;
+// MSGR-22.5-DESKTOP: chats.list's `typing` shows them on the direct rows typingMayLeave admits (switch, block, listed).
 const typing = createTyping({ now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
   enabled: () => typingIndicatorsOn(openStore), online: () => delivery.status().state === 'online',
-  send: (ref, action) => messages.typing(ref, action), members: () => chats.members() });
+  send: (ref, action) => messages.typing(ref, action), members: () => chats.members(), mayShow: (aci) => chats.typingMayLeave(aci) });
 // Delivery and read receipts (MSGR-14.2-DESKTOP): one forward-only state per message in the account state. A peer's receipt
 // (decrypted by messages.ts) moves our message's state; reading the ACTIVE chat (messages.read) records its messages read in
 // one own-device readSync and, only with read receipts on in an accepted, unblocked direct chat, seals the peer one read
@@ -592,7 +593,7 @@ void app.whenReady().then(async () => {
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
-    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision()),
+    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing),
     ...profileBoundary({ profiles: () => profiles, store: () => openStore, chats: () => chats, own: ownAci, protection }),
     ...profileEditBoundary(() => profileEdit), ...groupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groups : null)),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,

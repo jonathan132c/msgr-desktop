@@ -1,0 +1,234 @@
+// MSGR-22.5-DESKTOP through the production UI: the verbatim chats.js (+ folders.js and sounds.js for the sound mute) in one vm
+// context (fixtures/chats/chats-ui.mjs), answered through the production dispatcher by the REAL message path
+// (fixtures/messages/harness.mjs: real libsignal peers, typing.ts and chats-boundary.ts composed as main.ts composes them).
+// Design of record: the board's ChatListTyping.dc.html (values in workspace.css). Each wait is on the effect's own signal: the
+// chat list's data-state per answered poll (second()), data-typing-changes per applied typing change, the folder strip /
+// menu signals. The renderer's timers run only on tick(); the main-process clock only on f.advance().
+// Pre-fix red run retained as fixtures/typing/retained/msgr-22-5-desktop-prefix-red.log (fixtures/typing/prefix-red.mjs <base> MSGR-22.5).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { encodeAccountDocument } from '../dist/main/account-sync-codec.js';
+import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
+import { typingShowMs } from '../dist/main/typing.js';
+import { events } from './fixtures/account-sync/phone.mjs';
+import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
+import { composeFolders } from './fixtures/folders/state.mjs';
+import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
+import { second, toggleSoundMute, withSounds } from './fixtures/sounds/sounds-ui.mjs';
+
+const ALICE = 'Alice Liddell', DRAFT = 'Call me when you’re free';
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+const typingDoc = (action, timestamp) => ({ v: 1, kind: 'typing', action, timestamp });
+const classes = (n) => n.className.split(' ');
+
+/** The production chat list over `f` (folders: + folders.js and sounds.js, so the row menu's sound mute exists). */
+async function ui(f, { folders = false, intersection = false } = {}) {
+  const folderState = folders ? composeFolders(f.h) : null;
+  const bridge = (channel, payload) => (folderState && channel.startsWith('chats.folder') ? folderState.call(channel, payload) : f.call(channel, payload));
+  const view = await loadChatsUi((channel, payload) => bridge(channel, JSON.parse(JSON.stringify(payload))), { folders, intersection });
+  await view.rendered(1);
+  if (folders) {
+    await view.until(() => view.by('folder-tabs').dataset.state === 'linked', 'the production folder menu is ready');
+    await withSounds(view);
+  }
+  return view;
+}
+/** Alice paired, a draft in her chat, the chat list shown. */
+async function setup(options) {
+  const f = await messagesFixture({ typing: true }), a1 = f.device(alice, 1);
+  await f.pairWith(a1);
+  await f.call('drafts.set', { ref: await f.ref(ALICE), text: DRAFT });
+  await f.settled('draft saved');
+  const view = await ui(f, options);
+  await second(view);
+  const start = async () => { await f.deliver([await f.frame(a1, typingDoc('started', f.h.clock.now))]); await second(view); };
+  return { f, a1, view, start };
+}
+/** What a row's typing state SHOWS: its .row-typing (text, dots), the preview and the accessible name. */
+function shows(view, title) {
+  const r = view.row(title), bottom = r.children[1].children[1];
+  const node = bottom.children.find((n) => classes(n).includes('row-typing')) ?? null, preview = bottom.children.find((n) => classes(n).includes('chat-row-preview'));
+  const dots = node ? node.children[1].children : [];
+  return { typing: node === null ? null : { text: node.textContent, swap: classes(node).includes('swap-in'), wrapperHidden: node.children[1].getAttribute('aria-hidden'),
+    dots: dots.map((d) => [d.className, d.getAttribute('aria-hidden')]) },
+  preview: preview.hidden ? null : preview.textContent, label: r.getAttribute('aria-label') };
+}
+const typingRows = (view) => view.rows.children.filter((r) => r.children[1].children[1].children.some((n) => classes(n).includes('row-typing'))).map((r) => r.dataset.title);
+const changes = (view) => Number(view.rows.dataset.typingChanges ?? 0);
+const shownTyping = { text: 'typing', swap: true, wrapperHidden: 'true', dots: [['typing-dot', 'true'], ['typing-dot', 'true'], ['typing-dot', 'true']] };
+/** The production account-state apply of `event`, as sync.ts hands a decrypted own-device document to it (on the lane). */
+const phoneApplies = (f, event) => f.h.sync.exclusive(() => f.h.account.apply({}, encodeAccountDocument(event)));
+
+test('MSGR-22.5 AC1 Alice\'s typing replaces her preview with .row-typing "typing" + three aria-hidden dots; time and badge unchanged; no other row', async () => {
+  const { f, view, start } = await setup();
+  try {
+    const before = view.showRows().rows, aliceBefore = shows(view, ALICE);
+    assert.deepEqual(aliceBefore, { typing: null, preview: `Draft: ${DRAFT}`, label: aliceBefore.label }, 'pre-fix red anchor: the draft preview, nothing typing');
+    const n = changes(view);
+    await start();
+    assert.deepEqual(shows(view, ALICE).typing, shownTyping);
+    assert.equal(shows(view, ALICE).preview, null, 'the preview is replaced while typing');
+    assert.deepEqual(typingRows(view), [ALICE], 'no other row has .row-typing');
+    const after = view.showRows().rows;
+    assert.deepEqual(after.map((r) => [r.title, r.time, r.unread, r.mention]), before.map((r) => [r.title, r.time, r.unread, r.mention]), 'time, unread badge and @ unchanged');
+    assert.equal(changes(view), n + 1, 'the renderer applied ONE typing change');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.5 AC2 the 15 s expiry on the controlled clock: ONE change event, .row-typing leaves and the "Draft: ..." preview returns with swap-in', async () => {
+  const { f, view, start } = await setup();
+  try {
+    await start();
+    const n = changes(view);
+    assert.equal(f.advance(typingShowMs), 1, 'the main process expiry timer fired through its own callback');
+    await second(view);
+    assert.equal(changes(view), n + 1, 'one change event for the clear');
+    const s = shows(view, ALICE), row = view.row(ALICE).children[1].children[1].children[0];
+    assert.deepEqual([s.typing, s.preview], [null, `Draft: ${DRAFT}`]);
+    assert.ok(classes(row).includes('swap-in'), 'the returning preview plays swap-in');
+    assert.ok(!s.label.includes('typing'), 'the accessible name lost the typing phrase');
+    await second(view);
+    assert.equal(changes(view), n + 1, 'an unchanged poll is no change event');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.5 AC5 the accessible name gains "typing" as ONE phrase; the dots are aria-hidden; the list holds no live region', async () => {
+  const { f, view, start } = await setup();
+  try {
+    const base = shows(view, ALICE).label;
+    await start();
+    const s = shows(view, ALICE);
+    assert.equal(s.label, `${base}, typing`, 'one appended phrase');
+    assert.equal(s.label.split('typing').length, 2, 'said once');
+    assert.ok(s.typing.dots.every(([, hidden]) => hidden === 'true') && s.typing.wrapperHidden === 'true');
+    const live = [];
+    const walk = (node) => { if (node.attrs?.['aria-live'] || ['status', 'alert', 'log'].includes(node.attrs?.role)) live.push(node.id ?? node.className); node.children.forEach(walk); };
+    walk(view.by('chat-list'));
+    assert.deepEqual(live, [], 'no aria-live / status region in the conversation list');
+    assert.ok(!view.announced.some((a) => a.text.includes('typing')), 'nothing announced the list\'s typing');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.5 AC4 the typing-indicators switch off: no .row-typing while the entry stays non-empty (switched on again it shows)', async () => {
+  const { f, view, start } = await setup();
+  try {
+    await start();
+    assert.deepEqual(typingRows(view), [ALICE], 'positive control: the entry shows');
+    await phoneApplies(f, events.privacySync(f.h.clock.now + 1, { typingIndicators: false })); await f.settled('switch off applied');
+    await second(view);
+    assert.deepEqual(typingRows(view), [], 'switch off: no row shows typing');
+    await phoneApplies(f, events.privacySync(f.h.clock.now + 2, { typingIndicators: true })); await f.settled('switch on applied');
+    await second(view);
+    assert.deepEqual(typingRows(view), [ALICE], 'the entry was non-empty all along (no clock moved)');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.5 AC4 a blocked conversation: no .row-typing while the entry stays non-empty (unblocked it shows)', async () => {
+  const { f, view, start } = await setup();
+  try {
+    await start();
+    assert.deepEqual(typingRows(view), [ALICE], 'positive control');
+    await phoneApplies(f, events.blockSync(f.h.clock.now + 1, alice, true)); await f.settled('block applied');
+    await second(view);
+    assert.ok(view.row(ALICE), 'the blocked direct chat is still listed');
+    assert.deepEqual(typingRows(view), [], 'blocked (the block:<aci> key): no typing');
+    await phoneApplies(f, events.blockSync(f.h.clock.now + 2, alice, false)); await f.settled('unblock applied');
+    await second(view);
+    assert.deepEqual(typingRows(view), [ALICE]);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.5 AC4 a pending request: never a row showing typing while the entry stays non-empty (accepted again it shows)', async () => {
+  const { f, view, start } = await setup();
+  try {
+    await start();
+    assert.deepEqual(typingRows(view), [ALICE], 'positive control');
+    const applied = readApplied(f.h.store()), original = applied.conversations.find((c) => c.kind === 'direct' && c.recipientAci === alice);
+    const put = (patch) => f.h.store().put(syncNamespace, linkedStateRecordId, { ...applied,
+      conversations: applied.conversations.map((c) => (c === original ? { ...c, ...patch } : c)) });
+    await put({ requestState: 'pending' });
+    await second(view);
+    assert.equal(view.row(ALICE), null, 'a request is never a chat row');
+    assert.deepEqual(typingRows(view), []);
+    assert.ok((await f.call('chats.status')).requests >= 1, 'it is a pending request now');
+    await put({});
+    await second(view);
+    assert.deepEqual(typingRows(view), [ALICE], 'the entry was non-empty all along');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.5 AC4 a sound-muted conversation (the production row menu): no .row-typing while the entry stays non-empty', async () => {
+  const { f, view, start } = await setup({ folders: true });
+  try {
+    await start();
+    assert.deepEqual(typingRows(view), [ALICE], 'positive control');
+    await toggleSoundMute(view, ALICE);
+    assert.deepEqual(typingRows(view), [], 'muted: the typing node left at once');
+    assert.equal(shows(view, ALICE).preview, `Draft: ${DRAFT}`);
+    assert.ok(shows(view, ALICE).label.endsWith(', sounds muted') && !shows(view, ALICE).label.includes('typing'), 'folders.js keeps its suffix');
+    await second(view);
+    assert.deepEqual(typingRows(view), [], 'still muted after the next poll (the main process still says typing)');
+    await toggleSoundMute(view, ALICE);
+    assert.deepEqual(typingRows(view), [ALICE], 'unmuted: typing shows again');
+    assert.ok(shows(view, ALICE).label.endsWith(', typing') && !shows(view, ALICE).label.includes('sounds muted'));
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.5 AC6 only an on-screen row holds .row-typing; an off-screen one gains it once scrolled into view (IntersectionObserver)', async () => {
+  const { f, view, start } = await setup({ intersection: true });
+  try {
+    await start();
+    assert.equal((await f.call('chats.list', { index: view.rows.children.indexOf(view.row(ALICE)) })).composing, true, 'the main process says typing');
+    assert.deepEqual(typingRows(view), [], 'off screen: no .row-typing element in the DOM');
+    assert.equal(shows(view, ALICE).preview, `Draft: ${DRAFT}`);
+    view.intersect([ALICE], true);
+    assert.deepEqual(shows(view, ALICE).typing, shownTyping, 'scrolled into view: it shows');
+    assert.ok(shows(view, ALICE).label.endsWith(', typing'));
+    view.intersect([ALICE], false);
+    assert.deepEqual(typingRows(view), [], 'scrolled away: removed again (nothing animates off screen)');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.5 AC3 the stylesheet: typing-bounce 1.2s ease-in-out infinite, delays 0 / .15s / .3s; reduced motion stops the dots (.9) and .swap-in', async () => {
+  const css = (await read('src/renderer/workspace.css')).replace(/\/\*[\s\S]*?\*\//g, ''), tokens = await read('src/renderer/tokens.css');
+  const rule = (source, selector) => source.match(new RegExp(`(?:^|\\n|\\})\\s*${selector.replace(/[.()-]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
+  const block = /@media \(prefers-reduced-motion: reduce\) \{\n([\s\S]*?)\n\}/.exec(css), reduced = block?.[1] ?? '';
+  const outside = css.slice(0, block.index) + css.slice(block.index + block[0].length);
+  const value = (name) => new RegExp(`${name}: ([^;]+);`).exec(css)?.[1];
+  // The dots (shared with the transcript row): 1.2s ease-in-out infinite; the 2nd / 3rd delayed .15s / .3s, the 1st not.
+  assert.match(rule(outside, '.typing-dot'), /animation: typing-bounce var\(--ws-typing-bounce-time\) ease-in-out infinite;/);
+  assert.deepEqual([value('--ws-typing-bounce-time'), value('--ws-typing-delay')], ['1.2s', '0.15s']);
+  assert.match(rule(outside, '.typing-dot:nth-child(2)'), /animation-delay: var\(--ws-typing-delay\);/);
+  assert.match(rule(outside, '.typing-dot:nth-child(3)'), /animation-delay: calc\(2 \* var\(--ws-typing-delay\)\);/);
+  assert.doesNotMatch(rule(outside, '.typing-dot'), /delay/);
+  assert.match(css, /@keyframes typing-bounce \{ 0%, 60%, 100% \{ transform: translateY\(0\); opacity: var\(--ws-typing-dim\); \} 30% \{ transform: translateY\(var\(--ws-typing-bounce\)\); opacity: 1; \} \}/);
+  // The list's dots: -3px lift, .5 rest, accent; scoped custom properties only (no second animation over the reduce rule).
+  assert.match(rule(outside, '.row-typing'), /--ws-typing-bounce: var\(--ws-row-typing-bounce\); --ws-typing-still: var\(--ws-row-typing-still\);/);
+  assert.match(rule(outside, '.row-typing'), /display: inline-flex; align-items: baseline; gap: var\(--ws-typing-gap\); color: var\(--color-accent\); font-size: var\(--ws-row-typing-size\);/);
+  assert.match(rule(outside, '.row-typing'), /font-weight: var\(--ws-row-typing-weight\);/);
+  assert.deepEqual(['--ws-row-typing-bounce', '--ws-row-typing-still', '--ws-typing-dim', '--ws-typing-gap', '--ws-row-typing-size', '--ws-row-typing-weight', '--ws-typing-dot', '--ws-typing-dot-radius']
+    .map(value), ['-3px', '0.9', '0.5', '3px', '0.9375rem', '500', '4px', '2px'], '15 px is 0.9375rem at the 16 px base (type scales with the OS text size)');
+  assert.equal(rule(outside, '.row-typing .typing-dot').trim(), 'background: var(--color-accent);');
+  assert.ok(![...outside.matchAll(/(?:^|\n|\})\s*([^{}@]+?) \{([^}]*)\}/g)].some((m) => /row-typing/.test(m[1]) && /animation/.test(m[2])), 'no row-typing rule animates');
+  // swap-in: 180ms ease-out from opacity 0 / translateY(3px).
+  assert.match(rule(outside, '.swap-in'), /animation: swap-in var\(--ws-swap-in-time\) ease-out both;/);
+  assert.deepEqual([value('--ws-swap-in-time'), value('--ws-swap-in-lift')], ['180ms', '3px']);
+  assert.match(css, /@keyframes swap-in \{ from \{ opacity: 0; transform: translateY\(var\(--ws-swap-in-lift\)\); \} to \{ opacity: 1; transform: none; \} \}/);
+  // Reduced motion: both resolve to animation: none, the dots at --ws-typing-still (.9 inside .row-typing).
+  assert.match(rule(reduced, '.typing-dot'), /^ animation: none; opacity: var\(--ws-typing-still\); $/);
+  assert.match(rule(reduced, '.swap-in'), /^ animation: none; $/);
+  // The accent is the design's: #C8F169 dark, #4A6A00 light (tokens.css; the measured colour: workspace-layout.test.mjs).
+  assert.match(/:root \{[^}]*\}/.exec(tokens)[0], /--color-accent: #C8F169;/);
+  assert.match(/:root\[data-theme="light"\] \{[^}]*\}/.exec(tokens)[0], /--color-accent: #4A6A00;/);
+  // The design of record's values (the board artboard, read in planning): -3px, .5 / 1, .9, 180ms, 3px.
+});
+
+test('MSGR-22.5 AC8 the renderer gains no authority and no typing code logs', async () => {
+  const chats = await read('src/renderer/chats.js'), typing = await read('src/main/typing.ts'), boundary = await read('src/main/chats-boundary.ts');
+  for (const [name, source] of [['chats.js', chats], ['typing.ts', typing], ['chats-boundary.ts', boundary]]) {
+    assert.doesNotMatch(source, /console\.|\blog\(/, `${name} logs nothing`);
+  }
+  assert.doesNotMatch(chats, /fetch\(|XMLHttpRequest|WebSocket|require\(|localStorage|indexedDB/, 'chats.js: no network or storage');
+  assert.doesNotMatch(chats, /aria-live|role', 'status'/, 'chats.js adds no live region');
+});
