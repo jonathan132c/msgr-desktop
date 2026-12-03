@@ -1,4 +1,4 @@
-import type { Chats, ChatRow, PickerContact } from './chats.js';
+import type { Chats, ChatMember, ChatRow, PickerContact } from './chats.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
 
 /**
@@ -48,7 +48,7 @@ const view = (r: ChatRow, now: number, activity: number, composing: boolean): Li
 const missing: ListView = Object.freeze({ schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '', unreadCount: 0,
   mentioned: false, draftPreview: '', activity: 0, composing: false });
 /** MSGR-22.5-DESKTOP: the typing service's chat-list read (typing.ts rowRefs()). */
-export type ChatsTyping = Readonly<{ rowRefs(): ReadonlySet<string> }>;
+export type ChatsTyping = Readonly<{ rowRefs(members?: readonly ChatMember[]): ReadonlySet<string> }>;
 /** 32-bit FNV-1a: a change detector over what the rows show, not a secret. */
 const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0; return h; };
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
@@ -75,7 +75,8 @@ export function chatsBoundary(chats: () => Chats, now: () => number, profileRevi
     // MSGR-22.5-DESKTOP: rows carry `composing`, so a typing change moves the revision exactly when a row's shown state changes
     // (a repeated start, or typing in a row that may not show it, moves nothing). Unavailable = nobody is typing (fail closed).
     let typingRefs: ReadonlySet<string> = new Set();
-    try { typingRefs = typing()?.rowRefs() ?? typingRefs; } catch { /* fail closed */ }
+    // MSGR-11.213-DESKTOP nit 2: the members overview() already built, so a poll while anyone types builds the list ONCE.
+    try { typingRefs = typing()?.rowRefs(o.members) ?? typingRefs; } catch { /* fail closed */ }
     const rows = listed.map((r, i) => view(r, at, activity[i] ?? 0, typingRefs.has(r.ref))), requests = o.requests;
     const contacts = o.contacts.slice(0, maxPickerContacts);
     // MSGR-19.3-DESKTOP: rows carry the activity token, so a message that leaves a row looking the same (the same minute, an

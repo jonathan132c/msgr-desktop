@@ -37,8 +37,8 @@ test('the production composition root (main.ts) gates typing on the synced switc
   const main = await read('src/main/main.ts');
   // The harness composes its own createTyping, so only this pins what the app ships.
   assert.match(main, /import \{ createTyping, typingIndicatorsOn \} from '\.\/typing\.js';/);
-  assert.match(main, /const typing = createTyping\(\{ now: Date\.now, timer: \(fn, ms\) => \{ const t = setTimeout\(fn, ms\); t\.unref\(\); return \(\) => clearTimeout\(t\); \},\n {2}enabled: \(\) => typingIndicatorsOn\(openStore\), online: \(\) => delivery\.status\(\)\.state === 'online',\n {2}send: \(ref, action\) => messages\.typing\(ref, action\), members: \(\) => chats\.members\(\), mayShow: \(aci\) => chats\.typingMayLeave\(aci\) \}\);/,
-    'the privacy gate, the online check, the real timer and (MSGR-22.5-DESKTOP) the chat list\'s eligibility');
+  assert.match(main, /const typing = createTyping\(\{ now: Date\.now, timer: \(fn, ms\) => \{ const t = setTimeout\(fn, ms\); t\.unref\(\); return \(\) => clearTimeout\(t\); \},\n {2}enabled: \(\) => typingIndicatorsOn\(openStore\), online: \(\) => delivery\.status\(\)\.state === 'online',\n {2}send: \(ref, action\) => messages\.typing\(ref, action\), members: \(\) => chats\.members\(\), mayShow: \(acis\) => chats\.typingMayShow\(acis\) \}\);/,
+    'the privacy gate, the online check, the real timer and (MSGR-22.5-DESKTOP) the chat list\'s eligibility (MSGR-11.213-DESKTOP: batched)');
   // MSGR-22.5-DESKTOP: chats.list reads that same typing service.
   assert.match(main, /\.\.\.chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing\)/);
   assert.match(main, /typing: \(conversationId, aci, action, sentAt\) => typing\.received\(conversationId, aci, action, sentAt\)/, 'received typing reaches the service');

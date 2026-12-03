@@ -32,6 +32,8 @@ import { readPrivacySettings } from './privacy-state.js';
  *     shows (fail closed). A group row never shows typing here (the group piece owns it). No cap: every entry is kept and
  *     listed. revision() moves exactly once per EFFECTIVE change of the map: a new entry, a cleared one (stopped, the sender's
  *     message, the expiry timer's own callback) or a reset() that cleared any; a repeated `started` only re-arms its timer.
+ *     MSGR-11.213-DESKTOP: rowRefs() asks `mayShow` ONCE for all typing peers (chats.ts typingMayShow: one fresh read, not one
+ *     typingMayLeave per peer) and takes the caller's already built chat list when given (chats.status: overview()'s members).
  * Nothing here logs, stores or names an aci outside the main process.
  */
 export const typingResendMs = 10_000, typingIdleMs = 5_000, typingShowMs = 15_000;
@@ -48,8 +50,9 @@ export interface TypingPorts {
   send(rowRef: string, action: TypingAction): Promise<boolean>;
   /** The rows the chat list shows now (chats.ts members()). */
   members(): readonly ChatMember[];
-  /** MSGR-22.5-DESKTOP: whether the direct peer `aci`'s typing may show in the chat list now (chats.ts typingMayLeave); absent = never. */
-  mayShow?(aci: string): boolean;
+  /** MSGR-22.5-DESKTOP: which of the direct peers `acis` may show typing in the chat list now (MSGR-11.213-DESKTOP nit 1: ONE
+   * call per rowRefs(), main.ts chats.ts typingMayShow, typingMayLeave's rule over one read); absent = never. */
+  mayShow?(acis: readonly string[]): ReadonlySet<string>;
 }
 export type TypingStatus = Readonly<{ active: boolean; phrase: string }>;
 export type TypingStats = Readonly<{ sent: number; suppressed: number; shown: number; expired: number }>;
@@ -62,8 +65,9 @@ export interface Typing {
   /** Clears every shown indicator (each authenticated (re)connect, a wipe). */
   reset(): void;
   stats(): TypingStats;
-  /** MSGR-22.5-DESKTOP: the opaque refs of the listed direct rows that show typing now (see the module comment). */
-  rowRefs(): ReadonlySet<string>;
+  /** MSGR-22.5-DESKTOP: the opaque refs of the listed direct rows that show typing now (see the module comment).
+   * MSGR-11.213-DESKTOP nit 2: `members` = the chat list the caller already built (chats-boundary.ts: overview()'s), else members(). */
+  rowRefs(members?: readonly ChatMember[]): ReadonlySet<string>;
   /** MSGR-22.5-DESKTOP: moves exactly once per effective change of the shown entries. */
   revision(): number;
   /** Resolves when every queued signal has been handed to the outbox (or refused). */
@@ -154,15 +158,19 @@ export function createTyping(ports: TypingPorts): Typing {
     },
     reset(): void { if (shown.size > 0) revision++; for (const chat of shown.values()) for (const e of chat.values()) e.cancel(); shown.clear(); lastStopped.clear(); },
     stats: (): TypingStats => Object.freeze({ ...stats }),
-    rowRefs(): ReadonlySet<string> {
+    rowRefs(listed?: readonly ChatMember[]): ReadonlySet<string> {
       // Nothing shown: no chat-list read at all (the common case of every chats.status).
       if (shown.size === 0 || !ports.mayShow) return new Set();
-      const refs = new Set<string>();
-      for (const m of members()) {
-        if (m.row.kind !== 'direct' || m.aci === null || !shown.has(m.id)) continue;
-        try { if (ports.mayShow(m.aci)) refs.add(m.row.ref); } catch { /* fail closed: not shown */ }
+      const candidates: { aci: string; ref: string }[] = [];
+      for (const m of listed ?? members()) {
+        if (m.row.kind === 'direct' && m.aci !== null && shown.has(m.id)) candidates.push({ aci: m.aci, ref: m.row.ref });
       }
-      return refs;
+      if (candidates.length === 0) return new Set();
+      // MSGR-11.213-DESKTOP nit 1: ONE eligibility read for every typing peer (per-peer failures fail closed inside it).
+      try {
+        const admitted = ports.mayShow(candidates.map((c) => c.aci));
+        return new Set(candidates.filter((c) => admitted.has(c.aci)).map((c) => c.ref));
+      } catch { return new Set(); /* fail closed: none shown */ }
     },
     revision: (): number => revision,
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },

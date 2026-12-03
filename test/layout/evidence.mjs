@@ -75,11 +75,13 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-14.28-DESKTOP: the emoji-only rule the entrypoint loads before search.js (its rows measured by test/layout/text-size.mjs).
   'src/renderer/emoji-only.js', 'src/renderer/profile.js']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
-export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#4A6A00 light / #C8F169 dark) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays';
-/** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it. */
-export function rowTypingVerdict({ theme, typing, dots }) {
+export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#4A6A00 light / #C8F169 dark) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
+/** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
+ * MSGR-11.213-DESKTOP: also the dots wrapper's padding, the list row's without the transcript's 1 px left pad (which stays). */
+export function rowTypingVerdict({ theme, typing, dots, pad }) {
   const accent = theme === 'light' ? 'rgb(74, 106, 0)' : 'rgb(200, 241, 105)';
-  return typing.color === accent && typing.size === 15 && typing.weight === '500' && typing.display === 'flex' && typing.align === 'baseline'
+  return pad?.row === '0px 0px 4px' && pad?.transcript === '0px 0px 4px 1px'
+    && typing.color === accent && typing.size === 15 && typing.weight === '500' && typing.display === 'flex' && typing.align === 'baseline'
     && typing.gap === '3px' && dots.length === 3 && dots.every((d) => d.bg === accent && d.w === 4 && d.h === 4 && d.radius === '2px' && d.name === 'typing-bounce'
       && d.duration === '1.2s' && d.timing === 'ease-in-out' && d.count === 'infinite') && dots.map((d) => d.delay).join(' ') === '0s 0.15s 0.3s';
 }

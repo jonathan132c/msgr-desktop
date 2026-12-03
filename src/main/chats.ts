@@ -98,6 +98,8 @@ export interface Chats {
   members(): readonly ChatMember[];
   /** Current typing switch, listed direct peer and the shared block rule (blockDecides), without deriving rows; main process only, fail closed. */
   typingMayLeave(peerAci: string): boolean;
+  /** MSGR-11.213-DESKTOP: the peers of `peerAcis` typingMayLeave admits, over ONE fresh read for all of them (main process only, fail closed). */
+  typingMayShow(peerAcis: readonly string[]): ReadonlySet<string>;
   /** How many message requests pending() lists (never among the rows). */
   requests(): number;
   /** MSGR-13.6-DESKTOP: the message requests (pending, not blocked, not accepted), newest first; [] when unlinked or unreadable. */
@@ -106,8 +108,9 @@ export interface Chats {
   contacts(): readonly PickerContact[];
   /** MSGR-15.3-DESKTOP (main process only): the acis of the contacts offered NOW under `refs`, in order; null when any is not offered. */
   offeredAcis(refs: readonly string[]): readonly string[] | null;
-  /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs). */
-  overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; requests: number; contacts: readonly PickerContact[] }>;
+  /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs); MSGR-11.213-DESKTOP: also the
+   * members() list the rows were built from (main process only), so the poll's typing read builds no second list. */
+  overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; members: readonly ChatMember[]; requests: number; contacts: readonly PickerContact[] }>;
   /** Opens the conversation of the contact currently offered under `contactRef`: the existing thread or exactly one new
    * one; its row ref, or null (unknown ref, contact no longer offered, unreadable state). */
   start(contactRef: string): Promise<string | null>;
@@ -202,30 +205,50 @@ export function createChats(ports: ChatsPorts): Chats {
   /**
    * MSGR-11.104-DESKTOP: fresh on every seal/retry, never cached. Validate each eligibility record once, sharing the list's
    * acceptance, activity and removal rules without drafts, row projections or sorting. Full snapshot validation still scans.
+   * MSGR-11.213-DESKTOP nit 1: the reads are typingReads() (one fresh read per CALL, null = nobody may show typing) and the
+   * per-peer rule typingAdmits(), so typingMayShow() checks a whole chat list's typing peers over ONE read while
+   * typingMayLeave() keeps its own fresh read per seal.
    */
+  const typingReads = () => {
+    const store = ports.linked() ? ports.store() : null;
+    if (!store) return null;
+    const applied = readApplied(store);
+    if (!applied) return null;
+    const versions = readAccountState(store).versions;
+    // MSGR-16.1-DESKTOP: the EFFECTIVE switch (privacy-state.ts: converged privacySync over the snapshot, a pending restrictive
+    // change or an unapplied retry fails closed), never the snapshot alone; over the two records already read here.
+    if (privacyOver(store, applied, versions)?.typingIndicators !== true) return null;
+    const activity = new Map(readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords)
+      .map((a) => [a.conversationId, a]));
+    const started = readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations);
+    const removed = readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations);
+    return { applied, versions, activity, started, hidden: hiddenIn({ removed }) };
+  };
+  const typingAdmits = (r: NonNullable<ReturnType<typeof typingReads>>, aci: string): boolean => {
+    if (!isLowerUuid(aci)) return false;
+    const direct = r.applied.conversations.filter((c) => c.kind === 'direct' && c.recipientAci === aci);
+    // THE shared block rule: an existing block:<aci> key decides, so a newer Unblock wins over a stale snapshot flag.
+    if (blockDecides(r.versions, r.applied.conversations, aci)) return false;
+    const accepts = { accepted: new Set(r.versions[acceptKey(aci)] !== undefined ? [aci] : []) };
+    const visible = (id: string, since: number | null) => !r.hidden(id, lastActivity(r.activity.get(id), since));
+    // ANY synced direct conversation supersedes a local start, including a pending or removed one.
+    return direct.length > 0 ? direct.some((c) => accepted(accepts, c) && visible(c.id, null))
+      : r.started.some((s) => s.recipientAci === aci && visible(s.id, s.startedAt));
+  };
   const typingMayLeave = (aci: string): boolean => {
     try {
-      const store = ports.linked() ? ports.store() : null;
-      if (!store || !isLowerUuid(aci)) return false;
-      const applied = readApplied(store);
-      if (!applied) return false;
-      const versions = readAccountState(store).versions;
-      // MSGR-16.1-DESKTOP: the EFFECTIVE switch (privacy-state.ts: converged privacySync over the snapshot, a pending restrictive
-      // change or an unapplied retry fails closed), never the snapshot alone; over the two records already read here.
-      if (privacyOver(store, applied, versions)?.typingIndicators !== true) return false;
-      const direct = applied.conversations.filter((c) => c.kind === 'direct' && c.recipientAci === aci);
-      // THE shared block rule: an existing block:<aci> key decides, so a newer Unblock wins over a stale snapshot flag.
-      if (blockDecides(versions, applied.conversations, aci)) return false;
-      const activity = new Map(readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords)
-        .map((a) => [a.conversationId, a]));
-      const started = readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations);
-      const removed = readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations);
-      const hidden = hiddenIn({ removed }), accepts = { accepted: new Set(versions[acceptKey(aci)] !== undefined ? [aci] : []) };
-      const visible = (id: string, since: number | null) => !hidden(id, lastActivity(activity.get(id), since));
-      // ANY synced direct conversation supersedes a local start, including a pending or removed one.
-      return direct.length > 0 ? direct.some((c) => accepted(accepts, c) && visible(c.id, null))
-        : started.some((s) => s.recipientAci === aci && visible(s.id, s.startedAt));
+      if (!isLowerUuid(aci)) return false;
+      const r = typingReads();
+      return r !== null && typingAdmits(r, aci);
     } catch { return false; }
+  };
+  const typingMayShow = (acis: readonly string[]): ReadonlySet<string> => {
+    const shown = new Set<string>();
+    try {
+      const r = typingReads();
+      if (r !== null) for (const aci of acis) { try { if (typingAdmits(r, aci)) shown.add(aci); } catch { /* fail closed: this peer not shown */ } }
+    } catch { /* fail closed: nobody shown */ }
+    return shown;
   };
   function membersOf(v: View): ChatMember[] {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
@@ -297,6 +320,7 @@ export function createChats(ports: ChatsPorts): Chats {
     rows: () => Object.freeze(safe(rowsOf, [])),
     members: () => Object.freeze(safe(membersOf, [])),
     typingMayLeave,
+    typingMayShow,
     requests: () => safe(requestsOf, 0),
     pending: () => Object.freeze(safe(pendingOf, [])),
     contacts: () => Object.freeze(safe(namesOf, [])),
@@ -307,9 +331,11 @@ export function createChats(ports: ChatsPorts): Chats {
     }, null),
     overview: () => {
       const linked = ports.linked();
-      const seen = linked ? safe<{ rows: ChatRow[]; requests: number; contacts: PickerContact[] } | null>(
-        (v) => ({ rows: rowsOf(v), requests: requestsOf(v), contacts: namesOf(v) }), null) : null;
-      return Object.freeze({ linked, rows: Object.freeze(seen?.rows ?? []), requests: seen?.requests ?? 0, contacts: Object.freeze(seen?.contacts ?? []) });
+      const seen = linked ? safe<{ members: ChatMember[]; requests: number; contacts: PickerContact[] } | null>(
+        (v) => ({ members: membersOf(v), requests: requestsOf(v), contacts: namesOf(v) }), null) : null;
+      const members = seen?.members ?? [];
+      return Object.freeze({ linked, rows: Object.freeze(members.map((m) => m.row)), members: Object.freeze(members), requests: seen?.requests ?? 0,
+        contacts: Object.freeze(seen?.contacts ?? []) });
     },
     start: (pick: string) => serial(async () => {
       if (!isRef(pick)) return null;

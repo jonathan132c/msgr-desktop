@@ -303,6 +303,13 @@ for (const { name, report } of reports) {
     assert.deepEqual(rt.map((x) => x.typing.color), ['rgb(74, 106, 0)', 'rgb(200, 241, 105)'], '#4A6A00 light, #C8F169 dark');
     for (const x of rt) assert.ok(rowTypingVerdict(x), JSON.stringify(x));
   });
+  // MSGR-11.213-DESKTOP nit 3, MEASURED: the list row's dots wrapper has no left padding (ChatListTyping.dc.html: padding-bottom
+  // 4px only), while the transcript's #typing dots keep Desktop.dc.html's 1 px (the negative control: the shared rule did not move).
+  test(`MSGR-11.213-DESKTOP ${name}: the row's dots wrapper measures no left padding; the transcript row's keeps its 1 px`, () => {
+    const rt = report.measurements.rowTyping;
+    assert.deepEqual(rt.map((x) => [x.theme, x.pad?.row, x.pad?.transcript]),
+      [['light', '0px 0px 4px', '0px 0px 4px 1px'], ['dark', '0px 0px 4px', '0px 0px 4px 1px']]);
+  });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));
     for (const file of report.screenshots) {
