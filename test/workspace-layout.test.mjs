@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { layoutDigest, reportName, reportsDir, repoRoot, requiredChecks, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
+import { layoutDigest, reportName, reportsDir, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
@@ -293,6 +293,15 @@ for (const { name, report } of reports) {
       assert.notEqual(tokens['color-muted'], tokens['color-on-accent-muted'], `${theme}: the measured meta colour tells the bubble-less meta from the accent one`);
       assert.equal(ownEmoji.metaSize, own.metaSize, `${theme}: the meta keeps its size`);
     }
+  });
+  // MSGR-22.5-DESKTOP AC1 / AC3, MEASURED in the production window in both active themes (the vm DOM has no cascade): the chat
+  // row's .row-typing computes the design's accent, #4A6A00 light / #C8F169 dark, at 15 px weight 500, and its dots run the
+  // shared typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays.
+  test(`MSGR-22.5-DESKTOP ${name}: the row's typing text and dots measure the accent per theme and the shared bounce`, () => {
+    const rt = report.measurements.rowTyping;
+    assert.deepEqual(rt.map((x) => x.theme), ['light', 'dark']);
+    assert.deepEqual(rt.map((x) => x.typing.color), ['rgb(74, 106, 0)', 'rgb(200, 241, 105)'], '#4A6A00 light, #C8F169 dark');
+    for (const x of rt) assert.ok(rowTypingVerdict(x), JSON.stringify(x));
   });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));

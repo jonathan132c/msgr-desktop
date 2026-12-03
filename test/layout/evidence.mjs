@@ -74,6 +74,15 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'test/layout/link-width.mjs',
   // MSGR-14.28-DESKTOP: the emoji-only rule the entrypoint loads before search.js (its rows measured by test/layout/text-size.mjs).
   'src/renderer/emoji-only.js', 'src/renderer/profile.js']);
+/** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
+export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#4A6A00 light / #C8F169 dark) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays';
+/** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it. */
+export function rowTypingVerdict({ theme, typing, dots }) {
+  const accent = theme === 'light' ? 'rgb(74, 106, 0)' : 'rgb(200, 241, 105)';
+  return typing.color === accent && typing.size === 15 && typing.weight === '500' && typing.display === 'flex' && typing.align === 'baseline'
+    && typing.gap === '3px' && dots.length === 3 && dots.every((d) => d.bg === accent && d.w === 4 && d.h === 4 && d.radius === '2px' && d.name === 'typing-bounce'
+      && d.duration === '1.2s' && d.timing === 'ease-in-out' && d.count === 'infinite') && dots.map((d) => d.delay).join(' ') === '0s 0.15s 0.3s';
+}
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
 /** MSGR-13.4-DESKTOP: the design of record's sample user folders, placed between the fixed All and Unread tabs. */
@@ -207,4 +216,5 @@ export const requiredChecks = Object.freeze([
   'MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
   'MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',
   'MSGR-14.28: the bubble-less own row keeps its time and delivery state visible: text and meta in the regular text / muted colours, the meta at its regular size',
+  rowTypingCheck,
 ]);

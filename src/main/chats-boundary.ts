@@ -5,7 +5,9 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  * The chat list capabilities (MSGR-13.2-DESKTOP), reached only through dispatchCapability(). They return no aci, number,
  * number hash, username of a titled conversation, conversation id, profile/group key or other key: a row is its title
  * (empty when the phone has none; the renderer shows "Unknown"), kind, `onTop` (pinned), a time label, the unread count,
- * the mention flag, a one-line draft preview, an opaque `ref` and (MSGR-19.3-DESKTOP) an opaque per-launch `activity` token.
+ * the mention flag, a one-line draft preview, an opaque `ref`, (MSGR-19.3-DESKTOP) an opaque per-launch `activity` token and
+ * (MSGR-22.5-DESKTOP) the boolean `composing`: the direct peer is typing and may show it now (typing.ts rowRefs(); no name or
+ * aci; not named `typing`, since no capability field may contain "pin", as privacy.status's `indicators`).
  *   - chats.status: linked, how many rows / message requests / picker contacts, and a `revision` that changes whenever
  *     anything a row or the picker shows changes, or a row's activity token moves (MSGR-19.3-DESKTOP: the renderer
  *     refetches rows only then, and its in-app notifications look for new messages only then);
@@ -41,17 +43,20 @@ const preview = (text: string) => {
   return line.length > maxPreview ? `${line.slice(0, maxPreview - 1)}…` : line;
 };
 type ListView = CapabilityContract['chats.list']['response'];
-const view = (r: ChatRow, now: number, activity: number): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title, kind: r.kind, onTop: r.pinned,
-  timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: preview(r.draft), activity });
+const view = (r: ChatRow, now: number, activity: number, composing: boolean): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title, kind: r.kind, onTop: r.pinned,
+  timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: preview(r.draft), activity, composing });
 const missing: ListView = Object.freeze({ schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '', unreadCount: 0,
-  mentioned: false, draftPreview: '', activity: 0 });
+  mentioned: false, draftPreview: '', activity: 0, composing: false });
+/** MSGR-22.5-DESKTOP: the typing service's chat-list read (typing.ts rowRefs()). */
+export type ChatsTyping = Readonly<{ rowRefs(): ReadonlySet<string> }>;
 /** 32-bit FNV-1a: a change detector over what the rows show, not a secret. */
 const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0; return h; };
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
 
 type Snapshot = { linked: boolean; rows: readonly ListView[]; requests: number; contacts: readonly PickerContact[]; revision: number };
 
-export function chatsBoundary(chats: () => Chats, now: () => number, profileRevision: () => number = () => 0): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
+export function chatsBoundary(chats: () => Chats, now: () => number, profileRevision: () => number = () => 0,
+  typing: () => ChatsTyping | null = () => null): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
   let snapshot: Snapshot | null = null, tokens = 0;
   // MSGR-19.3-DESKTOP: a row's `activity` is an opaque per-launch token, never a time: it takes the next number whenever
   // the row's latest activity time moves (rows that moved together numbered oldest first), so the renderer can see which
@@ -67,7 +72,11 @@ export function chatsBoundary(chats: () => Chats, now: () => number, profileRevi
   };
   const derive = (): Snapshot => {
     const o = chats().overview(), at = now(), listed = o.rows.slice(0, maxListedChats), activity = activityOf(listed);
-    const rows = listed.map((r, i) => view(r, at, activity[i] ?? 0)), requests = o.requests;
+    // MSGR-22.5-DESKTOP: rows carry `composing`, so a typing change moves the revision exactly when a row's shown state changes
+    // (a repeated start, or typing in a row that may not show it, moves nothing). Unavailable = nobody is typing (fail closed).
+    let typingRefs: ReadonlySet<string> = new Set();
+    try { typingRefs = typing()?.rowRefs() ?? typingRefs; } catch { /* fail closed */ }
+    const rows = listed.map((r, i) => view(r, at, activity[i] ?? 0, typingRefs.has(r.ref))), requests = o.requests;
     const contacts = o.contacts.slice(0, maxPickerContacts);
     // MSGR-19.3-DESKTOP: rows carry the activity token, so a message that leaves a row looking the same (the same minute, an
     // unread count read back to where it was) still moves the revision once.

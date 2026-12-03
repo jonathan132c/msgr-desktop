@@ -168,7 +168,9 @@ function compose(h, state) {
     return recorders.get(s);
   };
   const typing = createTyping({ now: () => h.clock.now, timer: typingTimer, enabled: () => typingIndicatorsOn(h.store()),
-    online: () => h.session.status().state === 'online', send: (ref, action) => messages.typing(ref, action), members: () => h.chats.members() });
+    online: () => h.session.status().state === 'online', send: (ref, action) => messages.typing(ref, action), members: () => h.chats.members(),
+    // MSGR-22.5-DESKTOP: the chat list's eligibility, as main.ts composes it.
+    mayShow: (aci) => h.chats.typingMayLeave(aci) });
   // MSGR-14.2-DESKTOP: receipts composed as main.ts composes them (the message path's sendReceipt, the account sync's emit).
   const receipts = createReceipts({ context: () => h.context(), store: () => h.store(), now: () => h.clock.now, chats: () => h.chats, search: () => h.search,
     history: () => h.search, emit: (event) => h.account.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
@@ -225,7 +227,8 @@ function compose(h, state) {
   h.hooks.settled.push(() => deletes.settled());
   // MSGR-14.8-DESKTOP: pins composed as main.ts composes them (the listed chats, the message path's lane, the account sync's emit).
   const pins = createPins({ members: () => h.chats.members(), lane: () => messages.pinLane(), emit: (event) => h.account.emit(event) });
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...messageDeleteBoundary(() => deletes),
+  // MSGR-22.5-DESKTOP: chats.list reads the typing service's rows, as main.ts composes it.
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing), ...messageDeleteBoundary(() => deletes),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now), ...(state.typing ? typingBoundary(() => typing) : {}),

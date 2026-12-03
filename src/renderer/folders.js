@@ -89,7 +89,11 @@
   // Only a name this script wrote is stripped (a chat title may itself end in the suffix).
   const mutedSuffix = ', sounds muted', named = new WeakMap();
   const markMuted = (row, on) => {
+    const was = row.dataset.muted;
     row.dataset.muted = String(on);
+    // MSGR-22.5-DESKTOP: a changed mute is told to chats.js (a muted row never shows typing) BEFORE the name below is
+    // re-derived, so the name chats.js rewrites is the one this suffix logic then reads.
+    if (was !== row.dataset.muted) row.dispatchEvent(new CustomEvent('msgr:muted', { bubbles: true }));
     const name = row.getAttribute('aria-label');
     if (typeof name !== 'string') return;
     const base = named.get(row) === name ? name.slice(0, -mutedSuffix.length) : name, next = on ? base + mutedSuffix : base;

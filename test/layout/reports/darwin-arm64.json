@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "acb87c7a726ef975bc86923657fca6ff218cf2fc09e628126dbc24f87f2ee7f8",
-  "startedAt": "2026-12-02T10:20:22.623Z",
+  "sourceDigest": "6c2d9d3c250b7d7e64bfb9c56247101b891d9f5d9fcb31b0da5ad7374e35036f",
+  "startedAt": "2026-12-03T16:57:00.823Z",
   "result": "pass",
   "checks": [
     {
@@ -5983,6 +5983,104 @@
           }
         }
       ]
+    },
+    {
+      "name": "MSGR-22.5: a direct row's .row-typing measures the accent (#4A6A00 light / #C8F169 dark) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line's flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays",
+      "pass": true,
+      "observed": [
+        {
+          "theme": "light",
+          "typing": {
+            "color": "rgb(74, 106, 0)",
+            "size": 15,
+            "weight": "500",
+            "display": "flex",
+            "align": "baseline",
+            "gap": "3px"
+          },
+          "dots": [
+            {
+              "bg": "rgb(74, 106, 0)",
+              "w": 4,
+              "h": 4,
+              "radius": "2px",
+              "name": "typing-bounce",
+              "duration": "1.2s",
+              "timing": "ease-in-out",
+              "count": "infinite",
+              "delay": "0s"
+            },
+            {
+              "bg": "rgb(74, 106, 0)",
+              "w": 4,
+              "h": 4,
+              "radius": "2px",
+              "name": "typing-bounce",
+              "duration": "1.2s",
+              "timing": "ease-in-out",
+              "count": "infinite",
+              "delay": "0.15s"
+            },
+            {
+              "bg": "rgb(74, 106, 0)",
+              "w": 4,
+              "h": 4,
+              "radius": "2px",
+              "name": "typing-bounce",
+              "duration": "1.2s",
+              "timing": "ease-in-out",
+              "count": "infinite",
+              "delay": "0.3s"
+            }
+          ]
+        },
+        {
+          "theme": "dark",
+          "typing": {
+            "color": "rgb(200, 241, 105)",
+            "size": 15,
+            "weight": "500",
+            "display": "flex",
+            "align": "baseline",
+            "gap": "3px"
+          },
+          "dots": [
+            {
+              "bg": "rgb(200, 241, 105)",
+              "w": 4,
+              "h": 4,
+              "radius": "2px",
+              "name": "typing-bounce",
+              "duration": "1.2s",
+              "timing": "ease-in-out",
+              "count": "infinite",
+              "delay": "0s"
+            },
+            {
+              "bg": "rgb(200, 241, 105)",
+              "w": 4,
+              "h": 4,
+              "radius": "2px",
+              "name": "typing-bounce",
+              "duration": "1.2s",
+              "timing": "ease-in-out",
+              "count": "infinite",
+              "delay": "0.15s"
+            },
+            {
+              "bg": "rgb(200, 241, 105)",
+              "w": 4,
+              "h": 4,
+              "radius": "2px",
+              "name": "typing-bounce",
+              "duration": "1.2s",
+              "timing": "ease-in-out",
+              "count": "infinite",
+              "delay": "0.3s"
+            }
+          ]
+        }
+      ]
     }
   ],
   "measurements": {
@@ -10414,6 +10512,100 @@
           "color-muted": "rgb(155, 167, 166)",
           "color-on-accent-muted": "rgb(46, 61, 10)"
         }
+      }
+    ],
+    "rowTyping": [
+      {
+        "theme": "light",
+        "typing": {
+          "color": "rgb(74, 106, 0)",
+          "size": 15,
+          "weight": "500",
+          "display": "flex",
+          "align": "baseline",
+          "gap": "3px"
+        },
+        "dots": [
+          {
+            "bg": "rgb(74, 106, 0)",
+            "w": 4,
+            "h": 4,
+            "radius": "2px",
+            "name": "typing-bounce",
+            "duration": "1.2s",
+            "timing": "ease-in-out",
+            "count": "infinite",
+            "delay": "0s"
+          },
+          {
+            "bg": "rgb(74, 106, 0)",
+            "w": 4,
+            "h": 4,
+            "radius": "2px",
+            "name": "typing-bounce",
+            "duration": "1.2s",
+            "timing": "ease-in-out",
+            "count": "infinite",
+            "delay": "0.15s"
+          },
+          {
+            "bg": "rgb(74, 106, 0)",
+            "w": 4,
+            "h": 4,
+            "radius": "2px",
+            "name": "typing-bounce",
+            "duration": "1.2s",
+            "timing": "ease-in-out",
+            "count": "infinite",
+            "delay": "0.3s"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "typing": {
+          "color": "rgb(200, 241, 105)",
+          "size": 15,
+          "weight": "500",
+          "display": "flex",
+          "align": "baseline",
+          "gap": "3px"
+        },
+        "dots": [
+          {
+            "bg": "rgb(200, 241, 105)",
+            "w": 4,
+            "h": 4,
+            "radius": "2px",
+            "name": "typing-bounce",
+            "duration": "1.2s",
+            "timing": "ease-in-out",
+            "count": "infinite",
+            "delay": "0s"
+          },
+          {
+            "bg": "rgb(200, 241, 105)",
+            "w": 4,
+            "h": 4,
+            "radius": "2px",
+            "name": "typing-bounce",
+            "duration": "1.2s",
+            "timing": "ease-in-out",
+            "count": "infinite",
+            "delay": "0.15s"
+          },
+          {
+            "bg": "rgb(200, 241, 105)",
+            "w": 4,
+            "h": 4,
+            "radius": "2px",
+            "name": "typing-bounce",
+            "duration": "1.2s",
+            "timing": "ease-in-out",
+            "count": "infinite",
+            "delay": "0.3s"
+          }
+        ]
       }
     ],
     "textSize": {

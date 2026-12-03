@@ -65,6 +65,12 @@
   --ws-typing-shimmer-size: 250% 100%;   /* reference background-size */
   --ws-typing-dim: 0.5;                  /* reference dot opacity at rest; 1 at the top of the bounce */
   --ws-typing-still: 0.8;                /* reference reduced-motion dot opacity */
+  --ws-row-typing-size: 0.9375rem;       /* MSGR-22.5: ChatListTyping.dc.html .row-typing (15 px at the 16 px base, weight 500, accent) */
+  --ws-row-typing-weight: 500;
+  --ws-row-typing-bounce: -3px;          /* reference typing-bounce: translateY(-3px) at 30% (the list's dots) */
+  --ws-row-typing-still: 0.9;            /* reference reduced-motion: .typing-dot{animation:none;opacity:.9} */
+  --ws-swap-in-time: 180ms;              /* reference .swap-in: swap-in 180ms ease-out both */
+  --ws-swap-in-lift: 3px;                /* reference swap-in: from translateY(3px) */
   --ws-clip: 1px;                        /* MSGR-14.3: the visually hidden live phrase's box (not a visual value) */
   --ws-safety-columns: 4;                /* MSGR-15.2: 3 lines of 4 groups (msgr-ios docs/safety-numbers.md: 12 groups of 5) */
   --ws-safety-digits-size: 1.0625rem;         /* MSGR-15.2: the digits at the header name size, in the mono token font (no reference artboard) */
@@ -430,6 +436,19 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .typing-dot:nth-child(3) { animation-delay: calc(2 * var(--ws-typing-delay)); }
 @keyframes typing-shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @keyframes typing-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: var(--ws-typing-dim); } 30% { transform: translateY(var(--ws-typing-bounce)); opacity: 1; } }
+/* MSGR-22.5-DESKTOP: a direct chat row's typing state, the board's ChatListTyping.dc.html (design of record:
+   subprojects/boards/MSGR/design/msgr/ChatListTyping.dc.html; named gap: not among this repo's design/exports). chats.js
+   swaps the muted preview for span.row-typing ("typing" + the three dots) on an on-screen, unmuted row, each swap playing
+   .swap-in. The dots are the transcript row's own .typing-dot rule and typing-bounce keyframes (1.2 s ease-in-out infinite,
+   .15 s / .3 s delays), re-coloured and re-scaled ONLY through scoped custom properties (-3 px lift; .9 still opacity under
+   reduced motion), so the one reduce rule above stops them too and nothing re-animates them over it. */
+.row-typing { --ws-typing-bounce: var(--ws-row-typing-bounce); --ws-typing-still: var(--ws-row-typing-still); flex: 1; min-width: 0;
+  display: inline-flex; align-items: baseline; gap: var(--ws-typing-gap); color: var(--color-accent); font-size: var(--ws-row-typing-size);
+  font-weight: var(--ws-row-typing-weight); }
+.row-typing-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-typing .typing-dot { background: var(--color-accent); }
+.swap-in { animation: swap-in var(--ws-swap-in-time) ease-out both; }
+@keyframes swap-in { from { opacity: 0; transform: translateY(var(--ws-swap-in-lift)); } to { opacity: 1; transform: none; } }
 /* MSGR-21.3-DESKTOP message motion: the board's MessageMotion.dc.html keyframes, ported as they are. Only an ARRIVAL animates
    (search.js marks a row data-arrived and sets its data-arrive-delay to 0 / 70 / 140 ms, removing both when the entrance ends),
    and only in the ACTIVE #transcript: a multi-chat preview's transcript has no id, so it never matches. A sent bubble starts
@@ -462,6 +481,7 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 @media (prefers-reduced-motion: reduce) {
   .typing-text { animation: none; color: var(--color-muted); background: none; }
   .typing-dot { animation: none; opacity: var(--ws-typing-still); }
+  .swap-in { animation: none; }
   #transcript > .msg-own[data-arrived], #transcript > .msg[data-arrived] > .msg-bubble { animation: fade-only var(--ws-fade-only-time) both; animation-delay: var(--ws-arrive-delay); }
   #transcript > .msg[data-arrived] { animation: none; }
 }

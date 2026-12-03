@@ -10,7 +10,7 @@
 import { BrowserWindow } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
-import { contentHeight, emojiOnlyVerdict, textSizes, widths } from './evidence.mjs';
+import { contentHeight, emojiOnlyVerdict, rowTypingCheck, rowTypingVerdict, textSizes, widths } from './evidence.mjs';
 
 const entry = fileURLToPath(new URL('../../dist/renderer/index.html', import.meta.url));
 
@@ -79,6 +79,24 @@ const emojiScan = `(() => { const t = document.getElementById('transcript'), el 
   const out = { rows, tokens: Object.fromEntries(['color-raised', 'color-accent', 'color-text', 'color-muted', 'color-on-accent-muted'].map((n) => [n, resolve('--' + n)])) };
   for (const n of [...t.children].slice(-rows.length)) n.remove(); probe.remove(); return out; })()`;
 
+/** MSGR-22.5-DESKTOP: a chat row built as chats.js builds it (button.chat-row > span.chat-row-text > top + bottom, the bottom
+ *  holding the hidden preview and chats.js's span.row-typing: "typing" + span.typing-dots of three span.typing-dot), appended to
+ *  #chat-rows; then the typing text's and dots' computed styles (the window has no bridge, so chats.js itself lists nothing). */
+const rowTypingScan = `(() => { const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
+  const row = el('button', 'chat-row'), text = el('span', 'chat-row-text'), top = el('span', 'chat-row-top'), bottom = el('span', 'chat-row-bottom');
+  const preview = el('span', 'chat-row-preview', 'Draft: Call me'); preview.hidden = true;
+  const typing = el('span', 'row-typing swap-in'), dots = el('span', 'typing-dots');
+  for (let i = 0; i < 3; i++) dots.append(el('span', 'typing-dot'));
+  typing.append(el('span', 'row-typing-text', 'typing'), dots); top.append(el('span', 'chat-row-name', 'Mara Okafor'), el('span', 'chat-row-time', '14:06'));
+  bottom.append(preview, typing); text.append(top, bottom); row.append(el('span', 'avatar', 'MO'), text);
+  document.getElementById('chat-rows').append(row);
+  const cs = (e) => getComputedStyle(e), t = cs(typing);
+  const out = { typing: { color: t.color, size: parseFloat(t.fontSize), weight: t.fontWeight, display: t.display, align: t.alignItems, gap: t.columnGap },
+    dots: [...dots.children].map((d) => { const s = cs(d), r = d.getBoundingClientRect();
+      return { bg: s.backgroundColor, w: r.width, h: r.height, radius: s.borderTopLeftRadius, name: s.animationName, duration: s.animationDuration,
+        timing: s.animationTimingFunction, count: s.animationIterationCount, delay: s.animationDelay }; }) };
+  row.remove(); return out; })()`;
+
 export async function probeTextSize({ check, report, within }) {
   const scans = {}, wins = [];
   try {
@@ -102,6 +120,13 @@ export async function probeTextSize({ check, report, within }) {
       emoji.push({ theme, ...(await w.run(emojiScan, `emoji-only scan (${theme})`)) });
     }
     report.measurements.emojiOnly = emoji;
+    // MSGR-22.5-DESKTOP: the chat row's typing state, in the same workspace window, in both active themes.
+    const rowTyping = [];
+    for (const theme of ['light', 'dark']) {
+      await w.run(`document.documentElement.dataset.theme = '${theme}'; true`, `row typing theme ${theme}`);
+      rowTyping.push({ theme, ...(await w.run(rowTypingScan, `row typing scan (${theme})`)) });
+    }
+    report.measurements.rowTyping = rowTyping;
   } finally {
     for (const win of wins) win.destroy();
   }
@@ -132,4 +157,6 @@ export async function probeTextSize({ check, report, within }) {
     e.length === 2 && e.every((x) => emojiOnlyVerdict(x).size && emojiOnlyVerdict(x).bubbles), e);
   check('MSGR-14.28: the bubble-less own row keeps its time and delivery state visible: text and meta in the regular text / muted colours, the meta at its regular size',
     e.length === 2 && e.every((x) => emojiOnlyVerdict(x).meta), e);
+  const rt = report.measurements.rowTyping;
+  check(rowTypingCheck, rt.length === 2 && rt.map((x) => x.theme).join(' ') === 'light dark' && rt.every(rowTypingVerdict), rt);
 }

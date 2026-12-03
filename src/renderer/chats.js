@@ -17,7 +17,14 @@
 // per revision / opening. chats.status is polled every second while the page is visible, every five seconds while it is
 // hidden (MSGR-11.71-DESKTOP). A failed poll changes nothing (only an unlinked answer disables New message). Text is written
 // with textContent only.
-// Signals: #chat-rows data-state once per poll answer, #picker data-state once per picker step.
+// MSGR-22.5-DESKTOP (ChatListTyping.dc.html): while chats.list says a DIRECT row's peer is typing (`composing`, decided in the main
+// process: switch, block, listed, never a request), the row's preview is replaced by span.row-typing ("typing" + three
+// aria-hidden .typing-dot) and its accessible name gains ", typing"; when it clears the preview (incl. "Draft: ...") returns,
+// each swap playing .swap-in. Only an ON-SCREEN row holds .row-typing (an IntersectionObserver over the rows; without one every
+// row counts as on screen), so off-screen rows animate nothing and gain it when scrolled in; a sound-muted row (folders.js
+// data-muted="true", announced by its msgr:muted event) never holds it. No live region: the list says nothing by itself.
+// Signals: #chat-rows data-state once per poll answer, #picker data-state once per picker step; MSGR-22.5-DESKTOP #chat-rows
+// data-typing-changes once per applied poll whose typing rows changed, with one msgr:typing event.
 (() => {
   const by = (id) => document.getElementById(id);
   const rows = by('chat-rows'), requests = by('chat-requests'), compose = by('new-message');
@@ -44,6 +51,30 @@
 
   // Rows, kept by ref: built once, then re-painted and moved only where the order changed.
   const made = new Map();
+  // MSGR-22.5-DESKTOP: the typing swap. Shown only while the main process says typing, the row is on screen and not muted.
+  const typingNode = () => {
+    const node = el('span', 'row-typing swap-in'), dots = el('span', 'typing-dots');
+    dots.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) { const dot = el('span', 'typing-dot'); dot.setAttribute('aria-hidden', 'true'); dots.append(dot); }
+    const text = el('span', 'row-typing-text'); text.textContent = 'typing';
+    node.append(text, dots);
+    return node;
+  };
+  const named = (p) => (p.typingNode ? `${p.label}, typing` : p.label);
+  const swapTyping = (p) => {
+    const show = p.typing && p.onScreen && p.row.dataset.muted !== 'true';
+    if (show === (p.typingNode !== null)) return;
+    if (show) { p.typingNode = typingNode(); p.preview.hidden = true; p.preview.parentNode.insertBefore(p.typingNode, p.preview.nextSibling); }
+    else { p.typingNode.remove(); p.typingNode = null; p.preview.className = 'chat-row-preview swap-in'; p.preview.hidden = false; }
+    p.row.setAttribute('aria-label', named(p));
+  };
+  const rowOf = (node) => { const p = made.get(node?.dataset?.ref); return p && p.row === node ? p : null; };
+  // The rows' on-screen set (the list is not windowed: every row is in the DOM, so visibility is measured, not assumed).
+  const onScreen = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
+    for (const e of entries) { const p = rowOf(e.target); if (p) { p.onScreen = e.isIntersecting === true; swapTyping(p); } }
+  }) : null;
+  // folders.js says when a row's sound mute changed (before it re-names the row), so a muted row drops its typing at once.
+  rows.addEventListener('msgr:muted', (event) => { const p = rowOf(event.target); if (p) swapTyping(p); });
   const make = (ref) => {
     const row = el('button', 'chat-row'); row.type = 'button'; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false');
     const avatar = el('span', 'avatar'), text = el('span', 'chat-row-text'), top = el('span', 'chat-row-top'), bottom = el('span', 'chat-row-bottom');
@@ -52,8 +83,10 @@
     avatar.setAttribute('aria-hidden', 'true'); mention.textContent = '@';
     top.append(name, time); bottom.append(preview, mention, badge); text.append(top, bottom); row.append(avatar, text);
     avatar.dataset.profileRef = ref;
-    const parts = { row, avatar, name, time, preview, mention, badge };
+    // MSGR-22.5-DESKTOP: without an IntersectionObserver every row counts as on screen.
+    const parts = { row, avatar, name, time, preview, mention, badge, label: '', typing: false, typingNode: null, onScreen: onScreen === null };
     made.set(ref, parts);
+    onScreen?.observe(row);
     return parts;
   };
   const paint = (p, r) => {
@@ -75,11 +108,15 @@
     write(p.preview, draft !== '' ? `Draft: ${draft}` : '');
     p.mention.hidden = r.mentioned !== true;
     p.badge.hidden = unread === 0; write(p.badge, unread === 0 ? '' : String(unread));
-    p.row.setAttribute('aria-label', [title, time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', '));
+    // MSGR-22.5-DESKTOP: the typing phrase joins the label as ONE more phrase while .row-typing shows (direct rows only).
+    p.label = [title, time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
+    p.typing = r.composing === true && d.kind === 'direct';
+    swapTyping(p);
+    p.row.setAttribute('aria-label', named(p));
   };
   const place = (list) => {
     const keep = new Set(list.map((r) => r.ref));
-    for (const [ref, p] of made) if (!keep.has(ref)) { p.row.remove(); made.delete(ref); }
+    for (const [ref, p] of made) if (!keep.has(ref)) { onScreen?.unobserve(p.row); p.row.remove(); made.delete(ref); }
     list.forEach((r, i) => {
       const p = made.get(r.ref) ?? make(r.ref);
       paint(p, r);
@@ -89,7 +126,9 @@
   };
   const showRequests = (n) => { requests.hidden = n === 0; write(requests, n === 0 ? '' : `${n} message ${n === 1 ? 'request' : 'requests'}`); };
 
-  let linked = false, revision = null, picked = null, snapshots = 0, asks = 0, polls = Promise.resolve();
+  let linked = false, revision = null, picked = null, snapshots = 0, asks = 0, polls = Promise.resolve(), typingChanges = 0;
+  /** The refs the main process says are typing, in row order, as one comparable string. */
+  const typingRefs = () => Array.from(made.values()).filter((p) => p.typing).map((p) => p.row.dataset.ref).join(' ');
   /** Indices 0..n-1 of `channel`, requested together (the main process serves them from one snapshot). MSGR-11.71-DESKTOP
    *  N3 (one IPC per index) is declined, reasons in docs/evidence/chats-nits-msgr-11.71-desktop.md: each index is an O(1)
    *  read of the snapshot chats.status already derived (no re-derivation), the fan-out runs only when the revision moves or
@@ -113,7 +152,12 @@
     if (!linked) close(false, true);
     if (s !== null && s.revision !== revision) {
       const list = linked ? await fetchRows(count(s.rows, 500)) : [];
-      if (list !== null) { place(list); showRequests(linked ? count(s.requests, 100000) : 0); revision = s.revision; applied = true; changed = true; }
+      if (list !== null) {
+        const before = typingRefs();
+        place(list); showRequests(linked ? count(s.requests, 100000) : 0); revision = s.revision; applied = true; changed = true;
+        // MSGR-22.5-DESKTOP: ONE change event per applied answer whose typing rows changed (signal: data-typing-changes).
+        if (before !== typingRefs()) { rows.dataset.typingChanges = String(++typingChanges); rows.dispatchEvent(new CustomEvent('msgr:typing', { detail: { changes: typingChanges } })); }
+      }
     }
     rows.dataset.state = s === null ? 'unavailable' : linked ? 'linked' : 'unlinked';
     // Only a successfully applied snapshot can drive arrival detection. A failed list must be retried, not consumed.

@@ -28,7 +28,9 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     for distribution id = groupId (link-native.ts peerSessions distribution()).
  *   - typing {v, kind, action, timestamp} (MSGR-14.3-DESKTOP, content-schema.md "Typing started" / "Typing stopped"): action
  *     `started` | `stopped`; written canonical/padded like a text and read with the same rules (unknown fields ignored; any
- *     other action or a non-integer timestamp makes it null, which the caller counts `malformed`).
+ *     other action or a non-integer timestamp makes it null, which the caller counts `malformed`). MSGR-22.5-DESKTOP: a typing
+ *     document carrying ANY groupId (the group piece's addition) is read with `grouped: true`, so messages.ts never applies it
+ *     to a 1:1 conversation; nothing is written differently (the contract record is unchanged).
  *   - attachment (MSGR-14.10-DESKTOP): read by attachments-codec.ts decodeAttachmentValue (the MSGR-5.5-IOS file pointers);
  *     an off-shape one is null (Unsupported); written by attachments-codec.ts encodeAttachment.
  *   - receipt {v, kind, type, timestamps} (MSGR-14.2-DESKTOP, MSGR-4.6-IOS): `type` is "delivery" | "read" and `timestamps`
@@ -132,7 +134,7 @@ export type PeerLinkPreview = Readonly<{ url: string; title: string | null; desc
 import { profileKey } from './profile-codec.js';
 
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview; profileKey?: string }>;
-export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number }>;
+export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number; grouped?: true }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
 export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
@@ -257,7 +259,7 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   }
   if (value.kind === typingKind) {
     if (!(typingActions as readonly unknown[]).includes(value.action) || !count(value.timestamp)) return null;
-    return Object.freeze({ kind: 'typing', action: value.action as TypingAction, timestamp: value.timestamp });
+    return Object.freeze({ kind: 'typing', action: value.action as TypingAction, timestamp: value.timestamp, ...(value.groupId !== undefined ? { grouped: true as const } : {}) });
   }
   if (value.kind === distributionKind) {
     if (!isLowerUuid(value.groupId) || typeof value.distributionMessage !== 'string' || value.distributionMessage === '') return null;
