@@ -16,7 +16,8 @@ import type { DeviceAuth } from './unlink.js';
  *   - the outbox is flushed oldest first over PUT /v1/messages/:aci, or PUT /v1/groups/:id/messages for a group entry
  *     (MSGR-14.1-DESKTOP; outbox.ts: sent is persisted, 409/410 park);
  *   - MSGR-14.3-DESKTOP: sendNow() sends one ephemeral batch (typing) once while online, bypassing the outbox entirely: no
- *     entry is written, nothing is retried or parked, and a reconnect can never send it; its answer still goes to `answered`;
+ *     entry is written, nothing is retried or parked, and a reconnect can never send it; its answer still goes to `answered`
+ *     (MSGR-22.3-DESKTOP: a `group: true` batch takes the group route, PUT /v1/groups/:id/messages);
  * A 426 PROTOCOL_INCOMPATIBLE answer (on a flush or on the watcher's probe) makes the session `incompatible` for good:
  * it stops flushing and acknowledging, exposes the server's accepted range and update destination, and never retries
  * with another protocol version. Messages are opaque ciphertext here; nothing decrypts, logs or reaches the renderer
@@ -62,8 +63,10 @@ export interface DeliverySession {
    * MSGR-14.3-DESKTOP: sends one already-encrypted EPHEMERAL batch (typing) once, now, never through the persisted outbox and
    * never retried, parked or kept: null at once when offline/unlinked/incompatible/stopped or when the send threw, else the
    * server's answer, which also reaches `answered`, so a 409/410 corrects the device set exactly as for an outbox entry.
+   * MSGR-22.3-DESKTOP: `group: true` = a group typing batch (items carry destinationAci) over PUT /v1/groups/<id>/messages, the
+   * route an outbox group entry takes; still ephemeral, and its answer reaches `answered` with group: true.
    */
-  sendNow(input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }): Promise<SendAnswer | null>;
+  sendNow(input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }): Promise<SendAnswer | null>;
   /** Flushes the outbox when online; null when nothing may be sent (offline, unlinked, incompatible, stopped). */
   flush(): Promise<FlushResult | null>;
   /** Enters the terminal incompatible state with the server's advice. */
@@ -148,11 +151,12 @@ export function createDeliverySession(ports: DeliveryPorts): DeliverySession {
       void flush();
       return entry;
     },
-    sendNow: async (input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }) => {
+    sendNow: async (input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }) => {
       const ctx = linked();
       if (stopped || compat || open === 0 || !ctx) return null;
       const entry: OutboxEntry = Object.freeze({ id: input.id, destinationAci: String(input.destinationAci).toLowerCase(), timestamp: input.timestamp,
-        messages: Object.freeze(input.messages.map((m) => Object.freeze({ ...m }))), state: 'pending' as const, reason: null });
+        messages: Object.freeze(input.messages.map((m) => Object.freeze({ ...m }))), state: 'pending' as const, reason: null,
+        ...(input.group === true ? { group: true as const } : {}) });
       const answer = await track(ports.send(ctx.deviceAuth(), entry)).catch(() => null);
       if (!answer) return null;
       try { ports.answered?.(entry, answer); } catch { /* a consumer's failure never changes the session */ }

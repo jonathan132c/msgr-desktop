@@ -97,6 +97,64 @@ test('MSGR-14.3-DESKTOP consumed typing: the production encoder writes the conte
   for (const [action, ts] of [['paused', 1], ['started', -1], ['started', 1.5]]) assert.throws(() => encodeTyping(action, ts), /typing refused/);
 });
 
+// MSGR-22.3-DESKTOP: the typing.groupId vectors, parsed from docs/content-schema.md (copied from msgr-android, the owner), so
+// the doc and the codec cannot drift apart.
+const schemaVectors = (doc) => new Map([...doc.matchAll(/```json vector=(\S+)([^\n]*)\n([^\n]*)\n```/g)].map((m) => [m[1], { attrs: m[2].trim(), line: m[3] }]));
+const groupVectors = schemaVectors(await readFile(new URL('../docs/content-schema.md', import.meta.url), 'utf8'));
+const vectorGroupId = '5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e';
+
+test('MSGR-22.3 typing.groupId: encodeTyping with a groupId writes the docs/content-schema.md group vectors byte for byte (producer field order), padded 160', () => {
+  for (const [name, action, ts] of [['typing-started-group', 'started', 1700000000000], ['typing-stopped-group', 'stopped', 1700000002000]]) {
+    const v = groupVectors.get(name);
+    assert.ok(v, `docs/content-schema.md carries ${name}`);
+    assert.equal(v.attrs, 'bytes=117 padded=160');
+    assert.equal(Buffer.byteLength(v.line), 117);
+    const bytes = encodeTyping(action, ts, vectorGroupId);
+    assert.equal(bytes.length, 160);
+    assert.equal(Buffer.compare(bytes, padded(v.line)), 0, `${name}: pre-fix red anchor (no groupId was ever written)`);
+    assert.deepEqual(decodePeerDocument(bytes), { kind: 'typing', action, timestamp: ts, groupId: vectorGroupId }, `${name} reads back with its groupId`);
+  }
+});
+
+test('MSGR-22.3 typing.groupId: a present but unsafe groupId is unreadable WHOLE (never a 1:1 signal); the encoder refuses it', () => {
+  for (const bad of ['', 'a/b', 'x'.repeat(129), 'café', 'a b', 7, null, true]) {
+    const doc = `{"v":1,"kind":"typing","action":"started","timestamp":1,"groupId":${JSON.stringify(bad)}}`;
+    assert.equal(decodePeerDocument(padded(doc)), null, `pre-fix red anchor: ${doc} was read as a (grouped) typing`);
+    if (typeof bad === 'string') assert.throws(() => encodeTyping('started', 1, bad), /typing refused/);
+  }
+  // The grammar's edges are admitted, case kept.
+  for (const ok of ['a', 'A_b-9', 'x'.repeat(128)]) assert.equal(decodePeerDocument(encodeTyping('stopped', 2, ok)).groupId, ok);
+});
+
+test('MSGR-22.3 regression: a typing WITHOUT groupId keeps its sorted canonical bytes and reads back with no groupId', () => {
+  const started = '{"action":"started","kind":"typing","timestamp":1800000300000,"v":1}';
+  assert.deepEqual(encodeTyping('started', 1800000300000), padded(started));
+  assert.deepEqual(encodeTyping('started', 1800000300000, undefined), padded(started));
+  assert.equal(Object.hasOwn(decodePeerDocument(padded(started)), 'groupId'), false);
+});
+
+test('MSGR-22.3 the group vectors are byte-identical to the producer\'s copy (msgr-android docs/content-schema.md) when that checkout is beside this repo', async (t) => {
+  const { existsSync } = await import('node:fs');
+  const found = ['../../msgr-android/docs/content-schema.md', '../../../msgr-android/docs/content-schema.md'].map((p) => new URL(p, import.meta.url)).find((u) => existsSync(u));
+  if (!found) { t.skip('the msgr-android checkout is not beside this repo (named: byte parity checked where the workspace has it)'); return; }
+  const producer = schemaVectors(await readFile(found, 'utf8'));
+  for (const name of ['typing-started-group', 'typing-stopped-group']) {
+    assert.ok(producer.has(name), `the producer publishes ${name}`);
+    assert.equal(Buffer.compare(Buffer.from(groupVectors.get(name).line), Buffer.from(producer.get(name).line)), 0, `${name} byte for byte`);
+    assert.equal(groupVectors.get(name).attrs, producer.get(name).attrs);
+  }
+});
+
+test('MSGR-22.3 record: declares the typing.groupId addition with both vectors, the typing-tagged group route and chats.list.composingPhrase', async () => {
+  const r = parseYamlSubset(await readFile(new URL('../contracts/msgr-22-3-desktop.yaml', import.meta.url), 'utf8'));
+  assert.equal(r.key, 'MSGR-22.3-DESKTOP');
+  assert.deepEqual([r.contentDocument.kind, r.contentDocument.addedField, r.contentDocument.optional], ['typing', 'groupId', true]);
+  for (const name of ['typing-started-group', 'typing-stopped-group']) assert.equal(r.contentDocument.vectors[name], groupVectors.get(name).line, name);
+  assert.match(r.sendPath.route, /PUT \/v1\/groups\/<groupId>\/messages/);
+  assert.match(r.sendPath.envelopeType, /^typing on EVERY item/);
+  assert.deepEqual(r.exposedSurface, { capabilities: [], widenedResponses: ['chats.list.composingPhrase'], registrationApi: false, recoveryKeyApi: false });
+});
+
 test('MSGR-14.3-DESKTOP record: owns exactly the typing pair, consumes the transcribed typing document, depends on nothing new', async () => {
   const typing = parseYamlSubset(await readFile(new URL('../contracts/msgr-14-3-desktop.yaml', import.meta.url), 'utf8'));
   assert.equal(typing.key, 'MSGR-14.3-DESKTOP');

@@ -1,6 +1,6 @@
 {
   "schema": "msgr-profile-cases/1",
-  "sourceDigest": "a8090e02ae58431647db7ff1a32ac1db6be8c261cf86c2fb8c9420387a50817a",
+  "sourceDigest": "0e703e55d8c9a69a139421cf1e86769a9188add0ec133c39462195f74b282d6b",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "groups": {
@@ -13,7 +13,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "453b60aa59ee84f2e8f4e328723d2b1b4f4bfebc0d036d02b61d656d451a5053",
+      "tapDigest": "7a51f0028ebae99bd1d4db0058b32e791f6296fcad111b7e8900632baf7aa164",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -43,7 +43,7 @@
         "test/profile-codec.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "c94fd8f0c2034e4befa8b055d62e2f1b26ab298d863e57d234043aee3dea0b2a",
+      "tapDigest": "11abc107f9d66434168b13b40acbdd8866461876be1f2e9458d055719a29b7e7",
       "cases": [
         "iOS vectors pin profile field keys, padded names and about, and the raw avatar seal",
         "native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces",
@@ -59,7 +59,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "98ef61293fd6a72a72e1ce67a020eb88cdb90a5823ee421c82f528374c9a883d",
+      "tapDigest": "7fc36443b4035fcb33206d1cbe923791b12c270ff32eeeac093a8490f6be79f4",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -77,7 +77,7 @@
         "test/media-isolation.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "f4e410cd567225d21ed882ff4ab860d6094361158877030481b2c3acc13ba62d",
+      "tapDigest": "2a986e545922b919d88190af9587136379efa0aba040485c4024240b29849473",
       "cases": [
         "the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)",
         "a worker process forked with that environment inherits no environment variable (not the test runner's)",
@@ -140,7 +140,7 @@
         "test/lint-coverage.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "21cb75a9e821eb3e4f63b4efabc6a801d53eb0f71411e326dcfc73593e04ba9e",
+      "tapDigest": "2f44334659bc5acd2c43d3f7031f50b9f97f4696b7b78c27405c86e1f7ebb259",
       "cases": [
         "AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map",
         "AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling",
@@ -262,6 +262,11 @@
         "draftSync: the production encoder writes the independently written canonical bytes, and the decoder refuses any other shape whole",
         "consumed text: the production encoder writes the content-schema.md vectors byte for byte, and reads them back",
         "MSGR-14.3-DESKTOP consumed typing: the production encoder writes the content-schema.md typing vectors byte for byte, and reads them back",
+        "MSGR-22.3 typing.groupId: encodeTyping with a groupId writes the docs/content-schema.md group vectors byte for byte (producer field order), padded 160",
+        "MSGR-22.3 typing.groupId: a present but unsafe groupId is unreadable WHOLE (never a 1:1 signal); the encoder refuses it",
+        "MSGR-22.3 regression: a typing WITHOUT groupId keeps its sorted canonical bytes and reads back with no groupId",
+        "MSGR-22.3 the group vectors are byte-identical to the producer's copy (msgr-android docs/content-schema.md) when that checkout is beside this repo",
+        "MSGR-22.3 record: declares the typing.groupId addition with both vectors, the typing-tagged group route and chats.list.composingPhrase",
         "MSGR-14.3-DESKTOP record: owns exactly the typing pair, consumes the transcribed typing document, depends on nothing new",
         "MSGR-11.122 peer consumption deletes persisted EC record",
         "AC1 send: sealed only to the devices of Alice's server-corrected set, each decrypts the exact text once; the phone gets its sentSync",

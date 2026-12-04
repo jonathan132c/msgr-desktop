@@ -72,7 +72,11 @@ import type { Ready, SyncPorts } from './sync.js';
  *     outbox, never `sends`/`outbound`; sealed on the lane, its round trip awaited only after the lane is released), a 409/410 corrects the device set with the same bounded immediate re-send, and a
  *     failed or refused send is gone, so no later reconnect, flush or 200 can send it. MSGR-14.18-DESKTOP: seal() re-checks the
     switch, the listed direct row and the block on the lane right before each seal (re-send too; chats.ts typingMayLeave, MSGR-11.104-DESKTOP), and drops it on any change. A received typing document (a typing-tagged envelope of either byte form, or an older peer's prekey/ciphertext one; a typing tag on any other document is `unsupported`), authorized before decryption like a text, goes to the `typing` port with its chat;
- *     a received text from that sender ends it (`stopped`). Named gap: no group typing is sent (none is published for groups).
+ *     a received text from that sender ends it (`stopped`). MSGR-22.3-DESKTOP: a group row's typing carries its groupId and
+ *     leaves through the group form (sender-key hand-offs, ONE groupSeal, every item tagged `typing`, sendNow group: true),
+ *     re-checked on the lane (chats.ts typingMayLeaveGroup + own active membership) before the seal and any 409/410 re-send;
+ *     a received groupId typing goes only to that synced group's conversation from an active member (messages-group.ts
+ *     groupTypingConversation; an unknown group, a non-member or another group's envelope changes nothing), never a 1:1 one.
  *   - receipts (MSGR-14.2-DESKTOP): a decrypted `receipt` from an authorized 1:1 sender goes to receipts.ts applyPeer (in a
  *     group envelope it is `unsupported`); each NEW text recorded from a peer whose direct chat is listed (accepted, so never
  *     a pending request) is acknowledged with ONE `delivery` receipt per peer per handled batch (not preference gated, as
@@ -126,7 +130,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   peers(ready: Ready): PeerSessions | null;
   /** MSGR-14.6-DESKTOP: editMessage + transcript serve edits (absent: an edit is `unavailable`, a received one dropped). */
   history(): (Pick<MessageSearch, 'recordMessageHistory' | 'quotable'> & Partial<Pick<MessageSearch, 'deleteMessage' | 'editMessage' | 'transcript' | 'reactToMessage' | 'markSent' | 'markSentBatch'>>) | null;
-  chats(): Pick<Chats, 'members' | 'typingMayLeave' | 'recordConversationActivity' | 'activity'> | null;
+  /** MSGR-22.3-DESKTOP: `typingMayLeaveGroup` is the group typing re-check (absent = a group typing never leaves, fail closed). */
+  chats(): (Pick<Chats, 'members' | 'typingMayLeave' | 'recordConversationActivity' | 'activity'> & Partial<Pick<Chats, 'typingMayLeaveGroup'>>) | null;
   mailbox(): (Pick<Mailbox, 'saveDraft' | 'drafts'> & Partial<Pick<Mailbox, 'history'>>) | null;
   /** account-sync.ts emit: a change made here, applied locally then sent to this account's other devices. */
   emit(event: LinkedEvent): Promise<EmitResult>;
@@ -137,8 +142,9 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   /**
    * MSGR-14.3-DESKTOP delivery.ts sendNow: one EPHEMERAL sealed batch sent once, now, never written to the persisted outbox; the
    * server's answer, or null when nothing was sent. REQUIRED: a typing document has no other way out (never `enqueue`).
+   * MSGR-22.3-DESKTOP: `group: true` = a group typing batch (destinationAci the groupId, items carry their member aci), group route.
    */
-  sendNow(input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[] }): Promise<SendAnswer | null>;
+  sendNow(input: { id: string; destinationAci: string; timestamp: number; messages: readonly OutgoingMessage[]; group?: true }): Promise<SendAnswer | null>;
   /** MSGR-14.3-DESKTOP typing.ts received(): an authorized peer's typing in the chat `conversationId` (`sentAt`: its envelope time). */
   typing(conversationId: string, senderAci: string, action: TypingAction, sentAt: number): void;
   /** MSGR-14.2-DESKTOP: where a peer's decrypted receipt is applied (receipts.ts); absent, a receipt is `unavailable`. */

@@ -100,6 +100,19 @@ export interface Chats {
   typingMayLeave(peerAci: string): boolean;
   /** MSGR-11.213-DESKTOP: the peers of `peerAcis` typingMayLeave admits, over ONE fresh read for all of them (main process only, fail closed). */
   typingMayShow(peerAcis: readonly string[]): ReadonlySet<string>;
+  /**
+   * MSGR-22.3-DESKTOP (main process only, fail closed, one fresh read per call): the effective Typing indicators switch on and
+   * the synced group `groupId` listed as an accepted, unblocked, visible group chat (typingMayLeave's reads and hidden rule).
+   * messages.ts re-checks it on the lane before a group typing seal and its 409/410 re-send (with this account's own active
+   * membership, messages-group.ts sendableGroup); typingMayShowGroups() is its chat-list form over ONE read.
+   */
+  typingMayLeaveGroup(groupId: string): boolean;
+  typingMayShowGroups(groupIds: readonly string[]): ReadonlySet<string>;
+  /**
+   * MSGR-22.3-DESKTOP (main process only): each aci's name the way the group surfaces name a member (quotes.ts's rule): its
+   * synced direct chat's title, else the synced contact's username; absent when neither is known (the caller says "Someone").
+   */
+  memberNames(acis: readonly string[]): ReadonlyMap<string, string>;
   /** How many message requests pending() lists (never among the rows). */
   requests(): number;
   /** MSGR-13.6-DESKTOP: the message requests (pending, not blocked, not accepted), newest first; [] when unlinked or unreadable. */
@@ -250,6 +263,30 @@ export function createChats(ports: ChatsPorts): Chats {
     } catch { /* fail closed: nobody shown */ }
     return shown;
   };
+  /** MSGR-22.3-DESKTOP: a group chat may carry typing: listed (accepted on the phone), not blocked, not removed here. */
+  const typingGroupAdmits = (r: NonNullable<ReturnType<typeof typingReads>>, groupId: string): boolean => r.applied.conversations
+    .some((c) => c.kind === 'group' && c.groupId === groupId && c.requestState === 'accepted' && !c.blocked && !r.hidden(c.id, lastActivity(r.activity.get(c.id), null)));
+  const typingMayShowGroups = (groupIds: readonly string[]): ReadonlySet<string> => {
+    const shown = new Set<string>();
+    try {
+      const r = typingReads();
+      if (r !== null) for (const id of groupIds) { try { if (typeof id === 'string' && typingGroupAdmits(r, id)) shown.add(id); } catch { /* fail closed */ } }
+    } catch { /* fail closed: no group shown */ }
+    return shown;
+  };
+  const memberNames = (acis: readonly string[]): ReadonlyMap<string, string> => safe((v) => {
+    const conversations = v.applied?.conversations ?? [], out = new Map<string, string>();
+    const labels = ports.profileName ? phoneLabels(conversations) : null;
+    for (const aci of acis) {
+      if (out.has(aci) || !isLowerUuid(aci)) continue;
+      const direct = conversations.find((c) => c.kind === 'direct' && c.recipientAci === aci);
+      const username = v.applied?.contacts.find((c) => c.aci === aci)?.username ?? '';
+      // As a chat row names the person (membersOf): the profile name when known, then the synced title / username.
+      const name = ports.profileName ? ports.profileName(aci) || username || direct?.title || labels?.get(aci) || '' : direct?.title || username;
+      if (name) out.set(aci, name);
+    }
+    return out;
+  }, new Map<string, string>());
   function membersOf(v: View): ChatMember[] {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
     // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
@@ -321,6 +358,9 @@ export function createChats(ports: ChatsPorts): Chats {
     members: () => Object.freeze(safe(membersOf, [])),
     typingMayLeave,
     typingMayShow,
+    typingMayLeaveGroup: (groupId: string) => typingMayShowGroups([groupId]).has(groupId),
+    typingMayShowGroups,
+    memberNames,
     requests: () => safe(requestsOf, 0),
     pending: () => Object.freeze(safe(pendingOf, [])),
     contacts: () => Object.freeze(safe(namesOf, [])),

@@ -1,0 +1,392 @@
+# MSGR-22.3-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: b34a761ff29d8eaf213b94cc32b867631806e48c (git archive), overlaid with ONLY these test files: test/chat-list-typing.test.mjs, test/chat-list-typing-ui.test.mjs, test/group-typing-send.test.mjs, test/message-contract.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/chats/chats-ui.mjs, docs/content-schema.md, contracts/msgr-22-3-desktop.yaml; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-22.3 test/chat-list-typing.test.mjs test/chat-list-typing-ui.test.mjs test/group-typing-send.test.mjs test/message-contract.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/typing/prefix-red.mjs.
+✖ MSGR-22.3 AC5 a known group's typing from Alice: ONLY the group row holds .row-typing "Alice is typing", its accessible name gains it as ONE phrase; Alice's 1:1 row none (3795.349291ms)
+✖ MSGR-22.3 AC1 the renderer reads "Ines is typing", "Ines and Jonas are typing", "3 people are typing" in that order, updated in place (no swap replayed) (634.747459ms)
+✖ MSGR-22.3 AC4 clear: her stopped (or the 15 s expiry) removes the group row's .row-typing and its normal "Draft: ..." preview returns (817.963875ms)
+✖ MSGR-22.3 AC4 switch off, group blocked, a pending group request: no .row-typing while the group entry stays non-empty (540.182792ms)
+✖ MSGR-22.3 AC4 a sound-muted group row (the production row menu): no .row-typing while the entry stays non-empty (405.17ms)
+✔ MSGR-22.5 AC7 / MSGR-22.3 regression: a received typing document carrying a groupId never changes the 1:1 entry (a non-member: no entry anywhere) (3833.611667ms)
+✖ MSGR-22.3 AC5 a known group's groupId typing from Alice lights ONLY the group row ("Alice is typing"), never her 1:1 row; typing.status answers the same phrase (928.634375ms)
+✖ MSGR-22.3 AC1 a typing with an unknown groupId changes no entry: no revision moves, no row composes (794.193291ms)
+✖ MSGR-22.3 AC4 clear by an explicit stopped carrying the groupId: the entry clears once, its timer cancelled (not an expiry) (421.433667ms)
+✖ MSGR-22.3 AC4 clear by the controlled clock advanced 15 s: the expiry timer's own callback clears the group entry once (365.923791ms)
+✖ MSGR-22.3 AC4 clear by a message: Bob's group-enveloped typing shows, then his group text clears the entry once (360.468917ms)
+✖ MSGR-22.3 AC1 the group copy builder through the production dispatcher: one, two, three typers read "Ines is typing", "Ines and Jonas are typing", "3 people are typing" in that order (190.004ms)
+✖ MSGR-22.3 AC4 the switch off (main-side eligibility): a non-empty group entry never composes; on again it does (302.93825ms)
+✖ MSGR-22.3 AC2 the group composer changes: ONE started carrying the group's groupId leaves through the group send path, every item `typing`, and Bob decrypts the vector bytes (3499.629625ms)
+✖ MSGR-22.3 AC4 the typing-indicators switch off: no group typing document is sealed or sent (switched on again, the same call sends) (822.908625ms)
+✖ MSGR-22.3 AC4 the group blocked: no group typing document is sealed or sent (581.837625ms)
+✖ MSGR-22.3 AC2 the MSGR-14.18 re-check: a group start queued behind another lane job, then typing indicators turned off before its seal: nothing leaves (10511.485917ms)
+✖ MSGR-22.3 typing.groupId: encodeTyping with a groupId writes the docs/content-schema.md group vectors byte for byte (producer field order), padded 160 (2.137209ms)
+✖ MSGR-22.3 typing.groupId: a present but unsafe groupId is unreadable WHOLE (never a 1:1 signal); the encoder refuses it (1.088708ms)
+✔ MSGR-22.3 regression: a typing WITHOUT groupId keeps its sorted canonical bytes and reads back with no groupId (1.13325ms)
+﹣ MSGR-22.3 the group vectors are byte-identical to the producer's copy (msgr-android docs/content-schema.md) when that checkout is beside this repo (1.203041ms) # the msgr-android checkout is not beside this repo (named: byte parity checked where the workspace has it)
+✔ MSGR-22.3 record: declares the typing.groupId addition with both vectors, the typing-tagged group route and chats.list.composingPhrase (3.517375ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 3
+ℹ fail 18
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 15749.248583
+
+✖ failing tests:
+
+test at test/chat-list-typing-ui.test.mjs:258:1
+✖ MSGR-22.3 AC5 a known group's typing from Alice: ONLY the group row holds .row-typing "Alice is typing", its accessible name gains it as ONE phrase; Alice's 1:1 row none (3795.349291ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: a group row never showed typing
+  + actual - expected
+  
+  + null
+  - {
+  -   dots: [
+  -     [
+  -       'typing-dot',
+  -       'true'
+  -     ],
+  -     [
+  -       'typing-dot',
+  -       'true'
+  -     ],
+  -     [
+  -       'typing-dot',
+  -       'true'
+  -     ]
+  -   ],
+  -   swap: true,
+  -   text: 'Alice is typing',
+  -   wrapperHidden: 'true'
+  - }
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing-ui.test.mjs:263:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: { text: 'Alice is typing', swap: true, wrapperHidden: 'true', dots: [ [Array], [Array], [Array] ] },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing-ui.test.mjs:271:1
+✖ MSGR-22.3 AC1 the renderer reads "Ines is typing", "Ines and Jonas are typing", "3 people are typing" in that order, updated in place (no swap replayed) (634.747459ms)
+  AssertionError [ERR_ASSERTION]: one applied typing change per phrase change
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing-ui.test.mjs:291:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing-ui.test.mjs:301:1
+✖ MSGR-22.3 AC4 clear: her stopped (or the 15 s expiry) removes the group row's .row-typing and its normal "Draft: ..." preview returns (817.963875ms)
+  AssertionError [ERR_ASSERTION]: stopped: positive control
+  + actual - expected
+  
+  + []
+  - [
+  -   'Book club'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing-ui.test.mjs:306:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'Book club' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing-ui.test.mjs:317:1
+✖ MSGR-22.3 AC4 switch off, group blocked, a pending group request: no .row-typing while the group entry stays non-empty (540.182792ms)
+  AssertionError [ERR_ASSERTION]: positive control
+  + actual - expected
+  
+  + []
+  - [
+  -   'Book club'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing-ui.test.mjs:321:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'Book club' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing-ui.test.mjs:341:1
+✖ MSGR-22.3 AC4 a sound-muted group row (the production row menu): no .row-typing while the entry stays non-empty (405.17ms)
+  AssertionError [ERR_ASSERTION]: positive control
+  + actual - expected
+  
+  + []
+  - [
+  -   'Book club'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing-ui.test.mjs:345:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'Book club' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing.test.mjs:196:1
+✖ MSGR-22.3 AC5 a known group's groupId typing from Alice lights ONLY the group row ("Alice is typing"), never her 1:1 row; typing.status answers the same phrase (928.634375ms)
+  AssertionError [ERR_ASSERTION]: one effective change
+  
+  0 !== 1
+  
+      at groupStarted (file://<base>/test/chat-list-typing.test.mjs:184:10)
+      at async TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:199:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing.test.mjs:206:1
+✖ MSGR-22.3 AC1 a typing with an unknown groupId changes no entry: no revision moves, no row composes (794.193291ms)
+  AssertionError [ERR_ASSERTION]: one effective change
+  
+  0 !== 1
+  
+      at groupStarted (file://<base>/test/chat-list-typing.test.mjs:184:10)
+      at async TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:214:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing.test.mjs:218:1
+✖ MSGR-22.3 AC4 clear by an explicit stopped carrying the groupId: the entry clears once, its timer cancelled (not an expiry) (421.433667ms)
+  AssertionError [ERR_ASSERTION]: one effective change
+  
+  0 !== 1
+  
+      at groupStarted (file://<base>/test/chat-list-typing.test.mjs:184:10)
+      at async TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:221:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing.test.mjs:230:1
+✖ MSGR-22.3 AC4 clear by the controlled clock advanced 15 s: the expiry timer's own callback clears the group entry once (365.923791ms)
+  AssertionError [ERR_ASSERTION]: one effective change
+  
+  0 !== 1
+  
+      at groupStarted (file://<base>/test/chat-list-typing.test.mjs:184:10)
+      at async TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:233:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing.test.mjs:242:1
+✖ MSGR-22.3 AC4 clear by a message: Bob's group-enveloped typing shows, then his group text clears the entry once (360.468917ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: refused unsupported
+  + actual - expected
+  
+    {
+  +   composing: false,
+  +   composingPhrase: undefined,
+  -   composing: true,
+  -   composingPhrase: 'Someone is typing',
+      draftPreview: 'see you at 7'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:254:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { composing: false, composingPhrase: undefined, draftPreview: 'see you at 7' },
+    expected: { composing: true, composingPhrase: 'Someone is typing', draftPreview: 'see you at 7' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing.test.mjs:273:1
+✖ MSGR-22.3 AC1 the group copy builder through the production dispatcher: one, two, three typers read "Ines is typing", "Ines and Jonas are typing", "3 people are typing" in that order (190.004ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:291:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-list-typing.test.mjs:302:1
+✖ MSGR-22.3 AC4 the switch off (main-side eligibility): a non-empty group entry never composes; on again it does (302.93825ms)
+  AssertionError [ERR_ASSERTION]: one effective change
+  
+  0 !== 1
+  
+      at groupStarted (file://<base>/test/chat-list-typing.test.mjs:184:10)
+      at async TestContext.<anonymous> (file://<base>/test/chat-list-typing.test.mjs:305:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-typing-send.test.mjs:40:1
+✖ MSGR-22.3 AC2 the group composer changes: ONE started carrying the group's groupId leaves through the group send path, every item `typing`, and Bob decrypts the vector bytes (3499.629625ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: a group typing never left (named gap: groups)
+  + actual - expected
+  
+    {
+      schemaVersion: 1,
+  +   signalled: false
+  -   signalled: true
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/group-typing-send.test.mjs:44:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, signalled: false },
+    expected: { schemaVersion: 1, signalled: true },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-typing-send.test.mjs:69:1
+✖ MSGR-22.3 AC4 the typing-indicators switch off: no group typing document is sealed or sent (switched on again, the same call sends) (822.908625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      schemaVersion: 1,
+  +   signalled: false
+  -   signalled: true
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/group-typing-send.test.mjs:82:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, signalled: false },
+    expected: { schemaVersion: 1, signalled: true },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-typing-send.test.mjs:88:1
+✖ MSGR-22.3 AC4 the group blocked: no group typing document is sealed or sent (581.837625ms)
+  TypeError [Error]: f.h.chats.typingMayLeaveGroup is not a function
+      at TestContext.<anonymous> (file://<base>/test/group-typing-send.test.mjs:94:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/group-typing-send.test.mjs:105:1
+✖ MSGR-22.3 AC2 the MSGR-14.18 re-check: a group start queued behind another lane job, then typing indicators turned off before its seal: nothing leaves (10511.485917ms)
+  Error: timed out: the group typing seal is queued behind the held job
+      at Timeout.<anonymous> (file://<base>/test/group-typing-send.test.mjs:35:78)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/message-contract.test.mjs:106:1
+✖ MSGR-22.3 typing.groupId: encodeTyping with a groupId writes the docs/content-schema.md group vectors byte for byte (producer field order), padded 160 (2.137209ms)
+  AssertionError [ERR_ASSERTION]: typing-started-group: pre-fix red anchor (no groupId was ever written)
+  
+  -1 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/message-contract.test.mjs:114:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+      at run (node:internal/test_runner/harness:398:12)
+      at test (node:internal/test_runner/harness:407:12)
+      at file://<base>/test/message-contract.test.mjs:106:1 {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: -1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-contract.test.mjs:119:1
+✖ MSGR-22.3 typing.groupId: a present but unsafe groupId is unreadable WHOLE (never a 1:1 signal); the encoder refuses it (1.088708ms)
+  AssertionError [ERR_ASSERTION]: pre-fix red anchor: {"v":1,"kind":"typing","action":"started","timestamp":1,"groupId":""} was read as a (grouped) typing
+  + actual - expected
+  
+  + {
+  +   action: 'started',
+  +   grouped: true,
+  +   kind: 'typing',
+  +   timestamp: 1
+  + }
+  - null
+  
+      at TestContext.<anonymous> (file://<base>/test/message-contract.test.mjs:122:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { kind: 'typing', action: 'started', timestamp: 1, grouped: true },
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

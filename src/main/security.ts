@@ -62,7 +62,7 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * as at most 500 ordered rows from one freshly validated view; these channels never return an aci, number hash, profile key, group key,
  * credential or key. chats.status, chats.list, chats.contact and chats.start (MSGR-13.2-DESKTOP) are served by
  * chats-boundary.ts: the chat list rows (title, kind, onTop, time label, unread count, mention flag, draft preview and an
- * opaque ref; MSGR-22.5-DESKTOP the required boolean composing = the peer is typing), the New message picker's contacts by display name and an opaque per-launch ref only, and the one write,
+ * opaque ref; MSGR-22.5-DESKTOP the required boolean composing = the peer is typing; MSGR-22.3-DESKTOP the required string composingPhrase = a group row's typing copy, else ''), the New message picker's contacts by display name and an opaque per-launch ref only, and the one write,
  * starting the picked contact's conversation (existing thread or exactly one new one) by that ref, locally; none sends
  * anything or returns an aci, number, hash, conversation id or key. search.run, search.result, messages.open and
  * messages.list (MSGR-13.3-DESKTOP) are served by search-boundary.ts: the on-device search over the encrypted history
@@ -281,7 +281,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number', contacts: 'number', revision: 'number' }) as FieldSpec }),
   'chats.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', onTop: 'boolean',
-      timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string', activity: 'number', composing: 'boolean' }) as FieldSpec }),
+      timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string', activity: 'number', composing: 'boolean', composingPhrase: 'string' }) as FieldSpec }),
   'chats.contact': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string' }) as FieldSpec }),
   'chats.start': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
@@ -456,7 +456,7 @@ export interface CapabilityContract extends GroupsContract {
   'chats.status': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; rows: number; requests: number; contacts: number;
     revision: number } };
   'chats.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; title: string; kind: string; onTop: boolean;
-    timeLabel: string; unreadCount: number; mentioned: boolean; draftPreview: string; activity: number; composing: boolean } };
+    timeLabel: string; unreadCount: number; mentioned: boolean; draftPreview: string; activity: number; composing: boolean; composingPhrase: string } };
   'chats.contact': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string } };
   'chats.start': { request: { ref: string }; response: { schemaVersion: number; started: boolean; ref: string } };
   'search.run': { request: { text: string; chatRef: string }; response: { schemaVersion: number; count: number } };
