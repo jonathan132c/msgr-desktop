@@ -38,6 +38,8 @@ import { readPrivacySettings } from './privacy-state.js';
  *     message, the expiry timer's own callback) or a reset() that cleared any; a repeated `started` only re-arms its timer.
  *     MSGR-11.213-DESKTOP: rowRefs() asks `mayShow` ONCE for all typing peers (chats.ts typingMayShow: one fresh read, not one
  *     typingMayLeave per peer) and takes the caller's already built chat list when given (chats.status: overview()'s members).
+ *     MSGR-11.215-DESKTOP: rowViews() asks `names` ONCE for every admitted group's typers (a 3+ typer group needs none), not
+ *     once per typing group, so a chats.status poll costs one chats.ts memberNames store read however many groups type.
  * Nothing here logs, stores or names an aci outside the main process.
  */
 export const typingResendMs = 10_000, typingIdleMs = 5_000, typingShowMs = 15_000;
@@ -60,7 +62,9 @@ export interface TypingPorts {
   /** MSGR-22.3-DESKTOP: which of the group ids may show typing in the chat list now (ONE call per rowViews(); main.ts chats.ts
    * typingMayShowGroups: the effective switch on, the group listed, accepted and unblocked); absent = no group row ever shows. */
   mayShowGroups?(groupIds: readonly string[]): ReadonlySet<string>;
-  /** MSGR-22.3-DESKTOP: members' names as the group surfaces name them (main.ts chats.ts memberNames); absent / unknown = "Someone". */
+  /** MSGR-22.3-DESKTOP: members' names as the group surfaces name them (main.ts chats.ts memberNames); absent / unknown = "Someone".
+   * MSGR-11.215-DESKTOP: ONE call per rowViews(), the deduped union of the admitted 1-2 typer groups' typers (none: no call);
+   * a throw reads "Someone" for every typer of that read. */
   names?(acis: readonly string[]): ReadonlyMap<string, string>;
 }
 export type TypingStatus = Readonly<{ active: boolean; phrase: string }>;
@@ -138,18 +142,21 @@ export function createTyping(ports: TypingPorts): Typing {
     if (chat.size === 0) shown.delete(conversationId);
     return true;
   };
-  /** MSGR-22.3-DESKTOP: a group conversation's copy (typers by arrival, `at` ascending; a name read failing = "Someone"). */
-  const phraseOf = (conversationId: string, listed: readonly ChatMember[]): string => {
-    const typers = [...(shown.get(conversationId)?.entries() ?? [])].sort((a, b) => a[1].at - b[1].at).map(([aci]) => aci);
-    if (typers.length === 0) return '';
+  /** MSGR-22.3-DESKTOP: a group conversation's typers by arrival (`at` ascending). */
+  const typersOf = (conversationId: string): string[] =>
+    [...(shown.get(conversationId)?.entries() ?? [])].sort((a, b) => a[1].at - b[1].at).map(([aci]) => aci);
+  /** MSGR-11.215-DESKTOP: ONE names read for `acis` (none when empty; a read failing = every one "Someone"). */
+  const namesOf = (acis: readonly string[], listed: readonly ChatMember[]): ReadonlyMap<string, string> => {
+    if (acis.length === 0) return new Map();
     let names: ReadonlyMap<string, string> | null = null;
-    if (typers.length < 3) {
-      try { names = ports.names ? ports.names(typers) : null; } catch { names = new Map(); }
-      // Without the port: the sender's listed direct-chat title (the 14.3 rule).
-      names ??= new Map(typers.map((aci) => [aci, listed.find((x) => x.row.kind === 'direct' && x.aci === aci)?.row.title ?? '']));
-    }
-    return groupPhrase(typers.map((aci) => firstName(names?.get(aci))));
+    try { names = ports.names ? ports.names(acis) : null; } catch { return new Map(); }
+    // Without the port: the sender's listed direct-chat title (the 14.3 rule).
+    return names ?? new Map(acis.map((aci) => [aci, listed.find((x) => x.row.kind === 'direct' && x.aci === aci)?.row.title ?? '']));
   };
+  /** A group's copy from already read names (only 1-2 typers are named; "N people are typing" needs none). */
+  const phraseFrom = (typers: readonly string[], names: ReadonlyMap<string, string>): string =>
+    groupPhrase(typers.map((aci) => firstName(typers.length < 3 ? names.get(aci) : undefined)));
+  const needNames = (typers: readonly string[]): readonly string[] => (typers.length < 3 ? typers : []);
 
   return Object.freeze({
     async local(rowRef: string, active: boolean): Promise<boolean> {
@@ -188,7 +195,10 @@ export function createTyping(ports: TypingPorts): Typing {
       const m = member(rowRef), chat = m ? shown.get(m.id) : undefined;
       if (!m || !chat || chat.size === 0) return Object.freeze({ active: false, phrase: '' });
       // MSGR-22.3-DESKTOP: a group row answers the chat list's group copy (one builder, both surfaces).
-      if (m.row.kind === 'group') return Object.freeze({ active: true, phrase: phraseOf(m.id, members()) });
+      if (m.row.kind === 'group') {
+        const typers = typersOf(m.id);
+        return Object.freeze({ active: true, phrase: phraseFrom(typers, namesOf(needNames(typers), members())) });
+      }
       const [aci] = [...chat.entries()].sort((a, b) => b[1].at - a[1].at)[0] as [string, unknown];
       const who = m.row.kind === 'direct' ? m.row.title
         : members().find((x) => x.row.kind === 'direct' && x.aci === aci)?.row.title ?? someone;
@@ -223,7 +233,10 @@ export function createTyping(ports: TypingPorts): Typing {
     if (groups.length > 0 && ports.mayShowGroups) {
       try {
         const admitted = ports.mayShowGroups(groups.map((g) => g.groupId as string));
-        for (const g of groups) if (admitted.has(g.groupId as string)) views.set(g.row.ref, phraseOf(g.id, all));
+        const shownGroups = groups.filter((g) => admitted.has(g.groupId as string)).map((g) => ({ g, typers: typersOf(g.id) }));
+        // MSGR-11.215-DESKTOP: ONE names read (main.ts: a chats.ts memberNames store read) for every admitted group's typers.
+        const names = namesOf([...new Set(shownGroups.flatMap((s) => needNames(s.typers)))], all);
+        for (const { g, typers } of shownGroups) views.set(g.row.ref, phraseFrom(typers, names));
       } catch { /* fail closed: no group row shown */ }
     }
     return views;
