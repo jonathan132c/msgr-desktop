@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const base = process.argv[2];
 const pattern = process.argv[3] ?? 'MSGR-14.18';
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-14.18', 'MSGR-14.17', 'MSGR-11.134', 'MSGR-22.5', 'MSGR-11.213', 'MSGR-22.3'].includes(pattern)) {
-  process.stderr.write('usage: node test/fixtures/typing/prefix-red.mjs <base-commit> [MSGR-14.18 | MSGR-14.17 | MSGR-11.134 | MSGR-22.5 | MSGR-11.213 | MSGR-22.3]\n'); process.exit(2);
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-14.18', 'MSGR-14.17', 'MSGR-11.134', 'MSGR-22.5', 'MSGR-11.213', 'MSGR-22.3', 'MSGR-11.215'].includes(pattern)) {
+  process.stderr.write('usage: node test/fixtures/typing/prefix-red.mjs <base-commit> [MSGR-14.18 | MSGR-14.17 | MSGR-11.134 | MSGR-22.5 | MSGR-11.213 | MSGR-22.3 | MSGR-11.215]\n'); process.exit(2);
 }
 // MSGR-22.3-DESKTOP: `... <base-commit> MSGR-22.3` runs the group typing tests (chat-list receive + renderer, the group send
 // path, the typing.groupId vectors) with the vector doc and the contract record overlaid too (test inputs, not production
@@ -27,7 +27,9 @@ const group = pattern === 'MSGR-22.3';
 // UI fixture's IntersectionObserver seam overlaid) and writes retained/msgr-22-5-desktop-prefix-red.log.
 // MSGR-11.213-DESKTOP: `... <base-commit> MSGR-11.213` runs the same two suites' N1 / N2 / N3 tests (batched eligibility, one list
 // build per poll, the row's scoped dots pad) and writes retained/msgr-11-213-desktop-prefix-red.log.
-const chatList = pattern === 'MSGR-22.5' || pattern === 'MSGR-11.213' || group;
+// MSGR-11.215-DESKTOP: `... <base-commit> MSGR-11.215` runs the same two suites' N1 / N2 tests (one names read per rowViews())
+// and writes retained/msgr-11-215-desktop-prefix-red.log.
+const chatList = pattern === 'MSGR-22.5' || pattern === 'MSGR-11.213' || pattern === 'MSGR-11.215' || group;
 export const suites = chatList ? ['test/chat-list-typing.test.mjs', 'test/chat-list-typing-ui.test.mjs',
   ...(group ? ['test/group-typing-send.test.mjs', 'test/message-contract.test.mjs'] : [])] : ['test/typing.test.mjs'];
 /** The test-only files overlaid on the base: the suite and the message harness holding the lane / the next relay round trip. */

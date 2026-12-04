@@ -373,3 +373,61 @@ test('MSGR-11.213 N2 a chats.status poll while someone types builds the chat lis
     assert.equal(counts.members, 1);
   } finally { await f.cleanup(); }
 });
+
+/** MSGR-11.215: a typing service over fake ports whose `names` is counted (every row admitted; no timers fire). */
+function namesCounted(members, names) {
+  const calls = [];
+  const typing = createTyping({ now: () => 1_000, timer: () => () => {}, enabled: () => false, online: () => false, send: async () => false,
+    members: () => members, mayShow: (acis) => new Set(acis), mayShowGroups: (ids) => new Set(ids),
+    ...(names === undefined ? {} : { names: (acis) => { calls.push([...acis]); return names(acis); } }) });
+  return { typing, calls };
+}
+const typer = (i) => `00000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`;
+const byTyper = (acis) => new Map(acis.map((a) => [a, `T${a.slice(-2)} Surname`]));
+/** Three typing groups (A: 2 typers, B: 1, C: 3) and one typing direct row; arrival order by `at` (the injected clock). */
+function typingGroups(names) {
+  const listed = [member(1, 'group'), member(2, 'group'), member(3, 'group'), member(4)];
+  let now = 1_000;
+  const typing = createTyping({ now: () => now, timer: () => () => {}, enabled: () => false, online: () => false, send: async () => false,
+    members: () => listed, mayShow: (acis) => new Set(acis), mayShowGroups: (ids) => new Set(ids), names });
+  const start = (m, aci) => { now += 1; typing.received(m.id, aci, 'started', now); };
+  // A: typer 2 then typer 1 (arrival order is not aci order); B: typer 1 (also typing in A: deduped); C: typers 3..5.
+  start(listed[0], typer(2)); start(listed[0], typer(1)); start(listed[1], typer(1));
+  for (const i of [3, 4, 5]) start(listed[2], typer(i));
+  start(listed[3], listed[3].aci);
+  return { listed, typing };
+}
+
+test('MSGR-11.215 N1 rowViews() reads names ONCE per call for every admitted 1-2 typer group (the deduped union), not once per group', () => {
+  const calls = [];
+  const { listed, typing } = typingGroups((acis) => { calls.push([...acis]); return byTyper(acis); });
+  const revision = typing.revision();
+  const views = typing.rowViews();
+  assert.equal(calls.length, 1, 'pre-fix red anchor: one names read (a chats.ts memberNames store read) per typing group (2 calls)');
+  assert.deepEqual([...calls[0]].sort(), [typer(1), typer(2)], 'exactly A\'s and B\'s typers, deduped; never C\'s (3+ need no name) or the direct peer');
+  assert.deepEqual(Object.fromEntries([...views].map(([ref, phrase]) => [listed.find((m) => m.row.ref === ref).row.title, phrase])),
+    { P1: 'T02 and T01 are typing', P2: 'T01 is typing', P3: '3 people are typing', P4: '' }, 'phrases unchanged, arrival order kept');
+  assert.equal(typing.revision(), revision, 'a read moves no revision');
+  // Nothing needs a name (only a 3+ group): no names read at all.
+  const none = namesCounted([member(3, 'group')], byTyper);
+  for (const i of [3, 4, 5]) none.typing.received('conv-3', typer(i), 'started', 1_000);
+  assert.deepEqual([...none.typing.rowViews().values()], ['3 people are typing']);
+  assert.equal(none.calls.length, 0);
+});
+
+test('MSGR-11.215 N2 the batched names read keeps every fallback: a throwing port reads "Someone", an absent port the listed direct titles; status() unchanged', () => {
+  const throwing = typingGroups(() => { throw new Error('unreadable'); });
+  assert.deepEqual([...throwing.typing.rowViews().values()].sort(),
+    ['', '3 people are typing', 'Someone and Someone are typing', 'Someone is typing'].sort());
+  // Without the port: a typer's listed direct-chat title (P4's peer typing in a group reads "P4").
+  const listed = [member(1, 'group'), member(4)];
+  const absent = namesCounted(listed);
+  absent.typing.received('conv-1', listed[1].aci, 'started', 1_000);
+  absent.typing.received('conv-1', typer(9), 'started', 1_000);
+  assert.deepEqual([...absent.typing.rowViews()], [[listed[0].row.ref, 'P4 and Someone are typing']]);
+  // status() of one group row: one names read for that group's typers.
+  const one = namesCounted(listed, byTyper);
+  one.typing.received('conv-1', typer(1), 'started', 1_000);
+  assert.deepEqual(one.typing.status(listed[0].row.ref), { active: true, phrase: 'T01 is typing' });
+  assert.deepEqual(one.calls, [[typer(1)]]);
+});
