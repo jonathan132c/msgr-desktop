@@ -63,9 +63,10 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
  * `extraMembers` adds that many active members (one device each) to the synced group and the server's roster.
  * `settleMs` bounds waits on service completion; large real-crypto/store fixtures can opt into more host-load headroom.
  */
-export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, typing = false, safety = false, previews = null, settleMs = 60_000 } = {}) {
+export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, aliceInGroup = false, typing = false, safety = false, previews = null, settleMs = 60_000 } = {}) {
   const h = paired ? await pairedHarness({ settleMs }) : await unpairedHarness({ settleMs });
-  const extra = extraMemberAcis(extraMembers);
+  // MSGR-22.3-DESKTOP: `aliceInGroup` also makes Alice (who keeps her direct chat) an active member of the synced group.
+  const extra = [...(aliceInGroup ? [alice] : []), ...extraMemberAcis(extraMembers)];
   // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone
   // re-sends the same state, newer, naming THIS account as the admin member (as a real phone of this account does), through
   // the production initial-sync path (keyed merge: the group record is replaced), so a group send has a roster to address.
@@ -78,9 +79,13 @@ export async function messagesHarness({ paired = true, aliceDevices = 2, extraMe
   }
   const aliceIdentity = peerDevice({ aci: alice }).identity, bobIdentity = peerDevice({ aci: bob }).identity;
   const accounts = new Map([[alice, Array.from({ length: aliceDevices }, (_, i) => peerDevice({ aci: alice, deviceId: i + 1, identity: aliceIdentity }))],
-    [bob, [peerDevice({ aci: bob, deviceId: 1, identity: bobIdentity })]], ...extra.map((aci) => [aci, [peerDevice({ aci })]])]);
+    [bob, [peerDevice({ aci: bob, deviceId: 1, identity: bobIdentity })]], ...extra.filter((aci) => aci !== alice).map((aci) => [aci, [peerDevice({ aci })]])]);
   // The server's roster of the synced group (its snapshot: this account + Bob); a scenario edits it to differ from the snapshot.
   return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]), typing, safety, previews });
+}
+/** MSGR-22.3-DESKTOP: the typing ports for group rows, as main.ts composes them (a pre-fix base has neither reader nor port). */
+function groupTypingPorts(h) {
+  return { mayShowGroups: (ids) => h.chats.typingMayShowGroups?.(ids) ?? new Set(), names: (acis) => h.chats.memberNames?.(acis) ?? new Map() };
 }
 
 function compose(h, state) {
@@ -170,7 +175,7 @@ function compose(h, state) {
   const typing = createTyping({ now: () => h.clock.now, timer: typingTimer, enabled: () => typingIndicatorsOn(h.store()),
     online: () => h.session.status().state === 'online', send: (ref, action) => messages.typing(ref, action), members: () => h.chats.members(),
     // MSGR-22.5-DESKTOP: the chat list's eligibility, as main.ts composes it (MSGR-11.213-DESKTOP: one batched read).
-    mayShow: (acis) => h.chats.typingMayShow(acis) });
+    mayShow: (acis) => h.chats.typingMayShow(acis), ...groupTypingPorts(h) });
   // MSGR-14.2-DESKTOP: receipts composed as main.ts composes them (the message path's sendReceipt, the account sync's emit).
   const receipts = createReceipts({ context: () => h.context(), store: () => h.store(), now: () => h.clock.now, chats: () => h.chats, search: () => h.search,
     history: () => h.search, emit: (event) => h.account.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });

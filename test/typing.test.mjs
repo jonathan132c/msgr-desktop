@@ -258,7 +258,9 @@ test('AC2 typing disabled: NO signal leaves (no seal, no bundle fetch, no outbox
   } finally { await f.cleanup(); }
 });
 
-test('AC2 no typing signal before Accept, to a blocked peer, to a group, or while offline (never queued for later)', async () => {
+// MSGR-22.3-DESKTOP: a group chat now sends its typing through the group send path (test/group-typing-send.test.mjs); this
+// case keeps the request, offline and blocked-peer clauses.
+test('AC2 no typing signal before Accept, to a blocked peer, or while offline (never queued for later)', async () => {
   const f = await messagesFixture({ typing: true });
   try {
     // Cara's request, unblocked so it is listed as a pending request: its ref is no chat row, so typing.set is refused whole.
@@ -267,8 +269,6 @@ test('AC2 no typing signal before Accept, to a blocked peer, to a group, or whil
     const request = f.h.chats.pending().find((r) => r.aci === cara);
     assert.ok(request, 'cara is a pending request');
     await assert.rejects(f.call('typing.set', { ref: request.ref, active: true }), /capability refused/);
-    // A group chat: listed, but no group typing is sent.
-    assert.deepEqual(await set(f, GROUP, true), { schemaVersion: 1, signalled: false });
     // Offline: nothing is sealed or queued, and the reconnect flushes nothing for it.
     f.h.disconnect();
     f.advance(typingResendMs);
@@ -280,7 +280,7 @@ test('AC2 no typing signal before Accept, to a blocked peer, to a group, or whil
     f.advance(typingResendMs);
     assert.deepEqual(await set(f, ALICE, true), { schemaVersion: 1, signalled: false });
     await f.settled('nothing sent');
-    assert.deepEqual([f.puts(alice), f.puts(cara), f.groupPuts()], [[], [], []]);
+    assert.deepEqual([f.puts(alice), f.puts(cara)], [[], []]);
     assert.equal(outboxRecord(f), outboxBefore, 'nothing was stored in the session/outbox for later');
   } finally { await f.cleanup(); }
 });

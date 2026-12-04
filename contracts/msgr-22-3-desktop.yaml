@@ -1,0 +1,52 @@
+# Blackboard contract record for MSGR-22.3-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/message-contract.test.mjs pins the typing.groupId vectors (docs/content-schema.md, copied from msgr-android) to
+# src/main/messages-codec.ts encodeTyping / decodePeerDocument; test/chats-capability.test.mjs pins the widened chats.list
+# schema to src/main/security.ts; test/chat-list-typing.test.mjs, test/chat-list-typing-ui.test.mjs and test/typing.test.mjs
+# prove the behavior through the production receive / send paths and the production dispatcher.
+key: MSGR-22.3-DESKTOP
+
+# The shared content document: `typing` gains the OPTIONAL `groupId` (msgr-android MSGR-22.1-ANDROID owns the bytes; iOS
+# MSGR-22.2-IOS reads and writes the same). This closes the deferral contracts/msgr-22-5-desktop.yaml named
+# ("the typing.groupId addition, its vector and its record entry are the group typing piece's"). Every other kind, and a
+# typing document WITHOUT groupId (desktop's sorted-key canonical bytes, contracts/msgr-14-3-desktop.yaml), is unchanged.
+contentDocument:
+  kind: typing
+  addedField: groupId
+  optional: true
+  grammar: 'groupKey: 1..128 of A-Z a-z 0-9 _ - (one path segment); a present unsafe groupId makes the document unreadable WHOLE (never a 1:1 signal)'
+  fieldOrder: 'v, kind, action, timestamp, groupId (the producer''s order, NOT sorted) when groupId is present'
+  vectors:
+    typing-started-group: '{"v":1,"kind":"typing","action":"started","timestamp":1700000000000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}'
+    typing-stopped-group: '{"v":1,"kind":"typing","action":"stopped","timestamp":1700000002000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}'
+  vectorSource: 'docs/content-schema.md typing-started-group / typing-stopped-group (117 bytes, padded 160), byte-identical to msgr-android docs/content-schema.md'
+  reading: 'a groupId document goes ONLY to that synced group''s conversation, from an active member, in a 1:1 envelope or that same group''s envelope; an unknown groupId, a non-member or another group''s envelope changes no entry (acknowledged); never applied to a 1:1 entry. Replaces MSGR-22.5''s interim `grouped` refusal.'
+
+# The send path: a group row's typing leaves through the group send path, ephemeral (delivery.ts sendNow, never the outbox).
+sendPath:
+  route: 'PUT /v1/groups/<groupId>/messages (the existing group route; delivery.ts sendNow input group: true)'
+  envelopeType: 'typing on EVERY item, first send and its 409/410 re-send (the relay''s no-wake tag, as msgr-android MSGR-3.21)'
+  recheck: 'chats.ts typingMayLeaveGroup (effective Typing indicators switch on, the group listed, accepted, unblocked) and this account''s active membership, on the lane before the sender-key hand-offs, again right before the groupSeal, and on each 409/410 re-send'
+  retained: 'nothing: no outbox entry, no retained item; a failed send is gone'
+
+exposedSurface:
+  capabilities: []
+  widenedResponses:
+    - chats.list.composingPhrase
+  registrationApi: false
+  recoveryKeyApi: false
+# chats.list {index} -> {..., composing: boolean, composingPhrase: string}: REQUIRED; '' for a direct, idle or missing row; a
+# typing group row's copy ("Ines is typing", "Ines and Jonas are typing", "N people are typing"; first names only, never an
+# aci or conversation id). Named so it contains no "pin" (capabilities.test.mjs). The phrase is in the rows chats.status's
+# revision digests, so a second typer moves the revision once.
+
+consumes:
+  typing: 'msgr-14-3-desktop.yaml typing, unchanged for 1:1; groupId per msgr-android MSGR-22.1-ANDROID docs/content-schema.md'
+
+localState:
+  stored: 'nothing: group entries share typing.ts''s in-memory map (MSGR-14.3 / MSGR-22.5), cleared on every authenticated (re)connect, a wipe and quit'
+  renderer: 'no new authority: chats.js reads chats.list''s composingPhrase as text; the same on-screen, sound-mute and swap-in rules as direct rows'
+  noLog: 'nothing in typing.ts, chats-boundary.ts, chats.ts memberNames, messages-group.ts or chats.js logs'
+
+prerequisites:
+  memberNames: 'the first name is the first word of the name a chat row gives that member (chats.ts memberNames, as membersOf titles a direct row: the profile name when known, else the synced username / direct-chat title), else "Someone"'
+  syncedMute: 'no synced group mute exists; "muted" is the window-local sound mute (data-muted), suppressed renderer-side as for direct rows'

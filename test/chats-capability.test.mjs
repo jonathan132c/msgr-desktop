@@ -35,7 +35,8 @@ test('the registry gains exactly chats.status, chats.list, chats.contact and cha
   assert.deepEqual(capabilities['chats.status'], { request: {}, response: { schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number',
     contacts: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['chats.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string',
-    kind: 'string', onTop: 'boolean', timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string', activity: 'number', composing: 'boolean' } });
+    kind: 'string', onTop: 'boolean', timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string', activity: 'number', composing: 'boolean',
+    composingPhrase: 'string' } }, 'MSGR-22.3-DESKTOP: the REQUIRED group typing phrase (no "pin" in its name)');
   assert.deepEqual(capabilities['chats.contact'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string' } });
   assert.deepEqual(capabilities['chats.start'], { request: { ref: 'string' }, response: { schemaVersion: 'number', started: 'boolean', ref: 'string' } });
   for (const channel of ['chats.status', 'chats.list', 'chats.contact', 'chats.start']) {

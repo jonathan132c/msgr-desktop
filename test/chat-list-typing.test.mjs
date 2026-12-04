@@ -10,9 +10,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chatsBoundary } from '../dist/main/chats-boundary.js';
-import { createTyping, typingShowMs } from '../dist/main/typing.js';
-import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
-import { textDoc } from './fixtures/messages/peers.mjs';
+import { dispatchCapability } from '../dist/main/security.js';
+import * as typingModule from '../dist/main/typing.js';
+import { events } from './fixtures/account-sync/phone.mjs';
+import { alice, bob, entrypoint, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
+import { messageFrame, textDoc } from './fixtures/messages/peers.mjs';
+// MSGR-22.3-DESKTOP: read through the namespace, so this suite still loads on a pre-fix base (no group copy builder there).
+const { createTyping, typingShowMs } = typingModule;
+const groupPhrase = typingModule.groupPhrase ?? (() => { throw new Error('no group copy builder'); });
+const firstName = typingModule.firstName ?? (() => { throw new Error('no group copy builder'); });
 
 const ALICE = 'Alice Liddell', DRAFT = 'Call me when you’re free';
 const typingDoc = (action, timestamp, extra = {}) => ({ v: 1, kind: 'typing', action, timestamp, ...extra });
@@ -120,7 +126,9 @@ test('MSGR-22.5 AC6 no cap: 60 typing conversations each hold an entry at once (
   } finally { await f.cleanup(); }
 });
 
-test('MSGR-22.5 AC7 a received typing document carrying a groupId never changes the 1:1 entry (refused as unsupported)', async () => {
+// MSGR-22.3-DESKTOP replaced the interim refusal with routing (below); this kept half pins that a groupId document never
+// reaches the sender's 1:1 entry: Alice is NOT a member of the synced group here, so it changes no entry at all.
+test('MSGR-22.5 AC7 / MSGR-22.3 regression: a received typing document carrying a groupId never changes the 1:1 entry (a non-member: no entry anywhere)', async () => {
   const { f, a1 } = await withAlice();
   try {
     const list = await rows(f), shown = f.typing.stats().shown;
@@ -143,6 +151,163 @@ test('MSGR-22.5 AC8 chats.list carries only the boolean composing: no name, aci 
       assert.ok(!JSON.stringify(r).includes(alice), 'no aci in a row');
     }
     assert.deepEqual((await rows(f)).rows.filter((r) => r.composing).map((r) => r.title), [ALICE], 'only Alice\'s direct row');
+  } finally { await f.cleanup(); }
+});
+
+// ---- MSGR-22.3-DESKTOP: group typing in the chat list, through the production receive path and dispatcher. ----
+// "Book club" is the synced group (this account + Bob; `aliceInGroup` adds Alice, who keeps her direct chat). A group typing
+// document is written in the producer's field order (docs/content-schema.md typing-started-group), as Android / iOS send it.
+// Pre-fix red run retained as fixtures/typing/retained/msgr-22-3-desktop-prefix-red.log (prefix-red.mjs <base> MSGR-22.3).
+const GROUP = 'Book club', GROUP_DRAFT = 'see you at 7';
+const groupTyping = (action, timestamp, gid = groupId) => `{"v":1,"kind":"typing","action":"${action}","timestamp":${timestamp},"groupId":"${gid}"}`;
+/** Alice (a group member with her direct chat) paired; the group row holds a draft (its normal preview). */
+async function withGroupAlice() {
+  const f = await messagesFixture({ typing: true, aliceInGroup: true }), a1 = f.device(alice, 1);
+  await f.pairWith(a1);
+  await f.call('drafts.set', { ref: await f.ref(GROUP), text: GROUP_DRAFT });
+  await f.settled('group draft saved');
+  return { f, a1 };
+}
+/** The group row and Alice's row as chats.list answers them, plus the revisions. */
+async function groupSeen(f) {
+  const list = await rows(f), g = list.rows.find((r) => r.title === GROUP), a = list.rows.find((r) => r.title === ALICE);
+  return { typing: f.typing.revision(), list: list.revision, group: { composing: g.composing, composingPhrase: g.composingPhrase, draftPreview: g.draftPreview },
+    alice: { composing: a.composing, composingPhrase: a.composingPhrase } };
+}
+const groupIdle = { composing: false, composingPhrase: '', draftPreview: GROUP_DRAFT };
+const aliceIdle = { composing: false, composingPhrase: '' };
+/** Alice starts typing in the group (a 1:1 envelope naming it); only the group row says so. */
+async function groupStarted(f, a1) {
+  const before = await groupSeen(f);
+  await f.deliver([await f.frame(a1, groupTyping('started', f.h.clock.now))]);
+  const after = await groupSeen(f);
+  assert.equal(after.typing, before.typing + 1, 'one effective change');
+  assert.notEqual(after.list, before.list);
+  assert.deepEqual(after.group, { composing: true, composingPhrase: 'Alice is typing', draftPreview: GROUP_DRAFT }, 'pre-fix red anchor: the groupId typing was refused');
+  assert.deepEqual(after.alice, aliceIdle, 'AC5: never Alice\'s 1:1 row');
+  return after;
+}
+function groupClearedOnce(before, after) {
+  assert.equal(after.typing, before.typing + 1, 'exactly one effective change');
+  assert.notEqual(after.list, before.list, 'the chat list revision moved once for the clear');
+  assert.deepEqual([after.group, after.alice], [groupIdle, aliceIdle], 'the group row\'s normal "Draft: ..." preview is what it shows again');
+}
+
+test('MSGR-22.3 AC5 a known group\'s groupId typing from Alice lights ONLY the group row ("Alice is typing"), never her 1:1 row; typing.status answers the same phrase', async () => {
+  const { f, a1 } = await withGroupAlice();
+  try {
+    await groupStarted(f, a1);
+    assert.deepEqual(await f.call('typing.status', { ref: await f.ref(GROUP) }), { schemaVersion: 1, active: true, phrase: 'Alice is typing' }, 'one builder, both surfaces');
+    assert.deepEqual(await f.call('typing.status', { ref: await f.ref(ALICE) }), { schemaVersion: 1, active: false, phrase: '' });
+    for (const r of (await rows(f)).rows) assert.ok(!JSON.stringify(r).includes(alice) && !JSON.stringify(r).includes(groupId), 'no aci or group id in a row');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.3 AC1 a typing with an unknown groupId changes no entry: no revision moves, no row composes', async () => {
+  const { f, a1 } = await withGroupAlice();
+  try {
+    const before = await groupSeen(f), shown = f.typing.stats().shown;
+    await f.deliver([await f.frame(a1, groupTyping('started', f.h.clock.now, '99999999-9999-4999-8999-999999999999'))]);
+    assert.equal(f.typing.stats().shown, shown, 'nothing applied');
+    assert.deepEqual(await groupSeen(f), before);
+    // Control: the same start naming the synced group is applied, so it was the unknown id that was ignored.
+    await groupStarted(f, a1);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.3 AC4 clear by an explicit stopped carrying the groupId: the entry clears once, its timer cancelled (not an expiry)', async () => {
+  const { f, a1 } = await withGroupAlice();
+  try {
+    const before = await groupStarted(f, a1), expired = f.typing.stats().expired, timers = f.typingTimers().length;
+    f.advance(1);
+    await f.deliver([await f.frame(a1, groupTyping('stopped', f.h.clock.now))]);
+    assert.equal(f.typingTimers().length, timers - 1, 'the expiry timer was cancelled');
+    assert.equal(f.typing.stats().expired, expired);
+    groupClearedOnce(before, await groupSeen(f));
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.3 AC4 clear by the controlled clock advanced 15 s: the expiry timer\'s own callback clears the group entry once', async () => {
+  const { f, a1 } = await withGroupAlice();
+  try {
+    const before = await groupStarted(f, a1), expired = f.typing.stats().expired;
+    assert.equal(f.advance(typingShowMs - 1), 0, 'nothing fires before 15 s');
+    assert.equal((await groupSeen(f)).group.composing, true);
+    assert.equal(f.advance(1), 1, 'the typing expiry timer fired through its own callback');
+    assert.equal(f.typing.stats().expired, expired + 1, 'cleared BY EXPIRY');
+    groupClearedOnce(before, await groupSeen(f));
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.3 AC4 clear by a message: Bob\'s group-enveloped typing shows, then his group text clears the entry once', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const b1 = f.device(bob, 1), T = f.h.clock.now;
+    const groupFrame = async (doc) => messageFrame({ type: 'ciphertext', sourceAci: bob, sourceDeviceId: 1, timestamp: f.h.clock.now, content: await b1.groupSeal(groupId, doc), groupId });
+    await f.pairWith(b1);
+    await f.deliver([await f.frame(b1, await b1.distribution(groupId))]);
+    await f.call('drafts.set', { ref: await f.ref(GROUP), text: GROUP_DRAFT }); await f.settled('draft');
+    const idle = await groupSeen(f);
+    // Inside the group's own envelope (sender key), naming the same group: Bob has no direct chat or name here.
+    await f.deliver([await groupFrame(groupTyping('started', T))]);
+    const typing = await groupSeen(f);
+    assert.deepEqual(typing.group, { composing: true, composingPhrase: 'Someone is typing', draftPreview: GROUP_DRAFT }, 'pre-fix red anchor: refused unsupported');
+    assert.equal(typing.typing, idle.typing + 1);
+    const expired = f.typing.stats().expired;
+    f.advance(1);
+    await f.deliver([await groupFrame(textDoc(f.h.clock.now, 'group hello'))]);
+    assert.equal(f.typing.stats().expired, expired, 'cleared by the message, not the expiry');
+    const after = await groupSeen(f);
+    assert.equal(after.typing, typing.typing + 1, 'exactly one effective change');
+    assert.deepEqual([after.group.composing, after.group.composingPhrase], [false, '']);
+  } finally { await f.cleanup(); }
+});
+
+/** MSGR-22.3: a typing service over the harness's chat list with the group ports, names from a fake `names` port. */
+function namedTyping(f, names) {
+  return createTyping({ now: () => f.h.clock.now, timer: () => () => {}, enabled: () => false, online: () => false, send: async () => false,
+    members: () => f.h.chats.members(), mayShow: (acis) => f.h.chats.typingMayShow(acis), mayShowGroups: (ids) => f.h.chats.typingMayShowGroups(ids),
+    names: (acis) => new Map(acis.filter((a) => names[a]).map((a) => [a, names[a]])) });
+}
+
+test('MSGR-22.3 AC1 the group copy builder through the production dispatcher: one, two, three typers read "Ines is typing", "Ines and Jonas are typing", "3 people are typing" in that order', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const [ines, jonas, mara] = ['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000a3'];
+    const typing = namedTyping(f, { [ines]: 'Ines Ferreira', [jonas]: 'Jonas Weber', [mara]: 'Mara Okafor' });
+    const handlers = chatsBoundary(() => f.h.chats, () => f.h.clock.now, () => 0, () => typing);
+    const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
+    const groupRow = async () => {
+      const s = await call('chats.status');
+      for (let index = 0; index < s.rows; index++) { const r = await call('chats.list', { index }); if (r.title === GROUP) return { revision: s.revision, r }; }
+      throw new Error('no group row');
+    };
+    const conv = f.h.chats.members().find((m) => m.row.title === GROUP).id, seen = [];
+    let last = (await groupRow()).revision;
+    for (const [i, aci] of [ines, jonas, mara].entries()) {
+      f.advance(1);
+      typing.received(conv, aci, 'started', f.h.clock.now);
+      const { revision, r } = await groupRow();
+      assert.equal(r.composing, true);
+      assert.notEqual(revision, last, `typer ${i + 1}: the phrase change moved the revision`);
+      last = revision; seen.push(r.composingPhrase);
+    }
+    assert.deepEqual(seen, ['Ines is typing', 'Ines and Jonas are typing', '3 people are typing']);
+    // A name the port does not know reads "Someone"; a repeated start of a shown typer only re-arms (arrival order kept by re-insert).
+    assert.equal(groupPhrase([]), '');
+    assert.deepEqual([firstName(undefined), firstName('  '), firstName('Ines Ferreira')], ['Someone', 'Someone', 'Ines']);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-22.3 AC4 the switch off (main-side eligibility): a non-empty group entry never composes; on again it does', async () => {
+  const { f, a1 } = await withGroupAlice();
+  try {
+    await groupStarted(f, a1);
+    await f.h.phoneSends([events.privacySync(f.h.clock.now + 1, { typingIndicators: false })]); await f.settled('typing off');
+    assert.equal(f.typing.stats().shown - f.typing.stats().expired > 0, true, 'the entry is still non-empty');
+    assert.deepEqual((await groupSeen(f)).group, groupIdle, 'pre-fix red anchor (control): no group row composes while the switch is off');
+    await f.h.phoneSends([events.privacySync(f.h.clock.now + 2, { typingIndicators: true })]); await f.settled('typing on');
+    assert.equal((await groupSeen(f)).group.composing, true);
   } finally { await f.cleanup(); }
 });
 
