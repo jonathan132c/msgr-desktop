@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { syntaxFiles } from '../scripts/check-syntax.mjs';
 import { loadSettingsUi } from './fixtures/settings/settings-ui.mjs';
 import { memoryStorage, throwingStorage } from './fixtures/sounds/sounds-ui.mjs';
 
@@ -91,6 +92,6 @@ test('MSGR-20.6 AC3 sounds-settings.js holds only its one storage key: no bridge
   assert.deepEqual([...source.matchAll(/localStorage\.(\w+)\(([^,)]*)/g)].map((m) => [m[1], m[2]]).sort(),
     [['getItem', 'key'], ['removeItem', 'key'], ['setItem', 'key']], 'only getItem / setItem / removeItem of its key');
   assert.match(source, /const key = 'msgr-sounds';/);
-  const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  for (const file of ['src/renderer/sounds-settings.js', 'test/sounds-settings-ui.test.mjs']) assert.match(scripts.lint, new RegExp(`node --check ${file.replace(/\./g, '\\.')}( |$)`), file);
+  const checked = syntaxFiles();
+  for (const file of ['src/renderer/sounds-settings.js', 'test/sounds-settings-ui.test.mjs']) assert.ok(checked.includes(file), file);
 });
