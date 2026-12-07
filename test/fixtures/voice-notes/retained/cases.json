@@ -1,6 +1,6 @@
 {
   "schema": "msgr-voice-cases/1",
-  "sourceDigest": "993acc1b4e50589321642f8a4b73984ce03a33edc2ffaa5fff1fee913e4753b7",
+  "sourceDigest": "993c2237bb760206041e479332316217117c21fa33871fdd6673d3b09cac6a01",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "command": [
@@ -148,5 +148,5 @@
     "MSGR-11.186 N2 the voice.status loop issues no call while document.hidden and resumes with one once visible",
     "the Electron voice probe geometry expression evaluates after two layout frames"
   ],
-  "recordedAt": "2026-12-04T03:03:31.158Z"
+  "recordedAt": "2026-12-07T16:16:32.698Z"
 }
