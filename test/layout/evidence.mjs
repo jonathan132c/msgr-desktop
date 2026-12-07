@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
+import { pressCheck, pressMotionCheck } from './press.mjs';
 import { toastChecks } from './toasts.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
@@ -22,8 +23,10 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-11.77-DESKTOP with a 256-character folder pill and the open chat-row menu over the rows (two checks after the strip's);
 // MSGR-11.59-DESKTOP with the link screen's 980 px content width measured before linking (test/layout/link-width.mjs);
 // MSGR-27.16-DESKTOP with the monochrome accent and its fade: the fills measured as background-image, and the New message
-// button, sent bubble and unread badge at rest in both themes with their screenshots (test/layout/accent-fade.mjs).
-export const ticket = 'MSGR-27.16-DESKTOP';
+// button, sent bubble and unread badge at rest in both themes with their screenshots (test/layout/accent-fade.mjs);
+// MSGR-27.3-DESKTOP with the shared press style held by real mouse / Space / Enter input on six controls in both themes, the
+// reduced-motion form and the held accent button's screenshots (test/layout/press.mjs).
+export const ticket = 'MSGR-27.3-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -80,7 +83,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-27.16-DESKTOP: the accent-fade measurement and its screenshots.
   'test/layout/accent-fade.mjs',
   // MSGR-18.3-DESKTOP: the contact profile (the header control's layout, the details screen) and its theme file.
-  'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css']);
+  'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css',
+  // MSGR-27.3-DESKTOP: the shared press style, its keyboard half and the press measurement.
+  'src/renderer/press.css', 'src/renderer/press.js', 'test/layout/press.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -190,6 +195,8 @@ export const requiredChecks = Object.freeze([
   'MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row',
   'MSGR-11.132: idle hidden row actions do not intercept pointer targets',
   'MSGR-11.132: rows without Reply or React keep their height and first or second action slot',
+  pressCheck,
+  pressMotionCheck,
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',
