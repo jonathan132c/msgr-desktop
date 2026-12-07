@@ -1,15 +1,16 @@
 // `npm run messages:evidence` (MSGR-14.1-DESKTOP AC2): measures online delivery through the PRODUCTION message path
 // (fixtures/messages/harness.mjs: messages.ts, real libsignal on both ends, the real encrypted store, outbox and delivery
 // session, the production dispatcher) over the controlled in-process relay fake, with wall-clock (performance.now) raw
-// timestamps per run, and writes the retained test/fixtures/messages/retained/latency-<platform>-<arch>.json the gate checks
+// timestamps per run, and writes the retained test/fixtures/messages/retained/<digest16>/latency-<platform>-<arch>.json the gate checks
 // (fixtures/messages/latency-evidence.mjs). The first send (which also installs the sessions and takes the server's 409
 // correction) is reported apart as `coldSend`. The proposed 1 s target is recorded as met or not, never as a verified pass.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { alice, messagesFixture } from './harness.mjs';
 import { latencyDigest, metrics, network, proposedTargetMs, reportName, retainedDir, round, runs, schema, summarize, ticket } from './latency-evidence.mjs';
 import { textDoc } from './peers.mjs';
+import { makeDigestDir } from '../../evidence-dir.mjs';
 
 const f = await messagesFixture();
 try {
@@ -39,7 +40,7 @@ try {
     build: { node: process.versions.node, sourceDigest: await latencyDigest() }, network, metrics, proposedTargetMs, runs,
     raw: { coldSend: [cold], send: warm, receive }, summary: { coldSend: summarize([cold]), send: summarize(warm), receive: summarize(receive) },
     status: 'measured against the proposed target over a controlled network; not a verified pass; real-network latency pending', producedAt: new Date().toISOString() };
-  await mkdir(retainedDir, { recursive: true });
-  await writeFile(new URL(reportName(report.platform, report.arch), retainedDir), `${JSON.stringify(report, null, 2)}\n`);
+  // <digest16>/ of the digest it records (test/evidence-dir.mjs).
+  await writeFile(new URL(reportName(report.platform, report.arch), await makeDigestDir(retainedDir, report.build.sourceDigest)), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify(report.summary)}\n`);
 } finally { await f.cleanup(); }

@@ -5,18 +5,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { layoutDigest, reportName, reportsDir, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
+import { layoutDigest, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
+import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
+// Only the current layout digest's <digest16>/ directory counts: a report for any other sources is simply not read.
+const digest = await layoutDigest(), reportsDir = digestDir(reportsBase, digest);
 const names = (await readdir(reportsDir).catch(() => [])).filter((name) => name.endsWith('.json')).sort();
 const reports = await Promise.all(names.map(async (name) => ({ name, report: JSON.parse(await readFile(new URL(name, reportsDir), 'utf8')) })));
-const digest = await layoutDigest();
 const near = (value, want, tol) => typeof value === 'number' && Math.abs(value - want) <= tol;
 
 test('at least one retained workspace layout report exists', () => {
-  assert.ok(reports.length > 0, 'no report under test/layout/reports/: run `npm run layout` on a host with a window server');
+  assert.ok(reports.length > 0, 'no report under test/layout/reports/ for the current layout sources: re-run `npm run layout` on a host with a window server after changing them');
 });
 for (const { name, report } of reports) {
   test(`${name}: a passing layout run of the pinned Electron for this ticket`, () => {

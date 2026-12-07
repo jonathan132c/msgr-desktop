@@ -10,14 +10,14 @@
 // messages.open/messages.list through the real IPC bridge, transcript.js pins the newest. Measured there with
 // performance.now() and requestAnimationFrame timestamps (one timebase): each chat-open paint (click -> the frame after the
 // first frame that started after the load landed) and a programmatic scroll over the whole rendered window, every frame timestamp recorded. It
-// writes the retained artifact test/fixtures/transcript/retained/bench-<platform>-<arch>.json: device, build, dataset,
+// writes the retained artifact test/fixtures/transcript/retained/<digest16>/bench-<platform>-<arch>.json: device, build, dataset,
 // the per-open timings, the raw frame trace and its summary, and both proposed targets with `met`. A miss is recorded,
 // not hidden; exit 0 either way, exit 1 only if the harness failed (the transcript did not load the newest window). Every
 // wait is on the effect's own signal (the transcript's data-load, an animation frame), bounded; never a fixed sleep.
 import { app, BrowserWindow, ipcMain, screen } from 'electron';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,6 +29,7 @@ import { capabilities, dispatchCapability, windowPreferences } from '../../dist/
 import { fakeSecretStore, filesUnder } from '../fixtures/fake-secret-store.mjs';
 import { benchDigest, comparison, dataset, medianRun, openPaintTarget, openRuns, percentile, reportName, repoRoot, retainedDir, round, schema, scrollFrames, scrollMetric,
   scrollRuns, scrollSummary, targets, ticket } from '../fixtures/transcript/bench-evidence.mjs';
+import { makeDigestDir } from '../evidence-dir.mjs';
 
 const within = (promise, ms, name) => Promise.race([promise,
   new Promise((_resolve, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms).unref())]);
@@ -123,8 +124,8 @@ async function main() {
       // MSGR-11.76-DESKTOP: the cold first open is judged beside the warm (cached-derive) p95; openPaint.met needs both.
       targets: { openPaint: openPaintTarget(perOpen),
         scrolling: { proposedFps: targets.fps, floorFps: targets.fpsFloor, metric: scrollMetric, measuredFps: summary.meanFps, met: summary.meanFps >= targets.fpsFloor } } };
-    await mkdir(retainedDir, { recursive: true });
-    await writeFile(new URL(reportName(process.platform, process.arch), retainedDir), JSON.stringify(report, null, 2) + '\n');
+    const evidenceDir = await makeDigestDir(retainedDir, report.build.sourceDigest); // <digest16>/ of the digest it records
+    await writeFile(new URL(reportName(process.platform, process.arch), evidenceDir), JSON.stringify(report, null, 2) + '\n');
     store.close();
     process.stdout.write(`chat open (10,000 messages, ${report.dataset.rendered} rendered): first ${report.open.firstPaintMs} ms, warm p50 ${report.open.warmP50Ms} ms, p95 ${p95} ms`
       + ` -> warm ${report.targets.openPaint.warmMet ? 'met' : 'NOT met'}, cold ${report.targets.openPaint.coldMet ? 'met' : 'NOT met'} (proposed ${targets.openPaintMs} ms)\n`);

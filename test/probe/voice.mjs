@@ -2,7 +2,7 @@
 import { app, BrowserWindow, ipcMain, session } from 'electron';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +14,13 @@ import { onboardingBoundary } from '../../dist/main/onboarding-boundary.js';
 import { receivedVoiceFixture } from '../fixtures/voice-notes/harness.mjs';
 import { digest, retained } from '../fixtures/voice-notes/evidence.mjs';
 import { within } from '../fixtures/unlink/harness.mjs';
+import { makeDigestDir } from '../evidence-dir.mjs';
 
 app.enableSandbox();
 // Destroying the probe window must not quit the app before cleanup and the retained report write finish.
 app.on('window-all-closed', () => {});
+// The playback set's <digest16>/ directory (of the digest this report records), created up front.
+const evidenceDir = digest().then((d) => makeDigestDir(retained, d));
 let fixture, win, profile;
 const report = { schema: 'msgr-voice-ui/1', status: 'incomplete', checks: [], nativeAudible: 'incomplete: no operator observation',
   phoneReceived: 'incomplete: controlled producer', host: `${process.platform}-${process.arch}`, electron: process.versions.electron };
@@ -43,7 +46,7 @@ const keyboardFocus = async (selector) => {
 async function probe() {
   profile = await mkdtemp(join(tmpdir(), 'msgr-voice-ui-')); app.setPath('userData', profile);
   await app.whenReady();
-  await mkdir(retained, { recursive: true }); report.sourceDigest = await digest();
+  report.sourceDigest = await digest();
   const bytes = await readFile(new URL('../fixtures/voice-notes/received.m4a', import.meta.url));
   const provenance = JSON.parse(await readFile(new URL('../fixtures/voice-notes/retained/fixture.json', import.meta.url), 'utf8'));
   report.fixture = { sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length, generator: provenance.generator };
@@ -123,7 +126,7 @@ async function probe() {
     ))))`);
     check(`voice controls render with shared-token hit targets at ${width}`, measured.length === 2 && measured.every((m) => m.height >= m.control && m.width >= m.control && m.display !== 'none' && m.visibility !== 'hidden'), measured);
     geometry.push({ width, measured });
-    await writeFile(new URL(`ui-${process.platform}-${process.arch}-${width}.png`, retained), (await win.webContents.capturePage()).toPNG());
+    await writeFile(new URL(`ui-${process.platform}-${process.arch}-${width}.png`, await evidenceDir), (await win.webContents.capturePage()).toPNG());
   }
   report.geometry = geometry;
   fixture.voice.stop();
@@ -147,6 +150,6 @@ void probe().catch((error) => { report.status = 'incomplete'; report.failure = f
   fixture?.voice.stop(); if (win && !win.isDestroyed()) win.destroy();
   try { await fixture?.cleanup(); if (profile) await rm(profile, { recursive: true, force: true }); }
   catch { report.status = 'incomplete'; process.exitCode = 1; }
-  try { await mkdir(retained, { recursive: true }); await writeFile(new URL(`ui-${process.platform}-${process.arch}.json`, retained), JSON.stringify(report, null, 2) + '\n'); }
+  try { await writeFile(new URL(`ui-${process.platform}-${process.arch}.json`, await evidenceDir), JSON.stringify(report, null, 2) + '\n'); }
   finally { app.exit(process.exitCode ?? 0); }
 });

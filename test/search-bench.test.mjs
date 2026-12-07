@@ -6,15 +6,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { benchDigest, dataset, proposedTargetMs, queryNames, reportName, retainedDir, runsPerQuery, schema, ticket } from './fixtures/search/bench-evidence.mjs';
+import { benchDigest, dataset, proposedTargetMs, queryNames, reportName, retainedDir as retainedBase, runsPerQuery, schema, ticket } from './fixtures/search/bench-evidence.mjs';
+import { digestDir } from './evidence-dir.mjs';
 
+// Only the current sources' <digest16>/ directory counts: an artifact for any other sources is simply not read.
+const digest = await benchDigest(), retainedDir = digestDir(retainedBase, digest);
 const names = (await readdir(retainedDir).catch(() => [])).filter((n) => n.endsWith('.json')).sort();
 const reports = await Promise.all(names.map(async (name) => ({ name, text: await readFile(new URL(name, retainedDir), 'utf8') })));
-const digest = await benchDigest();
 const ms = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 test('at least one retained search benchmark artifact exists', () => {
-  assert.ok(reports.length > 0, 'no artifact under test/fixtures/search/retained/: run `npm run bench:search`');
+  assert.ok(reports.length > 0, 'no artifact under test/fixtures/search/retained/ for the current sources: re-run `npm run bench:search` after changing them');
 });
 for (const { name, text } of reports) {
   const report = JSON.parse(text);

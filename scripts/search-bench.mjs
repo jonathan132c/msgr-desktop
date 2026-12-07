@@ -4,12 +4,12 @@
 // records) in a temp directory, then times each named query through the PRODUCTION query path (warm, `runsPerQuery` runs
 // each, P50/P95/max) plus a store reopen and the first query after it (cold). The secret-store wrap is the test fixture's
 // (test/fixtures/fake-secret-store.mjs: real AES-GCM under an in-memory key), so no OS keychain is touched. It writes the
-// retained artifact test/fixtures/search/retained/bench-<platform>-<arch>.json: device, build, dataset, timings and the
+// retained artifact test/fixtures/search/retained/<digest16>/bench-<platform>-<arch>.json: device, build, dataset, timings and the
 // proposed 500 ms target with `met` (worst P95 of the named queries). A miss is recorded, not hidden; exit 0 either way,
 // exit 1 only if the harness itself failed (e.g. a query returned the wrong results). The temp store is removed after.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -19,6 +19,7 @@ import { createMessageSearch } from '../dist/main/search.js';
 import { fakeSecretStore, filesUnder } from '../test/fixtures/fake-secret-store.mjs';
 import { benchDigest, dataset, percentile, proposedTargetMs, queryNames, reportName, repoRoot, retainedDir, runsPerQuery, schema, ticket }
   from '../test/fixtures/search/bench-evidence.mjs';
+import { makeDigestDir } from '../test/evidence-dir.mjs';
 
 /** mulberry32: a small deterministic PRNG, so the same seed always yields the same corpus. */
 const prng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -101,8 +102,8 @@ async function main() {
       dataset: { ...dataset, generatorDigest, storeFiles: files.length, storeBytes: files.reduce((n, f) => n + f.bytes.length, 0) },
       timings: { buildMs: round(buildMs), reopenMs: round(reopenMs), coldQueryMs: round(coldQueryMs), queries: timings },
       target: { proposedMs: proposedTargetMs, metric: 'worst warm P95 over the named queries', worstP95Ms: worst, met: worst <= proposedTargetMs } };
-    await mkdir(retainedDir, { recursive: true });
-    const out = new URL(reportName(process.platform, process.arch), retainedDir);
+    // <digest16>/ of the digest it records (test/evidence-dir.mjs).
+    const out = new URL(reportName(process.platform, process.arch), await makeDigestDir(retainedDir, report.build.sourceDigest));
     await writeFile(out, JSON.stringify(report, null, 2) + '\n');
     for (const [name, t] of Object.entries(timings)) process.stdout.write(`${name.padEnd(20)} results ${String(t.results).padStart(3)}  p50 ${t.p50Ms} ms  p95 ${t.p95Ms} ms\n`);
     process.stdout.write(`build ${report.timings.buildMs} ms, reopen ${report.timings.reopenMs} ms, cold query ${report.timings.coldQueryMs} ms\n`);

@@ -5,12 +5,12 @@
 // at 1280, 800 and 600 px content width, then (MSGR-13.8-DESKTOP) the multi-chat columns at 1600 and 1599 px. Controlled state: the window size, the linked signal (the Conversations region
 // shown, which sync.js does once linked) and the design of record's sample chats/transcript (test/layout/evidence.mjs),
 // written as DOM with textContent in the production classes, because listing and messages are later tickets. It writes
-// the retained report test/layout/reports/<platform>-<arch>.json plus one screenshot per width, stamped with
+// the retained report test/layout/reports/<digest16>/<platform>-<arch>.json plus one screenshot per width, stamped with
 // layoutDigest(). Every wait is bounded and named on the effect's own signal (a renderer condition re-checked each
 // animation frame), never a fixed sleep. Exit 1 on any failure.
 // MSGR-13.10-DESKTOP: then the transcript position before/after each relayout (test/layout/anchor.mjs).
 import { app, BrowserWindow, nativeImage, nativeTheme } from 'electron';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
 import { probeAccentFade } from './accent-fade.mjs';
@@ -20,8 +20,11 @@ import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
+import { makeDigestDir } from '../evidence-dir.mjs';
 
 const anchorImageUrl = new URL(`../../dist/renderer/${anchorImage.file}`, import.meta.url);
+// This run's digest-keyed report directory (<digest16>/ of the layout digest); screenshots land in it as they are taken.
+const evidenceDir = layoutDigest().then((digest) => makeDigestDir(reportsDir, digest));
 // The fixture labels/screenshots start in dark mode; the live toggle below still
 // proves both themes. Do not let the host OS choose this controlled input.
 nativeTheme.themeSource = 'dark';
@@ -55,7 +58,7 @@ async function probe(win) {
   const resize = async (w) => { win.setContentSize(w, contentHeight); await until(`innerWidth === ${w} && innerHeight === ${contentHeight}`, `content size ${w}x${contentHeight}`); };
   const click = (selector, name) => run(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.click(); return true; })()`, name);
   const shot = async (w) => { const image = await within(wc.capturePage(), 10000, `screenshot ${w}`); const file = shotName(report.platform, report.arch, w);
-    await writeFile(new URL(file, reportsDir), image.toPNG()); report.screenshots.push(file); };
+    await writeFile(new URL(file, await evidenceDir), image.toPNG()); report.screenshots.push(file); };
   // MSGR-11.110: actual rectangles and hit testing in the hardened window; the modeled DOM does not prove geometry.
   const pinScan = async (width) => {
     const m = await run(`(() => { const L = window.__layout, row = L.q('#conversation-pinned'), button = L.q('#conversation-pinned-open');
@@ -346,7 +349,7 @@ async function probe(win) {
   const back = { label: await themeLabel(), bg: await bg() };
   check('the theme toggle switches the shared tokens to light and back', start.bg === expected[startMode] && flipped.bg === expected[other] && back.bg === start.bg
     && flipped.label === (other === 'light' ? 'Switch to dark mode' : 'Switch to light mode') && back.label === start.label, { startMode, start, flipped, back });
-  await probeAccentFade({ win, run, check, report, reportsDir });
+  await probeAccentFade({ win, run, check, report, reportsDir: await evidenceDir });
   await probeReactionActions({ win, run, until });
   await shot(1280);
 
@@ -457,7 +460,7 @@ async function probe(win) {
   await shot(1599);
 
   await probeAnchors({ run, until, resize, click, check, report, widths });
-  await probeToasts({ win, run, until, resize, check, report, reportsDir });
+  await probeToasts({ win, run, until, resize, check, report, reportsDir: await evidenceDir });
 }
 
 /** MSGR-11.132-DESKTOP: short rows shaped exactly as search.js renders them (messages.list text / caption-less file,
@@ -571,7 +574,7 @@ async function main() {
   await app.whenReady();
   let code = 1;
   try {
-    await mkdir(reportsDir, { recursive: true });
+    await evidenceDir;
     // The image the anchor section loads (build output under dist/renderer, so CSP img-src 'self' admits it); removed below.
     const pixels = Buffer.alloc(anchorImage.width * anchorImage.height * 4, 0x80);
     await writeFile(anchorImageUrl, nativeImage.createFromBitmap(pixels, { width: anchorImage.width, height: anchorImage.height }).toPNG());
@@ -593,7 +596,7 @@ async function main() {
     check('harness completed', false, String(error && error.message));
   }
   await rm(anchorImageUrl, { force: true });
-  await writeFile(new URL(reportName(report.platform, report.arch), reportsDir), JSON.stringify(report, null, 2) + '\n');
+  await writeFile(new URL(reportName(report.platform, report.arch), await evidenceDir), JSON.stringify(report, null, 2) + '\n');
   for (const c of report.checks) process.stdout.write(`${c.pass ? 'ok  ' : 'FAIL'} ${c.name}\n`);
   process.stdout.write(`layout ${report.result}: ${report.checks.filter((c) => c.pass).length}/${report.checks.length}\n`);
   app.exit(code);
