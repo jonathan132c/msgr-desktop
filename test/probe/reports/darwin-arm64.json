@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "a1ee68bd73c4f627829e8341dadb466010a1dbd0510a8b905280c71d9f3cf7bf",
-  "startedAt": "2026-12-07T15:33:05.100Z",
+  "sourceDigest": "73e6226d857c3a4f514e052737c4c12be8da72b87ce7606aa76b5519c510a708",
+  "startedAt": "2026-12-07T17:33:10.961Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -217,7 +217,7 @@
           "diagnostics-consent.json",
           "diagnostics-key.bin"
         ],
-        "scanned": 51,
+        "scanned": 53,
         "leaks": []
       }
     },
@@ -243,7 +243,7 @@
           "diagnostics-consent.json",
           "diagnostics-key.bin"
         ],
-        "scanned": 52,
+        "scanned": 54,
         "leaks": [],
         "record": [
           {
@@ -468,7 +468,7 @@
       "name": "store: userData and crash-path scan finds no fixture plaintext or key material",
       "pass": true,
       "observed": {
-        "userDataFiles": 57,
+        "userDataFiles": 59,
         "storeFiles": 6,
         "crashDumpFiles": 0,
         "hits": 0
@@ -679,7 +679,7 @@
         "text": "Linked to your phone. This computer unlinks in 7 days unless it connects to the internet.",
         "footerDisplay": "flex",
         "footerHeight": 42,
-        "footerBackground": "rgb(58, 31, 24)",
+        "footerBackground": "rgb(58, 26, 28)",
         "bannerDisplay": "flex",
         "bannerHeight": 42
       }
@@ -907,11 +907,11 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "a14d9421d977f316dad22f0bb60ba14ccdfd17a2c3fda6035fd9ae0649ae71da"
+            "sha256": "148ac18be44fe1e77b945ac472c6c2d9d552bbecab769bd26d80d3f0ffc4eb7a"
           },
           {
             "file": "darwin-arm64-preview-loading.png",
-            "sha256": "131015d37e6f84919252367c63b03c383f4b9e81366d668c5d3f098d0bb7d175"
+            "sha256": "ea5e38278b5a7c23b63b6473a39385a6ab1baf569fe1f722ca9176c575a1275b"
           }
         ]
       }
@@ -1029,6 +1029,6 @@
       }
     }
   ],
-  "finishedAt": "2026-12-07T15:33:14.502Z",
+  "finishedAt": "2026-12-07T17:33:20.735Z",
   "result": "pass"
 }

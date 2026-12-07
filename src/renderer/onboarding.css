@@ -77,7 +77,7 @@ body[data-view="onboarding"] { place-items: start center; }
 .onboarding-notes .onboarding-note-term { color: var(--color-accent); }
 .onboarding-card .onboarding-note { display: block; }
 .onboarding-actions { display: flex; flex-direction: column; gap: var(--space-2); }
-.onboarding-primary { height: var(--ob-action-height); border: 0; border-radius: var(--radius-4); background: var(--color-accent); color: var(--color-on-accent);
+.onboarding-primary { height: var(--ob-action-height); border: 0; border-radius: var(--radius-4); background: var(--color-accent-fade); color: var(--color-on-accent);
   font: inherit; font-weight: 600; font-size: var(--ob-action-size); cursor: pointer; }
 .onboarding-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
 .onboarding-primary:disabled { background: var(--color-raised); color: var(--color-muted); cursor: default; }

@@ -126,7 +126,7 @@ test('MSGR-11.71-DESKTOP N6: the badge and picker sizes are the board exports\' 
   assert.deepEqual([value('--ws-badge'), value('--ws-badge-pad')], ['20px', '6px']);
   const rule = css.match(/\n\.chat-row-badge \{([^}]*)\}/)?.[1] ?? '';
   for (const decl of ['min-width: var(--ws-badge);', 'height: var(--ws-badge);', 'padding: 0 var(--ws-badge-pad);', 'border-radius: calc(var(--ws-badge) / 2);',
-    'background: var(--color-accent);', 'color: var(--color-on-accent);', 'font-size: var(--ws-time-size);', 'font-weight: 600;']) assert.ok(rule.includes(decl), decl);
+    'background: var(--color-accent-fade);', 'color: var(--color-on-accent);', 'font-size: var(--ws-time-size);', 'font-weight: 600;']) assert.ok(rule.includes(decl), decl);
   assert.equal(value('--ws-time-size'), '0.75rem', 'the 12 px badge text');
   // DesktopAddMembers.dc.html's contact picker list.
   const members = await read('design/exports/DesktopAddMembers.dc.html');
@@ -394,9 +394,10 @@ test('MSGR-16.5 AC2: the shell, workspace and settings theme files hold no colou
   const literal = /#[0-9A-Fa-f]{3,8}\b|rgba?\(|hsla?\(/;
   for (const file of ['shell.css', 'workspace.css', 'settings.css']) assert.doesNotMatch((await read(`src/renderer/${file}`)).replace(/\/\*[\s\S]*?\*\//g, ''), literal, file);
   const css = await read('src/renderer/settings.css'); const tokens = await read('src/renderer/tokens.css');
-  for (const [mode, part] of [['light', 'bg'], ['light', 'accent'], ['dark', 'bg'], ['dark', 'accent']]) {
-    assert.match(css, new RegExp(`--settings-preview-${mode}-${part}: var\\(--${mode}-color-${part}\\);`), `${mode} ${part}`);
-    assert.ok(tokens.includes(`--${mode}-color-${part}: `), `tokens.css defines --${mode}-color-${part}`);
+  // MSGR-27.16-DESKTOP: the previews' sent bubble reads the mode's accent FADE.
+  for (const [mode, part, token] of [['light', 'bg', 'bg'], ['light', 'accent', 'accent-fade'], ['dark', 'bg', 'bg'], ['dark', 'accent', 'accent-fade']]) {
+    assert.match(css, new RegExp(`--settings-preview-${mode}-${part}: var\\(--${mode}-color-${token}\\);`), `${mode} ${part}`);
+    assert.ok(tokens.includes(`--${mode}-color-${token}: `), `tokens.css defines --${mode}-color-${token}`);
   }
 });
 // MSGR-21.3-DESKTOP: the board's MessageMotion.dc.html keyframes (design of record, claude.ai artifact JFYEPyG36XYffcSr2oavRU)
@@ -424,7 +425,8 @@ test('MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the art
   assert.match(tokens, /--radius-control: 15px;/);
   assert.doesNotMatch(css, /--radius-control\s*:|--ws-send-in-radius\s*:/, 'the starting radius is owned by tokens.css');
   assert.match(frames['send-in'], /0% \{ transform: translate\(-56px, 74px\) scale\(\.9, \.82\); background: var\(--color-surface\); color: var\(--color-text\); border-radius: var\(--radius-control\); opacity: \.9; \}/);
-  assert.match(frames['send-in'], /55% \{ background: var\(--color-accent\); color: var\(--color-on-accent\); \} 100% \{ transform: none; opacity: 1; \}/);
+  // MSGR-27.16-DESKTOP: it settles as the sent bubble now rests, in the accent fade.
+  assert.match(frames['send-in'], /55% \{ background: var\(--color-accent-fade\); color: var\(--color-on-accent\); \} 100% \{ transform: none; opacity: 1; \}/);
   assert.match(frames['recv-in'], /0% \{ transform: translateY\(96px\) scale\(\.94\); opacity: 0; \} 35% \{ opacity: 1; \} 100% \{ transform: none; opacity: 1; \}/);
   // The own row is its own padded bubble (content-box), so the start frame also collapses its block padding: it opens from 0.
   assert.match(frames['row-grow'], /from \{ max-height: 0; padding-block: 0; \} to \{ max-height: var\(--ws-row-grow-max\); \}/);

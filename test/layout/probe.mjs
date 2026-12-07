@@ -13,6 +13,7 @@ import { app, BrowserWindow, nativeImage, nativeTheme } from 'electron';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
+import { probeAccentFade } from './accent-fade.mjs';
 import { probeAnchors } from './anchor.mjs';
 import { probeLinkWidth } from './link-width.mjs';
 import { probeToasts } from './toasts.mjs';
@@ -185,11 +186,11 @@ async function probe(win) {
   const strip = await run(`(() => { const L = window.__layout, tabs = document.getElementById('folder-tabs'), unread = tabs.querySelector('[data-ref="unread"]');
     for (const name of ${JSON.stringify(fixtureFolders)}) { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', 'false'); b.dataset.kind = 'user'; b.textContent = name; tabs.insertBefore(b, unread); }
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim();
-    const probeColor = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
-    return { strip: L.box(tabs), rows: L.box(document.getElementById('chat-rows')), accent: probeColor(accent),
+    // MSGR-27.16: the selected pill's fill is the accent FADE, so a pill's paint is its background-image when it has one.
+    const probeImage = (v) => { const s = document.createElement('span'); s.style.backgroundImage = v; document.body.append(s); const c = getComputedStyle(s).backgroundImage; s.remove(); return c; };
+    return { strip: L.box(tabs), rows: L.box(document.getElementById('chat-rows')), accent: probeImage('var(--color-accent-fade)'),
       tabs: [...tabs.children].map((b) => { const cs = getComputedStyle(b); return { text: b.textContent, box: L.box(b), radius: cs.borderTopLeftRadius,
-        bg: cs.backgroundColor, border: cs.borderTopWidth + ' ' + cs.borderTopStyle, selected: b.getAttribute('aria-selected') === 'true', role: b.getAttribute('role') }; }) }; })()`, 'folder tab scan');
+        bg: cs.backgroundImage !== 'none' ? cs.backgroundImage : cs.backgroundColor, border: cs.borderTopWidth + ' ' + cs.borderTopStyle, selected: b.getAttribute('aria-selected') === 'true', role: b.getAttribute('role') }; }) }; })()`, 'folder tab scan');
   report.measurements.folderTabs = strip;
   // The strip wraps (flex-wrap, as the design): pills on one line are 8 px apart, and a wrapped line starts 8 px below.
   const pills = strip.tabs, gaps = pills.slice(1).map((p, i) => (p.box.y === pills[i].box.y ? p.box.x - pills[i].box.right : p.box.y - pills[i].box.bottom));
@@ -345,6 +346,7 @@ async function probe(win) {
   const back = { label: await themeLabel(), bg: await bg() };
   check('the theme toggle switches the shared tokens to light and back', start.bg === expected[startMode] && flipped.bg === expected[other] && back.bg === start.bg
     && flipped.label === (other === 'light' ? 'Switch to dark mode' : 'Switch to light mode') && back.label === start.label, { startMode, start, flipped, back });
+  await probeAccentFade({ win, run, check, report, reportsDir });
   await probeReactionActions({ win, run, until });
   await shot(1280);
 
@@ -397,13 +399,14 @@ async function probe(win) {
   // the rows' +N badges; with no bridge in this window nothing is persisted. Note to Self (selected above) becomes column 1.
   const columnScan = (name) => run(`(() => { const L = window.__layout, strip = document.getElementById('columns'), probe = document.createElement('span');
     document.body.append(probe); const resolve = (v) => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
+    probe.style.backgroundImage = 'var(--color-accent-fade)'; const fade = getComputedStyle(probe).backgroundImage;
     const cols = [...strip.children].filter((c) => c.dataset.ref).map((c) => { const cs = getComputedStyle(c), slot = c.id === 'conversation' ? document.getElementById('column-slot') : c.querySelector('.column-slot');
       const s = getComputedStyle(slot); return { box: L.box(c), active: c.dataset.active === 'true', name: c.getAttribute('aria-label'), shadow: cs.boxShadow,
-        slot: { box: L.box(slot), text: slot.textContent, bg: s.backgroundColor, ink: s.color } }; });
+        slot: { box: L.box(slot), text: slot.textContent, bg: s.backgroundImage !== 'none' ? s.backgroundImage : s.backgroundColor, ink: s.color } }; });
     const badges = [...document.querySelectorAll('#chat-row-adds .chat-row-add, #chat-row-adds .chat-row-slot')]
       .map((b) => ({ state: b.classList.contains('chat-row-add') ? 'add' : 'open', shown: L.box(b).shown, text: b.textContent }));
     const hint = document.getElementById('multi-hint'), out = { cols, badges, hint: L.box(hint).shown ? hint.textContent : null, strip: L.box(strip),
-      scroll: { width: strip.scrollWidth, client: strip.clientWidth }, accent: resolve('--color-accent'), onAccent: resolve('--color-on-accent'), raised: resolve('--color-raised'),
+      scroll: { width: strip.scrollWidth, client: strip.clientWidth }, accent: resolve('--color-accent'), fade, onAccent: resolve('--color-on-accent'), raised: resolve('--color-raised'),
       header: document.getElementById('conversation-name').textContent, pressed: document.getElementById('multi-toggle').getAttribute('aria-pressed') };
     probe.remove(); return out; })()`, name);
   await resize(widths[3]);
@@ -434,7 +437,7 @@ async function probe(win) {
     && at1600.cols.every((c) => c.box.shown && c.box.w >= 320) && at1600.cols.every((c, i) => i === 0 || at1600.cols[i - 1].box.right <= c.box.x), at1600.cols.map((c) => c.box));
   check('1600: only the active column carries the 3 px accent line and the filled number', at1600.cols.filter((c) => c.active).length === 1
     && at1600.cols.every((c) => c.active === accentLine(c)) && at1600.cols.every((c) => c.slot.box.shown && c.slot.text !== '')
-    && at1600.cols.every((c) => (c.active ? c.slot.bg === at1600.accent && c.slot.ink === at1600.onAccent : c.slot.bg === at1600.raised))
+    && at1600.cols.every((c) => (c.active ? c.slot.bg === at1600.fade && c.slot.ink === at1600.onAccent : c.slot.bg === at1600.raised))
     && at1600.cols[3].active && at1600.header === 'Dad', at1600.cols.map((c) => ({ active: c.active, shadow: c.shadow, slot: c.slot })));
   check('1600: at the limit of 4 every +N badge hides and the hint explains', at1600.badges.filter((b) => b.shown && b.state === 'add').length === 0
     && at1600.badges.filter((b) => b.shown && b.state === 'open').length === 4

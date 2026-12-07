@@ -5,6 +5,7 @@
 // No Electron import here: the gate runs under plain node.
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { toastChecks } from './toasts.mjs';
 
@@ -19,8 +20,10 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-23.4-DESKTOP with the Stories column (360 px beside the rail, the 44 px Story settings button) opened through ui.js;
 // MSGR-21.3-DESKTOP with a sent and a received row's entrance (the message-motion keyframes) in the anchor section;
 // MSGR-11.77-DESKTOP with a 256-character folder pill and the open chat-row menu over the rows (two checks after the strip's);
-// MSGR-11.59-DESKTOP with the link screen's 980 px content width measured before linking (test/layout/link-width.mjs).
-export const ticket = 'MSGR-11.59-DESKTOP';
+// MSGR-11.59-DESKTOP with the link screen's 980 px content width measured before linking (test/layout/link-width.mjs);
+// MSGR-27.16-DESKTOP with the monochrome accent and its fade: the fills measured as background-image, and the New message
+// button, sent bubble and unread badge at rest in both themes with their screenshots (test/layout/accent-fade.mjs).
+export const ticket = 'MSGR-27.16-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -73,13 +76,15 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-11.59-DESKTOP: the link screen width measurement.
   'test/layout/link-width.mjs',
   // MSGR-14.28-DESKTOP: the emoji-only rule the entrypoint loads before search.js (its rows measured by test/layout/text-size.mjs).
-  'src/renderer/emoji-only.js', 'src/renderer/profile.js']);
+  'src/renderer/emoji-only.js', 'src/renderer/profile.js',
+  // MSGR-27.16-DESKTOP: the accent-fade measurement and its screenshots.
+  'test/layout/accent-fade.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
-export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#4A6A00 light / #C8F169 dark) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
+export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
  * MSGR-11.213-DESKTOP: also the dots wrapper's padding, the list row's without the transcript's 1 px left pad (which stays). */
 export function rowTypingVerdict({ theme, typing, dots, pad }) {
-  const accent = theme === 'light' ? 'rgb(74, 106, 0)' : 'rgb(200, 241, 105)';
+  const accent = theme === 'light' ? 'rgb(20, 26, 22)' : 'rgb(242, 244, 241)';
   return pad?.row === '0px 0px 4px' && pad?.transcript === '0px 0px 4px 1px'
     && typing.color === accent && typing.size === 15 && typing.weight === '500' && typing.display === 'flex' && typing.align === 'baseline'
     && typing.gap === '3px' && dots.length === 3 && dots.every((d) => d.bg === accent && d.w === 4 && d.h === 4 && d.radius === '2px' && d.name === 'typing-bounce'
@@ -99,7 +104,7 @@ export function emojiOnlyVerdict({ rows, tokens }) {
   return {
     size: ownEmoji.size === 2 * own.size && recvEmoji.size === 2 * recv.size && three.size === recv.size && mixed.size === own.size && own.size === recv.size,
     bubbles: ownEmoji.tag === '1' && recvEmoji.tag === '2' && three.tag === null && mixed.tag === null && ownEmoji.bg === none && recvEmoji.bg === none
-      && own.bg === tokens['color-accent'] && mixed.bg === tokens['color-accent'] && recv.bg === tokens['color-raised'] && three.bg === tokens['color-raised'],
+      && own.bg === tokens['color-accent-fade'] && mixed.bg === tokens['color-accent-fade'] && recv.bg === tokens['color-raised'] && three.bg === tokens['color-raised'],
     meta: ownEmoji.color === tokens['color-text'] && ownEmoji.meta === tokens['color-muted'] && recvEmoji.meta === tokens['color-muted']
       && own.meta === tokens['color-on-accent-muted'] && ownEmoji.metaSize === own.metaSize,
   };
@@ -178,6 +183,7 @@ export const requiredChecks = Object.freeze([
   'MSGR-23.4: Stories rows measure 64 px with 14 px radii and 48 px avatars; New and Viewed rings resolve to 2.5 px accent and 2 px line-strong, Viewed opacity .8 and My story 2 px dashed',
   'MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
   'the theme toggle switches the shared tokens to light and back',
+  accentFadeCheck,
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',
   'MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row',
   'MSGR-11.132: idle hidden row actions do not intercept pointer targets',

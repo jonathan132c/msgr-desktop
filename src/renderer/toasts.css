@@ -32,7 +32,7 @@ body[data-view="link"] #toasts, body[data-view="onboarding"] #toasts { display: 
 .toast-reply { display: flex; gap: var(--toast-reply-gap); }
 .toast-field { flex: 1; min-width: 0; box-sizing: border-box; height: var(--toast-reply-height); padding: 0 var(--toast-field-padding); border-radius: var(--toast-reply-radius); background: var(--color-bg); border: var(--toast-border) solid var(--color-line); color: var(--color-text); font: inherit; font-size: var(--toast-body-size); }
 .toast-field::placeholder { color: var(--color-muted); }
-.toast-send { box-sizing: border-box; height: var(--toast-reply-height); padding: 0 var(--toast-padding); border: 0; border-radius: var(--toast-reply-radius); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--toast-body-size); font-weight: var(--toast-weight); cursor: pointer; }
+.toast-send { box-sizing: border-box; height: var(--toast-reply-height); padding: 0 var(--toast-padding); border: 0; border-radius: var(--toast-reply-radius); background: var(--color-accent-fade); color: var(--color-on-accent); font: inherit; font-size: var(--toast-body-size); font-weight: var(--toast-weight); cursor: pointer; }
 .toast-send:hover:not(:disabled) { background: var(--color-accent-hover); }
 .toast-send:disabled { background: var(--color-accent-soft); color: var(--color-muted); cursor: default; }
 .toast-note { font-size: var(--toast-body-size); color: var(--color-muted); }

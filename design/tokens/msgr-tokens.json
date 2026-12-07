@@ -78,33 +78,86 @@
       "retrieved": "2026-11-07",
       "method": "verbatim authored board export design/msgr/DesktopInAppNotification.dc.html",
       "sha256": "5deb3794cf8a225aec18fa2d7b80b5cadb6b86e55c7d7d841046bd53e7e75f08"
+    },
+    "DesignSystemMonochrome": {
+      "file": "design/exports/DesignSystem-monochrome.dc.html",
+      "page": "Design system",
+      "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-5a9bf85c1082",
+      "retrieved": "2026-12-03",
+      "method": "verbatim authored board export staged byte-exact at subprojects/boards/MSGR/assets/design/DesignSystem-monochrome.dc.html (the current DesignSystem artboard, MSGR-27.16-DESKTOP)",
+      "sha256": "f736a8990acc38a6b8982cadc3629d61ef9d824aeb5d468f32e8b0b25895b954"
     }
   },
   "color": {
-    "bg": {"dark":"#0F1315","light":"#F7F8F4","role":"App background","source":{"export":"DesignSystem","line":167},"lightSource":{"export":"DesignSystem","line":167}},
-    "bg-deep": {"dark":"#0A0D0E","light":"#EEF0EA","role":"Call background","source":{"export":"DesignSystem","line":168},"lightSource":{"export":"DesignSystem","line":168}},
-    "surface": {"dark":"#171C1F","light":"#FFFFFF","role":"Cards, panels, fields","source":{"export":"DesignSystem","line":169},"lightSource":{"export":"DesignSystem","line":169}},
-    "surface-2": {"dark":"#131719","light":"#F1F3EE","role":"Secondary panel","source":{"export":"DesignSystem","line":170},"lightSource":{"export":"DesignSystem","line":170}},
-    "raised": {"dark":"#1F262A","light":"#E9ECE6","role":"Incoming bubbles, secondary buttons","source":{"export":"DesignSystem","line":171},"lightSource":{"export":"DesignSystem","line":171}},
-    "line": {"dark":"#2A3338","light":"#D5DAD3","role":"Dividers, outlines","source":{"export":"DesignSystem","line":172},"lightSource":{"export":"DesignSystem","line":172}},
-    "line-strong": {"dark":"#4A565B","light":"#A9B2AC","role":"Empty checkboxes, handles","source":{"export":"DesignSystem","line":173},"lightSource":{"export":"DesignSystem","line":173}},
-    "text": {"dark":"#EEF1EC","light":"#141A16","role":"Primary text","source":{"export":"DesignSystem","line":174},"lightSource":{"export":"DesignSystem","line":174}},
-    "muted": {"dark":"#9BA7A6","light":"#5B6663","role":"Secondary text, icons","source":{"export":"DesignSystem","line":175},"lightSource":{"export":"DesignSystem","line":175}},
-    "accent": {"dark":"#C8F169","light":"#4A6A00","role":"Primary actions, selection","source":{"export":"DesignSystem","line":176},"lightSource":{"export":"DesignSystem","line":176}},
-    "on-accent": {"dark":"#111A00","light":"#FFFFFF","role":"Text on accent","source":{"export":"DesignSystem","line":177},"lightSource":{"export":"DesignSystem","line":177}},
-    "accent-soft": {"dark":"#1F2A14","light":"#E8F5C8","role":"Selected rows, soft chips","source":{"export":"DesignSystem","line":178},"lightSource":{"export":"DesignSystem","line":178}},
-    "on-accent-muted": {"dark":"#2E3D0A","light":"#DDE8C6","role":"Meta text on accent","source":{"export":"DesignSystem","line":179},"lightSource":{"export":"DesignSystem","line":179}},
-    "accent-hover": {"dark":"#E2FAA8","light":"#344B00","role":"Link hover","source":{"export":"DesignSystem","line":180},"lightSource":{"export":"DesignSystem","line":180}},
-    "warn": {"dark":"#FFB199","light":"#B93A10","role":"Destructive actions","source":{"export":"DesignSystem","line":181},"lightSource":{"export":"DesignSystem","line":181}},
-    "on-warn": {"dark":"#2A120A","light":"#FFFFFF","role":"Text on warn","source":{"export":"DesignSystem","line":182},"lightSource":{"export":"DesignSystem","line":182}},
-    "warn-soft": {"dark":"#3A1F18","light":"#FCE4DA","role":"Destructive button fill","source":{"export":"DesignSystem","line":183},"lightSource":{"export":"DesignSystem","line":183}},
-    "warn-tint": {"dark":"#2A1A14","light":"#FDEBE3","role":"Warning callouts","source":{"export":"DesignSystem","line":184},"lightSource":{"export":"DesignSystem","line":184}},
-    "tint-green": {"dark":"#2B3A1C","light":"#E3F0C7","role":"Avatar fill","source":{"export":"DesignSystem","line":185},"lightSource":{"export":"DesignSystem","line":185}},
-    "tint-orange": {"dark":"#3A2A1C","light":"#FBE3D6","role":"Avatar fill","source":{"export":"DesignSystem","line":186},"lightSource":{"export":"DesignSystem","line":186}},
-    "tint-blue": {"dark":"#1C2F3A","light":"#DCEBF5","role":"Avatar fill","source":{"export":"DesignSystem","line":187},"lightSource":{"export":"DesignSystem","line":187}},
-    "tint-purple": {"dark":"#2E1F3A","light":"#ECE0F5","role":"Avatar fill","source":{"export":"DesignSystem","line":188},"lightSource":{"export":"DesignSystem","line":188}},
-    "ink-blue": {"dark":"#9BD3F5","light":"#1F5F8B","role":"Avatar initials on blue","source":{"export":"DesignSystem","line":189},"lightSource":{"export":"DesignSystem","line":189}},
-    "ink-purple": {"dark":"#D8B4F5","light":"#6B3FA0","role":"Avatar initials on purple","source":{"export":"DesignSystem","line":190},"lightSource":{"export":"DesignSystem","line":190}}
+    "bg": {"dark":"#0F1315","light":"#F7F8F4","role":"App background","source":{"export":"DesignSystemMonochrome","line":179},"lightSource":{"export":"DesignSystemMonochrome","line":179}},
+    "bg-deep": {"dark":"#0A0D0E","light":"#EEF0EA","role":"Call background","source":{"export":"DesignSystemMonochrome","line":180},"lightSource":{"export":"DesignSystemMonochrome","line":180}},
+    "surface": {"dark":"#171C1F","light":"#FFFFFF","role":"Cards, panels, fields","source":{"export":"DesignSystemMonochrome","line":181},"lightSource":{"export":"DesignSystemMonochrome","line":181}},
+    "surface-2": {"dark":"#131719","light":"#F1F3EE","role":"Secondary panel","source":{"export":"DesignSystemMonochrome","line":182},"lightSource":{"export":"DesignSystemMonochrome","line":182}},
+    "raised": {"dark":"#1F262A","light":"#E9ECE6","role":"Incoming bubbles, secondary buttons","source":{"export":"DesignSystemMonochrome","line":183},"lightSource":{"export":"DesignSystemMonochrome","line":183}},
+    "line": {"dark":"#2A3338","light":"#D5DAD3","role":"Dividers, outlines","source":{"export":"DesignSystemMonochrome","line":184},"lightSource":{"export":"DesignSystemMonochrome","line":184}},
+    "line-strong": {"dark":"#4A565B","light":"#A9B2AC","role":"Empty checkboxes, handles","source":{"export":"DesignSystemMonochrome","line":185},"lightSource":{"export":"DesignSystemMonochrome","line":185}},
+    "text": {"dark":"#EEF1EC","light":"#141A16","role":"Primary text","source":{"export":"DesignSystemMonochrome","line":186},"lightSource":{"export":"DesignSystemMonochrome","line":186}},
+    "muted": {"dark":"#9BA7A6","light":"#5B6663","role":"Secondary text, icons","source":{"export":"DesignSystemMonochrome","line":187},"lightSource":{"export":"DesignSystemMonochrome","line":187}},
+    "accent": {"dark":"#F2F4F1","light":"#141A16","role":"Primary actions, selection","source":{"export":"DesignSystemMonochrome","line":188},"lightSource":{"export":"DesignSystemMonochrome","line":188}},
+    "accent-1": {"dark":"#FFFFFF","light":"#2E3539","role":"Button and sent bubble fade, start tone","source":{"export":"DesignSystemMonochrome","line":189},"lightSource":{"export":"DesignSystemMonochrome","line":189}},
+    "accent-2": {"dark":"#CDD3CF","light":"#0B0F11","role":"Button and sent bubble fade, end tone","source":{"export":"DesignSystemMonochrome","line":190},"lightSource":{"export":"DesignSystemMonochrome","line":190}},
+    "neutral-1": {"dark":"#283036","light":"#FBFCF9","role":"Secondary control fade, start tone","source":{"export":"DesignSystemMonochrome","line":191},"lightSource":{"export":"DesignSystemMonochrome","line":191}},
+    "neutral-2": {"dark":"#191F22","light":"#E3E7DF","role":"Secondary control fade, end tone","source":{"export":"DesignSystemMonochrome","line":192},"lightSource":{"export":"DesignSystemMonochrome","line":192}},
+    "on-accent": {"dark":"#0F1315","light":"#FFFFFF","role":"Text on the button fade","source":{"export":"DesignSystemMonochrome","line":193},"lightSource":{"export":"DesignSystemMonochrome","line":193}},
+    "accent-soft": {"dark":"#262E32","light":"#E2E6DF","role":"Selected rows, soft chips","source":{"export":"DesignSystemMonochrome","line":194},"lightSource":{"export":"DesignSystemMonochrome","line":194}},
+    "on-accent-muted": {"dark":"#4A5358","light":"#C9CFCB","role":"Meta text on the button fade","source":{"export":"DesignSystemMonochrome","line":195},"lightSource":{"export":"DesignSystemMonochrome","line":195}},
+    "accent-hover": {"dark":"#FFFFFF","light":"#000000","role":"Link hover","source":{"export":"DesignSystemMonochrome","line":196},"lightSource":{"export":"DesignSystemMonochrome","line":196}},
+    "recv-1": {"dark":"#4A5358","light":"#E4E8E1","role":"Received bubble fade, start tone","source":{"export":"DesignSystemMonochrome","line":197},"lightSource":{"export":"DesignSystemMonochrome","line":197}},
+    "recv-2": {"dark":"#3E464B","light":"#D5DAD3","role":"Received bubble fade, end tone","source":{"export":"DesignSystemMonochrome","line":198},"lightSource":{"export":"DesignSystemMonochrome","line":198}},
+    "recv-muted": {"dark":"#C3CCCB","light":"#4A5451","role":"Meta text in received bubbles","source":{"export":"DesignSystemMonochrome","line":199},"lightSource":{"export":"DesignSystemMonochrome","line":199}},
+    "warn": {"dark":"#FF6B6B","light":"#C81E28","role":"Destructive text and icons","source":{"export":"DesignSystemMonochrome","line":200},"lightSource":{"export":"DesignSystemMonochrome","line":200}},
+    "warn-1": {"dark":"#DE2D35","light":"#DE2D35","role":"Destructive button fade, start tone","source":{"export":"DesignSystemMonochrome","line":201},"lightSource":{"export":"DesignSystemMonochrome","line":201}},
+    "warn-2": {"dark":"#B01820","light":"#B01820","role":"Destructive button fade, end tone","source":{"export":"DesignSystemMonochrome","line":202},"lightSource":{"export":"DesignSystemMonochrome","line":202}},
+    "on-warn": {"dark":"#FFFFFF","light":"#FFFFFF","role":"Text on the destructive fade","source":{"export":"DesignSystemMonochrome","line":203},"lightSource":{"export":"DesignSystemMonochrome","line":203}},
+    "warn-soft": {"dark":"#3A1A1C","light":"#FDE3E4","role":"Soft destructive fill","source":{"export":"DesignSystemMonochrome","line":204},"lightSource":{"export":"DesignSystemMonochrome","line":204}},
+    "warn-tint": {"dark":"#2A1517","light":"#FDECEC","role":"Warning callouts","source":{"export":"DesignSystemMonochrome","line":205},"lightSource":{"export":"DesignSystemMonochrome","line":205}},
+    "tint-green": {"dark":"#2B3A1C","light":"#E3F0C7","role":"Avatar fill","source":{"export":"DesignSystemMonochrome","line":206},"lightSource":{"export":"DesignSystemMonochrome","line":206}},
+    "tint-orange": {"dark":"#3A2A1C","light":"#FBE3D6","role":"Avatar fill","source":{"export":"DesignSystemMonochrome","line":207},"lightSource":{"export":"DesignSystemMonochrome","line":207}},
+    "tint-blue": {"dark":"#1C2F3A","light":"#DCEBF5","role":"Avatar fill","source":{"export":"DesignSystemMonochrome","line":208},"lightSource":{"export":"DesignSystemMonochrome","line":208}},
+    "tint-purple": {"dark":"#2E1F3A","light":"#ECE0F5","role":"Avatar fill","source":{"export":"DesignSystemMonochrome","line":209},"lightSource":{"export":"DesignSystemMonochrome","line":209}},
+    "ink-blue": {"dark":"#9BD3F5","light":"#1F5F8B","role":"Avatar initials on blue","source":{"export":"DesignSystemMonochrome","line":210},"lightSource":{"export":"DesignSystemMonochrome","line":210}},
+    "ink-purple": {"dark":"#D8B4F5","light":"#6B3FA0","role":"Avatar initials on purple","source":{"export":"DesignSystemMonochrome","line":211},"lightSource":{"export":"DesignSystemMonochrome","line":211}}
+  },
+  "gradient": {
+    "accent-fade": {
+      "angle": 135,
+      "stops": [
+        {
+          "ref": "{color.accent-1}",
+          "at": "0%"
+        },
+        {
+          "ref": "{color.accent-2}",
+          "at": "100%"
+        }
+      ],
+      "source": {
+        "export": "DesignSystemMonochrome",
+        "line": 23
+      }
+    },
+    "warn-fade": {
+      "angle": 135,
+      "stops": [
+        {
+          "ref": "{color.warn-1}",
+          "at": "0%"
+        },
+        {
+          "ref": "{color.warn-2}",
+          "at": "100%"
+        }
+      ],
+      "source": {
+        "export": "DesignSystemMonochrome",
+        "line": 23
+      }
+    }
   },
   "font": {
     "display": {
@@ -401,9 +454,14 @@
       "bg": "{color.raised}"
     },
     {
-      "role": "on-accent on accent",
+      "role": "on-accent on accent-1",
       "fg": "{color.on-accent}",
-      "bg": "{color.accent}"
+      "bg": "{color.accent-1}"
+    },
+    {
+      "role": "on-accent on accent-2",
+      "fg": "{color.on-accent}",
+      "bg": "{color.accent-2}"
     },
     {
       "role": "accent on bg",
@@ -416,14 +474,24 @@
       "bg": "{color.bg}"
     },
     {
-      "role": "on-warn on warn",
+      "role": "on-warn on warn-1",
       "fg": "{color.on-warn}",
-      "bg": "{color.warn}"
+      "bg": "{color.warn-1}"
     },
     {
-      "role": "on-accent-muted on accent",
+      "role": "on-warn on warn-2",
+      "fg": "{color.on-warn}",
+      "bg": "{color.warn-2}"
+    },
+    {
+      "role": "on-accent-muted on accent-1",
       "fg": "{color.on-accent-muted}",
-      "bg": "{color.accent}"
+      "bg": "{color.accent-1}"
+    },
+    {
+      "role": "on-accent-muted on accent-2",
+      "fg": "{color.on-accent-muted}",
+      "bg": "{color.accent-2}"
     },
     {
       "role": "ink-blue on tint-blue",

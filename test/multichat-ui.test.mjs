@@ -368,7 +368,7 @@ test('the markup holds the design\'s Multi toggle, hint and column strip; multic
   assert.match(css, /--ws-column-min: 320px;/);
   assert.match(css, /\.workspace\[data-multi\] \.column \{ flex: 1 1 0; min-width: var\(--ws-column-min\);/);
   assert.match(css, /\.workspace\[data-multi\] \.column\[data-active\] \{ box-shadow: inset 0 var\(--ws-active-line\) 0 var\(--color-accent\); \}/);
-  assert.match(css, /\.column-slot\[data-filled\] \{ background: var\(--color-accent\); color: var\(--color-on-accent\); \}/);
+  assert.match(css, /\.column-slot\[data-filled\] \{ background: var\(--color-accent-fade\); color: var\(--color-on-accent\); \}/);
   assert.match(css, /\.chat-row-add \{[^}]*border: var\(--ws-line\) dashed var\(--color-accent\);/);
   assert.match(css, /\.workspace\[data-multi\] \.chat-row\[data-open-slot\]:not\(\[aria-selected="true"\]\) \{ background: var\(--color-surface-2\); \}/);
 });

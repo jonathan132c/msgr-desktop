@@ -1,0 +1,14 @@
+{
+  "format": "msgr-design-tokens/1",
+  "version": "0.0.1",
+  "modes": ["dark", "light"],
+  "color": {
+    "accent-1": { "dark": "#FFFFFF", "light": "#2E3539" },
+    "accent-2": { "dark": "#CDD3CF", "light": "#0B0F11" }
+  },
+  "gradient": {
+    "accent-fade": { "angle": 135, "stops": [{ "ref": "#FFFFFF", "at": "0%" }, { "ref": "{color.accent-2}", "at": "100%" }] }
+  },
+  "hitTarget": { "desktop": 32, "touch": 44 },
+  "contrastPairs": []
+}
