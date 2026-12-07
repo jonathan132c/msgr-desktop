@@ -1,0 +1,295 @@
+# MSGR-11.212-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 20a462e3cf94 (git archive), overlaid with ONLY: test/groups-ui.test.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap test/groups-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/groups/prefix-red-msgr-11-212.mjs.
+# as expected: MSGR-11.212 N2 is red (want red)
+# as expected: MSGR-11.212 N4 is red (want red)
+# as expected: MSGR-11.212 N5 is red (want red)
+# as expected: MSGR-11.212 N6 is red (want red)
+# as expected: MSGR-11.212 N7 is red (want red)
+# as expected: MSGR-15.3 AC1 (UI): New group creates is green (want green)
+# as expected: MSGR-15.3 AC1-b / AC2 (UI) is green (want green)
+# as expected: MSGR-15.3: groups.css is green (want green)
+TAP version 13
+# Subtest: MSGR-15.3 AC1 (UI): New group creates ONE group of the picked contacts, only on trusted clicks and one Create at a time
+ok 1 - MSGR-15.3 AC1 (UI): New group creates ONE group of the picked contacts, only on trusted clicks and one Create at a time
+  ---
+  duration_ms: 1594.09325
+  type: 'test'
+  ...
+# Subtest: MSGR-15.3 AC1 (UI): an offline Create keeps the panel and says so; pressing Create again retries the same group
+ok 2 - MSGR-15.3 AC1 (UI): an offline Create keeps the panel and says so; pressing Create again retries the same group
+  ---
+  duration_ms: 988.921792
+  type: 'test'
+  ...
+# Subtest: MSGR-15.3 AC1-b / AC2 (UI): the details panel shows the group; an admin edits on a trusted Save; a member sees no Edit and a forged edit is still refused in main
+ok 3 - MSGR-15.3 AC1-b / AC2 (UI): the details panel shows the group; an admin edits on a trusted Save; a member sees no Edit and a forged edit is still refused in main
+  ---
+  duration_ms: 618.829417
+  type: 'test'
+  ...
+# Subtest: MSGR-15.3 (UI): the refresh is paused while the page is hidden; a remove / photo choice is said once
+ok 4 - MSGR-15.3 (UI): the refresh is paused while the page is hidden; a remove / photo choice is said once
+  ---
+  duration_ms: 766.867625
+  type: 'test'
+  ...
+# Subtest: MSGR-15.3 (UI): New group reopened while its contacts are still loading lists each contact once
+ok 5 - MSGR-15.3 (UI): New group reopened while its contacts are still loading lists each contact once
+  ---
+  duration_ms: 426.587625
+  type: 'test'
+  ...
+# Subtest: MSGR-15.3 (UI): a refused edit is SHOWN in a visible note beside Save, cleared by a save that lands
+ok 6 - MSGR-15.3 (UI): a refused edit is SHOWN in a visible note beside Save, cleared by a save that lands
+  ---
+  duration_ms: 591.362125
+  type: 'test'
+  ...
+# Subtest: MSGR-15.3: \#group-live is outside \#details (hidden with no chat selected or details closed), so a New group answer is always heard
+ok 7 - MSGR-15.3: \#group-live is outside \#details (hidden with no chat selected or details closed), so a New group answer is always heard
+  ---
+  duration_ms: 1.952334
+  type: 'test'
+  ...
+# Subtest: MSGR-15.3: groups.css is the feature's ONE theme file with DesktopAddMembers.dc.html's reference values, and the markup loads it
+ok 8 - MSGR-15.3: groups.css is the feature's ONE theme file with DesktopAddMembers.dc.html's reference values, and the markup loads it
+  ---
+  duration_ms: 3.233667
+  type: 'test'
+  ...
+# Subtest: MSGR-11.212 N2: New group asks every contact at once (the chats.js batch), and a not-found answer mid-list no longer drops the rows after it
+not ok 9 - MSGR-11.212 N2: New group asks every contact at once (the chats.js batch), and a not-found answer mid-list no longer drops the rows after it
+  ---
+  duration_ms: 383.135166
+  type: 'test'
+  location: '<base>/test/groups-ui.test.mjs:197:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    both contacts asked before the first answered (not one round trip each)
+    
+    1 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-ui.test.mjs:207:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.212 N4: New group shows a loading state, and a failed contact load is shown as a failure, never as "No contacts on this device yet."
+not ok 10 - MSGR-11.212 N4: New group shows a loading state, and a failed contact load is shown as a failure, never as "No contacts on this device yet."
+  ---
+  duration_ms: 356.895125
+  type: 'test'
+  location: '<base>/test/groups-ui.test.mjs:214:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    loading is shown while chats.status is held
+    + actual - expected
+    
+      [
+    -   'loading',
+    -   'true',
+    -   false,
+    -   'Loading contacts…',
+        undefined,
+    +   null,
+        true,
+    +   '',
+    +   undefined,
+    +   true
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'loading'
+    1: 'true'
+    2: false
+    3: 'Loading contacts…'
+    5: true
+  actual:
+    1: ~
+    2: true
+    3: ''
+    5: true
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-ui.test.mjs:232:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.212 N5: Create shows progress while groups.create is in flight (Creating…, aria-busy), restored once the answer lands
+not ok 11 - MSGR-11.212 N5: Create shows progress while groups.create is in flight (Creating…, aria-busy), restored once the answer lands
+  ---
+  duration_ms: 600.2215
+  type: 'test'
+  location: '<base>/test/groups-ui.test.mjs:247:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    +   'Create group',
+    +   null,
+    -   'Creating…',
+    -   'true',
+        true
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'Creating…'
+    1: 'true'
+    2: true
+  actual:
+    0: 'Create group'
+    1: ~
+    2: true
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-ui.test.mjs:257:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.212 N6: a rejected groups.info poll keeps Group info and the field being edited; an answered not-found still clears it
+not ok 12 - MSGR-11.212 N6: a rejected groups.info poll keeps Group info and the field being edited; an answered not-found still clears it
+  ---
+  duration_ms: 447.10025
+  type: 'test'
+  location: '<base>/test/groups-ui.test.mjs:263:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    a transient failure keeps what is shown, mid-edit too
+    + actual - expected
+    
+      [
+    +   true,
+    +   'none',
+    +   true,
+    -   false,
+    -   'ready',
+    -   false,
+        'Readers'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: false
+    1: 'ready'
+    2: false
+    3: 'Readers'
+  actual:
+    0: true
+    1: 'none'
+    2: true
+    3: 'Readers'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-ui.test.mjs:278:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.212 N7: groups.css takes the gap, label size / tracking and focus width from workspace.css's named values, not copies
+not ok 13 - MSGR-11.212 N7: groups.css takes the gap, label size / tracking and focus width from workspace.css's named values, not copies
+  ---
+  duration_ms: 1.634
+  type: 'test'
+  location: '<base>/test/groups-ui.test.mjs:284:1'
+  failureType: 'testCodeFailure'
+  error: '--gr-search-gap aliases --ws-gap'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    /* Groups (MSGR-15.3-DESKTOP): the New group panel (#group-create) and the details panel's #group-info, the feature's ONE theme
+       file. Every product value is a var() from tokens.css or a named reference value below, transcribed from
+       design/exports/DesktopAddMembers.dc.html (the picker: 56 px person rows at 14 px radius, a 22 px check box at 7 px radius
+       with a 2 px border, the accent-soft picked row, the 44 px / 14 px search field, the uppercase 13 px "Selected · N" heading)
+       and the board's Desktop.dc.html details aside (the 16 px surface card with 44 px rows, the 6 px heading gap, the muted 1.4
+       description line). Named gaps: no create-group or group-edit artboard (the Add members picker and the details card are reused;
+       no avatar initials or tints in the picker rows, no "Selected" side column), no group photo preview (only its state word). */
+    .group-create, .group-info {
+      --gr-row-height: 56px;
+      --gr-row-radius: var(--radius-2);
+      --gr-check: 22px;
+      --gr-check-radius: 7px;
+      --gr-check-border: 2px;
+      --gr-field-height: var(--size-control);
+      --gr-field-radius: var(--radius-2);
+      --gr-search-gap: 10px;
+      --gr-search-inset: 14px;
+      --gr-label-size: 0.8125rem;
+      --gr-label-tracking: 0.6px;
+      --gr-heading-gap: 6px;
+      --gr-leading: 1.4;
+      --gr-focus: 2px;
+    }
+    .group-create { gap: var(--space-3); }
+    .group-create[hidden], .group-info[hidden], .group-edit[hidden] { display: none; }
+    .group-new { min-height: var(--size-control); align-self: flex-start; }
+    /* #group-edit-name / #group-edit-about sit in .details, which paints --color-bg: the field is surface-filled with .picker-filter's
+       line border, so it shows unfocused there and inside the surface-coloured .picker alike. */
+    .group-field {
+      height: var(--gr-field-height); box-sizing: border-box; padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
+      border-radius: var(--gr-field-radius); background: var(--color-surface); color: var(--color-text); font: inherit;
+    }
+    .group-field:focus-visible, .group-person:focus-visible { outline: var(--gr-focus) solid var(--color-accent); outline-offset: var(--gr-focus); }
+    .group-people { display: flex; flex-direction: column; max-height: var(--ws-picker-max); overflow-y: auto; }
+    .group-person {
+      flex-shrink: 0; min-height: var(--gr-row-height); padding: 0 var(--space-3); border: 0; border-radius: var(--gr-row-radius); background: transparent;
+      color: var(--color-text); font: inherit; text-align: left; display: flex; align-items: center; gap: var(--space-3);
+    }
+    .group-person[aria-checked="true"] { background: var(--color-accent-soft); }
+    .group-person[hidden] { display: none; }
+    .group-person-name { flex: 1; min-width: 0; font-weight: 600; }
+    .group-check {
+      width: var(--gr-check); height: var(--gr-check); box-sizing: border-box; flex-shrink: 0; border-radius: var(--gr-check-radius);
+      border: var(--gr-check-border) solid var(--color-line-strong); color: var(--color-on-accent);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .group-check svg { display: none; }
+    .group-person[aria-checked="true"] .group-check { border-color: var(--color-accent); background: var(--color-accent); }
+    .group-person[aria-checked="true"] .group-check svg { display: block; }
+    /* The artboard's search label: an 18 px magnifier, a 10 px gap, 14 px inset, the field borderless inside it. */
+    .group-search {
+      display: flex; align-items: center; gap: var(--gr-search-gap); height: var(--gr-field-height); box-sizing: border-box; padding: 0 var(--gr-search-inset);
+      border-radius: var(--gr-field-radius); background: var(--color-bg); color: var(--color-muted);
+    }
+    .group-search:focus-within { outline: var(--gr-focus) solid var(--color-accent); outline-offset: var(--gr-focus); }
+    .group-search-icon { flex-shrink: 0; }
+    .group-search-field { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--color-text); font: inherit; }
+    .group-label { margin: 0; font-size: var(--gr-label-size); font-weight: 600; letter-spacing: var(--gr-label-tracking); text-transform: uppercase; color: var(--color-muted); }
+    .group-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+    .group-info { display: flex; flex-direction: column; gap: var(--space-2); }
+    .group-edit { display: flex; flex-direction: column; gap: var(--gr-heading-gap); }
+    .group-note { margin: 0; color: var(--color-muted); line-height: var(--gr-leading); }
+    /* A failed Create / edit SHOWN beside its button (groups.js; non-live, #group-live says it once), as #profile-edit-note[data-warn]. */
+    .group-note[hidden] { display: none; }
+    .group-note[data-warn] { color: var(--color-warn); }
+    .group-photo { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .group-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-ui.test.mjs:287:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 8
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7537.527916

@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { bookClub, groupsFixture } from './fixtures/groups/state.mjs';
+import { bookClub, groupsFixture, within } from './fixtures/groups/state.mjs';
 import { loadGroupsUi } from './fixtures/groups/groups-ui.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -187,4 +187,111 @@ test('MSGR-15.3: groups.css is the feature\'s ONE theme file with DesktopAddMemb
   const ui = await read('src/renderer/groups.js');
   assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|localStorage|fetch\(|XMLHttpRequest|WebSocket|console\./);
   assert.match(ui, /^'use strict';\n/); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
+});
+
+// MSGR-11.212-DESKTOP: the MSGR-15.3 review's fast-follow nits, over the same production-path harness; each handler override
+// below is a controlled failure or hold at the dispatcher's handler edge (the production dispatcher still validates every answer).
+/** A promise and its resolver: a hold the test releases, or a signal a handler raises. */
+const gate = () => { let open; const promise = new Promise((resolve) => { open = resolve; }); return { promise, open }; };
+
+test('MSGR-11.212 N2: New group asks every contact at once (the chats.js batch), and a not-found answer mid-list no longer drops the rows after it', async () => {
+  const x = await groupsFixture();
+  try {
+    const reached = gate(), real = x.handlers['chats.contact'];
+    const ui = await loadGroupsUi({ ...x.handlers, 'chats.contact': async (req) => {
+      reached.open();
+      return req.index === 0 ? { schemaVersion: 1, found: false, ref: '', name: '' } : real(req);
+    } });
+    ui.click('group-new');
+    await within(reached.promise, 'the first chats.contact reached main');
+    assert.equal(ui.used('chats.contact').length, 2, 'both contacts asked before the first answered (not one round trip each)');
+    await ui.idle('listed');
+    assert.deepEqual(ui.by('group-create-list').children.map((p) => p.textContent), ['Alice Liddell'], 'the row after a not-found answer is kept');
+    assert.equal(ui.by('group-create-empty').hidden, true);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.212 N4: New group shows a loading state, and a failed contact load is shown as a failure, never as "No contacts on this device yet."', async () => {
+  const x = await groupsFixture();
+  try {
+    const realStatus = x.handlers['chats.status'], realContact = x.handlers['chats.contact'], held = gate();
+    let mode = 'hold';
+    const ui = await loadGroupsUi({ ...x.handlers,
+      'chats.status': async () => {
+        if (mode === 'hold') await held.promise;
+        if (mode === 'status-down') throw new Error('ipc down');
+        return mode === 'empty' ? { ...realStatus(), contacts: 0 } : realStatus();
+      },
+      'chats.contact': async (req) => {
+        if (mode === 'contacts-down' || (mode === 'partly-down' && req.index === 1)) throw new Error('ipc down');
+        return realContact(req);
+      } });
+    const panel = ui.by('group-create'), list = ui.by('group-create-list'), empty = ui.by('group-create-empty'), note = ui.by('group-create-note');
+    const reopen = async (name) => { ui.dom.dispatch(ui.by('group-create-name'), 'keydown', { key: 'Escape' }); ui.said.length = 0; ui.click('group-new'); await ui.idle(name); };
+    ui.click('group-new'); // load() runs synchronously up to its first await: the loading state is already painted
+    assert.deepEqual([panel.dataset.contacts, list.getAttribute('aria-busy'), note.hidden, note.textContent, note.dataset.warn, empty.hidden],
+      ['loading', 'true', false, 'Loading contacts…', undefined, true], 'loading is shown while chats.status is held');
+    mode = 'ok'; held.open(); await ui.idle('listed');
+    assert.deepEqual([panel.dataset.contacts, list.getAttribute('aria-busy'), note.hidden, empty.hidden, list.children.length], ['ready', 'false', true, true, 2]);
+    for (const [m, said, rows] of [['status-down', 'Contacts are unavailable right now. Close and try again.', 0],
+      ['contacts-down', 'Contacts are unavailable right now. Close and try again.', 0], ['partly-down', 'Some contacts could not be loaded.', 1]]) {
+      mode = m; await reopen(m);
+      assert.deepEqual([panel.dataset.contacts, empty.hidden, note.hidden, note.textContent, note.dataset.warn, ui.said, list.children.length],
+        ['failed', true, false, said, 'true', [said], rows], `${m}: a failure, shown and said once, not the empty copy`);
+    }
+    mode = 'empty'; await reopen('empty');
+    assert.deepEqual([panel.dataset.contacts, empty.hidden, note.hidden, note.dataset.warn, ui.said], ['empty', false, true, undefined, []], 'only a successful empty answer reads "No contacts on this device yet."');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.212 N5: Create shows progress while groups.create is in flight (Creating…, aria-busy), restored once the answer lands', async () => {
+  const x = await groupsFixture();
+  try {
+    const held = gate(), real = x.handlers['groups.create'];
+    const ui = await loadGroupsUi({ ...x.handlers, 'groups.create': async (req) => { await held.promise; return real(req); } });
+    const submit = ui.by('group-create-submit');
+    ui.click('group-new'); await ui.idle('listed');
+    for (const p of ui.by('group-create-list').children) ui.click(p);
+    ui.type('group-create-name', 'Tenants Union');
+    ui.click(submit); // the click handler marks the create in flight before its first await
+    assert.deepEqual([submit.textContent, submit.getAttribute('aria-busy'), submit.disabled], ['Creating…', 'true', true]);
+    held.open(); await ui.idle('created');
+    assert.deepEqual([ui.by('group-create').hidden, ui.said, submit.textContent, submit.getAttribute('aria-busy')], [true, ['Group created.'], 'Create group', null]);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.212 N6: a rejected groups.info poll keeps Group info and the field being edited; an answered not-found still clears it', async () => {
+  const x = await groupsFixture();
+  try {
+    const real = x.handlers['groups.info'];
+    let mode = 'ok';
+    const ui = await loadGroupsUi({ ...x.handlers, 'groups.info': async (req) => {
+      if (mode === 'reject') throw new Error('ipc down');
+      return mode === 'missing' ? { schemaVersion: 1, found: false, name: '', about: '', picture: 'none', membersLabel: '', role: 'none', canEdit: false, timerLabel: '' } : real(req);
+    } });
+    const section = ui.by('group-info'), edit = ui.by('group-edit');
+    ui.setRows(await listed(x)); ui.open('Book club'); await ui.idle('shown');
+    ui.type('group-edit-name', 'Readers');
+    const loads = Number(section.dataset.loads);
+    mode = 'reject'; ui.tick(); await ui.idle('rejected poll');
+    assert.equal(Number(section.dataset.loads), loads + 1, 'the poll ran');
+    assert.deepEqual([section.hidden, section.dataset.state, edit.hidden, ui.by('group-edit-name').value], [false, 'ready', false, 'Readers'], 'a transient failure keeps what is shown, mid-edit too');
+    mode = 'missing'; ui.tick(); await ui.idle('not found');
+    assert.deepEqual([section.hidden, section.dataset.state, edit.hidden], [true, 'none', true], 'an answered not-found is authoritative');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.212 N7: groups.css takes the gap and focus width from workspace.css\'s named values and its headings reuse .picker-title, not copies', async () => {
+  const [css, workspace, html] = await Promise.all([read('src/renderer/groups.css'), read('src/renderer/workspace.css'), read('src/renderer/index.html')]);
+  for (const [name, ws] of [['--gr-search-gap', '--ws-gap'], ['--gr-focus', '--ws-focus-ring']]) {
+    assert.match(css, new RegExp(`${name}: var\\(${ws}\\);`), `${name} aliases ${ws}`);
+    assert.match(workspace, new RegExp(`\\n\\s*${ws}: `), `${ws} is defined in workspace.css`);
+  }
+  // No heading rule of its own: no uppercase declaration and no .group-label left in groups.css or the markup.
+  assert.doesNotMatch(css, /text-transform:\s*uppercase/, 'groups.css repeats no uppercase heading rule');
+  assert.doesNotMatch(css + html, /group-label/, 'the duplicate .group-label rule and class are gone');
+  assert.match(workspace, /\n\.picker-title \{[^}]*text-transform: uppercase;[^}]*\}/, 'workspace.css owns the shared heading rule');
+  assert.match(html, /<h3 class="picker-title">Selected · <span id="group-create-count">/, 'the Selected heading reuses .picker-title');
+  assert.match(html, /<label class="picker-title" for="group-edit-name">Name<\/label>/, 'the Name label reuses .picker-title');
+  assert.match(html, /<label class="picker-title" for="group-edit-about">Description<\/label>/, 'the Description label reuses .picker-title');
 });
