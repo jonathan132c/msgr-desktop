@@ -4,7 +4,7 @@
 // fixture and this ticket's fixtures; no production file), builds it with the base sources, runs the three suites there whole and
 // writes retained/msgr-18-3-prefix-red.log (the command, the base, the host and the node:test output, absolute paths redacted),
 // then removes ./.prefix-red. On the base: no contact-profile.js (the header opens nothing, #safety shows inline for every
-// selected direct chat, the warning sits inside it) and a profiles.view without profileName / username. Not part of `npm run check`.
+// selected direct chat, the warning sits inside it) and a profiles.view without sharedName / username. Not part of `npm run check`.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';

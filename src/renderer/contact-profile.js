@@ -1,7 +1,7 @@
 'use strict';
 // The contact profile (MSGR-18.3-DESKTOP): a classic deferred script (CSP script-src 'self') wrapped so it adds no global. Its
-// only authority is window.msgr.invoke over profiles.view (MSGR-15.18-DESKTOP, widened with the peer's raw profileName and
-// username), naming the selected DIRECT chat only by its opaque row ref (#chat-rows, as safety.js follows it); the main process
+// only authority is window.msgr.invoke over profiles.view (MSGR-15.18-DESKTOP, widened with the peer's raw profile name,
+// sharedName, and username), naming the selected DIRECT chat only by its opaque row ref (#chat-rows, as safety.js follows it); the main process
 // re-derives everything. Text is written with textContent only; nothing logs.
 //   - Opened by a TRUSTED click / Enter / Space on the header's avatar and name block (#conversation-identity) for a direct
 //     row (a group row keeps Group info: ui.js opens the details, groups.js fills them, unchanged). It sets #details
@@ -91,7 +91,7 @@
     write(timerValue, label); timerRow?.setAttribute('aria-label', `Disappearing messages, ${label}`);
   };
   const renderRows = (p) => {
-    const profileName = p && p.found === true && typeof p.profileName === 'string' ? p.profileName : '';
+    const profileName = p && p.found === true && typeof p.sharedName === 'string' ? p.sharedName : '';
     const username = p && p.found === true && typeof p.username === 'string' ? p.username : '';
     write(nameValue, profileName); if (nameRow) { nameRow.hidden = profileName === ''; nameRow.setAttribute('aria-label', `Profile name, ${profileName}`); }
     write(userValue, username); if (userRow) { userRow.hidden = username === ''; userRow.setAttribute('aria-label', `Username, ${username}`); }

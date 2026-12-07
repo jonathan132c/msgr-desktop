@@ -12,7 +12,7 @@ test('profiles.view is one closed capability over listed refs and exact bounded 
   for (const payload of [{ ref: alice, index: -1 }, { ref, index: -2 }, { ref, index: 0.5 }, { ref, index: 1000 }, { ref, index: -1, aci: alice }]) {
     assert.equal(validateCapabilityRequest('profiles.view', payload).ok, false);
   }
-  const response = { schemaVersion: 1, state: 'ready', found: true, name: 'Synthetic', about: '', members: 0, profileName: 'Synthetic', username: 'synthetic.01',
+  const response = { schemaVersion: 1, state: 'ready', found: true, name: 'Synthetic', about: '', members: 0, sharedName: 'Synthetic', username: 'synthetic.01',
     revision: 1, width: 1, height: 1, rgba: 'AQIDBA==' };
   const call = (result, senderUrl = entrypoint) => dispatchCapability({ 'profiles.view': () => result }, {
     channel: 'profiles.view', payload: { ref, index: -1 }, entrypoint, senderUrl,
@@ -20,10 +20,10 @@ test('profiles.view is one closed capability over listed refs and exact bounded 
   assert.deepEqual(await call(response), response);
   for (const bad of [{ width: 161 }, { rgba: 'AQI=' }, { rgba: 'AQIDBB==' }, { state: 'protected' }, { url: 'https://synthetic.example' }, { key: 'test' },
     // MSGR-18.3-DESKTOP: the two contact-profile strings are required, bounded, and empty on a not-found answer.
-    { profileName: undefined }, { username: 7 }, { profileName: 'x'.repeat(4097) }]) {
+    { sharedName: undefined }, { username: 7 }, { sharedName: 'x'.repeat(4097) }]) {
     await assert.rejects(call({ ...response, ...bad }), { message: 'capability refused' });
   }
-  const none = { schemaVersion: 1, state: 'none', found: false, name: '', about: '', members: 0, profileName: '', username: '', revision: 1, width: 0, height: 0, rgba: '' };
+  const none = { schemaVersion: 1, state: 'none', found: false, name: '', about: '', members: 0, sharedName: '', username: '', revision: 1, width: 0, height: 0, rgba: '' };
   assert.deepEqual(await call(none), none);
   await assert.rejects(call({ ...none, username: 'leak.01' }), { message: 'capability refused' });
   await assert.rejects(call(response, 'file:///other/index.html'), { message: 'capability refused' });
@@ -62,7 +62,7 @@ test('the current active roster authorizes member indices, and delisting, block 
     assert.equal(answer.state, 'ready');
     assert.doesNotMatch(JSON.stringify(answer), new RegExp(bob + '|https:|profileKey'));
     f.protection.screenLocked(true);
-    assert.deepEqual(await view(groupRow.row.ref, index), { schemaVersion: 1, found: false, name: '', about: '', members: 0, profileName: '', username: '',
+    assert.deepEqual(await view(groupRow.row.ref, index), { schemaVersion: 1, found: false, name: '', about: '', members: 0, sharedName: '', username: '',
       state: 'protected', width: 0, height: 0, rgba: '', revision: answer.revision });
     f.protection.screenLocked(false);
     const unlocked = await view(groupRow.row.ref, index);
@@ -90,19 +90,19 @@ test('MSGR-18.3-DESKTOP a direct peer carries its raw profile name and synced us
     const groupRow = f.chats.members().find((chat) => chat.groupId === groupId);
     // No profile shared yet: the displayed name falls back to the username, and the raw profile name is ''.
     let answer = await view(request.ref);
-    assert.deepEqual([answer.name, answer.profileName, answer.username], ['bob.42', '', 'bob.42']);
+    assert.deepEqual([answer.name, answer.sharedName, answer.username], ['bob.42', '', 'bob.42']);
     const commit = f.nextCommit();
     f.responses.set(profilePath(bob), wire('Bob Builder'));
     await f.profiles.learned(bob, peerKey.toString('base64'));
     await within(commit, 'profile committed');
     answer = await view(request.ref);
-    assert.deepEqual([answer.name, answer.profileName, answer.username], ['Bob Builder', 'Bob Builder', 'bob.42']);
+    assert.deepEqual([answer.name, answer.sharedName, answer.username], ['Bob Builder', 'Bob Builder', 'bob.42']);
     const group = await view(groupRow.row.ref);
-    assert.deepEqual([group.found, group.profileName, group.username], [true, '', '']);
+    assert.deepEqual([group.found, group.sharedName, group.username], [true, '', '']);
     const member = await view(groupRow.row.ref, 0);
-    assert.deepEqual([member.profileName, member.username], ['', ''], 'a roster member is never the contact profile');
+    assert.deepEqual([member.sharedName, member.username], ['', ''], 'a roster member is never the contact profile');
     assert.doesNotMatch(JSON.stringify(answer), new RegExp(bob));
     const contract = await readFile(new URL('../contracts/msgr-18-3-desktop.yaml', import.meta.url), 'utf8');
-    for (const entry of ['profiles.view', 'profileName', 'username', 'index -1']) assert.ok(contract.includes(entry), entry);
+    for (const entry of ['profiles.view', 'sharedName', 'username', 'index -1']) assert.ok(contract.includes(entry), entry);
   } finally { await f.cleanup(); await m.cleanup(); }
 });

@@ -5,8 +5,9 @@ exposedSurface:
   registrationApi: false
   recoveryKeyApi: false
 widens:
-  profiles.view: 'MSGR-15.18-DESKTOP profiles.view {ref, index} -> {schemaVersion, found, name, about, members, profileName, username,
-    state, width, height, rgba, revision}: profileName = the peer''s RAW decrypted profile name and username = its synced username
+  profiles.view: 'MSGR-15.18-DESKTOP profiles.view {ref, index} -> {schemaVersion, found, name, about, members, sharedName, username,
+    state, width, height, rgba, revision}: sharedName = the peer''s RAW decrypted profile name (no capability field may contain
+    "profile") and username = its synced username
     (name.NN), each a bounded string ('''' when none), carried ONLY at index -1 for a listed direct chat or request; groups, roster
     members, Note to Self and every not-found / protected answer carry ''''. No new channel, no aci, no key; the preload is unchanged.
     Owner src/main/profile-boundary.ts; security.ts boundedProfileView refuses a missing, non-string or over-4096 value and a non-empty

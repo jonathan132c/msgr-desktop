@@ -87,7 +87,7 @@ test('MSGR-18.3 AC1 boundaries: no shared profile name hides its row, an unknown
     const { c } = u;
     await u.open();
     assert.deepEqual(['voice', 'video'].map((k) => c.by(`contact-profile-${k}`).hidden), [true, true], 'no Voice / Video where the header offers no calls');
-    u.x.profile.profileName = ''; u.x.profile.username = '';
+    u.x.profile.sharedName = ''; u.x.profile.username = '';
     const before = u.loads();
     c.tick();
     await c.until(() => u.loads() > before, 'the periodic re-read');
