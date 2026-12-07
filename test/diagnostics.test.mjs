@@ -623,10 +623,14 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const groups = await readFile(new URL('contracts/msgr-15-3-desktop.yaml', root), 'utf8');
   const groupsList = [...(groups.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual(groupsList, ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit']);
+  // MSGR-18.6-DESKTOP: a direct contact's private nickname.
+  const nicknames = await readFile(new URL('contracts/msgr-18-6-desktop.yaml', root), 'utf8');
+  const nicknamesList = [...(nicknames.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(nicknamesList, ['nicknames.status', 'nicknames.set']);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...nicknamesList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

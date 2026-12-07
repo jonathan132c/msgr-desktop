@@ -320,6 +320,8 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     '<input id="group-create-filter" class="group-search-field" type="search" autocomplete="off" spellcheck="false" placeholder="Search name or username" aria-label="Search name or username" aria-controls="group-create-list">',
     '<input id="search-field" class="list-search-field" type="search" placeholder="Search on this device" aria-label="Search on this device" autocomplete="off" spellcheck="false" aria-controls="search-results">',
     '<input id="chat-search-field" class="chat-search-field" type="search" placeholder="Search in this chat" aria-label="Search in this chat" autocomplete="off" spellcheck="false">',
+    // MSGR-18.6-DESKTOP: the contact profile's nickname field (contact-profile.js; saved in main, synced sealed to own devices only).
+    '<input id="nickname-field" class="cp-input" type="text" autocomplete="off" spellcheck="false" aria-describedby="nickname-count">',
     // MSGR-15.3-DESKTOP: a group's name / description in the details panel's edit (groups.js; shown only for canEdit, sealed in main).
     '<input id="group-edit-name" class="group-field" type="text" maxlength="4096" autocomplete="off" spellcheck="false">',
     '<input id="group-edit-about" class="group-field" type="text" maxlength="4096" autocomplete="off" spellcheck="false">',

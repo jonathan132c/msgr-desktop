@@ -116,7 +116,8 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]),
     // MSGR-15.3-DESKTOP: New group's name / filter and a group's edit fields, workspace-only (shown once linked).
-    ['picker-filter', 'group-create-name', 'group-create-filter', 'search-field', 'chat-search-field', 'group-edit-name', 'group-edit-about', 'onboarding-name',
+    // MSGR-18.6-DESKTOP: the contact profile's nickname field, workspace-only (in the details, shown once linked).
+    ['picker-filter', 'group-create-name', 'group-create-filter', 'search-field', 'chat-search-field', 'nickname-field', 'group-edit-name', 'group-edit-about', 'onboarding-name',
       // MSGR-15.1-DESKTOP: onboarding step 2's profile fields, inside the hidden #onboarding section (asserted below).
       'ob-profile-first', 'ob-profile-last', 'ob-profile-about', 'diagnostics-opt-in',
       // MSGR-20.6-DESKTOP: Settings > Sounds' Message sounds checkbox, outside the link screen; it cannot carry typed text.

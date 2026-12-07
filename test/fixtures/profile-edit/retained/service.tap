@@ -2,49 +2,49 @@ TAP version 13
 # Subtest: MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec
 ok 1 - MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec
   ---
-  duration_ms: 1524.675667
+  duration_ms: 517.518416
   type: 'test'
   ...
 # Subtest: MSGR-15.1 AC1: after the 204 the ONE own-profile resolve path refreshes, and the shown name, about and portrait change
 ok 2 - MSGR-15.1 AC1: after the 204 the ONE own-profile resolve path refreshes, and the shown name, about and portrait change
   ---
-  duration_ms: 1695.141625
+  duration_ms: 351.589875
   type: 'test'
   ...
 # Subtest: MSGR-15.1 AC1: two seals of the same value use different nonces, and Keep re-sends the published avatarKey
 ok 3 - MSGR-15.1 AC1: two seals of the same value use different nonces, and Keep re-sends the published avatarKey
   ---
-  duration_ms: 1635.249
+  duration_ms: 558.105334
   type: 'test'
   ...
 # Subtest: MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload
 ok 4 - MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload
   ---
-  duration_ms: 1584.431959
+  duration_ms: 684.359458
   type: 'test'
   ...
 # Subtest: MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated
 ok 5 - MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated
   ---
-  duration_ms: 1471.095541
+  duration_ms: 567.402042
   type: 'test'
   ...
 # Subtest: MSGR-15.1 AC2: an upload failure is a state distinct from a codec refusal; a refused or unanswered PUT keeps the previous profile
 ok 6 - MSGR-15.1 AC2: an upload failure is a state distinct from a codec refusal; a refused or unanswered PUT keeps the previous profile
   ---
-  duration_ms: 1304.2465
+  duration_ms: 529.027041
   type: 'test'
   ...
 # Subtest: MSGR-15.1: a picture set on another device is never removed by Keep; Remove publishes no avatarKey
 ok 7 - MSGR-15.1: a picture set on another device is never removed by Keep; Remove publishes no avatarKey
   ---
-  duration_ms: 1188.31025
+  duration_ms: 444.93525
   type: 'test'
   ...
 # Subtest: MSGR-15.1 AC3: the driven runs write no secret, name or picture reference to the console
 ok 8 - MSGR-15.1 AC3: the driven runs write no secret, name or picture reference to the console
   ---
-  duration_ms: 1379.146042
+  duration_ms: 847.070042
   type: 'test'
   ...
 1..8
@@ -55,4 +55,4 @@ ok 8 - MSGR-15.1 AC3: the driven runs write no secret, name or picture reference
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 12656.69875
+# duration_ms 4839.077542

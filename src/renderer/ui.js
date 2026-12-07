@@ -49,11 +49,20 @@
   // Selection: one selected row; Back changes the pane (and closes a slide-over) but never the selection, so it survives.
   const tints = ['orange', 'green', 'blue', 'purple'];
   let selected = null;
+  /** The header's name and the labels built from it (MSGR-18.6-DESKTOP: also re-run when the selected row is renamed). */
+  let shownTitle = null;
+  const named = (d) => {
+    const title = d.title || 'Unknown';
+    shownTitle = title;
+    write(head.name, title); head.avatar.setAttribute('aria-label', title);
+    head.composer.setAttribute('placeholder', `Message ${title}`); head.composer.setAttribute('aria-label', `Message ${title}`);
+    if (identity) identity.setAttribute('aria-label', d.kind === 'group' ? `Group info, ${title}` : `Contact info, ${title}`);
+  };
   const open = (row) => {
     if (selected !== null && selected !== row) selected.setAttribute('aria-selected', 'false');
     selected = row; row.setAttribute('aria-selected', 'true');
-    const d = row.dataset, title = d.title || 'Unknown';
-    write(head.name, title); write(head.avatar, d.initials || ''); head.avatar.setAttribute('aria-label', title);
+    const d = row.dataset;
+    named(d); write(head.avatar, d.initials || '');
     head.avatar.dataset.profileRef = d.ref || '';
     head.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
     head.verified.hidden = d.verified !== 'true';
@@ -61,15 +70,18 @@
     write(head.call, d.call || ''); head.call.hidden = !d.call;
     write(head.pinnedText, d.pinned || ''); write(head.pinnedCount, d.pinnedCount || ''); head.pinned.hidden = !d.pinned;
     // MSGR-14.1-DESKTOP: the composer is a real field now; its prompt is the placeholder (as Desktop.dc.html), never its value.
-    head.composer.setAttribute('placeholder', `Message ${title}`); head.composer.setAttribute('aria-label', `Message ${title}`);
     write(head.details, d.kind === 'group' ? 'Group details' : 'Details');
-    if (identity) identity.setAttribute('aria-label', d.kind === 'group' ? `Group info, ${title}` : `Contact info, ${title}`);
     workspace.dataset.selected = 'true'; workspace.dataset.pane = 'conversation';
     if (stacked.matches) back.focus();
   };
   rows.addEventListener('click', (event) => {
     const row = event.target.closest('[role="option"]');
     if (row !== null && row.parentNode === rows) open(row);
+  });
+  // MSGR-18.6-DESKTOP: chats.js repaints a row in place (a nickname saved or removed renames it); the open chat's header name
+  // follows, only when the title really changed (the avatar, which profile.js may paint, is left alone).
+  rows.addEventListener('msgr:chats', () => {
+    if (selected !== null && selected.parentNode === rows && (selected.dataset.title || 'Unknown') !== shownTitle) named(selected.dataset);
   });
   // MSGR-18.3-DESKTOP: the header's avatar and name block opens the details on a TRUSTED click / Enter / Space: a group's Group
   // info, as the details already show it, or (contact-profile.js, on the same activation) a direct chat's contact profile.

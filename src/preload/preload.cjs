@@ -52,6 +52,8 @@
 // main-process picker's state word and the publish answer, never a key, path, URL or byte (MSGR-15.1-DESKTOP).
 // groups.create, groups.info, groups.pickPicture and groups.edit create a group of picker contacts by opaque refs and show / edit a
 // group chat's details by its row ref: state words and display strings only, never an aci, group id or key (MSGR-15.3-DESKTOP).
+// nicknames.status and nicknames.set read and save a direct contact's private nickname by its row ref; display strings and a state
+// word only, never an aci or key; the nickname syncs to this account's own devices only (MSGR-18.6-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -74,7 +76,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'stories.status', 'stories.list', 'stories.setEnabled',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
-  'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit']);
+  'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
+  'nicknames.status', 'nicknames.set']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   && channel !== 'voice.recordStart'
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

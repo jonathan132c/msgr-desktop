@@ -46,3 +46,40 @@ button.cp-row { width: 100%; border: 0; background: none; color: var(--color-tex
 .conversation-identity { flex: 1 1 200px; min-width: 0; min-height: var(--cp-row); display: flex; align-items: center; gap: var(--space-3); border-radius: var(--radius-2); cursor: pointer; }
 /* The changed-identity warning in the conversation, between the pinned banner and the transcript, in its side inset. */
 .conversation > .safety-changed { margin: 0 var(--space-6) var(--space-2); }
+/* MSGR-18.6-DESKTOP: the Nickname row, the subtitle under the title and the nickname sheet. Named gap: the design of record is
+   the claude.ai artifact JFYEPyG36XYffcSr2oavRU, not fetched by this lane; every value below is a tokens.css var() or a --cp-*
+   alias of one, laid out from the ticket's text in the profile's own vocabulary until the artboard's values are transcribed. */
+.contact-profile {
+  --cp-sheet-radius: var(--radius-4);
+  --cp-field-border: var(--color-line);
+  --cp-small: var(--ws-meta-size);
+  --cp-field-focus: var(--color-accent);
+  --cp-tile: var(--size-control);
+}
+.cp-subtitle { margin: 0; text-align: center; color: var(--color-muted); overflow-wrap: anywhere; }
+.cp-pencil { flex-shrink: 0; color: var(--color-accent); }
+.cp-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.cp-row-secondary { color: var(--color-muted); font-size: var(--cp-small); }
+.cp-sheet {
+  display: flex; flex-direction: column; gap: var(--cp-gap); padding: var(--space-4); border-radius: var(--cp-sheet-radius);
+  background: var(--color-surface); color: var(--color-text);
+}
+.cp-sheet[hidden], .cp-subtitle[hidden] { display: none; }
+.cp-sheet-title { margin: 0; overflow-wrap: anywhere; }
+.cp-sheet-copy { margin: 0; color: var(--color-muted); }
+.cp-label { font-size: var(--cp-small); font-weight: 600; text-transform: uppercase; color: var(--color-muted); }
+.cp-field {
+  display: flex; align-items: center; gap: var(--space-2); min-height: var(--cp-row); padding: 0 var(--space-3);
+  border: var(--cp-focus) solid var(--cp-field-border); border-radius: var(--radius-3); background: var(--color-bg);
+}
+.cp-field:focus-within { border-color: var(--cp-field-focus); }
+.cp-input { flex: 1 1 auto; min-width: 0; min-height: var(--cp-row); border: 0; background: none; color: var(--color-text); font: inherit; outline: none; }
+.cp-count { flex-shrink: 0; color: var(--color-muted); font-size: var(--cp-small); font-variant-numeric: tabular-nums; }
+.cp-preview { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-3); background: var(--color-bg); }
+.cp-preview-label { margin: 0; color: var(--color-muted); font-size: var(--cp-small); }
+.cp-preview-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--cp-row); }
+.cp-preview-tile { width: var(--cp-tile); height: var(--cp-tile); flex-shrink: 0; }
+.cp-preview-name { font-size: var(--ws-name-size); font-weight: 600; overflow-wrap: anywhere; }
+.cp-sheet-save { background: var(--color-accent-fade); color: var(--color-on-accent); font-weight: 600; }
+.cp-sheet-save:disabled { background: var(--color-surface); color: var(--color-muted); }
+.cp-sheet-cancel { color: var(--color-text); }

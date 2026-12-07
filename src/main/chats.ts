@@ -78,7 +78,7 @@ export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: s
  */
 export type RequestMember = Readonly<{ ref: string; title: string; kind: ChatKind; aci: string | null; id: string }>;
 export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void> }
-import { displayName, phoneLabels } from './profile.js';
+import { displayedName, phoneLabels } from './profile.js';
 
 export interface ChatsPorts {
   profileName?(aci: string): string | undefined;
@@ -145,7 +145,8 @@ type Started = { id: string; recipientAci: string; startedAt: number; timerSecon
 type Contact = { aci: string; ref: string; name: string };
 type Removed = { conversationId: string; removedAt: number };
 type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[]; accepted: ReadonlySet<string>;
-  pins: ReadonlyMap<string, boolean>; removed: Removed[]; timers: ReadonlyMap<string, number>; blocks: ReadonlyMap<string, boolean> };
+  pins: ReadonlyMap<string, boolean>; removed: Removed[]; timers: ReadonlyMap<string, number>; blocks: ReadonlyMap<string, boolean>;
+  /** MSGR-18.6-DESKTOP: the converged private nicknames (peer aci -> nickname), over every name this module gives a person. */ nicknames: ReadonlyMap<string, string> };
 type Conversation = AppliedState['conversations'][number];
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -183,11 +184,16 @@ export function createChats(ports: ChatsPorts): Chats {
     const store = ports.linked() ? ports.store() : null;
     if (!store) return null;
     // ONE account-state read (MSGR-11.99-DESKTOP) for the accepts, chat pins, timers and block keys.
-    const { accepted, pins, timers, blocks } = chatAccountState(store);
+    const { accepted, pins, timers, blocks, nicknames } = chatAccountState(store);
     return { store, applied: readApplied(store), activity: readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords),
       started: readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations), accepted,
       pins, removed: readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations),
-      timers, blocks };
+      timers, blocks, nicknames };
+  };
+  /** MSGR-18.6-DESKTOP: a person's name by profile.ts displayedName (nickname first), or, with no profile resolver, nickname || `plain`. */
+  const nameOf = (v: Pick<View, 'nicknames'>, aci: string | null | undefined, username: string | undefined, contact: string | undefined, plain: string) => {
+    const nickname = aci ? v.nicknames.get(aci) : undefined;
+    return ports.profileName && aci ? displayedName(nickname, ports.profileName(aci), username, contact) : nickname || plain;
   };
   /** MSGR-13.7-DESKTOP: removed here and nothing newer happened in it since (a new message shows it again). */
   const hiddenIn = (v: Pick<View, 'removed'>) => {
@@ -282,7 +288,7 @@ export function createChats(ports: ChatsPorts): Chats {
       const direct = conversations.find((c) => c.kind === 'direct' && c.recipientAci === aci);
       const username = v.applied?.contacts.find((c) => c.aci === aci)?.username ?? '';
       // As a chat row names the person (membersOf): the profile name when known, then the synced title / username.
-      const name = ports.profileName ? ports.profileName(aci) || username || direct?.title || labels?.get(aci) || '' : direct?.title || username;
+      const name = v.nicknames.get(aci) || (ports.profileName ? ports.profileName(aci) || username || direct?.title || labels?.get(aci) || '' : direct?.title || username);
       if (name) out.set(aci, name);
     }
     return out;
@@ -308,7 +314,7 @@ export function createChats(ports: ChatsPorts): Chats {
       const a = activity.get(c.id), aci = c.kind === 'direct' ? c.aci : null, groupId = c.kind === 'group' ? c.groupId : null;
       // Note to Self keeps its label (Desktop.dc.html); the profile fallback names people only.
       const title = c.kind === 'noteToSelf' ? c.title || 'Note to Self'
-        : ports.profileName && aci ? displayName(ports.profileName(aci), username.get(aci), c.title || labels?.get(aci)) : c.title;
+        : nameOf(v, aci, username.get(aci ?? ''), c.title || labels?.get(aci ?? ''), c.title);
       return { id: c.id, timerSeconds: c.timerSeconds, aci, groupId,
         row: Object.freeze({ ref: chatRef(c.id), title, kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
           lastActivityAt: lastActivity(a, c.since), unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
@@ -326,7 +332,7 @@ export function createChats(ports: ChatsPorts): Chats {
     const titled = ports.profileName ? phoneLabels(conversations)
       : new Map(conversations.filter((c) => c.kind === 'direct' && c.recipientAci && c.title).map((c) => [c.recipientAci, c.title as string]));
     return (v.applied?.contacts ?? []).filter((c) => !excluded.has(c.aci)).map((c) => ({ aci: c.aci, ref: contactRef(c.aci),
-      name: ports.profileName ? displayName(ports.profileName(c.aci), c.username, titled.get(c.aci)) : titled.get(c.aci) ?? c.username ?? '' }))
+      name: nameOf(v, c.aci, c.username, titled.get(c.aci), titled.get(c.aci) ?? c.username ?? '') }))
       .sort((a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.aci, b.aci));
   }
   /** The listed requests, unsorted and untitled (requestsOf only counts them). */
@@ -341,9 +347,8 @@ export function createChats(ports: ChatsPorts): Chats {
     const username = new Map<string, string | undefined>();
     if (ports.profileName) for (const c of v.applied?.contacts ?? []) if (!username.has(c.aci)) username.set(c.aci, c.username);
     return requests.sort((x, y) => (activity.get(y.id) ?? -1) - (activity.get(x.id) ?? -1) || byText(x.id, y.id))
-      .map((c) => Object.freeze({ ref: chatRef(c.id), title: ports.profileName && c.recipientAci
-        ? displayName(ports.profileName(c.recipientAci), username.get(c.recipientAci), c.title || labels?.get(c.recipientAci))
-        : c.title ?? '', kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null, id: c.id }));
+      .map((c) => Object.freeze({ ref: chatRef(c.id), title: nameOf(v, c.kind === 'direct' ? c.recipientAci : null, username.get(c.recipientAci ?? ''),
+        c.title || labels?.get(c.recipientAci ?? ''), c.title ?? ''), kind: c.kind, aci: c.kind === 'direct' ? c.recipientAci ?? null : null, id: c.id }));
   }
   const requestsOf = (v: View) => requestRowsOf(v).requests.length;
   /** MSGR-13.7-DESKTOP: New message re-opens a chat removed here: its tombstone goes (one write), so the row shows again. */

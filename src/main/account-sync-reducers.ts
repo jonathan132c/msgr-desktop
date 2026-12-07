@@ -1,5 +1,5 @@
 import { canonicalJson } from './sync-codec.js';
-import { backupStatusConsistent, familyOf, syncedLinkIdPattern, syncedLinkKeyPattern, syncedUsernamePattern, type BackupPlan, type BackupState, type DraftScope, type Folder,
+import { backupStatusConsistent, familyOf, validNickname, syncedLinkIdPattern, syncedLinkKeyPattern, syncedUsernamePattern, type BackupPlan, type BackupState, type DraftScope, type Folder,
   type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
 import type { MessageSearch } from './search.js';
 import type { Chats } from './chats.js';
@@ -88,17 +88,19 @@ export function readAccountState(store: AccountReader): AccountState {
   return state;
 }
 /** Private selector caches; public Map/Set results are copies so callers cannot poison another reader's view. */
-type Selectors = { accepted: Set<string>; blocked: Set<string>; blocks: Map<string, boolean>; pins: Map<string, boolean>; timers: Map<string, number> };
+type Selectors = { accepted: Set<string>; blocked: Set<string>; blocks: Map<string, boolean>; pins: Map<string, boolean>; timers: Map<string, number>;
+  /** MSGR-18.6-DESKTOP: the set nicknames (peer aci -> nickname; a removed one, '', is absent). */ nicknames: Map<string, string> };
 const selectors = new WeakMap<AccountState, Selectors>();
 function chatSelectors(store: AccountReader): Selectors {
   const state = readAccountState(store), cached = selectors.get(state);
   if (cached) return cached;
-  const out: Selectors = { accepted: new Set(), blocked: new Set(), blocks: new Map(), pins: new Map(), timers: new Map() };
+  const out: Selectors = { accepted: new Set(), blocked: new Set(), blocks: new Map(), pins: new Map(), timers: new Map(), nicknames: new Map() };
   let note: Version | null = null;
   for (const [k, x] of Object.entries(state.versions)) {
     if (k.startsWith('accept:')) out.accepted.add(k.slice(7));
     else if (k.startsWith('block:')) { out.blocks.set(k.slice(6), x[1] === '1'); if (x[1] === '1') out.blocked.add(k.slice(6)); }
     else if (k.startsWith('timer:') && /^\d{1,10}$/.test(x[1])) out.timers.set(k.slice(6), Number(x[1]));
+    else if (k.startsWith(nicknamePrefix) && x[1] !== '' && validNickname(x[1])) out.nicknames.set(k.slice(nicknamePrefix.length), x[1]);
     else if (k.startsWith('chatpin:')) {
       const id = k.slice(8);
       out.pins.set(id, x[1] === '1');
@@ -322,7 +324,30 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     return lww(state, numberPrivacyKey, [e.timestamp, canonicalJson({ findByNumber, numberVisibility })], (ports) =>
       updateApplied(ports.store, (a) => ({ ...a, settings: { ...a.settings, numberVisibility, findByNumber } })));
   },
+  // MSGR-18.6-DESKTOP: a contact's private nickname, newest timestamp wins per peer (nickname:<peerAci>, value the nickname, ''
+  // once removed). Unlike lww(), an EQUAL timestamp is ignored (msgr-nickname-sync-v1: never a value tie-break). No side effect:
+  // every surface reads the converged key (chats.ts through chatAccountState, main.ts through nicknameOf).
+  nicknameSync: (state, e) => {
+    if (e.kind !== 'nicknameSync') return null;
+    const key = nicknameKey(e.peerAci), stored = state.versions[key];
+    return stored && e.timestamp <= stored[0] ? null : { set: { [key]: [e.timestamp, e.nickname] }, drop: [], effect: null };
+  },
 });
+/** MSGR-18.6-DESKTOP: the account-state key of one contact's private nickname (account-wide, never evicted). */
+export const nicknamePrefix = 'nickname:';
+export const nicknameKey = (peerAci: string) => `${nicknamePrefix}${peerAci}`;
+/**
+ * MSGR-18.6-DESKTOP: one contact's converged nickname and its last-change time, or null (none ever set); a removed one is
+ * [timestamp, '']. Throws as readAccountState on an unreadable state; an off-schema value reads as none.
+ */
+export function storedNickname(store: AccountReader, peerAci: string): Version | null {
+  const v = readAccountState(store).versions[nicknameKey(peerAci)];
+  return v && validNickname(v[1]) ? v : null;
+}
+/** MSGR-18.6-DESKTOP: a contact's set nickname, '' when none (an unreadable account state names none: the profile name shows). */
+export function nicknameOf(store: AccountReader, peerAci: string): string {
+  try { return chatSelectors(store).nicknames.get(peerAci) ?? ''; } catch { return ''; }
+}
 /** MSGR-16.1-DESKTOP: the account-state key of the converged number privacy (account-wide: no ':' so never evicted). */
 export const numberPrivacyKey = 'numberPrivacy';
 /** MSGR-16.9-DESKTOP: the account-state key of the phone's backup status (account-wide: no ':', never evicted). */
@@ -386,7 +411,7 @@ export const verifyKey = (peerAci: string) => `verify:${peerAci}`;
 export const draftKey = (scope: DraftScope, target: string) => `draft:${scope}:${target}`;
 
 const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:') || key.startsWith('verify:')
-  || key.startsWith('chatpin:');
+  || key.startsWith('chatpin:') || key.startsWith(nicknamePrefix);
 /** Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op. */
 export async function applyAccountEvent(ports: ReducerPorts, event: LinkedEvent): Promise<'applied' | 'unchanged'> {
   const state = readAccountState(ports.store);
@@ -454,9 +479,9 @@ export function blockKeys(store: AccountReader): ReadonlyMap<string, boolean> {
  * list's view), each failing closed exactly as those do: an unreadable account state yields all four empty.
  */
 export function chatAccountState(store: AccountReader): Readonly<{ accepted: ReadonlySet<string>; pins: ReadonlyMap<string, boolean>;
-  timers: ReadonlyMap<string, number>; blocks: ReadonlyMap<string, boolean> }> {
+  timers: ReadonlyMap<string, number>; blocks: ReadonlyMap<string, boolean>; nicknames: ReadonlyMap<string, string> }> {
   try {
     const s = chatSelectors(store);
-    return { accepted: new Set(s.accepted), pins: new Map(s.pins), timers: new Map(s.timers), blocks: new Map(s.blocks) };
-  } catch { return { accepted: new Set(), pins: new Map(), timers: new Map(), blocks: new Map() }; }
+    return { accepted: new Set(s.accepted), pins: new Map(s.pins), timers: new Map(s.timers), blocks: new Map(s.blocks), nicknames: new Map(s.nicknames) };
+  } catch { return { accepted: new Set(), pins: new Map(), timers: new Map(), blocks: new Map(), nicknames: new Map() }; }
 }

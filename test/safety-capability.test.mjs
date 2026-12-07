@@ -30,8 +30,9 @@ test('the preload bridges the three channels; main.ts serves the safety table; s
   assert.match(main, /\.\.\.safetyBoundary\(\(\) => safety\)/, 'main.ts serves the safety table');
   assert.match(main, /safety: \(\) => safety,/, 'the message path gets the safety gate');
   // Every registry channel the script names (invoke('safety.status', ...) and the two act('safety.*', ...) handlers): exactly the three.
+  // MSGR-18.6-DESKTOP: plus the read-only nicknames.status, which names the contact in the copy by the displayed name.
   const named = [...new Set([...script.matchAll(/'([a-z]+\.[a-zA-Z]+)'/g)].map((m) => m[1]).filter((c) => Object.hasOwn(capabilities, c)))].sort();
-  assert.deepEqual(named, [...channels].sort());
+  assert.deepEqual(named, ['nicknames.status', ...channels].sort());
   assert.match(script, /bridge\.invoke\(channel, \{ ref: to, digits \}\)/, 'the actions send the shown digits');
   assert.doesNotMatch(script, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|getUserMedia|mediaDevices|BarcodeDetector|localStorage/);
   assert.match(script, /^'use strict';\n/); assert.match(script, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');

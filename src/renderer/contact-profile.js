@@ -23,6 +23,17 @@
 //   - Re-read on opening, on becoming visible and every refreshMs while open and visible; the pixels
 //     are released while the page is hidden or the profile closes.
 // Signals: #contact-profile data-loads (answered reads) and data-ref (the chat it shows).
+// MSGR-18.6-DESKTOP: private nicknames over nicknames.status / nicknames.set (by the same opaque row ref).
+//   - The Nickname row is the first row of the first card: "Nickname: <nickname>" or "Add nickname", with "Only you see this".
+//     While one is set the title shows it (profiles.view's name, the shared resolver's) and #contact-profile-subtitle reads
+//     "Nickname · profile name <the name it replaces>"; the initials come from the displayed name.
+//   - A TRUSTED activation of the row opens #nickname-sheet: "Nickname for <name>", the disclosure, the NICKNAME field prefilled
+//     with the nickname, a live n/32 counter that refuses input past 32 user-perceived characters (Intl.Segmenter grapheme
+//     clusters, mirroring src/main/account-sync-codec.ts graphemeCount), the chat-list preview (initials + name as the list
+//     renders it), Save nickname (disabled while the trimmed field is empty or unchanged), Cancel and, only while one is set,
+//     Remove nickname. Save / Remove send ONE nicknames.set on a trusted click only; then the profile re-reads and the chat list
+//     is asked to refresh (msgr:chats-refresh), so the row and the header follow. Escape / Cancel send nothing.
+//   Signals: #contact-profile data-nickname-answers (answered sets) and #nickname-sheet hidden.
 (() => {
   const by = (id) => document.getElementById(id);
   const panel = by('contact-profile'), details = by('details'), rows = by('chat-rows'), identity = by('conversation-identity');
@@ -37,7 +48,11 @@
   const verifyRow = by('contact-profile-verify'), verifyValue = by('contact-profile-verify-value'), blockButton = by('contact-profile-block');
   const safety = by('safety'), block = by('block'), timerButton = by('conversation-timer-button'), call = by('conversation-call');
   const workspace = by('workspace'), field = by('composer-field');
-  const refreshMs = 3000;
+  const nickRow = by('contact-profile-nickname'), nickText = by('contact-profile-nickname-text'), subtitle = by('contact-profile-subtitle');
+  const sheet = by('nickname-sheet'), sheetTitle = by('nickname-title'), sheetCopy = by('nickname-copy'), nickField = by('nickname-field');
+  const counter = by('nickname-count'), previewTile = by('nickname-preview-initials'), previewName = by('nickname-preview-name');
+  const save = by('nickname-save'), cancel = by('nickname-cancel'), remove = by('nickname-remove'), nickNote = by('nickname-note');
+  const refreshMs = 3000, maxNickname = 32;
   const write = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
   const initials = (name) => name.trim().split(/\s+/u).slice(0, 2).map((word) => [...word][0] ?? '').join('').toUpperCase();
   const selected = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null;
@@ -81,7 +96,8 @@
   };
   const renderName = (name) => {
     displayed = name; write(nameNode, name);
-    write(initialsNode, (row?.dataset.initials) || initials(name));
+    // MSGR-18.6-DESKTOP: the initials of the DISPLAYED name (the row's own until chats.js repaints a renamed row).
+    write(initialsNode, (row?.dataset.title === name && row.dataset.initials) || initials(name));
     identity.setAttribute('aria-label', `Contact info, ${name}`);
     renderBlock();
   };
@@ -96,11 +112,67 @@
     write(nameValue, profileName); if (nameRow) { nameRow.hidden = profileName === ''; nameRow.setAttribute('aria-label', `Profile name, ${profileName}`); }
     write(userValue, username); if (userRow) { userRow.hidden = username === ''; userRow.setAttribute('aria-label', `Username, ${username}`); }
   };
+  // MSGR-18.6-DESKTOP: the nickname row, subtitle and sheet.
+  let nick = { nickname: '', original: '' }, prefill = '', answers = 0, saving = false;
+  const segmenter = typeof Intl === 'object' && typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  const clusters = (text) => (segmenter ? Array.from(segmenter.segment(text), (s) => s.segment) : Array.from(text));
+  const say = (text) => { if (nickNote) { nickNote.hidden = text === ''; nickNote.textContent = text; } };
+  const renderNickname = (n) => {
+    nick = n && n.found === true ? { nickname: n.nickname, original: n.original } : { nickname: '', original: '' };
+    const text = nick.nickname !== '' ? `Nickname: ${nick.nickname}` : 'Add nickname';
+    write(nickText, text); nickRow?.setAttribute('aria-label', `${text}, Only you see this`);
+    if (subtitle) { subtitle.hidden = nick.nickname === ''; write(subtitle, nick.nickname === '' ? '' : `Nickname · profile name ${nick.original}`); }
+  };
+  /** The field held to 32 user-perceived characters, the counter, the preview and Save's disabled rule. */
+  const updateSheet = () => {
+    if (!nickField) return;
+    const parts = clusters(nickField.value);
+    if (parts.length > maxNickname) nickField.value = parts.slice(0, maxNickname).join('');
+    const count = Math.min(parts.length, maxNickname), trimmed = nickField.value.trim(), shown = trimmed || nick.original || displayed;
+    write(counter, `${count}/${maxNickname}`);
+    write(previewName, shown); write(previewTile, initials(shown));
+    if (save) save.disabled = saving || trimmed === '' || trimmed === prefill;
+  };
+  const closeSheet = (focus = true) => {
+    if (!sheet || sheet.hidden) return;
+    sheet.hidden = true; say('');
+    if (focus) nickRow?.focus();
+  };
+  const openSheet = () => {
+    if (!sheet || !nickField || ref === '') return;
+    const name = nick.original || displayed || 'Unknown', first = name.trim().split(/\s+/u)[0] || name;
+    write(sheetTitle, `Nickname for ${name}`);
+    write(sheetCopy, `Only you see this. It replaces their profile name and username everywhere in the app, on all your linked devices. ${first} is never told.`);
+    prefill = nick.nickname; nickField.value = nick.nickname;
+    if (remove) remove.hidden = nick.nickname === '';
+    say(''); sheet.hidden = false; updateSheet(); nickField.focus();
+  };
+  const send = async (event, value) => {
+    if (!event || event.isTrusted !== true || saving || ref === '') return;
+    const to = ref;
+    saving = true; updateSheet();
+    const answer = await bridge.invoke('nicknames.set', { ref: to, nickname: value }).catch(() => null);
+    saving = false;
+    panel.dataset.nicknameAnswers = String(++answers);
+    if (to !== ref) return;
+    if (!answer || answer.done !== true) { say("Couldn't save the nickname. Try again."); updateSheet(); return; }
+    closeSheet();
+    rows.dispatchEvent(new CustomEvent('msgr:chats-refresh'));
+    await load();
+  };
+  if (nickRow) nickRow.addEventListener('click', (event) => { if (event.isTrusted === true) openSheet(); });
+  if (nickField) nickField.addEventListener('input', updateSheet);
+  if (save) save.addEventListener('click', (event) => { if (nickField && !save.disabled) void send(event, nickField.value.trim()); });
+  if (remove) remove.addEventListener('click', (event) => { if (!remove.hidden) void send(event, ''); });
+  if (cancel) cancel.addEventListener('click', () => closeSheet());
+  if (sheet) sheet.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); closeSheet(); } });
   const load = async () => {
     const to = ref;
     if (to === '' || screen() === 'none') return;
-    const p = await bridge.invoke('profiles.view', { ref: to, index: -1 }).catch(() => null);
+    const [p, n] = await Promise.all([bridge.invoke('profiles.view', { ref: to, index: -1 }).catch(() => null),
+      bridge.invoke('nicknames.status', { ref: to }).catch(() => null)]);
     if (to !== ref) return;
+    renderNickname(n);
     renderName(p && p.found === true ? p.name : row?.dataset.title || 'Unknown');
     renderRows(p); renderTimer();
     if (screen() === 'profile') paint(p); else release();
@@ -116,6 +188,7 @@
   /** Shows the panel exactly while #details data-screen is "profile" (safety.js writes "safety" and back). */
   const sync = () => {
     panel.hidden = screen() !== 'profile';
+    if (screen() !== 'profile') closeSheet(false);
     if (screen() === 'none') { release(); if (timer !== null) { clearTimeout(timer); timer = null; } }
   };
   const setScreen = (value) => { details.dataset.screen = value; sync(); };

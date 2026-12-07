@@ -27,6 +27,7 @@
   const digitsNode = by('safety-digits'), qr = by('safety-qr'), stateNode = by('safety-state'), verify = by('safety-verify');
   const changed = by('safety-changed'), accept = by('safety-accept'), note = by('safety-note'), badge = by('conversation-verified');
   const help = by('safety-help'), details = by('details'), opener = by('contact-profile-verify'), back = by('safety-back');
+  const nicknameLine = by('safety-nickname'), footnote = by('safety-footnote'), changedText = by('safety-changed-text');
   const bridge = window.msgr;
   if (!bridge) return;
   const screen = () => (details ? details.dataset.screen ?? 'none' : 'none');
@@ -51,6 +52,20 @@
     ctx.fillStyle = color('--link-qr-dark');
     lines.forEach((line, y) => { for (let x = 0; x < line.length; x++) if (line[x] === '1') ctx.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale); });
   };
+  /**
+   * MSGR-18.6-DESKTOP: the copy names the contact by the DISPLAYED name (nicknames.status `shown`, the shared resolver's; else the
+   * selected row's title), and says "<nickname> is your nickname for <profile name>." only while a nickname is set. The
+   * conversation's changed warning names the contact the same way ("Your safety number with <name> has changed. ...").
+   */
+  const renderCopy = (n) => {
+    const row = selected(), set = Boolean(n && n.found === true && n.nickname !== '');
+    const name = (n && n.found === true && n.shown) || (row && row.dataset.title) || 'your contact';
+    if (help) help.textContent = `Compare this with ${name}'s screen, or scan their code, to confirm nobody is between you.`;
+    if (nicknameLine) { nicknameLine.textContent = set ? `${n.nickname} is your nickname for ${n.original}.` : ''; nicknameLine.hidden = !set; }
+    if (footnote) { footnote.textContent = `A check shows next to ${name} in your chats.`; footnote.hidden = verify.hidden; }
+    if (changedText) changedText.textContent = `Your safety number with ${name} has changed. Messages to them wait until you accept the new one.`;
+  };
+  let named = null;
   const render = (s) => {
     const groups = /^\d{60}$/.test(s.digits) ? s.digits.match(/\d{5}/g) : [];
     shown = groups.length === 12 ? s.digits : '';
@@ -61,16 +76,19 @@
     if (help) help.hidden = shown === '' || qr.hidden;
     stateNode.textContent = words[s.state] ?? words.unavailable;
     verify.hidden = !(s.state === 'unverified' && shown !== ''); verify.disabled = busy;
+    renderCopy(named);
     changed.hidden = s.state !== 'changed'; accept.disabled = busy || shown === '';
     if (badge) badge.hidden = s.state !== 'verified';
     sync(); section.dataset.state = s.state;
   };
-  const clear = () => { shown = ''; sync(); changed.hidden = true; if (badge && ref !== '') badge.hidden = true; say(''); section.dataset.state = 'none'; };
+  const clear = () => { shown = ''; named = null; if (nicknameLine) nicknameLine.hidden = true; if (footnote) footnote.hidden = true; sync(); changed.hidden = true; if (badge && ref !== '') badge.hidden = true; say(''); section.dataset.state = 'none'; };
   const load = async () => {
     const to = ref;
     if (to === '') return;
-    const s = await bridge.invoke('safety.status', { ref: to }).catch(() => null);
+    const [s, n] = await Promise.all([bridge.invoke('safety.status', { ref: to }).catch(() => null),
+      bridge.invoke('nicknames.status', { ref: to }).catch(() => null)]);
     if (to !== ref) return;
+    named = n;
     if (s) render(s); else clear();
     section.dataset.loads = String(++loads);
   };
