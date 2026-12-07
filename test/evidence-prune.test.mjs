@@ -6,8 +6,8 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { pruneStale } from '../scripts/evidence-prune.mjs';
-import { digestDir, makeDigestDir } from './evidence-dir.mjs';
+import { currentSets, pruneStale } from '../scripts/evidence-prune.mjs';
+import { digestDir, digestName, makeDigestDir } from './evidence-dir.mjs';
 
 test('prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings', async () => {
   const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-prune-'));
@@ -29,4 +29,16 @@ test('prune deletes only stale 16-hex digest directories; a producer adding a di
 
 test('a digest directory is never named from a missing or non-hex digest', () => {
   for (const digest of [null, undefined, '', '0123', 'G'.repeat(64)]) assert.throws(() => digestDir(new URL('file:///x/'), digest));
+});
+
+// A branch cut before the digest-dir move can merge its regenerated outputs back to the old flat paths, where no test reads
+// them and stale evidence would sit unnoticed. Producer output belongs only inside <base>/<digest16>/.
+test('no producer output sits directly in a converted evidence base', async () => {
+  for (const [base, digests] of await currentSets()) {
+    const top = (await readdir(base, { withFileTypes: true })).filter((e) => e.isFile()).map((e) => e.name);
+    const produced = new Set((await Promise.all(digests.map((d) => readdir(digestDir(base, d)).catch(() => [])))).flat());
+    const strays = top.filter((name) => produced.has(name) || /\.(png|tap)$/.test(name)
+      || (/\/(probe|layout)\/reports\/$/.test(base.href)));
+    assert.deepEqual(strays, [], `${base.href}: move or delete; current sets are ${digests.map(digestName).join(', ')}`);
+  }
 });
