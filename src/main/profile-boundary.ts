@@ -38,7 +38,7 @@ export function profileBoundary(ports: { profiles(): Profiles; store(): Store | 
   let revision = 0, signature: readonly unknown[] = [];
   const equal = (left: readonly unknown[], right: readonly unknown[]) => left.length === right.length && left.every((v, i) => v === right[i]);
   const empty = (state: 'none' | 'protected'): View =>
-    ({ schemaVersion: 1, found: false, name: '', about: '', members: 0, state, width: 0, height: 0, rgba: '', revision });
+    ({ schemaVersion: 1, found: false, name: '', about: '', members: 0, profileName: '', username: '', state, width: 0, height: 0, rgba: '', revision });
   return Object.freeze({
     'profiles.view': ({ ref, index }: { ref: string; index: number }): View => {
       if (!ports.protection.revealAllowed()) { cached = null; return empty('protected'); }
@@ -70,7 +70,11 @@ export function profileBoundary(ports: { profiles(): Profiles; store(): Store | 
         const name = index === -1 || !target ? displayName(row.name)
           : displayName(profile?.name, target === own ? state?.settings.username : users.get(target), labels.get(target));
         const image = profile?.avatar;
+        // MSGR-18.3-DESKTOP: a listed direct chat's peer (index -1 only) also carries its RAW decrypted profile name and synced
+        // username ('' when none), so the contact profile shows or hides those two rows; groups, members and Note to Self ''.
+        const peer = index === -1 && row.aci && !row.self ? row.aci : null, username = peer ? users.get(peer) : null;
         return { schemaVersion: 1, found: true, name, about: profile?.about ?? group?.description ?? '', members: index === -1 ? roster.length : 0,
+          profileName: peer ? profile?.name ?? '' : '', username: typeof username === 'string' ? username : '',
           state: image ? 'ready' : 'none', width: image?.width ?? 0, height: image?.height ?? 0,
           rgba: image ? Buffer.from(image.rgba).toString('base64') : '', revision };
       } catch { cached = null; return empty('none'); }

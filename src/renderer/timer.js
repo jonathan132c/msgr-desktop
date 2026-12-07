@@ -20,9 +20,13 @@
 // (data-timer, which ui.js paints on a switch), so switching back to a known chat never blanks its line while it re-asks.
 // Re-read on a chat switch, on becoming visible and every pollMs while visible. Text is written with textContent only.
 // Signals: #conversation-timer-button data-seconds, #timers data-default, #timer-menu data-sends / #timers data-sends (requests sent).
+// MSGR-18.3-DESKTOP: the contact profile's Disappearing messages row (#contact-profile-timer) is a second trusted opener of the
+// SAME #timer-menu (placed under that row; Escape / a choice return focus to it); #conversation-timer-button data-label holds the
+// selected chat's chats.timer label (re-read after every answer, as before), which contact-profile.js shows in that row, so this
+// stays the ONE renderer caller of the timer channels.
 (() => {
   const by = (id) => document.getElementById(id);
-  const rows = by('chat-rows'), button = by('conversation-timer-button'), menu = by('timer-menu'), live = by('timer-live');
+  const rows = by('chat-rows'), button = by('conversation-timer-button'), menu = by('timer-menu'), live = by('timer-live'), row = by('contact-profile-timer');
   const line = by('conversation-timer-line'), lineText = by('conversation-timer'), section = by('timers'), options = by('timers-options'), status = by('timers-status');
   if (!rows || !button || !menu || !live || !line || !lineText) return;
   const bridge = window.msgr;
@@ -32,7 +36,7 @@
   const rowOf = (ref) => Array.from(rows.children).find((r) => r.dataset.ref === ref) ?? null;
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const fit = (at, size, room) => { const r = Number(room); return Number.isFinite(r) && r > 0 ? Math.max(0, Math.min(at, r - size)) : at; };
-  let shownRef = '', current = 0, asks = 0, timer = null, menuSends = 0, defaultSends = 0, presets = [];
+  let shownRef = '', current = 0, asks = 0, timer = null, menuSends = 0, defaultSends = 0, presets = [], opener = button;
 
   /** The canonical presets from an answer: [seconds, label] pairs, adopted only when both lists line up. */
   const adopt = (t) => {
@@ -45,6 +49,9 @@
     write(lineText, text); line.hidden = !on;
     button.hidden = !(t !== null && t.found === true && t.settable === true);
     current = t !== null && t.found === true ? t.seconds : 0; button.dataset.seconds = String(current);
+    // MSGR-18.3-DESKTOP: the answer's own label ('' while unknown), which the contact profile's row shows.
+    const label = t !== null && t.found === true ? String(t.label) : '';
+    if (button.dataset.label !== label) button.dataset.label = label;
   };
   /** Keeps an answered chat's line on its own row (ui.js shows it at the next switch); a failed ask changes nothing. */
   const keep = (ref, t) => {
@@ -83,25 +90,32 @@
   };
 
   const items = () => Array.from(menu.children);
-  const closeMenu = (focus) => { if (menu.hidden) return; menu.hidden = true; button.setAttribute('aria-expanded', 'false'); if (focus) button.focus(); };
+  const closeMenu = (focus) => { if (menu.hidden) return; menu.hidden = true; opener.setAttribute('aria-expanded', 'false'); if (focus) opener.focus(); };
   /** Under the trigger, end-aligned to it, kept inside the window. */
   const place = () => {
-    const r = button.getBoundingClientRect?.();
+    const r = opener.getBoundingClientRect?.();
     if (!r || !menu.style) return;
     const w = Number(menu.offsetWidth) || 0, h = Number(menu.offsetHeight) || 0;
     menu.style.left = `${fit((Number(r.right) || 0) - w, w, window.innerWidth)}px`;
     menu.style.top = `${fit(Number(r.bottom) || 0, h, window.innerHeight)}px`;
   };
-  const openMenu = () => {
+  const openMenu = (from) => {
     if (presets.length === 0) return;
+    opener = from;
     menu.replaceChildren(...presets.map(([seconds, label]) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'folder-menu-item'; b.setAttribute('role', 'menuitemradio'); b.tabIndex = -1;
       b.dataset.seconds = String(seconds); b.setAttribute('aria-checked', String(seconds === current)); b.textContent = label; return b;
     }));
-    menu.hidden = false; button.setAttribute('aria-expanded', 'true'); place();
+    menu.hidden = false; opener.setAttribute('aria-expanded', 'true'); place();
     (items().find((b) => b.getAttribute('aria-checked') === 'true') ?? items()[0])?.focus();
   };
-  button.addEventListener('click', (event) => { if (!event.isTrusted) return; if (menu.hidden) openMenu(); else closeMenu(true); });
+  button.addEventListener('click', (event) => { if (!event.isTrusted) return; if (menu.hidden) openMenu(button); else closeMenu(true); });
+  // The profile row opens the menu only for the chat whose timer this script last read (the selected direct chat, settable).
+  if (row) row.addEventListener('click', (event) => {
+    if (!event.isTrusted) return;
+    if (!menu.hidden) { closeMenu(true); return; }
+    if (shownRef !== '' && shownRef === selectedRef() && !button.hidden) openMenu(row);
+  });
   menu.addEventListener('keydown', (event) => {
     const list = items(), at = list.indexOf(event.target);
     const move = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[event.key];
@@ -121,7 +135,7 @@
     live.textContent = r && r.done === true && typeof r.announcement === 'string' && r.announcement !== '' ? r.announcement : 'The timer could not be changed';
     void ask();
   });
-  document.addEventListener('click', (event) => { if (!menu.hidden && !menu.contains(event.target) && event.target !== button && !button.contains(event.target)) closeMenu(false); });
+  document.addEventListener('click', (event) => { if (!menu.hidden && !menu.contains(event.target) && !opener.contains(event.target)) closeMenu(false); });
   if (options && status && section) {
     /** The one Settings update path, for a click and a key alike: ONE settings.setDefaultTimer, then its own sentence. */
     const choose = async (b) => {

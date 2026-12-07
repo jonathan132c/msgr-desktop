@@ -1,0 +1,32 @@
+key: MSGR-18.3-DESKTOP
+exposedSurface:
+  capabilities:
+  - profiles.view
+  registrationApi: false
+  recoveryKeyApi: false
+widens:
+  profiles.view: 'MSGR-15.18-DESKTOP profiles.view {ref, index} -> {schemaVersion, found, name, about, members, profileName, username,
+    state, width, height, rgba, revision}: profileName = the peer''s RAW decrypted profile name and username = its synced username
+    (name.NN), each a bounded string ('''' when none), carried ONLY at index -1 for a listed direct chat or request; groups, roster
+    members, Note to Self and every not-found / protected answer carry ''''. No new channel, no aci, no key; the preload is unchanged.
+    Owner src/main/profile-boundary.ts; security.ts boundedProfileView refuses a missing, non-string or over-4096 value and a non-empty
+    one on a not-found answer'
+reuses:
+  displayName: 'profiles.view name (profile.ts displayName fallback) as the title; the shared picture''s protected pixels on the large
+    avatar, else the row''s initials tile'
+  timer: 'chats.timer / chats.setTimer (MSGR-14.9-DESKTOP): the Disappearing messages row opens timer.js''s existing preset menu
+    (#timer-menu); one chats.setTimer per trusted choice, as before; the row re-reads chats.timer after the answer'
+  safetyNumber: 'safety.status / safety.verify / safety.accept (MSGR-15.2-DESKTOP): Verify safety number opens the existing screen
+    (#safety), now reached only from the profile; the changed-identity warning and Accept stay in the conversation'
+  block: 'chats.blockStatus / chats.block / chats.unblock (MSGR-15.7-DESKTOP): Block <first name> opens block.js''s ONE existing
+    confirm; the server block list first, then one blockSync, as before'
+localState:
+  stored: nothing new; the renderer holds the opened chat's ref and the painted pixels only while the profile shows
+  noLog: nothing in profile-boundary.ts or contact-profile.js logs
+prerequisites:
+  calls: Voice and Video render only where the conversation header offers calls (the row's data-call) and are disabled with the
+    header's call button and under a changed safety number; desktop calls are not built, so they never show today
+  mute: 'omitted: desktop has no mute setting'
+  artboard: design of record is the claude.ai artifact JFYEPyG36XYffcSr2oavRU (Contact info), not fetched by the lane; design/exports
+    holds no desktop Contact info artboard, so the panel reuses the details column vocabulary (contact-profile.css, named gap in
+    index.html)

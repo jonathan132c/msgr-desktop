@@ -13,6 +13,12 @@
 //   - The conversation header's verified badge (#conversation-verified) shows only while the state is verified.
 //   - Re-read on a chat switch, when the page becomes visible, after each answered action, and every refreshMs while a
 //     direct chat is open and the page is visible (a change arriving on a send shows without a switch).
+// MSGR-18.3-DESKTOP: #safety is the Verify safety number SCREEN of the contact profile, never shown inline: it shows only while
+// #details data-screen is "safety", which a TRUSTED activation of the profile's #contact-profile-verify row sets (and
+// #safety-back returns to "profile", focus back on that row); contact-profile.js owns "profile" / "none" and reads #safety
+// data-state for its Verified row and title check. The status is still read for every selected direct chat (the header badge,
+// the profile's row), and the changed-identity warning (#safety-changed, with Accept) now lives in the conversation, outside
+// #safety, so it shows on a changed state whatever the details show.
 // Signals (attributes only): #safety data-state (the last rendered state) and data-loads (answered status reads).
 (() => {
   const by = (id) => document.getElementById(id);
@@ -20,9 +26,11 @@
   if (!section || !rows) return;
   const digitsNode = by('safety-digits'), qr = by('safety-qr'), stateNode = by('safety-state'), verify = by('safety-verify');
   const changed = by('safety-changed'), accept = by('safety-accept'), note = by('safety-note'), badge = by('conversation-verified');
-  const help = by('safety-help');
+  const help = by('safety-help'), details = by('details'), opener = by('contact-profile-verify'), back = by('safety-back');
   const bridge = window.msgr;
   if (!bridge) return;
+  const screen = () => (details ? details.dataset.screen ?? 'none' : 'none');
+  const sync = () => { section.hidden = screen() !== 'safety'; };
   const refreshMs = 3000;
   const words = Object.freeze({ unverified: 'Not verified', verified: 'Verified', changed: 'Changed', unavailable: 'Not available yet' });
   const told = Object.freeze({ verify: "Couldn't mark this contact as verified. Compare the numbers again.", accept: "Couldn't accept the new safety number. Try again." });
@@ -55,9 +63,9 @@
     verify.hidden = !(s.state === 'unverified' && shown !== ''); verify.disabled = busy;
     changed.hidden = s.state !== 'changed'; accept.disabled = busy || shown === '';
     if (badge) badge.hidden = s.state !== 'verified';
-    section.hidden = false; section.dataset.state = s.state;
+    sync(); section.dataset.state = s.state;
   };
-  const clear = () => { shown = ''; section.hidden = true; changed.hidden = true; if (badge && ref !== '') badge.hidden = true; say(''); section.dataset.state = 'none'; };
+  const clear = () => { shown = ''; sync(); changed.hidden = true; if (badge && ref !== '') badge.hidden = true; say(''); section.dataset.state = 'none'; };
   const load = async () => {
     const to = ref;
     if (to === '') return;
@@ -95,5 +103,15 @@
   };
   verify.addEventListener('click', act('safety.verify', told.verify));
   accept.addEventListener('click', act('safety.accept', told.accept));
+  // MSGR-18.3-DESKTOP: the screen's two doors (trusted only); the screen itself follows #details data-screen.
+  if (details && opener) {
+    opener.addEventListener('click', (event) => {
+      if (!event || event.isTrusted !== true || ref === '') return;
+      details.dataset.screen = 'safety'; sync(); (back ?? verify).focus();
+      void load();
+    });
+    if (back) back.addEventListener('click', () => { if (screen() !== 'safety') return; details.dataset.screen = 'profile'; sync(); opener.focus(); });
+    new MutationObserver(sync).observe(details, { attributes: true, attributeFilter: ['data-screen'] });
+  }
   follow();
 })();

@@ -419,7 +419,7 @@ export const capabilities = Object.freeze({
   'notify.next': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', body: 'string' }) as FieldSpec }),
   'profiles.view': Object.freeze({ request: Object.freeze({ ref: 'string', index: 'number' }) as FieldSpec,
-    response: Object.freeze({ ...imagePixels, found: 'boolean', name: 'string', about: 'string', members: 'number', revision: 'number' }) as FieldSpec }),
+    response: Object.freeze({ ...imagePixels, found: 'boolean', name: 'string', about: 'string', members: 'number', profileName: 'string', username: 'string', revision: 'number' }) as FieldSpec }),
   'profiles.editView': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string', name: 'string', about: 'string', picture: 'string' }) as FieldSpec }),
   'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
@@ -493,7 +493,7 @@ export interface CapabilityContract extends GroupsContract {
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
   'attachments.thumbnail': { request: { messageRef: string }; response: ImagePixels };
   'profiles.view': { request: { ref: string; index: number };
-    response: ImagePixels & { found: boolean; name: string; about: string; members: number; revision: number } };
+    response: ImagePixels & { found: boolean; name: string; about: string; members: number; profileName: string; username: string; revision: number } };
   'attachments.image': { request: { messageRef: string }; response: ImagePixels };
   'attachments.animation': { request: { messageRef: string; requestRef: string; cancel: boolean }; response: { schemaVersion: number; state: string; width: number; height: number; frames: number;
     plays: number; delays: string; rgba: string } };
@@ -598,10 +598,11 @@ function conversationRows(value: unknown): value is readonly SyncConversationRow
 const profileMemberLimit = 1000; // Relay and desktop group roster limit.
 const natural = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
 function boundedProfileView(value: Record<string, unknown>): boolean {
-  const { state, width, height, rgba, found, name, about, members, revision } = value;
+  const { state, width, height, rgba, found, name, about, members, revision, profileName, username } = value;
   if (value.schemaVersion !== 1 || typeof name !== 'string' || name.length > 4096 || typeof about !== 'string' || about.length > 4096
-    || !natural(members) || Number(members) > profileMemberLimit || !natural(revision)
-    || (found === true ? !name || state === 'protected' : name !== '' || about !== '' || members !== 0)) return false;
+    || !natural(members) || Number(members) > profileMemberLimit || !natural(revision) || typeof profileName !== 'string' || profileName.length > 4096
+    || typeof username !== 'string' || username.length > 4096 // MSGR-18.3-DESKTOP: the contact profile's two rows; both '' when not found
+    || (found === true ? !name || state === 'protected' : name !== '' || about !== '' || members !== 0 || profileName !== '' || username !== '')) return false;
   if (state === 'protected' || state === 'none') return width === 0 && height === 0 && rgba === '';
   if (state !== 'ready' || found !== true || !natural(width) || !natural(height)
     || Number(width) < 1 || Number(width) > 160 || Number(height) < 1 || Number(height) > 160 || typeof rgba !== 'string') return false;

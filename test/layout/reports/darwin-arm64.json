@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "a367e79aa964e01eaaeaad72d9deb5c1108d8a03e351a41215cde3d293967cd4",
-  "startedAt": "2026-12-07T15:51:52.515Z",
+  "sourceDigest": "829850f35fef97c209f52372746988f9d6289b78988cd9d8ef896ff199407609",
+  "startedAt": "2026-12-07T17:02:51.238Z",
   "result": "pass",
   "checks": [
     {
@@ -4017,12 +4017,12 @@
           "shadow": "rgb(242, 244, 241) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1379,
-              "y": 77,
+              "x": 1625,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1405,
-              "bottom": 103,
+              "right": 1651,
+              "bottom": 47,
               "shown": true
             },
             "text": "4",
@@ -4477,8 +4477,8 @@
         },
         "after": {
           "top": 1596,
-          "max": 3495,
-          "client": 577,
+          "max": 3439,
+          "client": 633,
           "width": 408,
           "count": 42,
           "anchor": {
@@ -4709,8 +4709,8 @@
         },
         "after": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3827,
+          "client": 581,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -4732,8 +4732,8 @@
       "observed": {
         "before": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3827,
+          "client": 581,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -5412,13 +5412,13 @@
           16,
           24
         ],
-        "elements": 824,
-        "textElements": 278,
+        "elements": 870,
+        "textElements": 288,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
         "textlessControlFont": {
-          "count": 88,
+          "count": 94,
           "elements": [
             "button#rail-chats.rail-item: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
@@ -5499,6 +5499,12 @@
             "svg.icon: 13.3333 -> 21.3333",
             "path: 13.3333 -> 21.3333",
             "button#details-close.button-icon.details-close: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#contact-profile-back.button-icon.cp-back: 13.3333 -> 21.3333",
+            "svg.icon: 13.3333 -> 21.3333",
+            "path: 13.3333 -> 21.3333",
+            "button#safety-back.button-icon.cp-back: 13.3333 -> 21.3333",
             "svg.icon: 13.3333 -> 21.3333",
             "path: 13.3333 -> 21.3333",
             "button#stories-settings.stories-settings: 13.3333 -> 21.3333",
@@ -9158,12 +9164,12 @@
           "shadow": "rgb(242, 244, 241) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1379,
-              "y": 77,
+              "x": 1625,
+              "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1405,
-              "bottom": 103,
+              "right": 1651,
+              "bottom": 47,
               "shown": true
             },
             "text": "4",
@@ -9338,11 +9344,11 @@
           "shadow": "rgb(242, 244, 241) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
-              "x": 1549,
+              "x": 1441,
               "y": 21,
               "w": 26,
               "h": 26,
-              "right": 1575,
+              "right": 1467,
               "bottom": 47,
               "shown": true
             },
@@ -9629,8 +9635,8 @@
         },
         "after": {
           "top": 1596,
-          "max": 3495,
-          "client": 577,
+          "max": 3439,
+          "client": 633,
           "width": 408,
           "count": 42,
           "anchor": {
@@ -9845,8 +9851,8 @@
         },
         "after": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3827,
+          "client": 581,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -9864,8 +9870,8 @@
       "columnClose": {
         "before": {
           "top": 1002,
-          "max": 3831,
-          "client": 577,
+          "max": 3827,
+          "client": 581,
           "width": 443.5,
           "count": 42,
           "anchor": {
@@ -10780,13 +10786,13 @@
         16,
         24
       ],
-      "elements": 824,
-      "textElements": 278,
+      "elements": 870,
+      "textElements": 288,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],
       "textlessControlFont": {
-        "count": 88,
+        "count": 94,
         "elements": [
           "button#rail-chats.rail-item: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
@@ -10867,6 +10873,12 @@
           "svg.icon: 13.3333 -> 21.3333",
           "path: 13.3333 -> 21.3333",
           "button#details-close.button-icon.details-close: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#contact-profile-back.button-icon.cp-back: 13.3333 -> 21.3333",
+          "svg.icon: 13.3333 -> 21.3333",
+          "path: 13.3333 -> 21.3333",
+          "button#safety-back.button-icon.cp-back: 13.3333 -> 21.3333",
           "svg.icon: 13.3333 -> 21.3333",
           "path: 13.3333 -> 21.3333",
           "button#stories-settings.stories-settings: 13.3333 -> 21.3333",
