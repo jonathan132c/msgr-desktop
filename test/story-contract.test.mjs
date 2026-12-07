@@ -24,7 +24,8 @@ const decode = (line) => decodePeerDocument(pad(Buffer.from(line, 'utf8')));
 const vector = (name) => { const v = schema.get(name); assert.ok(v, `docs/content-schema.md carries vector ${name}`); return v; };
 
 test('MSGR-23.4: docs/content-schema.md carries exactly the producer\'s four story vectors', () => {
-  assert.deepEqual([...schema.keys()], storyNames);
+  // MSGR-22.3-DESKTOP: the file also carries the typing-*-group vectors (message-contract.test.mjs pins those).
+  assert.deepEqual([...schema.keys()].filter((name) => name.startsWith('story-')), storyNames);
   assert.equal(vector('story-text').attrs, 'bytes=189 padded=320');
   assert.equal(vector('story-photo-group').attrs, 'bytes=406 padded=480');
   for (const name of ['story-text-and-attachment', 'story-http-link']) assert.equal(vector(name).attrs, 'decode=unsupported kind=story');

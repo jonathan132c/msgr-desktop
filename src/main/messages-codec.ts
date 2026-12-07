@@ -28,9 +28,11 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     for distribution id = groupId (link-native.ts peerSessions distribution()).
  *   - typing {v, kind, action, timestamp} (MSGR-14.3-DESKTOP, content-schema.md "Typing started" / "Typing stopped"): action
  *     `started` | `stopped`; written canonical/padded like a text and read with the same rules (unknown fields ignored; any
- *     other action or a non-integer timestamp makes it null, which the caller counts `malformed`). MSGR-22.5-DESKTOP: a typing
- *     document carrying ANY groupId (the group piece's addition) is read with `grouped: true`, so messages.ts never applies it
- *     to a 1:1 conversation; nothing is written differently (the contract record is unchanged).
+ *     other action or a non-integer timestamp makes it null, which the caller counts `malformed`). MSGR-22.3-DESKTOP: the
+ *     optional `groupId` (msgr-android MSGR-22.1-ANDROID, groupKey grammar): a typing inside a group carries it and is written
+ *     in the producer's field order {v, kind, action, timestamp, groupId} (the vector in docs/content-schema.md); a present
+ *     but unsafe groupId makes the document null WHOLE; an absent one is the 1:1 document, its bytes unchanged. messages.ts
+ *     routes a groupId document only to that group's entry (replacing MSGR-22.5's interim `grouped` refusal).
  *   - attachment (MSGR-14.10-DESKTOP): read by attachments-codec.ts decodeAttachmentValue (the MSGR-5.5-IOS file pointers);
  *     an off-shape one is null (Unsupported); written by attachments-codec.ts encodeAttachment.
  *   - receipt {v, kind, type, timestamps} (MSGR-14.2-DESKTOP, MSGR-4.6-IOS): `type` is "delivery" | "read" and `timestamps`
@@ -134,7 +136,8 @@ export type PeerLinkPreview = Readonly<{ url: string; title: string | null; desc
 import { profileKey } from './profile-codec.js';
 
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview; profileKey?: string }>;
-export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number; grouped?: true }>;
+/** MSGR-22.3-DESKTOP: `groupId` present only when the document names a group (a safe groupKey segment). */
+export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number; groupId?: string }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
 export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
@@ -205,10 +208,17 @@ export function encodeDistribution(groupId: string, distributionMessage: string)
   return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: distributionKind, groupId, distributionMessage }), 'utf8'));
 }
 
-/** The padded canonical bytes of one typing indicator (MSGR-14.3-DESKTOP); throws on an unknown action or a bad timestamp. */
-export function encodeTyping(action: TypingAction, timestamp: number): Buffer {
-  if (!(typingActions as readonly unknown[]).includes(action) || !count(timestamp)) throw new Error('typing refused');
-  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: typingKind, action, timestamp }), 'utf8'));
+/**
+ * The padded bytes of one typing indicator (MSGR-14.3-DESKTOP); throws on an unknown action or a bad timestamp. Without
+ * `groupId` the canonical (sorted-key) document, byte for byte as before. MSGR-22.3-DESKTOP: with one (a group's typing; the
+ * groupKey grammar, else throws) the document is written in msgr-android's field order {v, kind, action, timestamp, groupId}
+ * (msgr-android docs/content-schema.md: iOS and desktop adopt that order for typing.groupId), NOT sorted, so the bytes equal
+ * the published vector; the groupKey grammar admits no character JSON.stringify would escape differently.
+ */
+export function encodeTyping(action: TypingAction, timestamp: number, groupId?: string): Buffer {
+  if (!(typingActions as readonly unknown[]).includes(action) || !count(timestamp) || (groupId !== undefined && !isStoryGroupId(groupId))) throw new Error('typing refused');
+  if (groupId === undefined) return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: typingKind, action, timestamp }), 'utf8'));
+  return pad(Buffer.from(JSON.stringify({ v: syncDocumentVersion, kind: typingKind, action, timestamp, groupId }), 'utf8'));
 }
 
 const receiptList = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= maxReceiptTimestamps && v.every(count);
@@ -258,8 +268,9 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
       ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(key ? { profileKey: key } : {}) });
   }
   if (value.kind === typingKind) {
-    if (!(typingActions as readonly unknown[]).includes(value.action) || !count(value.timestamp)) return null;
-    return Object.freeze({ kind: 'typing', action: value.action as TypingAction, timestamp: value.timestamp, ...(value.groupId !== undefined ? { grouped: true as const } : {}) });
+    // MSGR-22.3-DESKTOP: a present groupId must be the groupKey grammar, else the document is unreadable WHOLE (never a 1:1 signal).
+    if (!(typingActions as readonly unknown[]).includes(value.action) || !count(value.timestamp) || (value.groupId !== undefined && !isStoryGroupId(value.groupId))) return null;
+    return Object.freeze({ kind: 'typing', action: value.action as TypingAction, timestamp: value.timestamp, ...(value.groupId !== undefined ? { groupId: value.groupId as string } : {}) });
   }
   if (value.kind === distributionKind) {
     if (!isLowerUuid(value.groupId) || typeof value.distributionMessage !== 'string' || value.distributionMessage === '') return null;

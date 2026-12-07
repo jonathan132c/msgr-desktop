@@ -90,8 +90,10 @@ const rowTypingScan = `(() => { const el = (tag, cls, text) => { const n = docum
   typing.append(el('span', 'row-typing-text', 'typing'), dots); top.append(el('span', 'chat-row-name', 'Mara Okafor'), el('span', 'chat-row-time', '14:06'));
   bottom.append(preview, typing); text.append(top, bottom); row.append(el('span', 'avatar', 'MO'), text);
   document.getElementById('chat-rows').append(row);
-  const cs = (e) => getComputedStyle(e), t = cs(typing);
+  const cs = (e) => getComputedStyle(e), t = cs(typing), transcriptDots = document.querySelector('#typing .typing-dots');
+  // MSGR-11.213-DESKTOP nit 3: the row's dots wrapper padding, and the transcript row's (#typing) as the negative control.
   const out = { typing: { color: t.color, size: parseFloat(t.fontSize), weight: t.fontWeight, display: t.display, align: t.alignItems, gap: t.columnGap },
+    pad: { row: cs(dots).padding, transcript: transcriptDots ? cs(transcriptDots).padding : null },
     dots: [...dots.children].map((d) => { const s = cs(d), r = d.getBoundingClientRect();
       return { bg: s.backgroundColor, w: r.width, h: r.height, radius: s.borderTopLeftRadius, name: s.animationName, duration: s.animationDuration,
         timing: s.animationTimingFunction, count: s.animationIterationCount, delay: s.animationDelay }; }) };

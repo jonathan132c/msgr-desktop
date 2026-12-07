@@ -6,7 +6,8 @@ write stories. `test/story-contract.test.mjs` decodes every vector below through
 (`src/main/messages-codec.ts`) and checks that each vector line here is byte-identical to the retained iOS candidate below
 and to the Android producer's copy when that checkout is present. Everything else in the content schema (text, attachment,
 receipt, typing, edit, reaction, pin) is still
-read from msgr-ios `docs/content-schema.md`, as before.
+read from msgr-ios `docs/content-schema.md`, as before, except `typing`'s optional `groupId` (MSGR-22.3-DESKTOP, its own
+section below).
 
 The iOS parity source is msgr-ios `docs/content-schema.md` at MSGR-23.3-IOS candidate commit
 `7fcc168494953eebd2c161ab1f289753c650808b` (retained by `refs/salvage/msgr-23-3-ios-20261114`), Git blob
@@ -72,4 +73,46 @@ A story whose `link.url` is not https (MSGR-23.2-ANDROID): rejected as a whole, 
 
 ```json vector=story-http-link decode=unsupported kind=story
 {"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"link":{"url":"http://example.org"}}
+```
+
+## `typing`'s optional `groupId` (MSGR-22.3-DESKTOP)
+
+Provenance: the `typing` table row, its paragraph and the two group vectors below are copied VERBATIM from msgr-android
+`docs/content-schema.md` (MSGR-22.1-ANDROID, the contract owner; msgr-ios carries the same bytes for MSGR-22.2-IOS).
+Desktop reads AND writes them. `test/message-contract.test.mjs` encodes both through the production codec
+(`src/main/messages-codec.ts` encodeTyping) and requires the bytes to equal each vector line here, decodes them back,
+and compares the lines to the Android producer's copy when that checkout is beside this repo.
+
+| `kind` | Fields |
+| --- | --- |
+| `typing` | `action` (`"started"` or `"stopped"`), `timestamp`, optional `groupId` (as for `groupKey`) |
+
+`typing`'s optional `groupId` (MSGR-22.1-ANDROID; iOS MSGR-22.2-IOS and desktop MSGR-22.3-DESKTOP read and write
+the same) names the group conversation the sender is typing in; a `typing` without it is a 1:1 signal, byte for byte
+the document it always was. A group typing document is sent through the group send path (sender-key encrypted, PUT
+/groups/{id}/messages) on the 1:1 composer's cadence: `started` at most once per 10 s while typing, `stopped` on send
+or when the field empties. A receiver applies it to that group's entry only when it holds the group and the sender is
+an active member — an unknown `groupId` changes nothing — and clears an entry on that member's `stopped`, on a message
+from that member in that conversation, or 15 s after the member's last `started`. A `groupId` that is present but not
+one safe id (the `groupKey` rule) makes the document Unsupported as a whole; it is never re-read as a 1:1 signal.
+
+Desktop's reading of it: a group typing document is written in the producer's field order `{v, kind, action,
+timestamp, groupId}` (not desktop's sorted-key canonical form, which a `typing` without `groupId` keeps byte for byte);
+every item of its PUT /v1/groups/{id}/messages batch carries envelope type `typing` (the relay's no-wake tag); it is
+accepted in a 1:1 envelope or inside that same group's envelope, never applied to the sender's 1:1 entry.
+
+### `typing-started-group`
+
+Typing started in a group (MSGR-22.1-ANDROID): the optional `groupId` follows `timestamp`. 117 bytes of JSON, padded to 160 bytes (43 zero bytes; 320 hex characters).
+
+```json vector=typing-started-group bytes=117 padded=160
+{"v":1,"kind":"typing","action":"started","timestamp":1700000000000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
+```
+
+### `typing-stopped-group`
+
+Typing stopped in the same group. 117 bytes of JSON, padded to 160 bytes (43 zero bytes; 320 hex characters).
+
+```json vector=typing-stopped-group bytes=117 padded=160
+{"v":1,"kind":"typing","action":"stopped","timestamp":1700000002000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
 ```

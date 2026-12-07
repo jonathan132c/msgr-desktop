@@ -9,7 +9,7 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
 import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
-import { activeIn, correctGroupDevices, devicesOf, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
+import { activeIn, correctGroupDevices, devicesOf, groupTypingConversation, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
 import { accountVersions, authorizeEnvelope, blockedDirect, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
 import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
@@ -160,19 +160,20 @@ export function createMessages(ports: MessagePorts): Messages {
       await save(r, progress);
     }
   }
-  const typingId = (item: Retained) => `${messageIdPrefix}typing-${item.timestamp}`;
+  const typingId = (item: Outbound) => `${messageIdPrefix}typing-${item.timestamp}`;
   /** The staged typing batch's one send, OFF the lane (tracked for stop()). True when it reached the relay: a 200, or a 409/410 whose corrected re-send follows (answered). MSGR-11.134-DESKTOP: false once typingSendDeadlineMs pass unanswered (injected timer, cancelled when the round trip settles first), as a failed send: never retained or re-sent; the round trip stays tracked. */
-  function sendStaged(item: Retained, messages: OutgoingMessage[]): Promise<boolean> {
+  function sendStaged(item: Outbound, messages: OutgoingMessage[]): Promise<boolean> {
     if (stopped) return Promise.resolve(false);
-    const trip = track(ports.sendNow({ id: typingId(item), destinationAci: item.peerAci, timestamp: item.timestamp, messages })
+    // MSGR-22.3-DESKTOP: a group typing batch goes as ONE group form (PUT /v1/groups/<id>/messages), ephemeral all the same.
+    const trip = track(ports.sendNow({ id: typingId(item), destinationAci: typingKey(item), timestamp: item.timestamp, messages, ...(isGroupItem(item) ? { group: true as const } : {}) })
       .then((answer) => answer !== null && (answer.kind === 'sent' || answer.kind === 'mismatched-devices' || answer.kind === 'stale-devices'), () => false));
     let cancel = (): void => undefined;
     return Promise.race([trip, new Promise<boolean>((resolve) => { cancel = ports.timer(() => resolve(false), typingSendDeadlineMs); })]).finally(() => cancel());
   }
   /** MSGR-14.17-DESKTOP: one peer's typing round trips (first sends, 409/410 re-sends) START one after another, off the lane; a failed one never blocks the next, nor (MSGR-11.134-DESKTOP) one stalled past its deadline, so a later stopped may then reach the relay before its stalled started: the receiver ignores a started not newer than the sender's last stop (MSGR-14.17-DESKTOP). */
-  const typingTail = new Map<string, Promise<boolean>>();
-  function sendOrdered(item: Retained, messages: OutgoingMessage[]): Promise<boolean> {
-    const aci = item.peerAci, next = track((typingTail.get(aci) ?? Promise.resolve(false)).catch(() => false).then(() => sendStaged(item, messages)));
+  const typingTail = new Map<string, Promise<boolean>>(), typingKey = (item: Outbound) => (isGroupItem(item) ? item.groupId : item.peerAci);
+  function sendOrdered(item: Outbound, messages: OutgoingMessage[]): Promise<boolean> {
+    const aci = typingKey(item), next = track((typingTail.get(aci) ?? Promise.resolve(false)).catch(() => false).then(() => sendStaged(item, messages)));
     typingTail.set(aci, next); void next.finally(() => { if (typingTail.get(aci) === next) typingTail.delete(aci); }).catch(() => undefined);
     return next;
   }
@@ -184,7 +185,10 @@ export function createMessages(ports: MessagePorts): Messages {
     const peers = ports.peers(r);
     if (!peers) return fail('session-failed');
     const own = r.ctx.aci, groupId = item.groupId, before = readMessagesProgress(r.store), roster = rosterOf(r, before, groupId);
-    const drop = async () => { counts.unsupported++; const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); return true; };
+    // MSGR-22.3-DESKTOP: a group typing item (send or 409/410 re-send) re-checks switch, listed group and own membership NOW (MSGR-14.18 rule).
+    const typingOff = () => { const off = transient.has(item) && (!sendableGroup(r, groupId) || ports.chats()?.typingMayLeaveGroup?.(groupId) !== true); if (off) failure = 'other'; return off; };
+    if (typingOff()) return false;
+    const drop = async () => { counts.unsupported++; if (transient.has(item)) return false; const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); return true; };
     if (!roster || roster.length > maxRoster) return drop();
     // MSGR-15.2-DESKTOP: a group text waits (retained, `held`, nothing sealed or sent to anyone) while ANY active member is a
     // previously verified peer whose changed identity is unaccepted, whether or not that member already holds this device's sender key.
@@ -214,6 +218,7 @@ export function createMessages(ports: MessagePorts): Messages {
       p.distributed[groupId] = [...new Set([...(p.distributed[groupId] ?? []), ...reached])].sort();
       await save(r, p);
     }
+    if (typingOff()) return false; // ... and again right before the typing document's groupSeal (a change during the hand-offs stops it)
     const padded = Buffer.from(item.doc, 'base64'), content = await peers.groupSeal(groupId, padded);
     padded.fill(0);
     if (!content) return fail('session-failed');
@@ -229,8 +234,10 @@ export function createMessages(ports: MessagePorts): Messages {
     const fetched = await windowed(missing, bundleConcurrency, (t) => ports.fetchBundle(r.ctx.deviceAuth(), t.aci, t.d).catch(() => null), (b) => !b);
     if (fetched.length < missing.length || fetched.some((b) => !b)) return fail('network', 'offline');
     missing.forEach((t, i) => { t.registrationId = (fetched[i] as WireBundle).registrationId; });
-    const messages: GroupOutgoingMessage[] = targets.map((t) => ({ destinationAci: t.aci, destinationDeviceId: t.d, destinationRegistrationId: t.registrationId as number, type: 'ciphertext', content }));
+    const messages: GroupOutgoingMessage[] = targets.map((t) => ({ destinationAci: t.aci, destinationDeviceId: t.d, destinationRegistrationId: t.registrationId as number, type: transient.has(item) ? 'typing' : 'ciphertext', content }));
     if (messages.length > maxGroupMessages) return drop();
+    // MSGR-22.3-DESKTOP: a typing item leaves EPHEMERAL through sendNow (every item tagged `typing`), remembered only for its 409/410 re-send.
+    if (transient.has(item)) { remember(typingId(item), item); if (messages.length > 0) void sendOrdered(item, messages); return messages.length > 0; }
     const id = `${messageIdPrefix}group-${item.timestamp}-${latest.sends + 1}`;
     if (messages.length > 0) {
       try { await ports.enqueue({ id, destinationAci: groupId, timestamp: item.timestamp, messages, group: true }); } catch { return fail('network', 'offline'); }
@@ -416,9 +423,10 @@ export function createMessages(ports: MessagePorts): Messages {
           if (doc.profileKey) await ports.learnedProfile?.(aci, doc.profileKey);
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
-          // Typing, like a receipt, only outside a group envelope: content-schema.md makes a group non-`text` doc Unsupported.
-          // MSGR-22.5-DESKTOP: one naming any groupId is never applied to the 1:1 entry (`unsupported`; the group piece routes it).
-        } else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null && !doc.grouped) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
+          // MSGR-22.3-DESKTOP: a groupId typing goes ONLY to that group's entry (messages-group.ts groupTypingConversation), never the 1:1 one.
+        } else if (doc?.kind === 'typing' && doc.groupId !== undefined) { const to = groupTypingConversation(r, doc.groupId, aci, verdict.group); if (to !== null) ports.typing(to, aci, doc.action, e.timestamp); }
+        // Typing without a groupId, like a receipt, only outside a group envelope: the sender's 1:1 conversation.
+        else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
         else if (doc?.kind === 'attachment' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
           // MSGR-11.112-DESKTOP: an unreadable account state throws here: `unavailable`, no pointer and no row (fails closed).
@@ -446,7 +454,7 @@ export function createMessages(ports: MessagePorts): Messages {
           // Stored only for a synced, unblocked group the sender is an active member of (bounded by the synced groups).
           refusal = !activeIn(readApplied(r.store), doc.groupId, aci) ? 'unknown-sender'
             : await peers.distribution(aci, from, doc.groupId, doc.distributionMessage) ? null : 'malformed';
-        } else refusal = doc === null ? 'malformed' : doc.kind === 'text' || (doc.kind === 'typing' && verdict.group === null && !doc.grouped) ? 'unknown-sender' : 'unsupported';
+        } else refusal = doc === null ? 'malformed' : doc.kind === 'text' || (doc.kind === 'typing' && verdict.group === null) ? 'unknown-sender' : 'unsupported';
       } catch { refusal = 'unavailable'; }
     }
     if (refusal) counts[refusal]++;
@@ -633,12 +641,14 @@ export function createMessages(ports: MessagePorts): Messages {
     async typing(rowRef: string, action: TypingAction): Promise<boolean> {
       const m = member(rowRef);
       if (!m || (action !== 'started' && action !== 'stopped')) throw new Error('typing refused');
-      const r = ready();
-      // Direct chats only (named gap: groups), never a blocked peer; the row being listed already excludes message requests.
-      if (!r || stopped || m.row.kind !== 'direct' || !m.aci || blockedDirect(r, m.aci)) return false;
-      const timestamp = Math.max(ports.now(), lastSent + 1), doc = encodeTyping(action, timestamp);
+      const r = ready(), group = m.row.kind === 'group' && m.groupId ? m.groupId : null;
+      // A listed direct chat (never a blocked peer) or (MSGR-22.3-DESKTOP) a group this account may send to; never a request.
+      if (!r || stopped || (group ? !sendableGroup(r, group) : m.row.kind !== 'direct' || !m.aci || blockedDirect(r, m.aci))) return false;
+      const timestamp = Math.max(ports.now(), lastSent + 1), doc = encodeTyping(action, timestamp, group ?? undefined);
       lastSent = timestamp;
-      const item: Retained = { peerAci: m.aci, timestamp, doc: doc.toString('base64') };
+      // MSGR-22.3-DESKTOP: the group form (sender keys, one groupSeal, sendNow); its round trip after the lane is released.
+      if (group) { const gi = { groupId: group, timestamp, doc: doc.toString('base64') }; doc.fill(0); transient.add(gi); return lane(() => deliverGroup(r, gi)).catch(() => false); }
+      const item: Retained = { peerAci: m.aci as string, timestamp, doc: doc.toString('base64') };
       doc.fill(0); transient.add(item);
       // Sealed and staged on the lane; the network round trip after the lane is released.
       const staged = await lane(async () => {

@@ -98,6 +98,21 @@ export interface Chats {
   members(): readonly ChatMember[];
   /** Current typing switch, listed direct peer and the shared block rule (blockDecides), without deriving rows; main process only, fail closed. */
   typingMayLeave(peerAci: string): boolean;
+  /** MSGR-11.213-DESKTOP: the peers of `peerAcis` typingMayLeave admits, over ONE fresh read for all of them (main process only, fail closed). */
+  typingMayShow(peerAcis: readonly string[]): ReadonlySet<string>;
+  /**
+   * MSGR-22.3-DESKTOP (main process only, fail closed, one fresh read per call): the effective Typing indicators switch on and
+   * the synced group `groupId` listed as an accepted, unblocked, visible group chat (typingMayLeave's reads and hidden rule).
+   * messages.ts re-checks it on the lane before a group typing seal and its 409/410 re-send (with this account's own active
+   * membership, messages-group.ts sendableGroup); typingMayShowGroups() is its chat-list form over ONE read.
+   */
+  typingMayLeaveGroup(groupId: string): boolean;
+  typingMayShowGroups(groupIds: readonly string[]): ReadonlySet<string>;
+  /**
+   * MSGR-22.3-DESKTOP (main process only): each aci's name the way the group surfaces name a member (quotes.ts's rule): its
+   * synced direct chat's title, else the synced contact's username; absent when neither is known (the caller says "Someone").
+   */
+  memberNames(acis: readonly string[]): ReadonlyMap<string, string>;
   /** How many message requests pending() lists (never among the rows). */
   requests(): number;
   /** MSGR-13.6-DESKTOP: the message requests (pending, not blocked, not accepted), newest first; [] when unlinked or unreadable. */
@@ -106,8 +121,9 @@ export interface Chats {
   contacts(): readonly PickerContact[];
   /** MSGR-15.3-DESKTOP (main process only): the acis of the contacts offered NOW under `refs`, in order; null when any is not offered. */
   offeredAcis(refs: readonly string[]): readonly string[] | null;
-  /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs). */
-  overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; requests: number; contacts: readonly PickerContact[] }>;
+  /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs); MSGR-11.213-DESKTOP: also the
+   * members() list the rows were built from (main process only), so the poll's typing read builds no second list. */
+  overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; members: readonly ChatMember[]; requests: number; contacts: readonly PickerContact[] }>;
   /** Opens the conversation of the contact currently offered under `contactRef`: the existing thread or exactly one new
    * one; its row ref, or null (unknown ref, contact no longer offered, unreadable state). */
   start(contactRef: string): Promise<string | null>;
@@ -202,31 +218,75 @@ export function createChats(ports: ChatsPorts): Chats {
   /**
    * MSGR-11.104-DESKTOP: fresh on every seal/retry, never cached. Validate each eligibility record once, sharing the list's
    * acceptance, activity and removal rules without drafts, row projections or sorting. Full snapshot validation still scans.
+   * MSGR-11.213-DESKTOP nit 1: the reads are typingReads() (one fresh read per CALL, null = nobody may show typing) and the
+   * per-peer rule typingAdmits(), so typingMayShow() checks a whole chat list's typing peers over ONE read while
+   * typingMayLeave() keeps its own fresh read per seal.
    */
+  const typingReads = () => {
+    const store = ports.linked() ? ports.store() : null;
+    if (!store) return null;
+    const applied = readApplied(store);
+    if (!applied) return null;
+    const versions = readAccountState(store).versions;
+    // MSGR-16.1-DESKTOP: the EFFECTIVE switch (privacy-state.ts: converged privacySync over the snapshot, a pending restrictive
+    // change or an unapplied retry fails closed), never the snapshot alone; over the two records already read here.
+    if (privacyOver(store, applied, versions)?.typingIndicators !== true) return null;
+    const activity = new Map(readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords)
+      .map((a) => [a.conversationId, a]));
+    const started = readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations);
+    const removed = readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations);
+    return { applied, versions, activity, started, hidden: hiddenIn({ removed }) };
+  };
+  const typingAdmits = (r: NonNullable<ReturnType<typeof typingReads>>, aci: string): boolean => {
+    if (!isLowerUuid(aci)) return false;
+    const direct = r.applied.conversations.filter((c) => c.kind === 'direct' && c.recipientAci === aci);
+    // THE shared block rule: an existing block:<aci> key decides, so a newer Unblock wins over a stale snapshot flag.
+    if (blockDecides(r.versions, r.applied.conversations, aci)) return false;
+    const accepts = { accepted: new Set(r.versions[acceptKey(aci)] !== undefined ? [aci] : []) };
+    const visible = (id: string, since: number | null) => !r.hidden(id, lastActivity(r.activity.get(id), since));
+    // ANY synced direct conversation supersedes a local start, including a pending or removed one.
+    return direct.length > 0 ? direct.some((c) => accepted(accepts, c) && visible(c.id, null))
+      : r.started.some((s) => s.recipientAci === aci && visible(s.id, s.startedAt));
+  };
   const typingMayLeave = (aci: string): boolean => {
     try {
-      const store = ports.linked() ? ports.store() : null;
-      if (!store || !isLowerUuid(aci)) return false;
-      const applied = readApplied(store);
-      if (!applied) return false;
-      const versions = readAccountState(store).versions;
-      // MSGR-16.1-DESKTOP: the EFFECTIVE switch (privacy-state.ts: converged privacySync over the snapshot, a pending restrictive
-      // change or an unapplied retry fails closed), never the snapshot alone; over the two records already read here.
-      if (privacyOver(store, applied, versions)?.typingIndicators !== true) return false;
-      const direct = applied.conversations.filter((c) => c.kind === 'direct' && c.recipientAci === aci);
-      // THE shared block rule: an existing block:<aci> key decides, so a newer Unblock wins over a stale snapshot flag.
-      if (blockDecides(versions, applied.conversations, aci)) return false;
-      const activity = new Map(readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords)
-        .map((a) => [a.conversationId, a]));
-      const started = readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations);
-      const removed = readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations);
-      const hidden = hiddenIn({ removed }), accepts = { accepted: new Set(versions[acceptKey(aci)] !== undefined ? [aci] : []) };
-      const visible = (id: string, since: number | null) => !hidden(id, lastActivity(activity.get(id), since));
-      // ANY synced direct conversation supersedes a local start, including a pending or removed one.
-      return direct.length > 0 ? direct.some((c) => accepted(accepts, c) && visible(c.id, null))
-        : started.some((s) => s.recipientAci === aci && visible(s.id, s.startedAt));
+      if (!isLowerUuid(aci)) return false;
+      const r = typingReads();
+      return r !== null && typingAdmits(r, aci);
     } catch { return false; }
   };
+  const typingMayShow = (acis: readonly string[]): ReadonlySet<string> => {
+    const shown = new Set<string>();
+    try {
+      const r = typingReads();
+      if (r !== null) for (const aci of acis) { try { if (typingAdmits(r, aci)) shown.add(aci); } catch { /* fail closed: this peer not shown */ } }
+    } catch { /* fail closed: nobody shown */ }
+    return shown;
+  };
+  /** MSGR-22.3-DESKTOP: a group chat may carry typing: listed (accepted on the phone), not blocked, not removed here. */
+  const typingGroupAdmits = (r: NonNullable<ReturnType<typeof typingReads>>, groupId: string): boolean => r.applied.conversations
+    .some((c) => c.kind === 'group' && c.groupId === groupId && c.requestState === 'accepted' && !c.blocked && !r.hidden(c.id, lastActivity(r.activity.get(c.id), null)));
+  const typingMayShowGroups = (groupIds: readonly string[]): ReadonlySet<string> => {
+    const shown = new Set<string>();
+    try {
+      const r = typingReads();
+      if (r !== null) for (const id of groupIds) { try { if (typeof id === 'string' && typingGroupAdmits(r, id)) shown.add(id); } catch { /* fail closed */ } }
+    } catch { /* fail closed: no group shown */ }
+    return shown;
+  };
+  const memberNames = (acis: readonly string[]): ReadonlyMap<string, string> => safe((v) => {
+    const conversations = v.applied?.conversations ?? [], out = new Map<string, string>();
+    const labels = ports.profileName ? phoneLabels(conversations) : null;
+    for (const aci of acis) {
+      if (out.has(aci) || !isLowerUuid(aci)) continue;
+      const direct = conversations.find((c) => c.kind === 'direct' && c.recipientAci === aci);
+      const username = v.applied?.contacts.find((c) => c.aci === aci)?.username ?? '';
+      // As a chat row names the person (membersOf): the profile name when known, then the synced title / username.
+      const name = ports.profileName ? ports.profileName(aci) || username || direct?.title || labels?.get(aci) || '' : direct?.title || username;
+      if (name) out.set(aci, name);
+    }
+    return out;
+  }, new Map<string, string>());
   function membersOf(v: View): ChatMember[] {
     const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
     // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
@@ -297,6 +357,10 @@ export function createChats(ports: ChatsPorts): Chats {
     rows: () => Object.freeze(safe(rowsOf, [])),
     members: () => Object.freeze(safe(membersOf, [])),
     typingMayLeave,
+    typingMayShow,
+    typingMayLeaveGroup: (groupId: string) => typingMayShowGroups([groupId]).has(groupId),
+    typingMayShowGroups,
+    memberNames,
     requests: () => safe(requestsOf, 0),
     pending: () => Object.freeze(safe(pendingOf, [])),
     contacts: () => Object.freeze(safe(namesOf, [])),
@@ -307,9 +371,11 @@ export function createChats(ports: ChatsPorts): Chats {
     }, null),
     overview: () => {
       const linked = ports.linked();
-      const seen = linked ? safe<{ rows: ChatRow[]; requests: number; contacts: PickerContact[] } | null>(
-        (v) => ({ rows: rowsOf(v), requests: requestsOf(v), contacts: namesOf(v) }), null) : null;
-      return Object.freeze({ linked, rows: Object.freeze(seen?.rows ?? []), requests: seen?.requests ?? 0, contacts: Object.freeze(seen?.contacts ?? []) });
+      const seen = linked ? safe<{ members: ChatMember[]; requests: number; contacts: PickerContact[] } | null>(
+        (v) => ({ members: membersOf(v), requests: requestsOf(v), contacts: namesOf(v) }), null) : null;
+      const members = seen?.members ?? [];
+      return Object.freeze({ linked, rows: Object.freeze(members.map((m) => m.row)), members: Object.freeze(members), requests: seen?.requests ?? 0,
+        contacts: Object.freeze(seen?.contacts ?? []) });
     },
     start: (pick: string) => serial(async () => {
       if (!isRef(pick)) return null;

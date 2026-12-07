@@ -451,10 +451,13 @@ const chatReport = createChatReport({ store: () => openStore, linked: () => link
 // Typing indicators (MSGR-14.3-DESKTOP): in memory only. A typing document leaves only while the synced Typing indicators
 // switch is on and delivery is online, sealed by the message path to a listed, unblocked direct chat (never a request);
 // received ones show for 15 s on an unref'd timer, end on stopped / the sender's text, and are cleared on every reconnect;
-// MSGR-22.5-DESKTOP: chats.list's `typing` shows them on the direct rows typingMayLeave admits (switch, block, listed).
+// MSGR-22.5-DESKTOP: chats.list's `typing` shows them on the direct rows typingMayLeave admits (switch, block, listed);
+// MSGR-11.213-DESKTOP: all typing peers in ONE typingMayShow read. MSGR-22.3-DESKTOP: group rows through typingMayShowGroups
+// (switch, listed unblocked accepted group) and the "<First> is typing" copy's names through memberNames.
 const typing = createTyping({ now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
   enabled: () => typingIndicatorsOn(openStore), online: () => delivery.status().state === 'online',
-  send: (ref, action) => messages.typing(ref, action), members: () => chats.members(), mayShow: (aci) => chats.typingMayLeave(aci) });
+  send: (ref, action) => messages.typing(ref, action), members: () => chats.members(), mayShow: (acis) => chats.typingMayShow(acis),
+  mayShowGroups: (groupIds) => chats.typingMayShowGroups(groupIds), names: (acis) => chats.memberNames(acis) });
 // Delivery and read receipts (MSGR-14.2-DESKTOP): one forward-only state per message in the account state. A peer's receipt
 // (decrypted by messages.ts) moves our message's state; reading the ACTIVE chat (messages.read) records its messages read in
 // one own-device readSync and, only with read receipts on in an accepted, unblocked direct chat, seals the peer one read

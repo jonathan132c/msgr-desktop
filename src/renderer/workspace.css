@@ -69,6 +69,7 @@
   --ws-row-typing-weight: 500;
   --ws-row-typing-bounce: -3px;          /* reference typing-bounce: translateY(-3px) at 30% (the list's dots) */
   --ws-row-typing-still: 0.9;            /* reference reduced-motion: .typing-dot{animation:none;opacity:.9} */
+  --ws-row-typing-dots-pad: 0 0 4px 0;   /* MSGR-11.213: ChatListTyping.dc.html row dots wrapper (gap 3px; padding-bottom 4px, no left pad) */
   --ws-swap-in-time: 180ms;              /* reference .swap-in: swap-in 180ms ease-out both */
   --ws-swap-in-lift: 3px;                /* reference swap-in: from translateY(3px) */
   --ws-clip: 1px;                        /* MSGR-14.3: the visually hidden live phrase's box (not a visual value) */
@@ -442,7 +443,8 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
    .swap-in. The dots are the transcript row's own .typing-dot rule and typing-bounce keyframes (1.2 s ease-in-out infinite,
    .15 s / .3 s delays), re-coloured and re-scaled ONLY through scoped custom properties (-3 px lift; .9 still opacity under
    reduced motion), so the one reduce rule above stops them too and nothing re-animates them over it. */
-.row-typing { --ws-typing-bounce: var(--ws-row-typing-bounce); --ws-typing-still: var(--ws-row-typing-still); flex: 1; min-width: 0;
+.row-typing { --ws-typing-bounce: var(--ws-row-typing-bounce); --ws-typing-still: var(--ws-row-typing-still);
+  --ws-typing-dots-pad: var(--ws-row-typing-dots-pad); flex: 1; min-width: 0;
   display: inline-flex; align-items: baseline; gap: var(--ws-typing-gap); color: var(--color-accent); font-size: var(--ws-row-typing-size);
   font-weight: var(--ws-row-typing-weight); }
 .row-typing-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

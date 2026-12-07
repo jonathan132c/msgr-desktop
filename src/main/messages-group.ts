@@ -19,6 +19,18 @@ export const activeIn = (applied: Applied, groupId: string | null | undefined, a
   const group = applied?.groups.find((g) => g.groupId === groupId), conv = applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId);
   return !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
 };
+/**
+ * MSGR-22.3-DESKTOP: the conversation a received typing naming `groupId` goes to: the synced group's own conversation, only when
+ * the sender `aci` is an active member of that synced, unblocked group and, for a group envelope (`envelopeGroup`), the envelope
+ * is that same group's; else null: an unknown group, a non-member or another group's envelope changes no entry.
+ */
+export function groupTypingConversation(r: Ready, groupId: string, aci: string, envelopeGroup: string | null): string | null {
+  if (envelopeGroup !== null && envelopeGroup !== groupId) return null;
+  let applied: Applied;
+  try { applied = readApplied(r.store); } catch { return null; }
+  if (!activeIn(applied, groupId, aci)) return null;
+  return applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId)?.id ?? null;
+}
 /** The synced group's active member acis (always the synced membership, so a later sync's removal counts); null when unknown. */
 export function membersOf(r: Ready, groupId: string): string[] | null {
   let group: NonNullable<Applied>['groups'][number] | undefined;
