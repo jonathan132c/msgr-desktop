@@ -21,7 +21,7 @@ export const osFloors = Object.freeze([
 // The encrypted device store (MSGR-12.4-DESKTOP) opens at launch, so its sources and the probe's byte scanner count too;
 // so does prekey maintenance (MSGR-12.5-DESKTOP), which main.ts runs on that store at launch.
 export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/device-store.ts', 'src/main/main.ts',
-  'src/main/native-boundary.ts', 'src/main/prekeys.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
+  'src/main/native-boundary.ts', 'src/main/prekeys.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/main/profile-security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
   'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/fixtures/fake-secret-store.mjs', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs',
   // MSGR-16.17-DESKTOP: the updater, its update boundary, the renderer update UI and the probe's update fixtures.
   'src/main/release-config.ts', 'src/main/update-boundary.ts', 'src/main/update-manifest.ts', 'src/main/update-ports.ts',

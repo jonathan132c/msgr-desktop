@@ -1,0 +1,87 @@
+{
+  "ticket": "MSGR-15.9-DESKTOP",
+  "command": "npm run call:media",
+  "platform": "darwin",
+  "arch": "arm64",
+  "electron": "45.0.0",
+  "output": "synthetic-analyser-sink",
+  "requiredChecks": [
+    "relay-to-relay pair",
+    "DTLS connected with an SRTP cipher",
+    "Opus packets with non-zero energy",
+    "tone heard",
+    "clean end"
+  ],
+  "window": {
+    "width": 1120,
+    "height": 760
+  },
+  "status": "passed",
+  "missing": "",
+  "checks": [
+    {
+      "name": "relay-to-relay pair",
+      "pass": true,
+      "detail": [
+        "relay-relay",
+        "relay-relay"
+      ]
+    },
+    {
+      "name": "DTLS connected with an SRTP cipher",
+      "pass": true,
+      "detail": [
+        "connected/SRTP_AES128_CM_HMAC_SHA1_80",
+        "connected/SRTP_AES128_CM_HMAC_SHA1_80"
+      ]
+    },
+    {
+      "name": "Opus packets with non-zero energy",
+      "pass": true,
+      "detail": [
+        "audio/opus 5 0.1832488375279145",
+        "audio/opus 4 0.19827093498926462"
+      ]
+    },
+    {
+      "name": "tone heard",
+      "pass": true,
+      "detail": "445 Hz at synthetic-analyser-sink"
+    },
+    {
+      "name": "clean end",
+      "pass": true,
+      "detail": "hangup / peer-hangup"
+    }
+  ],
+  "toneReadable": true,
+  "callPlaceVisible": true,
+  "callPlace": {
+    "present": true,
+    "hidden": false,
+    "display": "flex",
+    "visibility": "visible",
+    "opacity": "1",
+    "text": "Call",
+    "rect": {
+      "x": 416,
+      "y": 68,
+      "width": 59.140625,
+      "height": 44
+    },
+    "viewport": {
+      "width": 1120,
+      "height": 760
+    },
+    "hit": true
+  },
+  "turn": {
+    "allocations": 2,
+    "permissions": 2,
+    "channels": 2,
+    "relayed": 56,
+    "authFailures": 2
+  },
+  "failure": "",
+  "generatedAt": "2026-12-07T19:26:38.081Z"
+}

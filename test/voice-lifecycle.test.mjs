@@ -173,7 +173,8 @@ test('main.ts wires recording and playback invalidation into the production comp
   assert.match(main, /export const protection = voiceProtection\(createMediaProtection\(/, 'lock / hide drive the ONE policy through the voice wrapper');
   assert.match(main, /\{ protect: protectVoice \}\)/, 'the wrapper protects both production controllers');
   assert.match(main, /function protectVoice\(\): void \{ confirmVoiceRecord\.invalidate\(\); voiceRecorder\.protect\(\); voice\.protect\(\); \}/);
-  assert.ok(main.includes(`renewingPorts({ context: () => link.context(), protect: () => { ${suspend} }`), 'unlink / revocation / idle expiry entry protects first');
+  // MSGR-15.9-DESKTOP: the same entry ends a live call (call.unlinked(): its media host destroyed synchronously) right after it.
+  assert.ok(main.includes(`renewingPorts({ context: () => link.context(), protect: () => { ${suspend} call.unlinked(); }`), 'unlink / revocation / idle expiry entry protects first');
   assert.ok(main.includes(`stopLink: () => { ${suspend}`), 'the wipe sequence suspends playback before the link stops');
   assert.ok(main.includes(`app.on('before-quit', () => { ${suspend}`), 'quit stops output');
   assert.equal(main.split('changed: revalidateVoice').length - 1, 2, 'snapshot and account-state changes revalidate the active note directly');

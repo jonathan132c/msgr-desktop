@@ -1,0 +1,64 @@
+{
+  "ticket": "MSGR-15.9-DESKTOP",
+  "command": "npm run call:media",
+  "platform": "darwin",
+  "arch": "arm64",
+  "electron": "45.0.0",
+  "output": "synthetic-analyser-sink",
+  "requiredChecks": [
+    "relay-to-relay pair",
+    "DTLS connected with an SRTP cipher",
+    "Opus packets with non-zero energy",
+    "tone heard",
+    "clean end"
+  ],
+  "window": {
+    "width": 1120,
+    "height": 760
+  },
+  "status": "failed",
+  "missing": "",
+  "checks": [
+    {
+      "name": "relay-to-relay pair",
+      "pass": true,
+      "detail": [
+        "relay-relay",
+        "relay-relay"
+      ]
+    },
+    {
+      "name": "DTLS connected with an SRTP cipher",
+      "pass": true,
+      "detail": [
+        "connected/SRTP_AES128_CM_HMAC_SHA1_80",
+        "connected/SRTP_AES128_CM_HMAC_SHA1_80"
+      ]
+    },
+    {
+      "name": "Opus packets with non-zero energy",
+      "pass": false,
+      "detail": [
+        "audio/opus 1012 0.000002336051101031902",
+        "audio/opus 1013 0.000002336051101031902"
+      ]
+    },
+    {
+      "name": "tone heard",
+      "pass": false,
+      "detail": "551 Hz at synthetic-analyser-sink"
+    },
+    {
+      "name": "clean end",
+      "pass": false,
+      "detail": "- / -"
+    }
+  ],
+  "toneReadable": false,
+  "callPlaceVisible": false,
+  "callPlace": null,
+  "turn": null,
+  "failure": "timed out waiting for: Opus packets with energy at the analyser sink",
+  "generatedAt": "2026-12-07T18:04:36.645Z",
+  "toneFailureLine": "[53068:1207/110437.460827:ERROR:media/audio/simple_sources.cc:35] Failed to read <tmp>/msgr-call-media-tone-52978.wav as input to the fake device. Try disabling the sandbox with --no-sandbox."
+}

@@ -294,7 +294,8 @@ test('copy flush (main.ts before-quit): a quit inside the 60 s clears the copied
     await f.service.flushCopy();
     assert.equal(f.clipboard.readText(), 'something the user copied since', 'another copy is left alone');
     const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
-    assert.match(main, /app\.on\('before-quit', \(\) => \{ voiceSuspended = true; protectVoice\(\); updater\.stop\(\); void usernamesSettings\.flushCopy\(\); \}\);/, 'main.ts protects voice and flushes the copied link on quit');
+    // MSGR-15.9-DESKTOP: quit also hangs up a live call (call.end()) before the updater stops.
+    assert.match(main, /app\.on\('before-quit', \(\) => \{ voiceSuspended = true; protectVoice\(\); call\.end\(\); updater\.stop\(\); void usernamesSettings\.flushCopy\(\); \}\);/, 'main.ts protects voice and flushes the copied link on quit');
   } finally { await f.close(); }
 });
 

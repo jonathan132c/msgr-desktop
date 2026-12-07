@@ -25,3 +25,32 @@ After merge to `main`, observe one completed nightly run:
 5. Confirm the run's conclusion follows the unit step (a failing unit test fails the run).
 
 Record the run URL, date and result here, then change the status to PASSED or FAILED.
+
+## MSGR-15.9-DESKTOP — Encrypted voice media leg
+
+Status: **PENDING (attended operator run not yet recorded).** A controller run of the same command on a darwin-arm64
+desktop session wrote a `passed` report (every required check below); that is the launcher's evidence, not the operator's
+recorded observation.
+
+The automated proof of the call path is `test/calls-signaling.test.mjs` (two controlled peers over the fake relay, phone
+offline), `test/calls-failures.test.mjs`, `test/call.test.mjs` and `test/calls-profile-ui.test.mjs`; the launcher's rules and
+its retained report are re-derived by `test/call-media-evidence.test.mjs`.
+
+From an interactive desktop session whose audio capture works (logged in at the machine, not over SSH or in CI), at the repo
+root after `npm ci --ignore-scripts` and `node node_modules/electron/install.js`:
+
+1. Run `npm run call:media`. It builds, writes a 440 Hz test tone where the sandboxed audio service can read it (on macOS
+   inside the pinned Electron bundle, removed afterwards), and runs two real Chromium renderer peers (the production media
+   host, relay-only, DTLS-SRTP, Opus) through the loopback TURN fixture on this machine's IPv4 address. Nothing plays on the
+   speakers: received audio is measured only at the receiving host's synthetic analyser sink.
+2. Expect the terminal to list each required check as `ok` and end with `call:media passed`. Every `requiredChecks` entry
+   must pass:
+   relay-to-relay pair, DTLS connected with an SRTP cipher, Opus packets with non-zero energy, tone heard, clean end.
+   The report also records `toneReadable: true` (no "Failed to read ... as input to the fake device" line from the
+   sandboxed audio service) and `callPlaceVisible: true` (#call-place measured visible in the 1120 x 760 launcher window).
+3. Open the retained report `test/call-media/reports/<os>-<arch>.json` (for example `darwin-arm64.json`): `status` is
+   `passed` and `output` is `synthetic-analyser-sink`.
+
+A headless run, or a host whose audio capture is unavailable, writes `status: incomplete` with the missing capability named:
+incomplete evidence, never a failed criterion. Record the date, host (`<os>-<arch>`), Electron version and result here, then
+change the status to PASSED or FAILED.

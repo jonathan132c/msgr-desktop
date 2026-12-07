@@ -1,5 +1,6 @@
 import type { RecordingStep, RecordingSend } from './recording-publication.js';
 import type { DeliveredEnvelope, OutgoingMessage, SendAnswer } from './delivery-codec.js';
+import type { CallDocument } from './call-codec.js';
 import type { LinkedEvent } from './account-sync-codec.js';
 import type { EmitResult } from './account-sync.js';
 import type { DraftPort } from './account-sync-reducers.js';
@@ -155,6 +156,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   previews?(): Pick<LinkPreviews, 'take'> | null;
   /** MSGR-19.6-DESKTOP reaction-notify.ts reacted(): every decrypted 1:1 peer reaction that was not dropped, with applyPeerReaction()'s outcome (it decides whether to notify). */
   reactionNotify?(conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction, outcome: 'applied' | 'unchanged'): void;
+  /** MSGR-15.9-DESKTOP call.ts received(): a decrypted `call` step from the envelope sender of an ACCEPTED, unblocked direct chat (any 1:1 envelope type; never a group copy), with its envelope timestamp; never recorded as a message row. Absent = `unsupported`. */
+  calls?(senderAci: string, doc: CallDocument, sentAt: number): void;
   /** MSGR-23.4-DESKTOP stories.ts accept(): where a decrypted story goes (its acceptance rule is there; null = kept or dropped silently); absent = `unavailable`. */ stories?(): { accept(aci: string, story: PeerStory, groupTag: string | null): Promise<MessageRefusal | null> } | null;
 }
 /**
@@ -187,6 +190,8 @@ export interface Messages {
   saveDraft(rowRef: string, text: string): Promise<boolean>;
   /** MSGR-14.3-DESKTOP: seals one typing document to the listed direct chat `rowRef` and sends it now (ephemeral); false when it did not reach the relay. */
   typing(rowRef: string, action: TypingAction): Promise<boolean>;
+  /** MSGR-15.9-DESKTOP: seals one call step to every device of the unblocked peer `peerAci` and sends it now (envelope type `call`, ephemeral: never the outbox, never retained; a 409/410 corrects and re-sends it like a typing item); false when it did not reach the relay. */
+  callSignal(peerAci: string, doc: CallDocument): Promise<boolean>;
   /** Where an applied draftSync lands (account-sync.ts drafts port). */
   draftPort(): DraftPort;
   /** Replays every not-yet-handled message envelope of the inbox (after the persisted cursor). */

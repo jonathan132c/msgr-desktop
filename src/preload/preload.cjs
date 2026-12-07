@@ -52,6 +52,8 @@
 // main-process picker's state word and the publish answer, never a key, path, URL or byte (MSGR-15.1-DESKTOP).
 // groups.create, groups.info, groups.pickPicture and groups.edit create a group of picker contacts by opaque refs and show / edit a
 // group chat's details by its row ref: state words and display strings only, never an aci, group id or key (MSGR-15.3-DESKTOP).
+// call.status, call.place, call.accept, call.end, call.mute and call.peer place a voice call to a listed direct chat by its row ref,
+// answer / end / mute the one current call and show its state and peer: never an aci, call id, SDP, ICE candidate or key (MSGR-15.9-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -74,7 +76,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'stories.status', 'stories.list', 'stories.setEnabled',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
-  'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit']);
+  'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
+  'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   && channel !== 'voice.recordStart'
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

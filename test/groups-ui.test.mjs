@@ -172,7 +172,7 @@ test('MSGR-15.3: #group-live is outside #details (hidden with no chat selected o
 test('MSGR-15.3: groups.css is the feature\'s ONE theme file with DesktopAddMembers.dc.html\'s reference values, and the markup loads it', async () => {
   const [css, html, artboard] = await Promise.all([read('src/renderer/groups.css'), read('src/renderer/index.html'), read('design/exports/DesktopAddMembers.dc.html')]);
   assert.match(html, /<link rel="stylesheet" href="\.\/groups\.css">/);
-  assert.match(html, /<script src="\.\/groups\.js" defer><\/script><\/body>/);
+  assert.match(html, /<script src="\.\/groups\.js" defer><\/script>(<script src="\.\/call\.js" defer><\/script>)?<\/body>/); // MSGR-15.9-DESKTOP's call.js last
   for (const [name, value] of [['--gr-row-height', '56px'], ['--gr-row-radius', 'var(--radius-2)'], ['--gr-check', '22px'], ['--gr-check-radius', '7px'],
     ['--gr-check-border', '2px'], ['--gr-field-height', 'var(--size-control)'], ['--gr-field-radius', 'var(--radius-2)']]) assert.match(css, new RegExp(`${name}: ${value.replace(/[()]/g, '\\$&')};`), name);
   // The values are the artboard's own: 56 px rows at 14 px radius, a 22 px box at 7 px radius with a 2 px border, a 44 px / 14 px field.

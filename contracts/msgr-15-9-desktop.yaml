@@ -1,0 +1,157 @@
+# Blackboard contract record for MSGR-15.9-DESKTOP (proposed copy of the board's declared record, updated to the interface the code
+# actually exposes; the lane's Contracts phase gates and publishes it). test/architecture-record.test.mjs keeps the capability list
+# below, the other tickets' lists and the registry in src/main/security.ts in agreement; test/call-contract.test.mjs pins the
+# dependsOn entries to the production codec (src/main/call-codec.ts callWire / callOptional / turnWire) and the states, reasons
+# and timeouts to src/main/call.ts.
+key: MSGR-15.9-DESKTOP
+calls:
+  session: src/main/call.ts
+  codec: src/main/call-codec.ts
+  ports: src/main/call-ports.ts
+  media: src/main/call-media.ts
+  mediaHost: src/main/call-media-electron.ts
+  process: main
+  mediaPeer: 'Chromium WebRTC in ONE hidden, sandboxed media host window per call (src/renderer/call-media.html, its own preload and in-memory partition msgr-call-media, a private MessageChannelMain port to main only); the workspace renderer never holds the TURN credential, the microphone permission or a peer connection'
+  iceTransportPolicy: relay
+  alwaysRelay: 'always on (fail closed): the desktop has no Always relay calls switch to turn off, so its own descriptions carry relay candidates only and a non-relay candidate ends the call failed-media'
+  encryption: 'every description, ours and the peer''s, must negotiate DTLS-SRTP (UDP/TLS/RTP/SAVPF, a sha-256 fingerprint, a setup role, no SDES a=crypto), else failed-media; there is no unencrypted fallback'
+  signaling: 'the published content-schema call document sealed per peer device over the existing libsignal session, envelope type call, through the delivery session''s ephemeral sendNow (never the persisted outbox, never retained; a 409/410 corrects and re-sends it); in, any 1:1 envelope after authorize-before-decrypt, only from an accepted, unblocked direct chat (never a request or a group copy), never recorded as a message row'
+  storage: 'none: call state is in memory only; nothing is written to the device store'
+  offerTimeoutMs: 60000
+  connectTimeoutMs: 30000
+  reconnectWindowMs: 15000
+  staleOfferMs: 60000
+  states: unlinked, idle, fetching-relay, relay-unavailable, requesting-mic, mic-denied, calling, ringing, connecting, in-call, signaling-reconnecting, ended
+  recoverable: 'relay-unavailable and mic-denied (Call again; Accept again while the offer still rings)'
+  endedReasons: hangup, timeout, peer-hangup, busy, unlinked, failed-signal, failed-media
+  permission: 'media (audio only), the host''s exact entrypoint and main frame, only while its call is authorized; macOS asks the OS microphone permission (systemPreferences.askForMediaAccess) first'
+  knownLimit: 'the incoming-call UX beyond the call card (tray, OS notification) is MSGR-15.13-DESKTOP; video is MSGR-15.10-DESKTOP; the call screen artboard is MSGR-15.11-DESKTOP'
+exposedSurface:
+  capabilities:
+  - call.status
+  - call.place
+  - call.accept
+  - call.end
+  - call.mute
+  - call.peer
+  placeInput: 'call.place.ref, the opaque chat row ref of a listed, accepted, unblocked direct chat, never an account id'
+  peerView: 'call.peer, the profiles.view shape with the MSGR-15.18-DESKTOP display fallback name and the decrypted, protection-gated picture of the current call''s chat'
+  divergence: 'the declared call.mediaTask / call.mediaReport (a media peer in the workspace renderer, the TURN credential crossing to it) are NOT exposed: the media runs in the private host instead, so no credential, SDP or candidate ever reaches the workspace renderer; call.mute is added'
+  registrationApi: false
+  recoveryKeyApi: false
+exposes: []
+dependsOn:
+- name: turn-credentials-response
+  requires:
+    fields:
+    - username
+    - password
+    - uris
+    - ttl
+    wire:
+      username:
+        name: username
+        nullable: false
+        optional: false
+      password:
+        name: password
+        nullable: false
+        optional: false
+      uris:
+        name: uris
+        nullable: false
+        optional: false
+      ttl:
+        name: ttl
+        nullable: false
+        optional: false
+- name: content-document-call
+  requires:
+    fields:
+    - v
+    - kind
+    - callId
+    - type
+    - video
+    - sdp
+    - candidates
+    - reason
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+      callId:
+        name: callId
+        nullable: false
+        optional: false
+      type:
+        name: type
+        nullable: false
+        optional: false
+      video:
+        name: video
+        nullable: false
+        optional: false
+      sdp:
+        name: sdp
+        nullable: false
+        optional: true
+      candidates:
+        name: candidates
+        nullable: false
+        optional: true
+      reason:
+        name: reason
+        nullable: false
+        optional: true
+- name: msgr-linked-device-context-v1
+  requires:
+    fields:
+    - state
+    - aci
+    - deviceId
+    - registrationId
+    - identityKeyPair
+    - deviceAuth
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unlinked
+        - unreadable
+        - ready-for-initial-sync
+      aci:
+        name: aci
+        nullable: false
+        optional: true
+      deviceId:
+        name: deviceId
+        nullable: false
+        optional: true
+      registrationId:
+        name: registrationId
+        nullable: false
+        optional: true
+      identityKeyPair:
+        name: identityKeyPair
+        nullable: false
+        optional: true
+      deviceAuth:
+        name: deviceAuth
+        nullable: false
+        optional: true
+copy:
+  iosSource: 'msgr-ios Sources/MsgrCallFeature/CallPresenter.swift (MSGR-8.3-IOS): Calling…, Incoming voice call, Connecting…, Call ended, Accept, Decline, End, Mute microphone, Unmute microphone'
+  desktopProposed: 'On call; Reconnecting…; No answer; Busy; Call ended: this computer was unlinked; Couldn’t reach them. Try again.; The call couldn’t connect securely.; Microphone access is off. Allow it in your system settings, then try again.; Calls can’t connect right now. Try again.; Close; Call'
+prerequisites:
+  turn: 'MSGR-8.1-SERVER GET /v1/calling/turn (msgr-server src/calling/routes.ts; 503 when TURN is unconfigured = relay-unavailable)'
+  schema: 'msgr-ios docs/content-schema.md Calls and its four call vectors (test/call-codec.test.mjs compares them byte for byte)'
+  designArtboard: 'Desktop.dc.html has no call artboard (DesktopCall is MSGR-15.11-DESKTOP); the header Call control is the artboard''s accent call button, the card uses the DesktopInAppNotification toast tokens (src/renderer/call.css named gap)'
+  deferredObservations: 'NOT passed here: the attended operator run of npm run call:media (docs/manual-tests.md MSGR-15.9-DESKTOP; a controller run is retained in test/call-media/reports/), a live call against an iOS or Android peer and a live coturn'

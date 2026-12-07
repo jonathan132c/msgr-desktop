@@ -1,4 +1,6 @@
-import { maxSendLength, type PeerEdit } from './messages-codec.js';
+import { encodeEdit, maxSendLength, type PeerEdit } from './messages-codec.js';
+import type { EditResult } from './messages-api.js';
+import type { ReactLane } from './reactions.js';
 import type { MessageSearch, TranscriptMessage } from './search.js';
 
 /** The message id <author aci>:<timestamp> (account-sync-reducers.ts messageKey, restated so the reducers can import this module). */
@@ -67,4 +69,30 @@ export async function applyPeerEdit(history: Partial<Pick<MessageSearch, 'editMe
   if (!history?.editMessage || !editInWindow(doc.timestamp, doc.targetTimestamp) || doc.body.trim() === '') return 'dropped';
   const changed = await history.editMessage(conversationId, messageKey(senderAci, doc.targetTimestamp), doc.body.slice(0, maxSendLength), doc.timestamp, false);
   return changed ? 'applied' : 'unchanged';
+}
+
+/**
+ * messages.ts edit() (messages.edit), moved here unchanged for messages.ts's size gate over its send lane (reactions.ts ReactLane):
+ * `now` is the injected clock, `files` the attachment service (holds(): true on any doubt; none composed = never recorded).
+ */
+export async function sendEdit(lane: ReactLane, now: () => number, files: { holds(messageRef: string): boolean } | null, rowRef: string, ref: string, text: string)
+  : Promise<EditResult> {
+  const m = lane.member(rowRef);
+  if (!m || typeof ref !== 'string' || !/^[0-9a-f]{32}$/.test(ref) || !validEditText(text)) throw new Error('edit refused');
+  const r = lane.ready(), history = lane.history() as Partial<Pick<MessageSearch, 'transcript' | 'editMessage'>> | null;
+  if (!r || !history?.transcript || !history.editMessage) return Object.freeze({ state: 'unavailable' });
+  // Named gap: a group envelope carries only text (content-schema.md), so a group message is not edited; never a blocked peer.
+  if (m.row.kind === 'group' || (m.row.kind === 'direct' && (!m.aci || lane.blocked(r, m.aci)))) { lane.unsupported(); return Object.freeze({ state: 'unsupported' }); }
+  // An attachment message is never edited: the attachment service says whether the target holds a record.
+  const own = r.ctx.aci, target = findEditTarget(history as Pick<MessageSearch, 'transcript'>, m.row.ref, ref, own, now(), (t) => files?.holds(t) ?? false);
+  if (target === null) throw new Error('edit refused');
+  if (target === 'expired') return Object.freeze({ state: 'expired' });
+  // Never before its target (a receiver drops an edit older than what it edits).
+  const timestamp = Math.max(lane.stamp(), target.at), doc = encodeEdit(timestamp, target.at, text);
+  await history.editMessage(m.id, target.id, text, timestamp, true);
+  const state = m.row.kind === 'direct' && m.aci ? await lane.queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') }) : 'queued';
+  doc.fill(0);
+  // This account's other devices get the published sentSync edit (applied locally first: the same edit, a no-op here).
+  lane.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content: { v: 1, kind: 'edit', timestamp, targetTimestamp: target.at, body: text } });
+  return Object.freeze({ state });
 }

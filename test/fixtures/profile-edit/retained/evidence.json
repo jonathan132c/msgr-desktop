@@ -9,8 +9,8 @@
     "src/main/profile-edit-boundary.ts": "e50a44594ff86e53fe3caa49e4ecb79ad047bdbcdc3759d04b310c841d194b3a",
     "src/main/profile-codec.ts": "0fea60ea09a9ce85767a09da2854564d1b65c33643ca82e9c462085b3d457c35",
     "src/renderer/profile-edit.js": "b4abdd31cf3489b715d9b7cf0be2fd3a88fc2c70a8d9132bc9df0d38c516be51",
-    "src/renderer/profile-edit.css": "fa0856470c05a3411b9d81a7c8cb3cb02bb29346a3644da678acf9010fd8ca10",
-    "src/renderer/index.html": "3bae450860d57af384ee4ae8e6c757356e3899a9fc4d306e86ca323faf76c1c8"
+    "src/renderer/profile-edit.css": "7be860679d486c50e4e32a89368e7fac19ffae385fa0f810b039535e5fcd11dd",
+    "src/renderer/index.html": "cb37390685f60f45e48d7ef1ed90271a67d87041baad775a2f87821bb362b0bc"
   },
   "groups": {
     "service": {
@@ -21,7 +21,7 @@
         "test/profile-edit.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "a887d9a72f7b9f3f739d45fbcd0cdb2370106c59a4ddcab93c3ce82b8978f87e",
+      "tapDigest": "c9f7f72d1ffc80b62f466080709ed4a9818ff03fca89f4670bec4b4eeadb6256",
       "cases": [
         {
           "name": "MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec",
@@ -65,7 +65,7 @@
         "test/profile-edit-capability.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "aaed79700e68281acb74448784c14dd3594e385115a9fb2910e1e735f34b2e98",
+      "tapDigest": "e8155909957df4096292be38da7fd4f2dd1b920d5523897a7b040270bbb7e547",
       "cases": [
         {
           "name": "MSGR-15.1 AC3: the registry and the sandboxed preload carry exactly the three editor channels, with exact schemas",
@@ -93,7 +93,7 @@
         "test/profile-edit-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "1e46a7aaa48570e071803a56e4f200dd0c3a80cc1dc57478282ad1d53c3d3461",
+      "tapDigest": "ed88b5d1e7f4c726561fbdc32a85a2e0e1dea638117207f8aa98d76e007a0fda",
       "cases": [
         {
           "name": "MSGR-15.1 AC1: Settings > Profile edits name, about and picture through the production UI and the main-process picker, and the resolved profile changes",

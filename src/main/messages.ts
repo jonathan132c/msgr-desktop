@@ -4,10 +4,11 @@ import type { RecordingStep, RecordingSend } from './recording-publication.js';
 import type { DraftScope } from './account-sync-codec.js';
 import { draftKey, messageKey, readAccountState, type DraftPort } from './account-sync-reducers.js';
 import type { ChatMember } from './chats.js';
-import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, encodeText, encodeTyping, linkPreviewValue, maxReceiptTimestamps, maxSendLength,
+import { decodeCall, encodeCall, type CallDocument } from './call-codec.js';
+import { decodePeerDocument, encodeDistribution, encodeReceipt, encodeText, encodeTyping, linkPreviewValue, maxReceiptTimestamps, maxSendLength,
   type ReceiptType, type TypingAction } from './messages-codec.js';
 import { receivedCard, storedCard } from './link-preview.js';
-import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
+import { applyPeerEdit, sendEdit } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
 import { activeIn, correctGroupDevices, devicesOf, groupTypingConversation, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
 import { accountVersions, authorizeEnvelope, blockedDirect, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
@@ -17,7 +18,7 @@ import { maxDraftLength } from './outbox.js';
 import { quoteOf } from './quotes.js';
 import { applyPeerReaction, replayOwnReaction, sendReaction, type ReactLane } from './reactions.js';
 import { applyPeerPin } from './pins.js';
-import { messageRef, type MessageSearch, type StoredPreview } from './search.js';
+import { messageRef, type StoredPreview } from './search.js';
 import type { WireBundle } from './sync-codec.js';
 import { readApplied, type Ready } from './sync.js';
 
@@ -30,8 +31,8 @@ import { bundleConcurrency, draftSyncIdleMs, failedRetryMs, firstFetchWaitMs, ma
   rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState } from './messages-api.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** A peer envelope this module decrypts: prekey / ciphertext, or `typing` (MSGR-14.23-DESKTOP) / `story` (MSGR-23.4-DESKTOP), whose bytes are either form. */
-const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing' || e.type === 'story';
+/** A peer envelope this module decrypts: prekey / ciphertext, or `typing` (MSGR-14.23-DESKTOP) / `story` (MSGR-23.4-DESKTOP) / `call` (MSGR-15.9-DESKTOP), whose bytes are either form. */
+const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing' || e.type === 'story' || e.type === 'call';
 const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
 
 export function createMessages(ports: MessagePorts): Messages {
@@ -42,6 +43,8 @@ export function createMessages(ports: MessagePorts): Messages {
   const sent = new Map<string, Outbound>();
   // MSGR-14.3-DESKTOP: typing items: sent through sendNow (never the outbox), re-sent at once after a 409/410 like a text (bounded), never retained.
   const transient = new WeakSet<Outbound>();
+  // MSGR-15.9-DESKTOP: call steps are transient too, but tagged envelope type `call` (the relay may wake for them) and gated by the block rule, not the typing switch.
+  const callItems = new WeakSet<Outbound>();
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const lane = <T>(work: () => Promise<T>): Promise<T> => (stopped ? Promise.reject(new Error('messages stopped')) : track(ports.exclusive(work)));
   const ready = (): Ready | null => {
@@ -87,7 +90,7 @@ export function createMessages(ports: MessagePorts): Messages {
   async function seal(r: Ready, item: Retained, bundles: Bundles, first = false, recordingDoc?: Buffer): Promise<Sealed | null> {
     // MSGR-14.18-DESKTOP: a typing item (first send or 409/410 re-send) re-checks the switch, the listed row and the block NOW,
     // on the lane: a change applied since the request drops it silently (never retained, so nothing about it leaves later).
-    if (transient.has(item) && !ports.chats()?.typingMayLeave(item.peerAci)) { failure = 'other'; return null; }
+    if (transient.has(item) && (callItems.has(item) ? blockedDirect(r, item.peerAci) : !ports.chats()?.typingMayLeave(item.peerAci))) { failure = 'other'; return null; }
     const peers = ports.peers(r);
     if (!peers) return none('session-failed');
     const before = readMessagesProgress(r.store), aci = item.peerAci, devices = before.devices[aci] ?? [1], gate = ports.safety?.() ?? null;
@@ -109,8 +112,8 @@ export function createMessages(ports: MessagePorts): Messages {
       for (const d of devices) {
         const sealed = await peers.seal(aci, d, doc);
         if (!sealed) return none('session-failed');
-        // A typing item is tagged typing whatever its bytes are.
-        messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: transient.has(item) ? 'typing' : sealed.type, content: sealed.content });
+        // A typing item is tagged typing whatever its bytes are; a call step `call` (msgr-ios docs/content-schema.md "Calls").
+        messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: callItems.has(item) ? 'call' : transient.has(item) ? 'typing' : sealed.type, content: sealed.content });
       }
     } finally { if (!recordingDoc) doc.fill(0); }
     return { devices, messages, sends: before.sends };
@@ -160,7 +163,7 @@ export function createMessages(ports: MessagePorts): Messages {
       await save(r, progress);
     }
   }
-  const typingId = (item: Outbound) => `${messageIdPrefix}typing-${item.timestamp}`;
+  const typingId = (item: Outbound) => `${messageIdPrefix}${callItems.has(item) ? 'call' : 'typing'}-${item.timestamp}`;
   /** The staged typing batch's one send, OFF the lane (tracked for stop()). True when it reached the relay: a 200, or a 409/410 whose corrected re-send follows (answered). MSGR-11.134-DESKTOP: false once typingSendDeadlineMs pass unanswered (injected timer, cancelled when the round trip settles first), as a failed send: never retained or re-sent; the round trip stays tracked. */
   function sendStaged(item: Outbound, messages: OutgoingMessage[]): Promise<boolean> {
     if (stopped) return Promise.resolve(false);
@@ -173,7 +176,7 @@ export function createMessages(ports: MessagePorts): Messages {
   /** MSGR-14.17-DESKTOP: one peer's typing round trips (first sends, 409/410 re-sends) START one after another, off the lane; a failed one never blocks the next, nor (MSGR-11.134-DESKTOP) one stalled past its deadline, so a later stopped may then reach the relay before its stalled started: the receiver ignores a started not newer than the sender's last stop (MSGR-14.17-DESKTOP). */
   const typingTail = new Map<string, Promise<boolean>>(), typingKey = (item: Outbound) => (isGroupItem(item) ? item.groupId : item.peerAci);
   function sendOrdered(item: Outbound, messages: OutgoingMessage[]): Promise<boolean> {
-    const aci = typingKey(item), next = track((typingTail.get(aci) ?? Promise.resolve(false)).catch(() => false).then(() => sendStaged(item, messages)));
+    const aci = `${callItems.has(item) ? 'call:' : ''}${typingKey(item)}`, next = track((typingTail.get(aci) ?? Promise.resolve(false)).catch(() => false).then(() => sendStaged(item, messages)));
     typingTail.set(aci, next); void next.finally(() => { if (typingTail.get(aci) === next) typingTail.delete(aci); }).catch(() => undefined);
     return next;
   }
@@ -408,11 +411,17 @@ export function createMessages(ports: MessagePorts): Messages {
     // MSGR-15.2-DESKTOP: a 1:1 message under another key from a previously verified peer records the change (its key comes from the next bundle).
     if (refusal === 'identity' && verdict.group === null) await ports.safety?.()?.changed(aci, null).catch(() => false);
     if (opened.ok) {
-      const doc = decodePeerDocument(opened.plaintext);
+      const doc = decodePeerDocument(opened.plaintext), call = doc?.kind === 'other' ? decodeCall(opened.plaintext) : null;
       opened.plaintext.fill(0);
       // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it).
       // MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too.
-      if ((e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story')) refusal = doc === null ? 'malformed' : 'unsupported';
+      // MSGR-15.9-DESKTOP: a `call` tag carries only a call step; a call step in any 1:1 envelope goes to call.ts (never a row),
+      // only from an ACCEPTED direct chat (a request or a group copy rings nothing; blocked senders were refused before decrypt).
+      if ((e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story') || (e.type === 'call' && call === null)) refusal = doc === null ? 'malformed' : 'unsupported';
+      else if (call) {
+        if (verdict.conversation === null || verdict.group !== null || !verdict.trusted || !ports.calls) refusal = 'unsupported';
+        else try { ports.calls(aci, call, e.timestamp); } catch { refusal = 'unavailable'; }
+      }
       else if (doc?.kind === 'story') refusal = await (ports.stories?.()?.accept(aci, doc, verdict.group).catch(() => 'unavailable' as const) ?? 'unavailable');
       else try {
         if (doc?.kind === 'text' && verdict.conversation !== null) {
@@ -586,29 +595,7 @@ export function createMessages(ports: MessagePorts): Messages {
         return Object.freeze({ state, messageRef: ref });
       } finally { recording?.signal.removeEventListener('abort', erase); erase(); }
     },
-    async edit(rowRef: string, ref: string, text: string): Promise<EditResult> {
-      const m = member(rowRef);
-      if (!m || typeof ref !== 'string' || !/^[0-9a-f]{32}$/.test(ref) || !validEditText(text)) throw new Error('edit refused');
-      const r = ready(), history = ports.history();
-      if (!r || !history?.transcript || !history.editMessage || stopped) return Object.freeze({ state: 'unavailable' });
-      // Named gap: a group envelope carries only text (content-schema.md), so a group message is not edited; never a blocked peer.
-      if (m.row.kind === 'group' || (m.row.kind === 'direct' && (!m.aci || blockedDirect(r, m.aci)))) { counts.unsupported++; return Object.freeze({ state: 'unsupported' }); }
-      // An attachment message is never edited: the attachment service says whether the target holds a record (true on any
-      // doubt). No service composed (main.ts always composes one) means none was ever recorded through it.
-      const files = ports.attachments?.() ?? null, attachment = (target: string) => files?.holds(target) ?? false;
-      const own = r.ctx.aci, target = findEditTarget(history as Pick<MessageSearch, 'transcript'>, m.row.ref, ref, own, ports.now(), attachment);
-      if (target === null) throw new Error('edit refused');
-      if (target === 'expired') return Object.freeze({ state: 'expired' });
-      // Never before its target (a receiver drops an edit older than what it edits).
-      const timestamp = Math.max(stamp(), target.at), doc = encodeEdit(timestamp, target.at, text);
-      await history.editMessage(m.id, target.id, text, timestamp, true);
-      const state = m.row.kind === 'direct' && m.aci ? await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') }) : 'queued';
-      doc.fill(0);
-      // This account's other devices get the published sentSync edit (applied locally first: the same edit, a no-op here).
-      const content = { v: 1 as const, kind: 'edit' as const, timestamp, targetTimestamp: target.at, body: text };
-      void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
-      return Object.freeze({ state });
-    },
+    edit: (rowRef: string, ref: string, text: string): Promise<EditResult> => sendEdit(sendLane(), ports.now, ports.attachments?.() ?? null, rowRef, ref, text), // message-edit.ts
     react: (rowRef: string, ref: string, emoji: string, remove: boolean) => sendReaction(sendLane(), rowRef, ref, emoji, remove),
     pinLane: () => sendLane(),
     draft(rowRef: string): string | null {
@@ -656,6 +643,19 @@ export function createMessages(ports: MessagePorts): Messages {
         if (s) await stageNow(r, item, s.devices);
         return s;
       }).catch(() => null);
+      return staged ? sendOrdered(item, staged.messages) : false;
+    },
+    async callSignal(peerAci: string, doc: CallDocument): Promise<boolean> {
+      const r = ready();
+      if (!r || stopped || typeof peerAci !== 'string' || peerAci === r.ctx.aci || blockedDirect(r, peerAci)) return false;
+      let bytes: Buffer;
+      try { bytes = encodeCall(doc); } catch { return false; }
+      const timestamp = Math.max(ports.now(), lastSent + 1);
+      lastSent = timestamp;
+      const item: Retained = { peerAci, timestamp, doc: bytes.toString('base64') };
+      bytes.fill(0); transient.add(item); callItems.add(item);
+      // As a typing item: sealed and staged on the lane, the round trip after it is released (never the outbox, never retained).
+      const staged = await lane(async () => { const s = await seal(r, item, new Map()); if (s) await stageNow(r, item, s.devices); return s; }).catch(() => null);
       return staged ? sendOrdered(item, staged.messages) : false;
     },
     draftPort: (): DraftPort => Object.freeze({
