@@ -291,3 +291,42 @@ test('MSGR-27.16 AC2: from the committed token values, on-accent >= 12:1 and on-
   assert.deepEqual(artifact.gradient?.['accent-fade']?.stops?.map((s) => s.ref), ['{color.accent-1}', '{color.accent-2}']);
   assert.equal(artifact.gradient['accent-fade'].angle, 135);
 });
+
+// ---- MSGR-11.226-DESKTOP: the three review nits deferred at MSGR-27.16's merge. Pre-fix red run retained as
+// fixtures/tokens/retained/msgr-11-226-prefix-red.log (fixtures/tokens/prefix-red-msgr-11-226.mjs <base>). ----
+test('MSGR-11.226 N1: the unchecked diagnostics checkbox frame has >= 3:1 non-text contrast on the page and on a surface, every context', () => {
+  for (const ctx of contexts) {
+    const border = computed('shell.css', '.toggle input', 'border', ctx);
+    const m = /^2px solid (#[0-9A-F]{6})$/.exec(border);
+    assert.ok(m, `${ctx.name}: .toggle input border is a 2 px solid token colour (${border})`);
+    for (const ground of ['bg', 'surface']) {
+      const back = norm(resolve(`var(--color-${ground})`, ctx.vars));
+      const ratio = contrastRatio(m[1], back);
+      assert.ok(ratio >= 3, `${ctx.name}: unchecked frame ${m[1]} on ${ground} ${back} = ${ratio.toFixed(2)} (needs 3)`);
+    }
+    // The checked state is unchanged: the accent fade with no frame.
+    assert.equal(computed('shell.css', '.toggle input:checked', 'background', ctx), fade(ctx.mode), `${ctx.name}: checked fill`);
+  }
+});
+
+test('MSGR-11.226 N2: send-in starts from a same-shape gradient in the surface colour, so its fill cross-fades into the accent fade', () => {
+  const frame = (sel) => componentRules.find((r) => r.context.keyframes === 'send-in' && r.selectors.includes(sel));
+  const start = frame('0%'), settle = frame('55%');
+  assert.ok(start && settle, 'send-in has its 0% and 55% frames');
+  for (const ctx of contexts) {
+    const surface = norm(resolve('var(--color-surface)', ctx.vars));
+    // Both frames are linear-gradient(135deg, a 0%, b 100%): image to image, never none to image, so nothing flips mid-way.
+    assert.equal(norm(resolve(declsOf(start).background, ctx.vars)), `linear-gradient(135deg,${surface} 0%,${surface} 100%)`, `${ctx.name}: send-in 0%`);
+    assert.equal(norm(resolve(declsOf(settle).background, ctx.vars)), fade(ctx.mode), `${ctx.name}: send-in 55%`);
+  }
+});
+
+test('MSGR-11.226 N3: the repo notes no longer say the warn fade is not imported, while tokens.css and link.css import and use it', async () => {
+  const notes = await read('CLAUDE.md');
+  assert.ok(!notes.includes('the warn / recv / neutral fades are not imported'), 'the stale named gap is corrected');
+  assert.match(notes, /MSGR-11\.226-DESKTOP/, 'the correction is ticket-tagged');
+  assert.match(tokensCss, /--color-warn-fade:/, 'tokens.css declares the warn fade');
+  for (const ctx of contexts) assert.equal(computed('link.css', '.unlink-confirm', 'background', ctx), norm(resolve('var(--color-warn-fade)', ctx.vars)), `${ctx.name}: unlink confirm`);
+  // The dark warn values the fade's text and border use come from the board export, with recorded provenance.
+  for (const name of ['warn', 'on-warn', 'warn-1', 'warn-2']) assert.equal(artifact.color[name]?.source?.export, 'DesignSystemMonochrome', `${name} provenance`);
+});

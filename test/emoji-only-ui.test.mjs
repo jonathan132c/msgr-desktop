@@ -95,7 +95,8 @@ test('MSGR-14.28 AC1 the shipped workspace.css draws an emoji-only row at twice 
 test('MSGR-11.193 N1 a sent emoji-only row\'s send-in entrance never paints the accent bubble: its resting fill and ink outrank the keyframes', async () => {
   const css = (await readFile(new URL('../dist/renderer/workspace.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
   // send-in animates background and color (surface -> accent); only an !important author declaration outranks an animation's.
-  assert.match(css, /@keyframes send-in \{[^}]*background: var\(--color-surface\);/, 'the shared entrance still fills (the case this pins)');
+  // MSGR-11.226-DESKTOP: the 0% fill is a surface-colour gradient (same shape as the 55% fade), still a fill.
+  assert.match(css, /@keyframes send-in \{[^}]*background: linear-gradient\(135deg, var\(--color-surface\) 0%, var\(--color-surface\) 100%\);/, 'the shared entrance still fills (the case this pins)');
   const rule = css.match(/#transcript > \.msg-own\[data-emoji-only\]\[data-arrived\] \{([^}]*)\}/);
   assert.ok(rule, 'an arriving emoji-only own row has its own rule');
   assert.match(rule[1], /background: none !important;/, 'no fill through the entrance');
