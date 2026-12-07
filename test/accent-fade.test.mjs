@@ -309,6 +309,24 @@ test('MSGR-11.226 N1: the unchecked diagnostics checkbox frame has >= 3:1 non-te
   }
 });
 
+test('MSGR-11.226 N1: the New group picker\'s unchecked check box frame has the same >= 3:1 non-text contrast, every context', () => {
+  // --gr-check-border is scoped on the panel rule (.group-create, .group-info), not on .group-check itself.
+  const panel = componentRules.find((r) => r.file === 'groups.css' && r.selectors.includes('.group-create') && r.decls.some((d) => d.prop === '--gr-check-border'));
+  assert.ok(panel, 'groups.css scopes --gr-check-border on the panel');
+  const { value } = declared('groups.css', '.group-check', 'border');
+  for (const ctx of contexts) {
+    const border = norm(resolve(value, { ...ctx.vars, ...declsOf(panel) }));
+    const m = /^2px solid (#[0-9A-F]{6})$/.exec(border);
+    assert.ok(m, `${ctx.name}: .group-check border is a 2 px solid token colour (${border})`);
+    assert.equal(m[1], norm(resolve('var(--color-muted)', ctx.vars)), `${ctx.name}: the same empty frame as .toggle input`);
+    for (const ground of ['bg', 'surface']) {
+      const back = norm(resolve(`var(--color-${ground})`, ctx.vars));
+      const ratio = contrastRatio(m[1], back);
+      assert.ok(ratio >= 3, `${ctx.name}: unchecked check box ${m[1]} on ${ground} ${back} = ${ratio.toFixed(2)} (needs 3)`);
+    }
+  }
+});
+
 test('MSGR-11.226 N2: send-in starts from a same-shape gradient in the surface colour, so its fill cross-fades into the accent fade', () => {
   const frame = (sel) => componentRules.find((r) => r.context.keyframes === 'send-in' && r.selectors.includes(sel));
   const start = frame('0%'), settle = frame('55%');

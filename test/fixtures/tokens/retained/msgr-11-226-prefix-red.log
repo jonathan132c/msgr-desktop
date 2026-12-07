@@ -2,31 +2,32 @@
 # Base: 842bb5db314916e70b9aa5d764d51b0b1a0063f8 (git archive), overlaid with ONLY these test files: test/accent-fade.test.mjs; sources only, nothing built.
 # Command: node --test test/accent-fade.test.mjs   (exit 1)
 # Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/tokens/prefix-red-msgr-11-226.mjs.
-✔ MSGR-27.16 AC5: under System resolving to each theme and under explicit Light / Dark the accent tokens are the listed values (1.272ms)
-✔ MSGR-27.16 AC1: the New message button, a sent bubble and an unread badge take the accent fade with on-accent text, both themes (4.83575ms)
-✔ MSGR-27.16 AC5: sent-bubble meta is on-accent-muted; links, icons, rings, the active rail item and focus outlines stay the flat accent (4.325542ms)
-✔ MSGR-27.16 AC6: the on switch, checked checkbox, selected folder chip, multi-chat slot badges and every other accent fill take the fade (7.241292ms)
-✔ MSGR-27.16 AC6: a progress bar or timer 4 px tall or less keeps the flat accent (1.39825ms)
-✔ MSGR-27.16 AC6 named gaps: no selected radio dot is drawn and the Stories viewer (MSGR-23.7) is not built, so neither has an accent control yet (2.192375ms)
-✔ MSGR-27.16 AC4: every remaining flat-accent or raw-hex fill in a component stylesheet is a listed 4 px-or-less progress bar / timer (1.659334ms)
-✔ MSGR-27.16 AC3: no green accent value remains under src/ or design/tokens/, and src/ has no raw colour hex outside tokens.css (30.29825ms)
-✔ MSGR-27.16 AC2: from the committed token values, on-accent >= 12:1 and on-accent-muted >= 4.5:1 on both fade stops, accent >= 4.5:1 on the background (0.440375ms)
-✖ MSGR-11.226 N1: the unchecked diagnostics checkbox frame has >= 3:1 non-text contrast on the page and on a surface, every context (0.56075ms)
-✖ MSGR-11.226 N2: send-in starts from a same-shape gradient in the surface colour, so its fill cross-fades into the accent fade (0.3115ms)
-✖ MSGR-11.226 N3: the repo notes no longer say the warn fade is not imported, while tokens.css and link.css import and use it (0.888792ms)
-ℹ tests 12
+✔ MSGR-27.16 AC5: under System resolving to each theme and under explicit Light / Dark the accent tokens are the listed values (1.744458ms)
+✔ MSGR-27.16 AC1: the New message button, a sent bubble and an unread badge take the accent fade with on-accent text, both themes (11.286125ms)
+✔ MSGR-27.16 AC5: sent-bubble meta is on-accent-muted; links, icons, rings, the active rail item and focus outlines stay the flat accent (8.836459ms)
+✔ MSGR-27.16 AC6: the on switch, checked checkbox, selected folder chip, multi-chat slot badges and every other accent fill take the fade (13.917125ms)
+✔ MSGR-27.16 AC6: a progress bar or timer 4 px tall or less keeps the flat accent (3.803542ms)
+✔ MSGR-27.16 AC6 named gaps: no selected radio dot is drawn and the Stories viewer (MSGR-23.7) is not built, so neither has an accent control yet (5.295208ms)
+✔ MSGR-27.16 AC4: every remaining flat-accent or raw-hex fill in a component stylesheet is a listed 4 px-or-less progress bar / timer (4.146042ms)
+✔ MSGR-27.16 AC3: no green accent value remains under src/ or design/tokens/, and src/ has no raw colour hex outside tokens.css (55.90675ms)
+✔ MSGR-27.16 AC2: from the committed token values, on-accent >= 12:1 and on-accent-muted >= 4.5:1 on both fade stops, accent >= 4.5:1 on the background (0.801667ms)
+✖ MSGR-11.226 N1: the unchecked diagnostics checkbox frame has >= 3:1 non-text contrast on the page and on a surface, every context (1.114083ms)
+✖ MSGR-11.226 N1: the New group picker's unchecked check box frame has the same >= 3:1 non-text contrast, every context (0.892584ms)
+✖ MSGR-11.226 N2: send-in starts from a same-shape gradient in the surface colour, so its fill cross-fades into the accent fade (0.295167ms)
+✖ MSGR-11.226 N3: the repo notes no longer say the warn fade is not imported, while tokens.css and link.css import and use it (1.881917ms)
+ℹ tests 13
 ℹ suites 0
 ℹ pass 9
-ℹ fail 3
+ℹ fail 4
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 138.46325
+ℹ duration_ms 323.854417
 
 ✖ failing tests:
 
 test at test/accent-fade.test.mjs:297:1
-✖ MSGR-11.226 N1: the unchecked diagnostics checkbox frame has >= 3:1 non-text contrast on the page and on a surface, every context (0.56075ms)
+✖ MSGR-11.226 N1: the unchecked diagnostics checkbox frame has >= 3:1 non-text contrast on the page and on a surface, every context (1.114083ms)
   AssertionError [ERR_ASSERTION]: System (OS dark): unchecked frame #4A565B on bg #0F1315 = 2.47 (needs 3)
       at TestContext.<anonymous> (file://<base>/test/accent-fade.test.mjs:305:14)
       at Test.runInAsyncScope (node:async_hooks:226:14)
@@ -44,14 +45,37 @@ test at test/accent-fade.test.mjs:297:1
   }
 
 test at test/accent-fade.test.mjs:312:1
-✖ MSGR-11.226 N2: send-in starts from a same-shape gradient in the surface colour, so its fill cross-fades into the accent fade (0.3115ms)
+✖ MSGR-11.226 N1: the New group picker's unchecked check box frame has the same >= 3:1 non-text contrast, every context (0.892584ms)
+  AssertionError [ERR_ASSERTION]: System (OS dark): the same empty frame as .toggle input
+  + actual - expected
+  
+  + '#4A565B'
+  - '#9BA7A6'
+  
+      at TestContext.<anonymous> (file://<base>/test/accent-fade.test.mjs:321:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '#4A565B',
+    expected: '#9BA7A6',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/accent-fade.test.mjs:330:1
+✖ MSGR-11.226 N2: send-in starts from a same-shape gradient in the surface colour, so its fill cross-fades into the accent fade (0.295167ms)
   AssertionError [ERR_ASSERTION]: System (OS dark): send-in 0%
   + actual - expected
   
   + '#171C1F'
   - 'linear-gradient(135deg,#171C1F 0%,#171C1F 100%)'
   
-      at TestContext.<anonymous> (file://<base>/test/accent-fade.test.mjs:319:12)
+      at TestContext.<anonymous> (file://<base>/test/accent-fade.test.mjs:337:12)
       at Test.runInAsyncScope (node:async_hooks:226:14)
       at Test.run (node:internal/test_runner/test:1402:25)
       at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
@@ -66,10 +90,10 @@ test at test/accent-fade.test.mjs:312:1
     diff: 'simple'
   }
 
-test at test/accent-fade.test.mjs:324:1
-✖ MSGR-11.226 N3: the repo notes no longer say the warn fade is not imported, while tokens.css and link.css import and use it (0.888792ms)
+test at test/accent-fade.test.mjs:342:1
+✖ MSGR-11.226 N3: the repo notes no longer say the warn fade is not imported, while tokens.css and link.css import and use it (1.881917ms)
   AssertionError [ERR_ASSERTION]: the stale named gap is corrected
-      at TestContext.<anonymous> (file://<base>/test/accent-fade.test.mjs:326:10)
+      at TestContext.<anonymous> (file://<base>/test/accent-fade.test.mjs:344:10)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
     generatedMessage: false,
