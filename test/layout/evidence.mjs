@@ -78,7 +78,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-14.28-DESKTOP: the emoji-only rule the entrypoint loads before search.js (its rows measured by test/layout/text-size.mjs).
   'src/renderer/emoji-only.js', 'src/renderer/profile.js',
   // MSGR-27.16-DESKTOP: the accent-fade measurement and its screenshots.
-  'test/layout/accent-fade.mjs']);
+  'test/layout/accent-fade.mjs',
+  // MSGR-18.3-DESKTOP: the contact profile (the header control's layout, the details screen) and its theme file.
+  'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.

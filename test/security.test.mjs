@@ -88,6 +88,9 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       ['src="./username.js" defer', ''],
       // MSGR-15.7-DESKTOP: Block / Unblock, deferred after it (its row listener follows ui.js's; it owns #block and #block-confirm).
       ['src="./block.js" defer', ''],
+      // MSGR-18.3-DESKTOP: the contact profile, deferred after block.js (its header listener follows ui.js's; it reads the
+      // signals safety.js / timer.js / block.js write).
+      ['src="./contact-profile.js" defer', ''],
       // MSGR-20.3-DESKTOP: the authority-free message sounds, deferred after block.js (it only observes signals the earlier scripts write).
       ['src="./sounds.js" defer', ''],
       // MSGR-20.6-DESKTOP: the Message sounds checkbox, right after sounds.js (its one authority: this window's msgr-sounds storage key).
@@ -112,7 +115,7 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'groups.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'groups.js', 'contact-profile.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

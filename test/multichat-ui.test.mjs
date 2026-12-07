@@ -353,7 +353,8 @@ test('the markup holds the design\'s Multi toggle, hint and column strip; multic
   assert.match(html, /<\/label>\n<p id="multi-hint" class="multi-hint" role="status" aria-live="polite" hidden><\/p>/);
   assert.match(html, /<div id="columns" class="columns" data-region="columns" role="group" aria-label="Open chats">\n<section id="conversation" class="conversation column" data-region="conversation"/);
   // As the design's pane header: avatar, name, the window number right after the name, the actions, then the close.
-  assert.match(html, /<span id="conversation-timer"><\/span><\/span><\/div>\n<span id="column-slot" class="column-slot" hidden><\/span><div class="conversation-actions">/);
+  // MSGR-18.3-DESKTOP: the avatar and name sit inside the one #conversation-identity control, closed right before the number.
+  assert.match(html, /<span id="conversation-timer"><\/span><\/span><\/div><\/div>\n<span id="column-slot" class="column-slot" hidden><\/span><div class="conversation-actions">/);
   assert.match(html, /aria-label="Details" aria-controls="details" aria-expanded="true">[^\n]*?<\/button><\/div>\n<button id="column-close" class="column-close" type="button" data-column="close" aria-label="Close window" hidden>/);
   // The "+N" buttons sit beside the rows, outside the Chats listbox (no control nested in a row button).
   // MSGR-11.77-DESKTOP: the row menu shares the wrapper's cell, first (folders-ui.test.mjs pins it).

@@ -1,0 +1,48 @@
+/* The contact profile (MSGR-18.3-DESKTOP): #contact-profile in the details area, the header's avatar and name control, the
+   Verify safety number screen's Back and the changed-identity warning's place in the conversation; the feature's ONE theme
+   file. Every product value is a var() from tokens.css or a named --cp-* reference value below. Named gap: the design of
+   record is the claude.ai artifact JFYEPyG36XYffcSr2oavRU (Contact info), which this lane did not fetch, and design/exports
+   holds no desktop Contact info artboard, so the panel reuses the details column's vocabulary (the 16 px surface card with
+   44 px rows, .details-rows / .details-row) and the token sizes; --cp-avatar (two 44 px controls) is this file's own
+   reference value until the artboard's is transcribed. */
+.contact-profile, .conversation-identity, .safety {
+  --cp-row: var(--size-control);
+  --cp-avatar: calc(2 * var(--size-control));
+  --cp-avatar-radius: var(--radius-4);
+  --cp-gap: var(--space-3);
+  --cp-focus: var(--ws-focus-ring);
+}
+/* While a profile screen shows, the rest of the details column steps aside (each screen is its own whole column). */
+.details[data-screen="profile"] > :not(#contact-profile), .details[data-screen="safety"] > :not(#safety) { display: none; }
+.contact-profile { display: flex; flex-direction: column; align-items: stretch; gap: var(--cp-gap); }
+.cp-back { align-self: flex-start; background: none; color: var(--color-text); }
+.cp-back:focus-visible, .cp-action:focus-visible, .cp-row:focus-visible, .cp-block:focus-visible, .conversation-identity:focus-visible {
+  outline: var(--cp-focus) solid var(--color-accent); outline-offset: var(--cp-focus);
+}
+.cp-avatar {
+  position: relative; overflow: hidden; align-self: center; width: var(--cp-avatar); height: var(--cp-avatar); border-radius: var(--cp-avatar-radius);
+  background: var(--color-accent-soft); color: var(--color-accent); display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--ws-details-title);
+}
+.details .cp-title { display: flex; align-items: center; justify-content: center; gap: var(--space-1); text-align: center; overflow-wrap: anywhere; }
+.cp-actions { display: flex; gap: var(--space-2); }
+.cp-action {
+  flex: 1 1 0; min-height: var(--cp-row); padding: var(--space-2); border: 0; border-radius: var(--radius-3); background: var(--color-surface);
+  color: var(--color-accent); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
+}
+.cp-action:disabled { color: var(--color-muted); }
+.cp-row { min-height: var(--cp-row); }
+button.cp-row { width: 100%; border: 0; background: none; color: var(--color-text); font: inherit; text-align: left; gap: var(--space-2); }
+.cp-row .details-value { margin-left: auto; overflow-wrap: anywhere; }
+.cp-mono { font-family: var(--font-mono); }
+.cp-accent { color: var(--color-accent); }
+.cp-chevron { flex-shrink: 0; color: var(--color-muted); }
+.cp-block {
+  width: 100%; min-height: var(--cp-row); border: 0; border-radius: var(--radius-3); background: var(--color-surface);
+  color: var(--color-warn); font: inherit; font-weight: 600;
+}
+.cp-block:disabled { color: var(--color-muted); }
+/* The header's avatar and name block: ONE control at least 44 px tall, laid out as the two children were. */
+.conversation-identity { flex: 1 1 200px; min-width: 0; min-height: var(--cp-row); display: flex; align-items: center; gap: var(--space-3); border-radius: var(--radius-2); cursor: pointer; }
+/* The changed-identity warning in the conversation, between the pinned banner and the transcript, in its side inset. */
+.conversation > .safety-changed { margin: 0 var(--space-6) var(--space-2); }

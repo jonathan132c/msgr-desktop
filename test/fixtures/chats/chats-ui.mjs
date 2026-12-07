@@ -63,6 +63,7 @@ import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { within } from '../unlink/harness.mjs';
 import { privacyDisplay as displayFromCss, privacyNodes as buildPrivacyNodes } from '../privacy/privacy-dom.mjs';
+import { contactProfileSection } from '../contact-profile/dom.mjs';
 
 /** MSGR-14.10-DESKTOP: the platform File/Blob a drop or paste hands the page: name, type, size and byte-range slice(). */
 const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size: bytes.length, bytes, start,
@@ -74,7 +75,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
   block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false,
-  profiles: withProfiles = false, intersection = false } = {}) {
+  profiles: withProfiles = false, intersection = false, contactProfile: withContact = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -103,6 +104,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const voiceSource = withVoice ? await read('voice.js') : '';
   const profileSource = withProfiles ? await read('profile.js').catch(() => '') : '';
   const toastSource = withToasts ? await read('toasts.js').catch(() => '') : '';
+  const contactSource = withContact ? await read('contact-profile.js').catch(() => '') : ''; // MSGR-18.3-DESKTOP ('' before it)
   const byId = new Map(), observers = [], childObservers = [], signals = { rows: [], picker: [], search: [], chatSearch: [], transcript: [], requests: [] }, waiters = new Set(), scrolls = [];
   const scrollWrites = [], resizers = [], focusCalls = [];
   let focused = null;
@@ -263,7 +265,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const columnSlot = element('span', 'column-slot'), columnClose = element('button', 'column-close');
   columnSlot._hidden = true; columnClose._hidden = true; columnClose.dataset.column = 'close';
   // index.html's header order: back, avatar, title, the column number, the actions (call, search, details), the column close.
-  const conversation = tree(element('section', 'conversation'), ...ids('conversation-back', 'conversation-avatar', 'conversation-name', 'conversation-verified',
+  // MSGR-18.3-DESKTOP (`contactProfile`): the header's #conversation-identity control (around the avatar and name in index.html).
+  const conversation = tree(element('section', 'conversation'), ...ids('conversation-back', ...(withContact ? ['conversation-identity'] : []), 'conversation-avatar', 'conversation-name', 'conversation-verified',
     'conversation-timer-line', 'conversation-timer'), ...(multichat ? [columnSlot] : []), ...ids('conversation-call'),
   // MSGR-14.9-DESKTOP: index.html's header timer button (hidden), between the call button and Search in chat.
   ...(withTimer ? [element('button', 'conversation-timer-button')] : []), toggleSearch, ...ids('details-toggle'),
@@ -301,6 +304,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   byId.get('composer-note')._hidden = true; byId.get('composer-note').setAttribute('role', 'status'); byId.get('composer-note').setAttribute('aria-live', 'polite');
   for (const id of ['conversation-verified', 'conversation-timer-line', 'conversation-call', 'conversation-pinned', 'transcript-jump']) byId.get(id)._hidden = true;
   byId.get('transcript-jump').textContent = 'New messages'; // index.html's pill label (transcript-ui.test.mjs pins the markup)
+  if (withContact) byId.get('conversation-call').disabled = true; // index.html's call button is disabled (calls are not built)
   const columns = multichat ? tree(element('div', 'columns'), conversation) : conversation;
   // #columns data-state (restore) and data-saved (each answered save) are signals: every write wakes until().
   if (multichat) columns.dataset = new Proxy({}, { set: (t, k, v) => { t[k] = v; notify(); return true; } });
@@ -318,7 +322,10 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // as verified, the hidden help line, the note.
   const safetyNodes = [];
   if (withSafety) {
-    const section = tree(element('section', 'safety'), tree(element('div', 'safety-changed'), element('button', 'safety-accept')), element('div', 'safety-digits'),
+    // MSGR-18.3-DESKTOP (`contactProfile`): the screen's Back first, and the changed warning in the conversation before the transcript.
+    const changedNode = tree(element('div', 'safety-changed'), element('button', 'safety-accept'));
+    if (withContact) conversation.insertBefore(changedNode, byId.get('transcript'));
+    const section = tree(element('section', 'safety'), withContact ? element('button', 'safety-back') : changedNode, element('div', 'safety-digits'),
       element('canvas', 'safety-qr'), element('span', 'safety-state'), element('button', 'safety-verify'), element('p', 'safety-help'), element('p', 'safety-note'));
     section._hidden = true; byId.get('safety-changed')._hidden = true; byId.get('safety-changed').setAttribute('role', 'alert'); byId.get('safety-accept').disabled = true;
     byId.get('safety-digits').setAttribute('role', 'group'); byId.get('safety-digits').setAttribute('aria-label', 'Safety number');
@@ -337,7 +344,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     // MSGR-11.204-DESKTOP: index.html's #details-name under the heading, and #details-members inside its hidden Members section.
     ...(withProfiles ? [...ids('details-avatar', 'details-name', 'details-about'),
       tree(element('section', 'details-members-section'), element('h3', 'details-members-title'), element('div', 'details-members'))] : []),
-    ...safetyNodes, ...blockNodes));
+    ...(withContact ? [contactProfileSection({ element, tree })] : []), ...safetyNodes, ...blockNodes));
+  // MSGR-18.3-DESKTOP: data-* writes on these wake until() and reach attributeFilter observers (the scripts' screen handshake).
+  if (withContact) for (const id of ['details', 'contact-profile', 'safety', 'conversation-timer-button', 'conversation-identity']) {
+    const node = byId.get(id); if (!node) continue; const plain = node.dataset;
+    node.dataset = new Proxy(plain, { set: (t, k, v) => { t[k] = String(v); attributed(node, k); notify(); return true; }, deleteProperty: (t, k) => { delete t[k]; attributed(node, k); notify(); return true; } });
+  }
   if (withProfiles) { byId.get('details-members-section')._hidden = true; byId.get('details-name')._hidden = true; }
   if (withProfiles) rail.append(element('span', 'rail-profile'));
   // index.html's Settings > Chat folders section (MSGR-13.4-DESKTOP), hidden until linked.
@@ -671,6 +683,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   }
   // MSGR-15.7-DESKTOP: with `block: true` the production Block / Unblock script runs after the toasts, as in index.html.
   if (withBlock && blockSource !== '') vm.runInContext(blockSource, context);
+  // MSGR-18.3-DESKTOP: with `contactProfile: true` the production contact profile script runs right after block.js, as in index.html.
+  if (contactSource !== '') vm.runInContext(contactSource, context);
   // MSGR-14.24-DESKTOP: with `voice: true` the production voice-note controls run last, as in index.html.
   if (withVoice) vm.runInContext(voiceSource, context);
   if (profileSource) {
@@ -723,7 +737,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     showRows, showPicker, focused: () => focused, focusCalls, scrolls, root, showResults, showTranscript, showChatSearch, setMedia, columns, conversation,
     scrollWrites, relayout, setHidden, privacyDisplay, rgbaAllocations, gifResourceEvents, setFocus, advance, now: () => clock, toastsLoaded: toastSource !== '', transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
-    privacyLoaded: privacySource !== '', viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', document,
+    privacyLoaded: privacySource !== '', viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', contactLoaded: contactSource !== '', document,
     /** MSGR-20.3-DESKTOP: the vm context, so fixtures/sounds/sounds-ui.mjs can add the platform's Audio / focus and run sounds.js last. */
     context,
     /** MSGR-22.5-DESKTOP: the rows titled `titles` entered (`on`) or left the viewport (`intersection: true`). */
