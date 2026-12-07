@@ -14,8 +14,8 @@
 //     choice (keep | new | remove).
 // Every answer is said once in #group-live, the one page-level polite status region (outside #details, which is hidden with no
 // chat selected), and a failure is also SHOWN in the non-live #group-create-note / #group-edit-note (data-warn) until the next
-// success, open, chat switch or input. Signals: #group-create data-state (open | closed) / data-answer; #group-info data-state
-// (ready | none) / data-loads / data-answer.
+// success, open, chat switch or input. Signals: #group-create data-state (open | closed) / data-answer / data-contacts (loading |
+// ready | empty | failed, MSGR-11.212-DESKTOP); #group-info data-state (ready | none) / data-loads / data-answer.
 (() => {
   const by = (id) => document.getElementById(id);
   const bridge = window.msgr, live = by('group-live');
@@ -46,14 +46,19 @@
   const createNote = by('group-create-note'), noMatch = by('group-create-nomatch'), svgNs = 'http://www.w3.org/2000/svg';
   const chosen = new Set();
   let creating = false, loadGen = 0;
+  // MSGR-11.212-DESKTOP nit 5: a create in flight reads Creating… with aria-busy (renderer copy, no create-group artboard: named gap).
   const ready = () => {
     const n = chosen.size, named = (nameField?.value ?? '').trim() !== '';
     if (count) count.textContent = String(n);
     if (submit) {
       submit.disabled = creating || n === 0 || !named;
-      submit.textContent = n === 0 ? 'Select people to add' : !named ? 'Name the group' : 'Create group';
+      submit.textContent = creating ? 'Creating…' : n === 0 ? 'Select people to add' : !named ? 'Name the group' : 'Create group';
+      if (creating) submit.setAttribute('aria-busy', 'true'); else submit.removeAttribute('aria-busy');
     }
   };
+  // MSGR-11.212-DESKTOP nit 3, declined: #group-create-filter's "Search name or username" is DesktopAddMembers.dc.html's copy
+  // verbatim (the design of record; never invented over), while chats.contact answers only {schemaVersion, found, ref, name}, so
+  // only names can match; matching usernames needs a widened reviewed capability, declined as MSGR-11.71 N3 was (chats.js).
   const applyFilter = () => {
     const raw = (filter?.value ?? '').trim(), q = raw.toLowerCase(), people = Array.from(list.children);
     for (const row of people) row.hidden = q !== '' && !String(row.dataset.name).toLowerCase().includes(q);
@@ -68,16 +73,22 @@
     path.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5'); svg.appendChild(path);
     return svg;
   };
+  // MSGR-11.212-DESKTOP nits 2 + 4: the contacts are asked in ONE parallel batch (chats.js's model; a not-found answer drops only
+  // its own row), while loading the list is aria-busy and the non-live note says so, and a failed load (chats.status or any
+  // chats.contact rejected / null) is shown and said as a failure, never as the empty copy, which only a successful empty answer shows.
   const load = async () => {
-    const gen = ++loadGen; // a reopen mid-load starts a new generation; the old loop stops appending
-    list.textContent = ''; chosen.clear();
+    const gen = ++loadGen; // a reopen mid-load starts a new generation; the old load stops before appending
+    list.textContent = ''; chosen.clear(); empty.hidden = true;
+    panel.dataset.contacts = 'loading'; list.setAttribute('aria-busy', 'true');
+    if (createNote) { createNote.textContent = 'Loading contacts…'; createNote.hidden = false; delete createNote.dataset.warn; } // a state, no warn
     const s = await bridge.invoke('chats.status', {}).catch(() => null);
     if (gen !== loadGen) return;
     const total = s ? Math.min(s.contacts, 1000) : 0;
-    for (let index = 0; index < total; index++) {
-      const c = await bridge.invoke('chats.contact', { index }).catch(() => null);
-      if (gen !== loadGen) return;
-      if (!c || c.found !== true || panel.hidden) break;
+    const answers = await Promise.all(Array.from({ length: total }, (_, index) => bridge.invoke('chats.contact', { index }).catch(() => null)));
+    if (gen !== loadGen || panel.hidden) return;
+    const failed = s === null || answers.some((c) => c === null);
+    for (const c of answers) {
+      if (!c || c.found !== true) continue;
       const row = document.createElement('button');
       row.type = 'button'; row.className = 'group-person'; row.setAttribute('role', 'checkbox'); row.setAttribute('aria-checked', 'false');
       row.dataset.ref = c.ref; row.dataset.name = c.name || 'Unknown';
@@ -87,7 +98,13 @@
       row.appendChild(name); row.appendChild(check);
       list.appendChild(row);
     }
-    empty.hidden = list.children.length > 0;
+    list.setAttribute('aria-busy', 'false');
+    panel.dataset.contacts = failed ? 'failed' : list.children.length > 0 ? 'ready' : 'empty';
+    empty.hidden = failed || list.children.length > 0;
+    if (failed) {
+      const text = list.children.length === 0 ? 'Contacts are unavailable right now. Close and try again.' : 'Some contacts could not be loaded.';
+      note(createNote, text); say(text);
+    } else note(createNote, '');
     applyFilter(); ready();
   };
   const close = (restore) => {
@@ -121,10 +138,10 @@
       if (event.isTrusted !== true || creating || chosen.size === 0 || nameField.value.trim() === '') return;
       creating = true; ready();
       const r = await bridge.invoke('groups.create', { refs: [...chosen].join(' '), name: nameField.value }).catch(() => null);
-      creating = false;
+      creating = false; ready();
       const state = r && Object.hasOwn(told, r.state) ? r.state : 'failed';
       tell(state); panel.dataset.answer = state;
-      if (state === 'created') close(true); else { note(createNote, told[state]); ready(); }
+      if (state === 'created') close(true); else note(createNote, told[state]);
     });
   }
 
@@ -144,7 +161,10 @@
     if (to === '') return;
     const info = await bridge.invoke('groups.info', { ref: to }).catch(() => null);
     if (to !== ref) return;
-    if (!info || info.found !== true) clear();
+    // MSGR-11.212-DESKTOP nit 6: a rejected invoke (caught to null: a transient IPC failure) keeps what is shown, mid-edit too (the
+    // username.js MSGR-11.113 rule); only an ANSWERED not-found is authoritative and clears the section.
+    if (!info) { section.dataset.loads = String(++loads); return; }
+    if (info.found !== true) clear();
     else {
       members.textContent = info.membersLabel; role.textContent = roles[info.role] ?? ''; timer.textContent = info.timerLabel;
       photo.textContent = picture === 'new' ? 'New photo chosen' : picture === 'remove' ? 'Removed when you save' : pictures[info.picture] ?? '';

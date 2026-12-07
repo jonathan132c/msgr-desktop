@@ -189,7 +189,14 @@ export function createGroups(ports: GroupsPorts) {
    *  the key retained and leaving once that fetch lands), and the caller waits for all of it at most handOffDeadlineMs on the
    *  injected timer, whatever the group's size (the lane runs one call at a time, so N members can take N x firstFetchWaitMs).
    *  Past the deadline the queueing goes on in the background, nothing queued twice, under its own key copy zeroed once it
-   *  settled (each document zeroed after its own call). Residual: a quit before the lane took a late member's key loses it. */
+   *  settled (each document zeroed after its own call). Residual: a quit before the lane took a late member's key loses it.
+   *  MSGR-11.212-DESKTOP nit 1, declined: `doc.toString('base64')` puts the padded key document in an immutable JS string no code
+   *  can wipe. It is the lane's own contract: messages.ts pinLane's queue() takes the document as a base64 string and keeps it in
+   *  the sealed (encrypted-at-rest) progress record for the offline re-send (messages-progress.ts Retained.doc), so the only real
+   *  fix is a Buffer-typed lane contract across messages-api.ts / messages-progress.ts / outbox.ts, a cross-module change outside a
+   *  nit ticket; a shorter-lived string would still be unwipeable. The zeroing claim covers the Buffers this module owns (key,
+   *  held, doc), zeroed on every path. The same holds for CreateRecord's base64 key / stateCiphertext, which the sealed
+   *  idempotency record must keep durably by design. */
   const handOff = async (groupId: string, key: Buffer, revision: number, members: readonly string[]) => {
     const lane = ports.lane(), r = lane?.ready() ?? null;
     if (!lane || !r) return false;

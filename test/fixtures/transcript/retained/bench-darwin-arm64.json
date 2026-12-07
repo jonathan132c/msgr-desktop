@@ -3,7 +3,7 @@
   "ticket": "MSGR-13.10-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
-  "startedAt": "2026-12-07T18:17:42.958Z",
+  "startedAt": "2026-12-07T19:55:41.848Z",
   "device": {
     "platform": "darwin",
     "arch": "arm64",
@@ -19,8 +19,8 @@
     "electron": "45.0.0",
     "chrome": "156.0.8078.48",
     "node": "24.22.0",
-    "commit": "0a8ab54428daec2a221150b6bc43c2732a88ac97",
-    "sourceDigest": "ce4205ee90317d326c9d92b57af16730335cf9577d5cbbbea03f4ca9cd7dd322",
+    "commit": "31cba2ec31e8b624e0d042e738749e338bfceb94",
+    "sourceDigest": "6fe407a9b35faf482699a54090c4063c59372a6fb98aad0f5400d1205785a4d7",
     "secretStore": "test fixture wrap (fake-secret-store.mjs), real AES-256-GCM records",
     "window": {
       "width": 1280,
@@ -41,189 +41,79 @@
     "runs": 41,
     "perOpen": [
       {
-        "loadedMs": 85.1,
-        "firstFrameMs": 87.7,
-        "paintMs": 96.6
+        "loadedMs": 88.8,
+        "firstFrameMs": 91.7,
+        "paintMs": 100.1
       },
       {
-        "loadedMs": 15.7,
-        "firstFrameMs": 15.9,
-        "paintMs": 24.2
+        "loadedMs": 15.6,
+        "firstFrameMs": 24.5,
+        "paintMs": 32.8
       },
       {
-        "loadedMs": 15.8,
+        "loadedMs": 14.4,
+        "firstFrameMs": 15.2,
+        "paintMs": 23.5
+      },
+      {
+        "loadedMs": 13.5,
         "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 14.1,
+        "firstFrameMs": 15.3,
         "paintMs": 24.6
       },
       {
         "loadedMs": 13.9,
         "firstFrameMs": 16.2,
-        "paintMs": 24.2
-      },
-      {
-        "loadedMs": 14.5,
-        "firstFrameMs": 16.4,
-        "paintMs": 24.8
-      },
-      {
-        "loadedMs": 14.6,
-        "firstFrameMs": 16.2,
         "paintMs": 24.6
-      },
-      {
-        "loadedMs": 15.9,
-        "firstFrameMs": 16.1,
-        "paintMs": 24.5
       },
       {
         "loadedMs": 15,
         "firstFrameMs": 16.2,
-        "paintMs": 24.6
+        "paintMs": 23.9
       },
       {
-        "loadedMs": 13.3,
-        "firstFrameMs": 16.3,
-        "paintMs": 33
-      },
-      {
-        "loadedMs": 14,
-        "firstFrameMs": 16.1,
-        "paintMs": 24.4
-      },
-      {
-        "loadedMs": 13.3,
-        "firstFrameMs": 24.6,
-        "paintMs": 33
-      },
-      {
-        "loadedMs": 12.9,
-        "firstFrameMs": 16.1,
-        "paintMs": 24.5
-      },
-      {
-        "loadedMs": 14.1,
-        "firstFrameMs": 16.4,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 13.5,
-        "firstFrameMs": 16.2,
-        "paintMs": 24.5
-      },
-      {
-        "loadedMs": 14.3,
-        "firstFrameMs": 16.2,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 13.7,
-        "firstFrameMs": 15.8,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 14.3,
-        "firstFrameMs": 15.4,
-        "paintMs": 24.5
-      },
-      {
-        "loadedMs": 13.7,
-        "firstFrameMs": 15.8,
-        "paintMs": 24.5
-      },
-      {
-        "loadedMs": 14.7,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.5
-      },
-      {
-        "loadedMs": 13.5,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 13,
-        "firstFrameMs": 16.2,
-        "paintMs": 24.5
-      },
-      {
-        "loadedMs": 13.7,
-        "firstFrameMs": 16.2,
-        "paintMs": 24.5
-      },
-      {
-        "loadedMs": 13.9,
-        "firstFrameMs": 16.2,
-        "paintMs": 24.5
-      },
-      {
-        "loadedMs": 13.3,
-        "firstFrameMs": 15.5,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 13.1,
-        "firstFrameMs": 15.8,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 12.2,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 13,
-        "firstFrameMs": 16.5,
-        "paintMs": 24.8
-      },
-      {
-        "loadedMs": 12.7,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 12.1,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.6
-      },
-      {
-        "loadedMs": 11.9,
-        "firstFrameMs": 15.4,
-        "paintMs": 23.6
-      },
-      {
-        "loadedMs": 12,
-        "firstFrameMs": 17.1,
-        "paintMs": 24.8
-      },
-      {
-        "loadedMs": 12.5,
+        "loadedMs": 14.5,
         "firstFrameMs": 16.9,
         "paintMs": 25.3
       },
       {
-        "loadedMs": 12,
+        "loadedMs": 13.6,
+        "firstFrameMs": 16.4,
+        "paintMs": 23.9
+      },
+      {
+        "loadedMs": 14,
+        "firstFrameMs": 17.1,
+        "paintMs": 25.4
+      },
+      {
+        "loadedMs": 13.1,
+        "firstFrameMs": 15.3,
+        "paintMs": 23.7
+      },
+      {
+        "loadedMs": 13.3,
         "firstFrameMs": 16.2,
         "paintMs": 24.5
       },
       {
-        "loadedMs": 14.2,
-        "firstFrameMs": 16.2,
-        "paintMs": 24
+        "loadedMs": 14.1,
+        "firstFrameMs": 16.1,
+        "paintMs": 24.1
       },
       {
         "loadedMs": 13.4,
-        "firstFrameMs": 16.8,
-        "paintMs": 25.1
-      },
-      {
-        "loadedMs": 13.6,
-        "firstFrameMs": 16,
+        "firstFrameMs": 16.5,
         "paintMs": 24.6
       },
       {
         "loadedMs": 13.5,
-        "firstFrameMs": 16.2,
-        "paintMs": 24.6
+        "firstFrameMs": 16.3,
+        "paintMs": 24.5
       },
       {
         "loadedMs": 13.8,
@@ -231,25 +121,135 @@
         "paintMs": 24.5
       },
       {
+        "loadedMs": 13,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 13.9,
+        "firstFrameMs": 15.3,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 13.1,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 13,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 13.1,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 12.7,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 13.3,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 13.3,
+        "firstFrameMs": 16.4,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 12.8,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 13,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 13.3,
+        "firstFrameMs": 16.4,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 12.7,
+        "firstFrameMs": 16.4,
+        "paintMs": 24.8
+      },
+      {
+        "loadedMs": 13,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 12.7,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 12.7,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 12.2,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 12.4,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 12.4,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 12.4,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 13.1,
+        "firstFrameMs": 16.3,
+        "paintMs": 23.7
+      },
+      {
         "loadedMs": 13.7,
+        "firstFrameMs": 15.4,
+        "paintMs": 23.7
+      },
+      {
+        "loadedMs": 13.3,
+        "firstFrameMs": 16,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 13.1,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 13.5,
         "firstFrameMs": 16.2,
         "paintMs": 24.5
       },
       {
         "loadedMs": 13.4,
-        "firstFrameMs": 16.4,
-        "paintMs": 24.7
-      },
-      {
-        "loadedMs": 14,
-        "firstFrameMs": 16.3,
-        "paintMs": 24.7
+        "firstFrameMs": 16.1,
+        "paintMs": 24.5
       }
     ],
-    "firstPaintMs": 96.6,
+    "firstPaintMs": 100.1,
     "warmP50Ms": 24.6,
     "warmP95Ms": 25.3,
-    "warmMaxMs": 33
+    "warmMaxMs": 32.8
   },
   "scroll": {
     "scrollRangePx": 17746,
@@ -258,260 +258,260 @@
     "durationMs": 2000,
     "meanFps": 120,
     "p50FrameMs": 8.3,
-    "p95FrameMs": 9.3,
-    "maxFrameMs": 12.2,
+    "p95FrameMs": 9.2,
+    "maxFrameMs": 9.4,
     "longFrames": 0,
     "trace": [
       0,
-      8.4,
-      16.4,
-      25.3,
-      32.5,
-      41.8,
-      49.1,
-      57.4,
-      69.6,
-      77.6,
-      83,
-      91.8,
+      8,
+      15.8,
+      25.1,
+      33.3,
+      41.7,
+      50.1,
+      58.4,
+      66.7,
+      74.7,
+      83.4,
+      91.7,
       100,
       107.8,
-      115.9,
-      125.1,
-      132.5,
-      141.8,
-      150,
-      158.3,
-      166.3,
+      116.7,
+      125,
+      133.4,
+      140.8,
+      149.5,
+      158.4,
+      166.2,
       175.1,
       183.3,
       191.7,
       200,
-      207.5,
-      215.8,
-      224.1,
+      207.7,
+      216.8,
+      225,
       233.4,
       241.7,
-      249.2,
-      258.5,
-      265.9,
-      274.2,
-      282.6,
-      291.6,
+      250,
+      258.3,
+      266.7,
+      275,
+      283.3,
+      291.7,
       300,
-      307.5,
+      308.3,
       316.7,
       325.1,
       333.3,
       341.7,
-      349.6,
+      350.1,
       358.4,
-      366.7,
-      374.1,
-      382.4,
-      391.8,
-      400.1,
-      407.5,
-      415.8,
-      425.1,
-      433.3,
-      440.8,
-      450.1,
-      458.4,
+      366.1,
+      375,
+      383.4,
+      391.7,
+      400,
+      408.4,
+      416.7,
+      425,
+      433.4,
+      441.7,
+      450,
+      458.3,
       466,
-      474.8,
-      483.4,
-      491.7,
+      475.1,
+      482.8,
+      491.8,
       500,
-      508.4,
-      516.7,
+      507.4,
+      516.8,
       525,
-      533,
-      541.8,
-      550,
-      557.7,
+      533.3,
+      541.7,
+      550.1,
+      558.3,
       566.7,
-      575.1,
-      583.4,
-      590.8,
+      574.6,
+      583.3,
+      591.6,
       600.1,
       608.3,
       616.7,
       625,
-      632.5,
-      641.6,
-      650,
+      633.3,
+      641,
+      650.1,
       658.4,
       666.7,
-      675.1,
-      683.3,
+      675,
+      683.4,
       691.7,
       700,
-      708.4,
+      708.3,
       716.6,
-      725.1,
-      732.5,
-      741.7,
-      749.4,
+      725,
+      733.4,
+      740.8,
+      750.1,
       758.3,
-      766.1,
-      775.1,
-      783.4,
-      791.4,
-      800.1,
-      808.4,
-      816.7,
+      766.7,
+      775,
+      782.5,
+      791.7,
+      800,
+      807.4,
+      816.2,
       825.1,
-      833.4,
-      841.7,
+      833.3,
+      841.5,
       850,
-      857.5,
-      866.8,
-      874.1,
+      858.4,
+      866.7,
+      875,
       883.3,
-      890.8,
-      900.1,
-      908.2,
-      916.8,
-      924.2,
-      933.5,
-      940.9,
-      949.8,
-      958.4,
-      966.7,
+      891.7,
+      900,
+      908.3,
+      916.7,
+      925,
+      933.4,
+      941.7,
+      950.1,
+      958.3,
+      966.5,
       975,
       983.4,
-      990.8,
-      1000.1,
-      1008.3,
+      991.7,
+      999.1,
+      1008.4,
       1016.7,
-      1024.1,
-      1032.9,
-      1041.7,
-      1049.4,
-      1058.4,
-      1066.7,
+      1025,
+      1033.4,
+      1041.6,
+      1050,
+      1058.2,
+      1066.8,
       1075,
-      1083.3,
+      1082.5,
       1091.7,
-      1099.9,
-      1108.4,
+      1100,
+      1108.3,
       1116.7,
-      1124.9,
+      1125,
       1133.4,
-      1141.7,
-      1149.5,
-      1158.5,
-      1166.4,
-      1175,
-      1183.4,
-      1191.7,
+      1141.6,
+      1150,
+      1158.4,
+      1166.2,
+      1175.1,
+      1183.3,
+      1190.8,
       1200,
       1208.4,
       1216.7,
-      1225,
+      1224.1,
       1233.4,
-      1241.6,
+      1241.7,
       1250,
-      1258.2,
+      1258.3,
       1266.7,
-      1275,
-      1283.3,
+      1274.1,
+      1283.4,
       1291.7,
       1300,
-      1308.4,
-      1316,
-      1325.1,
-      1333,
+      1307.4,
+      1316.7,
+      1325,
+      1333.3,
       1341.7,
-      1350.1,
+      1349.9,
       1358.3,
       1366.7,
-      1374.1,
-      1382.5,
-      1390.8,
-      1400.1,
-      1408.4,
-      1416.7,
+      1375,
+      1383.3,
+      1391.7,
+      1399.2,
+      1407.6,
+      1416.8,
       1425,
-      1433.4,
-      1440.8,
-      1450.1,
-      1458.3,
-      1466.7,
+      1433.3,
+      1441.7,
+      1450,
+      1458.4,
+      1465.8,
       1475,
-      1482.4,
-      1490.8,
-      1499.3,
-      1508.4,
+      1483.2,
+      1491.7,
+      1500.1,
+      1507.4,
       1516.7,
-      1525.1,
+      1524.8,
       1533.3,
-      1540.9,
-      1549.6,
+      1541.7,
+      1550.1,
       1558.3,
-      1565.8,
-      1575.1,
-      1583.3,
-      1591.6,
+      1566.7,
+      1575,
+      1583.4,
+      1591.7,
       1600,
-      1607.9,
+      1608.3,
       1616.7,
-      1625,
-      1633.4,
+      1624.1,
+      1633.5,
       1641.7,
       1650,
-      1657.5,
-      1666.8,
-      1675.1,
-      1682.8,
+      1658.4,
+      1666.6,
+      1674.2,
+      1683.4,
       1691.7,
-      1699.1,
-      1707.4,
+      1699.6,
+      1708.4,
       1716.7,
-      1725,
-      1733.3,
+      1724.6,
+      1733.4,
       1741.7,
       1750,
       1758.3,
       1766.7,
-      1775,
-      1783.3,
+      1774.2,
+      1783.4,
       1791.7,
-      1799.9,
+      1800,
       1808.4,
       1816.7,
       1825,
-      1833.4,
-      1840.8,
+      1833.3,
+      1841.7,
       1850.1,
-      1857.5,
-      1866.8,
-      1875,
+      1858.4,
+      1865.8,
+      1875.1,
       1883.4,
       1891.7,
-      1900,
-      1907.8,
-      1915.8,
-      1925.1,
+      1900.1,
+      1908.4,
+      1916.7,
+      1925,
       1933.4,
       1941.7,
       1950.1,
-      1958.3,
+      1958.4,
       1966.7,
       1975,
       1983.3,
-      1991.7,
+      1991.6,
       2000
     ],
-    "reportedRun": 2,
+    "reportedRun": 1,
     "runs": [
       {
         "frames": 241,
         "durationMs": 2000,
         "meanFps": 120,
         "p50FrameMs": 8.3,
-        "p95FrameMs": 9.3,
+        "p95FrameMs": 9,
         "maxFrameMs": 9.4,
         "longFrames": 0
       },
@@ -520,7 +520,16 @@
         "durationMs": 2000,
         "meanFps": 120,
         "p50FrameMs": 8.3,
-        "p95FrameMs": 9.3,
+        "p95FrameMs": 9.2,
+        "maxFrameMs": 9.4,
+        "longFrames": 0
+      },
+      {
+        "frames": 241,
+        "durationMs": 2001,
+        "meanFps": 119.94,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 9.2,
         "maxFrameMs": 9.4,
         "longFrames": 0
       },
@@ -529,40 +538,31 @@
         "durationMs": 2000,
         "meanFps": 120,
         "p50FrameMs": 8.3,
-        "p95FrameMs": 9.3,
-        "maxFrameMs": 12.2,
+        "p95FrameMs": 9,
+        "maxFrameMs": 9.3,
         "longFrames": 0
       },
       {
         "frames": 241,
-        "durationMs": 2000,
-        "meanFps": 120,
+        "durationMs": 2000.5,
+        "meanFps": 119.97,
         "p50FrameMs": 8.3,
         "p95FrameMs": 9.3,
         "maxFrameMs": 9.4,
-        "longFrames": 0
-      },
-      {
-        "frames": 241,
-        "durationMs": 2008.4,
-        "meanFps": 119.5,
-        "p50FrameMs": 8.3,
-        "p95FrameMs": 9.3,
-        "maxFrameMs": 19.8,
         "longFrames": 0
       }
     ]
   },
   "comparison": {
     "baseScrollP95FrameMs": 10.2,
-    "scrollP95FrameMs": 9.3,
-    "deltaMs": -0.9,
+    "scrollP95FrameMs": 9.2,
+    "deltaMs": -1,
     "withinBase": true,
     "passP95RangeMs": [
-      9.3,
+      9,
       9.3
     ],
-    "passSpreadMs": 0,
+    "passSpreadMs": 0.3,
     "baseWithinPasses": false
   },
   "targets": {
@@ -572,7 +572,7 @@
       "measuredMs": 25.3,
       "warmMet": true,
       "coldMetric": "the first (cold, uncached derive) open of: the same row click -> presented-frame measurement",
-      "coldMs": 96.6,
+      "coldMs": 100.1,
       "coldMet": true,
       "met": true
     },
