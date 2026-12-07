@@ -1,0 +1,41 @@
+// `node scripts/evidence-prune.mjs` deletes stale digest-keyed evidence directories (test/evidence-dir.mjs). Under each
+// converted base it removes every subdirectory named exactly 16 lowercase hex characters that is not the current digest16
+// of that base's set(s), and touches nothing else (static inputs, logs and every other name stay).
+// Commit its result ALONE, in a commit that contains only these deletions: producers only add <base>/<digest16>/, and a
+// commit that both deletes an old directory and adds a new one reads to git as a rename, so two such PRs conflict
+// (rename/rename) where adds-only merges cleanly. Deliberately not an npm script: package.json is a digested launch source.
+// ponytail: directories accumulate until someone runs this; a cadence job could run it and commit the deletions.
+import { realpathSync } from 'node:fs';
+import { readdir, rm } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { digestName, digestNamePattern } from '../test/evidence-dir.mjs';
+
+/** Remove each digest-named subdirectory of `base` whose name is not in `keep`; returns the removed names. */
+export async function pruneStale(base, keep) {
+  const removed = [];
+  for (const entry of await readdir(base, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isDirectory() || !digestNamePattern.test(entry.name) || keep.includes(entry.name)) continue;
+    await rm(new URL(`${entry.name}/`, base), { recursive: true });
+    removed.push(entry.name);
+  }
+  return removed.sort();
+}
+
+/** Every converted base with the digest(s) its current set(s) are keyed by. */
+async function currentSets() {
+  const probe = await import('../test/probe/evidence.mjs'), layout = await import('../test/layout/evidence.mjs');
+  const voice = await import('../test/fixtures/voice-notes/evidence.mjs'), profile = await import('../test/fixtures/profile/evidence.mjs');
+  const transcript = await import('../test/fixtures/transcript/bench-evidence.mjs'), search = await import('../test/fixtures/search/bench-evidence.mjs');
+  const messages = await import('../test/fixtures/messages/latency-evidence.mjs');
+  return [[probe.reportsDir, [await probe.launchDigest()]], [layout.reportsDir, [await layout.layoutDigest()]],
+    [voice.retained, [await voice.digest(), await voice.digest(voice.recordingSources)]], [profile.retained, [await profile.digest()]],
+    [transcript.retainedDir, [await transcript.benchDigest()]], [search.retainedDir, [await search.benchDigest()]],
+    [messages.retainedDir, [await messages.latencyDigest()]]];
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  const root = new URL('../', import.meta.url).href;
+  for (const [base, digests] of await currentSets()) {
+    for (const name of await pruneStale(base, digests.map(digestName))) process.stdout.write(`removed ${base.href.slice(root.length)}${name}/\n`);
+  }
+}

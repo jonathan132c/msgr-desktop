@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { casesIn, digest, retained, suites } from './fixtures/profile/evidence.mjs';
+import { digestDir, readEvidence } from './evidence-dir.mjs';
+
+// The produced set lives in the <digest16>/ directory of the CURRENT sources; README.md and prefix-red.log stay in retained/.
+const current = digestDir(retained, await digest());
 
 const required = {
   peer: ['authorized peer text learns', 'primary phone and another linked device refresh', 'duplicate direct chats preserve'],
@@ -15,12 +19,12 @@ const required = {
 };
 
 test('retained profile proofs bind the passing TAP cases to their producer sources', async () => {
-  const manifest = JSON.parse(await readFile(new URL('cases.json', retained), 'utf8'));
+  const manifest = JSON.parse(await readEvidence(current, 'cases.json', 'npm run profile:evidence'));
   assert.equal(manifest.schema, 'msgr-profile-cases/1');
   assert.equal(manifest.sourceDigest, await digest());
   assert.ok(Number(manifest.node.split('.')[0]) >= 22);
   for (const [group, paths] of Object.entries(suites)) {
-    const result = manifest.groups[group], tap = await readFile(new URL(`${group}.tap`, retained), 'utf8');
+    const result = manifest.groups[group], tap = await readFile(new URL(`${group}.tap`, current), 'utf8');
     assert.deepEqual(result.command, ['node', '--test', '--test-reporter=tap', ...paths]);
     assert.equal(result.exitCode, 0);
     assert.equal(result.tapDigest, createHash('sha256').update(tap).digest('hex'));
@@ -49,7 +53,7 @@ test('baseline log contains the two completed behavioral failures', async () => 
 });
 
 test('retained Electron output measures avatar geometry and decoded pixels after IPC', async () => {
-  const report = JSON.parse(await readFile(new URL('ui-darwin-arm64.json', retained), 'utf8'));
+  const report = JSON.parse(await readEvidence(current, 'ui-darwin-arm64.json', 'npm run profile:ui-evidence'));
   assert.equal(report.schema, 'msgr-profile-ui/1');
   assert.equal(report.sourceDigest, await digest());
   assert.equal(report.electron, '45.0.0');
@@ -64,7 +68,7 @@ test('retained Electron output measures avatar geometry and decoded pixels after
   assert.ok(report.checks.some((check) => check.pass && check.name.includes('utility process')));
   assert.ok(report.checks.every((check) => check.pass));
   for (const label of ['direct', 'members', 'protected']) {
-    const png = await readFile(new URL(`ui-darwin-arm64-${label}.png`, retained));
+    const png = await readFile(new URL(`ui-darwin-arm64-${label}.png`, current));
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   }
 });

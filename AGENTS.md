@@ -15,4 +15,7 @@ and dependencies. The current app is a development shell. Do not describe planne
   with `node node_modules/electron/install.js` when a local UI launch is needed.
 - Run the test file(s) you touched or that pin what you changed (`npm run build` once, then `node --test test/<file>.test.mjs ...`); PR CI runs typecheck, lint, build and every test (`node tools/node-test.mjs`) whole, and is the merge authority; the lane's local gate runs only the test files a ticket adds or changes. Prove behavior through production paths and controlled failures;
   unavailable OS/device/signing evidence remains incomplete.
+- Digest-bound retained evidence (probe, layout, voice-notes, profile, transcript, messages, search) lives under
+  `<base>/<digest16>/` (`test/evidence-dir.mjs`): producers only add a directory and never delete a sibling. Remove stale ones
+  with `node scripts/evidence-prune.mjs`, committed alone in a commit that contains only those deletions.
 - Gantry owns generated `.claude/` artifacts. Change their canonical generator/input and regenerate.
