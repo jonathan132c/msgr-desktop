@@ -28,10 +28,27 @@ export function parseArtifact(input) {
       if (value !== null && !(typeof value === 'string' && HEX.test(value))) fail(`color.${name}.${mode}: not a #RRGGBB hex or null`);
     }
   }
+  for (const [name, g] of Object.entries(a.gradient ?? {})) {
+    if (Object.hasOwn(a.color, name)) fail(`gradient.${name}: collides with color.${name}`);
+    if (g === null || typeof g !== 'object' || !Number.isInteger(g.angle)) fail(`gradient.${name}: needs an integer angle`);
+    if (!Array.isArray(g.stops) || g.stops.length < 2) fail(`gradient.${name}: needs at least two stops`);
+    for (const stop of g.stops) {
+      if (!REF.test(stop?.ref ?? '')) fail(`gradient.${name}: stop ${stop?.ref} is not a {color.*} reference`);
+      if (!/^\d+(\.\d+)?%$/.test(stop.at ?? '')) fail(`gradient.${name}: stop position ${stop.at} is not a percentage`);
+    }
+  }
   const { desktop, touch } = a.hitTarget ?? {};
   if (!Number.isInteger(desktop) || !Number.isInteger(touch)) fail('artifact hitTarget must name integer desktop and touch minima');
   return a;
 }
+
+/** MSGR-27.16: a gradient token (artifact.gradient, e.g. accent-fade) as CSS over the colour custom properties named by
+ *  `prefix` (--color- or a mode-fixed --dark-color- / --light-color-), so each theme scope re-resolves its own stops. */
+const gradientCss = (g, prefix) =>
+  `linear-gradient(${g.angle}deg, ${g.stops.map((s) => `var(${prefix}${REF.exec(s.ref)[1]}) ${s.at}`).join(', ')})`;
+/** The gradient exactly as the artboard authors it, for its provenance citation. */
+const authoredGradient = (name, g) =>
+  `--${name}:linear-gradient(${g.angle}deg,${g.stops.map((s) => `var(--${REF.exec(s.ref)[1]}) ${s.at}`).join(',')})`;
 
 /** Resolve a color token (or a {color.x} reference) to its token object, following aliases. Dangling = TokenError. */
 export function resolveColor(artifact, nameOrRef) {
@@ -50,7 +67,8 @@ export function resolveColor(artifact, nameOrRef) {
 /** Every reference in the artifact (color aliases and contrast pairs) must resolve. Returns the refs checked. */
 export function resolveRefs(artifact) {
   const refs = [...Object.values(artifact.color).filter((t) => 'ref' in t).map((t) => t.ref),
-    ...(artifact.contrastPairs ?? []).flatMap((p) => [p.fg, p.bg])];
+    ...(artifact.contrastPairs ?? []).flatMap((p) => [p.fg, p.bg]),
+    ...Object.values(artifact.gradient ?? {}).flatMap((g) => g.stops.map((s) => s.ref))];
   for (const ref of refs) resolveColor(artifact, ref);
   return refs;
 }
@@ -119,6 +137,7 @@ export function checkProvenance(artifact, exportsText) {
       else cites(`color.${name}.light`, token.light, token.lightSource);
     }
   }
+  for (const [name, g] of Object.entries(artifact.gradient ?? {})) cites(`gradient.${name}`, authoredGradient(name, g), g.source);
   for (const [name, font] of Object.entries(artifact.font ?? {})) cites(`font.${name}`, font.family, font.source);
   for (const [name, radius] of Object.entries(artifact.radius?.named ?? {})) cites(`radius.${name}`, `${radius.value}px`, radius.source);
   for (const [name, size] of Object.entries(artifact.size ?? {})) cites(`size.${name}`, `${size.value}px`, size.source);
@@ -151,6 +170,7 @@ export function renderCss(artifact, mode = 'dark') {
     if ('ref' in token) { resolveColor(artifact, token.ref); lines.push(`  --color-${name}: var(--color-${REF.exec(token.ref)[1]});`); }
     else if (token[mode] != null) lines.push(`  --color-${name}: ${token[mode]};`);
   }
+  for (const [name, g] of Object.entries(artifact.gradient ?? {})) lines.push(`  --color-${name}: ${gradientCss(g, '--color-')};`);
   for (const [name, font] of Object.entries(artifact.font ?? {})) lines.push(`  --font-${name}: '${font.family}', ${FONT_FALLBACK[name] ?? 'sans-serif'};`);
   (artifact.radius?.scale ?? []).forEach((v, i) => lines.push(`  --radius-${i + 1}: ${v}px;`));
   for (const [name, radius] of Object.entries(artifact.radius?.named ?? {})) lines.push(`  --radius-${name}: ${radius.value}px;`);
@@ -184,6 +204,7 @@ export function renderFixedModeCss(artifact) {
       else if (token[mode] != null) lines.push(`  --${mode}-color-${name}: ${token[mode]};`);
       else fail(`color.${name}.${mode}: missing value`);
     }
+    for (const [name, g] of Object.entries(artifact.gradient ?? {})) lines.push(`  --${mode}-color-${name}: ${gradientCss(g, `--${mode}-color-`)};`);
   }
   lines.push('}');
   return lines.join('\n') + '\n';

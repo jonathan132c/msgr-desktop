@@ -29,7 +29,7 @@
   display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .profile-edit-photo:focus-visible { outline: var(--ob-focus) solid var(--color-accent); outline-offset: var(--ob-focus); }
 .profile-edit-badge { position: absolute; right: var(--pe-badge-offset); bottom: var(--pe-badge-offset); width: var(--pe-badge); height: var(--pe-badge);
-  box-sizing: border-box; border-radius: var(--pe-badge-radius); background: var(--color-accent); color: var(--color-on-accent);
+  box-sizing: border-box; border-radius: var(--pe-badge-radius); background: var(--color-accent-fade); color: var(--color-on-accent);
   border: var(--pe-badge-ring) solid var(--color-bg); display: flex; align-items: center; justify-content: center; }
 .profile-edit-badge svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .profile-edit-photo-text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pe-text-gap); }

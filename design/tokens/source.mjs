@@ -37,30 +37,66 @@ export function toastTokens(text) {
   }));
 }
 
-export function canvasPalette(text) {
+// MSGR-27.16: the colours come from the CURRENT Design system artboard (export DesignSystemMonochrome); fonts, radii and
+// spacing still come from the retained DesignSystem export, which shares them.
+export const paletteExport = 'DesignSystemMonochrome';
+
+// The custom properties one theme-root mode declares: every unscoped `.theme-root{...}` block in source order, then (light)
+// the `[data-theme="light"]` block over them. Later declarations win, as in the artboard's own cascade.
+function themeDeclarations(text, mode) {
+  const blocks = [...text.matchAll(/\.theme-root\{([^}]+)\}/g)].map((m) => m[1]);
+  if (mode === 'light') blocks.push(...[...text.matchAll(/\.theme-root\[data-theme="light"\]\{([^}]+)\}/g)].map((m) => m[1]));
+  const declared = {};
+  for (const block of blocks) for (const [, name, value] of block.matchAll(/--([a-z0-9-]+):([^;]+)/g)) declared[name] = value;
+  return declared;
+}
+
+/** The artboard's named palette table (MSGR-27.16: at least the 24 names it started with, now 33), each row's dark and
+ *  light value checked against the theme CSS the artboard actually renders. */
+export function canvasPalette(text, exportId = paletteExport) {
   const table = text?.match(/var T = \[([\s\S]*?)\n\];/)?.[1] ?? '';
   const rows = [...table.matchAll(/\['([a-z0-9-]+)', '([^']+)', '(#[A-Fa-f0-9]{6})', '(#[A-Fa-f0-9]{6})'\]/g)];
-  if (rows.length !== 24 || new Set(rows.map((r) => r[1])).size !== 24) fail('canvas must contain 24 distinct named colors');
-  const dark = text.match(/\.theme-root\{([^}]+)\}/)?.[1];
-  const light = text.match(/\.theme-root\[data-theme="light"\]\{([^}]+)\}/)?.[1];
+  if (rows.length < 24 || new Set(rows.map((r) => r[1])).size !== rows.length) fail('canvas must contain at least 24 distinct named colors');
+  const css = { dark: themeDeclarations(text, 'dark'), light: themeDeclarations(text, 'light') };
   return Object.fromEntries(rows.map(([row, name, role, d, l]) => {
-    for (const [mode, css, value] of [['dark', dark, d], ['light', light, l]]) {
-      if (!css?.includes(`--${name}:${value};`)) fail(`canvas ${name}.${mode}: table and CSS disagree`);
+    for (const [mode, value] of [['dark', d], ['light', l]]) {
+      if (css[mode][name] !== value) fail(`canvas ${name}.${mode}: table and CSS disagree`);
     }
-    const source = { export: 'DesignSystem', line: lineOf(text, row) };
+    const source = { export: exportId, line: lineOf(text, row) };
     return [name, { dark: d, light: l, role, source, lightSource: { ...source } }];
   }));
 }
 
+/** MSGR-27.16: the artboard's two-tone fades this artifact carries, read from their authored theme-root declaration
+ *  (`--accent-fade:linear-gradient(135deg,var(--accent-1) 0%,var(--accent-2) 100%)`); each stop names a palette colour. */
+export const gradientNames = ['accent-fade', 'warn-fade'];
+export function canvasGradients(text, exportId = paletteExport) {
+  return Object.fromEntries(gradientNames.map((name) => {
+    const at = text.split('\n').findIndex((line) => line.includes(`--${name}:linear-gradient(`));
+    if (at < 0) fail(`canvas is missing --${name}`);
+    const m = new RegExp(`--${name}:linear-gradient\\((\\d+)deg,((?:var\\(--[a-z0-9-]+\\) \\d+%,?)+)\\)`).exec(text.split('\n')[at]);
+    if (!m) fail(`canvas --${name}: not a linear-gradient of palette stops`);
+    const stops = [...m[2].matchAll(/var\(--([a-z0-9-]+)\) (\d+%)/g)].map(([, ref, pos]) => ({ ref: `{color.${ref}}`, at: pos }));
+    return [name, { angle: Number(m[1]), stops, source: { export: exportId, line: at + 1 } }];
+  }));
+}
+
+// A role whose background is a fade this artifact carries is checked against BOTH of its stops, so the contrast evidence
+// covers the whole gradient: the bare `fade` is the accent fade ('on-accent on fade'), `warn fade` the warn fade
+// ('on-warn on warn fade', the destructive button's fill: on-warn is white, which only the fade, never the flat warn
+// text colour, carries at 4.5:1). Another fade ('recv-muted on recv fade') stays out until a ticket uses it.
+const fadeStops = { fade: ['accent-1', 'accent-2'], 'warn fade': ['warn-1', 'warn-2'] };
 function canvasPairs(text) {
   const table = text.match(/var C = (\[.*\]);/)?.[1] ?? '';
-  const roles = [...table.matchAll(/\['([a-z0-9-]+) on ([a-z0-9-]+)', '[0-9.]+ \/ [0-9.]+'\]/g)];
+  const roles = [...table.matchAll(/\['([a-z0-9-]+) on ([a-z0-9-]+(?: fade)?)', '[0-9.]+ \/ [0-9.]+'\]/g)];
   if (!roles.length) fail('canvas has no contrast pairs');
-  return roles.map(([, fg, bg]) => ({ role: `${fg} on ${bg}`, fg: `{color.${fg}}`, bg: `{color.${bg}}` }));
+  return roles.flatMap(([, fg, bg]) => (fadeStops[bg] ?? (bg.endsWith(' fade') ? [] : [bg]))
+    .map((b) => ({ role: `${fg} on ${b}`, fg: `{color.${fg}}`, bg: `{color.${b}}` })));
 }
 
 export function artifactFromCanvas(exportsText, manifest) {
-  const text = exportsText.DesignSystem;
+  const text = exportsText.DesignSystem, palette = exportsText[paletteExport];
+  if (!palette) fail(`missing required export ${paletteExport}`);
   const radiusRow = text.match(/radii: (\[\[.*?\]\])\.map/)?.[1] ?? '';
   const spacingRow = text.match(/spaces: (\[[\d, ]+\])\.map/)?.[1] ?? '';
   const scale = [...radiusRow.matchAll(/\[(\d+),/g)].map((m) => Number(m[1]));
@@ -72,7 +108,7 @@ export function artifactFromCanvas(exportsText, manifest) {
   if (!controlRadius) fail('DesktopMultiChat is missing the New message control radius');
   const fonts = { display: 'Bricolage Grotesque', body: 'Hanken Grotesk', mono: 'JetBrains Mono' };
   const a = { format: 'msgr-design-tokens/1', version: '1.0.0', ticket: 'MSGR-12.3-DESKTOP',
-    modes: ['dark', 'light'], exports: manifest, color: canvasPalette(text),
+    modes: ['dark', 'light'], exports: manifest, color: canvasPalette(palette), gradient: canvasGradients(palette),
     font: Object.fromEntries(Object.entries(fonts).map(([name, family]) => [name, { family,
       source: { export: 'DesignSystem', line: lineOf(text, `font-family: '${family}'`) } }])),
     radius: { scale, source: { export: 'DesignSystem', line: lineOf(text, 'radii: ') },
@@ -84,7 +120,7 @@ export function artifactFromCanvas(exportsText, manifest) {
       .map(([name, value, platforms]) => [name, { value, interactive: true, platforms,
         source: { export: 'Desktop', line: lineOf(exportsText.Desktop, `height: ${value}px`) } }])),
     toast: toastTokens(exportsText.DesktopInAppNotification),
-    contrastPairs: canvasPairs(text), prerequisites: [] };
+    contrastPairs: canvasPairs(palette), prerequisites: [] };
   return parseArtifact(a);
 }
 
@@ -92,12 +128,12 @@ export function artifactFromCanvas(exportsText, manifest) {
 export function assertReleaseReady(artifact, exportsText) {
   const a = parseArtifact(artifact);
   for (const id of requiredExports) if (!a.exports?.[id] || !exportsText[id]) fail(`missing required export ${id}`);
-  if (!a.exports?.DesktopInAppNotification || !exportsText.DesktopInAppNotification) fail('missing required export DesktopInAppNotification');
+  for (const id of ['DesktopInAppNotification', paletteExport]) if (!a.exports?.[id] || !exportsText[id]) fail(`missing required export ${id}`);
   for (const [id, entry] of Object.entries(a.exports)) {
     if (!exportsText[id] || hash(exportsText[id]) !== entry.sha256) fail(`export digest mismatch: ${id}`);
   }
   const expected = artifactFromCanvas(exportsText, a.exports);
-  for (const field of ['color', 'font', 'radius', 'spacing', 'hitTarget', 'size', 'toast', 'contrastPairs']) {
+  for (const field of ['color', 'gradient', 'font', 'radius', 'spacing', 'hitTarget', 'size', 'toast', 'contrastPairs']) {
     if (JSON.stringify(a[field]) !== JSON.stringify(expected[field])) fail(`${field} differs from canonical canvas data`);
   }
   if (a.prerequisites?.some((p) => p.status === 'missing')) fail('missing design prerequisites');

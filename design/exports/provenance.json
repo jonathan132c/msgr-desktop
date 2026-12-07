@@ -70,5 +70,13 @@
     "retrieved": "2026-11-07",
     "method": "verbatim authored board export design/msgr/DesktopInAppNotification.dc.html",
     "sha256": "5deb3794cf8a225aec18fa2d7b80b5cadb6b86e55c7d7d841046bd53e7e75f08"
+  },
+  "DesignSystemMonochrome": {
+    "file": "design/exports/DesignSystem-monochrome.dc.html",
+    "page": "Design system",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU#page-5a9bf85c1082",
+    "retrieved": "2026-12-03",
+    "method": "verbatim authored board export staged byte-exact at subprojects/boards/MSGR/assets/design/DesignSystem-monochrome.dc.html (the current DesignSystem artboard, MSGR-27.16-DESKTOP)",
+    "sha256": "f736a8990acc38a6b8982cadc3629d61ef9d824aeb5d468f32e8b0b25895b954"
   }
 }

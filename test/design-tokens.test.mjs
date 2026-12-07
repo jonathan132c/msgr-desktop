@@ -20,17 +20,74 @@ const exportsText = Object.fromEntries(await Promise.all(Object.entries(manifest
 const contract = await read('contracts/msgr-12-3-desktop.yaml');
 const mutate = (fn) => { const a = structuredClone(artifact); fn(a); return a; };
 
-test('AC1: 24 canonical canvas names, each with literal dark and light values (no aliases or provisional names)', () => {
+// MSGR-27.16: the palette is the CURRENT DesignSystem artboard's table (export DesignSystemMonochrome), 33 names.
+test('AC1: the canonical canvas names, each with literal dark and light values (no aliases or provisional names)', () => {
   const expectedNames = ['bg', 'bg-deep', 'surface', 'surface-2', 'raised', 'line', 'line-strong', 'text', 'muted',
-    'accent', 'on-accent', 'accent-soft', 'on-accent-muted', 'accent-hover', 'warn', 'on-warn', 'warn-soft', 'warn-tint',
+    'accent', 'accent-1', 'accent-2', 'neutral-1', 'neutral-2', 'on-accent', 'accent-soft', 'on-accent-muted', 'accent-hover',
+    'recv-1', 'recv-2', 'recv-muted', 'warn', 'warn-1', 'warn-2', 'on-warn', 'warn-soft', 'warn-tint',
     'tint-green', 'tint-orange', 'tint-blue', 'tint-purple', 'ink-blue', 'ink-purple'];
   assert.deepEqual(Object.keys(artifact.color), expectedNames);
-  assert.deepEqual(artifact.color, canvasPalette(exportsText.DesignSystem));
+  assert.deepEqual(artifact.color, canvasPalette(exportsText.DesignSystemMonochrome));
   for (const token of Object.values(artifact.color)) {
     assert.match(token.dark, /^#[0-9A-F]{6}$/); assert.match(token.light, /^#[0-9A-F]{6}$/);
     assert.equal(token.provisional, undefined); assert.equal(token.ref, undefined);
+    assert.equal(token.source.export, 'DesignSystemMonochrome'); assert.equal(token.lightSource.export, 'DesignSystemMonochrome');
   }
-  assert.equal(artifact.color.accent.light, '#4A6A00'); assert.equal(artifact.color.bg.light, '#F7F8F4');
+  assert.equal(artifact.color.accent.light, '#141A16'); assert.equal(artifact.color.bg.light, '#F7F8F4');
+});
+test('MSGR-27.16: the palette parser takes more than 24 names, still distinct, and a CSS value it renders differently fails', () => {
+  const text = exportsText.DesignSystemMonochrome;
+  assert.equal(Object.keys(canvasPalette(text)).length, 33);
+  assert.throws(() => canvasPalette(text.replace("['accent-2', ", "['accent-1', ")), /at least 24 distinct named colors/);
+  // warn-1 / warn-2 are declared only in the second theme-root block (line 23), which both modes inherit.
+  assert.throws(() => canvasPalette(text.replace('--warn-1:#DE2D35;', '--warn-1:#000000;')), /warn-1\.dark: table and CSS disagree/);
+  assert.throws(() => canvasPalette(text.replace('--accent-2:#0B0F11;', '--accent-2:#000000;')), /accent-2\.light: table and CSS disagree/);
+});
+test('MSGR-27.16 AC8: the current DesignSystem artboard is committed byte-exact with its manifest entry, and every colour cites it', () => {
+  const e = manifest.DesignSystemMonochrome;
+  assert.equal(e.file, 'design/exports/DesignSystem-monochrome.dc.html');
+  assert.equal(e.sha256, 'f736a8990acc38a6b8982cadc3629d61ef9d824aeb5d468f32e8b0b25895b954');
+  assert.equal(createHash('sha256').update(exportsText.DesignSystemMonochrome).digest('hex'), e.sha256);
+  assert.equal(artifact.exports.DesignSystemMonochrome.sha256, e.sha256); assert.match(e.method, /verbatim authored board export/);
+  for (const [name, token] of Object.entries(artifact.color)) {
+    const line = exportsText.DesignSystemMonochrome.split('\n')[token.source.line - 1];
+    assert.ok(line.startsWith(`['${name}', `) && line.includes(token.dark) && line.includes(token.light), `${name} cites its table row`);
+  }
+  assert.throws(() => assertReleaseReady(mutate((a) => { delete a.exports.DesignSystemMonochrome; }), exportsText), /missing required export DesignSystemMonochrome/);
+  assert.throws(() => assertReleaseReady(artifact, { ...exportsText, DesignSystemMonochrome: `${exportsText.DesignSystemMonochrome} ` }), /digest mismatch: DesignSystemMonochrome/);
+});
+test('MSGR-27.16: accent-fade is a sourced gradient of the two accent stops, rendered per mode and refused when altered', async () => {
+  assert.deepEqual(artifact.gradient, { 'accent-fade': { angle: 135, stops: [{ ref: '{color.accent-1}', at: '0%' }, { ref: '{color.accent-2}', at: '100%' }],
+    source: { export: 'DesignSystemMonochrome', line: 23 } },
+  'warn-fade': { angle: 135, stops: [{ ref: '{color.warn-1}', at: '0%' }, { ref: '{color.warn-2}', at: '100%' }],
+    source: { export: 'DesignSystemMonochrome', line: 23 } } });
+  assert.match(exportsText.DesignSystemMonochrome.split('\n')[22], /--accent-fade:linear-gradient\(135deg,var\(--accent-1\) 0%,var\(--accent-2\) 100%\)/);
+  for (const mode of artifact.modes) {
+    assert.match(renderCss(artifact, mode), /\n {2}--color-accent-fade: linear-gradient\(135deg, var\(--color-accent-1\) 0%, var\(--color-accent-2\) 100%\);/);
+  }
+  const css = await read('src/renderer/tokens.css');
+  for (const mode of artifact.modes) assert.match(css, new RegExp(`--${mode}-color-accent-fade: linear-gradient\\(135deg, var\\(--${mode}-color-accent-1\\) 0%, var\\(--${mode}-color-accent-2\\) 100%\\);`));
+  assert.ok(resolveRefs(artifact).includes('{color.accent-1}'));
+  const angled = mutate((a) => { a.gradient['accent-fade'].angle = 90; });
+  assert.throws(() => assertReleaseReady(angled, exportsText), /gradient differs from canonical canvas data/);
+  assert.ok(checkProvenance(angled, exportsText).some((s) => s.startsWith('gradient.accent-fade:')));
+  assert.throws(() => resolveRefs(mutate((a) => { a.gradient['accent-fade'].stops[1].ref = '{color.accent-3}'; })), /dangling token reference \{color\.accent-3\}/);
+  const badStop = await read('test/fixtures/tokens/gradient-bad-stop.json');
+  assert.throws(() => parseArtifact(badStop), /gradient\.accent-fade: stop #FFFFFF is not a \{color\.\*\} reference/);
+});
+test('MSGR-27.16: the destructive confirm paints on-warn on the warn FADE, never on the flat warn text colour', async () => {
+  const rule = (await read('src/renderer/link.css')).match(/\.unlink-confirm \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /background: var\(--color-warn-fade\);/); assert.match(rule, /color: var\(--color-on-warn\);/);
+  assert.doesNotMatch(rule, /background: var\(--color-warn\);/);
+  assert.match(await read('src/renderer/tokens.css'), /--color-warn-fade: linear-gradient\(135deg, var\(--color-warn-1\) 0%, var\(--color-warn-2\) 100%\);/);
+  for (const mode of artifact.modes) {
+    for (const stop of artifact.gradient['warn-fade'].stops) {
+      const ratio = contrastRatio(resolveColor(artifact, 'on-warn')[mode], resolveColor(artifact, stop.ref)[mode]);
+      assert.ok(ratio >= 4.5, `${mode} on-warn on ${stop.ref}: ${ratio}`);
+    }
+  }
+  // Why the fade: white on the dark flat warn (#FF6B6B) is about 2.8:1.
+  assert.ok(contrastRatio(artifact.color['on-warn'].dark, artifact.color.warn.dark) < 4.5);
 });
 test('AC1: semver, three sourced font families and exact source-derived radii and spacing', () => {
   assert.match(artifact.version, /^\d+\.\d+\.\d+$/); assert.deepEqual(artifact.modes, ['dark', 'light']);
@@ -41,7 +98,7 @@ test('AC1: semver, three sourced font families and exact source-derived radii an
   assert.deepEqual(artifactFromCanvas(exportsText, manifest), artifact);
 });
 test('AC1: the canonical source table and its actual theme CSS must agree', () => {
-  assert.throws(() => canvasPalette(exportsText.DesignSystem.replace('--bg:#0F1315;', '--bg:#000000;')), /table and CSS disagree/);
+  assert.throws(() => canvasPalette(exportsText.DesignSystemMonochrome.replace('--bg:#0F1315;', '--bg:#000000;')), /table and CSS disagree/);
 });
 test('MSGR-19.3: toast dimensions/motion cite the verbatim board export; altered values, missing provenance and drift fail', () => {
   const e = manifest.DesktopInAppNotification;
@@ -143,7 +200,7 @@ test('the production renderer exits nonzero before overwriting CSS when real inp
 });
 test('reference validation rejects dangling refs and cycles; malformed data names its error', async () => {
   assert.ok(resolveRefs(artifact).length > 0);
-  assert.equal(resolveColor(artifact, '{color.accent}').dark, '#C8F169');
+  assert.equal(resolveColor(artifact, '{color.accent}').dark, '#F2F4F1');
   assert.throws(() => resolveRefs(awaitedDangling), /dangling token reference/);
   const cyclic = mutate((a) => { a.color.bg = { ref: '{color.text}' }; a.color.text = { ref: '{color.bg}' }; });
   assert.throws(() => resolveRefs(cyclic), TokenError);
@@ -154,7 +211,7 @@ test('reference validation rejects dangling refs and cycles; malformed data name
 const awaitedDangling = await fixture('dangling-ref');
 test('unsourced light values and false line citations are rejected', async () => {
   assert.deepEqual(checkProvenance(await fixture('unsourced-light'), exportsText), ['color.bg.light: #FFFFFF has no light-mode provenance']);
-  assert.ok(checkProvenance(mutate((a) => { a.color.bg.dark = '#123456'; }), exportsText)[0].includes('is not on DesignSystem line'));
+  assert.ok(checkProvenance(mutate((a) => { a.color.bg.dark = '#123456'; }), exportsText)[0].includes('is not on DesignSystemMonochrome line'));
 });
 test('contrast uses unrounded WCAG values and rejects the pair immediately below 4.5', async () => {
   assert.equal(contrastRatio('#000000', '#FFFFFF'), 21);
@@ -163,9 +220,16 @@ test('contrast uses unrounded WCAG values and rejects the pair immediately below
   const at = checkContrast(await fixture('contrast-at'), 'dark'); assert.equal(at.failures.length, 0); assert.equal(at.evaluated.length, 1);
 });
 for (const mode of ['dark', 'light']) {
-  test(`AC3: ${mode} evaluates all ten canvas text pairs at >=4.5:1`, () => {
+  // MSGR-27.16: the current artboard's seven single-colour rows, its two `on fade` rows each checked on BOTH accent stops
+  // and its `on-warn on warn fade` row on BOTH warn stops (the destructive button's fill; white on-warn on the flat warn
+  // text colour fails, so that pair is not the button's).
+  test(`AC3: ${mode} evaluates all thirteen canvas text pairs at >=4.5:1`, () => {
     const result = checkContrast(artifact, mode);
-    assert.deepEqual(result.unevaluated, []); assert.equal(result.evaluated.length, 10); assert.deepEqual(result.failures, []);
+    assert.deepEqual(result.unevaluated, []); assert.equal(result.evaluated.length, 13); assert.deepEqual(result.failures, []);
+    for (const role of ['on-accent on accent-1', 'on-accent on accent-2', 'on-accent-muted on accent-1', 'on-accent-muted on accent-2',
+      'on-warn on warn-1', 'on-warn on warn-2']) {
+      assert.ok(result.evaluated.some((p) => p.role === role), role);
+    }
   });
 }
 test('rendering refuses incomplete or unknown themes', () => {
@@ -182,7 +246,7 @@ test('AC3: hit targets enforce 31/32 desktop and 43/44 touch boundaries', async 
 test('AC3: production CSS consumes both modes, links before shell.css and keeps the renderer CSP', async () => {
   const css = await read('src/renderer/tokens.css'); assert.equal(css, renderThemeCss(artifact));
   assert.match(css, /@media \(prefers-color-scheme: light\)/);
-  assert.match(css, /--color-accent: #C8F169/); assert.match(css, /--color-accent: #4A6A00/);
+  assert.match(css, /--color-accent: #F2F4F1/); assert.match(css, /--color-accent: #141A16/);
   const html = await read('dist/renderer/index.html');
   assert.ok(html.indexOf('href="./tokens.css"') >= 0 && html.indexOf('href="./tokens.css"') < html.indexOf('href="./shell.css"'));
   // script-src 'self' admits only the bundled scripts: the update UI (MSGR-16.17-DESKTOP) and the diagnostics consent
@@ -205,7 +269,7 @@ test('MSGR-16.5 AC2: tokens.css carries every colour of both modes under a mode-
       assert.equal(fixed[`${mode}-color-${name}`], own[`color-${name}`].replace(/var\(--color-/, `var(--${mode}-color-`), `${mode} ${name}`);
     }
   }
-  assert.equal(fixed['light-color-bg'], '#F7F8F4'); assert.equal(fixed['dark-color-accent'], '#C8F169');
+  assert.equal(fixed['light-color-bg'], '#F7F8F4'); assert.equal(fixed['dark-color-accent'], '#F2F4F1');
 });
 // MSGR-11.55-DESKTOP: #update-install's author background/color override the UA button:disabled colours, so the
 // disabled (update.js sets it while update.install runs) and hover states are styled explicitly, from shared tokens only.

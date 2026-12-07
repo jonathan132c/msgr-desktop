@@ -5,7 +5,10 @@
    (MSGR-12.3-DESKTOP); the few reference values the token export does not carry are named once below so they can be
    swapped for tokens later. Fonts fall back to system-ui: the renderer CSP forbids the reference's remote font sheet.
    Breakpoints (900 px: details becomes a slide-over; 640 px: list and conversation stack) are media-query literals,
-   because custom properties cannot be used in a media condition. */
+   because custom properties cannot be used in a media condition.
+   MSGR-27.16-DESKTOP: every accent FILL (buttons, the sent bubble, badges, the selected chip, slot badges, the on switch) is
+   var(--color-accent-fade), the DesignSystem artboard's 135-degree two-tone fade, with on-accent / on-accent-muted on it; the
+   flat --color-accent stays for text, icons, links, rings, outlines and the 4 px typing dots (test/accent-fade.test.mjs). */
 :root {
   --ws-rail-width: 72px;                 /* reference rail: flex 0 0 72px */
   --ws-list-width: 320px;                /* story: about 320 px chat list */
@@ -163,11 +166,11 @@ body[data-view="settings"] .link-layout { display: none; }
 .list-head h1 { flex: 1; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-title-size);
   letter-spacing: var(--ws-title-tracking); color: var(--color-text); }
 .button-accent { min-width: var(--size-control); height: var(--size-control); border: 0; border-radius: var(--ws-control-radius);
-  padding: 0 var(--space-4); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-weight: 600;
+  padding: 0 var(--space-4); background: var(--color-accent-fade); color: var(--color-on-accent); font: inherit; font-weight: 600;
   display: flex; align-items: center; justify-content: center; gap: var(--space-2); cursor: pointer; }
 .button-icon { width: var(--size-control); height: var(--size-control); border: 0; border-radius: var(--ws-control-radius); padding: 0;
   background: var(--color-surface); color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.button-accent.button-icon { background: var(--color-accent); color: var(--color-on-accent); padding: 0; }
+.button-accent.button-icon { background: var(--color-accent-fade); color: var(--color-on-accent); padding: 0; }
 .list-search { display: flex; align-items: center; gap: var(--ws-gap); height: var(--size-control); margin: 0 var(--space-2);
   padding: 0 var(--space-3); border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-muted); }
 .list-search-field { flex: 1; min-width: 0; padding: 0; background: none; border: 0; outline: 0; color: var(--color-text); font: inherit; }
@@ -180,7 +183,7 @@ body[data-view="settings"] .link-layout { display: none; }
 .chip { height: var(--size-control-sm); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line);
   border-radius: var(--ws-chip-radius); background: none; color: var(--color-text); font: inherit; cursor: pointer;
   max-width: var(--ws-chip-max); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chip[aria-pressed="true"], .chip[aria-selected="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { border-color: var(--color-accent); background: var(--color-accent-fade); color: var(--color-on-accent); font-weight: 600; }
 /* MSGR-13.4-DESKTOP: the folder tabs are the reference pills above (All | user folders | Unread). The design of record has no
    artboard for the folder menu, the chat row's Move to folder menu or Settings > Chat folders (named gaps for design review):
    the menus reuse the New message picker's surface panel and its 44 px option rows; the settings section reuses the
@@ -228,7 +231,7 @@ body[data-view="settings"] .link-layout { display: none; }
 .chat-row-bottom { display: flex; align-items: center; gap: var(--space-1); min-width: 0; min-height: var(--ws-badge); }
 .chat-row-bottom .chat-row-preview { flex: 1; min-width: 0; }
 .chat-row-badge { flex-shrink: 0; min-width: var(--ws-badge); height: var(--ws-badge); box-sizing: border-box; padding: 0 var(--ws-badge-pad);
-  border-radius: calc(var(--ws-badge) / 2); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--ws-time-size); font-weight: 600;
+  border-radius: calc(var(--ws-badge) / 2); background: var(--color-accent-fade); color: var(--color-on-accent); font-size: var(--ws-time-size); font-weight: 600;
   display: inline-flex; align-items: center; justify-content: center; }
 .chat-row-mention { flex-shrink: 0; width: var(--ws-badge); height: var(--ws-badge); border-radius: var(--ws-badge); background: var(--color-accent-soft);
   color: var(--color-accent); font-size: var(--ws-time-size); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
@@ -345,7 +348,7 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .msg-meta { align-self: flex-end; font-size: var(--ws-time-size); color: var(--color-muted); }
 .mention { color: var(--color-accent); font-weight: 600; }
 .msg-own { align-self: flex-end; max-width: var(--ws-own-max); padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-5) var(--ws-tail-radius) var(--radius-5) var(--radius-5); background: var(--color-accent);
+  border-radius: var(--radius-5) var(--ws-tail-radius) var(--radius-5) var(--radius-5); background: var(--color-accent-fade);
   color: var(--color-on-accent); display: flex; flex-direction: column; gap: var(--space-1); }
 .msg-own .msg-meta { color: var(--color-on-accent-muted); }
 /* MSGR-14.28-DESKTOP emoji-only rows (emoji-only.js data-emoji-only, set by search.js on plain text rows of 1 or 2 emoji, never
@@ -475,7 +478,7 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 #transcript > .msg[data-arrived] > .msg-bubble { transform-origin: 0% 100%; animation: recv-in var(--ws-recv-in-time) var(--ws-recv-in-ease) both; animation-delay: var(--ws-arrive-delay); }
 #typing[data-out] { animation: typing-out var(--ws-typing-out-time) ease-in both; }
 @keyframes send-in { 0% { transform: translate(-56px, 74px) scale(.9, .82); background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-control); opacity: .9; }
-  55% { background: var(--color-accent); color: var(--color-on-accent); } 100% { transform: none; opacity: 1; } }
+  55% { background: var(--color-accent-fade); color: var(--color-on-accent); } 100% { transform: none; opacity: 1; } }
 @keyframes recv-in { 0% { transform: translateY(96px) scale(.94); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; opacity: 1; } }
 @keyframes row-grow { from { max-height: 0; padding-block: 0; } to { max-height: var(--ws-row-grow-max); } }
 @keyframes typing-out { to { opacity: 0; transform: translateY(var(--ws-typing-out-lift)); } }
@@ -670,7 +673,7 @@ button:disabled { cursor: default; }
   box-sizing: border-box; padding: 0 var(--space-2); border-radius: var(--ws-row-slot-radius); font-family: var(--font-mono); font-size: var(--ws-meta-size);
   font-weight: 500; display: flex; align-items: center; justify-content: center; }
 .chat-row-add { border: var(--ws-line) dashed var(--color-accent); background: var(--color-surface); color: var(--color-accent); cursor: pointer; pointer-events: auto; }
-.chat-row-slot { background: var(--color-accent); color: var(--color-on-accent); }
+.chat-row-slot { background: var(--color-accent-fade); color: var(--color-on-accent); }
 .workspace[data-multi] .chat-row { padding-right: calc(var(--ws-row-slot) + 2 * var(--ws-row-slot-inset)); }
 .workspace[data-multi] .chat-row[data-open-slot]:not([aria-selected="true"]) { background: var(--color-surface-2); }
 .workspace[data-multi] .columns { gap: var(--ws-line); background: var(--color-line); overflow-x: auto; }
@@ -679,7 +682,7 @@ button:disabled { cursor: default; }
 .column-slot { min-width: var(--ws-slot); height: var(--ws-slot); padding: 0 var(--space-1); box-sizing: border-box; border-radius: var(--ws-slot-radius);
   background: var(--color-raised); color: var(--color-muted); font-family: var(--font-mono); font-size: var(--ws-time-size);
   display: flex; align-items: center; justify-content: center; }
-.column-slot[data-filled] { background: var(--color-accent); color: var(--color-on-accent); }
+.column-slot[data-filled] { background: var(--color-accent-fade); color: var(--color-on-accent); }
 .column-close { width: var(--ws-column-control); height: var(--ws-column-control); flex-shrink: 0; border: 0; border-radius: var(--ws-column-control-radius);
   padding: 0; background: none; color: var(--color-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .column-preview { cursor: pointer; }
@@ -836,7 +839,7 @@ button.privacy-row { width: 100%; cursor: pointer; }
 .privacy-track { width: var(--ws-privacy-track-w); height: var(--ws-privacy-track-h); box-sizing: border-box; padding: var(--ws-privacy-track-pad);
   border-radius: var(--ws-privacy-track-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }
 .privacy-knob { width: var(--ws-privacy-knob); height: var(--ws-privacy-knob); border-radius: calc(var(--ws-privacy-knob) / 2); background: var(--color-muted); }
-.privacy-switch[aria-checked="true"] .privacy-track { background: var(--color-accent); justify-content: flex-end; }
+.privacy-switch[aria-checked="true"] .privacy-track { background: var(--color-accent-fade); justify-content: flex-end; }
 .privacy-switch[aria-checked="true"] .privacy-knob { background: var(--color-on-accent); }
 .privacy-row:focus-visible, .privacy-switch:focus-visible, .privacy-options .timer-option:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }
 .privacy-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;

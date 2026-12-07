@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { layoutDigest, reportName, reportsDir, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
+import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
 const names = (await readdir(reportsDir).catch(() => [])).filter((name) => name.endsWith('.json')).sort();
@@ -137,7 +138,9 @@ for (const { name, report } of reports) {
         const line = /inset/.test(c.shadow) && c.shadow.includes('0px 3px 0px') && c.shadow.includes(m.accent);
         assert.equal(line, c.active, c.shadow);
         assert.ok(c.slot.box.shown && c.slot.box.w >= 26 && c.slot.box.h === 26, JSON.stringify(c.slot.box));
-        assert.equal(c.slot.bg, c.active ? m.accent : m.raised); if (c.active) assert.equal(c.slot.ink, m.onAccent);
+        // MSGR-27.16-DESKTOP: the active number fills with the accent FADE (its measured background-image).
+        assert.equal(c.slot.bg, c.active ? m.fade : m.raised); if (c.active) assert.equal(c.slot.ink, m.onAccent);
+        if (c.active) assert.equal(m.fade, accentFadeExpected.dark.image);
       }
     }
   });
@@ -246,9 +249,11 @@ for (const { name, report } of reports) {
     const p = report.measurements.appearancePreviews;
     assert.deepEqual(p.map((x) => x.theme), ['light', 'dark']);
     for (const x of p) {
-      assert.deepEqual(x.tokens, { 'light-color-bg': 'rgb(247, 248, 244)', 'light-color-accent': 'rgb(74, 106, 0)', 'dark-color-bg': 'rgb(15, 19, 21)', 'dark-color-accent': 'rgb(200, 241, 105)' });
-      for (const c of [x.tokens['light-color-bg'], x.tokens['light-color-accent']]) assert.ok(x.light.includes(c), x.light);
-      for (const c of [x.tokens['dark-color-bg'], x.tokens['dark-color-accent']]) assert.ok(x.dark.includes(c), x.dark);
+      // MSGR-27.16-DESKTOP: the outgoing bubbles paint each mode's accent FADE (its background-image).
+      assert.deepEqual(x.tokens, { 'light-color-bg': 'rgb(247, 248, 244)', 'dark-color-bg': 'rgb(15, 19, 21)',
+        'light-color-accent-fade': accentFadeExpected.light.image, 'dark-color-accent-fade': accentFadeExpected.dark.image });
+      for (const c of [x.tokens['light-color-bg'], x.tokens['light-color-accent-fade']]) assert.ok(x.light.includes(c), x.light);
+      for (const c of [x.tokens['dark-color-bg'], x.tokens['dark-color-accent-fade']]) assert.ok(x.dark.includes(c), x.dark);
     }
     assert.equal(p[0].light, p[1].light); assert.equal(p[0].dark, p[1].dark);
   });
@@ -261,7 +266,8 @@ for (const { name, report } of reports) {
     for (const x of p) {
       assert.deepEqual(x.cards.map((c) => c.choice), ['system', 'light', 'dark']);
       const border = { system: x.lines['light-color-line-strong'], light: x.lines['light-color-line'], dark: x.lines['dark-color-line'] };
-      const accent = { system: [x.tokens['light-color-accent'], x.tokens['dark-color-accent']], light: [x.tokens['light-color-accent']], dark: [x.tokens['dark-color-accent']] };
+      const lightFade = x.tokens['light-color-accent-fade'], darkFade = x.tokens['dark-color-accent-fade'];
+      const accent = { system: [lightFade, darkFade], light: [lightFade], dark: [darkFade] };
       for (const c of x.cards) {
         assert.ok(near(c.previewToGroup, 10, 0.5), `${x.theme}/${c.choice}: preview to group ${c.previewToGroup}`);
         assert.ok(near(c.labelToHint, 2, 0.5), `${x.theme}/${c.choice}: label to hint ${c.labelToHint}`);
@@ -288,19 +294,20 @@ for (const { name, report } of reports) {
       assert.ok(own.size > 0 && own.size === recv.size, `${theme}: regular size ${own.size}`);
       assert.deepEqual([ownEmoji.size, recvEmoji.size, three.size, mixed.size], [2 * own.size, 2 * recv.size, recv.size, own.size], `${theme}: measured font sizes`);
       assert.deepEqual([ownEmoji.bg, recvEmoji.bg], ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'], `${theme}: no bubble background`);
-      assert.deepEqual([own.bg, mixed.bg, recv.bg, three.bg], [tokens['color-accent'], tokens['color-accent'], tokens['color-raised'], tokens['color-raised']], `${theme}: regular bubbles`);
+      assert.deepEqual([own.bg, mixed.bg, recv.bg, three.bg], [tokens['color-accent-fade'], tokens['color-accent-fade'], tokens['color-raised'], tokens['color-raised']], `${theme}: regular bubbles`);
+      assert.equal(tokens['color-accent-fade'], accentFadeExpected[theme].image, `${theme}: the own bubble paints the ticket's fade`);
       assert.deepEqual([ownEmoji.color, ownEmoji.meta, recvEmoji.meta, own.meta], [tokens['color-text'], tokens['color-muted'], tokens['color-muted'], tokens['color-on-accent-muted']], `${theme}: colours`);
       assert.notEqual(tokens['color-muted'], tokens['color-on-accent-muted'], `${theme}: the measured meta colour tells the bubble-less meta from the accent one`);
       assert.equal(ownEmoji.metaSize, own.metaSize, `${theme}: the meta keeps its size`);
     }
   });
   // MSGR-22.5-DESKTOP AC1 / AC3, MEASURED in the production window in both active themes (the vm DOM has no cascade): the chat
-  // row's .row-typing computes the design's accent, #4A6A00 light / #C8F169 dark, at 15 px weight 500, and its dots run the
-  // shared typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays.
+  // row's .row-typing computes the design's accent, #141A16 light / #F2F4F1 dark (MSGR-27.16-DESKTOP), at 15 px weight 500, and
+  // its 4 px dots (flat accent) run the shared typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays.
   test(`MSGR-22.5-DESKTOP ${name}: the row's typing text and dots measure the accent per theme and the shared bounce`, () => {
     const rt = report.measurements.rowTyping;
     assert.deepEqual(rt.map((x) => x.theme), ['light', 'dark']);
-    assert.deepEqual(rt.map((x) => x.typing.color), ['rgb(74, 106, 0)', 'rgb(200, 241, 105)'], '#4A6A00 light, #C8F169 dark');
+    assert.deepEqual(rt.map((x) => x.typing.color), ['rgb(20, 26, 22)', 'rgb(242, 244, 241)'], '#141A16 light, #F2F4F1 dark');
     for (const x of rt) assert.ok(rowTypingVerdict(x), JSON.stringify(x));
   });
   // MSGR-11.213-DESKTOP nit 3, MEASURED: the list row's dots wrapper has no left padding (ChatListTyping.dc.html: padding-bottom
@@ -309,6 +316,19 @@ for (const { name, report } of reports) {
     const rt = report.measurements.rowTyping;
     assert.deepEqual(rt.map((x) => [x.theme, x.pad?.row, x.pad?.transcript]),
       [['light', '0px 0px 4px', '0px 0px 4px 1px'], ['dark', '0px 0px 4px', '0px 0px 4px 1px']]);
+  });
+  // MSGR-27.16-DESKTOP AC1 / AC7, MEASURED at rest in both themes, re-derived from the retained paint; the two retained PNGs are
+  // the screenshots of the New message button, the sent bubble and the unread badge, each theme its own painted frame.
+  test(`MSGR-27.16-DESKTOP ${name}: New message, the sent bubble and an unread badge measure the accent fade at rest; both theme screenshots retained`, async () => {
+    const m = report.measurements.accentFade;
+    for (const theme of ['dark', 'light']) {
+      assert.equal(m?.[theme]?.theme, theme); assert.ok(accentFadeVerdict(theme, m[theme]), JSON.stringify(m?.[theme]));
+      for (const s of [m[theme].newMessage, m[theme].bubble, m[theme].badge]) assert.equal(s.image, accentFadeExpected[theme].image);
+    }
+    assert.deepEqual(report.accentFadeScreenshots, accentFadeShots(report.platform, report.arch));
+    const shots = await Promise.all(report.accentFadeScreenshots.map((file) => readFile(new URL(file, reportsDir))));
+    for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.ok(!shots[0].equals(shots[1]), 'the dark and light accent-fade screenshots are different frames');
   });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));

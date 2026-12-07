@@ -43,9 +43,12 @@ const typeScan = `(() => { const els = [...document.querySelectorAll('*')];
 
 /** The Appearance previews' painted backgrounds and the shared tokens' mode-fixed colours, resolved in the page. MSGR-11.148-DESKTOP:
  *  a preview is the artboard's mockup (panel, bubbles, Match system halves), so its paint is its own and its parts' background colours. */
+// MSGR-27.16-DESKTOP: an element's paint is its background-image when it has one (the accent fade), else its background colour.
 const previewScan = `(() => { const probe = document.createElement('span'); document.body.append(probe);
   const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
-  const bg = (cls) => { const el = document.querySelector('.' + cls); return [el, ...el.querySelectorAll('*')].map((e) => getComputedStyle(e).backgroundColor).join(' '); };
+  const image = (name) => { probe.style.backgroundImage = 'var(' + name + ')'; return getComputedStyle(probe).backgroundImage; };
+  const paint = (e) => { const s = getComputedStyle(e); return s.backgroundImage !== 'none' ? s.backgroundImage : s.backgroundColor; };
+  const bg = (cls) => { const el = document.querySelector('.' + cls); return [el, ...el.querySelectorAll('*')].map(paint).join(' '); };
   // MSGR-11.148-DESKTOP: each card's MEASURED preview-to-group and label-to-hint gaps, each preview's painted border colour, the
   // outgoing (accent) bubble's colour, and the settings column's right border against the active --color-raised.
   const box = (el) => el.getBoundingClientRect();
@@ -54,11 +57,11 @@ const previewScan = `(() => { const probe = document.createElement('span'); docu
     const label = card.querySelector('.settings-choice-label'), hint = card.querySelector('.settings-choice-hint');
     return { choice: card.dataset.themeChoice, previewToGroup: group ? box(group).top - box(preview).bottom : null,
       labelToHint: box(hint).top - box(label).bottom, border: getComputedStyle(preview).borderTopColor,
-      outgoing: [...preview.querySelectorAll('.settings-preview-bubble-out, .settings-preview-half .settings-preview-bubble')].map((b) => getComputedStyle(b).backgroundColor) }; });
+      outgoing: [...preview.querySelectorAll('.settings-preview-bubble-out, .settings-preview-half .settings-preview-bubble')].map(paint) }; });
   const nav = document.getElementById('settings-nav');
   const out = { theme: document.documentElement.dataset.theme || 'system', light: bg('settings-preview-light'), dark: bg('settings-preview-dark'),
-    system: bg('settings-preview-system'), tokens: Object.fromEntries(['light-color-bg', 'light-color-accent', 'dark-color-bg', 'dark-color-accent']
-      .map((n) => [n, resolve('--' + n)])), lines: Object.fromEntries(['light-color-line', 'dark-color-line', 'light-color-line-strong', 'color-raised', 'color-line']
+    system: bg('settings-preview-system'), tokens: Object.fromEntries([...['light-color-bg', 'dark-color-bg'].map((n) => [n, resolve('--' + n)]),
+      ...['light-color-accent-fade', 'dark-color-accent-fade'].map((n) => [n, image('--' + n)])]), lines: Object.fromEntries(['light-color-line', 'dark-color-line', 'light-color-line-strong', 'color-raised', 'color-line']
       .map((n) => [n, resolve('--' + n)])), cards, navBorder: { width: getComputedStyle(nav).borderRightWidth, color: getComputedStyle(nav).borderRightColor } };
   probe.remove(); return out; })()`;
 
@@ -68,15 +71,18 @@ const previewScan = `(() => { const probe = document.createElement('span'); docu
 const emojiScan = `(() => { const t = document.getElementById('transcript'), el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   const probe = el('span'); document.body.append(probe);
   const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+  const image = (name) => { probe.style.backgroundImage = 'var(' + name + ')'; return getComputedStyle(probe).backgroundImage; };
+  const paint = (s) => (s.backgroundImage !== 'none' ? s.backgroundImage : s.backgroundColor);
   const row = (own, text) => { const parts = [el('span', '', text), el('span', 'msg-meta', '13:44 · Delivered')]; let node, box;
     if (own) { node = box = el('div', 'msg-own'); node.append(...parts); } else { node = el('div', 'msg'); box = el('div', 'msg-bubble'); box.append(...parts); node.append(box); }
     window.msgrEmojiOnly.mark(node, text, true); t.append(node);
     const cs = (e) => getComputedStyle(e);
-    return { text, own, tag: node.dataset.emojiOnly ?? null, size: parseFloat(cs(parts[0]).fontSize), bg: cs(box).backgroundColor, color: cs(box).color,
+    return { text, own, tag: node.dataset.emojiOnly ?? null, size: parseFloat(cs(parts[0]).fontSize), bg: paint(cs(box)), color: cs(box).color,
       meta: cs(parts[1]).color, metaSize: parseFloat(cs(parts[1]).fontSize) }; };
   const rows = [row(true, '\\u{1F44D}'), row(false, '\\u{1F602}\\u{1F602}'), row(true, 'Yes, see you there'), row(false, 'On my way'),
     row(false, '\\u{1F602}\\u{1F602}\\u{1F602}'), row(true, '\\u{1F44D} ok')];
-  const out = { rows, tokens: Object.fromEntries(['color-raised', 'color-accent', 'color-text', 'color-muted', 'color-on-accent-muted'].map((n) => [n, resolve('--' + n)])) };
+  const out = { rows, tokens: { ...Object.fromEntries(['color-raised', 'color-text', 'color-muted', 'color-on-accent-muted'].map((n) => [n, resolve('--' + n)])),
+    'color-accent-fade': image('--color-accent-fade') } };
   for (const n of [...t.children].slice(-rows.length)) n.remove(); probe.remove(); return out; })()`;
 
 /** MSGR-22.5-DESKTOP: a chat row built as chats.js builds it (button.chat-row > span.chat-row-text > top + bottom, the bottom
@@ -151,7 +157,7 @@ export async function probeTextSize({ check, report, within }) {
   const p = report.measurements.appearancePreviews;
   const has = (s, ...colors) => colors.every((c) => typeof s === 'string' && s.includes(c));
   check('MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
-    p.length === 2 && p.every((x) => has(x.light, x.tokens['light-color-bg'], x.tokens['light-color-accent']) && has(x.dark, x.tokens['dark-color-bg'], x.tokens['dark-color-accent'])
+    p.length === 2 && p.every((x) => has(x.light, x.tokens['light-color-bg'], x.tokens['light-color-accent-fade']) && has(x.dark, x.tokens['dark-color-bg'], x.tokens['dark-color-accent-fade'])
       && has(x.system, x.tokens['light-color-bg'], x.tokens['dark-color-bg']) && x.tokens['light-color-bg'] === 'rgb(247, 248, 244)' && x.tokens['dark-color-bg'] === 'rgb(15, 19, 21)')
       && p[0].light === p[1].light && p[0].dark === p[1].dark, p);
   const e = report.measurements.emojiOnly;
