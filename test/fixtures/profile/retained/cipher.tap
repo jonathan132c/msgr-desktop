@@ -2,25 +2,25 @@ TAP version 13
 # Subtest: iOS vectors pin profile field keys, padded names and about, and the raw avatar seal
 ok 1 - iOS vectors pin profile field keys, padded names and about, and the raw avatar seal
   ---
-  duration_ms: 1.809625
+  duration_ms: 1.782125
   type: 'test'
   ...
 # Subtest: native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces
 ok 2 - native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces
   ---
-  duration_ms: 1.365375
+  duration_ms: 1.332125
   type: 'test'
   ...
 # Subtest: wrong version, truncation, tag, field, key and base64 refuse with one payload-free error
 ok 3 - wrong version, truncation, tag, field, key and base64 refuse with one payload-free error
   ---
-  duration_ms: 0.205292
+  duration_ms: 0.202084
   type: 'test'
   ...
 # Subtest: only a canonical optional peer key survives decoding and a malformed key leaves the text usable
 ok 4 - only a canonical optional peer key survives decoding and a malformed key leaves the text usable
   ---
-  duration_ms: 0.357417
+  duration_ms: 0.338541
   type: 'test'
   ...
 1..4
@@ -31,4 +31,4 @@ ok 4 - only a canonical optional peer key survives decoding and a malformed key 
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 82.142166
+# duration_ms 77.908542

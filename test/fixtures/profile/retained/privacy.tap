@@ -2,183 +2,189 @@ TAP version 13
 # Subtest: the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)
 ok 1 - the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)
   ---
-  duration_ms: 0.715875
+  duration_ms: 0.710042
   type: 'test'
   ...
 # Subtest: a worker process forked with that environment inherits no environment variable (not the test runner's)
 ok 2 - a worker process forked with that environment inherits no environment variable (not the test runner's)
   ---
-  duration_ms: 72.140292
+  duration_ms: 61.083375
   type: 'test'
   ...
 # Subtest: utilityChannel maps post/message/exit/kill onto the utility process one to one
 ok 3 - utilityChannel maps post/message/exit/kill onto the utility process one to one
   ---
-  duration_ms: 0.222083
+  duration_ms: 0.211291
   type: 'test'
   ...
 # Subtest: separate process: an Exif/GPS JPEG crosses to the worker's parentPort branch and comes back sanitized with a thumbnail
 ok 4 - separate process: an Exif/GPS JPEG crosses to the worker's parentPort branch and comes back sanitized with a thumbnail
   ---
-  duration_ms: 70.954667
+  duration_ms: 68.135792
   type: 'test'
   ...
 # Subtest: MSGR-14.16-DESKTOP separate process: a fetched page is read as text in the worker process; only its title / description cross back
 ok 5 - MSGR-14.16-DESKTOP separate process: a fetched page is read as text in the worker process; only its title / description cross back
   ---
-  duration_ms: 78.46575
+  duration_ms: 63.170166
   type: 'test'
   ...
 # Subtest: MSGR-14.11-DESKTOP separate process: the viewer rendition of the same JPEG is decoded in the worker process and crosses back alone (no image bytes)
 ok 6 - MSGR-14.11-DESKTOP separate process: the viewer rendition of the same JPEG is decoded in the worker process and crosses back alone (no image bytes)
   ---
-  duration_ms: 72.024541
+  duration_ms: 61.211
   type: 'test'
   ...
 # Subtest: MSGR-14.12-DESKTOP separate process: a GIF with comment / XMP / ICC / plain-text blocks is sanitized in the worker process, and its player frames cross back alone (no image bytes)
 ok 7 - MSGR-14.12-DESKTOP separate process: a GIF with comment / XMP / ICC / plain-text blocks is sanitized in the worker process, and its player frames cross back alone (no image bytes)
   ---
-  duration_ms: 73.917417
+  duration_ms: 64.077875
   type: 'test'
   ...
 # Subtest: separate process: a worker killed mid-request rejects that request, and the next request re-forks a new process that answers
 ok 8 - separate process: a worker killed mid-request rejects that request, and the next request re-forks a new process that answers
   ---
-  duration_ms: 142.681541
+  duration_ms: 123.596917
   type: 'test'
   ...
 # Subtest: bindWindow: minimize ALONE and hide ALONE protect; restore and show reveal only a really shown window; closed protects
 ok 9 - bindWindow: minimize ALONE and hide ALONE protect; restore and show reveal only a really shown window; closed protects
   ---
-  duration_ms: 0.322917
+  duration_ms: 0.285541
   type: 'test'
   ...
 # Subtest: bindWindow fails toward protected when the window query throws (a destroyed window)
 ok 10 - bindWindow fails toward protected when the window query throws (a destroyed window)
   ---
-  duration_ms: 0.1355
+  duration_ms: 0.128042
   type: 'test'
   ...
 # Subtest: bindScreenLock: a lock already in place at launch counts; lock-screen ALONE protects and unlock-screen restores
 ok 11 - bindScreenLock: a lock already in place at launch counts; lock-screen ALONE protects and unlock-screen restores
   ---
-  duration_ms: 0.119875
+  duration_ms: 0.116375
   type: 'test'
   ...
 # Subtest: evidence: the probe's media phase (the REAL utilityProcess fork, window and powerMonitor) is a required launch check
 ok 12 - evidence: the probe's media phase (the REAL utilityProcess fork, window and powerMonitor) is a required launch check
   ---
-  duration_ms: 0.118583
+  duration_ms: 0.124917
   type: 'test'
   ...
 # Subtest: evidence: what no run here proves is recorded incomplete, never passed (retained README)
 ok 13 - evidence: what no run here proves is recorded incomplete, never passed (retained README)
   ---
-  duration_ms: 3.147167
+  duration_ms: 0.623209
   type: 'test'
   ...
 # Subtest: profiles.view is one closed capability over listed refs and exact bounded pixel replies
 ok 14 - profiles.view is one closed capability over listed refs and exact bounded pixel replies
   ---
-  duration_ms: 5.659083
+  duration_ms: 2.228584
   type: 'test'
   ...
 # Subtest: the current active roster authorizes member indices, and delisting, block and protection withdraw pixels
 ok 15 - the current active roster authorizes member indices, and delisting, block and protection withdraw pixels
   ---
-  duration_ms: 2621.487417
+  duration_ms: 560.515334
+  type: 'test'
+  ...
+# Subtest: MSGR-18.3-DESKTOP a direct peer carries its raw profile name and synced username; groups and members carry neither
+ok 16 - MSGR-18.3-DESKTOP a direct peer carries its raw profile name and synced username; groups and members carry neither
+  ---
+  duration_ms: 2133.650833
   type: 'test'
   ...
 # Subtest: duplicate direct chats preserve their selected phone labels and unchanged list portraits
-ok 16 - duplicate direct chats preserve their selected phone labels and unchanged list portraits
+ok 17 - duplicate direct chats preserve their selected phone labels and unchanged list portraits
   ---
-  duration_ms: 2660.74575
+  duration_ms: 546.909833
   type: 'test'
   ...
 # Subtest: a visible workspace withdraws portraits and rejects an already authorized reply when the screen locks
-ok 17 - a visible workspace withdraws portraits and rejects an already authorized reply when the screen locks
+ok 18 - a visible workspace withdraws portraits and rejects an already authorized reply when the screen locks
   ---
-  duration_ms: 2137.508833
+  duration_ms: 2138.315375
   type: 'test'
   ...
 # Subtest: authorized peer text learns the envelope sender key, reads the profile and updates the same list and header
-ok 18 - authorized peer text learns the envelope sender key, reads the profile and updates the same list and header
+ok 19 - authorized peer text learns the envelope sender key, reads the profile and updates the same list and header
   ---
-  duration_ms: 4778.226292
+  duration_ms: 588.548041
   type: 'test'
   ...
 # Subtest: primary phone and another linked device refresh only the own ACI with the linked key
-ok 19 - primary phone and another linked device refresh only the own ACI with the linked key
+ok 20 - primary phone and another linked device refresh only the own ACI with the linked key
   ---
-  duration_ms: 3547.0135
+  duration_ms: 436.968458
   type: 'test'
   ...
 # Subtest: corrupt name versions, truncation and tag changes preserve the previous display and revision
-ok 20 - corrupt name versions, truncation and tag changes preserve the previous display and revision
+ok 21 - corrupt name versions, truncation and tag changes preserve the previous display and revision
   ---
-  duration_ms: 1056.84625
+  duration_ms: 123.483917
   type: 'test'
   ...
 # Subtest: signed avatar transport, AEAD and isolated JPEG failures preserve the last display and leave the version retryable
-ok 21 - signed avatar transport, AEAD and isolated JPEG failures preserve the last display and leave the version retryable
+ok 22 - signed avatar transport, AEAD and isolated JPEG failures preserve the last display and leave the version retryable
   ---
-  duration_ms: 981.109292
+  duration_ms: 196.922959
   type: 'test'
   ...
 # Subtest: an isolated worker exit or malformed reply produces no profile display
-ok 22 - an isolated worker exit or malformed reply produces no profile display
+ok 23 - an isolated worker exit or malformed reply produces no profile display
   ---
-  duration_ms: 1899.922042
+  duration_ms: 399.570208
   type: 'test'
   ...
 # Subtest: launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys
-ok 23 - launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys
+ok 24 - launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys
   ---
-  duration_ms: 5205.809625
+  duration_ms: 855.96675
   type: 'test'
   ...
 # Subtest: a new received key wins over an active passive result and joins waiting refreshes
-ok 24 - a new received key wins over an active passive result and joins waiting refreshes
+ok 25 - a new received key wins over an active passive result and joins waiting refreshes
   ---
-  duration_ms: 696.947459
+  duration_ms: 133.481334
   type: 'test'
   ...
 # Subtest: a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does
-ok 25 - a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does
+ok 26 - a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does
   ---
-  duration_ms: 4697.5285
+  duration_ms: 134.3475
   type: 'test'
   ...
 # Subtest: only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries
-ok 26 - only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries
+ok 27 - only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries
   ---
-  duration_ms: 954.895416
+  duration_ms: 267.383375
   type: 'test'
   ...
 # Subtest: stop aborts outstanding signed GET and a released response cannot write after stop
-ok 27 - stop aborts outstanding signed GET and a released response cannot write after stop
+ok 28 - stop aborts outstanding signed GET and a released response cannot write after stop
   ---
-  duration_ms: 591.442834
+  duration_ms: 166.043792
   type: 'test'
   ...
 # Subtest: stop drains a late decoder result without writing to the old or replacement store
-ok 28 - stop drains a late decoder result without writing to the old or replacement store
+ok 29 - stop drains a late decoder result without writing to the old or replacement store
   ---
-  duration_ms: 738.04475
+  duration_ms: 163.731417
   type: 'test'
   ...
 # Subtest: a held authorized member reply cannot paint after that member leaves the active roster
-ok 29 - a held authorized member reply cannot paint after that member leaves the active roster
+ok 30 - a held authorized member reply cannot paint after that member leaves the active roster
   ---
-  duration_ms: 1110.5855
+  duration_ms: 299.742
   type: 'test'
   ...
-1..29
-# tests 29
+1..30
+# tests 30
 # suites 0
-# pass 29
+# pass 30
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 31224.010625
+# duration_ms 6589.777542

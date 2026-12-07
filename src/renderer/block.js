@@ -10,6 +10,8 @@
 //     #row-menu data-ref; it acts on THAT ref, never a row index).
 //   - a direct request's button.request-block in #request-rows (requests.js renders it beside Accept / Report; requests.js
 //     reloads its list when #block-confirm data-acted moves).
+//   - MSGR-18.3-DESKTOP: the contact profile's full-width #contact-profile-block (contact-profile.js labels it Block / Unblock
+//     <first name> from #block data-state), for the same selected direct chat as #block-open.
 // Each only OPENS the modal #block-confirm (naming the person; focus on Cancel; Tab stays inside; its copy discloses what
 // happens), and only on a trusted click. Cancel or Escape closes it, sends NOTHING and returns focus to the opener; only a
 // TRUSTED click on #block-ok sends ONE chats.block / chats.unblock for the ref it was opened on. Nothing here unblocks on its
@@ -115,6 +117,11 @@
     opener.addEventListener('click', (event) => {
       if (event.isTrusted !== true || ref === '' || shown === null) return;
       ask(ref, directRow()?.dataset.title ?? '', shown, opener);
+    });
+    const profileButton = by('contact-profile-block');
+    if (profileButton) profileButton.addEventListener('click', (event) => {
+      if (event.isTrusted !== true || ref === '' || shown === null) return;
+      ask(ref, directRow()?.dataset.title ?? '', shown, profileButton);
     });
     follow();
   }

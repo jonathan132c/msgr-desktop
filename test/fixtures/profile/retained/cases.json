@@ -1,6 +1,6 @@
 {
   "schema": "msgr-profile-cases/1",
-  "sourceDigest": "85c2a523e111e3b35cbc0b426ec00559d1935189ac4d5e9a38dc9616474261e7",
+  "sourceDigest": "090cfff04d5f39f5d805ecec41f3633c01fcb2b4c5d7aca1e0dc8c310f622680",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "groups": {
@@ -13,7 +13,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "cb8819dc59385d1b2eaa4f8fdb38d2d4fc4381695fb447cf009e5ea2230db8a1",
+      "tapDigest": "9d3f3e3bd5d08f15eb9060e4645099bd65342f32534f5738195854f2cc9ffedb",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -43,7 +43,7 @@
         "test/profile-codec.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "dcd3d2d6d143a55e1b57926999f9886bd3482faaccddd8156e7fbbd3fb13f9cc",
+      "tapDigest": "815d8badc30852239135145c61ed9eea27c960aaf001d13e56dba33c54e918d9",
       "cases": [
         "iOS vectors pin profile field keys, padded names and about, and the raw avatar seal",
         "native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces",
@@ -59,7 +59,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "d32ffe139aa7c7a4b87a812acf2bd4488639ea0af8bcbf9867968f8fcd34abc4",
+      "tapDigest": "4853c906c8bfa63f96eea1fc34c03551b0cd07a615d7af10f249b3abacafc168",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -77,7 +77,7 @@
         "test/media-isolation.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "7b93e888ac24157a18fea684ebfdc52c6492ff9cd42e5bccab5a7a2c04a6b1cf",
+      "tapDigest": "a4f097634d62a4cf30695e024e8228c5ee7af9c6d76dc87d0e83de7ca7223aa3",
       "cases": [
         "the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)",
         "a worker process forked with that environment inherits no environment variable (not the test runner's)",
@@ -94,6 +94,7 @@
         "evidence: what no run here proves is recorded incomplete, never passed (retained README)",
         "profiles.view is one closed capability over listed refs and exact bounded pixel replies",
         "the current active roster authorizes member indices, and delisting, block and protection withdraw pixels",
+        "MSGR-18.3-DESKTOP a direct peer carries its raw profile name and synced username; groups and members carry neither",
         "duplicate direct chats preserve their selected phone labels and unchanged list portraits",
         "a visible workspace withdraws portraits and rejects an already authorized reply when the screen locks",
         "authorized peer text learns the envelope sender key, reads the profile and updates the same list and header",
@@ -140,7 +141,7 @@
         "test/lint-coverage.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "a81a2fd02f3b5f92ed0ebff89108a9424f287aaa1cd75054c4dbdf2f72cdfb1a",
+      "tapDigest": "d85cc90f704ea58910a10feffdd86282b26a1993b2ba557ef5f32433b3967446",
       "cases": [
         "AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map",
         "AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling",
@@ -292,6 +293,7 @@
         "peer state from the single-record layout (protocol/peer-sessions, peer-identities) is still read, and a new save never rewrites it",
         "profiles.view is one closed capability over listed refs and exact bounded pixel replies",
         "the current active roster authorizes member indices, and delisting, block and protection withdraw pixels",
+        "MSGR-18.3-DESKTOP a direct peer carries its raw profile name and synced username; groups and members carry neither",
         "duplicate direct chats preserve their selected phone labels and unchanged list portraits",
         "a visible workspace withdraws portraits and rejects an already authorized reply when the screen locks",
         "authorized peer text learns the envelope sender key, reads the profile and updates the same list and header",

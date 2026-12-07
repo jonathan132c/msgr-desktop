@@ -1,6 +1,8 @@
 // MSGR-15.2-DESKTOP through the verbatim renderer scripts (fixtures/chats/chats-ui.mjs `safety: true, composer: true`: ui.js +
 // chats.js + compose.js + safety.js in one vm context) over the production dispatcher and the real message path
 // (fixtures/messages/harness.mjs `safety: true`). Waits are on the scripts' own data-* signals (until(), bounded and named).
+// MSGR-18.3-DESKTOP: with `contactProfile: true` (contact-profile.js too) the screen is reached through the contact profile
+// (a trusted header click, then its trusted Verify safety number row), and the changed warning is asserted in the conversation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -12,15 +14,28 @@ import { alice, bob, messagesFixture } from './fixtures/messages/harness.mjs';
 import { peerDevice, textDoc } from './fixtures/messages/peers.mjs';
 
 const ALICE = 'Alice Liddell';
-const ui = (f) => loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), { safety: true, composer: true });
+// MSGR-18.3-DESKTOP: contact-profile.js runs too (`contactProfile`), so the screen is reached the way the user reaches it now.
+const ui = (f) => loadChatsUi((channel, payload) => f.call(channel, JSON.parse(JSON.stringify(payload))), { safety: true, composer: true, contactProfile: true });
 const loads = (c) => Number(c.by('safety').dataset.loads ?? 0);
-/** Opens Alice's chat in the UI; resolves once safety.js rendered its first answer for it. */
-async function openAlice(f) {
+/** MSGR-18.3-DESKTOP: the Verify safety number screen through the contact profile: a trusted header click, then its trusted row. */
+async function openScreen(c) {
+  assert.equal(c.by('safety').hidden, true, 'never shown inline for the selected chat');
+  c.by('conversation-identity').dispatch('click', { isTrusted: true });
+  await c.until(() => !c.by('contact-profile').hidden, 'the contact profile opened');
+  c.by('contact-profile-verify').dispatch('click', { isTrusted: false });
+  assert.equal(c.by('safety').hidden, true, 'a script-made click opens no screen');
+  c.by('contact-profile-verify').dispatch('click', { isTrusted: true });
+  await c.until(() => !c.by('safety').hidden, 'the Verify safety number screen opened');
+  assert.deepEqual([c.by('contact-profile').hidden, c.by('details').dataset.screen, c.focused()], [true, 'safety', c.by('safety-back')]);
+}
+/** Opens Alice's chat in the UI; resolves once safety.js rendered its first answer for it (and, by default, opened its screen). */
+async function openAlice(f, { screen = true } = {}) {
   const c = await ui(f);
   await c.rendered(1);
   await c.until(() => c.row(ALICE) !== null, 'Alice listed');
   c.row(ALICE).click();
   await c.until(() => loads(c) >= 1, 'first safety.status answered');
+  if (screen) await openScreen(c);
   return c;
 }
 const shown = (c) => ({ groups: c.by('safety-digits').children.map((g) => g.textContent), state: c.by('safety-state').textContent,
@@ -50,7 +65,7 @@ test('AC1 the details show the 60 digits as 12 groups of 5 and paint the QR modu
   } finally { await f.cleanup(); }
 });
 
-test('AC1 Mark as verified acts only on a trusted activation, sends the digits shown, then the state and header badge say Verified', async () => {
+test('AC1 Mark as verified acts only on a trusted activation, sends the digits shown, then the state and header badge say Verified (MSGR-18.3 AC2: Back shows the profile row Verified and the title check)', async () => {
   const f = await pinnedFixture();
   try {
     const c = await openAlice(f), groups = shown(c).groups;
@@ -64,6 +79,33 @@ test('AC1 Mark as verified acts only on a trusted activation, sends the digits s
     assert.deepEqual(invoked(c, 'safety.verify'), [{ ref: await f.ref(ALICE), digits: groups.join('') }]);
     const view = shown(c);
     assert.deepEqual([view.state, view.verify, view.badge], ['Verified', false, true]);
+    // MSGR-18.3-DESKTOP AC2: Back returns to the contact profile, whose row reads Verified (accent) and whose title shows the
+    // check, from the action's own re-read (no poll ticked).
+    c.by('safety-back').dispatch('click', { isTrusted: true });
+    // The profile follows #details data-screen through its MutationObserver (delivered in a microtask, as the platform does).
+    await c.until(() => !c.by('contact-profile').hidden, 'the contact profile shows again');
+    assert.deepEqual([c.by('safety').hidden, c.by('contact-profile').hidden, c.by('details').dataset.screen, c.focused()],
+      [true, false, 'profile', c.by('contact-profile-verify')]);
+    assert.deepEqual([c.by('contact-profile-verify-value').textContent, c.by('contact-profile-verify-value').className, c.by('contact-profile-verified').hidden],
+      ['Verified', 'details-value cp-accent', false]);
+    assert.equal(c.by('contact-profile-verify').getAttribute('aria-label'), 'Verify safety number, Verified');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-18.3 the safety number is never shown inline: #safety stays hidden for a selected direct chat until its profile row opens it', async () => {
+  const f = await pinnedFixture();
+  try {
+    const c = await openAlice(f, { screen: false });
+    assert.equal(c.by('safety').dataset.state, 'unverified', 'the status is still read (header badge, profile row)');
+    assert.deepEqual([c.by('safety').hidden, c.by('contact-profile').hidden], [true, true]);
+    const before = loads(c);
+    c.tick();
+    await c.until(() => loads(c) > before, 'the periodic re-read');
+    assert.equal(c.by('safety').hidden, true, 'a re-read never unhides it');
+    await openScreen(c);
+    c.row(ALICE).click(); c.row('Book club').click();
+    await c.until(() => c.by('safety').hidden, 'the screen follows data-screen');
+    assert.deepEqual([c.by('safety').hidden, c.by('details').dataset.screen], [true, 'none'], 'a chat switch closes the screen');
   } finally { await f.cleanup(); }
 });
 
@@ -72,7 +114,9 @@ test('AC2 a changed identity shows the warning with Accept; the composer says th
   try {
     const ref = await f.ref(ALICE), s = await f.call('safety.status', { ref });
     await f.call('safety.verify', { ref, digits: s.digits }); await f.settled('verified');
-    const c = await openAlice(f);
+    // MSGR-18.3-DESKTOP: the warning and its Accept stay in the CONVERSATION: shown and usable with the profile and the
+    // Verify safety number screen both closed.
+    const c = await openAlice(f, { screen: false });
     assert.equal(shown(c).badge, true);
     const identity = Buffer.from(IdentityKeyPair.generate().serialize());
     f.accounts.set(alice, [1, 2].map((d) => peerDevice({ aci: alice, deviceId: d, identity, registrationId: 8000 + d })));
@@ -90,6 +134,14 @@ test('AC2 a changed identity shows the warning with Accept; the composer says th
     await c.until(() => loads(c) > before, 'the periodic re-read');
     const view = shown(c);
     assert.deepEqual([view.state, view.changed, view.accept, view.badge, view.verify], ['Changed', true, true, false, false]);
+    assert.deepEqual([c.by('safety').hidden, c.by('contact-profile').hidden], [true, true], 'with no profile screen open');
+    let parent = c.by('safety-changed').parentNode;
+    while (parent && parent.id !== 'conversation') { assert.notEqual(parent.id, 'safety', 'never inside the screen'); parent = parent.parentNode; }
+    assert.ok(parent, 'inside the conversation');
+    const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+    const conv = html.indexOf('<section id="conversation"'), banner = html.indexOf('<div id="safety-changed"'), screenAt = html.indexOf('<section id="safety"');
+    assert.ok(conv < banner && banner < html.indexOf('</section>', conv) && !html.slice(screenAt, html.indexOf('</section>', screenAt)).includes('safety-changed'),
+      'the shipped markup keeps the warning in the conversation section, outside #safety');
     const fresh = await f.call('safety.status', { ref });
     assert.equal(view.groups.join(''), fresh.digits, 'the NEW safety number is shown');
     c.by('safety-accept').dispatch('click');
