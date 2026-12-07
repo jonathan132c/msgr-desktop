@@ -127,7 +127,11 @@ test('MSGR-11.148 AC1: the flat accent stripe and the plain 50/50 split are gone
   assert.match(header, /DesktopSettings\.dc\.html:136-142/, 'citing the artboard mockup');
   assert.match(header, /no simplification remains/, 'naming that nothing of the mockup is left out');
   // The four pinned mode-fixed bg / accent lines stay byte-identical (workspace-ui.test.mjs pins them too).
-  for (const mode of ['light', 'dark']) for (const part of ['bg', 'accent']) assert.ok(css.includes(`--settings-preview-${mode}-${part}: var(--${mode}-color-${part});`));
+  // MSGR-27.16-DESKTOP: the accent line now names the mode's accent FADE (the sent bubble's fill).
+  for (const mode of ['light', 'dark']) {
+    assert.ok(css.includes(`--settings-preview-${mode}-bg: var(--${mode}-color-bg);`));
+    assert.ok(css.includes(`--settings-preview-${mode}-accent: var(--${mode}-color-accent-fade);`));
+  }
 });
 
 test('MSGR-11.148 AC2 (regression 2): each card is [preview, ONE group of label then hint]', () => {

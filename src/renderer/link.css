@@ -19,10 +19,12 @@
   --link-qr-max: 280px;
   --link-qr-radius: 20px;
   /* The QR must stay dark modules on a light field in both color modes for a phone camera, so it does not follow
-     the mode tokens: these are the reference's QR field (#EEF1EC) and ink (#111A00). */
-  --link-qr-light: #EEF1EC;
-  --link-qr-dark: #111A00;
-  --link-qr-placeholder: #3A4546;
+     the active mode: tokens.css's mode-fixed names give the reference's light field (the dark text colour, as the
+     reference's) and the dark on-accent ink in every mode. MSGR-27.16-DESKTOP: no raw hex (the old ink was a green), and
+     the placeholder copy is the light mode's muted ink. */
+  --link-qr-light: var(--dark-color-text);
+  --link-qr-dark: var(--dark-color-on-accent);
+  --link-qr-placeholder: var(--light-color-muted);
 }
 /* MSGR-11.59-DESKTOP: as in DesktopLink.dc.html the padding is OUTSIDE the 980 px content (the reference pads its outer
    container and caps the inner layout), so the border-box cap adds both inline paddings back. */
@@ -42,7 +44,7 @@ main.link-page { max-width: calc(var(--link-layout-max) + 2 * var(--link-page-pa
   border: 1px solid var(--color-line); font-size: 0.875rem; color: var(--color-muted); line-height: 1.45; max-width: var(--link-copy-max); }
 .link-note-icon { flex-shrink: 0; fill: none; stroke: var(--color-accent); stroke-width: 1.8; stroke-linejoin: round; }
 .link-panel { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-4);
-  padding: var(--link-panel-padding); border-radius: var(--link-panel-radius); background: var(--color-accent); color: var(--color-on-accent); }
+  padding: var(--link-panel-padding); border-radius: var(--link-panel-radius); background: var(--color-accent-fade); color: var(--color-on-accent); }
 .link-qr { position: relative; width: 100%; max-width: var(--link-qr-max); aspect-ratio: 1; border-radius: var(--link-qr-radius);
   background: var(--link-qr-light); display: flex; align-items: center; justify-content: center; overflow: hidden;
   font-size: 0.875rem; color: var(--link-qr-placeholder); }
@@ -74,7 +76,9 @@ main.link-page #update { margin-top: var(--link-layout-gap); }
 .unlink-dialog h3 { margin: 0; font-family: var(--font-display); color: var(--color-text); }
 .unlink-dialog p { margin: 0; line-height: 1.5; }
 .unlink-actions { display: flex; gap: var(--space-3); justify-content: flex-end; }
-.unlink-confirm { border-color: var(--color-warn); background: var(--color-warn); color: var(--color-on-warn); }
+/* MSGR-27.16-DESKTOP: the destructive button is the artboard's warn FADE (warn-1 to warn-2), the background on-warn (white)
+   is paired with ('on-warn on warn fade'); the flat --color-warn is the destructive TEXT colour and fails 4.5:1 under white. */
+.unlink-confirm { border-color: var(--color-warn-2); background: var(--color-warn-fade); color: var(--color-on-warn); }
 /* The linked-state footer + launch idle warning (MSGR-12.10-DESKTOP). The footer is the design of record's chat-list
    footer (design/msgr/Desktop.dc.html: surface card, --radius-3, 12px padding, 13px muted text at 1.35, accent phone
    icon). The board has no warning artboard, so the warning state invents no values: the same card over the existing

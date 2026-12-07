@@ -48,12 +48,12 @@
   --settings-heading-focus-offset: 4px;
   /* The previews show each mode's own background and accent whatever mode is active, as the artboard does: the shared
      tokens' light / dark --color-bg / --color-accent under tokens.css's mode-fixed names, never a copied literal. MSGR-11.148-DESKTOP:
-     so do the mockup's panel (surface), incoming bubble (raised) and border (Light #D5DAD3 line, Dark #2A3338 line, Match system
-     #A9B2AC light line-strong). */
+     so do the mockup's panel (surface), incoming bubble (raised) and border (Light line, Dark line, Match system light
+     line-strong). MSGR-27.16-DESKTOP: the outgoing bubble is the mode's accent FADE, as every sent bubble. */
   --settings-preview-light-bg: var(--light-color-bg);
-  --settings-preview-light-accent: var(--light-color-accent);
+  --settings-preview-light-accent: var(--light-color-accent-fade);
   --settings-preview-dark-bg: var(--dark-color-bg);
-  --settings-preview-dark-accent: var(--dark-color-accent);
+  --settings-preview-dark-accent: var(--dark-color-accent-fade);
   --settings-preview-light-surface: var(--light-color-surface);
   --settings-preview-light-raised: var(--light-color-raised);
   --settings-preview-light-line: var(--light-color-line);
@@ -157,5 +157,5 @@ body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid
 .settings-switch-track { width: var(--settings-switch-width); height: var(--settings-switch-height); box-sizing: border-box; padding: var(--settings-switch-pad);
   border-radius: var(--settings-switch-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }
 .settings-switch-knob { width: var(--settings-switch-knob); height: var(--settings-switch-knob); border-radius: var(--settings-switch-knob-radius); background: var(--color-muted); }
-.settings-switch[aria-checked="true"] .settings-switch-track { background: var(--color-accent); justify-content: flex-end; }
+.settings-switch[aria-checked="true"] .settings-switch-track { background: var(--color-accent-fade); justify-content: flex-end; }
 .settings-switch[aria-checked="true"] .settings-switch-knob { background: var(--color-on-accent); }

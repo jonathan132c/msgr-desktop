@@ -1,11 +1,11 @@
 {
-  "ticket": "MSGR-11.59-DESKTOP",
+  "ticket": "MSGR-27.16-DESKTOP",
   "platform": "darwin",
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "ae50ecd845d7d5eb6e56f1743032c454331d3f271204622a4060b9881d45f916",
-  "startedAt": "2026-12-04T01:55:24.776Z",
+  "sourceDigest": "a367e79aa964e01eaaeaad72d9deb5c1108d8a03e351a41215cde3d293967cd4",
+  "startedAt": "2026-12-07T15:51:52.515Z",
   "result": "pass",
   "checks": [
     {
@@ -348,7 +348,7 @@
               "bottom": 80,
               "shown": true
             },
-            "bg": "rgb(200, 241, 105)"
+            "bg": "rgb(242, 244, 241)"
           },
           {
             "box": {
@@ -375,7 +375,7 @@
             "bg": "rgb(42, 51, 56)"
           }
         ],
-        "accent": "#C8F169",
+        "accent": "#F2F4F1",
         "field": {
           "box": {
             "x": 465,
@@ -537,7 +537,7 @@
               "bottom": 80,
               "shown": true
             },
-            "bg": "rgb(200, 241, 105)"
+            "bg": "rgb(242, 244, 241)"
           },
           {
             "box": {
@@ -564,7 +564,7 @@
             "bg": "rgb(42, 51, 56)"
           }
         ],
-        "accent": "#C8F169",
+        "accent": "#F2F4F1",
         "field": {
           "box": {
             "x": 465,
@@ -864,7 +864,7 @@
               "shown": true
             },
             "radius": "18px",
-            "bg": "rgb(200, 241, 105)",
+            "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
             "border": "1px solid",
             "selected": true,
             "role": "tab"
@@ -1435,12 +1435,12 @@
       "pass": true,
       "observed": {
         "chatsBg": [
-          "rgb(31, 42, 20)",
-          "rgb(31, 42, 20)"
+          "rgb(38, 46, 50)",
+          "rgb(38, 46, 50)"
         ],
         "chatsInk": [
-          "rgb(200, 241, 105)",
-          "rgb(200, 241, 105)"
+          "rgb(242, 244, 241)",
+          "rgb(242, 244, 241)"
         ],
         "settingsInk": [
           "rgb(155, 167, 166)",
@@ -1589,8 +1589,8 @@
             },
             "ring": "2.5px",
             "ink": [
-              "rgb(200, 241, 105)",
-              "rgb(200, 241, 105)"
+              "rgb(242, 244, 241)",
+              "rgb(242, 244, 241)"
             ],
             "opacity": "1"
           },
@@ -1645,8 +1645,8 @@
                   "rgb(58, 42, 28)"
                 ],
                 "ink": [
-                  "rgb(255, 177, 153)",
-                  "rgb(255, 177, 153)"
+                  "rgb(255, 107, 107)",
+                  "rgb(255, 107, 107)"
                 ]
               },
               {
@@ -1656,8 +1656,8 @@
                   "rgb(43, 58, 28)"
                 ],
                 "ink": [
-                  "rgb(200, 241, 105)",
-                  "rgb(200, 241, 105)"
+                  "rgb(242, 244, 241)",
+                  "rgb(242, 244, 241)"
                 ]
               },
               {
@@ -1689,8 +1689,8 @@
                 "rgb(43, 58, 28)"
               ],
               "ink": [
-                "rgb(200, 241, 105)",
-                "rgb(200, 241, 105)"
+                "rgb(242, 244, 241)",
+                "rgb(242, 244, 241)"
               ]
             }
           },
@@ -1715,8 +1715,8 @@
                   "rgb(251, 227, 214)"
                 ],
                 "ink": [
-                  "rgb(185, 58, 16)",
-                  "rgb(185, 58, 16)"
+                  "rgb(200, 30, 40)",
+                  "rgb(200, 30, 40)"
                 ]
               },
               {
@@ -1726,8 +1726,8 @@
                   "rgb(227, 240, 199)"
                 ],
                 "ink": [
-                  "rgb(74, 106, 0)",
-                  "rgb(74, 106, 0)"
+                  "rgb(20, 26, 22)",
+                  "rgb(20, 26, 22)"
                 ]
               },
               {
@@ -1759,8 +1759,8 @@
                 "rgb(227, 240, 199)"
               ],
               "ink": [
-                "rgb(74, 106, 0)",
-                "rgb(74, 106, 0)"
+                "rgb(20, 26, 22)",
+                "rgb(20, 26, 22)"
               ]
             }
           }
@@ -1790,12 +1790,12 @@
         "entry": {
           "current": "page",
           "bg": [
-            "rgb(31, 42, 20)",
-            "rgb(31, 42, 20)"
+            "rgb(38, 46, 50)",
+            "rgb(38, 46, 50)"
           ],
           "ink": [
-            "rgb(200, 241, 105)",
-            "rgb(200, 241, 105)"
+            "rgb(242, 244, 241)",
+            "rgb(242, 244, 241)"
           ]
         }
       }
@@ -1895,8 +1895,8 @@
             },
             "ring": "2.5px",
             "ink": [
-              "rgb(200, 241, 105)",
-              "rgb(200, 241, 105)"
+              "rgb(242, 244, 241)",
+              "rgb(242, 244, 241)"
             ],
             "opacity": "1"
           },
@@ -1951,8 +1951,8 @@
                   "rgb(58, 42, 28)"
                 ],
                 "ink": [
-                  "rgb(255, 177, 153)",
-                  "rgb(255, 177, 153)"
+                  "rgb(255, 107, 107)",
+                  "rgb(255, 107, 107)"
                 ]
               },
               {
@@ -1962,8 +1962,8 @@
                   "rgb(43, 58, 28)"
                 ],
                 "ink": [
-                  "rgb(200, 241, 105)",
-                  "rgb(200, 241, 105)"
+                  "rgb(242, 244, 241)",
+                  "rgb(242, 244, 241)"
                 ]
               },
               {
@@ -1995,8 +1995,8 @@
                 "rgb(43, 58, 28)"
               ],
               "ink": [
-                "rgb(200, 241, 105)",
-                "rgb(200, 241, 105)"
+                "rgb(242, 244, 241)",
+                "rgb(242, 244, 241)"
               ]
             }
           },
@@ -2021,8 +2021,8 @@
                   "rgb(251, 227, 214)"
                 ],
                 "ink": [
-                  "rgb(185, 58, 16)",
-                  "rgb(185, 58, 16)"
+                  "rgb(200, 30, 40)",
+                  "rgb(200, 30, 40)"
                 ]
               },
               {
@@ -2032,8 +2032,8 @@
                   "rgb(227, 240, 199)"
                 ],
                 "ink": [
-                  "rgb(74, 106, 0)",
-                  "rgb(74, 106, 0)"
+                  "rgb(20, 26, 22)",
+                  "rgb(20, 26, 22)"
                 ]
               },
               {
@@ -2065,8 +2065,8 @@
                 "rgb(227, 240, 199)"
               ],
               "ink": [
-                "rgb(74, 106, 0)",
-                "rgb(74, 106, 0)"
+                "rgb(20, 26, 22)",
+                "rgb(20, 26, 22)"
               ]
             }
           }
@@ -2096,12 +2096,12 @@
         "entry": {
           "current": "page",
           "bg": [
-            "rgb(31, 42, 20)",
-            "rgb(31, 42, 20)"
+            "rgb(38, 46, 50)",
+            "rgb(38, 46, 50)"
           ],
           "ink": [
-            "rgb(200, 241, 105)",
-            "rgb(200, 241, 105)"
+            "rgb(242, 244, 241)",
+            "rgb(242, 244, 241)"
           ]
         }
       }
@@ -2131,8 +2131,8 @@
                 "rgb(58, 42, 28)"
               ],
               "ink": [
-                "rgb(255, 177, 153)",
-                "rgb(255, 177, 153)"
+                "rgb(255, 107, 107)",
+                "rgb(255, 107, 107)"
               ]
             },
             {
@@ -2142,8 +2142,8 @@
                 "rgb(43, 58, 28)"
               ],
               "ink": [
-                "rgb(200, 241, 105)",
-                "rgb(200, 241, 105)"
+                "rgb(242, 244, 241)",
+                "rgb(242, 244, 241)"
               ]
             },
             {
@@ -2175,8 +2175,8 @@
               "rgb(43, 58, 28)"
             ],
             "ink": [
-              "rgb(200, 241, 105)",
-              "rgb(200, 241, 105)"
+              "rgb(242, 244, 241)",
+              "rgb(242, 244, 241)"
             ]
           }
         },
@@ -2201,8 +2201,8 @@
                 "rgb(251, 227, 214)"
               ],
               "ink": [
-                "rgb(185, 58, 16)",
-                "rgb(185, 58, 16)"
+                "rgb(200, 30, 40)",
+                "rgb(200, 30, 40)"
               ]
             },
             {
@@ -2212,8 +2212,8 @@
                 "rgb(227, 240, 199)"
               ],
               "ink": [
-                "rgb(74, 106, 0)",
-                "rgb(74, 106, 0)"
+                "rgb(20, 26, 22)",
+                "rgb(20, 26, 22)"
               ]
             },
             {
@@ -2245,8 +2245,8 @@
               "rgb(227, 240, 199)"
             ],
             "ink": [
-              "rgb(74, 106, 0)",
-              "rgb(74, 106, 0)"
+              "rgb(20, 26, 22)",
+              "rgb(20, 26, 22)"
             ]
           }
         }
@@ -2268,6 +2268,80 @@
         "back": {
           "label": "Switch to light mode",
           "bg": "rgb(15, 19, 21)"
+        }
+      }
+    },
+    {
+      "name": "MSGR-27.16: at rest in both themes the New message button, the sent bubble and an unread badge paint the 135-degree accent fade (accent-1 to accent-2) with on-accent text and on-accent-muted bubble meta",
+      "pass": true,
+      "observed": {
+        "dark": {
+          "theme": "dark",
+          "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+          "onAccent": "rgb(15, 19, 21)",
+          "onAccentMuted": "rgb(74, 83, 88)",
+          "newMessage": {
+            "shown": true,
+            "disabled": false,
+            "image": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+            "ink": "rgb(15, 19, 21)",
+            "w": 44,
+            "h": 44,
+            "animation": "none"
+          },
+          "bubble": {
+            "shown": true,
+            "disabled": false,
+            "image": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+            "ink": "rgb(15, 19, 21)",
+            "w": 219,
+            "h": 60,
+            "animation": "none",
+            "meta": "rgb(74, 83, 88)"
+          },
+          "badge": {
+            "shown": true,
+            "disabled": false,
+            "image": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+            "ink": "rgb(15, 19, 21)",
+            "w": 26,
+            "h": 20,
+            "animation": "none"
+          }
+        },
+        "light": {
+          "theme": "light",
+          "fade": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+          "onAccent": "rgb(255, 255, 255)",
+          "onAccentMuted": "rgb(201, 207, 203)",
+          "newMessage": {
+            "shown": true,
+            "disabled": false,
+            "image": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+            "ink": "rgb(255, 255, 255)",
+            "w": 44,
+            "h": 44,
+            "animation": "none"
+          },
+          "bubble": {
+            "shown": true,
+            "disabled": false,
+            "image": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+            "ink": "rgb(255, 255, 255)",
+            "w": 219,
+            "h": 60,
+            "animation": "none",
+            "meta": "rgb(201, 207, 203)"
+          },
+          "badge": {
+            "shown": true,
+            "disabled": false,
+            "image": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+            "ink": "rgb(255, 255, 255)",
+            "w": 26,
+            "h": 20,
+            "animation": "none"
+          }
         }
       }
     },
@@ -3940,7 +4014,7 @@
         },
         {
           "active": true,
-          "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
+          "shadow": "rgb(242, 244, 241) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
               "x": 1379,
@@ -3952,8 +4026,8 @@
               "shown": true
             },
             "text": "4",
-            "bg": "rgb(200, 241, 105)",
-            "ink": "rgb(17, 26, 0)"
+            "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+            "ink": "rgb(15, 19, 21)"
           }
         }
       ]
@@ -4729,7 +4803,7 @@
           "surface": "rgb(23, 28, 31)",
           "text": "rgb(238, 241, 236)",
           "muted": "rgb(155, 167, 166)",
-          "accent": "rgb(200, 241, 105)",
+          "accent": "rgb(242, 244, 241)",
           "green": "rgb(43, 58, 28)",
           "bg": "rgb(23, 28, 31)",
           "avatar": {
@@ -4744,7 +4818,7 @@
             "radius": "13px",
             "size": "14px",
             "weight": "600",
-            "color": "rgb(200, 241, 105)",
+            "color": "rgb(242, 244, 241)",
             "bg": "rgb(43, 58, 28)",
             "name": null,
             "placeholder": null
@@ -4846,8 +4920,8 @@
             "radius": "12px",
             "size": "14px",
             "weight": "600",
-            "color": "rgb(17, 26, 0)",
-            "bg": "rgb(200, 241, 105)",
+            "color": "rgb(15, 19, 21)",
+            "bg": "rgba(0, 0, 0, 0)",
             "name": "Send",
             "placeholder": null
           },
@@ -4935,7 +5009,7 @@
           "surface": "rgb(255, 255, 255)",
           "text": "rgb(20, 26, 22)",
           "muted": "rgb(91, 102, 99)",
-          "accent": "rgb(74, 106, 0)",
+          "accent": "rgb(20, 26, 22)",
           "green": "rgb(227, 240, 199)",
           "bg": "rgb(255, 255, 255)",
           "avatar": {
@@ -4950,7 +5024,7 @@
             "radius": "13px",
             "size": "14px",
             "weight": "600",
-            "color": "rgb(74, 106, 0)",
+            "color": "rgb(20, 26, 22)",
             "bg": "rgb(227, 240, 199)",
             "name": null,
             "placeholder": null
@@ -5053,7 +5127,7 @@
             "size": "14px",
             "weight": "600",
             "color": "rgb(255, 255, 255)",
-            "bg": "rgb(74, 106, 0)",
+            "bg": "rgba(0, 0, 0, 0)",
             "name": "Send",
             "placeholder": null
           },
@@ -5578,14 +5652,14 @@
       "observed": [
         {
           "theme": "light",
-          "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
-          "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
-          "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
+          "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+          "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+          "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%) rgb(15, 19, 21) linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
           "tokens": {
             "light-color-bg": "rgb(247, 248, 244)",
-            "light-color-accent": "rgb(74, 106, 0)",
             "dark-color-bg": "rgb(15, 19, 21)",
-            "dark-color-accent": "rgb(200, 241, 105)"
+            "light-color-accent-fade": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+            "dark-color-accent-fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
           },
           "lines": {
             "light-color-line": "rgb(213, 218, 211)",
@@ -5601,8 +5675,8 @@
               "labelToHint": 2,
               "border": "rgb(169, 178, 172)",
               "outgoing": [
-                "rgb(74, 106, 0)",
-                "rgb(200, 241, 105)"
+                "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+                "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
               ]
             },
             {
@@ -5611,7 +5685,7 @@
               "labelToHint": 2,
               "border": "rgb(213, 218, 211)",
               "outgoing": [
-                "rgb(74, 106, 0)"
+                "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)"
               ]
             },
             {
@@ -5620,7 +5694,7 @@
               "labelToHint": 2,
               "border": "rgb(42, 51, 56)",
               "outgoing": [
-                "rgb(200, 241, 105)"
+                "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
               ]
             }
           ],
@@ -5631,14 +5705,14 @@
         },
         {
           "theme": "dark",
-          "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
-          "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
-          "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
+          "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+          "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+          "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%) rgb(15, 19, 21) linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
           "tokens": {
             "light-color-bg": "rgb(247, 248, 244)",
-            "light-color-accent": "rgb(74, 106, 0)",
             "dark-color-bg": "rgb(15, 19, 21)",
-            "dark-color-accent": "rgb(200, 241, 105)"
+            "light-color-accent-fade": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+            "dark-color-accent-fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
           },
           "lines": {
             "light-color-line": "rgb(213, 218, 211)",
@@ -5654,8 +5728,8 @@
               "labelToHint": 2,
               "border": "rgb(169, 178, 172)",
               "outgoing": [
-                "rgb(74, 106, 0)",
-                "rgb(200, 241, 105)"
+                "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+                "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
               ]
             },
             {
@@ -5664,7 +5738,7 @@
               "labelToHint": 2,
               "border": "rgb(213, 218, 211)",
               "outgoing": [
-                "rgb(74, 106, 0)"
+                "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)"
               ]
             },
             {
@@ -5673,7 +5747,7 @@
               "labelToHint": 2,
               "border": "rgb(42, 51, 56)",
               "outgoing": [
-                "rgb(200, 241, 105)"
+                "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
               ]
             }
           ],
@@ -5716,9 +5790,9 @@
               "own": true,
               "tag": null,
               "size": 15,
-              "bg": "rgb(74, 106, 0)",
+              "bg": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
               "color": "rgb(255, 255, 255)",
-              "meta": "rgb(221, 232, 198)",
+              "meta": "rgb(201, 207, 203)",
               "metaSize": 12
             },
             {
@@ -5746,18 +5820,18 @@
               "own": true,
               "tag": null,
               "size": 15,
-              "bg": "rgb(74, 106, 0)",
+              "bg": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
               "color": "rgb(255, 255, 255)",
-              "meta": "rgb(221, 232, 198)",
+              "meta": "rgb(201, 207, 203)",
               "metaSize": 12
             }
           ],
           "tokens": {
             "color-raised": "rgb(233, 236, 230)",
-            "color-accent": "rgb(74, 106, 0)",
             "color-text": "rgb(20, 26, 22)",
             "color-muted": "rgb(91, 102, 99)",
-            "color-on-accent-muted": "rgb(221, 232, 198)"
+            "color-on-accent-muted": "rgb(201, 207, 203)",
+            "color-accent-fade": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)"
           }
         },
         {
@@ -5788,9 +5862,9 @@
               "own": true,
               "tag": null,
               "size": 15,
-              "bg": "rgb(200, 241, 105)",
-              "color": "rgb(17, 26, 0)",
-              "meta": "rgb(46, 61, 10)",
+              "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+              "color": "rgb(15, 19, 21)",
+              "meta": "rgb(74, 83, 88)",
               "metaSize": 12
             },
             {
@@ -5818,18 +5892,18 @@
               "own": true,
               "tag": null,
               "size": 15,
-              "bg": "rgb(200, 241, 105)",
-              "color": "rgb(17, 26, 0)",
-              "meta": "rgb(46, 61, 10)",
+              "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+              "color": "rgb(15, 19, 21)",
+              "meta": "rgb(74, 83, 88)",
               "metaSize": 12
             }
           ],
           "tokens": {
             "color-raised": "rgb(31, 38, 42)",
-            "color-accent": "rgb(200, 241, 105)",
             "color-text": "rgb(238, 241, 236)",
             "color-muted": "rgb(155, 167, 166)",
-            "color-on-accent-muted": "rgb(46, 61, 10)"
+            "color-on-accent-muted": "rgb(74, 83, 88)",
+            "color-accent-fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
           }
         }
       ]
@@ -5866,9 +5940,9 @@
               "own": true,
               "tag": null,
               "size": 15,
-              "bg": "rgb(74, 106, 0)",
+              "bg": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
               "color": "rgb(255, 255, 255)",
-              "meta": "rgb(221, 232, 198)",
+              "meta": "rgb(201, 207, 203)",
               "metaSize": 12
             },
             {
@@ -5896,18 +5970,18 @@
               "own": true,
               "tag": null,
               "size": 15,
-              "bg": "rgb(74, 106, 0)",
+              "bg": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
               "color": "rgb(255, 255, 255)",
-              "meta": "rgb(221, 232, 198)",
+              "meta": "rgb(201, 207, 203)",
               "metaSize": 12
             }
           ],
           "tokens": {
             "color-raised": "rgb(233, 236, 230)",
-            "color-accent": "rgb(74, 106, 0)",
             "color-text": "rgb(20, 26, 22)",
             "color-muted": "rgb(91, 102, 99)",
-            "color-on-accent-muted": "rgb(221, 232, 198)"
+            "color-on-accent-muted": "rgb(201, 207, 203)",
+            "color-accent-fade": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)"
           }
         },
         {
@@ -5938,9 +6012,9 @@
               "own": true,
               "tag": null,
               "size": 15,
-              "bg": "rgb(200, 241, 105)",
-              "color": "rgb(17, 26, 0)",
-              "meta": "rgb(46, 61, 10)",
+              "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+              "color": "rgb(15, 19, 21)",
+              "meta": "rgb(74, 83, 88)",
               "metaSize": 12
             },
             {
@@ -5968,30 +6042,30 @@
               "own": true,
               "tag": null,
               "size": 15,
-              "bg": "rgb(200, 241, 105)",
-              "color": "rgb(17, 26, 0)",
-              "meta": "rgb(46, 61, 10)",
+              "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+              "color": "rgb(15, 19, 21)",
+              "meta": "rgb(74, 83, 88)",
               "metaSize": 12
             }
           ],
           "tokens": {
             "color-raised": "rgb(31, 38, 42)",
-            "color-accent": "rgb(200, 241, 105)",
             "color-text": "rgb(238, 241, 236)",
             "color-muted": "rgb(155, 167, 166)",
-            "color-on-accent-muted": "rgb(46, 61, 10)"
+            "color-on-accent-muted": "rgb(74, 83, 88)",
+            "color-accent-fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
           }
         }
       ]
     },
     {
-      "name": "MSGR-22.5: a direct row's .row-typing measures the accent (#4A6A00 light / #C8F169 dark) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line's flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row's keeps 0 0 4px 1px",
+      "name": "MSGR-22.5: a direct row's .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line's flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row's keeps 0 0 4px 1px",
       "pass": true,
       "observed": [
         {
           "theme": "light",
           "typing": {
-            "color": "rgb(74, 106, 0)",
+            "color": "rgb(20, 26, 22)",
             "size": 15,
             "weight": "500",
             "display": "flex",
@@ -6004,7 +6078,7 @@
           },
           "dots": [
             {
-              "bg": "rgb(74, 106, 0)",
+              "bg": "rgb(20, 26, 22)",
               "w": 4,
               "h": 4,
               "radius": "2px",
@@ -6015,7 +6089,7 @@
               "delay": "0s"
             },
             {
-              "bg": "rgb(74, 106, 0)",
+              "bg": "rgb(20, 26, 22)",
               "w": 4,
               "h": 4,
               "radius": "2px",
@@ -6026,7 +6100,7 @@
               "delay": "0.15s"
             },
             {
-              "bg": "rgb(74, 106, 0)",
+              "bg": "rgb(20, 26, 22)",
               "w": 4,
               "h": 4,
               "radius": "2px",
@@ -6041,7 +6115,7 @@
         {
           "theme": "dark",
           "typing": {
-            "color": "rgb(200, 241, 105)",
+            "color": "rgb(242, 244, 241)",
             "size": 15,
             "weight": "500",
             "display": "flex",
@@ -6054,7 +6128,7 @@
           },
           "dots": [
             {
-              "bg": "rgb(200, 241, 105)",
+              "bg": "rgb(242, 244, 241)",
               "w": 4,
               "h": 4,
               "radius": "2px",
@@ -6065,7 +6139,7 @@
               "delay": "0s"
             },
             {
-              "bg": "rgb(200, 241, 105)",
+              "bg": "rgb(242, 244, 241)",
               "w": 4,
               "h": 4,
               "radius": "2px",
@@ -6076,7 +6150,7 @@
               "delay": "0.15s"
             },
             {
-              "bg": "rgb(200, 241, 105)",
+              "bg": "rgb(242, 244, 241)",
               "w": 4,
               "h": 4,
               "radius": "2px",
@@ -6472,7 +6546,7 @@
             "bottom": 80,
             "shown": true
           },
-          "bg": "rgb(200, 241, 105)"
+          "bg": "rgb(242, 244, 241)"
         },
         {
           "box": {
@@ -6499,7 +6573,7 @@
           "bg": "rgb(42, 51, 56)"
         }
       ],
-      "accent": "#C8F169",
+      "accent": "#F2F4F1",
       "field": {
         "box": {
           "x": 465,
@@ -7070,7 +7144,7 @@
         "bottom": 738,
         "shown": true
       },
-      "accent": "rgb(200, 241, 105)",
+      "accent": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
       "tabs": [
         {
           "text": "All",
@@ -7084,7 +7158,7 @@
             "shown": true
           },
           "radius": "18px",
-          "bg": "rgb(200, 241, 105)",
+          "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
           "border": "1px solid",
           "selected": true,
           "role": "tab"
@@ -7464,12 +7538,12 @@
     },
     "tokens": {
       "chatsBg": [
-        "rgb(31, 42, 20)",
-        "rgb(31, 42, 20)"
+        "rgb(38, 46, 50)",
+        "rgb(38, 46, 50)"
       ],
       "chatsInk": [
-        "rgb(200, 241, 105)",
-        "rgb(200, 241, 105)"
+        "rgb(242, 244, 241)",
+        "rgb(242, 244, 241)"
       ],
       "settingsInk": [
         "rgb(155, 167, 166)",
@@ -7580,8 +7654,8 @@
           },
           "ring": "2.5px",
           "ink": [
-            "rgb(200, 241, 105)",
-            "rgb(200, 241, 105)"
+            "rgb(242, 244, 241)",
+            "rgb(242, 244, 241)"
           ],
           "opacity": "1"
         },
@@ -7636,8 +7710,8 @@
                 "rgb(58, 42, 28)"
               ],
               "ink": [
-                "rgb(255, 177, 153)",
-                "rgb(255, 177, 153)"
+                "rgb(255, 107, 107)",
+                "rgb(255, 107, 107)"
               ]
             },
             {
@@ -7647,8 +7721,8 @@
                 "rgb(43, 58, 28)"
               ],
               "ink": [
-                "rgb(200, 241, 105)",
-                "rgb(200, 241, 105)"
+                "rgb(242, 244, 241)",
+                "rgb(242, 244, 241)"
               ]
             },
             {
@@ -7680,8 +7754,8 @@
               "rgb(43, 58, 28)"
             ],
             "ink": [
-              "rgb(200, 241, 105)",
-              "rgb(200, 241, 105)"
+              "rgb(242, 244, 241)",
+              "rgb(242, 244, 241)"
             ]
           }
         },
@@ -7706,8 +7780,8 @@
                 "rgb(251, 227, 214)"
               ],
               "ink": [
-                "rgb(185, 58, 16)",
-                "rgb(185, 58, 16)"
+                "rgb(200, 30, 40)",
+                "rgb(200, 30, 40)"
               ]
             },
             {
@@ -7717,8 +7791,8 @@
                 "rgb(227, 240, 199)"
               ],
               "ink": [
-                "rgb(74, 106, 0)",
-                "rgb(74, 106, 0)"
+                "rgb(20, 26, 22)",
+                "rgb(20, 26, 22)"
               ]
             },
             {
@@ -7750,8 +7824,8 @@
               "rgb(227, 240, 199)"
             ],
             "ink": [
-              "rgb(74, 106, 0)",
-              "rgb(74, 106, 0)"
+              "rgb(20, 26, 22)",
+              "rgb(20, 26, 22)"
             ]
           }
         }
@@ -7781,13 +7855,83 @@
       "entry": {
         "current": "page",
         "bg": [
-          "rgb(31, 42, 20)",
-          "rgb(31, 42, 20)"
+          "rgb(38, 46, 50)",
+          "rgb(38, 46, 50)"
         ],
         "ink": [
-          "rgb(200, 241, 105)",
-          "rgb(200, 241, 105)"
+          "rgb(242, 244, 241)",
+          "rgb(242, 244, 241)"
         ]
+      }
+    },
+    "accentFade": {
+      "dark": {
+        "theme": "dark",
+        "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+        "onAccent": "rgb(15, 19, 21)",
+        "onAccentMuted": "rgb(74, 83, 88)",
+        "newMessage": {
+          "shown": true,
+          "disabled": false,
+          "image": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+          "ink": "rgb(15, 19, 21)",
+          "w": 44,
+          "h": 44,
+          "animation": "none"
+        },
+        "bubble": {
+          "shown": true,
+          "disabled": false,
+          "image": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+          "ink": "rgb(15, 19, 21)",
+          "w": 219,
+          "h": 60,
+          "animation": "none",
+          "meta": "rgb(74, 83, 88)"
+        },
+        "badge": {
+          "shown": true,
+          "disabled": false,
+          "image": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+          "ink": "rgb(15, 19, 21)",
+          "w": 26,
+          "h": 20,
+          "animation": "none"
+        }
+      },
+      "light": {
+        "theme": "light",
+        "fade": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+        "onAccent": "rgb(255, 255, 255)",
+        "onAccentMuted": "rgb(201, 207, 203)",
+        "newMessage": {
+          "shown": true,
+          "disabled": false,
+          "image": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+          "ink": "rgb(255, 255, 255)",
+          "w": 44,
+          "h": 44,
+          "animation": "none"
+        },
+        "bubble": {
+          "shown": true,
+          "disabled": false,
+          "image": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+          "ink": "rgb(255, 255, 255)",
+          "w": 219,
+          "h": 60,
+          "animation": "none",
+          "meta": "rgb(201, 207, 203)"
+        },
+        "badge": {
+          "shown": true,
+          "disabled": false,
+          "image": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+          "ink": "rgb(255, 255, 255)",
+          "w": 26,
+          "h": 20,
+          "animation": "none"
+        }
       }
     },
     "reactionActions": {
@@ -9011,7 +9155,7 @@
           },
           "active": true,
           "name": "Window 4: Dad",
-          "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
+          "shadow": "rgb(242, 244, 241) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
               "x": 1379,
@@ -9023,8 +9167,8 @@
               "shown": true
             },
             "text": "4",
-            "bg": "rgb(200, 241, 105)",
-            "ink": "rgb(17, 26, 0)"
+            "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+            "ink": "rgb(15, 19, 21)"
           }
         }
       ],
@@ -9114,8 +9258,9 @@
         "width": 1283,
         "client": 1208
       },
-      "accent": "rgb(200, 241, 105)",
-      "onAccent": "rgb(17, 26, 0)",
+      "accent": "rgb(242, 244, 241)",
+      "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+      "onAccent": "rgb(15, 19, 21)",
       "raised": "rgb(31, 38, 42)",
       "header": "Dad",
       "pressed": "true"
@@ -9190,7 +9335,7 @@
           },
           "active": true,
           "name": "Window 3: Dad",
-          "shadow": "rgb(200, 241, 105) 0px 3px 0px 0px inset",
+          "shadow": "rgb(242, 244, 241) 0px 3px 0px 0px inset",
           "slot": {
             "box": {
               "x": 1549,
@@ -9202,8 +9347,8 @@
               "shown": true
             },
             "text": "3",
-            "bg": "rgb(200, 241, 105)",
-            "ink": "rgb(17, 26, 0)"
+            "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+            "ink": "rgb(15, 19, 21)"
           }
         }
       ],
@@ -9293,8 +9438,9 @@
         "width": 1207,
         "client": 1207
       },
-      "accent": "rgb(200, 241, 105)",
-      "onAccent": "rgb(17, 26, 0)",
+      "accent": "rgb(242, 244, 241)",
+      "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+      "onAccent": "rgb(15, 19, 21)",
       "raised": "rgb(31, 38, 42)",
       "header": "Dad",
       "pressed": "true"
@@ -9786,7 +9932,7 @@
         "surface": "rgb(23, 28, 31)",
         "text": "rgb(238, 241, 236)",
         "muted": "rgb(155, 167, 166)",
-        "accent": "rgb(200, 241, 105)",
+        "accent": "rgb(242, 244, 241)",
         "green": "rgb(43, 58, 28)",
         "bg": "rgb(23, 28, 31)",
         "avatar": {
@@ -9801,7 +9947,7 @@
           "radius": "13px",
           "size": "14px",
           "weight": "600",
-          "color": "rgb(200, 241, 105)",
+          "color": "rgb(242, 244, 241)",
           "bg": "rgb(43, 58, 28)",
           "name": null,
           "placeholder": null
@@ -9903,8 +10049,8 @@
           "radius": "12px",
           "size": "14px",
           "weight": "600",
-          "color": "rgb(17, 26, 0)",
-          "bg": "rgb(200, 241, 105)",
+          "color": "rgb(15, 19, 21)",
+          "bg": "rgba(0, 0, 0, 0)",
           "name": "Send",
           "placeholder": null
         },
@@ -9992,7 +10138,7 @@
         "surface": "rgb(255, 255, 255)",
         "text": "rgb(20, 26, 22)",
         "muted": "rgb(91, 102, 99)",
-        "accent": "rgb(74, 106, 0)",
+        "accent": "rgb(20, 26, 22)",
         "green": "rgb(227, 240, 199)",
         "bg": "rgb(255, 255, 255)",
         "avatar": {
@@ -10007,7 +10153,7 @@
           "radius": "13px",
           "size": "14px",
           "weight": "600",
-          "color": "rgb(74, 106, 0)",
+          "color": "rgb(20, 26, 22)",
           "bg": "rgb(227, 240, 199)",
           "name": null,
           "placeholder": null
@@ -10110,7 +10256,7 @@
           "size": "14px",
           "weight": "600",
           "color": "rgb(255, 255, 255)",
-          "bg": "rgb(74, 106, 0)",
+          "bg": "rgba(0, 0, 0, 0)",
           "name": "Send",
           "placeholder": null
         },
@@ -10271,14 +10417,14 @@
     "appearancePreviews": [
       {
         "theme": "light",
-        "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
-        "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
-        "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
+        "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+        "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+        "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%) rgb(15, 19, 21) linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
         "tokens": {
           "light-color-bg": "rgb(247, 248, 244)",
-          "light-color-accent": "rgb(74, 106, 0)",
           "dark-color-bg": "rgb(15, 19, 21)",
-          "dark-color-accent": "rgb(200, 241, 105)"
+          "light-color-accent-fade": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+          "dark-color-accent-fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
         },
         "lines": {
           "light-color-line": "rgb(213, 218, 211)",
@@ -10294,8 +10440,8 @@
             "labelToHint": 2,
             "border": "rgb(169, 178, 172)",
             "outgoing": [
-              "rgb(74, 106, 0)",
-              "rgb(200, 241, 105)"
+              "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+              "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
             ]
           },
           {
@@ -10304,7 +10450,7 @@
             "labelToHint": 2,
             "border": "rgb(213, 218, 211)",
             "outgoing": [
-              "rgb(74, 106, 0)"
+              "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)"
             ]
           },
           {
@@ -10313,7 +10459,7 @@
             "labelToHint": 2,
             "border": "rgb(42, 51, 56)",
             "outgoing": [
-              "rgb(200, 241, 105)"
+              "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
             ]
           }
         ],
@@ -10324,14 +10470,14 @@
       },
       {
         "theme": "dark",
-        "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) rgb(74, 106, 0)",
-        "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) rgb(200, 241, 105)",
-        "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) rgb(74, 106, 0) rgb(15, 19, 21) rgb(200, 241, 105)",
+        "light": "rgb(247, 248, 244) rgb(255, 255, 255) rgba(0, 0, 0, 0) rgb(233, 236, 230) linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+        "dark": "rgb(15, 19, 21) rgb(23, 28, 31) rgba(0, 0, 0, 0) rgb(31, 38, 42) linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+        "system": "rgba(0, 0, 0, 0) rgb(247, 248, 244) linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%) rgb(15, 19, 21) linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
         "tokens": {
           "light-color-bg": "rgb(247, 248, 244)",
-          "light-color-accent": "rgb(74, 106, 0)",
           "dark-color-bg": "rgb(15, 19, 21)",
-          "dark-color-accent": "rgb(200, 241, 105)"
+          "light-color-accent-fade": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+          "dark-color-accent-fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
         },
         "lines": {
           "light-color-line": "rgb(213, 218, 211)",
@@ -10347,8 +10493,8 @@
             "labelToHint": 2,
             "border": "rgb(169, 178, 172)",
             "outgoing": [
-              "rgb(74, 106, 0)",
-              "rgb(200, 241, 105)"
+              "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
+              "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
             ]
           },
           {
@@ -10357,7 +10503,7 @@
             "labelToHint": 2,
             "border": "rgb(213, 218, 211)",
             "outgoing": [
-              "rgb(74, 106, 0)"
+              "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)"
             ]
           },
           {
@@ -10366,7 +10512,7 @@
             "labelToHint": 2,
             "border": "rgb(42, 51, 56)",
             "outgoing": [
-              "rgb(200, 241, 105)"
+              "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
             ]
           }
         ],
@@ -10405,9 +10551,9 @@
             "own": true,
             "tag": null,
             "size": 15,
-            "bg": "rgb(74, 106, 0)",
+            "bg": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
             "color": "rgb(255, 255, 255)",
-            "meta": "rgb(221, 232, 198)",
+            "meta": "rgb(201, 207, 203)",
             "metaSize": 12
           },
           {
@@ -10435,18 +10581,18 @@
             "own": true,
             "tag": null,
             "size": 15,
-            "bg": "rgb(74, 106, 0)",
+            "bg": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)",
             "color": "rgb(255, 255, 255)",
-            "meta": "rgb(221, 232, 198)",
+            "meta": "rgb(201, 207, 203)",
             "metaSize": 12
           }
         ],
         "tokens": {
           "color-raised": "rgb(233, 236, 230)",
-          "color-accent": "rgb(74, 106, 0)",
           "color-text": "rgb(20, 26, 22)",
           "color-muted": "rgb(91, 102, 99)",
-          "color-on-accent-muted": "rgb(221, 232, 198)"
+          "color-on-accent-muted": "rgb(201, 207, 203)",
+          "color-accent-fade": "linear-gradient(135deg, rgb(46, 53, 57) 0%, rgb(11, 15, 17) 100%)"
         }
       },
       {
@@ -10477,9 +10623,9 @@
             "own": true,
             "tag": null,
             "size": 15,
-            "bg": "rgb(200, 241, 105)",
-            "color": "rgb(17, 26, 0)",
-            "meta": "rgb(46, 61, 10)",
+            "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+            "color": "rgb(15, 19, 21)",
+            "meta": "rgb(74, 83, 88)",
             "metaSize": 12
           },
           {
@@ -10507,18 +10653,18 @@
             "own": true,
             "tag": null,
             "size": 15,
-            "bg": "rgb(200, 241, 105)",
-            "color": "rgb(17, 26, 0)",
-            "meta": "rgb(46, 61, 10)",
+            "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+            "color": "rgb(15, 19, 21)",
+            "meta": "rgb(74, 83, 88)",
             "metaSize": 12
           }
         ],
         "tokens": {
           "color-raised": "rgb(31, 38, 42)",
-          "color-accent": "rgb(200, 241, 105)",
           "color-text": "rgb(238, 241, 236)",
           "color-muted": "rgb(155, 167, 166)",
-          "color-on-accent-muted": "rgb(46, 61, 10)"
+          "color-on-accent-muted": "rgb(74, 83, 88)",
+          "color-accent-fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
         }
       }
     ],
@@ -10526,7 +10672,7 @@
       {
         "theme": "light",
         "typing": {
-          "color": "rgb(74, 106, 0)",
+          "color": "rgb(20, 26, 22)",
           "size": 15,
           "weight": "500",
           "display": "flex",
@@ -10539,7 +10685,7 @@
         },
         "dots": [
           {
-            "bg": "rgb(74, 106, 0)",
+            "bg": "rgb(20, 26, 22)",
             "w": 4,
             "h": 4,
             "radius": "2px",
@@ -10550,7 +10696,7 @@
             "delay": "0s"
           },
           {
-            "bg": "rgb(74, 106, 0)",
+            "bg": "rgb(20, 26, 22)",
             "w": 4,
             "h": 4,
             "radius": "2px",
@@ -10561,7 +10707,7 @@
             "delay": "0.15s"
           },
           {
-            "bg": "rgb(74, 106, 0)",
+            "bg": "rgb(20, 26, 22)",
             "w": 4,
             "h": 4,
             "radius": "2px",
@@ -10576,7 +10722,7 @@
       {
         "theme": "dark",
         "typing": {
-          "color": "rgb(200, 241, 105)",
+          "color": "rgb(242, 244, 241)",
           "size": 15,
           "weight": "500",
           "display": "flex",
@@ -10589,7 +10735,7 @@
         },
         "dots": [
           {
-            "bg": "rgb(200, 241, 105)",
+            "bg": "rgb(242, 244, 241)",
             "w": 4,
             "h": 4,
             "radius": "2px",
@@ -10600,7 +10746,7 @@
             "delay": "0s"
           },
           {
-            "bg": "rgb(200, 241, 105)",
+            "bg": "rgb(242, 244, 241)",
             "w": 4,
             "h": 4,
             "radius": "2px",
@@ -10611,7 +10757,7 @@
             "delay": "0.15s"
           },
           {
-            "bg": "rgb(200, 241, 105)",
+            "bg": "rgb(242, 244, 241)",
             "w": 4,
             "h": 4,
             "radius": "2px",
@@ -10874,6 +11020,10 @@
     "darwin-arm64-600.png",
     "darwin-arm64-1600.png",
     "darwin-arm64-1599.png"
+  ],
+  "accentFadeScreenshots": [
+    "darwin-arm64-accent-fade-dark.png",
+    "darwin-arm64-accent-fade-light.png"
   ],
   "toastScreenshots": [
     "darwin-arm64-toasts-dark.png",

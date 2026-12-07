@@ -221,9 +221,10 @@ test('MSGR-22.5 AC3 the stylesheet: typing-bounce 1.2s ease-in-out infinite, del
   // Reduced motion: both resolve to animation: none, the dots at --ws-typing-still (.9 inside .row-typing).
   assert.match(rule(reduced, '.typing-dot'), /^ animation: none; opacity: var\(--ws-typing-still\); $/);
   assert.match(rule(reduced, '.swap-in'), /^ animation: none; $/);
-  // The accent is the design's: #C8F169 dark, #4A6A00 light (tokens.css; the measured colour: workspace-layout.test.mjs).
-  assert.match(/:root \{[^}]*\}/.exec(tokens)[0], /--color-accent: #C8F169;/);
-  assert.match(/:root\[data-theme="light"\] \{[^}]*\}/.exec(tokens)[0], /--color-accent: #4A6A00;/);
+  // The accent is the design's (MSGR-27.16-DESKTOP monochrome): #F2F4F1 dark, #141A16 light (tokens.css; the measured colour:
+  // workspace-layout.test.mjs).
+  assert.match(/:root \{[^}]*\}/.exec(tokens)[0], /--color-accent: #F2F4F1;/);
+  assert.match(/:root\[data-theme="light"\] \{[^}]*\}/.exec(tokens)[0], /--color-accent: #141A16;/);
   // The design of record's values (the board artboard, read in planning): -3px, .5 / 1, .9, 180ms, 3px.
 });
 

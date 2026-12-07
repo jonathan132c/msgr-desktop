@@ -45,7 +45,7 @@
   display: flex; align-items: center; justify-content: center;
 }
 .group-check svg { display: none; }
-.group-person[aria-checked="true"] .group-check { border-color: var(--color-accent); background: var(--color-accent); }
+.group-person[aria-checked="true"] .group-check { border-color: var(--color-accent); background: var(--color-accent-fade); }
 .group-person[aria-checked="true"] .group-check svg { display: block; }
 /* The artboard's search label: an 18 px magnifier, a 10 px gap, 14 px inset, the field borderless inside it. */
 .group-search {
