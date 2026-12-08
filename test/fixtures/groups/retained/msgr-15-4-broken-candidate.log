@@ -1,0 +1,22 @@
+# MSGR-15.4-DESKTOP broken-candidate guard proof: node --test --test-reporter=tap test/groups-members-capability.test.mjs
+# Node 26.13.1 on darwin-arm64
+## member-check: exit 1; red: MSGR-15.4 AC1: a forged setRole / remove / setPermission by a member answers forbidden in main with ZERO network calls and changes nothing
+ok 1 - the registry gains exactly the five member channels, newest last: opaque refs and closed words in; display strings and words out
+ok 2 - whole-call refusals: malformed, forged or extra fields, words off their lists, non-group refs and a foreign sender never reach the service or the relay
+not ok 3 - MSGR-15.4 AC1: a forged setRole / remove / setPermission by a member answers forbidden in main with ZERO network calls and changes nothing
+ok 4 - response bounds: a handler answering a role off the list, an aci-shaped ref, malformed levels or a filled not-found row is refused
+ok 5 - MSGR-15.4 AC2: no answer carries an aci, a group id or a key, before or after leaving; an unlinked service answers unavailable / not found
+ok 6 - the member service and its boundary log nothing; THE privileged check precedes every PATCH; groups-members.js is the only renderer caller
+# tests 6
+# pass 5
+# fail 1
+## production (no candidate): exit 0; red: none
+ok 1 - the registry gains exactly the five member channels, newest last: opaque refs and closed words in; display strings and words out
+ok 2 - whole-call refusals: malformed, forged or extra fields, words off their lists, non-group refs and a foreign sender never reach the service or the relay
+ok 3 - MSGR-15.4 AC1: a forged setRole / remove / setPermission by a member answers forbidden in main with ZERO network calls and changes nothing
+ok 4 - response bounds: a handler answering a role off the list, an aci-shaped ref, malformed levels or a filled not-found row is refused
+ok 5 - MSGR-15.4 AC2: no answer carries an aci, a group id or a key, before or after leaving; an unlinked service answers unavailable / not found
+ok 6 - the member service and its boundary log nothing; THE privileged check precedes every PATCH; groups-members.js is the only renderer caller
+# tests 6
+# pass 6
+# fail 0

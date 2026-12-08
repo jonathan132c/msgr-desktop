@@ -45,7 +45,7 @@ import { readApplied, type SyncStore } from './sync.js';
  *     media worker (a sanitized JPEG only), sealed under groupAvatarKey with a fresh random nonce (desktop-PROPOSED) and uploaded over MSGR-5.1's
  *     upload-url route; `upload` / `offline` / `refused` / `picture` distinct.
  * Off-schema records fail closed and are never overwritten; everything is wiped with the store. Keys and buffers are zeroed.
- * Nothing logs. Out of scope (MSGR-15.4 / 15.5): member add / remove / roles, leave, invite links.
+ * Nothing logs. Roles, removal, permissions and leave are groups-members.ts (MSGR-15.4-DESKTOP); out of scope (15.5): invite links.
  */
 export const createRecordId = 'group-create', createFormat = 'msgr-group-create/1';
 export const infoRecordId = (groupId: string) => `group-info/${groupId}`;
@@ -333,6 +333,7 @@ export function createGroups(ports: GroupsPorts) {
       try { sealed = sealGroupState(state, key); } catch { return 'refused'; }
       const answer = await client.patch(group.groupId, encodePatchBody(group.revision, sealed));
       if (answer.state === 'forbidden' || answer.state === 'offline') return answer.state;
+      if (answer.state === 'invalid') return 'refused'; // MSGR-15.4-DESKTOP: the relay's 400 refused the change; nothing written
       if (answer.state === 'stale') {
         const fresh = await client.get(group.groupId);
         if (fresh.state === 'found') await applyFresh(r, group, fresh.record, key);

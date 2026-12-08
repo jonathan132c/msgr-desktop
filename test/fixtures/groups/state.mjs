@@ -25,11 +25,17 @@ import { alice, bob, entrypoint, groupId as bookClub, messagesFixture } from '..
 import { chunkSnapshot, vector } from '../sync/phone.mjs';
 import { groupRelay } from './relay.mjs';
 import { brokenModule } from './broken-candidate.mjs';
+import { brokenMembersModule } from './broken-candidate-msgr-15-4.mjs';
+import { groupMembersBoundary } from '../../../dist/main/groups-members-boundary.js';
 
 export { alice, bob, bookClub };
 /** The retained vector's Book club key (msgr-ios linked-initial-state vector), 32 bytes. */
 export const bookClubKey = Buffer.from(JSON.parse(vector.snapshot).groups[0].key, 'base64');
-const { createGroups } = process.env.MSGR_GROUPS_BREAK ? await brokenModule(process.env.MSGR_GROUPS_BREAK) : await import('../../../dist/main/groups.js');
+const breaks = process.env.MSGR_GROUPS_BREAK ?? '';
+const { createGroups } = breaks === 'edit-check' ? await brokenModule(breaks) : await import('../../../dist/main/groups.js');
+// MSGR-15.4-DESKTOP: MSGR_GROUPS_BREAK=member-check loads fixtures/groups/broken-candidate-msgr-15-4.mjs's candidate (the stored-roster
+// admin re-check removed) instead of the production member service, for the retained guard proof only.
+const { createGroupMembers } = breaks === 'member-check' ? await brokenMembersModule() : await import('../../../dist/main/groups-members.js');
 
 /** Bounded, named wait. */
 export async function within(promise, name, ms = 60_000) {
@@ -48,14 +54,17 @@ function compose(f, relay, media, dialog) {
   const groups = createGroups({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth),
     exclusive: (work) => f.h.sync.exclusive(work), lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), media, pick: async () => { dialog.opened++; return dialog.next; },
     read: readPicked, attachments: () => attachmentRoutes(f.h.http), transfer: relay.transfer, now: () => f.h.clock.now, timer });
-  const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups) });
+  // MSGR-15.4-DESKTOP: the member service exactly as main.ts composes it (same relay client, the initial sync's lane).
+  const members = createGroupMembers({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth),
+    exclusive: (work) => f.h.sync.exclusive(work) });
+  const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups), ...groupMembersBoundary(() => members) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
     responses.push(JSON.stringify(answer));
     return answer;
   };
-  return { groups, handlers, call, responses };
+  return { groups, members, handlers, call, responses };
 }
 
 export async function groupsFixture() {
@@ -73,10 +82,12 @@ export async function groupsFixture() {
   const dialog = { next: null, opened: 0, laneDown: false, lane: null, timers: [] };
   const state = { f, ...compose(f, relay, media, dialog) };
   const x = {
-    get f() { return state.f; }, get groups() { return state.groups; }, get handlers() { return state.handlers; }, get responses() { return state.responses; },
-    relay, dialog, own, call: (...args) => state.call(...args),
-    /** Every settled() signal: the group service's own, then the message path's. */
-    async settled(name = 'groups settled') { await within(state.groups.settled(), `${name}: groups`); await state.f.settled(name); },
+    get f() { return state.f; }, get groups() { return state.groups; }, get members() { return state.members; }, get handlers() { return state.handlers; },
+    get responses() { return state.responses; }, relay, dialog, own, call: (...args) => state.call(...args),
+    /** Every settled() signal: the group services' own, then the message path's. */
+    async settled(name = 'groups settled') {
+      await within(state.groups.settled(), `${name}: groups`); await within(state.members.settled(), `${name}: members`); await state.f.settled(name);
+    },
     /** Armed, not yet fired or cancelled group-service timers. */
     groupTimers: () => dialog.timers.filter((t) => !t.cancelled),
     /** Moves the controlled clock by `ms` and fires every group-service timer now due through its own callback. */
@@ -106,13 +117,13 @@ export async function groupsFixture() {
     async choose(name, bytes) { const path = join(files, name); await writeFile(path, bytes); dialog.next = path; return path; },
     /** Quit and relaunch over the same store (message path + group service recomposed; the relay keeps its groups). */
     async relaunch() {
-      await state.groups.stop();
+      await state.groups.stop(); await state.members.stop();
       const g = await state.f.relaunch();
       relay.chain(g.h);
       Object.assign(state, { f: g }, compose(g, relay, media, dialog));
     },
     async cleanup() {
-      try { await state.groups.stop(); media.stop(); await within(Promise.all(exits), 'group media worker exits'); }
+      try { await state.groups.stop(); await state.members.stop(); media.stop(); await within(Promise.all(exits), 'group media worker exits'); }
       finally { await rm(files, { recursive: true, force: true }); await state.f.cleanup(); }
     },
   };
