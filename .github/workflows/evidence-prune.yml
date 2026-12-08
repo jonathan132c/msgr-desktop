@@ -1,0 +1,86 @@
+# Weekly evidence prune (see scripts/evidence-prune.mjs and AGENTS.md). Digest-keyed evidence directories only ever get
+# ADDED by ticket branches, so stale ones pile up in every checkout. Pruning is conflict-safe only in a pull request that
+# adds no evidence at all, so this workflow opens exactly that: a deletions-only PR from main, with auto-merge armed. The
+# PR-review lane approves it like any other; required checks and branch protection still gate the merge.
+# A push or PR made with GITHUB_TOKEN gets its pull_request runs created as `action_required`; this job approves the
+# parked run so `build` reaches the PR's checks (the same mechanism as claude-quality-gate.yml's update-branch job).
+# Needs the repo settings "Allow GitHub Actions to create and approve pull requests" and "Allow auto-merge".
+name: Evidence prune
+
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evidence-prune
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Skip while a prune PR is already open
+        id: open
+        run: |
+          set -euo pipefail
+          n="$(gh pr list --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("chore/evidence-prune-"))] | length')"
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          [ "$n" = 0 ] || echo "::notice::A prune PR is already open; nothing to do."
+      - name: Prune stale digest directories
+        if: steps.open.outputs.count == '0'
+        id: prune
+        run: |
+          set -euo pipefail
+          node scripts/evidence-prune.mjs
+          git add -A
+          if git diff --cached --quiet; then echo "changed=0" >> "$GITHUB_OUTPUT"; echo "::notice::Nothing stale."; exit 0; fi
+          # The whole point: a prune PR that added or modified anything could conflict with ticket branches.
+          extra="$(git diff --cached --name-only --diff-filter=ACMRT)"
+          if [ -n "$extra" ]; then echo "::error::prune produced non-deletions:"; echo "$extra"; exit 1; fi
+          echo "changed=1" >> "$GITHUB_OUTPUT"
+      - name: Open the deletions-only PR and arm auto-merge
+        if: steps.prune.outputs.changed == '1'
+        run: |
+          set -euo pipefail
+          branch="chore/evidence-prune-$(date -u +%Y%m%d)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -q -m "chore(evidence): prune stale digest-keyed evidence directories" \
+            -m "Deletions only, from scripts/evidence-prune.mjs on main. Ships alone so it cannot conflict with ticket branches."
+          git push -q origin "$branch"
+          head="$(git rev-parse HEAD)"
+          gh pr create --base main --head "$branch" --title "chore(evidence): prune stale evidence directories" \
+            --body "Weekly deletions-only prune from \`node scripts/evidence-prune.mjs\` (see AGENTS.md). It removes only digest directories that no longer match the current sources, and adds nothing."
+          gh pr merge "$branch" --auto --squash
+          # Approve the pull_request run(s) GitHub parks for a GITHUB_TOKEN push. Parking can take minutes and the
+          # status=action_required list filter lags, so poll and filter on conclusion instead.
+          for delay in 10 20 30 60 120 180 180; do
+            sleep "$delay"
+            ids="$(gh api "repos/$GH_REPO/actions/runs?head_sha=$head&event=pull_request&per_page=100" \
+              --jq '.workflow_runs[] | select(.conclusion == "action_required") | .id')" || ids=""
+            for id in $ids; do gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve" >/dev/null && echo "Approved run $id."; done
+            live="$(gh api "repos/$GH_REPO/actions/runs?head_sha=$head&event=pull_request&per_page=100" \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length')" || live=0
+            [ "${live:-0}" -gt 0 ] && exit 0
+          done
+          echo "::error::No pull_request run started for $head. Approve it by hand: gh run list --commit $head"
+          exit 1

@@ -1,6 +1,7 @@
 // Geometry/accessibility only. Uses production card rendering with controlled renderer input; it is deliberately NOT
 // receive/send proof. test/toasts-ui.test.mjs drives those paths with encrypted envelopes and the production dispatcher.
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { writeEvidence } from '../evidence-dir.mjs';
 
 export const toastChecks = Object.freeze([
   'toasts: both themes measure the authored region, cards, avatar, typography and controls at 1120 px',
@@ -63,7 +64,7 @@ export async function probeToasts({ win, run, until, resize, check, report, repo
       await run(`(() => { document.documentElement.dataset.theme = '${theme}';
         return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))); })()`, `toast ${theme} theme painted`);
       const m = await run(measure, `toast ${theme} computed geometry`); report.measurements.toasts[theme] = m;
-      const image = await win.webContents.capturePage(); await writeFile(new URL(files[i], reportsDir), image.toPNG());
+      const image = await win.webContents.capturePage(); await writeEvidence(new URL(files[i], reportsDir), image.toPNG());
     }
     report.toastScreenshots = files;
     const valid = (m) => Math.abs(m.region.x - (1120 - 16 - 360)) < 1 && m.region.y === 16 && m.region.w === 360 && m.gap === '10px'

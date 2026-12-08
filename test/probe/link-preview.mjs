@@ -4,7 +4,7 @@
 // while we measure computed enabled/disabled appearance and exercise quote + preview Escape in production script order.
 import { safeStorage } from 'electron';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { linkFlow, serveCapabilities, updater } from '../../dist/main/main.js';
@@ -28,6 +28,7 @@ import { snapshot, T } from '../fixtures/chats/state.mjs';
 import { linkHarness, phoneEnvelope } from '../fixtures/provisioning/flow.mjs';
 import { syncHarness } from '../fixtures/sync/harness.mjs';
 import { chunkSnapshot } from '../fixtures/sync/phone.mjs';
+import { writeEvidence } from '../evidence-dir.mjs';
 
 const stateSource = `(() => {
   const by = (id) => document.getElementById(id), g = by('composer-preview-generate'), r = by('composer-preview-remove');
@@ -91,7 +92,7 @@ export async function linkPreviewProbe({ check, within, wc, dir }) {
   };
   const capture = async (phase) => {
     const file = `${process.platform}-${process.arch}-preview-${phase}.png`, bytes = (await wc.capturePage()).toPNG();
-    await writeFile(new URL(file, dir), bytes); // dir: the launcher's digest-keyed report directory
+    await writeEvidence(new URL(file, dir), bytes); // dir: the launcher's digest-keyed report directory
     return { file, sha256: createHash('sha256').update(bytes).digest('hex') };
   };
   const h = await syncHarness({ device: await linkedDevice() });

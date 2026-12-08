@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, session, utilityProcess } from 'electron';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction, windowPreferences } from '../../dist/main/security.js';
 import { bindScreenLock, bindWindow } from '../../dist/main/media-protection.js';
@@ -13,7 +13,7 @@ import { EventEmitter } from 'node:events';
 import { messagesFixture, alice, groupId } from '../fixtures/messages/harness.mjs';
 import { peerKey, profileFixture, profilePath, wire, within } from '../fixtures/profile/harness.mjs';
 import { digest, retained } from '../fixtures/profile/evidence.mjs';
-import { makeDigestDir } from '../evidence-dir.mjs';
+import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
 
 const entrypoint = new URL('../../dist/renderer/index.html', import.meta.url).href;
 const host = `${process.platform}-${process.arch}`;
@@ -37,7 +37,7 @@ const shot = async (label) => {
       'profile frame presented before capture');
     const image = await within(win.webContents.capturePage(), 'profile screenshot capture');
     if (image.isEmpty()) throw new Error('empty capture');
-    await writeFile(new URL(`ui-${host}-${label}.png`, await evidenceDir), image.toPNG());
+    await writeEvidence(new URL(`ui-${host}-${label}.png`, await evidenceDir), image.toPNG());
     report.checks.push({ name: `${label} screenshot captured`, pass: true });
   } catch { report.checks.push({ name: `${label} screenshot captured`, pass: false }); }
 };
@@ -121,9 +121,10 @@ void probe().catch((error) => {
 }).finally(async () => {
   if (win && !win.isDestroyed()) win.destroy();
   try {
+    // The report first: a cleanup error (an ENOTEMPTY rmdir race was seen) must not drop the evidence while exiting 0.
+    await writeEvidence(new URL(`ui-${host}.json`, await evidenceDir), JSON.stringify(report, null, 2) + '\n');
     await fixture?.cleanup();
     await messageFixture?.cleanup();
     if (directory) await rm(directory, { recursive: true, force: true });
-    await writeFile(new URL(`ui-${host}.json`, await evidenceDir), JSON.stringify(report, null, 2) + '\n');
   } finally { app.exit(process.exitCode ?? 0); }
 });

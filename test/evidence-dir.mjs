@@ -3,7 +3,37 @@
 // directory and git merges them cleanly (fixed paths made every concurrent pair conflict). Producers only ever add: one that
 // deleted or rewrote a sibling directory would turn the merge into a rename/rename conflict again. Stale directories are
 // removed by scripts/evidence-prune.mjs, in a commit that contains only those deletions.
-import { mkdir, readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+const git = (args, cwd) => { try { execFileSync('git', args, { cwd, stdio: 'ignore' }); return true; } catch { return false; } };
+
+/** True when `file` (absolute) is evidence main already holds: at origin/main, or, without that ref, tracked in HEAD. */
+export function onMain(file, cwd = repoRoot) {
+  const rel = relative(cwd, file).split('\\').join('/');
+  return git(['rev-parse', '--verify', '-q', 'origin/main^{commit}'], cwd)
+    ? git(['cat-file', '-e', `origin/main:${rel}`], cwd)
+    : git(['ls-files', '--error-unmatch', '--', rel], cwd);
+}
+
+/**
+ * Producer side: write one evidence file, write-once against main. A file main already holds for this digest is never
+ * rewritten (re-running a producer rewrites timestamps and pixels, and two branches that both rewrite it conflict on a
+ * binary — the class this layout exists to remove). A new file, or one only this branch created (a retry), is written.
+ * EVIDENCE_OVERWRITE=1 overrides; the normal remedy is new sources, hence a new digest directory.
+ */
+export async function writeEvidence(url, data, { cwd = repoRoot, env = process.env } = {}) {
+  const file = fileURLToPath(url);
+  if (env.EVIDENCE_OVERWRITE !== '1' && existsSync(file) && onMain(file, cwd)) {
+    throw new Error(`refusing to rewrite ${relative(cwd, file)}: main already holds this digest's evidence and a set is write-once `
+      + '(change a digested source for a new directory, or set EVIDENCE_OVERWRITE=1 deliberately)');
+  }
+  await writeFile(url, data);
+}
 
 export const digestNamePattern = /^[0-9a-f]{16}$/;
 
