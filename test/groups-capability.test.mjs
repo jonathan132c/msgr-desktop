@@ -18,7 +18,7 @@ const channels = ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.
 const GID = '6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f';
 
 test('the registry gains exactly the four group channels, newest last: opaque refs and text in; state words and display strings out', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-9, -5), channels, 'MSGR-15.4-DESKTOP\'s five member channels follow them');
+  assert.deepEqual(Object.keys(capabilities).slice(-11, -7), channels, 'MSGR-15.4-DESKTOP\'s five member channels, then MSGR-18.6-DESKTOP\'s two nickname channels, follow them');
   assert.deepEqual(capabilities['groups.create'], { request: { refs: 'string', name: 'string' }, response: { schemaVersion: 'number', created: 'boolean', state: 'string', ref: 'string' } });
   assert.deepEqual(capabilities['groups.info'], { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', name: 'string', about: 'string',
     picture: 'string', membersLabel: 'string', role: 'string', canEdit: 'boolean', timerLabel: 'string' } });

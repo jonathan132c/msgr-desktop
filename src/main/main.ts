@@ -21,6 +21,9 @@ import { createChatReport } from './chat-report.js';
 import { chatReportBoundary } from './chat-report-boundary.js';
 import { createChatBlock } from './chat-block.js';
 import { chatBlockBoundary } from './chat-block-boundary.js';
+import { createNicknames } from './nicknames.js';
+import { nicknameOf } from './account-sync-reducers.js';
+import { nicknameBoundary } from './nickname-boundary.js';
 import { httpsChatBlocks } from './chat-block-ports.js';
 import { chatsBoundary } from './chats-boundary.js';
 import { createChats } from './chats.js';
@@ -255,7 +258,7 @@ function composeSync(): InitialSync {
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: revalidateVoice,
     snapshotApplied: () => { void profiles.refreshKnown('snapshot'); }, profileRevision: () => profiles.revision(),
-    conversationTitle: conversationTitle((aci) => profiles.name(aci)) });
+    conversationTitle: conversationTitle(shownName) });
 }
 // The account-state sync (MSGR-12.11-DESKTOP): msgr-linked-account-state-v1 both ways over the same own-device sessions. The
 // initial sync stays the one decryptor of own-device `sync` envelopes and hands it every account document (`account` port);
@@ -503,6 +506,12 @@ const usernamesSettings = createUsernames({ store: () => openStore, linked: () =
 const blockClient = usernameSend ? httpsChatBlocks(usernameSend, deviceAuth) : null;
 const chatBlock = createChatBlock({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', members: () => chats.members(),
   pending: () => chats.pending(), client: () => blockClient, emit: (event) => accountSync.emit(event), now: Date.now });
+// Private nicknames (MSGR-18.6-DESKTOP): kept in the encrypted account state (nickname:<aci>), applied here first and synced as ONE
+// own-device nicknameSync (emit); never sent to the peer. chats.ts reads them itself; shownName() puts them over the profile name
+// for the surfaces that name a person through a profileName port (sync.ts titles, quotes.ts). Nothing logs.
+const nicknames = createNicknames({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', members: () => chats.members(),
+  profileName: (aci) => profiles.name(aci), emit: (event) => accountSync.emit(event), now: Date.now });
+function shownName(aci: string): string | undefined { return (openStore ? nicknameOf(openStore, aci) : '') || profiles.name(aci); }
 // Private link previews (MSGR-14.16-DESKTOP): built ONLY here on the sending computer, only on the user's explicit Generate
 // preview with the synced "Generate link previews" setting on, for a direct chat's first https link. The page is fetched in
 // this process over node:https with every hop's resolved address validated first (no private / local target, <= 3
@@ -521,7 +530,7 @@ const reactionNotes = createReactionNotifier({ members: () => chats.members(), h
   focused: () => mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused(),
   notify: (title, body) => { if (Notification.isSupported()) new Notification({ title, body }).show(); } });
 const quoteAuthors = createQuoteAuthors({ own: ownAci,
-  store: () => openStore, members: () => chats.members(), profileName: (aci) => profiles.name(aci) });
+  store: () => openStore, members: () => chats.members(), profileName: shownName });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
@@ -629,6 +638,7 @@ void app.whenReady().then(async () => {
     ...usernameBoundary(() => usernamesSettings),
     // MSGR-15.7-DESKTOP: Block / Unblock a direct chat or request by its opaque row ref (server first, then one own-device blockSync).
     ...chatBlockBoundary(() => chatBlock),
+    ...nicknameBoundary(() => nicknames),
     // MSGR-16.12-DESKTOP: Help and About: this app's version, and a fixed named link (never a renderer URL) in the OS default browser.
     ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
     // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).

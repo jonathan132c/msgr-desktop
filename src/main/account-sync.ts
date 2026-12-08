@@ -79,7 +79,7 @@ export interface AccountSync {
   stats(): Readonly<{ applied: Readonly<Record<AccountFamily, number>>; unchanged: number; extensions: Readonly<{ acceptSync: number; draftSync: number; verifySync: number;
     /** MSGR-13.7-DESKTOP: applied conversation pins. */ convPinSync: number; /** MSGR-16.4-DESKTOP: applied username changes and links. */ usernameSync: number;
     usernameLinkSync: number; /** MSGR-16.9-DESKTOP: applied phone backup statuses (inbound only: emit refuses the kind). */ backupStatusSync: number;
-    /** MSGR-16.1-DESKTOP: applied number privacy. */ numberPrivacySync: number }> }>;
+    /** MSGR-16.1-DESKTOP: applied number privacy. */ numberPrivacySync: number; /** MSGR-18.6-DESKTOP: applied nicknames. */ nicknameSync: number }> }>;
   settled(): Promise<void>;
   stop(): void;
 }
@@ -128,7 +128,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
   const counts = Object.fromEntries(accountRefusals.map((r) => [r, 0])) as Record<AccountRefusal, number>;
   const applied = Object.fromEntries(accountFamilies.map((f) => [f, 0])) as Record<AccountFamily, number>;
   let unchanged = 0;
-  const extensions = { acceptSync: 0, draftSync: 0, verifySync: 0, convPinSync: 0, usernameSync: 0, usernameLinkSync: 0, backupStatusSync: 0, numberPrivacySync: 0 };
+  const extensions = { acceptSync: 0, draftSync: 0, verifySync: 0, convPinSync: 0, usernameSync: 0, usernameLinkSync: 0, backupStatusSync: 0, numberPrivacySync: 0, nicknameSync: 0 };
   /** Sent documents by outbox entry id (bounded), for a corrected re-send after 409/410. */
   const sent = new Map<string, Buffer>();
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
@@ -149,7 +149,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       const outcome = await applyAccountEvent(reducerPorts(r), event), family = familyOf(event);
       if (outcome === 'unchanged') unchanged++;
       else if (family === 'acceptSync' || family === 'draftSync' || family === 'verifySync' || family === 'convPinSync' || family === 'usernameSync'
-        || family === 'usernameLinkSync' || family === 'backupStatusSync' || family === 'numberPrivacySync') extensions[family]++;
+        || family === 'usernameLinkSync' || family === 'backupStatusSync' || family === 'numberPrivacySync' || family === 'nicknameSync') extensions[family]++;
       else applied[family]++;
       return outcome;
     } catch { counts.unavailable++; return null; } finally { ports.changed?.(); }

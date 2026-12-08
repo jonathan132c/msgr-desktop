@@ -14,6 +14,7 @@
     "build": "tsc && node scripts/copy-ui.mjs && node scripts/release-config.mjs && node scripts/server-config.mjs && node scripts/licenses.mjs && node scripts/release-notes.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "node scripts/check-syntax.mjs",
+    "contract:nickname-receipts": "node scripts/nickname-contract-receipts.mjs",
     "tokens": "node scripts/render-tokens.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
     "check": "npm run typecheck && npm run lint && npm test",

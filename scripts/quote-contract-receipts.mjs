@@ -56,7 +56,10 @@ export const collectQuoteReceipts = ({ kit, instance }) => collectConsumerReceip
  * The consumer-side receipts of one ticket over the published MSGR-7.5-IOS producer (MSGR-14.5-DESKTOP reuses this unchanged
  * through scripts/reaction-contract-receipts.mjs with its own proposal and scenarios).
  */
-export async function collectConsumerReceipts({ kit, instance, ticket, proposalFile, storeName, generatedBy, upstreamMutations, consumerMutations, tmpPrefix }) {
+export async function collectConsumerReceipts({ kit, instance, ticket, proposalFile, storeName, generatedBy, upstreamMutations, consumerMutations, tmpPrefix,
+  upstream: selected = upstream }) {
+  // MSGR-18.6-DESKTOP: the upstream producer is a parameter (default MSGR-7.5-IOS, so quote / reaction are unchanged).
+  const upstream = selected, consumedNames = upstream.names;
   const engine = join(kit, '.claude/skills/run-ticket-lane/engine');
   const gate = join(engine, 'contract_gate.py');
   const proposal = await readFile(join(root, proposalFile), 'utf8');
@@ -120,7 +123,7 @@ export async function collectConsumerReceipts({ kit, instance, ticket, proposalF
     const engineFiles = await Promise.all(['contract_gate.py', 'contract_checkers.py', 'lane_contracts.py'].map(async (file) =>
       ({ file, sha256: sha256(await readFile(join(engine, file), 'utf8')) })));
     return { ticket, generatedBy,
-      command: 'python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> MSGR-7.5-IOS --worktree <upstream|mutant>',
+      command: `python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/<instance> ${upstream.key} --worktree <upstream|mutant>`,
       engine: engineFiles, assignedNames: { exposes: [...exposedNames], dependsOn: [...consumedNames] },
       consumerProposal: { record: proposalFile, sha256: sha256(proposal) },
       upstreamProducers: [{ key: upstream.key, record: upstream.record, names: upstream.names, sha256: sha256(producer) }],

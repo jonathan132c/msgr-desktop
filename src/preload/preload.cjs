@@ -54,6 +54,8 @@
 // group chat's details by its row ref: state words and display strings only, never an aci, group id or key (MSGR-15.3-DESKTOP).
 // groups.members, groups.setRole, groups.remove, groups.setPermission and groups.leave list a group's roster by opaque per-launch
 // member refs, change a role, a member or a permission (re-checked in main: admins only) and leave the group (MSGR-15.4-DESKTOP).
+// nicknames.status and nicknames.set read and save a direct contact's private nickname by its row ref; display strings and a state
+// word only, never an aci or key; the nickname syncs to this account's own devices only (MSGR-18.6-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -77,7 +79,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-  'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave']);
+  'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave',
+  'nicknames.status', 'nicknames.set']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   && channel !== 'voice.recordStart'
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

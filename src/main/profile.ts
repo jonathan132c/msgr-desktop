@@ -41,6 +41,14 @@ export function httpsProfile(send: (method: 'GET', path: string, auth: DeviceAut
 }
 
 export const displayName = (name?: string | null, username?: string | null, contact?: string | null) => name || username || contact || 'Unknown';
+/**
+ * MSGR-18.6-DESKTOP: THE displayed-name precedence for a contact, which every surface reads (chats.ts rows / picker / requests /
+ * group member names, and through their titles the conversation header, contact profile, notifications, quotes and safety copy;
+ * main.ts's profileName port for sync.ts / stories.ts): this account's private nickname, then the decrypted profile name, then
+ * the known username, then the synced title, else Unknown. Never an aci or phone number.
+ */
+export const displayedName = (nickname?: string | null, name?: string | null, username?: string | null, contact?: string | null) =>
+  displayName(nickname || name, username, contact);
 export function phoneLabels(conversations: NonNullable<ReturnType<typeof readApplied>>['conversations']) {
   const labels = new Map<string, string>();
   for (const { kind, recipientAci, title } of conversations) {

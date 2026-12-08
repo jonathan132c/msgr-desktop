@@ -237,11 +237,34 @@ export const numberPrivacyEnums = Object.freeze({ 'numberPrivacySync.kind': numb
 export type NumberVisibility = (typeof numberVisibilities)[number];
 export type FindByNumber = (typeof findByNumberValues)[number];
 export type NumberPrivacySync = Readonly<{ v: 1; kind: 'numberPrivacySync'; timestamp: number; numberVisibility: NumberVisibility; findByNumber: FindByNumber }>;
+/**
+ * MSGR-18.6-DESKTOP: msgr-nickname-sync-v1 (producer MSGR-18.5-IOS; consumed, contracts/msgr-18-6-desktop.yaml), kept apart
+ * exactly like the extensions above. A private nickname this account gave a contact, synced to its own devices only:
+ *   nicknameSync {v, kind, timestamp, peerAci, nickname}, written in EXACTLY that key order (nicknameFieldOrder; the ticket's
+ *   byte-exact vectors, so never the sorted canonical form), every field required and none nullable; peerAci a lowercase UUID;
+ *   nickname '' when removed, else 1..maxNicknameGraphemes user-perceived characters (grapheme clusters) with no leading or
+ *   trailing whitespace. Newest timestamp per peerAci wins; an equal or older one is ignored (account-sync-reducers.ts).
+ */
+export const nicknameKinds = Object.freeze(['nicknameSync'] as const);
+export const nicknameFieldOrder = Object.freeze(['v', 'kind', 'timestamp', 'peerAci', 'nickname'] as const);
+export const nicknameWire = Object.freeze({ v: 'v', 'nicknameSync.kind': 'kind', 'nicknameSync.timestamp': 'timestamp', 'nicknameSync.peerAci': 'peerAci',
+  'nicknameSync.nickname': 'nickname' } as const);
+export const nicknameOptional = Object.freeze([] as const);
+export const nicknameNullable = Object.freeze([] as const);
+export const nicknameEnums = Object.freeze({ 'nicknameSync.kind': nicknameKinds } as const);
+export const maxNicknameGraphemes = 32;
+export type NicknameSync = Readonly<{ v: 1; kind: 'nicknameSync'; timestamp: number; peerAci: string; nickname: string }>;
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** User-perceived characters (grapheme clusters) of `text`. */
+export const graphemeCount = (text: string): number => { let n = 0; for (const _ of graphemes.segment(text)) n++; return n; };
+/** A stored / synced nickname: '' (removed) or 1..32 grapheme clusters, already trimmed. */
+export const validNickname = (v: unknown): v is string => typeof v === 'string' && v.length <= 1024 && v.trim() === v
+  && !v.includes('\0') && (v === '' || graphemeCount(v) <= maxNicknameGraphemes);
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
 export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync | UsernameLinkSync | BackupStatusSync
-  | NumberPrivacySync;
+  | NumberPrivacySync | NicknameSync;
 export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind']
-  | UsernameLinkSync['kind'] | BackupStatusSync['kind'] | NumberPrivacySync['kind'];
+  | UsernameLinkSync['kind'] | BackupStatusSync['kind'] | NumberPrivacySync['kind'] | NicknameSync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -303,9 +326,10 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
   backupStatusSync: (v) => head(v, 'backupStatusSync', ['state', 'plan', 'lastSuccessAt']) && backupStatusConsistent(v.state, v.plan, v.lastSuccessAt, v.timestamp as number),
   numberPrivacySync: (v) => head(v, 'numberPrivacySync', ['numberVisibility', 'findByNumber']) && (numberVisibilities as readonly unknown[]).includes(v.numberVisibility)
     && (findByNumberValues as readonly unknown[]).includes(v.findByNumber),
+  nicknameSync: (v) => head(v, 'nicknameSync', ['peerAci', 'nickname']) && isLowerUuid(v.peerAci) && validNickname(v.nickname),
 };
 const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds,
-  ...usernameStateKinds, ...usernameLinkStateKinds, ...backupStatusKinds, ...numberPrivacyKinds];
+  ...usernameStateKinds, ...usernameLinkStateKinds, ...backupStatusKinds, ...numberPrivacyKinds, ...nicknameKinds];
 function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {
@@ -330,9 +354,15 @@ export function refusalOf(bytes: Uint8Array): 'unsupported' | 'malformed' {
   return isObject(value) && value.v === syncDocumentVersion && typeof value.kind === 'string'
     && !knownKinds.includes(value.kind) ? 'unsupported' : 'malformed';
 }
-/** The padded canonical bytes of one event; throws unless the event is itself a valid closed document. */
+/**
+ * The padded canonical bytes of one event; throws unless the event is itself a valid closed document. MSGR-18.6-DESKTOP: a
+ * nicknameSync is written in the producer's fixed key order (nicknameFieldOrder), byte for byte its vectors.
+ */
 export function encodeAccountDocument(event: LinkedEvent): Buffer {
-  const json = canonicalJson(event);
+  if (event.kind === 'nicknameSync' && !valid(event)) throw new Error('account event refused');
+  const json = event.kind === 'nicknameSync'
+    ? JSON.stringify(Object.fromEntries(nicknameFieldOrder.map((k) => [k, (event as Record<string, unknown>)[k]])))
+    : canonicalJson(event);
   if (!valid(JSON.parse(json))) throw new Error('account event refused');
   return pad(Buffer.from(json, 'utf8'));
 }

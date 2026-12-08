@@ -323,10 +323,12 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const safetyNodes = [];
   if (withSafety) {
     // MSGR-18.3-DESKTOP (`contactProfile`): the screen's Back first, and the changed warning in the conversation before the transcript.
-    const changedNode = tree(element('div', 'safety-changed'), element('button', 'safety-accept'));
+    const changedNode = tree(element('div', 'safety-changed'), ...(withContact ? [element('p', 'safety-changed-text')] : []), element('button', 'safety-accept')); // MSGR-18.6-DESKTOP: the named warning text
     if (withContact) conversation.insertBefore(changedNode, byId.get('transcript'));
     const section = tree(element('section', 'safety'), withContact ? element('button', 'safety-back') : changedNode, element('div', 'safety-digits'),
-      element('canvas', 'safety-qr'), element('span', 'safety-state'), element('button', 'safety-verify'), element('p', 'safety-help'), element('p', 'safety-note'));
+      element('canvas', 'safety-qr'), element('span', 'safety-state'), element('button', 'safety-verify'), element('p', 'safety-help'),
+      ...(withContact ? [element('p', 'safety-nickname'), element('p', 'safety-footnote')] : []), element('p', 'safety-note')); // MSGR-18.6-DESKTOP
+    for (const id of ['safety-nickname', 'safety-footnote']) if (byId.get(id)) byId.get(id)._hidden = true;
     section._hidden = true; byId.get('safety-changed')._hidden = true; byId.get('safety-changed').setAttribute('role', 'alert'); byId.get('safety-accept').disabled = true;
     byId.get('safety-digits').setAttribute('role', 'group'); byId.get('safety-digits').setAttribute('aria-label', 'Safety number');
     byId.get('safety-qr')._hidden = true; byId.get('safety-verify')._hidden = true; byId.get('safety-help')._hidden = true; byId.get('safety-note')._hidden = true;

@@ -86,7 +86,8 @@ const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-2
 
 test('MSGR-15.4: the proposal exposes only the five member channels and no wire or account-sync kind; its PATCH facts are the codec\'s', () => {
   assert.equal(members.key, 'MSGR-15.4-DESKTOP');
-  assert.deepEqual(members.exposedSurface, { capabilities: Object.keys(capabilities).slice(-5), registrationApi: false, recoveryKeyApi: false });
+  assert.deepEqual(members.exposedSurface, { capabilities: ['groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave'], registrationApi: false, recoveryKeyApi: false });
+  for (const channel of members.exposedSurface.capabilities) assert.ok(Object.hasOwn(capabilities, channel), `${channel} is in the registry`);
   assert.deepEqual(members.exposes, []);
   assert.deepEqual(members.dependsOn.map((d) => d.name), ['msgr-server-patch-group-request-v1', 'msgr-server-group-record-response-v1']);
   const [patch, get] = members.dependsOn;

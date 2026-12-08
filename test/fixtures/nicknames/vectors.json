@@ -1,0 +1,5 @@
+{
+  "provenance": "MSGR-18.6-DESKTOP ticket task 9 (byte-exact after encoding), the same bytes as MSGR-18.5-IOS Tests/Fixtures/linked-account-state-vectors.json (producer of msgr-nickname-sync-v1); keys in exactly the order v, kind, timestamp, peerAci, nickname",
+  "set": "{\"v\":1,\"kind\":\"nicknameSync\",\"timestamp\":1767225600000,\"peerAci\":\"0f8c2a4e-6b1d-4f3a-9c7e-2d5b8a1e4f60\",\"nickname\":\"Mars\"}",
+  "remove": "{\"v\":1,\"kind\":\"nicknameSync\",\"timestamp\":1767225660000,\"peerAci\":\"0f8c2a4e-6b1d-4f3a-9c7e-2d5b8a1e4f60\",\"nickname\":\"\"}"
+}
