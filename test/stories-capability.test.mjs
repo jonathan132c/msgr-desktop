@@ -18,7 +18,8 @@ const memoryStore = () => { const m = new Map(); return { get: (ns, id) => m.get
 const call = (handlers, channel, payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload });
 
 test('MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-19, -16), ['stories.status', 'stories.list', 'stories.setEnabled']);
+  // MSGR-23.20-DESKTOP: stories.post follows them (one more channel after the three).
+  assert.deepEqual(Object.keys(capabilities).slice(-20, -17), ['stories.status', 'stories.list', 'stories.setEnabled']);
   assert.deepEqual(capabilities['stories.status'], { request: {}, response: { schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['stories.list'], { request: { index: 'number' },
     response: { schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' } });
@@ -175,6 +176,41 @@ test('MSGR-23.4: expiry invalidates an aggregated snapshot before the sweep even
   assert.equal(stories.revision(), status.revision + 1, 'physical cleanup does not repeat the visible expiry');
 });
 
+// MSGR-23.20-DESKTOP (tests named MSGR-23.20): stories.post through the PRODUCTION dispatcher over stories-boundary.ts and a recording
+// poster; the main-process fan-out itself is test/stories-post.test.mjs.
+const post = { text: 'Moving day is Sunday.', background: 'moss', font: 'display', link: '', audience: 'my-story' };
+const recordingPoster = (state = 'posted') => { const calls = []; return { calls, post: async (input) => { calls.push(input); return state; } }; };
+test('MSGR-23.20: the registry gains stories.post right after stories.setEnabled: {text, background, font, link, audience} -> {schemaVersion, state, note}, no aci, key or recipient field', () => {
+  const keys = Object.keys(capabilities);
+  assert.equal(keys[keys.indexOf('stories.setEnabled') + 1], 'stories.post');
+  assert.deepEqual(capabilities['stories.post'], { request: { text: 'string', background: 'string', font: 'string', link: 'string', audience: 'string' },
+    response: { schemaVersion: 'number', state: 'string', note: 'string' } });
+});
+
+test('MSGR-23.20 AC3/AC7: a malformed or out-of-bounds post (701 characters, blank, off-set background / font, http link, another audience) is refused whole before the poster', async () => {
+  const poster = recordingPoster(), handlers = boundaryModule.storiesBoundary(() => null, () => poster);
+  for (const [name, payload] of [['701 characters', { ...post, text: 'x'.repeat(701) }], ['blank', { ...post, text: ' \n ' }], ['background', { ...post, background: '#3e6b14' }],
+    ['font', { ...post, font: 'serif' }], ['http link', { ...post, link: 'http://example.org' }], ['audience', { ...post, audience: 'everyone' }],
+    ['extra field', { ...post, to: 'x' }], ['missing field', { text: 'x', background: 'moss', font: 'display', link: '' }], ['mistyped', { ...post, text: 7 }],
+    ['wire hex instead of the swatch word', { ...post, background: '#3E6B14' }]]) {
+    assert.equal(validateCapabilityRequest('stories.post', payload).ok, false, name);
+    await assert.rejects(call(handlers, 'stories.post', payload), /capability refused/, name);
+  }
+  assert.equal(poster.calls.length, 0, 'no refused request reached the poster');
+  assert.equal(validateCapabilityRequest('stories.post', { ...post, text: 'x'.repeat(700), link: 'https://example.org/rally' }).ok, true, '700 characters and an https link pass');
+});
+
+test('MSGR-23.20 AC5: the boundary relays the poster\'s state; failed carries the main process\'s note; no poster (unlinked) is unavailable', async () => {
+  for (const state of ['posted', 'failed', 'refused', 'unavailable']) {
+    const poster = recordingPoster(state), handlers = boundaryModule.storiesBoundary(() => null, () => poster);
+    assert.deepEqual(await call(handlers, 'stories.post', post), { schemaVersion: 1, state, note: state === 'failed' ? "Couldn't post. Check your connection." : '' }, state);
+    assert.deepEqual(poster.calls, [post]);
+  }
+  assert.deepEqual(await call(boundaryModule.storiesBoundary(() => null), 'stories.post', post), { schemaVersion: 1, state: 'unavailable', note: '' });
+  // A poster answering anything outside the closed set is refused by the dispatcher's response check.
+  await assert.rejects(call(boundaryModule.storiesBoundary(() => null, () => recordingPoster('sent')), 'stories.post', post), /capability refused/);
+});
+
 test('MSGR-23.4: main.ts composes stories as the ONE store-backed service: handed to the message path, swept at launch before the link flow, served while linked, stopped at quit', async () => {
   const main = await read('src/main/main.ts');
   assert.match(main, /import \{ createStories \} from '\.\/stories\.js';/); assert.match(main, /import \{ storiesBoundary \} from '\.\/stories-boundary\.js';/);
@@ -184,7 +220,8 @@ test('MSGR-23.4: main.ts composes stories as the ONE store-backed service: hande
   assert.ok(compose.indexOf('await stories.start()') > 0 && compose.indexOf('await stories.start()') < compose.indexOf('link = createLinkFlow('), 'swept before the link flow exists');
   const messages = main.slice(main.indexOf('function composeMessages'), main.indexOf('// Encrypted attachments'));
   assert.match(messages, /stories: \(\) => stories,/);
-  assert.match(main, /\.\.\.storiesBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? stories : null\)\)/);
+  // MSGR-23.20-DESKTOP: the boundary also takes the story poster, served under the same linked condition.
+  assert.match(main, /\.\.\.storiesBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? stories : null\), \(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? storyPoster : null\)\)/);
   assert.match(main, /app\.on\('will-quit', \(\) => \{[^\n]*stories\.stop\(\);/);
   const unlink = main.slice(main.indexOf('closeStore: async'), main.indexOf('wipeState: (pending)'));
   assert.ok(unlink.indexOf('stories.stop()') < unlink.indexOf('openStore = null'), 'timer work is cancelled before unlink removes the store port');

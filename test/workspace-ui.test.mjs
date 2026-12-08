@@ -301,13 +301,15 @@ test('the conversation header exposes avatar, name, verified state, timer, call,
   const order = ['data-region="conversation-header"', 'data-region="pinned"', 'data-region="transcript"', 'data-region="composer"'].map((s) => html.indexOf(s));
   assert.deepEqual([...order].sort((a, b) => a - b), order); assert.ok(order[0] > 0);
 });
-test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields, the folder names and the profile fields', async () => {
+test('the composer is the workspace\'s one multi-line field (MSGR-14.1-DESKTOP; New story\'s text, MSGR-23.20-DESKTOP, the other); the only other text inputs are the picker filter, the two search fields, the folder names, the profile fields and the story link', async () => {
   const html = await read('src/renderer/index.html');
   // MSGR-14.1-DESKTOP: the composer is a real field (compose.js), the design's 48 px field as a textarea; Send is enabled by
   // compose.js once there is text; Add attachment is disabled in the markup and enabled by compose.js once a chat is open
   // (MSGR-14.10-DESKTOP: attachments-ui.test.mjs), so without the bridge it stays inert.
   assert.deepEqual([...html.matchAll(/<textarea\b[^>]*>/gi)].map((m) => m[0]),
-    ['<textarea id="composer-field" class="composer-field" rows="1" maxlength="4096" placeholder="Message" aria-label="Message" autocomplete="off">']);
+    ['<textarea id="composer-field" class="composer-field" rows="1" maxlength="4096" placeholder="Message" aria-label="Message" autocomplete="off">',
+      // MSGR-23.20-DESKTOP: New story's text (story-compose.js; at most 700 characters, sent only through stories.post).
+      '<textarea id="story-text" class="story-text-input" maxlength="700" rows="1" placeholder="Type something" aria-label="Story text">']);
   assert.match(html, /<button id="composer-send" class="button-accent" type="button" disabled>Send<\/button>/);
   assert.match(html, /<button id="composer-attach" class="button-icon" type="button" aria-label="Add attachment" disabled>/);
   // MSGR-13.2-DESKTOP adds the New message picker's local contact filter (chats.js; never sent); MSGR-13.3-DESKTOP the
@@ -343,7 +345,9 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     // MSGR-15.1-DESKTOP: Settings > Profile's fields (profile-edit.js; the same profiles.editSave path as onboarding's).
     '<input id="profile-edit-first" class="profile-edit-input" type="text" autocomplete="given-name">',
     '<input id="profile-edit-last" class="profile-edit-input" type="text" autocomplete="family-name">',
-    '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">']);
+    '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">',
+    // MSGR-23.20-DESKTOP: New story's link field (story-compose.js; https only, leaves only through stories.post to the main process).
+    '<input id="story-link-input" class="story-link-input" type="url" placeholder="Paste an https link" aria-label="Link address" aria-describedby="story-link-note">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
   // Validate CSS declarations, excluding the artboard's token aliases quoted in comments.

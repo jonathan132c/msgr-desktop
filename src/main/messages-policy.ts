@@ -1,9 +1,10 @@
 import { acceptedPeers, readAccountState, type AccountState } from './account-sync-reducers.js';
 import type { ChatMember } from './chats.js';
-import type { DeliveredEnvelope } from './delivery-codec.js';
+import { maxBatchMessages, type DeliveredEnvelope, type SendAnswer } from './delivery-codec.js';
 import type { MessageRefusal } from './messages-api.js';
 import { decodePeerDocument } from './messages-codec.js';
 import { activeIn } from './messages-group.js';
+import { device, type Progress } from './messages-progress.js';
 import { readPrivacySettings } from './privacy-state.js';
 import { readApplied, type Ready } from './sync.js';
 
@@ -49,6 +50,26 @@ export function retainedReceiptGated(r: Ready, item: Readonly<{ peerAci: string;
   const bytes = Buffer.from(item.doc, 'base64'), doc = decodePeerDocument(bytes);
   bytes.fill(0);
   return doc?.kind === 'receipt' && (blockedDirect(r, item.peerAci) || (doc.type === 'read' && !readReceiptsOn(r)));
+}
+/**
+ * A direct entry's 409/410 answer applied to `progress`'s device set for `aci` (messages.ts correct(), split out so MSGR-23.20-DESKTOP's
+ * story fan-out corrects exactly as a message does): 409 drops the extra devices and adds the missing ones (to be installed), 410
+ * marks the named known devices for a fresh session. False (nothing changed, so nothing to re-send) when the answer changes
+ * nothing or would leave no device.
+ */
+export function correctDirectDevices(progress: Pick<Progress, 'devices' | 'refresh'>, aci: string, answer: SendAnswer): boolean {
+  if (answer.kind !== 'mismatched-devices' && answer.kind !== 'stale-devices') return false;
+  const valid = (ids: readonly number[]) => ids.filter(device), sorted = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
+  const devices = progress.devices[aci] ?? [1], refresh = progress.refresh[aci] ?? [];
+  let nextDevices = devices, nextRefresh = refresh;
+  if (answer.kind === 'mismatched-devices') {
+    const extra = new Set(valid(answer.extraDevices)), missing = valid(answer.missingDevices);
+    nextDevices = sorted([...devices.filter((d) => !extra.has(d)), ...missing]).slice(0, maxBatchMessages);
+    nextRefresh = sorted([...refresh.filter((d) => !extra.has(d)), ...missing]);
+  } else nextRefresh = sorted([...refresh, ...valid(answer.staleDevices).filter((d) => devices.includes(d))]);
+  if (nextDevices.length === 0 || (nextDevices.join() === devices.join() && nextRefresh.join() === refresh.join())) return false;
+  progress.devices[aci] = nextDevices; progress.refresh[aci] = nextRefresh;
+  return true;
 }
 /**
  * The chat an authorized sender's 1:1 text belongs to, or a refusal reason (decided BEFORE anything is decrypted; messages.ts

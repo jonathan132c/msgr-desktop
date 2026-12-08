@@ -45,7 +45,8 @@
 // backups.status is Settings > Secure backups: the phone-synced backup status, read-only (MSGR-16.9-DESKTOP);
 // appearance.status and appearance.set read and persist this computer's System / Light / Dark choice, a mode word only,
 // never synced (MSGR-16.5-DESKTOP); stories.status, stories.list and stories.setEnabled are the Stories rail entry's list
-// rows by index and the local Settings > Privacy Stories switch (MSGR-23.4-DESKTOP).
+// rows by index and the local Settings > Privacy Stories switch (MSGR-23.4-DESKTOP); stories.post posts one text story to
+// My story, answered by a state word and the main process's note (MSGR-23.20-DESKTOP).
 // privacy.status and privacy.set read and change the Privacy screen's four synced settings by name + value (MSGR-16.1-DESKTOP).
 // notify.next takes the next in-window reaction notification: title, body and an opaque row ref (MSGR-19.6-DESKTOP).
 // profiles.editView, profiles.pickPicture and profiles.editSave edit and publish this account's own profile: the prefill, the
@@ -73,7 +74,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
   'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
   'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
-  'stories.status', 'stories.list', 'stories.setEnabled',
+  'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
