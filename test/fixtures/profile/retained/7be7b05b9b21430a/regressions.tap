@@ -1,0 +1,2021 @@
+TAP version 13
+# Subtest: AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map
+ok 1 - AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map
+  ---
+  duration_ms: 1.654792
+  type: 'test'
+  ...
+# Subtest: AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling
+ok 2 - AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling
+  ---
+  duration_ms: 0.187208
+  type: 'test'
+  ...
+# Subtest: AC3: the proposal re-carries every published producer fact unchanged (the published MSGR-7.5-IOS record)
+ok 3 - AC3: the proposal re-carries every published producer fact unchanged (the published MSGR-7.5-IOS record)
+  ---
+  duration_ms: 0.89475
+  type: 'test'
+  ...
+# Subtest: AC3 schema: the retained published schema resolves and its required sets, enums and closure equal the decoder's, object by object
+ok 4 - AC3 schema: the retained published schema resolves and its required sets, enums and closure equal the decoder's, object by object
+  ---
+  duration_ms: 3.1865
+  type: 'test'
+  ...
+# Subtest: AC3 counterpart: every retained MSGR-7.5-IOS producer vector decodes, round-trips byte-for-byte through the production encoder and conforms to the schema
+ok 5 - AC3 counterpart: every retained MSGR-7.5-IOS producer vector decodes, round-trips byte-for-byte through the production encoder and conforms to the schema
+  ---
+  duration_ms: 1.470084
+  type: 'test'
+  ...
+# Subtest: AC3 closed inventory: an unknown kind, unknown/null/mistyped field, wrong enum spelling, v != 1 or a bad folder list refuses the WHOLE document
+ok 6 - AC3 closed inventory: an unknown kind, unknown/null/mistyped field, wrong enum spelling, v != 1 or a bad folder list refuses the WHOLE document
+  ---
+  duration_ms: 0.605625
+  type: 'test'
+  ...
+# Subtest: AC4: every mutation applies exactly once to the record bytes it claims
+ok 7 - AC4: every mutation applies exactly once to the record bytes it claims
+  ---
+  duration_ms: 0.225583
+  type: 'test'
+  ...
+# Subtest: AC4: the retained contract_gate.py receipts checked these exact records and schema, and every scenario held
+ok 8 - AC4: the retained contract_gate.py receipts checked these exact records and schema, and every scenario held
+  ---
+  duration_ms: 1.679917
+  type: 'test'
+  ...
+# Subtest: AC4 publish: the real contract_gate.py --publish wrote this exact proposal into an isolated store copy, and its read-back matches
+ok 9 - AC4 publish: the real contract_gate.py --publish wrote this exact proposal into an isolated store copy, and its read-back matches
+  ---
+  duration_ms: 1.252792
+  type: 'test'
+  ...
+# Subtest: MSGR-11.110 N1 validated account snapshots and chat selectors reuse unchanged committed state, own their collections and reject malformed replacements
+ok 10 - MSGR-11.110 N1 validated account snapshots and chat selectors reuse unchanged committed state, own their collections and reject malformed replacements
+  ---
+  duration_ms: 1156.150166
+  type: 'test'
+  ...
+# Subtest: AC1 table covers every event family of the closed inventory exactly once
+ok 11 - AC1 table covers every event family of the closed inventory exactly once
+  ---
+  duration_ms: 0.182084
+  type: 'test'
+  ...
+# Subtest: AC1 phone -> desktop: the retained MSGR-7.5-IOS producer bytes apply through the production path, each state once
+ok 12 - AC1 phone -> desktop: the retained MSGR-7.5-IOS producer bytes apply through the production path, each state once
+  ---
+  duration_ms: 5165.016916
+  type: 'test'
+  ...
+# Subtest: AC1 phone -> desktop: every table row applies once and lands in the store it names (history, activity, synced rows, settings)
+ok 13 - AC1 phone -> desktop: every table row applies once and lands in the store it names (history, activity, synced rows, settings)
+  ---
+  duration_ms: 6348.950583
+  type: 'test'
+  ...
+# Subtest: AC1 desktop -> phone: every family leaves as one own-aci sync entry the phone decrypts to a schema-valid producer document
+ok 14 - AC1 desktop -> phone: every family leaves as one own-aci sync entry the phone decrypts to a schema-valid producer document
+  ---
+  duration_ms: 4867.586417
+  type: 'test'
+  ...
+# Subtest: AC1 duplicate delivery: a redelivered envelope guid is stored, decrypted and applied once
+ok 15 - AC1 duplicate delivery: a redelivered envelope guid is stored, decrypted and applied once
+  ---
+  duration_ms: 731.4925
+  type: 'test'
+  ...
+# Subtest: AC1 replay: the same changes again under new guids (and the whole table twice) converge with zero further writes
+ok 16 - AC1 replay: the same changes again under new guids (and the whole table twice) converge with zero further writes
+  ---
+  duration_ms: 9930.719875
+  type: 'test'
+  ...
+# Subtest: AC1 concurrent changes: last writer wins per state key, an equal timestamp is decided by UTF-8 bytes (the producer's documented winner)
+ok 17 - AC1 concurrent changes: last writer wins per state key, an equal timestamp is decided by UTF-8 bytes (the producer's documented winner)
+  ---
+  duration_ms: 2608.205625
+  type: 'test'
+  ...
+# Subtest: AC1 offline catch-up: a backlog persisted while the app was not processing applies once, in order, on the next launch; a further relaunch re-applies nothing
+ok 18 - AC1 offline catch-up: a backlog persisted while the app was not processing applies once, in order, on the next launch; a further relaunch re-applies nothing
+  ---
+  duration_ms: 2089.945
+  type: 'test'
+  ...
+# Subtest: AC1 offline catch-up desktop -> phone: a change that could not be sealed offline is retained, survives a quit, and reaches the phone once on reconnect
+ok 19 - AC1 offline catch-up desktop -> phone: a change that could not be sealed offline is retained, survives a quit, and reaches the phone once on reconnect
+  ---
+  duration_ms: 451.002042
+  type: 'test'
+  ...
+# Subtest: AC1 a failed inbound apply is retained, not lost: applied once when the store recovers (relaunch, or the next document)
+ok 20 - AC1 a failed inbound apply is retained, not lost: applied once when the store recovers (relaunch, or the next document)
+  ---
+  duration_ms: 758.634042
+  type: 'test'
+  ...
+# Subtest: AC1 authorization: a foreign aci is refused BEFORE decryption, a foreign identity by the trust check, tampered ciphertext as decrypt; none applies
+ok 21 - AC1 authorization: a foreign aci is refused BEFORE decryption, a foreign identity by the trust check, tampered ciphertext as decrypt; none applies
+  ---
+  duration_ms: 714.901625
+  type: 'test'
+  ...
+# Subtest: AC1 another own device: the 409 corrects the account set (phone kept), the change is re-sent at once to both, and both decrypt it
+ok 22 - AC1 another own device: the 409 corrects the account set (phone kept), the change is re-sent at once to both, and both decrypt it
+  ---
+  duration_ms: 706.746834
+  type: 'test'
+  ...
+# Subtest: AC1 the received hook is wired in the production composition root (main.ts), not only in the harness
+ok 23 - AC1 the received hook is wired in the production composition root (main.ts), not only in the harness
+  ---
+  duration_ms: 0.775916
+  type: 'test'
+  ...
+# Subtest: MSGR-16.1 privacySync: offline local change and concurrent later phone change converge on BOTH devices after resume
+ok 24 - MSGR-16.1 privacySync: offline local change and concurrent later phone change converge on BOTH devices after resume
+  ---
+  duration_ms: 789.604666
+  type: 'test'
+  ...
+# Subtest: MSGR-16.1 privacySync: duplicate GUID and same document under a new GUID apply exactly once
+ok 25 - MSGR-16.1 privacySync: duplicate GUID and same document under a new GUID apply exactly once
+  ---
+  duration_ms: 614.604291
+  type: 'test'
+  ...
+# Subtest: MSGR-16.1 privacySync: restart while the offline outbox holds a change preserves its effective value and delivers once
+ok 26 - MSGR-16.1 privacySync: restart while the offline outbox holds a change preserves its effective value and delivers once
+  ---
+  duration_ms: 602.646042
+  type: 'test'
+  ...
+# Subtest: MSGR-16.1 privacySync: restart mid-inbound-backlog retries a failed encrypted state write and converges without echo
+ok 27 - MSGR-16.1 privacySync: restart mid-inbound-backlog retries a failed encrypted state write and converges without echo
+  ---
+  duration_ms: 711.76225
+  type: 'test'
+  ...
+# Subtest: MSGR-16.1 numberPrivacySync: offline local change and concurrent later phone change converge on BOTH devices after resume
+ok 28 - MSGR-16.1 numberPrivacySync: offline local change and concurrent later phone change converge on BOTH devices after resume
+  ---
+  duration_ms: 736.370083
+  type: 'test'
+  ...
+# Subtest: MSGR-16.1 numberPrivacySync: duplicate GUID and same document under a new GUID apply exactly once
+ok 29 - MSGR-16.1 numberPrivacySync: duplicate GUID and same document under a new GUID apply exactly once
+  ---
+  duration_ms: 608.174459
+  type: 'test'
+  ...
+# Subtest: MSGR-16.1 numberPrivacySync: restart while the offline outbox holds a change preserves its effective value and delivers once
+ok 30 - MSGR-16.1 numberPrivacySync: restart while the offline outbox holds a change preserves its effective value and delivers once
+  ---
+  duration_ms: 576.438084
+  type: 'test'
+  ...
+# Subtest: MSGR-16.1 numberPrivacySync: restart mid-inbound-backlog retries a failed encrypted state write and converges without echo
+ok 31 - MSGR-16.1 numberPrivacySync: restart mid-inbound-backlog retries a failed encrypted state write and converges without echo
+  ---
+  duration_ms: 636.063083
+  type: 'test'
+  ...
+# Subtest: the record cites the MSGR-10.1-XREPO decision and states Electron as chosen
+ok 32 - the record cites the MSGR-10.1-XREPO decision and states Electron as chosen
+  ---
+  duration_ms: 0.440583
+  type: 'test'
+  ...
+# Subtest: the record names the Tauri and native alternatives with why each was rejected
+ok 33 - the record names the Tauri and native alternatives with why each was rejected
+  ---
+  duration_ms: 0.088292
+  type: 'test'
+  ...
+# Subtest: the record names every OS floor
+ok 34 - the record names every OS floor
+  ---
+  duration_ms: 0.064667
+  type: 'test'
+  ...
+# Subtest: the record states the AGPL implications
+ok 35 - the record states the AGPL implications
+  ---
+  duration_ms: 0.04475
+  type: 'test'
+  ...
+# Subtest: the record defines the native protocol/storage module boundary outside the renderer
+ok 36 - the record defines the native protocol/storage module boundary outside the renderer
+  ---
+  duration_ms: 0.055375
+  type: 'test'
+  ...
+# Subtest: the 400 MB budget is recorded as unresolved, never as met
+ok 37 - the 400 MB budget is recorded as unresolved, never as met
+  ---
+  duration_ms: 0.104916
+  type: 'test'
+  ...
+# Subtest: the record states no standalone registration or recovery-key API is exposed
+ok 38 - the record states no standalone registration or recovery-key API is exposed
+  ---
+  duration_ms: 0.061125
+  type: 'test'
+  ...
+# Subtest: the contract record is this ticket's hand-off of the MSGR-10.1-XREPO decision and cites this ADR
+ok 39 - the contract record is this ticket's hand-off of the MSGR-10.1-XREPO decision and cites this ADR
+  ---
+  duration_ms: 1.129125
+  type: 'test'
+  ...
+# Subtest: the contract record names the Tauri and native alternatives as rejected
+ok 40 - the contract record names the Tauri and native alternatives as rejected
+  ---
+  duration_ms: 0.510417
+  type: 'test'
+  ...
+# Subtest: the contract record carries every OS floor the ADR names
+ok 41 - the contract record carries every OS floor the ADR names
+  ---
+  duration_ms: 0.819041
+  type: 'test'
+  ...
+# Subtest: the contract record carries the AGPL license and its implications, matching package.json
+ok 42 - the contract record carries the AGPL license and its implications, matching package.json
+  ---
+  duration_ms: 0.164542
+  type: 'test'
+  ...
+# Subtest: the contract record carries the native module boundary with no protocol keys in the renderer
+ok 43 - the contract record carries the native module boundary with no protocol keys in the renderer
+  ---
+  duration_ms: 0.100833
+  type: 'test'
+  ...
+# Subtest: the contract record carries the 400 MB budget as unresolved
+ok 44 - the contract record carries the 400 MB budget as unresolved
+  ---
+  duration_ms: 0.065916
+  type: 'test'
+  ...
+# Subtest: the contract record exposes exactly the registry capabilities and no registration or recovery-key API
+ok 45 - the contract record exposes exactly the registry capabilities and no registration or recovery-key API
+  ---
+  duration_ms: 34.502625
+  type: 'test'
+  ...
+# Subtest: the reviewed schema: an opaque message ref in; a state and, only when ready, the thumbnail size and its RGBA (base64) out
+ok 46 - the reviewed schema: an opaque message ref in; a state and, only when ready, the thumbnail size and its RGBA (base64) out
+  ---
+  duration_ms: 0.65175
+  type: 'test'
+  ...
+# Subtest: shown, unlocked, linked: a ready image answers its thumbnail pixels; a non-image file answers none (no pixels)
+ok 47 - shown, unlocked, linked: a ready image answers its thumbnail pixels; a non-image file answers none (no pixels)
+  ---
+  duration_ms: 4562.073166
+  type: 'test'
+  ...
+# Subtest: hidden (minimized) ALONE: the thumbnail answer is protected with no pixel field; lifting it answers the pixels again
+ok 48 - hidden (minimized) ALONE: the thumbnail answer is protected with no pixel field; lifting it answers the pixels again
+  ---
+  duration_ms: 3420.840958
+  type: 'test'
+  ...
+# Subtest: locked (lock-screen) ALONE: the thumbnail answer is protected with no pixel field; lifting it answers the pixels again
+ok 49 - locked (lock-screen) ALONE: the thumbnail answer is protected with no pixel field; lifting it answers the pixels again
+  ---
+  duration_ms: 3323.889083
+  type: 'test'
+  ...
+# Subtest: unlinked ALONE (the store closed, as the one wipe closes it first): protected, and nothing is read
+ok 50 - unlinked ALONE (the store closed, as the one wipe closes it first): protected, and nothing is read
+  ---
+  duration_ms: 2815.259208
+  type: 'test'
+  ...
+# Subtest: refused whole: a malformed ref, and a ref that is not a live message of a listed chat (deleted), never reach the store
+ok 51 - refused whole: a malformed ref, and a ref that is not a live message of a listed chat (deleted), never reach the store
+  ---
+  duration_ms: 2613.764833
+  type: 'test'
+  ...
+# Subtest: explicit unlink (Unlink this computer, confirmed): the production unlink service wipes and the protection answers protected at once
+ok 52 - explicit unlink (Unlink this computer, confirmed): the production unlink service wipes and the protection answers protected at once
+  ---
+  duration_ms: 354.065042
+  type: 'test'
+  ...
+# Subtest: timer-driven idle expiry (day 45 on the controlled idle clock): the same wipe, and the protection answers protected
+ok 53 - timer-driven idle expiry (day 45 on the controlled idle clock): the same wipe, and the protection answers protected
+  ---
+  duration_ms: 283.722667
+  type: 'test'
+  ...
+# Subtest: the registry holds exactly the reviewed capabilities and is frozen
+ok 54 - the registry holds exactly the reviewed capabilities and is frozen
+  ---
+  duration_ms: 0.786
+  type: 'test'
+  ...
+# Subtest: no capability carries key material or a registration/recovery surface
+ok 55 - no capability carries key material or a registration/recovery surface
+  ---
+  duration_ms: 0.403458
+  type: 'test'
+  ...
+# Subtest: a well-formed reviewed request validates to its typed request
+ok 56 - a well-formed reviewed request validates to its typed request
+  ---
+  duration_ms: 0.179583
+  type: 'test'
+  ...
+# Subtest: the validated request is a fresh copy of exactly the spec'd fields (the handler sees the payload, nothing more)
+ok 57 - the validated request is a fresh copy of exactly the spec'd fields (the handler sees the payload, nothing more)
+  ---
+  duration_ms: 0.093709
+  type: 'test'
+  ...
+# Subtest: malformed diagnostics.setConsent payloads fail closed
+ok 58 - malformed diagnostics.setConsent payloads fail closed
+  ---
+  duration_ms: 0.147583
+  type: 'test'
+  ...
+# Subtest: unknown capabilities fail closed
+ok 59 - unknown capabilities fail closed
+  ---
+  duration_ms: 0.064792
+  type: 'test'
+  ...
+# Subtest: malformed payloads for a known capability fail closed
+ok 60 - malformed payloads for a known capability fail closed
+  ---
+  duration_ms: 0.063459
+  type: 'test'
+  ...
+# Subtest: the dispatcher reaches the boundary only for a validated request and returns its exact schema
+ok 61 - the dispatcher reaches the boundary only for a validated request and returns its exact schema
+  ---
+  duration_ms: 0.138416
+  type: 'test'
+  ...
+# Subtest: the boundary is never called for a refused request
+ok 62 - the boundary is never called for a refused request
+  ---
+  duration_ms: 0.394042
+  type: 'test'
+  ...
+# Subtest: a boundary response outside the reviewed schema never reaches the renderer
+ok 63 - a boundary response outside the reviewed schema never reaches the renderer
+  ---
+  duration_ms: 0.167041
+  type: 'test'
+  ...
+# Subtest: recording requests accept opaque references and bounded device indices and revisions
+ok 64 - recording requests accept opaque references and bounded device indices and revisions
+  ---
+  duration_ms: 0.190084
+  type: 'test'
+  ...
+# Subtest: recording status and device replies reject private fields and out-of-contract values
+ok 65 - recording status and device replies reject private fields and out-of-contract values
+  ---
+  duration_ms: 0.566417
+  type: 'test'
+  ...
+# Subtest: the sandboxed preload bridges exactly the registry channels
+ok 66 - the sandboxed preload bridges exactly the registry channels
+  ---
+  duration_ms: 10.731708
+  type: 'test'
+  ...
+# Subtest: the registry gains exactly chats.requests, chats.request and chats.accept: typed, flat, no id, aci, hash, number or key field
+ok 67 - the registry gains exactly chats.requests, chats.request and chats.accept: typed, flat, no id, aci, hash, number or key field
+  ---
+  duration_ms: 3.024458
+  type: 'test'
+  ...
+# Subtest: malformed payloads and a foreign sender are refused before the boundary runs: nothing is written or sent
+ok 68 - malformed payloads and a foreign sender are refused before the boundary runs: nothing is written or sent
+  ---
+  duration_ms: 1404.174958
+  type: 'test'
+  ...
+# Subtest: no boundary answer and nothing the relay saw carries an aci, groupId, conversation id or this account's aci (byte scan)
+ok 69 - no boundary answer and nothing the relay saw carries an aci, groupId, conversation id or this account's aci (byte scan)
+  ---
+  duration_ms: 2192.9575
+  type: 'test'
+  ...
+# Subtest: the request boundary is its own table: three handlers, frozen, revision moves only when what the list shows changes
+ok 70 - the request boundary is its own table: three handlers, frozen, revision moves only when what the list shows changes
+  ---
+  duration_ms: 2253.690209
+  type: 'test'
+  ...
+# Subtest: the registry gains exactly chats.status, chats.list, chats.contact and chats.start: typed, no aci, hash, number or key field
+ok 71 - the registry gains exactly chats.status, chats.list, chats.contact and chats.start: typed, no aci, hash, number or key field
+  ---
+  duration_ms: 2.138375
+  type: 'test'
+  ...
+# Subtest: AC1 production UI: the rows show pinned first then newest, with the Pinned label, unread and @ badges, the draft preview and Note to Self
+ok 72 - AC1 production UI: the rows show pinned first then newest, with the Pinned label, unread and @ badges, the draft preview and Note to Self
+  ---
+  duration_ms: 1226.695167
+  type: 'test'
+  ...
+# Subtest: AC1 newest changes reorder the list but preserve the selected conversation (same row, still selected, header untouched)
+ok 73 - AC1 newest changes reorder the list but preserve the selected conversation (same row, still selected, header untouched)
+  ---
+  duration_ms: 1586.80125
+  type: 'test'
+  ...
+# Subtest: AC1 row states match iOS ChatRowPresenter: "Pinned" only for the pinned Note to Self, the exact unread count, the iOS label
+ok 74 - AC1 row states match iOS ChatRowPresenter: "Pinned" only for the pinned Note to Self, the exact unread count, the iOS label
+  ---
+  duration_ms: 2173.088291
+  type: 'test'
+  ...
+# Subtest: AC1 a state a row no longer carries is hidden, never carried over (badge, mention, draft)
+ok 75 - AC1 a state a row no longer carries is hidden, never carried over (badge, mention, draft)
+  ---
+  duration_ms: 1494.339292
+  type: 'test'
+  ...
+# Subtest: AC2 New message opens a keyboard-operable picker: arrows move, typing filters locally, Enter starts a NEW conversation and selects it
+ok 76 - AC2 New message opens a keyboard-operable picker: arrows move, typing filters locally, Enter starts a NEW conversation and selects it
+  ---
+  duration_ms: 962.342541
+  type: 'test'
+  ...
+# Subtest: AC2 starting a contact that already has a thread selects that thread (no duplicate); Escape closes and returns focus
+ok 77 - AC2 starting a contact that already has a thread selects that thread (no duplicate); Escape closes and returns focus
+  ---
+  duration_ms: 1065.403167
+  type: 'test'
+  ...
+# Subtest: AC2 a pointer user can close the picker: the Close button, or New message again; both return focus to New message
+ok 78 - AC2 a pointer user can close the picker: the Close button, or New message again; both return focus to New message
+  ---
+  duration_ms: 907.700125
+  type: 'test'
+  ...
+# Subtest: AC2 the picker says why it is empty or did not start: loading, unavailable (not "no contact"), refused
+ok 79 - AC2 the picker says why it is empty or did not start: loading, unavailable (not "no contact"), refused
+  ---
+  duration_ms: 1073.648875
+  type: 'test'
+  ...
+# Subtest: unlinked, New message stays disabled and the picker cannot open; a failed bridge leaves the list as it was
+ok 80 - unlinked, New message stays disabled and the picker cannot open; a failed bridge leaves the list as it was
+  ---
+  duration_ms: 961.369709
+  type: 'test'
+  ...
+# Subtest: the markup holds the picker, the request row and chats.js; the script adds no global, network or HTML sink and calls only chats.*
+ok 81 - the markup holds the picker, the request row and chats.js; the script adds no global, network or HTML sink and calls only chats.*
+  ---
+  duration_ms: 1.130583
+  type: 'test'
+  ...
+# Subtest: AC1 ordering: pinned first, then newest by last activity (never-active last, stable id tie-break); requests counted, never listed
+ok 82 - AC1 ordering: pinned first, then newest by last activity (never-active last, stable id tie-break); requests counted, never listed
+  ---
+  duration_ms: 1351.606708
+  type: 'test'
+  ...
+# Subtest: MSGR-19.3-DESKTOP activity token: moves only with a row's latest activity (never with a new day), numbered in activity order, no time
+ok 83 - MSGR-19.3-DESKTOP activity token: moves only with a row's latest activity (never with a new day), numbered in activity order, no time
+  ---
+  duration_ms: 1528.274
+  type: 'test'
+  ...
+# Subtest: AC1 every named row state through the production dispatcher: pinned, unread, mention, draft, Note to Self, time
+ok 84 - AC1 every named row state through the production dispatcher: pinned, unread, mention, draft, Note to Self, time
+  ---
+  duration_ms: 1440.546459
+  type: 'test'
+  ...
+# Subtest: AC1 a newer activity reorders the list and changes the revision; the writer keeps the later time and refuses malformed input
+ok 85 - AC1 a newer activity reorders the list and changes the revision; the writer keeps the later time and refuses malformed input
+  ---
+  duration_ms: 1487.464
+  type: 'test'
+  ...
+# Subtest: AC1 an off-schema local record fails closed (no rows, no start) and is never overwritten
+ok 86 - AC1 an off-schema local record fails closed (no rows, no start) and is never overwritten
+  ---
+  duration_ms: 1094.803833
+  type: 'test'
+  ...
+# Subtest: AC2 the picker lists already-synced contacts by display name and an opaque per-launch ref only: no aci, number or hash; pending/blocked excluded
+ok 87 - AC2 the picker lists already-synced contacts by display name and an opaque per-launch ref only: no aci, number or hash; pending/blocked excluded
+  ---
+  duration_ms: 1043.284959
+  type: 'test'
+  ...
+# Subtest: AC2 a pick names the contact, not a list position: the contact list changing under an open picker never starts someone else
+ok 88 - AC2 a pick names the contact, not a list position: the contact list changing under an open picker never starts someone else
+  ---
+  duration_ms: 2045.844542
+  type: 'test'
+  ...
+# Subtest: one status poll derives the list once; the rows and contacts it counts are read from that snapshot, not re-derived per index
+ok 89 - one status poll derives the list once; the rows and contacts it counts are read from that snapshot, not re-derived per index
+  ---
+  duration_ms: 1280.809875
+  type: 'test'
+  ...
+# Subtest: AC2 starting a contact that already has a conversation returns that row and creates nothing
+ok 90 - AC2 starting a contact that already has a conversation returns that row and creates nothing
+  ---
+  duration_ms: 870.944875
+  type: 'test'
+  ...
+# Subtest: AC2 starting a new contact creates exactly one accepted direct conversation, idempotent across repeats and concurrent calls
+ok 91 - AC2 starting a new contact creates exactly one accepted direct conversation, idempotent across repeats and concurrent calls
+  ---
+  duration_ms: 1376.856917
+  type: 'test'
+  ...
+# Subtest: AC2 no network: listing contacts, filtering and starting send no request and queue no message
+ok 92 - AC2 no network: listing contacts, filtering and starting send no request and queue no message
+  ---
+  duration_ms: 863.901083
+  type: 'test'
+  ...
+# Subtest: chats.* refuse malformed payloads and foreign senders, and nothing secret or identifying crosses IPC
+ok 93 - chats.* refuse malformed payloads and foreign senders, and nothing secret or identifying crosses IPC
+  ---
+  duration_ms: 1274.393375
+  type: 'test'
+  ...
+# Subtest: unlinked (or before the store opens) the list is empty and nothing can be started
+ok 94 - unlinked (or before the store opens) the list is empty and nothing can be started
+  ---
+  duration_ms: 644.984666
+  type: 'test'
+  ...
+# Subtest: time labels: today as 24 h time, Yesterday, a weekday within the week, else day and month
+ok 95 - time labels: today as 24 h time, Yesterday, a weekday within the week, else day and month
+  ---
+  duration_ms: 0.171083
+  type: 'test'
+  ...
+# Subtest: the chats modules log nothing and reach no diagnostics, network or key-adjacent seam
+ok 96 - the chats modules log nothing and reach no diagnostics, network or key-adjacent seam
+  ---
+  duration_ms: 0.650416
+  type: 'test'
+  ...
+# Subtest: MSGR-11.104 eligibility parity: accepted, accept-key presence, local starts, duplicate direct peers, the shared block rule and non-direct exclusions
+ok 97 - MSGR-11.104 eligibility parity: accepted, accept-key presence, local starts, duplicate direct peers, the shared block rule and non-direct exclusions
+  ---
+  duration_ms: 698.587458
+  type: 'test'
+  ...
+# Subtest: MSGR-11.104 tombstone parity: equal/older activity stays hidden; newer activity reopens; local starts retain their start time
+ok 98 - MSGR-11.104 tombstone parity: equal/older activity stays hidden; newer activity reopens; local starts retain their start time
+  ---
+  duration_ms: 700.727834
+  type: 'test'
+  ...
+# Subtest: MSGR-11.104 read budget: small and larger valid state reads each eligibility record once and never derives drafts
+ok 99 - MSGR-11.104 read budget: small and larger valid state reads each eligibility record once and never derives drafts
+  ---
+  duration_ms: 577.05
+  type: 'test'
+  ...
+# Subtest: MSGR-11.104 fail closed: missing snapshot, invalid records, oversize lists, throwing reads, unlinked and closed stores
+ok 100 - MSGR-11.104 fail closed: missing snapshot, invalid records, oversize lists, throwing reads, unlinked and closed stores
+  ---
+  duration_ms: 547.440041
+  type: 'test'
+  ...
+# Subtest: npm run lint syntax-checks every shipped .mjs/.cjs file
+ok 101 - npm run lint syntax-checks every shipped .mjs/.cjs file
+  ---
+  duration_ms: 13.970084
+  type: 'test'
+  ...
+# Subtest: the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)
+ok 102 - the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)
+  ---
+  duration_ms: 0.703792
+  type: 'test'
+  ...
+# Subtest: a worker process forked with that environment inherits no environment variable (not the test runner's)
+ok 103 - a worker process forked with that environment inherits no environment variable (not the test runner's)
+  ---
+  duration_ms: 79.665333
+  type: 'test'
+  ...
+# Subtest: utilityChannel maps post/message/exit/kill onto the utility process one to one
+ok 104 - utilityChannel maps post/message/exit/kill onto the utility process one to one
+  ---
+  duration_ms: 0.220916
+  type: 'test'
+  ...
+# Subtest: separate process: an Exif/GPS JPEG crosses to the worker's parentPort branch and comes back sanitized with a thumbnail
+ok 105 - separate process: an Exif/GPS JPEG crosses to the worker's parentPort branch and comes back sanitized with a thumbnail
+  ---
+  duration_ms: 69.810208
+  type: 'test'
+  ...
+# Subtest: MSGR-14.16-DESKTOP separate process: a fetched page is read as text in the worker process; only its title / description cross back
+ok 106 - MSGR-14.16-DESKTOP separate process: a fetched page is read as text in the worker process; only its title / description cross back
+  ---
+  duration_ms: 70.236542
+  type: 'test'
+  ...
+# Subtest: MSGR-14.11-DESKTOP separate process: the viewer rendition of the same JPEG is decoded in the worker process and crosses back alone (no image bytes)
+ok 107 - MSGR-14.11-DESKTOP separate process: the viewer rendition of the same JPEG is decoded in the worker process and crosses back alone (no image bytes)
+  ---
+  duration_ms: 65.377458
+  type: 'test'
+  ...
+# Subtest: MSGR-14.12-DESKTOP separate process: a GIF with comment / XMP / ICC / plain-text blocks is sanitized in the worker process, and its player frames cross back alone (no image bytes)
+ok 108 - MSGR-14.12-DESKTOP separate process: a GIF with comment / XMP / ICC / plain-text blocks is sanitized in the worker process, and its player frames cross back alone (no image bytes)
+  ---
+  duration_ms: 64.36875
+  type: 'test'
+  ...
+# Subtest: separate process: a worker killed mid-request rejects that request, and the next request re-forks a new process that answers
+ok 109 - separate process: a worker killed mid-request rejects that request, and the next request re-forks a new process that answers
+  ---
+  duration_ms: 129.242541
+  type: 'test'
+  ...
+# Subtest: bindWindow: minimize ALONE and hide ALONE protect; restore and show reveal only a really shown window; closed protects
+ok 110 - bindWindow: minimize ALONE and hide ALONE protect; restore and show reveal only a really shown window; closed protects
+  ---
+  duration_ms: 0.334042
+  type: 'test'
+  ...
+# Subtest: bindWindow fails toward protected when the window query throws (a destroyed window)
+ok 111 - bindWindow fails toward protected when the window query throws (a destroyed window)
+  ---
+  duration_ms: 0.133833
+  type: 'test'
+  ...
+# Subtest: bindScreenLock: a lock already in place at launch counts; lock-screen ALONE protects and unlock-screen restores
+ok 112 - bindScreenLock: a lock already in place at launch counts; lock-screen ALONE protects and unlock-screen restores
+  ---
+  duration_ms: 0.122375
+  type: 'test'
+  ...
+# Subtest: evidence: the probe's media phase (the REAL utilityProcess fork, window and powerMonitor) is a required launch check
+ok 113 - evidence: the probe's media phase (the REAL utilityProcess fork, window and powerMonitor) is a required launch check
+  ---
+  duration_ms: 0.121666
+  type: 'test'
+  ...
+# Subtest: evidence: what no run here proves is recorded incomplete, never passed (retained README)
+ok 114 - evidence: what no run here proves is recorded incomplete, never passed (retained README)
+  ---
+  duration_ms: 0.6535
+  type: 'test'
+  ...
+# Subtest: the proposal exposes msgr-linked-draft-v1 and the three composer capabilities, names its gaps and depends on nothing new
+ok 115 - the proposal exposes msgr-linked-draft-v1 and the three composer capabilities, names its gaps and depends on nothing new
+  ---
+  duration_ms: 0.711958
+  type: 'test'
+  ...
+# Subtest: every draftSync field/wire fact is the production decoder's exported name, nullability, optionality and enum spelling
+ok 116 - every draftSync field/wire fact is the production decoder's exported name, nullability, optionality and enum spelling
+  ---
+  duration_ms: 0.10975
+  type: 'test'
+  ...
+# Subtest: the published MSGR-7.5-IOS inventory and the MSGR-13.6 extension are unchanged: no draft kind or field joins them
+ok 117 - the published MSGR-7.5-IOS inventory and the MSGR-13.6 extension are unchanged: no draft kind or field joins them
+  ---
+  duration_ms: 0.070459
+  type: 'test'
+  ...
+# Subtest: draftSync: the production encoder writes the independently written canonical bytes, and the decoder refuses any other shape whole
+ok 118 - draftSync: the production encoder writes the independently written canonical bytes, and the decoder refuses any other shape whole
+  ---
+  duration_ms: 0.735584
+  type: 'test'
+  ...
+# Subtest: consumed text: the production encoder writes the content-schema.md vectors byte for byte, and reads them back
+ok 119 - consumed text: the production encoder writes the content-schema.md vectors byte for byte, and reads them back
+  ---
+  duration_ms: 0.50475
+  type: 'test'
+  ...
+# Subtest: MSGR-14.3-DESKTOP consumed typing: the production encoder writes the content-schema.md typing vectors byte for byte, and reads them back
+ok 120 - MSGR-14.3-DESKTOP consumed typing: the production encoder writes the content-schema.md typing vectors byte for byte, and reads them back
+  ---
+  duration_ms: 0.197208
+  type: 'test'
+  ...
+# Subtest: MSGR-22.3 typing.groupId: encodeTyping with a groupId writes the docs/content-schema.md group vectors byte for byte (producer field order), padded 160
+ok 121 - MSGR-22.3 typing.groupId: encodeTyping with a groupId writes the docs/content-schema.md group vectors byte for byte (producer field order), padded 160
+  ---
+  duration_ms: 0.341084
+  type: 'test'
+  ...
+# Subtest: MSGR-22.3 typing.groupId: a present but unsafe groupId is unreadable WHOLE (never a 1:1 signal); the encoder refuses it
+ok 122 - MSGR-22.3 typing.groupId: a present but unsafe groupId is unreadable WHOLE (never a 1:1 signal); the encoder refuses it
+  ---
+  duration_ms: 0.218875
+  type: 'test'
+  ...
+# Subtest: MSGR-22.3 regression: a typing WITHOUT groupId keeps its sorted canonical bytes and reads back with no groupId
+ok 123 - MSGR-22.3 regression: a typing WITHOUT groupId keeps its sorted canonical bytes and reads back with no groupId
+  ---
+  duration_ms: 0.111042
+  type: 'test'
+  ...
+# Subtest: MSGR-22.3 the group vectors are byte-identical to the producer's copy (msgr-android docs/content-schema.md) when that checkout is beside this repo
+ok 124 - MSGR-22.3 the group vectors are byte-identical to the producer's copy (msgr-android docs/content-schema.md) when that checkout is beside this repo
+  ---
+  duration_ms: 3.82
+  type: 'test'
+  ...
+# Subtest: MSGR-22.3 record: declares the typing.groupId addition with both vectors, the typing-tagged group route and chats.list.composingPhrase
+ok 125 - MSGR-22.3 record: declares the typing.groupId addition with both vectors, the typing-tagged group route and chats.list.composingPhrase
+  ---
+  duration_ms: 0.353125
+  type: 'test'
+  ...
+# Subtest: MSGR-14.3-DESKTOP record: owns exactly the typing pair, consumes the transcribed typing document, depends on nothing new
+ok 126 - MSGR-14.3-DESKTOP record: owns exactly the typing pair, consumes the transcribed typing document, depends on nothing new
+  ---
+  duration_ms: 0.331292
+  type: 'test'
+  ...
+# Subtest: MSGR-11.122 peer consumption deletes persisted EC record
+    # Subtest: MSGR-11.122 consumed EC record stays absent after reload (peer)
+    ok 1 - MSGR-11.122 consumed EC record stays absent after reload (peer)
+      ---
+      duration_ms: 9.710292
+      type: 'test'
+      ...
+    # Subtest: MSGR-11.122 fresh session cannot reuse consumed EC prekey (peer)
+    ok 2 - MSGR-11.122 fresh session cannot reuse consumed EC prekey (peer)
+      ---
+      duration_ms: 2.833417
+      type: 'test'
+      ...
+    # Subtest: MSGR-11.122 consumption preserves unrelated keys and sessions (peer)
+    ok 3 - MSGR-11.122 consumption preserves unrelated keys and sessions (peer)
+      ---
+      duration_ms: 2621.948833
+      type: 'test'
+      ...
+    1..3
+ok 127 - MSGR-11.122 peer consumption deletes persisted EC record
+  ---
+  duration_ms: 6561.027625
+  type: 'test'
+  ...
+# Subtest: AC1 send: sealed only to the devices of Alice's server-corrected set, each decrypts the exact text once; the phone gets its sentSync
+ok 128 - AC1 send: sealed only to the devices of Alice's server-corrected set, each decrypts the exact text once; the phone gets its sentSync
+  ---
+  duration_ms: 3503.627208
+  type: 'test'
+  ...
+# Subtest: AC1 receive renders once: a redelivered guid, the same text re-sent under a new guid and a relaunch replay give one row
+ok 129 - AC1 receive renders once: a redelivered guid, the same text re-sent under a new guid and a relaunch replay give one row
+  ---
+  duration_ms: 3199.308375
+  type: 'test'
+  ...
+# Subtest: AC1 authorization before decryption: own aci, a blocked requester, a stranger and a non-member group sender are refused undecrypted, writing nothing
+ok 130 - AC1 authorization before decryption: own aci, a blocked requester, a stranger and a non-member group sender are refused undecrypted, writing nothing
+  ---
+  duration_ms: 1649.870458
+  type: 'test'
+  ...
+# Subtest: AC1 a blocked direct contact is never sent to, blocked by the account-state key block:<aci> (blockSync): unsupported, no request, write or sentSync
+ok 131 - AC1 a blocked direct contact is never sent to, blocked by the account-state key block:<aci> (blockSync): unsupported, no request, write or sentSync
+  ---
+  duration_ms: 1150.024
+  type: 'test'
+  ...
+# Subtest: AC1 a blocked direct contact is never sent to, blocked by the synced direct conversation's blocked flag: unsupported, no request, write or sentSync
+ok 132 - AC1 a blocked direct contact is never sent to, blocked by the synced direct conversation's blocked flag: unsupported, no request, write or sentSync
+  ---
+  duration_ms: 958.053875
+  type: 'test'
+  ...
+# Subtest: AC1 a changed identity under a pinned peer is refused as identity, tampered ciphertext as decrypt: two distinct refusals, nothing stored
+ok 133 - AC1 a changed identity under a pinned peer is refused as identity, tampered ciphertext as decrypt: two distinct refusals, nothing stored
+  ---
+  duration_ms: 6273.493083
+  type: 'test'
+  ...
+# Subtest: AC1 group receive: a member's 1:1 sender-key hand-off, then its group message lands once in the group chat
+ok 134 - AC1 group receive: a member's 1:1 sender-key hand-off, then its group message lands once in the group chat
+  ---
+  duration_ms: 1373.321
+  type: 'test'
+  ...
+# Subtest: AC1 a group member blocked only by its synced direct conversation's flag has its group text refused undecrypted, writing nothing
+ok 135 - AC1 a group member blocked only by its synced direct conversation's flag has its group text refused undecrypted, writing nothing
+  ---
+  duration_ms: 1011.796334
+  type: 'test'
+  ...
+# Subtest: AC1 group send: this device's sender key reaches each member device 1:1 first, then ONE group batch only member devices open
+ok 136 - AC1 group send: this device's sender key reaches each member device 1:1 first, then ONE group batch only member devices open
+  ---
+  duration_ms: 1507.696208
+  type: 'test'
+  ...
+# Subtest: AC1 group send corrected by the server: a synced member's device (409) gets the hand-off and the batch; an aci the synced group lacks never does; a re-registered device (410) is re-handed-off
+ok 137 - AC1 group send corrected by the server: a synced member's device (409) gets the hand-off and the batch; an aci the synced group lacks never does; a re-registered device (410) is re-handed-off
+  ---
+  duration_ms: 2213.580958
+  type: 'test'
+  ...
+# Subtest: AC1 group send offline: the text waits in the encrypted record and leaves once, hand-off first, on the next authenticated connect
+ok 138 - AC1 group send offline: the text waits in the encrypted record and leaves once, hand-off first, on the next authenticated connect
+  ---
+  duration_ms: 1070.567375
+  type: 'test'
+  ...
+# Subtest: AC1 group send to a large roster keeps at most bundleConcurrency key-bundle fetches in flight (RED against the unbounded prefetch)
+ok 139 - AC1 group send to a large roster keeps at most bundleConcurrency key-bundle fetches in flight (RED against the unbounded prefetch)
+  ---
+  duration_ms: 10284.53725
+  type: 'test'
+  ...
+# Subtest: AC1 an unreachable member costs at most one window of bundles, and the retained group text does not refetch on every 200 until its cool-down passed (RED against the per-200 burst)
+ok 140 - AC1 an unreachable member costs at most one window of bundles, and the retained group text does not refetch on every 200 until its cool-down passed (RED against the per-200 burst)
+  ---
+  duration_ms: 10775.574917
+  type: 'test'
+  ...
+# Subtest: MSGR-11.161 N3 a text's relay 200 drains the retained queue while its history re-seal is still held (RED against ack-before-drain on the lane)
+ok 141 - MSGR-11.161 N3 a text's relay 200 drains the retained queue while its history re-seal is still held (RED against ack-before-drain on the lane)
+  ---
+  duration_ms: 607.191542
+  type: 'test'
+  ...
+# Subtest: AC1 persists encrypted and the relay holds no plaintext or key: byte scans of the store and of everything sent
+ok 142 - AC1 persists encrypted and the relay holds no plaintext or key: byte scans of the store and of everything sent
+  ---
+  duration_ms: 1358.632084
+  type: 'test'
+  ...
+# Subtest: AC1 a group envelope opens only under the group it is tagged with: a member's ciphertext for another group, re-tagged by the relay, is refused
+ok 143 - AC1 a group envelope opens only under the group it is tagged with: a member's ciphertext for another group, re-tagged by the relay, is refused
+  ---
+  duration_ms: 385.449541
+  type: 'test'
+  ...
+# Subtest: AC1 a sender-key hand-off is stored only for a synced, unblocked group the sender is an active member of
+ok 144 - AC1 a sender-key hand-off is stored only for a synced, unblocked group the sender is an active member of
+  ---
+  duration_ms: 428.0105
+  type: 'test'
+  ...
+# Subtest: AC1 a retained text that can never go (the peer's identity changed) is retired, so the texts behind it still leave
+ok 145 - AC1 a retained text that can never go (the peer's identity changed) is retired, so the texts behind it still leave
+  ---
+  duration_ms: 684.207375
+  type: 'test'
+  ...
+# Subtest: AC1 offline: a text waits sealed-to-nobody in the encrypted record and leaves once on the next authenticated connect
+ok 146 - AC1 offline: a text waits sealed-to-nobody in the encrypted record and leaves once on the next authenticated connect
+  ---
+  duration_ms: 385.869083
+  type: 'test'
+  ...
+# Subtest: peer state write cost is flat: each session, identity and sender-key save seals ONE small inbox record, never the protocol namespace, however many peers (RED against one rewritten protocol map)
+ok 147 - peer state write cost is flat: each session, identity and sender-key save seals ONE small inbox record, never the protocol namespace, however many peers (RED against one rewritten protocol map)
+  ---
+  duration_ms: 765.375833
+  type: 'test'
+  ...
+# Subtest: peer state from the single-record layout (protocol/peer-sessions, peer-identities) is still read, and a new save never rewrites it
+ok 148 - peer state from the single-record layout (protocol/peer-sessions, peer-identities) is still read, and a new save never rewrites it
+  ---
+  duration_ms: 55.59975
+  type: 'test'
+  ...
+# Subtest: profiles.view is one closed capability over listed refs and exact bounded pixel replies
+ok 149 - profiles.view is one closed capability over listed refs and exact bounded pixel replies
+  ---
+  duration_ms: 2.063541
+  type: 'test'
+  ...
+# Subtest: the current active roster authorizes member indices, and delisting, block and protection withdraw pixels
+ok 150 - the current active roster authorizes member indices, and delisting, block and protection withdraw pixels
+  ---
+  duration_ms: 1766.615
+  type: 'test'
+  ...
+# Subtest: MSGR-18.3-DESKTOP a direct peer carries its raw profile name and synced username; groups and members carry neither
+ok 151 - MSGR-18.3-DESKTOP a direct peer carries its raw profile name and synced username; groups and members carry neither
+  ---
+  duration_ms: 1949.717292
+  type: 'test'
+  ...
+# Subtest: duplicate direct chats preserve their selected phone labels and unchanged list portraits
+ok 152 - duplicate direct chats preserve their selected phone labels and unchanged list portraits
+  ---
+  duration_ms: 1680.535417
+  type: 'test'
+  ...
+# Subtest: a visible workspace withdraws portraits and rejects an already authorized reply when the screen locks
+ok 153 - a visible workspace withdraws portraits and rejects an already authorized reply when the screen locks
+  ---
+  duration_ms: 1939.728875
+  type: 'test'
+  ...
+# Subtest: authorized peer text learns the envelope sender key, reads the profile and updates the same list and header
+ok 154 - authorized peer text learns the envelope sender key, reads the profile and updates the same list and header
+  ---
+  duration_ms: 4471.129209
+  type: 'test'
+  ...
+# Subtest: primary phone and another linked device refresh only the own ACI with the linked key
+ok 155 - primary phone and another linked device refresh only the own ACI with the linked key
+  ---
+  duration_ms: 3745.424292
+  type: 'test'
+  ...
+# Subtest: corrupt name versions, truncation and tag changes preserve the previous display and revision
+ok 156 - corrupt name versions, truncation and tag changes preserve the previous display and revision
+  ---
+  duration_ms: 987.608916
+  type: 'test'
+  ...
+# Subtest: signed avatar transport, AEAD and isolated JPEG failures preserve the last display and leave the version retryable
+ok 157 - signed avatar transport, AEAD and isolated JPEG failures preserve the last display and leave the version retryable
+  ---
+  duration_ms: 1080.268417
+  type: 'test'
+  ...
+# Subtest: an isolated worker exit or malformed reply produces no profile display
+ok 158 - an isolated worker exit or malformed reply produces no profile display
+  ---
+  duration_ms: 1846.601583
+  type: 'test'
+  ...
+# Subtest: launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys
+ok 159 - launch, completed newer snapshot and monotonic reconnect refresh keyed contacts without replacing learned keys
+  ---
+  duration_ms: 7965.718042
+  type: 'test'
+  ...
+# Subtest: a new received key wins over an active passive result and joins waiting refreshes
+ok 160 - a new received key wins over an active passive result and joins waiting refreshes
+  ---
+  duration_ms: 694.120917
+  type: 'test'
+  ...
+# Subtest: a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does
+ok 161 - a repeated received key already resolved asks the relay nothing; a new key or a failed first resolve still does
+  ---
+  duration_ms: 532.225375
+  type: 'test'
+  ...
+# Subtest: only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries
+ok 162 - only bodyless origin-authenticated GET and credential-free signed GET leave main; logs, diagnostics and sealed storage exclude profile canaries
+  ---
+  duration_ms: 747.938334
+  type: 'test'
+  ...
+# Subtest: stop aborts outstanding signed GET and a released response cannot write after stop
+ok 163 - stop aborts outstanding signed GET and a released response cannot write after stop
+  ---
+  duration_ms: 514.664
+  type: 'test'
+  ...
+# Subtest: stop drains a late decoder result without writing to the old or replacement store
+ok 164 - stop drains a late decoder result without writing to the old or replacement store
+  ---
+  duration_ms: 450.9125
+  type: 'test'
+  ...
+# Subtest: a held authorized member reply cannot paint after that member leaves the active roster
+ok 165 - a held authorized member reply cannot paint after that member leaves the active roster
+  ---
+  duration_ms: 707.307833
+  type: 'test'
+  ...
+# Subtest: AC1 a reply sends the protocol-valid quote: each of Alice's devices decrypts the published shape, the phone's sentSync carries the same quote
+ok 166 - AC1 a reply sends the protocol-valid quote: each of Alice's devices decrypts the published shape, the phone's sentSync carries the same quote
+  ---
+  duration_ms: 5013.424292
+  type: 'test'
+  ...
+# Subtest: AC1 quoting this account's own message: the wire names this account's aci, the row says "You"
+ok 167 - AC1 quoting this account's own message: the wire names this account's aci, the row says "You"
+  ---
+  duration_ms: 4950.769208
+  type: 'test'
+  ...
+# Subtest: AC1 failure: an unknown, malformed, other-chat or deleted quoteRef refuses the whole send; nothing is written, sealed or sent
+ok 168 - AC1 failure: an unknown, malformed, other-chat or deleted quoteRef refuses the whole send; nothing is written, sealed or sent
+  ---
+  duration_ms: 4062.679917
+  type: 'test'
+  ...
+# Subtest: AC2 a received quote is stored as a REFERENCE only: the sender's repeated text is never kept, the row shows the live original
+ok 169 - AC2 a received quote is stored as a REFERENCE only: the sender's repeated text is never kept, the row shows the live original
+  ---
+  duration_ms: 3149.50275
+  type: 'test'
+  ...
+# Subtest: AC2 regression (explicit DELETE): a deleted original never reappears through the quote: placeholder, no text in any answer, none at rest
+ok 170 - AC2 regression (explicit DELETE): a deleted original never reappears through the quote: placeholder, no text in any answer, none at rest
+  ---
+  duration_ms: 3033.461125
+  type: 'test'
+  ...
+# Subtest: AC2 regression (timer EXPIRY, not a delete): a disappeared original is unavailable at once, pruned from rest, and the quote reference never outlives the quoting message
+ok 171 - AC2 regression (timer EXPIRY, not a delete): a disappeared original is unavailable at once, pruned from rest, and the quote reference never outlives the quoting message
+  ---
+  duration_ms: 5102.859375
+  type: 'test'
+  ...
+# Subtest: AC2 regression (VIEW-ONCE original): never quotable and never shown through a quote, live or consumed: placeholder, refused as a quoteRef, no snapshot
+ok 172 - AC2 regression (VIEW-ONCE original): never quotable and never shown through a quote, live or consumed: placeholder, refused as a quoteRef, no snapshot
+  ---
+  duration_ms: 2621.666416
+  type: 'test'
+  ...
+# Subtest: AC2 group attribution: the quote names the QUOTED member, never the replier; a quoted author who left the group is never named
+ok 173 - AC2 group attribution: the quote names the QUOTED member, never the replier; a quoted author who left the group is never named
+  ---
+  duration_ms: 2114.574083
+  type: 'test'
+  ...
+# Subtest: AC1 a group reply carries the quote inside the one sender-key text
+ok 174 - AC1 a group reply carries the quote inside the one sender-key text
+  ---
+  duration_ms: 1470.046917
+  type: 'test'
+  ...
+# Subtest: MSGR-11.89 N2 one messages.open builds the chat list ONCE (its row, the quote views and the senders together), answering exactly as before
+ok 175 - MSGR-11.89 N2 one messages.open builds the chat list ONCE (its row, the quote views and the senders together), answering exactly as before
+  ---
+  duration_ms: 1366.250625
+  type: 'test'
+  ...
+# Subtest: quotes.ts policy: only a live original with a message id makes a quote; anything else is refused, never guessed
+ok 176 - quotes.ts policy: only a live original with a message id makes a quote; anything else is refused, never guessed
+  ---
+  duration_ms: 0.299791
+  type: 'test'
+  ...
+# Subtest: the retained quote receipts were produced for THIS proposal, all pass and retain no host path
+ok 177 - the retained quote receipts were produced for THIS proposal, all pass and retain no host path
+  ---
+  duration_ms: 0.792041
+  type: 'test'
+  ...
+# Subtest: AC1 production UI: the summary row opens the separate requests list; requests are never chat rows; opening and closing sends nothing
+ok 178 - AC1 production UI: the summary row opens the separate requests list; requests are never chat rows; opening and closing sends nothing
+  ---
+  duration_ms: 1533.7555
+  type: 'test'
+  ...
+# Subtest: AC2 production UI: Accept moves the request to the chats once; the list keeps the keyboard on the next Accept
+ok 179 - AC2 production UI: Accept moves the request to the chats once; the list keeps the keyboard on the next Accept
+  ---
+  duration_ms: 2195.972833
+  type: 'test'
+  ...
+# Subtest: AC2 production UI: a request accepted on another device meanwhile is dropped with a note and nothing is sent
+ok 180 - AC2 production UI: a request accepted on another device meanwhile is dropped with a note and nothing is sent
+  ---
+  duration_ms: 2150.457041
+  type: 'test'
+  ...
+# Subtest: the markup and script: the summary row is the entry button, the panel reuses the picker vocabulary, the script adds no global or network
+ok 181 - the markup and script: the summary row is the entry button, the panel reuses the picker vocabulary, the script adds no global or network
+  ---
+  duration_ms: 0.981292
+  type: 'test'
+  ...
+# Subtest: MSGR-15.8 AC1 production UI: a direct request offers Report beside Accept (a group request neither); the confirm shows the iOS disclosure and focuses Cancel
+ok 182 - MSGR-15.8 AC1 production UI: a direct request offers Report beside Accept (a group request neither); the confirm shows the iOS disclosure and focuses Cancel
+  ---
+  duration_ms: 1510.642
+  type: 'test'
+  ...
+# Subtest: MSGR-15.8 AC1 production UI: Cancel, Escape and script-made clicks send nothing (no chats.report, no request at the edge, no write)
+ok 183 - MSGR-15.8 AC1 production UI: Cancel, Escape and script-made clicks send nothing (no chats.report, no request at the edge, no write)
+  ---
+  duration_ms: 1509.512792
+  type: 'test'
+  ...
+# Subtest: MSGR-15.8 AC1/AC2 production UI: a trusted Report sends ONE chats.report, says the iOS reportedText, drops the request; the phone gets one blockSync
+ok 184 - MSGR-15.8 AC1/AC2 production UI: a trusted Report sends ONE chats.report, says the iOS reportedText, drops the request; the phone gets one blockSync
+  ---
+  duration_ms: 2192.490708
+  type: 'test'
+  ...
+# Subtest: MSGR-15.8 production UI: a Report that could not complete says the iOS failure line and keeps the request
+ok 185 - MSGR-15.8 production UI: a Report that could not complete says the iOS failure line and keeps the request
+  ---
+  duration_ms: 1313.71075
+  type: 'test'
+  ...
+# Subtest: MSGR-11.111 production UI: a Report that could not complete returns focus to the opening row's Report button
+ok 186 - MSGR-11.111 production UI: a Report that could not complete returns focus to the opening row's Report button
+  ---
+  duration_ms: 1332.501667
+  type: 'test'
+  ...
+# Subtest: MSGR-11.111 production UI: a failed Report whose row was rebuilt meanwhile keeps the keyboard in the list
+ok 187 - MSGR-11.111 production UI: a failed Report whose row was rebuilt meanwhile keeps the keyboard in the list
+  ---
+  duration_ms: 1251.949916
+  type: 'test'
+  ...
+# Subtest: MSGR-11.78 N1 production UI: closing the list after the last request was accepted focuses New message, not the hidden summary row
+ok 188 - MSGR-11.78 N1 production UI: closing the list after the last request was accepted focuses New message, not the hidden summary row
+  ---
+  duration_ms: 1747.12925
+  type: 'test'
+  ...
+# Subtest: MSGR-11.78 N2 production UI: Accept buttons are disabled and the list aria-busy while an Accept is in flight; re-enabled after the answer
+ok 189 - MSGR-11.78 N2 production UI: Accept buttons are disabled and the list aria-busy while an Accept is in flight; re-enabled after the answer
+  ---
+  duration_ms: 1128.868959
+  type: 'test'
+  ...
+# Subtest: MSGR-11.78 N2 production UI: a failed Accept re-enables the Accept buttons and gives the clicked one its focus back
+ok 190 - MSGR-11.78 N2 production UI: a failed Accept re-enables the Accept buttons and gives the clicked one its focus back
+  ---
+  duration_ms: 797.875542
+  type: 'test'
+  ...
+# Subtest: MSGR-11.78 N3 production UI: a request row's avatar is chats.js's own rule (no duplicate table), equal to its chat row once accepted
+ok 191 - MSGR-11.78 N3 production UI: a request row's avatar is chats.js's own rule (no duplicate table), equal to its chat row once accepted
+  ---
+  duration_ms: 4791.889291
+  type: 'test'
+  ...
+# Subtest: MSGR-15.8 the markup: the Report confirm is the folder confirm vocabulary, named-gap documented, Cancel first
+ok 192 - MSGR-15.8 the markup: the Report confirm is the folder confirm vocabulary, named-gap documented, Cancel first
+  ---
+  duration_ms: 0.872125
+  type: 'test'
+  ...
+# Subtest: the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field
+ok 193 - the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field
+  ---
+  duration_ms: 2.292042
+  type: 'test'
+  ...
+# Subtest: search.* / messages.* refuse malformed and over-long payloads and foreign senders without calling the search
+ok 194 - search.* / messages.* refuse malformed and over-long payloads and foreign senders without calling the search
+  ---
+  duration_ms: 3038.9995
+  type: 'test'
+  ...
+# Subtest: search.run derives ONE snapshot that search.result indexes; outside it (or before any run) found: false
+ok 195 - search.run derives ONE snapshot that search.result indexes; outside it (or before any run) found: false
+  ---
+  duration_ms: 3499.913958
+  type: 'test'
+  ...
+# Subtest: messages.list keeps the append sequence across edits, expiry and out-of-order timestamps, with no timestamp field; numeric metadata validates
+ok 196 - messages.list keeps the append sequence across edits, expiry and out-of-order timestamps, with no timestamp field; numeric metadata validates
+  ---
+  duration_ms: 5005.034375
+  type: 'test'
+  ...
+# Subtest: a long message is a one-line snippet around the first matching term, at most 120 characters
+ok 197 - a long message is a one-line snippet around the first matching term, at most 120 characters
+  ---
+  duration_ms: 1428.039792
+  type: 'test'
+  ...
+# Subtest: nothing identifying crosses IPC: every response string is a 32-hex ref, a title, a snippet, a label or empty
+ok 198 - nothing identifying crosses IPC: every response string is a 32-hex ref, a title, a snippet, a label or empty
+  ---
+  duration_ms: 2450.830167
+  type: 'test'
+  ...
+# Subtest: renderer keeps the Chromium sandbox and has no Node or webview surface
+ok 199 - renderer keeps the Chromium sandbox and has no Node or webview surface
+  ---
+  duration_ms: 0.474667
+  type: 'test'
+  ...
+# Subtest: navigation cannot leave the exact bundled entrypoint
+ok 200 - navigation cannot leave the exact bundled entrypoint
+  ---
+  duration_ms: 0.079375
+  type: 'test'
+  ...
+# Subtest: webPreferences carry no preload or extra key beyond the pinned set
+ok 201 - webPreferences carry no preload or extra key beyond the pinned set
+  ---
+  duration_ms: 0.301917
+  type: 'test'
+  ...
+# Subtest: the request filter admits only bundled renderer file: loads and devtools: loads
+ok 202 - the request filter admits only bundled renderer file: loads and devtools: loads
+  ---
+  duration_ms: 0.181334
+  type: 'test'
+  ...
+# Subtest: MSGR-20.3 the bundled sound files pass the request filter; remote audio and files outside the renderer stay denied
+ok 203 - MSGR-20.3 the bundled sound files pass the request filter; remote audio and files outside the renderer stay denied
+  ---
+  duration_ms: 0.091792
+  type: 'test'
+  ...
+# Subtest: the request filter refuses every file: read outside the bundled renderer directory
+ok 204 - the request filter refuses every file: read outside the bundled renderer directory
+  ---
+  duration_ms: 0.074708
+  type: 'test'
+  ...
+# Subtest: the request filter fails closed on a malformed renderer root
+ok 205 - the request filter fails closed on a malformed renderer root
+  ---
+  duration_ms: 0.044584
+  type: 'test'
+  ...
+# Subtest: the renderer CSP admits only bundled scripts and media and the page loads exactly the reviewed scripts listed below, no inline script
+ok 206 - the renderer CSP admits only bundled scripts and media and the page loads exactly the reviewed scripts listed below, no inline script
+  ---
+  duration_ms: 12.212917
+  type: 'test'
+  ...
+# Subtest: the link capabilities (MSGR-12.6-DESKTOP) take no input and return no secret through the dispatcher
+ok 207 - the link capabilities (MSGR-12.6-DESKTOP) take no input and return no secret through the dispatcher
+  ---
+  duration_ms: 0.633042
+  type: 'test'
+  ...
+# Subtest: the provisioning network calls are main-process only: the renderer keeps connect-src none and the filter refuses wss
+ok 208 - the provisioning network calls are main-process only: the renderer keeps connect-src none and the filter refuses wss
+  ---
+  duration_ms: 0.115375
+  type: 'test'
+  ...
+# Subtest: every window.open is denied and every permission request/check is refused
+ok 209 - every window.open is denied and every permission request/check is refused
+  ---
+  duration_ms: 0.073417
+  type: 'test'
+  ...
+# Subtest: AC1 another own device: the 409 corrects the batch to every other own device; the phone gets the request, the other device the filler, and the snapshot applies
+ok 210 - AC1 another own device: the 409 corrects the batch to every other own device; the phone gets the request, the other device the filler, and the snapshot applies
+  ---
+  duration_ms: 1658.977
+  type: 'test'
+  ...
+# Subtest: AC2 another own device: the corrected set is persisted, so timer re-requests and a restart are stored at once and park nothing more
+ok 211 - AC2 another own device: the corrected set is persisted, so timer re-requests and a restart are stored at once and park nothing more
+  ---
+  duration_ms: 2540.082125
+  type: 'test'
+  ...
+# Subtest: AC2 own-device changes: a relinked device (410 stale) gets a fresh session, an unlinked one (409 extra) is dropped; each converges in one corrected send
+ok 212 - AC2 own-device changes: a relinked device (410 stale) gets a fresh session, an unlinked one (409 extra) is dropped; each converges in one corrected send
+  ---
+  duration_ms: 2755.828167
+  type: 'test'
+  ...
+# Subtest: AC2 bounded: a missing own device whose bundle is not under the account identity sends nothing more; only the timer retries
+ok 213 - AC2 bounded: a missing own device whose bundle is not under the account identity sends nothing more; only the timer retries
+  ---
+  duration_ms: 1110.7485
+  type: 'test'
+  ...
+# Subtest: AC1: once linked, exactly one canonical snapshotRequest is Signal-encrypted to the phone and queued as own-aci sync ciphertext
+ok 214 - AC1: once linked, exactly one canonical snapshotRequest is Signal-encrypted to the phone and queued as own-aci sync ciphertext
+  ---
+  duration_ms: 545.040583
+  type: 'test'
+  ...
+# Subtest: AC1 failure boundary: an unlinked computer requests nothing and fetches no bundle
+ok 215 - AC1 failure boundary: an unlinked computer requests nothing and fetches no bundle
+  ---
+  duration_ms: 182.250458
+  type: 'test'
+  ...
+# Subtest: AC1: the phone's retained producer chunk applies contacts, groups, conversation list and settings exactly as the vector states
+ok 216 - AC1: the phone's retained producer chunk applies contacts, groups, conversation list and settings exactly as the vector states
+  ---
+  duration_ms: 1132.703666
+  type: 'test'
+  ...
+# Subtest: MSGR-11.124: completed snapshot repeat avoids profile writes
+ok 217 - MSGR-11.124: completed snapshot repeat avoids profile writes
+  ---
+  duration_ms: 1423.475583
+  type: 'test'
+  ...
+# Subtest: MSGR-11.124: own-device no-op avoids profile writes
+ok 218 - MSGR-11.124: own-device no-op avoids profile writes
+  ---
+  duration_ms: 1406.206042
+  type: 'test'
+  ...
+# Subtest: MSGR-11.124: newer snapshot validates and merges after completion
+ok 219 - MSGR-11.124: newer snapshot validates and merges after completion
+  ---
+  duration_ms: 2627.84425
+  type: 'test'
+  ...
+# Subtest: MSGR-11.124: invalid newer snapshot preserves applied state
+ok 220 - MSGR-11.124: invalid newer snapshot preserves applied state
+  ---
+  duration_ms: 2718.119167
+  type: 'test'
+  ...
+# Subtest: MSGR-11.124: snapshot ordering remains intact
+ok 221 - MSGR-11.124: snapshot ordering remains intact
+  ---
+  duration_ms: 2205.880708
+  type: 'test'
+  ...
+# Subtest: MSGR-11.124: restart preserves completion and newer snapshot recovery
+ok 222 - MSGR-11.124: restart preserves completion and newer snapshot recovery
+  ---
+  duration_ms: 2979.836125
+  type: 'test'
+  ...
+# Subtest: MSGR-11.138: no-op tail replay checkpoints once
+ok 223 - MSGR-11.138: no-op tail replay checkpoints once
+  ---
+  duration_ms: 1026.821959
+  type: 'test'
+  ...
+# Subtest: AC1 authorization: an envelope from a foreign aci is refused BEFORE any decryption and changes no session
+ok 224 - AC1 authorization: an envelope from a foreign aci is refused BEFORE any decryption and changes no session
+  ---
+  duration_ms: 425.81575
+  type: 'test'
+  ...
+# Subtest: AC1 authorization: a ghost under the own aci with a foreign identity key is refused by the trust check (identity, not decrypt)
+ok 225 - AC1 authorization: a ghost under the own aci with a foreign identity key is refused by the trust check (identity, not decrypt)
+  ---
+  duration_ms: 758.36075
+  type: 'test'
+  ...
+# Subtest: AC1 failure class: tampered ciphertext fails decryption (decrypt, not identity) and applies nothing; the next genuine chunk still applies
+ok 226 - AC1 failure class: tampered ciphertext fails decryption (decrypt, not identity) and applies nothing; the next genuine chunk still applies
+  ---
+  duration_ms: 659.94175
+  type: 'test'
+  ...
+# Subtest: AC1 failure class: a chunk that never arrives leaves the response incomplete (receiving, nothing applied, re-request armed)
+ok 227 - AC1 failure class: a chunk that never arrives leaves the response incomplete (receiving, nothing applied, re-request armed)
+  ---
+  duration_ms: 592.5075
+  type: 'test'
+  ...
+# Subtest: AC1: no plaintext reaches the relay, and none is on disk in the clear
+ok 228 - AC1: no plaintext reaches the relay, and none is on disk in the clear
+  ---
+  duration_ms: 466.96275
+  type: 'test'
+  ...
+# Subtest: AC2 out of order: chunks 2, 0, 1 apply once, only when all are present, exactly as in order
+ok 229 - AC2 out of order: chunks 2, 0, 1 apply once, only when all are present, exactly as in order
+  ---
+  duration_ms: 4753.190459
+  type: 'test'
+  ...
+# Subtest: AC2 interrupted: a partial response survives a restart without applying; the re-request's fresh response applies and supersedes it
+ok 230 - AC2 interrupted: a partial response survives a restart without applying; the re-request's fresh response applies and supersedes it
+  ---
+  duration_ms: 1204.330708
+  type: 'test'
+  ...
+# Subtest: AC2 replay: a redelivered envelope guid is stored and applied once
+ok 231 - AC2 replay: a redelivered envelope guid is stored and applied once
+  ---
+  duration_ms: 487.82925
+  type: 'test'
+  ...
+# Subtest: AC2 repeat: a second full response (new snapshotId, same content) merges by key with no duplicate contact, group or conversation
+ok 232 - AC2 repeat: a second full response (new snapshotId, same content) merges by key with no duplicate contact, group or conversation
+  ---
+  duration_ms: 654.837333
+  type: 'test'
+  ...
+# Subtest: AC2 ordering: an OLDER response replayed after a newer one never overwrites it
+ok 233 - AC2 ordering: an OLDER response replayed after a newer one never overwrites it
+  ---
+  duration_ms: 467.0885
+  type: 'test'
+  ...
+# Subtest: AC2 retry: the re-request timer firing sends exactly one new request; after stop() an expired timer sends nothing
+ok 234 - AC2 retry: the re-request timer firing sends exactly one new request; after stop() an expired timer sends nothing
+  ---
+  duration_ms: 386.327584
+  type: 'test'
+  ...
+# Subtest: AC2 discovery stays on the phone: only the own bundle and own-aci sends reach the network; matching reads phone-synced hashes
+ok 235 - AC2 discovery stays on the phone: only the own bundle and own-aci sends reach the network; matching reads phone-synced hashes
+  ---
+  duration_ms: 359.4625
+  type: 'test'
+  ...
+# Subtest: AC2 bounded I/O: each chunk persists only itself plus a small progress record, never the chunks received so far
+ok 236 - AC2 bounded I/O: each chunk persists only itself plus a small progress record, never the chunks received so far
+  ---
+  duration_ms: 4210.346166
+  type: 'test'
+  ...
+# Subtest: AC2 bounded retry: unanswered re-requests back off exponentially to a cap, stop after maxUnansweredRequests, and resume on a chunk
+ok 237 - AC2 bounded retry: unanswered re-requests back off exponentially to a cap, stop after maxUnansweredRequests, and resume on a chunk
+  ---
+  duration_ms: 1315.630291
+  type: 'test'
+  ...
+# Subtest: AC2 bounded startup: past rememberedEnvelopes inbox sync envelopes, a relaunch replays from the cursor and re-processes none
+ok 238 - AC2 bounded startup: past rememberedEnvelopes inbox sync envelopes, a relaunch replays from the cursor and re-processes none
+  ---
+  duration_ms: 21124.635833
+  type: 'test'
+  ...
+# Subtest: backoff doubles from 1 s to a 60 s ceiling
+ok 239 - backoff doubles from 1 s to a 60 s ceiling
+  ---
+  duration_ms: 0.641833
+  type: 'test'
+  ...
+# Subtest: each backoff wait is jittered within [half, full] of its step
+ok 240 - each backoff wait is jittered within [half, full] of its step
+  ---
+  duration_ms: 191.974875
+  type: 'test'
+  ...
+# Subtest: ports: only 4403 and 4401 classify as revoked; every other end is network
+ok 241 - ports: only 4403 and 4401 classify as revoked; every other end is network
+  ---
+  duration_ms: 0.213875
+  type: 'test'
+  ...
+# Subtest: ports: the watch socket dials wss://<host>/v1/websocket with Basic device auth and never reads a frame
+ok 242 - ports: the watch socket dials wss://<host>/v1/websocket with Basic device auth and never reads a frame
+  ---
+  duration_ms: 0.417166
+  type: 'test'
+  ...
+# Subtest: ports: the probe reads only the server's exact 401 UNAUTHORIZED as revoked
+ok 243 - ports: the probe reads only the server's exact 401 UNAUTHORIZED as revoked
+  ---
+  duration_ms: 0.210834
+  type: 'test'
+  ...
+# Subtest: ports: DELETE /v1/devices/<this deviceId> only, and a malformed id is refused before any request
+ok 244 - ports: DELETE /v1/devices/<this deviceId> only, and a malformed id is refused before any request
+  ---
+  duration_ms: 0.271958
+  type: 'test'
+  ...
+# Subtest: MSGR-23.4: confirmed unlink removes story and Stories settings state through the production wipe sequence
+ok 245 - MSGR-23.4: confirmed unlink removes story and Stories settings state through the production wipe sequence
+  ---
+  duration_ms: 733.216875
+  type: 'test'
+  ...
+# Subtest: MSGR-11.118: confirmed unlink suppresses PUT after paused counts; a fresh link publishes with a fresh worker
+ok 246 - MSGR-11.118: confirmed unlink suppresses PUT after paused counts; a fresh link publishes with a fresh worker
+  ---
+  duration_ms: 811.498291
+  type: 'test'
+  ...
+# Subtest: MSGR-11.118: revocation 4403 suppresses PUT after paused counts
+ok 247 - MSGR-11.118: revocation 4403 suppresses PUT after paused counts
+  ---
+  duration_ms: 494.892833
+  type: 'test'
+  ...
+# Subtest: MSGR-11.118: revocation 4401 suppresses PUT after paused counts
+ok 248 - MSGR-11.118: revocation 4401 suppresses PUT after paused counts
+  ---
+  duration_ms: 410.455292
+  type: 'test'
+  ...
+# Subtest: MSGR-11.118: revocation revoked probe suppresses PUT after paused counts
+ok 249 - MSGR-11.118: revocation revoked probe suppresses PUT after paused counts
+  ---
+  duration_ms: 408.7595
+  type: 'test'
+  ...
+# Subtest: MSGR-11.118: idle expiry suppresses PUT after paused counts at day 45, with no early wipe
+ok 250 - MSGR-11.118: idle expiry suppresses PUT after paused counts at day 45, with no early wipe
+  ---
+  duration_ms: 451.081209
+  type: 'test'
+  ...
+# Subtest: MSGR-11.118: explicit service.stop and worker.stop drain a paused tick without causing an idle wipe
+ok 251 - MSGR-11.118: explicit service.stop and worker.stop drain a paused tick without causing an idle wipe
+  ---
+  duration_ms: 464.663916
+  type: 'test'
+  ...
+# Subtest: MSGR-11.118: an already-dispatched PUT settles before unlink closes the store, without another request
+ok 252 - MSGR-11.118: an already-dispatched PUT settles before unlink closes the store, without another request
+  ---
+  duration_ms: 615.262625
+  type: 'test'
+  ...
+# Subtest: AC1: an explicit server revocation (close 4403) while running wipes exactly once and returns to linking
+ok 253 - AC1: an explicit server revocation (close 4403) while running wipes exactly once and returns to linking
+  ---
+  duration_ms: 408.159125
+  type: 'test'
+  ...
+# Subtest: AC1: close 4401 (account deleted) is a revocation too
+ok 254 - AC1: close 4401 (account deleted) is a revocation too
+  ---
+  duration_ms: 452.1445
+  type: 'test'
+  ...
+# Subtest: AC1: network loss is NOT a revocation: the same socket ending with a network close reconnects and never wipes
+ok 255 - AC1: network loss is NOT a revocation: the same socket ending with a network close reconnects and never wipes
+  ---
+  duration_ms: 453.61925
+  type: 'test'
+  ...
+# Subtest: AC1: a server that closes every socket right after it opens (4409 replaced, 1011) keeps backing off, never a 1 s loop
+ok 256 - AC1: a server that closes every socket right after it opens (4409 replaced, 1011) keeps backing off, never a 1 s loop
+  ---
+  duration_ms: 180.491666
+  type: 'test'
+  ...
+# Subtest: AC1: a refused reconnect whose probe answers 401 UNAUTHORIZED (revoked while unreachable) wipes
+ok 257 - AC1: a refused reconnect whose probe answers 401 UNAUTHORIZED (revoked while unreachable) wipes
+  ---
+  duration_ms: 371.309375
+  type: 'test'
+  ...
+# Subtest: MSGR-11.114: unlinked confirmation refuses without changing local state
+ok 258 - MSGR-11.114: unlinked confirmation refuses without changing local state
+  ---
+  duration_ms: 254.681792
+  type: 'test'
+  ...
+# Subtest: MSGR-11.114: refused confirmation preserves the watcher
+ok 259 - MSGR-11.114: refused confirmation preserves the watcher
+  ---
+  duration_ms: 158.675459
+  type: 'test'
+  ...
+# Subtest: MSGR-11.114: confirmation joins an existing wipe after context becomes unlinked
+ok 260 - MSGR-11.114: confirmation joins an existing wipe after context becomes unlinked
+  ---
+  duration_ms: 546.029542
+  type: 'test'
+  ...
+# Subtest: AC2: Confirm revokes this device with its own auth, then runs the SAME wipe; nothing is owed after a 204
+ok 261 - AC2: Confirm revokes this device with its own auth, then runs the SAME wipe; nothing is owed after a 204
+  ---
+  duration_ms: 468.192334
+  type: 'test'
+  ...
+# Subtest: MSGR-13.8 AC3: the multi-chat layout record goes with the one wipe: no column of the unlinked account survives into a relink
+ok 262 - MSGR-13.8 AC3: the multi-chat layout record goes with the one wipe: no column of the unlinked account survives into a relink
+  ---
+  duration_ms: 592.536875
+  type: 'test'
+  ...
+# Subtest: MSGR-16.5: the appearance record goes with the one wipe: a relinked computer matches the system again
+ok 263 - MSGR-16.5: the appearance record goes with the one wipe: a relinked computer matches the system again
+  ---
+  duration_ms: 512.651167
+  type: 'test'
+  ...
+# Subtest: MSGR-12.13: the onboarding record goes with the one wipe: a relinked account without a username onboards again
+ok 264 - MSGR-12.13: the onboarding record goes with the one wipe: a relinked account without a username onboards again
+  ---
+  duration_ms: 640.242958
+  type: 'test'
+  ...
+# Subtest: MSGR-16.4: the username link record (its link id and fragment key) goes with the one wipe; a relinked account shows no old link
+ok 265 - MSGR-16.4: the username link record (its link id and fragment key) goes with the one wipe; a relinked account shows no old link
+  ---
+  duration_ms: 628.184208
+  type: 'test'
+  ...
+# Subtest: MSGR-12.8: an unfinished history import (its record and sealed one-time key) goes with the one wipe; a relink imports nothing of it
+ok 266 - MSGR-12.8: an unfinished history import (its record and sealed one-time key) goes with the one wipe; a relink imports nothing of it
+  ---
+  duration_ms: 574.040125
+  type: 'test'
+  ...
+# Subtest: MSGR-13.7 the local delete tombstone (session/chat-removed) goes with the one wipe; a relinked store hides nothing
+ok 267 - MSGR-13.7 the local delete tombstone (session/chat-removed) goes with the one wipe; a relinked store hides nothing
+  ---
+  duration_ms: 457.38825
+  type: 'test'
+  ...
+# Subtest: AC2: an app stopped DURING the confirmed DELETE finishes the wipe at the next start, before history can be revealed
+ok 268 - AC2: an app stopped DURING the confirmed DELETE finishes the wipe at the next start, before history can be revealed
+  ---
+  duration_ms: 400.231125
+  type: 'test'
+  ...
+# Subtest: AC2: a held DELETE answered 204 completes the same wipe, and the durable marker leaves nothing owed
+ok 269 - AC2: a held DELETE answered 204 completes the same wipe, and the durable marker leaves nothing owed
+  ---
+  duration_ms: 440.388
+  type: 'test'
+  ...
+# Subtest: AC3: a network-unavailable unlink still wipes, never keeps credentials, and records only {format, deviceId}
+ok 270 - AC3: a network-unavailable unlink still wipes, never keeps credentials, and records only {format, deviceId}
+  ---
+  duration_ms: 465.760958
+  type: 'test'
+  ...
+# Subtest: AC3: a server error unlink still wipes, never keeps credentials, and records only {format, deviceId}
+ok 271 - AC3: a server error unlink still wipes, never keeps credentials, and records only {format, deviceId}
+  ---
+  duration_ms: 509.320792
+  type: 'test'
+  ...
+# Subtest: AC3: a rate limited unlink still wipes, never keeps credentials, and records only {format, deviceId}
+ok 272 - AC3: a rate limited unlink still wipes, never keeps credentials, and records only {format, deviceId}
+  ---
+  duration_ms: 490.967416
+  type: 'test'
+  ...
+# Subtest: AC3: only 204, 401 (already revoked) and 404 (already gone) clear the remote work
+ok 273 - AC3: only 204, 401 (already revoked) and 404 (already gone) clear the remote work
+  ---
+  duration_ms: 0.125084
+  type: 'test'
+  ...
+# Subtest: the wipe sequence resets every window even when the local wipe fails, and then does not relink
+ok 274 - the wipe sequence resets every window even when the local wipe fails, and then does not relink
+  ---
+  duration_ms: 0.146375
+  type: 'test'
+  ...
+# Subtest: a marker that cannot be written does not stop the wipe: the store is deleted, so a restart reveals no history
+ok 275 - a marker that cannot be written does not stop the wipe: the store is deleted, so a restart reveals no history
+  ---
+  duration_ms: 291.8375
+  type: 'test'
+  ...
+# Subtest: a network-unavailable unlink whose pending record cannot be written is reported failed, yet the store is still deleted
+ok 276 - a network-unavailable unlink whose pending record cannot be written is reported failed, yet the store is still deleted
+  ---
+  duration_ms: 350.978208
+  type: 'test'
+  ...
+# Subtest: MSGR-12.10 AC2: at day 45 the idle check runs the SAME wipe as a revocation, sends nothing and relinks
+ok 277 - MSGR-12.10 AC2: at day 45 the idle check runs the SAME wipe as a revocation, sends nothing and relinks
+  ---
+  duration_ms: 500.953375
+  type: 'test'
+  ...
+# Subtest: MSGR-12.10 AC2: an expiry while the watcher holds a socket stops it and wipes once; stop() alone never wipes
+ok 278 - MSGR-12.10 AC2: an expiry while the watcher holds a socket stops it and wipes once; stop() alone never wipes
+  ---
+  duration_ms: 665.784333
+  type: 'test'
+  ...
+# Subtest: MSGR-11.116 R4: an opened socket then 4403 renews the idle clock through neither path before the shared wipe
+ok 279 - MSGR-11.116 R4: an opened socket then 4403 renews the idle clock through neither path before the shared wipe
+  ---
+  duration_ms: 332.801417
+  type: 'test'
+  ...
+# Subtest: MSGR-11.116 R4: an opened socket then 4401 renews the idle clock through neither path before the shared wipe
+ok 280 - MSGR-11.116 R4: an opened socket then 4401 renews the idle clock through neither path before the shared wipe
+  ---
+  duration_ms: 267.605
+  type: 'test'
+  ...
+# Subtest: MSGR-12.10 AC2: reconnect attempts never renew the idle clock; only an authenticated socket does
+ok 281 - MSGR-12.10 AC2: reconnect attempts never renew the idle clock; only an authenticated socket does
+  ---
+  duration_ms: 264.114416
+  type: 'test'
+  ...
+# Subtest: MSGR-23.4: the shared wipe removes sealed story and local switch records; reopening has neither
+ok 282 - MSGR-23.4: the shared wipe removes sealed story and local switch records; reopening has neither
+  ---
+  duration_ms: 737.135292
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R1: production writeAtomic syncs the temporary file, renames, then syncs and closes the parent directory
+ok 283 - MSGR-11.115 R1: production writeAtomic syncs the temporary file, renames, then syncs and closes the parent directory
+  ---
+  duration_ms: 0.35625
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R2: atomic writer completion waits for directory sync and close independently
+ok 284 - MSGR-11.115 R2: atomic writer completion waits for directory sync and close independently
+  ---
+  duration_ms: 0.27725
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R2: recordUnlinkIntent completes only after the production writer finishes directory sync and close
+ok 285 - MSGR-11.115 R2: recordUnlinkIntent completes only after the production writer finishes directory sync and close
+  ---
+  duration_ms: 0.180667
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R2: wipe deletion starts only after the marker writer finishes directory sync and close
+ok 286 - MSGR-11.115 R2: wipe deletion starts only after the marker writer finishes directory sync and close
+  ---
+  duration_ms: 0.223542
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R3: temp.open EIO rejects completion, attempts handle cleanup and stops later operations
+ok 287 - MSGR-11.115 R3: temp.open EIO rejects completion, attempts handle cleanup and stops later operations
+  ---
+  duration_ms: 0.2315
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R3: temp.write EIO rejects completion, attempts handle cleanup and stops later operations
+ok 288 - MSGR-11.115 R3: temp.write EIO rejects completion, attempts handle cleanup and stops later operations
+  ---
+  duration_ms: 0.063709
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R3: temp.sync EIO rejects completion, attempts handle cleanup and stops later operations
+ok 289 - MSGR-11.115 R3: temp.sync EIO rejects completion, attempts handle cleanup and stops later operations
+  ---
+  duration_ms: 0.048333
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R3: temp.close EIO rejects completion, attempts handle cleanup and stops later operations
+ok 290 - MSGR-11.115 R3: temp.close EIO rejects completion, attempts handle cleanup and stops later operations
+  ---
+  duration_ms: 0.059375
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R3: rename EIO rejects completion, attempts handle cleanup and stops later operations
+ok 291 - MSGR-11.115 R3: rename EIO rejects completion, attempts handle cleanup and stops later operations
+  ---
+  duration_ms: 0.082291
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R3: directory.open EIO rejects completion, attempts handle cleanup and stops later operations
+ok 292 - MSGR-11.115 R3: directory.open EIO rejects completion, attempts handle cleanup and stops later operations
+  ---
+  duration_ms: 0.067125
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 R3: directory.open EPERM resolves after the rename, still attempting handle cleanup
+ok 293 - MSGR-11.136 R3: directory.open EPERM resolves after the rename, still attempting handle cleanup
+  ---
+  duration_ms: 0.076458
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 R3: directory.open EINVAL resolves after the rename, still attempting handle cleanup
+ok 294 - MSGR-11.136 R3: directory.open EINVAL resolves after the rename, still attempting handle cleanup
+  ---
+  duration_ms: 0.037708
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 R3: directory.open ENOTSUP resolves after the rename, still attempting handle cleanup
+ok 295 - MSGR-11.136 R3: directory.open ENOTSUP resolves after the rename, still attempting handle cleanup
+  ---
+  duration_ms: 0.0335
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R3: directory.sync EIO rejects completion, attempts handle cleanup and stops later operations
+ok 296 - MSGR-11.115 R3: directory.sync EIO rejects completion, attempts handle cleanup and stops later operations
+  ---
+  duration_ms: 0.046334
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 R3: directory.sync EPERM resolves after the rename, still attempting handle cleanup
+ok 297 - MSGR-11.136 R3: directory.sync EPERM resolves after the rename, still attempting handle cleanup
+  ---
+  duration_ms: 0.033167
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 R3: directory.sync EINVAL resolves after the rename, still attempting handle cleanup
+ok 298 - MSGR-11.136 R3: directory.sync EINVAL resolves after the rename, still attempting handle cleanup
+  ---
+  duration_ms: 0.056875
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 R3: directory.sync ENOTSUP resolves after the rename, still attempting handle cleanup
+ok 299 - MSGR-11.136 R3: directory.sync ENOTSUP resolves after the rename, still attempting handle cleanup
+  ---
+  duration_ms: 0.043917
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R3: directory.close EIO rejects completion, attempts handle cleanup and stops later operations
+ok 300 - MSGR-11.115 R3: directory.close EIO rejects completion, attempts handle cleanup and stops later operations
+  ---
+  duration_ms: 0.042125
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 R3: directory.close EPERM resolves after the rename, still attempting handle cleanup
+ok 301 - MSGR-11.136 R3: directory.close EPERM resolves after the rename, still attempting handle cleanup
+  ---
+  duration_ms: 0.0285
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 R3: directory.close EINVAL resolves after the rename, still attempting handle cleanup
+ok 302 - MSGR-11.136 R3: directory.close EINVAL resolves after the rename, still attempting handle cleanup
+  ---
+  duration_ms: 0.025791
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 R3: directory.close ENOTSUP resolves after the rename, still attempting handle cleanup
+ok 303 - MSGR-11.136 R3: directory.close ENOTSUP resolves after the rename, still attempting handle cleanup
+  ---
+  duration_ms: 0.027667
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R3: directory sync EIO after a real rename leaves the destination intact while rejecting
+ok 304 - MSGR-11.115 R3: directory sync EIO after a real rename leaves the destination intact while rejecting
+  ---
+  duration_ms: 131.348458
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R5: on win32 writeAtomic syncs the temporary file and renames it, never opening the directory
+ok 305 - MSGR-11.115 R5: on win32 writeAtomic syncs the temporary file and renames it, never opening the directory
+  ---
+  duration_ms: 0.228875
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R5: on win32 the unlink intent, an owed wipe and the startup wipe all complete
+ok 306 - MSGR-11.115 R5: on win32 the unlink intent, an owed wipe and the startup wipe all complete
+  ---
+  duration_ms: 1187.587458
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R4: default nodeWipeFs creates and replaces the unlink marker with its exact schema
+ok 307 - MSGR-11.115 R4: default nodeWipeFs creates and replaces the unlink marker with its exact schema
+  ---
+  duration_ms: 234.73475
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R4: marker directory-sync failure still permits the existing key-first deletion
+ok 308 - MSGR-11.115 R4: marker directory-sync failure still permits the existing key-first deletion
+  ---
+  duration_ms: 481.84225
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R4: pending-record directory-sync failure retains the marker, rejects, and startup retries the owed revocation
+ok 309 - MSGR-11.115 R4: pending-record directory-sync failure retains the marker, rejects, and startup retries the owed revocation
+  ---
+  duration_ms: 600.571917
+  type: 'test'
+  ...
+# Subtest: MSGR-11.115 R4: startup pending-record directory-sync failure prevents deletion until a durable retry succeeds
+ok 310 - MSGR-11.115 R4: startup pending-record directory-sync failure prevents deletion until a durable retry succeeds
+  ---
+  duration_ms: 645.930708
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 N1: EPERM on every directory fsync never blocks the startup wipe
+ok 311 - MSGR-11.136 N1: EPERM on every directory fsync never blocks the startup wipe
+  ---
+  duration_ms: 606.877083
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 N2: EPERM on the pending record's directory fsync still completes an owed wipe
+ok 312 - MSGR-11.136 N2: EPERM on the pending record's directory fsync still completes an owed wipe
+  ---
+  duration_ms: 641.35725
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 N3: EPERM on the marker's directory fsync still records the unlink intent
+ok 313 - MSGR-11.136 N3: EPERM on the marker's directory fsync still records the unlink intent
+  ---
+  duration_ms: 97.45
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 N1: EINVAL on every directory fsync never blocks the startup wipe
+ok 314 - MSGR-11.136 N1: EINVAL on every directory fsync never blocks the startup wipe
+  ---
+  duration_ms: 524.575042
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 N2: EINVAL on the pending record's directory fsync still completes an owed wipe
+ok 315 - MSGR-11.136 N2: EINVAL on the pending record's directory fsync still completes an owed wipe
+  ---
+  duration_ms: 534.735292
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 N3: EINVAL on the marker's directory fsync still records the unlink intent
+ok 316 - MSGR-11.136 N3: EINVAL on the marker's directory fsync still records the unlink intent
+  ---
+  duration_ms: 87.342959
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 N1: ENOTSUP on every directory fsync never blocks the startup wipe
+ok 317 - MSGR-11.136 N1: ENOTSUP on every directory fsync never blocks the startup wipe
+  ---
+  duration_ms: 495.132542
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 N2: ENOTSUP on the pending record's directory fsync still completes an owed wipe
+ok 318 - MSGR-11.136 N2: ENOTSUP on the pending record's directory fsync still completes an owed wipe
+  ---
+  duration_ms: 518.289583
+  type: 'test'
+  ...
+# Subtest: MSGR-11.136 N3: ENOTSUP on the marker's directory fsync still records the unlink intent
+ok 319 - MSGR-11.136 N3: ENOTSUP on the marker's directory fsync still records the unlink intent
+  ---
+  duration_ms: 127.585667
+  type: 'test'
+  ...
+# Subtest: AC1: the wipe writes the marker, removes the database key blob FIRST, then the whole store, then the marker
+ok 320 - AC1: the wipe writes the marker, removes the database key blob FIRST, then the whole store, then the marker
+  ---
+  duration_ms: 436.354292
+  type: 'test'
+  ...
+# Subtest: AC2: a wipe interrupted after the key blob leaves only unreadable ciphertext plus the marker
+ok 321 - AC2: a wipe interrupted after the key blob leaves only unreadable ciphertext plus the marker
+  ---
+  duration_ms: 434.839291
+  type: 'test'
+  ...
+# Subtest: AC2: restart after a wipe interrupted BEFORE any deletion completes it before the store can reveal history
+ok 322 - AC2: restart after a wipe interrupted BEFORE any deletion completes it before the store can reveal history
+  ---
+  duration_ms: 521.905875
+  type: 'test'
+  ...
+# Subtest: AC2: the startup step finishes a marker left with ciphertext residue and is a no-op without a marker
+ok 323 - AC2: the startup step finishes a marker left with ciphertext residue and is a no-op without a marker
+  ---
+  duration_ms: 475.6695
+  type: 'test'
+  ...
+# Subtest: AC2: a marker that cannot be written still deletes key.wrapped and the store, and startup then has nothing to finish
+ok 324 - AC2: a marker that cannot be written still deletes key.wrapped and the store, and startup then has nothing to finish
+  ---
+  duration_ms: 554.653667
+  type: 'test'
+  ...
+# Subtest: AC2: with no marker, a wipe interrupted after key.wrapped rejects and leaves only unopenable ciphertext (not finished at startup)
+ok 325 - AC2: with no marker, a wipe interrupted after key.wrapped rejects and leaves only unopenable ciphertext (not finished at startup)
+  ---
+  duration_ms: 370.887292
+  type: 'test'
+  ...
+# Subtest: a wipe that can neither write its marker nor delete key.wrapped rejects, so the caller reports it failed
+ok 326 - a wipe that can neither write its marker nor delete key.wrapped rejects, so the caller reports it failed
+  ---
+  duration_ms: 310.998125
+  type: 'test'
+  ...
+# Subtest: AC3: an owed remote revocation is recorded as exactly {format, deviceId}, with no plaintext
+ok 327 - AC3: an owed remote revocation is recorded as exactly {format, deviceId}, with no plaintext
+  ---
+  duration_ms: 457.701833
+  type: 'test'
+  ...
+# Subtest: AC2: a confirmed unlink's intent marker deletes nothing, and startup turns it into an owed revocation plus the full wipe
+ok 328 - AC2: a confirmed unlink's intent marker deletes nothing, and startup turns it into an owed revocation plus the full wipe
+  ---
+  duration_ms: 468.585292
+  type: 'test'
+  ...
+# Subtest: AC3: a wipe interrupted between its marker and the pending record still records the owed revocation at startup
+ok 329 - AC3: a wipe interrupted between its marker and the pending record still records the owed revocation at startup
+  ---
+  duration_ms: 424.1585
+  type: 'test'
+  ...
+# Subtest: AC3: a revocation owed for an unknown device id (unlink over an unreadable store) is recorded as deviceId null, also after a crash
+ok 330 - AC3: a revocation owed for an unknown device id (unlink over an unreadable store) is recorded as deviceId null, also after a crash
+  ---
+  duration_ms: 575.34625
+  type: 'test'
+  ...
+# Subtest: AC2: an off-schema marker still completes the wipe but records nothing owed
+ok 331 - AC2: an off-schema marker still completes the wipe but records nothing owed
+  ---
+  duration_ms: 2550.245333
+  type: 'test'
+  ...
+# Subtest: AC3: an off-schema pending-revocation file reads as nothing owed
+ok 332 - AC3: an off-schema pending-revocation file reads as nothing owed
+  ---
+  duration_ms: 157.144166
+  type: 'test'
+  ...
+1..332
+# tests 335
+# suites 0
+# pass 335
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 56445.763791
