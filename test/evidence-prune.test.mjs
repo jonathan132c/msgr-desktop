@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { currentSets, pruneStale } from '../scripts/evidence-prune.mjs';
-import { evidenceSets, heal, staleProducers } from '../scripts/source-evidence.mjs';
+import { dropBranchLocalStale, evidenceSets, heal, heldOutsideBranch, staleProducers } from '../scripts/source-evidence.mjs';
 import { digestDir, digestName, finishProbe, heldByMain, makeDigestDir, reportFailed, writeEvidence } from './evidence-dir.mjs';
 
 test('prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings', async () => {
@@ -168,4 +168,47 @@ test('MSGR-660: the profile probe finishes through finishProbe with its temp pro
   assert.match(source, /await finishProbe\(\{/);
   assert.doesNotMatch(source, /\.profile-ui-/);
   assert.match(source, /mkdtemp\(join\(tmpdir\(\), 'msgr-profile-ui-'\)\)/);
+});
+
+// A ticket that regenerates and then changes sources again (a repair round, a merge of main) left its first set behind, so
+// every such PR carried two copies of each set. The heal drops a stale directory only this branch ever had; one main holds,
+// the current one, and anything that is not a 16-hex directory are never touched.
+test('the heal drops stale digest directories only this branch had, never main\'s, the current one, or other names', () => {
+  const base = new URL('file:///repo/test/layout/reports/'), other = new URL('file:///repo/test/probe/reports/');
+  const cur = 'c'.repeat(64), cur2 = 'd'.repeat(64);
+  const sets = [['layout', base, cur, []], ['probe', other, cur2, []]];
+  const dir = (name) => ({ name, isDirectory: () => true }), file = (name) => ({ name, isDirectory: () => false });
+  const tree = { '/repo/test/layout/reports/': [dir('cccccccccccccccc'), dir('1111111111111111'), dir('2222222222222222'), dir('notes'), file('3333333333333333')],
+    '/repo/test/probe/reports/': [dir('dddddddddddddddd'), dir('4444444444444444')] };
+  const onMain = new Set(['/repo/test/layout/reports/2222222222222222']), removed = [];
+  const out = dropBranchLocalStale(sets, { list: (d) => tree[d], held: (d) => onMain.has(d), remove: (d) => removed.push(d) });
+  assert.deepEqual(removed, ['/repo/test/layout/reports/1111111111111111', '/repo/test/probe/reports/4444444444444444']);
+  assert.equal(out.length, 2);
+  assert.deepEqual(dropBranchLocalStale(sets, { list: (d) => tree[d], held: () => true, remove: () => assert.fail('held dirs stay') }), []);
+  assert.deepEqual(dropBranchLocalStale(sets, { list: () => { throw new Error('ENOENT'); }, held: () => false, remove: () => assert.fail() }), [], 'a missing base drops nothing');
+});
+
+// The real predicate behind the drop, on a temp repo: only a directory this branch alone ever had may go. Deleting one main
+// held at the fork (and pruned since) or one a merge of main brought in would make the branch's net diff "delete + add",
+// which git reads as rename/rename against main.
+test('heldOutsideBranch keeps every directory but one this branch alone added', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-held-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  const put = async (dir) => { await mkdir(join(root, dir), { recursive: true }); await writeFile(join(root, dir, 'r.json'), dir); };
+  const held = (dir) => heldOutsideBranch(join(root, dir), root);
+  try {
+    git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+    await put('ev/d0'); git('add', '-A'); git('commit', '-qm', 'base: main holds d0');
+    git('checkout', '-qb', 'ticket'); await put('ev/db'); git('add', '-A'); git('commit', '-qm', 'ticket adds db');
+    git('checkout', '-q', 'main'); git('rm', '-rq', 'ev/d0'); await put('ev/d2'); git('add', '-A'); git('commit', '-qm', 'prune d0, add d2');
+    git('update-ref', 'refs/remotes/origin/main', 'main'); git('checkout', '-q', 'ticket');
+    assert.equal(held('ev/db'), false, 'added only on this branch: droppable');
+    assert.equal(held('ev/d0'), true, 'main held it at the fork and pruned it since: keep (deleting it is the rename/rename case)');
+    await put('ev/untracked'); assert.equal(held('ev/untracked'), false, 'never committed anywhere: droppable');
+    git('update-ref', 'refs/remotes/origin/main', 'main~1');
+    git('merge', '-q', '--no-edit', 'main');
+    assert.equal(held('ev/d2'), true, 'brought in by a merge of main, even past a stale origin/main: keep');
+    git('update-ref', '-d', 'refs/remotes/origin/main');
+    assert.equal(held('ev/db'), true, 'without origin/main nothing is provably branch-only');
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
