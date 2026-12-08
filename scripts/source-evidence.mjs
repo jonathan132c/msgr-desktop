@@ -70,14 +70,17 @@ export async function staleProducers(sets, { exists: has = exists, fresh = probe
  * Run one npm script, bounded: a hung Electron must not hold the device for the lane's whole phase timeout. The script runs
  * in its own process group and a timeout kills the whole group, so no Electron grandchild outlives it beside the retry.
  */
+let live = null;
+const killGroup = (child) => { try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGKILL'); } catch { /* gone */ } };
 const runScript = (script, timeoutMs = 20 * 60 * 1000) => new Promise((resolve) => {
-  const child = spawn(npm, ['run', script], { stdio: 'inherit', detached: process.platform !== 'win32' });
+  const child = live = spawn(npm, ['run', script], { stdio: 'inherit', detached: process.platform !== 'win32' });
   const timer = setTimeout(() => {
     console.error(`source-evidence: ${script} exceeded ${timeoutMs / 60000} min; killing its process group`);
-    try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGKILL'); } catch { /* already gone */ }
+    killGroup(child);
   }, timeoutMs);
-  child.once('error', () => { clearTimeout(timer); resolve(false); });
-  child.once('close', (code) => { clearTimeout(timer); resolve(code === 0); });
+  const done = (ok) => { clearTimeout(timer); live = null; resolve(ok); };
+  child.once('error', () => done(false));
+  child.once('close', (code) => done(code === 0));
 });
 
 /** Remove the sentinels `script` left in this branch (never main's), so a failed run is regenerated next time. */
@@ -107,6 +110,8 @@ export async function heal(sets, { run = runScript, stale = (s) => staleProducer
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+  // The detached producer no longer shares this process's group, so a SIGTERM/SIGINT sent to the phase is forwarded to it.
+  for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130]]) process.once(signal, () => { if (live) killGroup(live); process.exit(code); });
   const install = spawnSync(process.execPath, ['node_modules/electron/install.js'], { stdio: 'inherit' });
   if (install.error || install.status !== 0) process.exit(install.status ?? 1);
   const result = await heal(await evidenceSets());
