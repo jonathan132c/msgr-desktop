@@ -4,7 +4,7 @@
 // deleted or rewrote a sibling directory would turn the merge into a rename/rename conflict again. Stale directories are
 // removed by scripts/evidence-prune.mjs, in a commit that contains only those deletions.
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,12 +12,22 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const git = (args, cwd) => { try { execFileSync('git', args, { cwd, stdio: 'ignore' }); return true; } catch { return false; } };
 
-/** True when `file` (absolute) is evidence main already holds: at origin/main, or, without that ref, tracked in HEAD. */
+/** True when `file` (absolute) is evidence main already holds: at origin/main, or, without that ref, tracked in the index. */
 export function onMain(file, cwd = repoRoot) {
   const rel = relative(cwd, file).split('\\').join('/');
   return git(['rev-parse', '--verify', '-q', 'origin/main^{commit}'], cwd)
     ? git(['cat-file', '-e', `origin/main:${rel}`], cwd)
     : git(['ls-files', '--error-unmatch', '--', rel], cwd);
+}
+
+/** A producer skips a set whose report main already holds: re-running it could only be refused by writeEvidence. */
+export const heldByMain = (url, cwd = repoRoot) => existsSync(fileURLToPath(url)) && onMain(fileURLToPath(url), cwd);
+
+/** A report that records a failed or incomplete run (result 'fail', status 'incomplete' or a non-zero exit code). */
+export function reportFailed(url) {
+  let report;
+  try { report = JSON.parse(readFileSync(fileURLToPath(url), 'utf8')); } catch { return false; }
+  return report?.result === 'fail' || report?.status === 'incomplete' || (typeof report?.code === 'number' && report.code !== 0);
 }
 
 /**

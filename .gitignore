@@ -12,3 +12,5 @@ coverage/
 .prefix-red-cross-chat-*
 # test/probe/profile.mjs scratch user-data dir (removed in its finally; ignored so a failed cleanup is never committed)
 .profile-ui-*
+# python bytecode the gate's .claude/hooks helpers leave behind
+__pycache__/

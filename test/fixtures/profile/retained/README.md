@@ -14,7 +14,7 @@ digests.
 
 The workspace layout report, transcript and search benchmarks, message latency report and
 voice-note manifest also have stale digests. Each has its own producer. The Gantry
-`source-evidence` phase checks the launch report.
+`source-evidence` phase regenerates every stale digest-keyed set, these included.
 
 - Physical screen lock and unlock on supported release hosts — incomplete.
 - Live phone and relay convergence with the signed object service — incomplete.

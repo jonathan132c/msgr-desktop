@@ -1,15 +1,17 @@
 // The gate's setup phase: install the pinned Electron runtime, then heal every digest-keyed evidence set that is stale for
 // the CURRENT sources, so a ticket or repair round regenerates evidence deterministically instead of an agent picking
-// producers by hand. A set is stale when the <digest16>/ directory of its current digest lacks a producer's sentinel output
-// (the launch probe is also stale when its report names another Electron or a required check did not pass). Each missing
-// producer runs once through its npm script, retried once (Electron screen capture flakes under load); a producer that
-// still fails, or leaves its sentinel missing, fails this phase. Producers write through writeEvidence (write-once against
-// main), so healing only ever ADDS a directory and never rewrites evidence main already holds.
-import { existsSync, realpathSync } from 'node:fs';
+// producers by hand. A producer is stale when the <digest16>/ directory of its set's current digest lacks its sentinel
+// output, or holds a sentinel THIS branch wrote that records a failed run (the launch probe is also stale when its report
+// names another Electron or a required check did not pass). Each stale producer runs through its npm script (bounded by a
+// timeout) and counts as done only when it exited 0 and its sentinel is no longer stale; it is retried once (Electron screen
+// capture flakes under load). A producer that fails twice has its branch-local sentinels removed, so the next attempt
+// regenerates instead of reading failing evidence as fresh, and fails this phase. Producers write through writeEvidence
+// (write-once against main), so healing only ever ADDS evidence and never rewrites what main already holds.
+import { existsSync, realpathSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { digestDir } from '../test/evidence-dir.mjs';
+import { digestDir, heldByMain, reportFailed } from '../test/evidence-dir.mjs';
 import * as probe from '../test/probe/evidence.mjs';
 import * as layout from '../test/layout/evidence.mjs';
 import * as voice from '../test/fixtures/voice-notes/evidence.mjs';
@@ -49,34 +51,58 @@ async function probeFresh(digest) {
 }
 
 /** The npm scripts to run, in order and deduplicated, for every stale set. */
-export async function staleProducers(sets, { exists = (url) => existsSync(fileURLToPath(url)), fresh = probeFresh } = {}) {
+const exists = (url) => existsSync(fileURLToPath(url));
+const failedHere = (url) => !heldByMain(url) && reportFailed(url);
+
+export async function staleProducers(sets, { exists: has = exists, fresh = probeFresh, failed = failedHere } = {}) {
   const scripts = [];
   for (const [label, base, digest, producers] of sets) {
     for (const [script, file] of producers) {
-      const stale = !exists(sentinel(base, digest, file)) || (script === 'probe' && !(await fresh(digest)));
+      const url = sentinel(base, digest, file);
+      const stale = !has(url) || failed(url) || (script === 'probe' && !(await fresh(digest)));
       if (stale && !scripts.includes(script)) { scripts.push(script); console.log(`source-evidence: ${label} is stale (${script})`); }
     }
   }
   return scripts;
 }
 
-const run = (args) => { const r = spawnSync(npm, args, { stdio: 'inherit' }); return !r.error && r.status === 0; };
-// A producer counts as done only when it exited 0 AND wrote its sentinel(s): one that exits 0 without its output (a cleanup
-// error swallowed before the write) is a failure, retried like any other.
-const produced = async (sets, script) => !(await staleProducers(sets)).includes(script);
+/** Run one npm script, bounded: a hung Electron must not hold the device for the lane's whole phase timeout. */
+const runScript = (script) => {
+  const r = spawnSync(npm, ['run', script], { stdio: 'inherit', timeout: 20 * 60 * 1000, killSignal: 'SIGKILL' });
+  return !r.error && r.status === 0;
+};
+
+/** Remove the sentinels `script` left in this branch (never main's), so a failed run is regenerated next time. */
+function dropSentinels(sets, script) {
+  for (const [, base, digest, producers] of sets) {
+    for (const [name, file] of producers) {
+      const url = sentinel(base, digest, file);
+      if (name === script && exists(url) && !heldByMain(url)) rmSync(fileURLToPath(url));
+    }
+  }
+}
+
+/** Heal every stale producer; returns { ok, healed } or { ok: false, failed | still }. */
+export async function heal(sets, { run = runScript, stale = (s) => staleProducers(s), drop = dropSentinels, log = console.log } = {}) {
+  const scripts = await stale(sets);
+  if (scripts.length && !run('build')) return { ok: false, failed: 'build' };
+  for (const script of scripts) {
+    let done = false;
+    for (let attempt = 1; attempt <= 2 && !done; attempt++) {
+      done = run(script) && !(await stale(sets)).includes(script);
+      if (!done && attempt === 1) log(`source-evidence: ${script} failed or left its sentinel stale; retrying once`);
+    }
+    if (!done) { drop(sets, script); return { ok: false, failed: script }; }
+  }
+  const still = await stale(sets);
+  return still.length ? { ok: false, still } : { ok: true, healed: scripts };
+}
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const install = spawnSync(process.execPath, ['node_modules/electron/install.js'], { stdio: 'inherit' });
   if (install.error || install.status !== 0) process.exit(install.status ?? 1);
-  const sets = await evidenceSets();
-  const scripts = await staleProducers(sets);
-  if (scripts.length && !run(['run', 'build'])) process.exit(1);
-  for (const script of scripts) {
-    if (run(['run', script]) && await produced(sets, script)) continue;
-    console.log(`source-evidence: ${script} failed or wrote no sentinel; retrying once`);
-    if (!(run(['run', script]) && await produced(sets, script))) { console.error(`source-evidence: ${script} failed twice`); process.exit(1); }
-  }
-  const still = await staleProducers(sets);
-  if (still.length) { console.error(`source-evidence: still stale after healing: ${still.join(', ')}`); process.exit(1); }
-  console.log(scripts.length ? `source-evidence: healed ${scripts.join(', ')}` : 'source-evidence: every retained evidence set matches the current sources');
+  const result = await heal(await evidenceSets());
+  if (result.failed) { console.error(`source-evidence: ${result.failed} failed twice`); process.exit(1); }
+  if (result.still) { console.error(`source-evidence: still stale after healing: ${result.still.join(', ')}`); process.exit(1); }
+  console.log(result.healed.length ? `source-evidence: healed ${result.healed.join(', ')}` : 'source-evidence: every retained evidence set matches the current sources');
 }
