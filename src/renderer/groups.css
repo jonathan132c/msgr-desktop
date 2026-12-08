@@ -40,9 +40,12 @@
 .group-person[aria-checked="true"] { background: var(--color-accent-soft); }
 .group-person[hidden] { display: none; }
 .group-person-name { flex: 1; min-width: 0; font-weight: 600; }
+/* MSGR-11.226-DESKTOP: the unchecked frame is the only state cue of a role=checkbox row (its background is transparent), and
+   the artboard's line-strong is under WCAG 1.4.11's 3:1 on bg / surface, so it takes --color-muted as shell.css's .toggle input
+   does (test MSGR-11.226 N1). Size, radius, border width and the checked state are the artboard's, unchanged. */
 .group-check {
   width: var(--gr-check); height: var(--gr-check); box-sizing: border-box; flex-shrink: 0; border-radius: var(--gr-check-radius);
-  border: var(--gr-check-border) solid var(--color-line-strong); color: var(--color-on-accent);
+  border: var(--gr-check-border) solid var(--color-muted); color: var(--color-on-accent);
   display: flex; align-items: center; justify-content: center;
 }
 .group-check svg { display: none; }
