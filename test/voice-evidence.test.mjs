@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { digest, recordingSources, retained } from './fixtures/voice-notes/evidence.mjs';
+import { digestDir, readEvidence } from './evidence-dir.mjs';
+
+// Each produced set lives in the <digest16>/ directory of the CURRENT sources; static inputs (pending.json, baseline logs) stay in retained/.
+const playback = digestDir(retained, await digest()), recording = digestDir(retained, await digest(recordingSources));
 
 test('voice provenance separates pending native observations from controlled fixture procedures', async () => {
   const doc = await readFile(new URL('../docs/evidence/voice-notes-msgr-14.24-desktop.md', import.meta.url), 'utf8');
@@ -17,20 +21,16 @@ test('the gate setup never heals a stale freshness gate: only the probe regenera
   assert.ok(!script.includes("'--test'"), 'the setup phase never runs a freshness test and swallows its failure');
   assert.match(script, /if \(!fresh\)/, 'the probe regenerates only when its sources, Electron version or checks differ');
 });
-test('when retained controlled output exists, it must name its cases, terminal status and current sources', async () => {
-  const data = await readFile(new URL('cases.json', retained), 'utf8').catch((error) => { if (error.code === 'ENOENT') return null; throw error; });
-  if (data === null) {
-    const pending = JSON.parse(await readFile(new URL('pending.json', retained), 'utf8'));
-    assert.equal(pending.observed, false, 'absence remains explicitly incomplete, never a passed runtime observation'); return;
-  }
-  const record = JSON.parse(data);
+test('retained controlled output names its cases, terminal status and current sources (re-run `npm run voice:evidence` after changing them)', async () => {
+  // A missing set fails: with digest-keyed directories, absence is what stale evidence looks like.
+  const record = JSON.parse(await readEvidence(playback, 'cases.json', 'npm run voice:evidence'));
   assert.equal(record.sourceDigest, await digest()); assert.equal(record.code, 0); assert.equal(record.signal, null);
   assert.ok(record.cases.length >= 20); assert.match(record.evidenceLevel, /not AAC\/native/);
 });
 
 test('retained recording evidence names the controlled start, retry and protection paths', async () => {
-  const cases = JSON.parse(await readFile(new URL('recording-cases.json', retained), 'utf8'));
-  const tap = await readFile(new URL('recording.tap', retained), 'utf8');
+  const cases = JSON.parse(await readEvidence(recording, 'recording-cases.json', 'npm run voice:evidence'));
+  const tap = await readFile(new URL('recording.tap', recording), 'utf8');
   assert.equal(cases.sourceDigest, await digest(recordingSources));
   assert.equal(cases.code, 0); assert.equal(cases.signal, null);
   for (const name of ['600000 ms deadline is exclusive with explicit Stop and stale deadline is inert',
@@ -70,7 +70,7 @@ test('the recording baseline retains independent entrypoint, sent-row, offline p
 });
 
 test('retained Electron recording evidence measures visible controls and decodes the sent note', async () => {
-  const report = JSON.parse(await readFile(new URL('record-ui-darwin-arm64.json', retained), 'utf8'));
+  const report = JSON.parse(await readEvidence(recording, 'record-ui-darwin-arm64.json', 'npm run voice:record-ui-evidence'));
   assert.equal(report.status, 'observed-controlled');
   assert.equal(report.sourceDigest, await digest(recordingSources));
   assert.ok(report.checks.some(({ name, pass }) => pass && name === 'sent M4A decodes locally and plays without a GET'));

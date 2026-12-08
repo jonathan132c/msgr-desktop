@@ -6,15 +6,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
-import { launchDigest, launchSources, osFloors, redact, reportName, reportsDir, repoRoot, requiredChecks, ticket } from './probe/evidence.mjs';
+import { launchDigest, launchSources, osFloors, redact, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, ticket } from './probe/evidence.mjs';
+import { digestDir } from './evidence-dir.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
-const names = (await readdir(reportsDir)).filter((name) => name.endsWith('.json')).sort();
+// Only the current launch digest's <digest16>/ directory counts: a report for any other sources is simply not read.
+const digest = await launchDigest(), reportsDir = digestDir(reportsBase, digest);
+const names = (await readdir(reportsDir).catch(() => [])).filter((name) => name.endsWith('.json')).sort();
 const reports = await Promise.all(names.map(async (name) => ({ name, report: JSON.parse(await readFile(new URL(name, reportsDir), 'utf8')) })));
-const digest = await launchDigest();
 
 test('at least one retained launch report exists', () => {
-  assert.ok(reports.length > 0, 'no report under test/probe/reports/: run `npm run probe` on an OS floor host');
+  assert.ok(reports.length > 0, 'no report under test/probe/reports/ for the current launch sources: re-run `npm run probe` on an OS floor host after changing them');
 });
 for (const { name, report } of reports) {
   test(`${name}: a passing launch of the pinned Electron for this ticket on the named host`, () => {

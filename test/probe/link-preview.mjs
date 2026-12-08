@@ -4,7 +4,7 @@
 // while we measure computed enabled/disabled appearance and exercise quote + preview Escape in production script order.
 import { safeStorage } from 'electron';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { linkFlow, serveCapabilities, updater } from '../../dist/main/main.js';
@@ -28,7 +28,6 @@ import { snapshot, T } from '../fixtures/chats/state.mjs';
 import { linkHarness, phoneEnvelope } from '../fixtures/provisioning/flow.mjs';
 import { syncHarness } from '../fixtures/sync/harness.mjs';
 import { chunkSnapshot } from '../fixtures/sync/phone.mjs';
-import { reportsDir } from './evidence.mjs';
 
 const stateSource = `(() => {
   const by = (id) => document.getElementById(id), g = by('composer-preview-generate'), r = by('composer-preview-remove');
@@ -64,7 +63,7 @@ async function linkedDevice() {
   } catch (error) { await s.cleanup(); throw error; }
 }
 
-export async function linkPreviewProbe({ check, within, wc }) {
+export async function linkPreviewProbe({ check, within, wc, dir }) {
   const run = (code, name) => within(wc.executeJavaScript(code), 20000, `preview: ${name}`);
   // State waits observe the effect itself; geometry is measured after the condition holds, outside the observer, since
   // resolving the theme colors briefly inserts a measuring span. No timers, polling or synthetic user events.
@@ -92,7 +91,7 @@ export async function linkPreviewProbe({ check, within, wc }) {
   };
   const capture = async (phase) => {
     const file = `${process.platform}-${process.arch}-preview-${phase}.png`, bytes = (await wc.capturePage()).toPNG();
-    await mkdir(reportsDir, { recursive: true }); await writeFile(new URL(file, reportsDir), bytes);
+    await writeFile(new URL(file, dir), bytes); // dir: the launcher's digest-keyed report directory
     return { file, sha256: createHash('sha256').update(bytes).digest('hex') };
   };
   const h = await syncHarness({ device: await linkedDevice() });

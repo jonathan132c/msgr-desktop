@@ -89,7 +89,7 @@ Backend availability, native audio and OS/device/signing observations remain inc
 retains actual per-host evidence; see `docs/evidence/voice-notes-msgr-14.24-desktop.md`.
 
 - Every new privileged feature is a reviewed change to the capability registry plus its pinning tests (`test/capabilities.test.mjs`, `test/boundary.test.mjs`).
-- `npm run probe` boots the production main process and runs hostile-renderer and request-filter probes per OS (`test/probe/launcher.mjs`), producing the retained report `test/probe/reports/<platform>-<arch>.json`; `npm run check` verifies each retained report against the current launch sources (`test/probe-evidence.test.mjs`).
+- `npm run probe` boots the production main process and runs hostile-renderer and request-filter probes per OS (`test/probe/launcher.mjs`), producing the retained report `test/probe/reports/<digest16>/<platform>-<arch>.json`; `npm run check` verifies each retained report against the current launch sources (`test/probe-evidence.test.mjs`).
 - This record is pinned by `test/architecture-record.test.mjs`.
 
 ## Decision output hand-off

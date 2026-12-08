@@ -5,12 +5,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
-import { latencyDigest, metrics, network, proposedTargetMs, reportName, retainedDir, runs, schema, summarize, ticket } from './fixtures/messages/latency-evidence.mjs';
+import { latencyDigest, metrics, network, proposedTargetMs, reportName, retainedDir as retainedBase, runs, schema, summarize, ticket } from './fixtures/messages/latency-evidence.mjs';
+import { digestDir } from './evidence-dir.mjs';
 
+// Only the current sources' <digest16>/ directory counts: an artifact for any other sources is simply not read.
+const digest = await latencyDigest(), retainedDir = digestDir(retainedBase, digest);
 const names = (await readdir(retainedDir).catch(() => [])).filter((n) => /^latency-.+\.json$/.test(n));
-const digest = await latencyDigest();
 
-test('at least one retained latency artifact exists for this ticket', () => { assert.ok(names.length >= 1, 'run `npm run messages:evidence` on a host'); });
+test('at least one retained latency artifact exists for this ticket', () => { assert.ok(names.length >= 1, 'no artifact for the current sources: re-run `npm run messages:evidence` on a host after changing them'); });
 for (const name of names) {
   const report = JSON.parse(await readFile(new URL(name, retainedDir), 'utf8'));
   test(`${name}: measured over the CURRENT sources (re-run npm run messages:evidence after a change)`, () => {
