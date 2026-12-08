@@ -111,11 +111,24 @@ export async function heal(sets, { run = runScript, stale = (s) => staleProducer
 }
 
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
-/** True when origin/main holds anything under `dir` (absolute); without an origin/main ref, true (never drop blind). */
-function dirOnMain(dir) {
-  const git = (args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  try { git(['rev-parse', '--verify', '-q', 'origin/main^{commit}']); } catch { return true; }
-  try { return git(['ls-tree', '--name-only', 'origin/main', '--', `${relative(repoRoot, dir).split('\\').join('/')}/`]).trim() !== ''; } catch { return true; }
+/**
+ * False only when `dir` (absolute) provably belongs to THIS branch alone: main's history never touched it, and every commit
+ * that touched it is on the branch's own first-parent line since it forked from origin/main. A directory main held at the
+ * fork and pruned later, or one a merge of main brought in (even past a stale origin/main), fails that and is kept; so is
+ * everything in a shallow clone or without an origin/main ref. Deleting a kept directory would turn the branch's net diff
+ * into "delete + add", which git reads as a rename and conflicts.
+ */
+export function heldOutsideBranch(dir, cwd = repoRoot) {
+  const git = (args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    if (git(['rev-parse', '--is-shallow-repository']) === 'true') return true;
+    git(['rev-parse', '--verify', '-q', 'origin/main^{commit}']);
+    const rel = `${relative(cwd, dir).split('\\').join('/')}/`;
+    if (git(['log', '-1', '--format=%H', 'origin/main', '--', rel])) return true;
+    const base = git(['merge-base', 'HEAD', 'origin/main']);
+    const own = new Set(git(['rev-list', '--first-parent', `${base}..HEAD`]).split('\n').filter(Boolean));
+    return git(['log', '--format=%H', 'HEAD', '--', rel]).split('\n').filter(Boolean).some((sha) => !own.has(sha));
+  } catch { return true; }
 }
 
 /**
@@ -124,7 +137,7 @@ function dirOnMain(dir) {
  * A directory main never held is absent from the branch's net diff once deleted, so dropping it cannot conflict; a
  * directory main holds is never touched (pruning those ships only in the deletions-only prune PR).
  */
-export function dropBranchLocalStale(sets, { list = (dir) => readdirSync(dir, { withFileTypes: true }), held = dirOnMain,
+export function dropBranchLocalStale(sets, { list = (dir) => readdirSync(dir, { withFileTypes: true }), held = (d) => heldOutsideBranch(d),
   remove = (dir) => rmSync(dir, { recursive: true }) } = {}) {
   const keep = new Map();
   for (const [, base, digest] of sets) keep.set(base.href, (keep.get(base.href) ?? new Set()).add(digestName(digest)));

@@ -1,5 +1,6 @@
-// The delivery lane's PR review leaves retained evidence out of the reviewed diff (the MSGR board's
-// repos.DESKTOP.prReview.pathIgnoreGlobs: test/fixtures/*/retained/*.{tap,json,png,log} and test/*/reports/*.{json,png}),
+// The delivery lane's PR review leaves bulk retained evidence out of the reviewed diff (the MSGR board's
+// repos.DESKTOP.prReview.pathIgnoreGlobs: test/fixtures/*/retained/*.{tap,png,log}, the voice-notes and profile retained
+// JSON, and test/*/reports/*.{json,png}; bench and latency JSON stay reviewed, since a regression shows there as met: false),
 // because a ticket's evidence is tens of thousands of lines and its correctness is pinned by the freshness tests, not read
 // by a reviewer. That is only safe while nothing executable or configuration-bearing can sit on those paths, so this pins
 // it: every file under an evidence root is a plain, non-executable data file of an evidence type. A script, a symlink, an
@@ -43,4 +44,13 @@ test('the evidence-root rule refuses scripts, symlinks, executables and build co
   assert.match(evidenceProblem('100755', 'test/layout/reports/x.json'), /mode 100755/);
   assert.match(evidenceProblem('100644', 'test/fixtures/x/retained/package.json'), /package\/tsconfig/);
   assert.match(evidenceProblem('100644', 'test/probe/reports/0123456789abcdef/tsconfig.build.json'), /package\/tsconfig/);
+});
+
+// No app code reads evidence: an import of a JSON under an evidence root would show only the import line to the reviewer.
+test('no source under src/ references an evidence root', () => {
+  let out = '';
+  try { out = execFileSync('git', ['grep', '-l', '-E', '(^|[^a-z-])retained/|/reports/', '--', 'src'], { cwd: root, encoding: 'utf8' }); }
+  catch (error) { if (error.status !== 1) throw error; } // git grep exits 1 when nothing matches
+  const hits = out.split('\n').filter(Boolean);
+  assert.deepEqual(hits, []);
 });
