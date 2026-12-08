@@ -18,8 +18,10 @@ and dependencies. The current app is a development shell. Do not describe planne
 - Digest-bound retained evidence (probe, layout, voice-notes, profile, transcript, messages, search) lives under
   `<base>/<digest16>/` (`test/evidence-dir.mjs`): producers only add a directory and never delete a sibling, and write through
   `writeEvidence`, which refuses to rewrite a file main already holds (a set is write-once). The gate's setup phase
-  (`node scripts/source-evidence.mjs`) heals every stale set by running its producers and drops a sentinel its failed run
-  left, so re-running it is the way to regenerate. Stale directories are removed only by the weekly `evidence-prune`
+  (`node scripts/source-evidence.mjs`) heals every stale set by running its producers, drops a sentinel its failed run
+  left and drops stale sets only this branch ever had, so re-running it is the way to regenerate. Evidence roots
+  (`test/**/retained/`, `test/**/reports/`) hold only plain `.tap .json .png .log .md` files
+  (`test/evidence-review-scope.test.mjs`): the review lane leaves them out of the reviewed diff, so code never goes there. Stale directories are removed only by the weekly `evidence-prune`
   workflow's deletions-only PR (or `node scripts/evidence-prune.mjs` from a clean tree, in a PR of its own). Never prune on a ticket or
   repair branch: git merges the branch's net diff, so a prune beside an added set reads as a rename and conflicts.
 - Gantry owns generated `.claude/` artifacts. Change their canonical generator/input and regenerate.
