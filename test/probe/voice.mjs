@@ -2,7 +2,7 @@
 import { app, BrowserWindow, ipcMain, session } from 'electron';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ import { onboardingBoundary } from '../../dist/main/onboarding-boundary.js';
 import { receivedVoiceFixture } from '../fixtures/voice-notes/harness.mjs';
 import { digest, retained } from '../fixtures/voice-notes/evidence.mjs';
 import { within } from '../fixtures/unlink/harness.mjs';
-import { makeDigestDir } from '../evidence-dir.mjs';
+import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
 
 app.enableSandbox();
 // Destroying the probe window must not quit the app before cleanup and the retained report write finish.
@@ -126,7 +126,7 @@ async function probe() {
     ))))`);
     check(`voice controls render with shared-token hit targets at ${width}`, measured.length === 2 && measured.every((m) => m.height >= m.control && m.width >= m.control && m.display !== 'none' && m.visibility !== 'hidden'), measured);
     geometry.push({ width, measured });
-    await writeFile(new URL(`ui-${process.platform}-${process.arch}-${width}.png`, await evidenceDir), (await win.webContents.capturePage()).toPNG());
+    await writeEvidence(new URL(`ui-${process.platform}-${process.arch}-${width}.png`, await evidenceDir), (await win.webContents.capturePage()).toPNG());
   }
   report.geometry = geometry;
   fixture.voice.stop();
@@ -150,6 +150,6 @@ void probe().catch((error) => { report.status = 'incomplete'; report.failure = f
   fixture?.voice.stop(); if (win && !win.isDestroyed()) win.destroy();
   try { await fixture?.cleanup(); if (profile) await rm(profile, { recursive: true, force: true }); }
   catch { report.status = 'incomplete'; process.exitCode = 1; }
-  try { await writeFile(new URL(`ui-${process.platform}-${process.arch}.json`, await evidenceDir), JSON.stringify(report, null, 2) + '\n'); }
+  try { await writeEvidence(new URL(`ui-${process.platform}-${process.arch}.json`, await evidenceDir), JSON.stringify(report, null, 2) + '\n'); }
   finally { app.exit(process.exitCode ?? 0); }
 });

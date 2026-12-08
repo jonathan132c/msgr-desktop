@@ -6,7 +6,7 @@
 // (in any number of commits) reads as a rename and two such PRs conflict (rename/rename) where adds-only merges cleanly.
 // It refuses a dirty tree: "current" is computed from the working tree, so an uncommitted source edit would delete HEAD's set.
 // Deliberately not an npm script: package.json is a digested launch source.
-// ponytail: directories accumulate until someone runs this; a cadence job could run it and commit the deletions.
+// .github/workflows/evidence-prune.yml runs it weekly and opens the deletions-only PR; the repo owner approves it.
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { readdir, rm } from 'node:fs/promises';

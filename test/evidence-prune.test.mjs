@@ -6,8 +6,10 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { currentSets, pruneStale } from '../scripts/evidence-prune.mjs';
-import { digestDir, digestName, finishProbe, makeDigestDir } from './evidence-dir.mjs';
+import { evidenceSets, heal, staleProducers } from '../scripts/source-evidence.mjs';
+import { digestDir, digestName, finishProbe, heldByMain, makeDigestDir, reportFailed, writeEvidence } from './evidence-dir.mjs';
 
 test('prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings', async () => {
   const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-prune-'));
@@ -41,6 +43,99 @@ test('no producer output sits directly in a converted evidence base', async () =
       || (/\/(probe|layout)\/reports\/$/.test(base.href)));
     assert.deepEqual(strays, [], `${base.href}: move or delete; current sets are ${digests.map(digestName).join(', ')}`);
   }
+});
+
+// Write-once against main: a producer re-run must never rewrite evidence main already holds (MSGR-618 rewrote a PNG in
+// main's existing recording directory and the next PR conflicted on that binary); a branch-local file may be retried.
+test('writeEvidence refuses to rewrite a file main holds, allows new and branch-local files, and honors the override', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-once-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  try {
+    git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+    await mkdir(join(root, 'set'));
+    await writeFile(join(root, 'set', 'main.png'), 'main bytes');
+    git('add', '-A'); git('commit', '-qm', 'main'); git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const url = (name) => pathToFileURL(join(root, 'set', name)), opts = { cwd: root, env: {} };
+    await assert.rejects(writeEvidence(url('main.png'), 'rewrite', opts), /refusing to rewrite set\/main\.png/);
+    assert.equal(await readFile(join(root, 'set', 'main.png'), 'utf8'), 'main bytes', 'main\'s file is untouched');
+    await writeEvidence(url('new.png'), 'first', opts);
+    git('add', '-A'); git('commit', '-qm', 'branch');
+    await writeEvidence(url('new.png'), 'retry', opts);
+    assert.equal(await readFile(join(root, 'set', 'new.png'), 'utf8'), 'retry', 'a branch-local file is retried');
+    await writeEvidence(url('main.png'), 'forced', { cwd: root, env: { EVIDENCE_OVERWRITE: '1' } });
+    assert.equal(await readFile(join(root, 'set', 'main.png'), 'utf8'), 'forced');
+    git('update-ref', '-d', 'refs/remotes/origin/main');
+    await assert.rejects(writeEvidence(url('new.png'), 'again', opts), /refusing/, 'without origin/main, anything HEAD tracks is refused');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// The gate's setup phase heals every stale set (scripts/source-evidence.mjs): each producer whose sentinel is missing from the
+// current digest directory runs, once, even when several sets name it; the probe also re-runs when its report is not fresh.
+test('the gate heals exactly the producers whose current-digest sentinel is missing', async () => {
+  const sets = await evidenceSets();
+  assert.deepEqual(sets.map(([label]) => label), ['launch probe', 'layout', 'voice playback', 'voice recording', 'profile',
+    'transcript bench', 'search bench', 'messages latency'], 'every converted set (scripts/evidence-prune.mjs) is healed');
+  const all = await staleProducers(sets, { exists: () => false, fresh: async () => false, failed: () => false });
+  assert.deepEqual(all, ['probe', 'layout', 'voice:evidence', 'voice:ui-evidence', 'voice:record-ui-evidence', 'profile:evidence',
+    'profile:ui-evidence', 'bench:transcript', 'bench:search', 'messages:evidence'], 'each producer once, voice:evidence deduplicated');
+  assert.deepEqual(await staleProducers(sets, { exists: () => true, fresh: async () => true, failed: () => false }), [], 'nothing stale, nothing runs');
+  assert.deepEqual(await staleProducers(sets, { exists: () => true, fresh: async () => false, failed: () => false }), ['probe'], 'an unfresh probe report re-runs the probe');
+  const missingUi = (url) => !url.href.endsWith(`/record-ui-${process.platform}-${process.arch}.json`);
+  assert.deepEqual(await staleProducers(sets, { exists: missingUi, fresh: async () => true, failed: () => false }), ['voice:record-ui-evidence']);
+  const failedLayout = (url) => url.href.includes('/layout/reports/');
+  assert.deepEqual(await staleProducers(sets, { exists: () => true, fresh: async () => true, failed: failedLayout }), ['layout'],
+    'a sentinel recording a failed run (written by this branch) is stale, so a re-run regenerates instead of reading it as fresh');
+});
+
+// The heal loop itself (scripts/source-evidence.mjs heal): build once, each stale producer at most twice, done only when its
+// sentinel is no longer stale; a producer that fails twice has its branch-local sentinels dropped and fails the phase.
+test('heal retries a producer once, counts exit 0 without a fresh sentinel as failure, and drops sentinels on giving up', async () => {
+  const sets = [['set', new URL('file:///x/'), 'a'.repeat(64), [['p', 'p.json'], ['q', 'q.json']]]];
+  const scenario = async (outcomes, staleAfter) => {
+    const calls = [], dropped = [], pending = new Set(['p', 'q']);
+    const result = await heal(sets, {
+      run: (script) => { calls.push(script); if (script === 'build') return true; const ok = outcomes[script].shift(); if (ok && !staleAfter.has(script)) pending.delete(script); return ok; },
+      stale: async () => [...pending], drop: (_, script) => dropped.push(script), log: () => {} });
+    return { result, calls, dropped };
+  };
+  let r = await scenario({ p: [true], q: [true] }, new Set());
+  assert.deepEqual([r.result, r.calls, r.dropped], [{ ok: true, healed: ['p', 'q'] }, ['build', 'p', 'q'], []]);
+  r = await scenario({ p: [false, true], q: [true] }, new Set());
+  assert.deepEqual([r.result.ok, r.calls], [true, ['build', 'p', 'p', 'q']], 'a failed first run is retried once');
+  r = await scenario({ p: [true, true], q: [true] }, new Set(['p']));
+  assert.deepEqual([r.result, r.calls, r.dropped], [{ ok: false, failed: 'p' }, ['build', 'p', 'p'], ['p']],
+    'exit 0 that leaves the sentinel stale is a failure; after the retry its sentinels are dropped and the phase fails');
+  const none = await heal(sets, { run: () => assert.fail('nothing to run'), stale: async () => [], drop: () => {}, log: () => {} });
+  assert.deepEqual(none, { ok: true, healed: [] });
+  const noBuild = await heal(sets, { run: (s) => s !== 'build' && assert.fail('no producer without a build'), stale: async () => ['p'], drop: () => {}, log: () => {} });
+  assert.deepEqual(noBuild, { ok: false, failed: 'build' });
+});
+
+test('reportFailed reads a failed or incomplete run; heldByMain is false for a file only this branch has', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-report-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  try {
+    const at = (name) => pathToFileURL(join(root, name));
+    const cases = { 'a.json': { result: 'fail' }, 'b.json': { status: 'incomplete' }, 'c.json': { code: 1 }, 'd.json': { result: 'pass', code: 0 },
+      'e.json': { status: 'observed-controlled' } };
+    for (const [name, body] of Object.entries(cases)) await writeFile(join(root, name), JSON.stringify(body));
+    assert.deepEqual(Object.keys(cases).map((n) => reportFailed(at(n))), [true, true, true, false, false]);
+    assert.equal(reportFailed(at('missing.json')), false);
+    git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+    git('add', 'a.json'); git('commit', '-qm', 'main'); git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    assert.equal(heldByMain(at('a.json'), root), true); assert.equal(heldByMain(at('b.json'), root), false);
+    assert.equal(heldByMain(at('missing.json'), root), false);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// voice:evidence writes TWO sets; a ticket that changes only recording sources leaves playback current and main-held, so the
+// producer must skip a held set before running its suites (rewriting it would be refused and the recording set never written).
+test('voice:evidence skips a set whose report main already holds, before running that set', async () => {
+  const src = await readFile(new URL('fixtures/voice-notes/write-retained.mjs', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('async function retain('));
+  assert.ok(body.indexOf('heldByMain(') > 0 && body.indexOf('heldByMain(') < body.indexOf('spawn('), 'the held check runs before the suites');
+  const guard = body.slice(body.indexOf('heldByMain('), body.indexOf('spawn('));
+  assert.match(guard, /^heldByMain\(new URL\(reportName, digestDir\(retained, sourceDigest\)\)\)/); assert.match(guard, /\breturn;/);
 });
 
 const enotempty = () => Promise.reject(Object.assign(new Error('ENOTEMPTY: directory not empty'), { code: 'ENOTEMPTY' }));

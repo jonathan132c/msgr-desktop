@@ -16,9 +16,10 @@ and dependencies. The current app is a development shell. Do not describe planne
 - Run the test file(s) you touched or that pin what you changed (`npm run build` once, then `node --test test/<file>.test.mjs ...`); PR CI runs typecheck, lint, build and every test (`node tools/node-test.mjs`) whole, and is the merge authority; the lane's local gate runs only the test files a ticket adds or changes. Prove behavior through production paths and controlled failures;
   unavailable OS/device/signing evidence remains incomplete.
 - Digest-bound retained evidence (probe, layout, voice-notes, profile, transcript, messages, search) lives under
-  `<base>/<digest16>/` (`test/evidence-dir.mjs`): producers only add a directory and never delete a sibling. Regenerate only
-  the set whose freshness test is red; re-running a producer for an unchanged digest rewrites its timestamps and conflicts.
-  Remove stale directories with `node scripts/evidence-prune.mjs` from a clean tree, in a PR of its own that contains nothing
-  else. Never prune on a ticket or repair branch: git merges the branch's net diff, so a prune beside an added set reads as a
-  rename and conflicts.
+  `<base>/<digest16>/` (`test/evidence-dir.mjs`): producers only add a directory and never delete a sibling, and write through
+  `writeEvidence`, which refuses to rewrite a file main already holds (a set is write-once). The gate's setup phase
+  (`node scripts/source-evidence.mjs`) heals every stale set by running its producers and drops a sentinel its failed run
+  left, so re-running it is the way to regenerate. Stale directories are removed only by the weekly `evidence-prune`
+  workflow's deletions-only PR (or `node scripts/evidence-prune.mjs` from a clean tree, in a PR of its own). Never prune on a ticket or
+  repair branch: git merges the branch's net diff, so a prune beside an added set reads as a rename and conflicts.
 - Gantry owns generated `.claude/` artifacts. Change their canonical generator/input and regenerate.
