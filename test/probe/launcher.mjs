@@ -42,7 +42,7 @@ import { currentVersion, feedUrl, platform, trusted, updateCases } from '../fixt
 import { fakeTimer, fixtureFetch } from '../fixtures/update/run-case.mjs';
 import { filesUnder, scanForSecrets, snapshotTree } from '../fixtures/fake-secret-store.mjs';
 import { launchDigest, redact, reportName, reportsDir, ticket } from './evidence.mjs';
-import { makeDigestDir } from '../evidence-dir.mjs';
+import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
 import { mediaProbe } from './media.mjs';
 // MSGR-12.13-DESKTOP: launch routing and the onboarding steps driven in this production window (and a relaunched process).
 import { onboardingProbe } from './onboarding.mjs';
@@ -621,7 +621,7 @@ async function main() {
   const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
   report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';
   const out = new URL(reportName(process.platform, process.arch), await evidenceDir);
-  await writeFile(out, redact(JSON.stringify(report, null, 2) + '\n'));
+  await writeEvidence(out, redact(JSON.stringify(report, null, 2) + '\n'));
   await rm(probeProfile, { recursive: true, force: true }).catch(() => {});
   for (const c of report.checks) console.log(`${c.pass ? 'ok' : 'FAIL'} - ${c.name}`);
   console.log(`probe ${report.result}: ${report.checks.filter((c) => c.pass).length}/${report.checks.length} -> ${out.pathname}`);

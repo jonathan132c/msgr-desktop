@@ -4,7 +4,7 @@
 // against on-accent and the bubble's meta against on-accent-muted. Retains one screenshot per theme (the ticket's AC7) beside
 // the report. Controlled state only: this window has no bridge, so New message's linked-state enable (chats.js) is written
 // as controlled state, as the probe writes the linked signal. No Electron import here: the gate reads the verdict too.
-import { writeFile } from 'node:fs/promises';
+import { writeEvidence } from '../evidence-dir.mjs';
 
 export const accentFadeCheck = 'MSGR-27.16: at rest in both themes the New message button, the sent bubble and an unread badge paint the 135-degree accent fade (accent-1 to accent-2) with on-accent text and on-accent-muted bubble meta';
 export const accentFadeShots = (platform, arch) => ['dark', 'light'].map((theme) => `${platform}-${arch}-accent-fade-${theme}.png`);
@@ -42,7 +42,7 @@ export async function probeAccentFade({ win, run, check, report, reportsDir }) {
     await run(`(() => { document.documentElement.dataset.theme = '${theme}';
       return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))); })()`, `accent-fade ${theme} theme painted`);
     measured[theme] = await run(measure, `accent-fade ${theme} computed paint`);
-    const image = await win.webContents.capturePage(); await writeFile(new URL(files[i], reportsDir), image.toPNG());
+    const image = await win.webContents.capturePage(); await writeEvidence(new URL(files[i], reportsDir), image.toPNG());
   }
   report.measurements.accentFade = measured; report.accentFadeScreenshots = files;
   await run(`(() => { const html = document.documentElement; document.getElementById('new-message').disabled = ${disabled === true}; ${before === null ? "html.removeAttribute('data-theme');" : `html.dataset.theme = ${JSON.stringify(before)};`}
