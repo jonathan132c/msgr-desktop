@@ -36,6 +36,6 @@ export async function readEvidence(dir, name, producer) {
 export async function finishProbe({ write, cleanup, exit, code = 0 }) {
   let written = false;
   try { await write(); written = true; } catch { /* reported by the exit code below */ }
-  try { await cleanup(); } catch { /* best-effort: the report already decided the outcome */ }
+  try { await cleanup(); } catch (error) { console.error(`probe cleanup left something behind: ${error?.message ?? error}`); }
   exit(written ? code : 1);
 }
