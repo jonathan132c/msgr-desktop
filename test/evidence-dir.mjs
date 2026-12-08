@@ -29,3 +29,13 @@ export async function readEvidence(dir, name, producer) {
     throw new Error(`no ${name} for the current sources (${dir.href.split('/').at(-2)}/): re-run \`${producer}\` after changing them`);
   }
 }
+
+// MSGR-660: a producer's last step. The report is written FIRST; cleanup is best-effort and never decides the exit code,
+// so a temp-dir rm that races Electron (ENOTEMPTY) can neither skip the report nor turn a missing one into exit 0.
+// Exits non-zero whenever the report was not written.
+export async function finishProbe({ write, cleanup, exit, code = 0 }) {
+  let written = false;
+  try { await write(); written = true; } catch { /* reported by the exit code below */ }
+  try { await cleanup(); } catch (error) { console.error(`probe cleanup left something behind: ${error?.message ?? error}`); }
+  exit(written ? code : 1);
+}
