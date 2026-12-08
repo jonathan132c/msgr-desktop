@@ -477,7 +477,10 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 #transcript > .msg[data-arrived] { animation: row-grow var(--ws-row-grow-time) var(--ws-row-grow-ease) backwards; animation-delay: var(--ws-arrive-delay); }
 #transcript > .msg[data-arrived] > .msg-bubble { transform-origin: 0% 100%; animation: recv-in var(--ws-recv-in-time) var(--ws-recv-in-ease) both; animation-delay: var(--ws-arrive-delay); }
 #typing[data-out] { animation: typing-out var(--ws-typing-out-time) ease-in both; }
-@keyframes send-in { 0% { transform: translate(-56px, 74px) scale(.9, .82); background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-control); opacity: .9; }
+/* MSGR-11.226-DESKTOP: send-in's 0% fill is a two-stop 135deg gradient in the surface colour (looks the same as the flat
+   surface), the same shape as the 55% accent fade, so the fill cross-fades image to image; a flat colour to a gradient
+   image cannot interpolate and popped the fade in half-way through a see-through bubble (test MSGR-11.226 N2). */
+@keyframes send-in { 0% { transform: translate(-56px, 74px) scale(.9, .82); background: linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface) 100%); color: var(--color-text); border-radius: var(--radius-control); opacity: .9; }
   55% { background: var(--color-accent-fade); color: var(--color-on-accent); } 100% { transform: none; opacity: 1; } }
 @keyframes recv-in { 0% { transform: translateY(96px) scale(.94); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; opacity: 1; } }
 @keyframes row-grow { from { max-height: 0; padding-block: 0; } to { max-height: var(--ws-row-grow-max); } }
