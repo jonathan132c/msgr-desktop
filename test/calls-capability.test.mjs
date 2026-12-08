@@ -21,7 +21,7 @@ test('MSGR-15.9 the registry\'s call channels: exact shapes, no secret-shaped fi
     ['call.accept', [], ['schemaVersion', 'accepted', 'state']],
     ['call.end', [], ['schemaVersion', 'done', 'state']],
     ['call.mute', ['on'], ['schemaVersion', 'done', 'muted']],
-    ['call.peer', [], ['schemaVersion', 'state', 'width', 'height', 'rgba', 'found', 'name', 'about', 'members', 'revision']]]);
+    ['call.peer', [], ['schemaVersion', 'state', 'width', 'height', 'rgba', 'found', 'name', 'about', 'members', 'sharedName', 'username', 'revision']]]);
   for (const c of channels) for (const field of [...Object.keys(capabilities[c].request), ...Object.keys(capabilities[c].response)]) {
     assert.doesNotMatch(field, /aci|callId|sdp|ice|candidate|turn|credential|password|key|pin/i, `${c}.${field}`);
   }
@@ -53,7 +53,7 @@ test('MSGR-15.9 responses re-derived: every state word with its reason passes; a
 test('MSGR-15.9 call.peer: the current call\'s row as profiles.view shows it; no call = an empty view; an over-long or mismatched picture refuses whole', async () => {
   const view = { state: 'in-call', reason: '', peerRef: ref, incoming: false, muted: false, revision: 1 };
   const asked = [];
-  const ready = { schemaVersion: 1, state: 'ready', width: 1, height: 1, rgba: Buffer.from([1, 2, 3, 4]).toString('base64'), found: true, name: 'Mara Okafor', about: '', members: 0, revision: 7 };
+  const ready = { schemaVersion: 1, state: 'ready', width: 1, height: 1, rgba: Buffer.from([1, 2, 3, 4]).toString('base64'), found: true, name: 'Mara Okafor', about: '', members: 0, sharedName: '', username: '', revision: 7 };
   const handlers = callBoundary(() => fakeCall(view), (r) => { asked.push(r); return ready; });
   assert.deepEqual(await dispatch(handlers, 'call.peer', {}), ready);
   assert.deepEqual(asked, [ref], 'asked for exactly the call\'s row ref');

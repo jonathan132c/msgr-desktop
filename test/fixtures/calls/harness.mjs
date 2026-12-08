@@ -39,7 +39,7 @@ export async function callHarness({ turn = turnCredential } = {}) {
     } };
   const call = createCall(ports);
   f.h.hooks.calls = (aci, doc, sentAt) => call.received(aci, doc, sentAt);
-  const handlers = callBoundary(() => call, () => ({ schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: false, name: '', about: '', members: 0, revision: 0 }));
+  const handlers = callBoundary(() => call, () => ({ schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: false, name: '', about: '', members: 0, sharedName: '', username: '', revision: 0 }));
   const invoke = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
   /** Every call step Alice's first device decrypts from what this computer sent her since the last read: {type, doc}. */
   const aliceReads = async () => (await f.reads(a1)).map((d) => ({ type: d.type, doc: JSON.parse(d.text) }));

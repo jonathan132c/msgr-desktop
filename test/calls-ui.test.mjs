@@ -12,7 +12,7 @@ import { loadCallUi } from './fixtures/calls/call-ui.mjs';
 import { callFixture, peerAci, rowRef, sdp } from './fixtures/calls/state.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html', callId = '3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e';
-const peerView = { schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: true, name: 'Mara Okafor', about: '', members: 0, revision: 1 };
+const peerView = { schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: true, name: 'Mara Okafor', about: '', members: 0, sharedName: '', username: '', revision: 1 };
 async function ui() {
   const f = callFixture();
   const handlers = callBoundary(() => f.call, () => peerView);
