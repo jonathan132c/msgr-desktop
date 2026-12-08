@@ -18,7 +18,7 @@ const channels = ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.
 const GID = '6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f';
 
 test('the registry gains exactly the four group channels, newest last: opaque refs and text in; state words and display strings out', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-6, -2), channels);
+  assert.deepEqual(Object.keys(capabilities).slice(-11, -7), channels, 'MSGR-15.4-DESKTOP\'s five member channels, then MSGR-18.6-DESKTOP\'s two nickname channels, follow them');
   assert.deepEqual(capabilities['groups.create'], { request: { refs: 'string', name: 'string' }, response: { schemaVersion: 'number', created: 'boolean', state: 'string', ref: 'string' } });
   assert.deepEqual(capabilities['groups.info'], { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', name: 'string', about: 'string',
     picture: 'string', membersLabel: 'string', role: 'string', canEdit: 'boolean', timerLabel: 'string' } });
@@ -27,7 +27,7 @@ test('the registry gains exactly the four group channels, newest last: opaque re
   assert.deepEqual(Object.keys(boundaryModule), ['groupsBoundary']);
   assert.deepEqual(Object.keys(portsModule).sort(), ['createNeverRan', 'groupsResponseLimit', 'httpsGroups']);
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n {2}'nicknames\.status', 'nicknames\.set'\]\);/);
+  assert.match(preload, /'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n/);
   assert.match(main, /client: \(\) => \(deliveryOrigin \? httpsGroups\(send, deviceAuth\) : null\),\n {4}exclusive: \(work\) => initialSync\.exclusive\(work\), lane: \(\) => messages\.pinLane\(\)/,
     'the device-authed relay client (none unconfigured), the initial sync\'s lane for the applied state and the message path\'s lane for the key');
   assert.match(main, /\.\.\.groupsBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groups : null\)\),\n/);
@@ -51,6 +51,12 @@ test('the production client maps the transcribed MSGR-6.1 answers exactly and ne
   assert.deepEqual(await portsModule.httpsGroups(answer(409, { error: { code: 'OTHER' }, revision: 7 }), auth).patch(GID, '{}'), { state: 'offline' });
   assert.deepEqual(await portsModule.httpsGroups(answer(403), auth).patch(GID, '{}'), { state: 'forbidden' });
   assert.deepEqual(await portsModule.httpsGroups(answer(403), auth).get(GID), { state: 'forbidden' });
+  // MSGR-15.4 review: only the GET handler's own envelope says "not a member"; any other 403 body proves nothing about the roster.
+  const notMember = { error: { code: 'FORBIDDEN', message: 'not a member of this group', requestId: 'r' } };
+  assert.deepEqual(await portsModule.httpsGroups(answer(403, notMember), auth).get(GID), { state: 'forbidden', notMember: true });
+  for (const other of [{ error: { code: 'FORBIDDEN', message: 'forbidden', requestId: 'r' } }, { error: { ...notMember.error, extra: 1 } }, { ...notMember, revision: 1 }]) {
+    assert.deepEqual(await portsModule.httpsGroups(answer(403, other), auth).get(GID), { state: 'forbidden' });
+  }
   assert.deepEqual(await portsModule.httpsGroups(answer(404), auth).get(GID), { state: 'missing' });
   assert.deepEqual(sent.slice(0, 1), [['POST', '/v1/groups', 'me.2', '{}']]);
   const count = sent.length;

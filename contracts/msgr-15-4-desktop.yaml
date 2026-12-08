@@ -1,0 +1,95 @@
+# Blackboard contract record for MSGR-15.4-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/groups-members-capability.test.mjs pins the schema; test/groups-contract.test.mjs pins
+# every dependsOn fact to the production codec (src/main/groups-codec.ts encodeMembersPatchBody / encodePermissionsPatchBody) and
+# to msgr-server's route constants (src/groups/routes.ts PATCH_GROUP_FIELDS / ROSTER_MEMBER_ROLES / PERMISSION_LEVELS and
+# group-store.ts GROUP_PERMISSION_KEYS, read from the sibling checkout when present).
+key: MSGR-15.4-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, shapes in
+# src/main/groups-security.ts, handlers in src/main/groups-members-boundary.ts). A group chat crosses only as the chat list's
+# opaque row ref, a member only as an opaque per-launch memberRef (HMAC-SHA256 of groupId + aci under an in-memory key).
+#   groups.members {ref, stamp} -> {found, count, manage, levels, stamp, rows [{name, role admin | member | pending, memberRef,
+#     mine}]} (the whole roster in ONE call: all `count` rows, or [] while the asked stamp is current)
+#   groups.setRole {ref, memberRef, role admin | member} -> {state saved | unchanged | forbidden | stale | invalid | offline |
+#     unavailable}
+#   groups.remove {ref, memberRef} -> {state (as setRole)}
+#   groups.setPermission {ref, permission addMembers | sendMessages | editInfo | pinMessages, level admins | members} -> {state
+#     (as setRole)}
+#   groups.leave {ref} -> {state left | admins | stale | offline | unavailable}
+# No aci, group id, key, revision or conversation id is accepted or returned.
+exposedSurface:
+  capabilities:
+    - groups.members
+    - groups.setRole
+    - groups.remove
+    - groups.setPermission
+    - groups.leave
+  registrationApi: false
+  recoveryKeyApi: false
+
+# No published wire is added and no account-sync kind is proposed.
+exposes: []
+
+dependsOn:
+- name: msgr-server-patch-group-request-v1
+  requires:
+    fields:
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+    wire:
+      revision:
+        name: revision
+        nullable: false
+        optional: false
+      members:
+        name: members
+        nullable: false
+        optional: true
+      permissions:
+        name: permissions
+        nullable: false
+        optional: true
+    roles:
+    - admin
+    - member
+    - pending
+    permissionKeys:
+    - addMembers
+    - sendMessages
+    - editInfo
+    - pinMessages
+    levels:
+    - admins
+    - members
+- name: msgr-server-group-record-response-v1
+  requires:
+    fields:
+    - id
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+
+consumes:
+  patchRules: 'msgr-server group-store.ts patch (MSGR-6.1): a members list is a FULL replacement roster; removing yourself is always allowed (any role); promoting, demoting, approving or removing anyone else needs admin; changing permissions needs admin; a roster with active members and no admin is invalid; a change that changes nothing is invalid; checked after the revision (409 REVISION_MISMATCH {revision}); routes.ts answers invalid as 400 VALIDATION_FAILED and a refusal as 403 FORBIDDEN'
+  bodies: 'desktop writes {revision, members [{aci, role}]} for a role change, a removal and leave, and {revision, permissions {addMembers, sendMessages, editInfo, pinMessages}} for a permission change; never members and permissions together, never stateCiphertext or inviteLinkApproval here'
+
+design:
+  authorization: 'groups.setRole / remove / setPermission re-derive this account''s role from the STORED roster in the main process and answer forbidden with ZERO network calls for a non-admin, whatever the renderer sent (forged IPC included); the relay''s 403 is the same distinct forbidden; hidden controls are no authority'
+  consistency: 'every change PATCHes at the stored revision; a 200 applies the answered roster / permissions at the answered revision into the applied linked state (sync.ts queue), so chats.ts, messages-group.ts and groups.info read it unchanged; a 409 re-GETs once and applies the fresher record (roster, permissions and the sealed state together) only when its stateCiphertext authenticates under the held group key, answering stale; a record that does not open applies nothing'
+  leave: 'leave PATCHes the roster minus this account (any role; the sole admin of a group with other active members is told admins before any request); one sealed inbox/group-leave msgr-group-leave/1 {format, groupId} is written before the PATCH; 200 empties the stored roster (members [], so no member name, role or aci of the group stays readable) at the answered revision, which stops group sends and typing (messages-group.ts activeIn) and every member read; a 403 alone is never a leave: ONE GET /v1/groups/:id must show this account off the record (found without it, at the record''s revision; 404; or the GET handler''s own 403 {error: {code FORBIDDEN, message not a member of this group, requestId}}), else (still listed, unanswered, or any other 403: one answered before the handler ran or by an edge) the journal stays and leave answers offline; an unanswered PATCH keeps the journal and resume() (every authenticated reconnect) settles it from GET /v1/groups/:id the same way'
+  convergence: 'the phone and the other members converge on the server record (the roster without this account at the bumped revision), which msgr-ios MSGR-6.3 refreshes on Group info and before each group send; NO account-sync kind is published or proposed for group membership (the MSGR-7.5 inventory has none), as for group state in MSGR-15.3'
+
+namedGaps:
+  outOfScope: 'adding members and approving pending joins (the invite-link flow, MSGR-15.5); Disband (MSGR-33.5, placed below Leave group); the Invite link row of the artboard'
+  ownDevices: 'this account''s other desktops learn of a leave only from the server record (GET answers 403 once off the roster; nothing is applied from that today); a phone snapshot that still names this account in the group can re-list it until the phone refreshes'
+  designArtboard: 'no members-list, leave or confirm artboard: the Desktop.dc.html details card rows (Who can send / All members) and DesktopAddMembers.dc.html''s member row are reused (src/renderer/groups.css); the confirm reuses the folder confirm (workspace.css .folder-confirm)'
+
+evidence:
+  local: 'npm run check runs test/groups-members.test.mjs, test/groups-members-capability.test.mjs, test/groups-members-ui.test.mjs, test/group-typing-send.test.mjs and test/groups-contract.test.mjs over the production path with only msgr-server''s group routes faked; the broken-candidate guard proof is retained as test/fixtures/groups/retained/msgr-15-4-broken-candidate.log'
+  incomplete: 'a live relay and phone / member-device convergence on the shared record remain INCOMPLETE, never passed'

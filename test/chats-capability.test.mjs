@@ -30,7 +30,8 @@ test('the registry gains exactly chats.status, chats.list, chats.contact and cha
     'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
     'stories.status', 'stories.list', 'stories.setEnabled', 'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
     'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
-    'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit', 'nicknames.status', 'nicknames.set'],
+    'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
+    'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'nicknames.status', 'nicknames.set'],
   'only MSGR-19.6-DESKTOP notify.next (last), MSGR-16.1-DESKTOP privacy.*, MSGR-23.4-DESKTOP stories.*, MSGR-14.24-DESKTOP voice.*, MSGR-16.5-DESKTOP appearance.*, MSGR-16.9-DESKTOP backups.status, MSGR-16.12-DESKTOP about.*, MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* (last), MSGR-15.8-DESKTOP chats.report, MSGR-14.9-DESKTOP chats.timer / chats.setTimer / settings.setDefaultTimer, MSGR-14.8-DESKTOP messages.pin / messages.pins, MSGR-14.5-DESKTOP messages.react, MSGR-14.16-DESKTOP preview.*, MSGR-13.7-DESKTOP chats.pin / chats.delete, MSGR-12.13-DESKTOP onboarding, MSGR-13.3-DESKTOP search, the MSGR-13.8-DESKTOP layout pair, the MSGR-13.4-DESKTOP folder channels (+ MSGR-13.5-DESKTOP chats.folderUndo), the MSGR-13.6-DESKTOP request channels, the MSGR-14.1-DESKTOP composer channels, the MSGR-14.10-DESKTOP attachment channels, the MSGR-15.2-DESKTOP safety-number channels, MSGR-14.15-DESKTOP messages.openUrl, MSGR-14.2-DESKTOP messages.read, the MSGR-14.3-DESKTOP typing pair and MSGR-14.6-DESKTOP messages.edit follow them');
   assert.deepEqual(capabilities['chats.status'], { request: {}, response: { schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number',
     contacts: 'number', revision: 'number' } });
