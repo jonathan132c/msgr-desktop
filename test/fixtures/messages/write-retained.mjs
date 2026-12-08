@@ -4,13 +4,12 @@
 // timestamps per run, and writes the retained test/fixtures/messages/retained/<digest16>/latency-<platform>-<arch>.json the gate checks
 // (fixtures/messages/latency-evidence.mjs). The first send (which also installs the sessions and takes the server's 409
 // correction) is reported apart as `coldSend`. The proposed 1 s target is recorded as met or not, never as a verified pass.
-import { writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { alice, messagesFixture } from './harness.mjs';
 import { latencyDigest, metrics, network, proposedTargetMs, reportName, retainedDir, round, runs, schema, summarize, ticket } from './latency-evidence.mjs';
 import { textDoc } from './peers.mjs';
-import { makeDigestDir } from '../../evidence-dir.mjs';
+import { makeDigestDir, writeEvidence } from '../../evidence-dir.mjs';
 
 const f = await messagesFixture();
 try {
@@ -41,6 +40,6 @@ try {
     raw: { coldSend: [cold], send: warm, receive }, summary: { coldSend: summarize([cold]), send: summarize(warm), receive: summarize(receive) },
     status: 'measured against the proposed target over a controlled network; not a verified pass; real-network latency pending', producedAt: new Date().toISOString() };
   // <digest16>/ of the digest it records (test/evidence-dir.mjs).
-  await writeFile(new URL(reportName(report.platform, report.arch), await makeDigestDir(retainedDir, report.build.sourceDigest)), `${JSON.stringify(report, null, 2)}\n`);
+  await writeEvidence(new URL(reportName(report.platform, report.arch), await makeDigestDir(retainedDir, report.build.sourceDigest)), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify(report.summary)}\n`);
 } finally { await f.cleanup(); }
