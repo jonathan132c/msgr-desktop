@@ -18,8 +18,8 @@ const entry = 'file:///app/dist/renderer/index.html';
 
 test('the registry gains exactly the five member channels, newest last: opaque refs and closed words in; display strings and words out', async () => {
   assert.deepEqual(Object.keys(capabilities).slice(-5), channels);
-  assert.deepEqual(capabilities['groups.members'], { request: { ref: 'string', index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', count: 'number',
-    name: 'string', role: 'string', memberRef: 'string', mine: 'boolean', manage: 'boolean', levels: 'string', stamp: 'string' } });
+  assert.deepEqual(capabilities['groups.members'], { request: { ref: 'string', stamp: 'string' }, response: { schemaVersion: 'number', found: 'boolean', count: 'number',
+    manage: 'boolean', levels: 'string', stamp: 'string', rows: 'memberRows' } });
   assert.deepEqual(capabilities['groups.setRole'], { request: { ref: 'string', memberRef: 'string', role: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.remove'], { request: { ref: 'string', memberRef: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.setPermission'], { request: { ref: 'string', permission: 'string', level: 'string' }, response: change });
@@ -38,11 +38,12 @@ test('whole-call refusals: malformed, forged or extra fields, words off their li
   const x = await groupsFixture();
   try {
     const net = x.f.h.requests.length, groupRef = await x.ref('Book club'), directRef = await x.ref('Alice Liddell');
-    const member = (await x.call('groups.members', { ref: groupRef, index: 1 })).memberRef;
+    const member = (await x.call('groups.members', { ref: groupRef, stamp: '' })).rows[1].memberRef;
     const forged = 'f'.repeat(32);
     const bad = [
-      ['groups.members', { ref: groupRef, index: -1 }], ['groups.members', { ref: groupRef, index: 1000 }], ['groups.members', { ref: groupRef, index: 0.5 }],
-      ['groups.members', { ref: directRef, index: 0 }], ['groups.members', { ref: bookClub, index: 0 }], ['groups.members', { ref: groupRef }],
+      ['groups.members', { ref: groupRef, stamp: 'revision-3' }], ['groups.members', { ref: groupRef, stamp: 'B'.repeat(16) }], ['groups.members', { ref: groupRef, index: 0 }],
+      ['groups.members', { ref: directRef, stamp: '' }], ['groups.members', { ref: bookClub, stamp: '' }], ['groups.members', { ref: groupRef }],
+      ['groups.members', { ref: groupRef, stamp: '', index: 0 }],
       ['groups.setRole', { ref: groupRef, memberRef: member, role: 'pending' }], ['groups.setRole', { ref: groupRef, memberRef: member, role: 'owner' }],
       ['groups.setRole', { ref: groupRef, memberRef: forged, role: 'admin' }], ['groups.setRole', { ref: groupRef, memberRef: bob, role: 'admin' }],
       ['groups.setRole', { ref: groupRef, memberRef: member, role: 'admin', aci: alice }], ['groups.remove', { ref: groupRef, memberRef: forged }],
@@ -60,10 +61,9 @@ test('MSGR-15.4 AC1: a forged setRole / remove / setPermission by a member answe
   const x = await groupsFixture();
   try {
     await x.bookClubRole('member');
-    const ref = await x.ref('Book club'), first = await x.call('groups.members', { ref, index: 0 });
+    const ref = await x.ref('Book club'), first = await x.call('groups.members', { ref, stamp: '' });
     assert.equal(first.manage, false, 'the renderer is told not to offer the controls');
-    const rows = [first];
-    for (let index = 1; index < first.count; index++) rows.push(await x.call('groups.members', { ref, index }));
+    const rows = first.rows;
     const other = rows.find((r) => !r.mine), before = x.group(bookClub), net = x.f.h.requests.length;
     // No renderer at all: each change comes straight through the production dispatcher, as forged IPC would.
     assert.deepEqual(await x.call('groups.setRole', { ref, memberRef: other.memberRef, role: other.role === 'admin' ? 'member' : 'admin' }), { schemaVersion: 1, state: 'forbidden' });
@@ -76,16 +76,21 @@ test('MSGR-15.4 AC1: a forged setRole / remove / setPermission by a member answe
   } finally { await x.cleanup(); }
 });
 
-test('response bounds: a handler answering a role off the list, an aci-shaped ref, malformed levels or a filled not-found row is refused', async () => {
-  const ok = { schemaVersion: 1, found: true, count: 2, name: 'Ines', role: 'member', memberRef: 'a'.repeat(32), mine: false, manage: true,
-    levels: 'members members admins admins', stamp: 'b'.repeat(16) };
-  const empty = { schemaVersion: 1, found: false, count: 0, name: '', role: '', memberRef: '', mine: false, manage: false, levels: '', stamp: '' };
-  const read = (reply, channel = 'groups.members', payload = { ref: 'c'.repeat(32), index: 0 }) =>
+test('response bounds: a handler answering a role off the list, an aci-shaped ref, malformed levels, a partial or open row array or a filled not-found answer is refused', async () => {
+  const row = (patch) => ({ name: 'Ines', role: 'member', memberRef: 'a'.repeat(32), mine: false, ...patch });
+  const ok = { schemaVersion: 1, found: true, count: 2, manage: true, levels: 'members members admins admins', stamp: 'b'.repeat(16),
+    rows: [row({ name: 'You', role: 'admin', memberRef: 'd'.repeat(32), mine: true }), row({})] };
+  const unchanged = { ...ok, rows: [] };
+  const empty = { schemaVersion: 1, found: false, count: 0, manage: false, levels: '', stamp: '', rows: [] };
+  const read = (reply, channel = 'groups.members', payload = { ref: 'c'.repeat(32), stamp: '' }) =>
     dispatchCapability({ [channel]: () => reply }, { senderUrl: entry, entrypoint: entry, channel, payload });
-  assert.deepEqual(await read(ok), ok); assert.deepEqual(await read(empty), empty);
-  for (const bad of [{ role: 'owner' }, { memberRef: bob }, { levels: 'members admins' }, { levels: 'all all all all' }, { count: 0 }, { count: 1001 }, { name: '' },
-    { stamp: 'revision-3' }, { aci: bob }]) await assert.rejects(read({ ...ok, ...bad }), refused, JSON.stringify(bad));
-  for (const bad of [{ name: 'Ines' }, { count: 1 }, { manage: true }, { role: 'admin' }]) await assert.rejects(read({ ...empty, ...bad }), refused, `not found ${JSON.stringify(bad)}`);
+  assert.deepEqual(await read(ok), ok); assert.deepEqual(await read(unchanged), unchanged); assert.deepEqual(await read(empty), empty);
+  for (const bad of [{ levels: 'members admins' }, { levels: 'all all all all' }, { count: 0 }, { count: 1001 }, { count: 3 }, { stamp: 'revision-3' }, { aci: bob },
+    { rows: [row({})] }, { rows: [row({ role: 'owner' }), row({})] }, { rows: [row({ memberRef: bob }), row({})] }, { rows: [row({ name: '' }), row({})] },
+    { rows: [row({ aci: bob }), row({})] }, { rows: [row({ mine: true }), row({ mine: true })] }, { rows: 'Ines member' }]) {
+    await assert.rejects(read({ ...ok, ...bad }), refused, JSON.stringify(bad));
+  }
+  for (const bad of [{ count: 1 }, { manage: true }, { stamp: 'b'.repeat(16) }, { rows: [row({})] }]) await assert.rejects(read({ ...empty, ...bad }), refused, `not found ${JSON.stringify(bad)}`);
   for (const [channel, state] of [['groups.setRole', 'promoted'], ['groups.remove', 'left'], ['groups.leave', 'saved'], ['groups.setPermission', 'admins']]) {
     await assert.rejects(read({ schemaVersion: 1, state }, channel, channel === 'groups.leave' ? { ref: 'c'.repeat(32) } : channel === 'groups.setPermission'
       ? { ref: 'c'.repeat(32), permission: 'editInfo', level: 'admins' } : channel === 'groups.remove' ? { ref: 'c'.repeat(32), memberRef: 'a'.repeat(32) }
@@ -96,18 +101,17 @@ test('response bounds: a handler answering a role off the list, an aci-shaped re
 test('MSGR-15.4 AC2: no answer carries an aci, a group id or a key, before or after leaving; an unlinked service answers unavailable / not found', async () => {
   const x = await groupsFixture();
   try {
-    const ref = await x.ref('Book club'), first = await x.call('groups.members', { ref, index: 0 });
-    for (let index = 1; index < first.count; index++) await x.call('groups.members', { ref, index });
-    const other = (await x.call('groups.members', { ref, index: 1 })).memberRef;
+    const ref = await x.ref('Book club'), first = await x.call('groups.members', { ref, stamp: '' });
+    const other = first.rows.find((r) => !r.mine).memberRef;
     await x.call('groups.setRole', { ref, memberRef: other, role: 'admin' });
     await x.call('groups.setPermission', { ref, permission: 'pinMessages', level: 'members' });
     assert.equal((await x.call('groups.leave', { ref })).state, 'left');
     await x.settled('left');
-    await x.call('groups.members', { ref, index: 0 }); await x.call('groups.info', { ref });
+    await x.call('groups.members', { ref, stamp: '' }); await x.call('groups.info', { ref });
     const key = x.group(bookClub).key;
     for (const r of x.responses) for (const secret of [alice, bob, x.own, bookClub, key]) assert.ok(!r.includes(secret), `${r} leaks nothing`);
     const none = boundaryModule.groupMembersBoundary(() => null);
-    assert.equal((await none['groups.members']({ ref: 'a'.repeat(32), index: 0 })).found, false);
+    assert.equal((await none['groups.members']({ ref: 'a'.repeat(32), stamp: '' })).found, false);
     for (const [channel, payload] of [['groups.setRole', { ref: 'a'.repeat(32), memberRef: 'b'.repeat(32), role: 'admin' }], ['groups.remove', { ref: 'a'.repeat(32), memberRef: 'b'.repeat(32) }],
       ['groups.setPermission', { ref: 'a'.repeat(32), permission: 'editInfo', level: 'admins' }], ['groups.leave', { ref: 'a'.repeat(32) }]]) {
       assert.deepEqual(await none[channel](payload), { schemaVersion: 1, state: 'unavailable' }, channel);

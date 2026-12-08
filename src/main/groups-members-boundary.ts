@@ -6,10 +6,11 @@ import type { CapabilityHandlersFor } from './security.js';
  * groups-security.ts beside the MSGR-15.3 four). A group chat crosses as the chat list's opaque row ref and a member only as
  * the opaque per-launch memberRef groups.members handed out; answers are display strings and closed words, never an aci,
  * groupId, key or revision.
- *   - groups.members {ref, index} -> {found, count, name, role admin | member | pending, memberRef, mine, manage, levels, stamp}:
- *     the nth roster row while this account is on the stored roster (found false, all empty, otherwise); `manage` = this
- *     account is an admin; `levels` = addMembers sendMessages editInfo pinMessages as admins | members, space-joined; `stamp`
- *     an opaque token that moves with the stored revision;
+ *   - groups.members {ref, stamp} -> {found, count, manage, levels, stamp, rows [{name, role admin | member | pending,
+ *     memberRef, mine}]}: the WHOLE roster in one read while this account is on the stored roster (found false, all empty,
+ *     otherwise); `manage` = this account is an admin; `levels` = addMembers sendMessages editInfo pinMessages as admins |
+ *     members, space-joined; `stamp` an opaque token that moves with the stored revision: asked with the current stamp, rows
+ *     is [] (unchanged), else all `count` rows in stored order;
  *   - groups.setRole {ref, memberRef, role admin | member} / groups.remove {ref, memberRef} / groups.setPermission {ref,
  *     permission, level} -> {state saved | unchanged | forbidden | stale | invalid | offline | unavailable}: re-checked against
  *     the STORED roster in groups-members.ts before any network call (a non-admin's forged call answers forbidden);
@@ -18,7 +19,7 @@ import type { CapabilityHandlersFor } from './security.js';
  * With no service (unlinked, wiping) everything answers unavailable / not found.
  */
 type Channels = 'groups.members' | 'groups.setRole' | 'groups.remove' | 'groups.setPermission' | 'groups.leave';
-const none = Object.freeze({ schemaVersion: 1, found: false, count: 0, name: '', role: '', memberRef: '', mine: false, manage: false, levels: '', stamp: '' });
+const none = Object.freeze({ schemaVersion: 1, found: false, count: 0, manage: false, levels: '', stamp: '', rows: Object.freeze([]) });
 
 export function groupMembersBoundary(members: () => GroupMembers | null): CapabilityHandlersFor<Channels> {
   const answer = async (work: (m: GroupMembers) => Promise<string>) => {
@@ -26,9 +27,9 @@ export function groupMembersBoundary(members: () => GroupMembers | null): Capabi
     return { schemaVersion: 1, state: m ? await work(m) : 'unavailable' };
   };
   return Object.freeze({
-    'groups.members': ({ ref, index }: { ref: string; index: number }) => {
-      const row = members()?.view(ref, index) ?? null;
-      return row ? { schemaVersion: 1, found: true, ...row } : none;
+    'groups.members': ({ ref, stamp }: { ref: string; stamp: string }) => {
+      const roster = members()?.roster(ref, stamp) ?? null;
+      return roster ? { schemaVersion: 1, found: true, ...roster } : none;
     },
     'groups.setRole': ({ ref, memberRef, role }: { ref: string; memberRef: string; role: string }) =>
       answer((m) => m.setRole(ref, memberRef, role as 'admin' | 'member')),

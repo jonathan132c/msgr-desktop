@@ -6,13 +6,16 @@
 //   - #group-members in #group-info for the selected GROUP chat (#chat-rows): the roster rows (name, role), the four permission
 //     rows (the Desktop.dc.html details card's "Who can send" / "All members") and Leave group, re-read on a switch, after each
 //     answer and every refreshMs while the page is visible (nothing asked while document.hidden; a rejected read keeps what is
-//     shown); the rows are re-read only when groups.members' opaque stamp moved. Make admin / Remove as admin / Remove and the
-//     permission buttons show only while `manage` (this account is an admin) and act only on a trusted click, ONE call at a
-//     time (#group-members aria-busy while one is in flight).
+//     shown); ONE groups.members call per read, sent with the shown stamp, so the whole roster comes back (and is redrawn)
+//     only when it moved. Until the first answer the region says it is loading (data-state loading, list aria-busy); a first
+//     read that fails is shown (data-state failed, a warn note) and asked again on the next poll. Make admin / Remove as admin
+//     / Remove and the permission buttons show only while `manage` (this account is an admin) and act only on a trusted
+//     click, ONE call at a time (#group-members aria-busy while one is in flight); after a member action redrew the list,
+//     focus returns to that member's first button, else to Leave group.
 //   - Leave group opens the modal #group-leave-confirm on a trusted click (focus on Cancel, Tab kept inside); Cancel, Escape and
 //     an untrusted Leave send nothing and return focus to Leave group; only a trusted Leave sends ONE groups.leave.
 // Every answer is said once in #group-live (page level, groups.js's region) and a failure is also SHOWN in the non-live
-// #group-members-note (data-warn) until the next answer or chat switch. Signals: #group-members data-state (ready | none) /
+// #group-members-note (data-warn) until the next answer or chat switch. Signals: #group-members data-state (loading | ready | failed | none) /
 // data-manage / data-loads / data-answer; #group-leave-confirm data-state (open | closed).
 (() => {
   const by = (id) => document.getElementById(id);
@@ -21,9 +24,9 @@
   const ok = by('group-leave-ok'), rows = by('chat-rows');
   if (!bridge || !live || !region || !list || !rules || !memberNote || !leave || !dialog || !cancel || !ok || !rows) return;
   const say = (text) => { live.textContent = ''; live.textContent = text; };
-  const note = (text) => {
+  const note = (text, warn = text !== '') => {
     memberNote.textContent = text; memberNote.hidden = text === '';
-    if (text === '') delete memberNote.dataset.warn; else memberNote.dataset.warn = 'true';
+    if (warn) memberNote.dataset.warn = 'true'; else delete memberNote.dataset.warn;
   };
   const told = Object.freeze({
     saved: 'Done. Everyone in the group sees the change.', unchanged: 'Nothing to change.', forbidden: 'Only admins can do that.',
@@ -31,6 +34,7 @@
     invalid: 'That change can’t be made. A group with members needs at least one admin.',
     offline: 'Can’t reach the server. Nothing was changed. Try again.', unavailable: 'Groups aren’t available right now.',
     failed: 'Could not complete that. Try again.', left: 'You left the group.',
+    loading: 'Loading members…', loadFailed: 'Couldn’t load the members. Trying again…',
     admins: 'Make someone else an admin before you leave. A group with members needs at least one admin.' });
   const succeeded = new Set(['saved', 'unchanged', 'left']);
   const roles = Object.freeze({ admin: 'Admin', member: 'Member', pending: 'Waiting for approval' });
@@ -79,24 +83,22 @@
       list.appendChild(li);
     }
   };
+  /** ONE groups.members read: the whole roster when its stamp moved (rows [] while the stamp asked is current). */
   const load = async () => {
     const to = ref;
     if (to === '') return;
-    const first = await bridge.invoke('groups.members', { ref: to, index: 0 }).catch(() => null);
+    const answer = await bridge.invoke('groups.members', { ref: to, stamp }).catch(() => null);
     if (to !== ref) return;
-    if (first && first.found !== true) clear();
-    else if (first) {
-      const wasManage = manage;
-      manage = first.manage === true; region.dataset.manage = String(manage);
-      applyRules(first.levels);
-      region.hidden = false; region.dataset.state = 'ready';
-      if (first.stamp !== stamp || wasManage !== manage) {
-        const total = Math.min(first.count, 1000);
-        const rest = await Promise.all(Array.from({ length: total - 1 }, (_, i) => bridge.invoke('groups.members', { ref: to, index: i + 1 }).catch(() => null)));
-        if (to !== ref) return;
-        // A rejected row keeps what is shown and is asked again next time; only a complete answer is drawn.
-        if (rest.every((r) => r && r.found === true)) { render([first, ...rest]); stamp = first.stamp; }
-      }
+    if (answer && answer.found !== true) clear();
+    else if (answer) {
+      manage = answer.manage === true; region.dataset.manage = String(manage);
+      applyRules(answer.levels);
+      if (answer.rows.length > 0) { render(answer.rows); stamp = answer.stamp; }
+      if (region.dataset.state !== 'ready') note('');
+      region.hidden = false; region.dataset.state = 'ready'; list.removeAttribute('aria-busy');
+    } else if (stamp === '') {
+      // Nothing shown yet and the read failed: say so (and try again on the next poll); a shown roster is kept as it is.
+      region.hidden = false; region.dataset.state = 'failed'; list.removeAttribute('aria-busy'); note(told.loadFailed);
     }
     region.dataset.loads = String(++loads);
   };
@@ -113,9 +115,11 @@
     const next = row && row.dataset.kind === 'group' ? row.dataset.ref ?? '' : '';
     if (next === ref) return;
     ref = next; clear(); note('');
-    if (ref !== '') void load().then(schedule); else schedule();
+    if (ref === '') { schedule(); return; }
+    region.hidden = false; region.dataset.state = 'loading'; list.setAttribute('aria-busy', 'true'); note(told.loading, false);
+    void load().then(schedule);
   };
-  /** ONE call at a time; the answer said once and, when it failed, shown; then the rows are re-read. */
+  /** ONE call at a time; the answer said once and, when it failed, shown; then the roster is re-read (redrawn only if its stamp moved). */
   const run = async (channel, payload) => {
     if (busy || ref === '') return;
     busy = true; region.setAttribute('aria-busy', 'true');
@@ -123,15 +127,23 @@
     busy = false; region.removeAttribute('aria-busy');
     const state = r && Object.hasOwn(told, r.state) ? r.state : 'failed';
     say(told[state]); note(succeeded.has(state) ? '' : told[state]); region.dataset.answer = state;
-    stamp = '';
     await load();
     return state;
   };
-  list.addEventListener('click', (event) => {
+  /** After a member action redrew the list, focus goes back to that member's first button, else (gone, or no button) Leave group. */
+  const refocus = (li, memberRef) => {
+    if (Array.from(list.children).includes(li) || ref === '') return; // not redrawn: focus is where the user left it
+    const again = Array.from(list.children).find((c) => c.dataset.ref === memberRef);
+    const target = again ? Array.from(again.children).find((c) => hasClass(c, 'group-member-action')) : null;
+    (target ?? leave).focus();
+  };
+  list.addEventListener('click', async (event) => {
     const b = up(event.target, 'group-member-action', list), li = up(b, 'group-member', list);
-    if (!b || !li || event.isTrusted !== true) return;
-    if (b.dataset.action === 'remove') void run('groups.remove', { ref, memberRef: li.dataset.ref });
-    else void run('groups.setRole', { ref, memberRef: li.dataset.ref, role: b.dataset.action });
+    if (!b || !li || event.isTrusted !== true || busy) return;
+    const memberRef = li.dataset.ref;
+    if (b.dataset.action === 'remove') await run('groups.remove', { ref, memberRef });
+    else await run('groups.setRole', { ref, memberRef, role: b.dataset.action });
+    refocus(li, memberRef);
   });
   rules.addEventListener('click', (event) => {
     const b = up(event.target, 'group-rule-change', rules), row = up(b, 'group-rule', rules);

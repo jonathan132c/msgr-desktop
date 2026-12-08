@@ -1,4 +1,4 @@
-import { decodeCreateAnswer, decodeGroupRecord, decodeRevision, groupPath, groupsPath, type GroupRecord } from './groups-codec.js';
+import { decodeCreateAnswer, decodeGroupRecord, decodeNotMember, decodeRevision, groupPath, groupsPath, type GroupRecord } from './groups-codec.js';
 import type { DeviceAuth } from './unlink.js';
 import { wasUnsent } from './unlink-ports.js';
 
@@ -12,7 +12,8 @@ import { wasUnsent } from './unlink-ports.js';
  *     unsentError: no connection existed), or a status the relay answers before its create handler runs (401, 403, 413, 426,
  *     429); everything else -> unconfirmed: a transport error after a connection existed (a lost or timed-out answer), a 5xx or
  *     any other status, an off-shape 200. The caller re-POSTs only after offline, never after unconfirmed;
- *   - get: 200 record re-derived whole -> found; 403 -> forbidden; 404 -> missing; else offline;
+ *   - get: 200 record re-derived whole -> found; 403 -> forbidden (MSGR-15.4-DESKTOP: notMember only for the handler's own
+ *     FORBIDDEN "not a member of this group" envelope, groups-codec decodeNotMember); 404 -> missing; else offline;
  *   - patch: 200 {revision} -> saved; 409 {error REVISION_MISMATCH, revision} -> stale (the current revision); 403 -> forbidden;
  *     400 -> invalid (MSGR-15.4-DESKTOP: group-store.ts refused the change itself, e.g. no admin left; nothing written); else offline.
  * A group id that is not a lowercase uuid never reaches the network (offline / missing). Nothing here logs: the group id is a
@@ -24,7 +25,8 @@ export const groupsResponseLimit = 262_144;
 export type CreateAnswer = Readonly<{ state: 'created'; id: string; revision: number } | { state: 'refused' } | { state: 'offline' } | { state: 'unconfirmed' }>;
 /** Statuses msgr-server answers before the create handler runs (device auth, the compat gate, body limit, rate limit). */
 export const createNeverRan: readonly number[] = Object.freeze([401, 403, 413, 426, 429]);
-export type GetAnswer = Readonly<{ state: 'found'; record: GroupRecord } | { state: 'forbidden' } | { state: 'missing' } | { state: 'offline' }>;
+/** `notMember` only when the 403 is the GET handler's own "not a member" answer (groups-codec decodeNotMember), never inferred. */
+export type GetAnswer = Readonly<{ state: 'found'; record: GroupRecord } | { state: 'forbidden'; notMember?: true } | { state: 'missing' } | { state: 'offline' }>;
 export type PatchAnswer = Readonly<{ state: 'saved'; revision: number } | { state: 'stale'; revision: number } | { state: 'forbidden' } | { state: 'invalid' } | { state: 'offline' }>;
 export interface GroupsClient {
   create(body: string): Promise<CreateAnswer>;
@@ -55,7 +57,7 @@ export function httpsGroups(send: Authed, auth: () => DeviceAuth | null): Groups
       if (!lowerUuid.test(groupId)) return Object.freeze({ state: 'missing' });
       const answer = await call('GET', groupPath(groupId));
       if (!answer) return offline;
-      if (answer.status === 403) return Object.freeze({ state: 'forbidden' });
+      if (answer.status === 403) return Object.freeze(decodeNotMember(answer.body) ? { state: 'forbidden', notMember: true } : { state: 'forbidden' });
       if (answer.status === 404) return Object.freeze({ state: 'missing' });
       const record = answer.status === 200 ? decodeGroupRecord(answer.body, groupId) : null;
       return record ? Object.freeze({ state: 'found', record }) : offline;

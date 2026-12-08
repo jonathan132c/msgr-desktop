@@ -13,11 +13,12 @@ import { readApplied, type SyncStore } from './sync.js';
  * The rules are msgr-server's (src/groups/group-store.ts patch, MSGR-6.1): a PATCH roster is a FULL replacement; removing
  * yourself is allowed for any role; promoting, demoting or removing anyone else and changing a permission need admin; a
  * roster with active members and no admin is invalid (400); the revision guards every change (409 with the current one).
- *   - view(ref, index): the listed group chat's nth roster row (stored order) for the details panel, only while this account is
- *     on the stored roster (a group it left or was removed from shows nobody): the display name (chats.ts memberNames, "You"
- *     for this account, else Unknown), the role word and an opaque per-launch memberRef (HMAC-SHA256 of groupId + aci under an
- *     in-memory key, never an aci), plus this account's admin flag, the four permission levels and an opaque stamp that moves
- *     with the stored revision (so the renderer re-reads rows only on a change).
+ *   - roster(ref, known): the listed group chat's WHOLE roster (stored order) for the details panel in ONE read, only while
+ *     this account is on the stored roster (a group it left or was removed from shows nobody): per row the display name (ONE
+ *     chats.ts memberNames call for every other member, "You" for this account, else Unknown), the role word and an opaque
+ *     per-launch memberRef (HMAC-SHA256 of groupId + aci under an in-memory key, never an aci), plus this account's admin flag,
+ *     the four permission levels and an opaque stamp that moves with the stored revision; while `known` is that stamp the
+ *     rows are left out (nothing changed, no names resolved), so an idle poll costs one store read.
  *   - setRole / remove / setPermission: THE privileged check comes first: this account's role is re-derived from the STORED
  *     roster here, and a non-admin answers `forbidden` with ZERO network calls, whatever the renderer sent (forged IPC
  *     included). Then the server's other refusals are mirrored before any request (a pending member is approved only by an
@@ -28,10 +29,13 @@ import { readApplied, type SyncStore } from './sync.js';
  *     open applies nothing), answering `stale`; 403 `forbidden` and 400 `invalid` apply nothing; no answer `offline`.
  *   - leave(ref): any role. The sole admin of a group with other active members is told `admins` before any request (the
  *     relay's 400 says the same). ONE sealed journal inbox/group-leave msgr-group-leave/1 {format, groupId} is written BEFORE
- *     the PATCH of the roster minus this account; 200 (or a 403: this account is already off the roster) empties the stored
- *     roster (members [], so no member name, role or aci of that group stays readable here) at the answered revision, which
- *     stops group sends and typing (messages-group.ts activeIn) and every member read, then drops the journal; an unanswered
- *     PATCH keeps the journal and resume() (every authenticated reconnect) GETs the record to settle it either way. Phone and
+ *     the PATCH of the roster minus this account; 200 empties the stored roster (members [], so no member name, role or aci of
+ *     that group stays readable here) at the answered revision, which stops group sends and typing (messages-group.ts
+ *     activeIn) and every member read, then drops the journal. A 403 is never taken as a leave on its own: ONE GET must show
+ *     this account off the record (found without it, 404, or the GET handler's own 403 "not a member of this group" body,
+ *     groups-ports `notMember`), emptied at the record's revision when one was read; still listed, unanswered or any other 403
+ *     (one answered before the handler ran or by an edge, groups-ports.ts createNeverRan) keeps the journal and answers `offline`. An unanswered PATCH
+ *     keeps the journal and resume() (every authenticated reconnect) GETs the record to settle it the same way. Phone and
  *     member convergence is the server record itself (the roster without this account at the bumped revision), which msgr-ios
  *     MSGR-6.3 refreshes; no account-sync kind is published for group membership (named gap, as for group state in 15.3).
  * Off-schema records fail closed and are never overwritten; group keys are zeroed after use. Nothing logs.
@@ -39,8 +43,8 @@ import { readApplied, type SyncStore } from './sync.js';
 export const leaveRecordId = 'group-leave', leaveFormat = 'msgr-group-leave/1';
 export type MemberAction = 'saved' | 'unchanged' | 'forbidden' | 'stale' | 'invalid' | 'offline' | 'unavailable';
 export type LeaveState = 'left' | 'admins' | 'stale' | 'offline' | 'unavailable';
-export type MemberRow = Readonly<{ count: number; name: string; role: RosterMember['role']; memberRef: string; mine: boolean; manage: boolean;
-  levels: string; stamp: string }>;
+export type MemberRow = Readonly<{ name: string; role: RosterMember['role']; memberRef: string; mine: boolean }>;
+export type Roster = Readonly<{ count: number; manage: boolean; levels: string; stamp: string; rows: readonly MemberRow[] }>;
 type Ready = { store: SyncStore; aci: string };
 type Found = { group: SyncedGroup };
 
@@ -146,31 +150,51 @@ export function createGroupMembers(ports: GroupMembersPorts) {
   /** THE privileged check: this account's role from the STORED roster, before anything that could reach the network. */
   const isAdmin = (group: SyncedGroup, aci: string) => group.members.some((m) => m.aci === aci && m.role === 'admin');
   const emptyRoster = (r: Ready, groupId: string, revision: number) => applyGroup(r, groupId, revision, (g) => ({ ...g, members: [] }));
-  /** Settles a journalled leave against the relay record: off it (403 / 404 / not listed) empties the roster; on it drops the journal. */
+  /**
+   * ONE GET of the record: off (with the record's revision when one was read) only when the server shows this account off it:
+   * a record found without it, 404 (no record holds it), or the GET handler's OWN 403 "not a member of this group" (it answers
+   * that only after reading the roster: groups-ports `notMember`); on when still listed; null when nothing was proven:
+   * unanswered, or any other 403 (one answered before the handler ran or by an edge: groups-ports.ts createNeverRan), which is
+   * never read as a leave.
+   */
+  const standing = async (r: Ready, client: GroupsClient, groupId: string) => {
+    const fresh = await client.get(groupId);
+    if (fresh.state === 'offline' || (fresh.state === 'forbidden' && fresh.notMember !== true)) return null;
+    if (fresh.state !== 'found') return { off: true, revision: null };
+    return { off: !fresh.record.members.some((m) => m.aci === r.aci), revision: fresh.record.revision };
+  };
+  /** Off: the stored roster emptied at the record's revision (no record to read: one past the held one, so it applies). */
+  const leftAt = (r: Ready, group: SyncedGroup, revision: number | null) => emptyRoster(r, group.groupId, revision ?? group.revision + 1);
+  /** Settles a journalled leave against the relay record: off it empties the roster; on it only drops the journal; unanswered keeps it. */
   async function settle(r: Ready, client: GroupsClient, groupId: string): Promise<boolean> {
     const held = readApplied(r.store)?.groups.find((g) => g.groupId === groupId);
-    const fresh = await client.get(groupId);
-    if (fresh.state === 'offline') return false;
-    const off = fresh.state !== 'found' || !fresh.record.members.some((m) => m.aci === r.aci);
-    if (off && held) await emptyRoster(r, groupId, fresh.state === 'found' ? fresh.record.revision : held.revision + 1);
+    const s = await standing(r, client, groupId);
+    if (!s) return false;
+    if (s.off && held) await leftAt(r, held, s.revision);
     await r.store.put('inbox', leaveRecordId, null);
     return true;
   }
 
   return Object.freeze({
-    /** The listed group's `index`th roster row; null when not listed, not a member here, or past the roster; throws on a malformed ref. */
-    view(ref: string, index: number): MemberRow | null {
-      if (!isRef(ref) || !Number.isSafeInteger(index) || index < 0 || index >= maxGroupMembers) throw refused();
+    /** The listed group's whole roster in ONE read (rows left out while `known` is the current stamp); null when not listed or not a member here. */
+    roster(ref: string, known: string): Roster | null {
+      if (!isRef(ref) || (known !== '' && !/^[0-9a-f]{16}$/.test(known))) throw refused();
       const r = ready();
       if (!r) return null;
       let found: Found | null;
       try { found = groupOf(r, ref); } catch (error) { if ((error as Error).message === 'group refused') throw error; return null; }
-      const group = found?.group, row = group?.members[index];
-      if (!group || !row || !group.members.some((m) => m.aci === r.aci)) return null;
-      const mine = row.aci === r.aci;
-      const name = mine ? 'You' : (() => { try { return ports.chats().memberNames([row.aci]).get(row.aci); } catch { return undefined; } })() || 'Unknown';
-      return Object.freeze({ count: group.members.length, name, role: row.role, memberRef: memberRef(group.groupId, row.aci), mine,
-        manage: isAdmin(group, r.aci), levels: permissionKeys.map((k) => group.permissions[k]).join(' '), stamp: mac('stamp', group.groupId, String(group.revision)).slice(0, 16) });
+      const group = found?.group;
+      if (!group || !group.members.some((m) => m.aci === r.aci)) return null;
+      const stamp = mac('stamp', group.groupId, String(group.revision)).slice(0, 16), members = group.members.slice(0, maxGroupMembers);
+      let rows: MemberRow[] = [];
+      if (stamp !== known) {
+        let names: ReadonlyMap<string, string> | null = null;
+        try { names = ports.chats().memberNames(members.filter((m) => m.aci !== r.aci).map((m) => m.aci)); } catch { names = null; }
+        rows = members.map((m) => Object.freeze({ name: m.aci === r.aci ? 'You' : names?.get(m.aci) || 'Unknown', role: m.role,
+          memberRef: memberRef(group.groupId, m.aci), mine: m.aci === r.aci }));
+      }
+      return Object.freeze({ count: members.length, manage: isAdmin(group, r.aci), levels: permissionKeys.map((k) => group.permissions[k]).join(' '), stamp,
+        rows: Object.freeze(rows) });
     },
     /** Makes the member under `ref` an admin or a member (admins only). */
     setRole(ref: string, ref2: string, role: 'admin' | 'member'): Promise<MemberAction> {
@@ -223,7 +247,12 @@ export function createGroupMembers(ports: GroupMembersPorts) {
         await r.store.put('inbox', leaveRecordId, { format: leaveFormat, groupId: group.groupId }); // durable BEFORE the PATCH
         const answer = await client.patch(group.groupId, encodeMembersPatchBody(group.revision, members));
         if (answer.state === 'offline') return 'offline'; // the journal stays; resume() settles it against the record
-        if (answer.state === 'saved' || answer.state === 'forbidden') await emptyRoster(r, group.groupId, answer.state === 'saved' ? answer.revision : group.revision + 1);
+        if (answer.state === 'forbidden') {
+          // A 403 alone proves no leave: only a record showing this account off it does; otherwise the journal stays.
+          const s = await standing(r, client, group.groupId);
+          if (!s?.off) return 'offline';
+          await leftAt(r, group, s.revision);
+        } else if (answer.state === 'saved') await emptyRoster(r, group.groupId, answer.revision);
         else if (answer.state === 'stale') await refetch(r, client, group);
         await r.store.put('inbox', leaveRecordId, null);
         return answer.state === 'saved' || answer.state === 'forbidden' ? 'left' : answer.state === 'stale' ? 'stale' : 'admins';

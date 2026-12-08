@@ -8,7 +8,10 @@
 //     5xx after commit or a malformed 200 would: 'lost' rejects with a plain (connected) transport error, 'error' -> 500,
 //     'garbled' -> 200 with an off-shape body. Each created group also joins the message harness's group rosters, so the
 //     production group send (PUT /v1/groups/<id>/messages) addresses it as msgr-server storeGroupBatch would.
-//   - GET /v1/groups/:id: the record for an active member (403 for anyone else, 404 unknown).
+//   - GET /v1/groups/:id: the record for an active member (403 FORBIDDEN "not a member of this group", the handler's own
+//     message, for anyone else; 404 unknown); MSGR-15.4-DESKTOP `mode.get`
+//     'down' -> unreachable, 'any' -> the record whoever asks (a record that no longer lists this account, read back),
+//     'forbidden' -> 403 whoever asks (a pre-handler refusal: device auth or the compat gate, the roster never read).
 //   - PATCH /v1/groups/:id: 403 for a member's state change when editInfo is admins (or `mode.patch` 'forbidden'), 409 {error
 //     REVISION_MISMATCH, revision} for a stale revision, else the state replaced and the revision bumped -> 200 {revision};
 //     'down' -> unreachable (never sent), 'lost' -> a transport error after a connection, 'invalid' -> 400 VALIDATION_FAILED
@@ -51,7 +54,11 @@ export function groupRelay(f, { own, accounts }) {
       relay.calls.push({ method, path, body: b });
       if (!g) return json(404, error('NOT_FOUND'));
       const role = g.members.find((x) => x.aci === own)?.role;
-      if (!role || role === 'pending') return json(403, error('FORBIDDEN'));
+      if (method === 'GET' && relay.mode.get === 'down') return Promise.reject(unsentError('request failed'));
+      if (method === 'GET' && relay.mode.get === 'forbidden') return json(403, error('FORBIDDEN'));
+      if ((!role || role === 'pending') && !(method === 'GET' && relay.mode.get === 'any')) {
+        return json(403, method === 'GET' ? { error: { code: 'FORBIDDEN', message: 'not a member of this group', requestId: 'req-1' } } : error('FORBIDDEN'));
+      }
       if (method === 'GET') return json(200, { id: m[1], revision: g.revision, members: g.members, permissions: g.permissions, stateCiphertext: g.stateCiphertext, inviteLinkApproval: g.inviteLinkApproval });
       if (relay.mode.patch === 'down') return Promise.reject(unsentError('request failed'));
       if (relay.mode.patch === 'lost') return Promise.reject(new Error('request failed'));

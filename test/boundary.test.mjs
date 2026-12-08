@@ -192,7 +192,7 @@ const groupMembersHandlers = groupMembersBoundary(() => null);
 test('MSGR-15.4-DESKTOP: on an unlinked computer the member channels answer not found / unavailable; a word off its list refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32), memberRef = 'b'.repeat(32);
   const call = (channel, payload) => dispatchCapability(groupMembersHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
-  assert.equal((await call('groups.members', { ref, index: 0 })).found, false);
+  assert.equal((await call('groups.members', { ref, stamp: '' })).found, false);
   assert.deepEqual(await call('groups.setRole', { ref, memberRef, role: 'admin' }), { schemaVersion: 1, state: 'unavailable' });
   assert.deepEqual(await call('groups.leave', { ref }), { schemaVersion: 1, state: 'unavailable' });
   await assert.rejects(call('groups.setRole', { ref, memberRef, role: 'owner' }), /capability refused/);

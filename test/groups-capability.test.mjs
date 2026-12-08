@@ -51,6 +51,12 @@ test('the production client maps the transcribed MSGR-6.1 answers exactly and ne
   assert.deepEqual(await portsModule.httpsGroups(answer(409, { error: { code: 'OTHER' }, revision: 7 }), auth).patch(GID, '{}'), { state: 'offline' });
   assert.deepEqual(await portsModule.httpsGroups(answer(403), auth).patch(GID, '{}'), { state: 'forbidden' });
   assert.deepEqual(await portsModule.httpsGroups(answer(403), auth).get(GID), { state: 'forbidden' });
+  // MSGR-15.4 review: only the GET handler's own envelope says "not a member"; any other 403 body proves nothing about the roster.
+  const notMember = { error: { code: 'FORBIDDEN', message: 'not a member of this group', requestId: 'r' } };
+  assert.deepEqual(await portsModule.httpsGroups(answer(403, notMember), auth).get(GID), { state: 'forbidden', notMember: true });
+  for (const other of [{ error: { code: 'FORBIDDEN', message: 'forbidden', requestId: 'r' } }, { error: { ...notMember.error, extra: 1 } }, { ...notMember, revision: 1 }]) {
+    assert.deepEqual(await portsModule.httpsGroups(answer(403, other), auth).get(GID), { state: 'forbidden' });
+  }
   assert.deepEqual(await portsModule.httpsGroups(answer(404), auth).get(GID), { state: 'missing' });
   assert.deepEqual(sent.slice(0, 1), [['POST', '/v1/groups', 'me.2', '{}']]);
   const count = sent.length;

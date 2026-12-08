@@ -13,22 +13,37 @@ export const groupCapabilities = Object.freeze({
   'groups.pickPicture': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.edit': Object.freeze({ request: Object.freeze({ ref: s, name: s, about: s, picture: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   // MSGR-15.4-DESKTOP (groups-members-boundary.ts): the roster rows, admin-only role / removal / permission changes and Leave.
-  'groups.members': Object.freeze({ request: Object.freeze({ ref: s, index: n }),
-    response: Object.freeze({ schemaVersion: n, found: b, count: n, name: s, role: s, memberRef: s, mine: b, manage: b, levels: s, stamp: s }) }),
+  'groups.members': Object.freeze({ request: Object.freeze({ ref: s, stamp: s }),
+    response: Object.freeze({ schemaVersion: n, found: b, count: n, manage: b, levels: s, stamp: s, rows: 'memberRows' }) }),
   'groups.setRole': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s, role: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.remove': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.setPermission': Object.freeze({ request: Object.freeze({ ref: s, permission: s, level: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.leave': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
 } as const);
 type GroupChange = { schemaVersion: number; state: string };
+type MemberRowView = Readonly<{ name: string; role: string; memberRef: string; mine: boolean }>;
+/** One groups.members roster row's exact fields (security.ts's closed-record check reads it for every row). */
+export const memberRowSpec = Object.freeze({ name: s, role: s, memberRef: s, mine: b });
+/** Only a dense, ordinary array of at most 1,000 closed roster rows; `exactRow` is security.ts's closed-record check. Never invokes an accessor. */
+export function memberRows(value: unknown, exactRow: (row: unknown) => boolean): boolean {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length > 1000
+    || Reflect.ownKeys(value).length !== value.length + 1) return false;
+  for (let i = 0; i < value.length; i++) {
+    const field = Object.getOwnPropertyDescriptor(value, String(i));
+    if (!field || !('value' in field) || !exactRow(field.value)) return false;
+    const row = field.value as Record<string, unknown>;
+    if (!bounded(row.name) || row.name === '' || !['admin', 'member', 'pending'].includes(row.role as string) || !ref(row.memberRef)) return false;
+  }
+  return true;
+}
 export interface GroupsContract {
   'groups.create': { request: { refs: string; name: string }; response: { schemaVersion: number; created: boolean; state: string; ref: string } };
   'groups.info': { request: { ref: string }; response: { schemaVersion: number; found: boolean; name: string; about: string; picture: string; membersLabel: string;
     role: string; canEdit: boolean; timerLabel: string } };
   'groups.pickPicture': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
   'groups.edit': { request: { ref: string; name: string; about: string; picture: string }; response: { schemaVersion: number; state: string } };
-  'groups.members': { request: { ref: string; index: number }; response: { schemaVersion: number; found: boolean; count: number; name: string; role: string;
-    memberRef: string; mine: boolean; manage: boolean; levels: string; stamp: string } };
+  'groups.members': { request: { ref: string; stamp: string }; response: { schemaVersion: number; found: boolean; count: number; manage: boolean; levels: string;
+    stamp: string; rows: readonly MemberRowView[] } };
   'groups.setRole': { request: { ref: string; memberRef: string; role: string }; response: GroupChange };
   'groups.remove': { request: { ref: string; memberRef: string }; response: GroupChange };
   'groups.setPermission': { request: { ref: string; permission: string; level: string }; response: GroupChange };
@@ -47,6 +62,7 @@ const permissionWords = ['addMembers', 'sendMessages', 'editInfo', 'pinMessages'
 const levelsOk = (v: unknown) => typeof v === 'string' && /^(admins|members)( (admins|members)){3}$/.test(v);
 const ref = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const bounded = (v: unknown, max = 4096) => typeof v === 'string' && v.length <= max;
+const stampOk = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
 /** Request bounds beyond the field types (an IPC bound only; groups.ts re-derives every ref and validates the text). */
 export function groupRequestOk(channel: string, payload: Record<string, unknown>): boolean {
   if (channel === 'groups.create') {
@@ -55,7 +71,7 @@ export function groupRequestOk(channel: string, payload: Record<string, unknown>
   }
   if (channel === 'groups.info') return ref(payload.ref);
   if (channel === 'groups.edit') return ref(payload.ref) && bounded(payload.name) && bounded(payload.about) && ['keep', 'new', 'remove'].includes(payload.picture as string);
-  if (channel === 'groups.members') return ref(payload.ref) && Number.isSafeInteger(payload.index) && Number(payload.index) >= 0 && Number(payload.index) < 1000;
+  if (channel === 'groups.members') return ref(payload.ref) && (payload.stamp === '' || stampOk(payload.stamp));
   if (channel === 'groups.setRole') return ref(payload.ref) && ref(payload.memberRef) && ['admin', 'member'].includes(payload.role as string);
   if (channel === 'groups.remove') return ref(payload.ref) && ref(payload.memberRef);
   if (channel === 'groups.setPermission') return ref(payload.ref) && permissionWords.includes(payload.permission as string) && levelWords.includes(payload.level as string);
@@ -71,14 +87,14 @@ export function groupResponseOk(channel: string, value: Record<string, unknown>)
       && ['none', 'set', 'unknown'].includes(value.picture as string) && ['admin', 'member', 'pending', 'none'].includes(value.role as string)
       && (value.found === true || empty);
   }
-  // MSGR-15.4-DESKTOP: a roster row is a display name, a closed role word and an opaque ref; nothing at all while not found.
+  // MSGR-15.4-DESKTOP: the roster's rows (display name, closed role word, opaque ref; memberRows) are all `count` of them, or none
+  // while the asked stamp is current (unchanged), with at most one row this account's; nothing at all while not found.
   if (channel === 'groups.members') {
-    const count = value.count as number;
+    const count = value.count as number, rows = value.rows as readonly Record<string, unknown>[];
     return value.found === true
-      ? Number.isSafeInteger(count) && count >= 1 && count <= 1000 && bounded(value.name) && value.name !== ''
-        && ['admin', 'member', 'pending'].includes(value.role as string) && ref(value.memberRef) && levelsOk(value.levels) && /^[0-9a-f]{16}$/.test(value.stamp as string)
-      : count === 0 && value.name === '' && value.role === '' && value.memberRef === '' && value.mine === false && value.manage === false
-        && value.levels === '' && value.stamp === '';
+      ? Number.isSafeInteger(count) && count >= 1 && count <= 1000 && levelsOk(value.levels) && stampOk(value.stamp)
+        && (rows.length === 0 || rows.length === count) && rows.filter((r) => r.mine === true).length <= 1
+      : count === 0 && rows.length === 0 && value.manage === false && value.levels === '' && value.stamp === '';
   }
   if (!groupStates[channel]?.includes(value.state as string)) return false;
   return channel !== 'groups.create' || (value.created === (value.state === 'created') && (value.state === 'created' ? ref(value.ref) : value.ref === ''));

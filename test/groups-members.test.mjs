@@ -13,13 +13,10 @@ import { leaveRecordId } from '../dist/main/groups-members.js';
 import { alice, bob, bookClub, bookClubKey, groupsFixture } from './fixtures/groups/state.mjs';
 
 const GROUP = 'Book club';
-/** Every roster row groups.members answers for the listed group `ref`. */
+/** The whole roster groups.members answers for the listed group `ref` in ONE call (no stamp held: every row). */
 async function rosterOf(x, ref) {
-  const first = await x.call('groups.members', { ref, index: 0 });
-  if (!first.found) return { first, rows: [] };
-  const rows = [first];
-  for (let index = 1; index < first.count; index++) rows.push(await x.call('groups.members', { ref, index }));
-  return { first, rows };
+  const first = await x.call('groups.members', { ref, stamp: '' });
+  return { first, rows: first.rows };
 }
 const rowNamed = (rows, name) => rows.find((r) => r.name === name);
 const reseal = (patch) => sealGroupState({ name: 'Book club', description: 'Tuesdays', timerSeconds: 0, avatarAttachmentId: null, ...patch }, bookClubKey).toString('base64');
@@ -34,6 +31,9 @@ test('MSGR-15.4 AC1: the roster crosses as names, role words and opaque member r
     assert.equal(rowNamed(rows, 'You').role, 'admin'); assert.equal(first.manage, true);
     assert.equal(first.levels, 'members members admins admins', 'addMembers sendMessages editInfo pinMessages');
     for (const r of rows) assert.match(r.memberRef, /^[0-9a-f]{32}$/);
+    // Review: the whole roster is ONE call; asked with the current stamp it answers no rows (nothing changed, nothing re-read).
+    const idle = await x.call('groups.members', { ref, stamp: first.stamp });
+    assert.deepEqual([idle.found, idle.count, idle.stamp, idle.manage, idle.levels, idle.rows], [true, first.count, first.stamp, true, first.levels, []]);
     const bobRow = rows.find((r) => !r.mine);
     const answer = await x.call('groups.setRole', { ref, memberRef: bobRow.memberRef, role: 'admin' });
     await x.settled('role changed');
@@ -44,6 +44,8 @@ test('MSGR-15.4 AC1: the roster crosses as names, role words and opaque member r
     assert.deepEqual(patch.body.members, before.members.map((m) => (m.aci === bob ? { aci: bob, role: 'admin' } : m)));
     assert.equal(x.group(bookClub).revision, x.relay.groups.get(bookClub).revision, 'applied at the answered revision');
     assert.equal(x.group(bookClub).members.find((m) => m.aci === bob).role, 'admin');
+    const moved = await x.call('groups.members', { ref, stamp: first.stamp });
+    assert.equal(moved.rows.length, moved.count, 'the old stamp gets every row back once the revision moved');
     const again = await rosterOf(x, ref);
     assert.notEqual(again.first.stamp, first.stamp, 'the stamp moved with the revision');
     assert.equal(again.rows.find((r) => r.memberRef === bobRow.memberRef).role, 'admin', 'the same opaque ref, the new role');
@@ -62,7 +64,7 @@ test('MSGR-15.4 AC1: a permission change PATCHes the four levels in server order
     assert.deepEqual(Object.keys(patch.body), ['revision', 'permissions']);
     assert.deepEqual(patch.body.permissions, { addMembers: 'members', sendMessages: 'admins', editInfo: 'admins', pinMessages: 'admins' });
     assert.deepEqual(x.group(bookClub).permissions, patch.body.permissions);
-    assert.equal((await x.call('groups.members', { ref, index: 0 })).levels, 'members admins admins admins');
+    assert.equal((await x.call('groups.members', { ref, stamp: '' })).levels, 'members admins admins admins');
     const requests = x.f.h.requests.length;
     assert.deepEqual(await x.call('groups.setRole', { ref, memberRef: me.memberRef, role: 'member' }), { schemaVersion: 1, state: 'invalid' }, 'the sole admin cannot step down');
     assert.equal(x.f.h.requests.length, requests, 'refused before any request');
@@ -135,8 +137,8 @@ test('MSGR-15.4 AC2: Leave PATCHes the roster without this account, then sends s
     assert.deepEqual(x.group(bookClub).members, [], 'the stored roster is emptied: no member name, role or aci of that group stays');
     assert.equal(x.group(bookClub).revision, revision + 1);
     assert.equal(x.f.h.store().get('inbox', leaveRecordId), null, 'the journal ends');
-    const members = await x.call('groups.members', { ref, index: 0 }), info = await x.call('groups.info', { ref });
-    assert.deepEqual(members, { schemaVersion: 1, found: false, count: 0, name: '', role: '', memberRef: '', mine: false, manage: false, levels: '', stamp: '' });
+    const members = await x.call('groups.members', { ref, stamp: '' }), info = await x.call('groups.info', { ref });
+    assert.deepEqual(members, { schemaVersion: 1, found: false, count: 0, manage: false, levels: '', stamp: '', rows: [] });
     assert.deepEqual([info.role, info.membersLabel, info.canEdit], ['none', '0 members', false]);
     await x.settled('info read');
     // The stop: the same send now answers unsupported before anything is written, fetched or sealed.
@@ -193,6 +195,88 @@ test('MSGR-15.4 AC2 journal: a second Leave first settles the journalled one; wh
     const patches = x.relay.used('PATCH').length;
     assert.deepEqual(await x.call('groups.leave', { ref }), { schemaVersion: 1, state: 'unavailable' }, 'settled from the record: already left');
     assert.equal(x.relay.used('PATCH').length, patches, 'no second PATCH of a stale roster');
+    assert.deepEqual([x.group(bookClub).members, x.f.h.store().get('inbox', leaveRecordId)], [[], null]);
+  } finally { await x.cleanup(); }
+});
+
+/** A group with a second admin (so this account may leave), its stored roster and the relay's record. */
+async function leavable(x) {
+  const ref = await x.ref(GROUP), { rows } = await rosterOf(x, ref), other = rows.find((r) => !r.mine);
+  await x.call('groups.setRole', { ref, memberRef: other.memberRef, role: 'admin' });
+  await x.settled('second admin');
+  return { ref, roster: x.group(bookClub).members, held: x.relay.groups.get(bookClub) };
+}
+
+test('MSGR-15.4 review (PATCH 403): a refused leave whose record still lists this account is never "left": the journal stays, the roster is kept', async () => {
+  const x = await groupsFixture();
+  try {
+    const { ref, roster } = await leavable(x), revision = x.group(bookClub).revision;
+    x.relay.mode.patch = 'forbidden';
+    assert.deepEqual(await x.call('groups.leave', { ref }), { schemaVersion: 1, state: 'offline' });
+    await x.settled('refused leave');
+    assert.equal(x.relay.used('GET').length, 1, 'ONE GET confirms it');
+    assert.deepEqual([x.group(bookClub).members, x.group(bookClub).revision], [roster, revision], 'nothing emptied, no invented revision');
+    assert.deepEqual(x.f.h.store().get('inbox', leaveRecordId), { format: 'msgr-group-leave/1', groupId: bookClub }, 'kept for resume()');
+    x.relay.mode.patch = 'ok';
+    assert.equal(await x.members.resume(), true, 'resume() reads it still listed and drops the journal');
+    assert.deepEqual([x.group(bookClub).members, x.f.h.store().get('inbox', leaveRecordId)], [roster, null]);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.4 review (PATCH 403): an unconfirmed refusal (the GET unanswered) keeps the journal; one confirmed by a record without this account empties the roster at the RECORD\'s revision', async () => {
+  const x = await groupsFixture();
+  try {
+    const { ref, roster, held } = await leavable(x);
+    x.relay.mode.patch = 'forbidden'; x.relay.mode.get = 'down';
+    assert.equal((await x.call('groups.leave', { ref })).state, 'offline');
+    assert.deepEqual([x.group(bookClub).members, x.f.h.store().get('inbox', leaveRecordId)?.groupId], [roster, bookClub], 'unknown: kept');
+    assert.equal(await x.members.resume(), false, 'resume() with the GET unanswered settles nothing');
+    assert.deepEqual([x.group(bookClub).members, x.f.h.store().get('inbox', leaveRecordId)?.groupId], [roster, bookClub]);
+    // Removed meanwhile by another admin, three revisions on; the record is read back without this account.
+    held.members = held.members.filter((m) => m.aci !== x.own); held.revision += 3;
+    x.relay.mode.get = 'any';
+    assert.deepEqual(await x.call('groups.leave', { ref }), { schemaVersion: 1, state: 'unavailable' }, 'the journal settles first: already off');
+    assert.deepEqual([x.group(bookClub).members, x.group(bookClub).revision, x.f.h.store().get('inbox', leaveRecordId)], [[], held.revision, null]);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.4 review (PATCH 403): a refusal the record confirms (found without this account) is "left" at the record\'s revision', async () => {
+  const x = await groupsFixture();
+  try {
+    const { ref, held } = await leavable(x);
+    held.members = held.members.filter((m) => m.aci !== x.own); held.revision += 2;
+    x.relay.mode.patch = 'forbidden'; x.relay.mode.get = 'any';
+    assert.deepEqual(await x.call('groups.leave', { ref }), { schemaVersion: 1, state: 'left' });
+    await x.settled('confirmed');
+    assert.deepEqual([x.group(bookClub).members, x.group(bookClub).revision, x.f.h.store().get('inbox', leaveRecordId)], [[], held.revision, null]);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.4 review (PATCH 403 + GET 403): a refusal answered before the handler ran (the GET refused too, the record unread) is never "left": the journal stays, resume() keeps it', async () => {
+  const x = await groupsFixture();
+  try {
+    const { ref, roster } = await leavable(x), revision = x.group(bookClub).revision;
+    x.relay.mode.patch = 'forbidden'; x.relay.mode.get = 'forbidden';
+    assert.deepEqual(await x.call('groups.leave', { ref }), { schemaVersion: 1, state: 'offline' });
+    await x.settled('refused leave, refused GET');
+    assert.deepEqual([x.group(bookClub).members, x.group(bookClub).revision], [roster, revision], 'nothing emptied, no invented revision');
+    assert.deepEqual(x.f.h.store().get('inbox', leaveRecordId), { format: 'msgr-group-leave/1', groupId: bookClub }, 'kept for resume()');
+    assert.equal(await x.members.resume(), false, 'resume() with the GET refused settles nothing');
+    assert.deepEqual([x.group(bookClub).members, x.f.h.store().get('inbox', leaveRecordId)?.groupId], [roster, bookClub]);
+    x.relay.mode.get = undefined;
+    assert.equal(await x.members.resume(), true, 'once the record is read (still listed) the journal drops');
+    assert.deepEqual([x.group(bookClub).members, x.f.h.store().get('inbox', leaveRecordId)], [roster, null]);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.4 review (PATCH 403 + the GET handler\'s own "not a member" 403): removed meanwhile, the read roster proves it: "left", journal dropped', async () => {
+  const x = await groupsFixture();
+  try {
+    const { ref, held } = await leavable(x);
+    held.members = held.members.filter((m) => m.aci !== x.own); held.revision += 1;
+    x.relay.mode.patch = 'forbidden';
+    assert.deepEqual(await x.call('groups.leave', { ref }), { schemaVersion: 1, state: 'left' });
+    await x.settled('confirmed by the handler');
     assert.deepEqual([x.group(bookClub).members, x.f.h.store().get('inbox', leaveRecordId)], [[], null]);
   } finally { await x.cleanup(); }
 });

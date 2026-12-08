@@ -103,6 +103,16 @@ export function decodeRevision(body: Uint8Array, conflict: boolean): number | nu
   if (conflict && !(isObject(v.error) && v.error.code === 'REVISION_MISMATCH')) return null;
   return v.revision;
 }
+/**
+ * MSGR-15.4-DESKTOP: a GET 403 answered by the route's own handler after it read the roster (msgr-server routes.ts get:
+ * sendError 403 FORBIDDEN "not a member of this group", envelope {error: {code, message, requestId}}). Any other 403 body (a
+ * refusal before the handler ran, an edge's) is not this and proves nothing about the roster.
+ */
+export function decodeNotMember(body: Uint8Array): boolean {
+  const v = parse(body);
+  return isObject(v) && exactly(v, ['error']) && isObject(v.error) && exactly(v.error, ['code', 'message', 'requestId'])
+    && v.error.code === 'FORBIDDEN' && v.error.message === 'not a member of this group' && typeof v.error.requestId === 'string';
+}
 /** GET 200: the closed record (exactly its fields, a known roster role and permission level, strict base64 state), else null. */
 export function decodeGroupRecord(body: Uint8Array, groupId: string): GroupRecord | null {
   const v = parse(body);

@@ -121,7 +121,7 @@ test('MSGR-15.4 AC2 after Leave group the group composer sends no typing; a dire
     const ref = await f.ref(GROUP);
     assert.deepEqual(await set(f, GROUP, true), { schemaVersion: 1, signalled: true }, 'control: before leaving, group typing leaves');
     await set(f, GROUP, false); await f.settled('control sent');
-    const peer = Array.from({ length: synced.members.length }, (_, i) => members.view(ref, i)).find((r) => r && !r.mine);
+    const peer = members.roster(ref, '').rows.find((r) => !r.mine);
     assert.equal(await members.setRole(ref, peer.memberRef, 'admin'), 'saved', 'a second admin first (the sole admin cannot leave)');
     assert.equal(await members.leave(ref), 'left');
     await within(members.settled(), 'leave settled');

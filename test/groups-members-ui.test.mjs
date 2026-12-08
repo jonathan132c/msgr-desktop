@@ -118,6 +118,54 @@ test('MSGR-15.4 (UI): nothing is asked while the page is hidden; a rejected read
   } finally { await x.cleanup(); }
 });
 
+test('MSGR-15.4 review (UI): the roster is ONE groups.members call per read, sent with the shown stamp; an unchanged answer redraws nothing and an action\'s answer re-reads once', async () => {
+  const x = await groupsFixture();
+  try {
+    const ui = await opened(x), reads = () => ui.used('groups.members');
+    assert.deepEqual(reads().map((c) => c.payload), [{ ref: reads()[0].payload.ref, stamp: '' }], 'the first read: one call, no stamp held');
+    const list = ui.by('group-members-list'), firstRow = list.children[0];
+    ui.tick(); await ui.idle('idle poll');
+    assert.equal(reads().length, 2);
+    assert.match(reads()[1].payload.stamp, /^[0-9a-f]{16}$/, 'the poll carries the shown stamp');
+    assert.equal(list.children[0], firstRow, 'unchanged: the rows are not rebuilt');
+    x.relay.mode.patch = 'forbidden';
+    ui.click(ui.by('group-rules').children[0].children.find((c) => c.className.includes('group-rule-change'))); await ui.idle('refused');
+    assert.deepEqual([reads().length, reads()[2].payload.stamp, list.children[0]], [3, reads()[1].payload.stamp, firstRow], 'a refused change re-reads ONCE and redraws nothing');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.4 review (UI): until the first answer the region says it is loading; a failed first read is shown, then the next poll draws the roster', async () => {
+  const x = await groupsFixture();
+  try {
+    let down = true, release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const handlers = { ...x.handlers, 'groups.members': async (req) => { await gate; if (down) throw new Error('ipc down'); return x.handlers['groups.members'](req); } };
+    const ui = await loadMembersUi(handlers), region = ui.by('group-members'), note = ui.by('group-members-note');
+    ui.setRows(await listed(x)); ui.open('Book club');
+    assert.deepEqual([region.hidden, region.dataset.state, ui.by('group-members-list').getAttribute('aria-busy'), note.textContent, note.dataset.warn],
+      [false, 'loading', 'true', 'Loading members…', undefined]);
+    release(); await ui.idle('failed read');
+    assert.deepEqual([region.hidden, region.dataset.state, note.hidden, note.textContent, note.dataset.warn], [false, 'failed', false, 'Couldn’t load the members. Trying again…', 'true']);
+    assert.equal(ui.roster().length, 0);
+    down = false; ui.tick(); await ui.idle('next poll');
+    assert.deepEqual([region.dataset.state, note.hidden, ui.roster().length], ['ready', true, x.group(bookClub).members.length]);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.4 review (UI): after a member action redraws the list, focus returns to that member\'s first button, or Leave group once the member is gone', async () => {
+  const x = await groupsFixture();
+  try {
+    const ui = await opened(x), list = ui.by('group-members-list');
+    const other = ui.roster().findIndex((r) => r[0] !== 'You'), ref = list.children[other].dataset.ref;
+    ui.click(list.children[other].children[2]); await ui.idle('promoted');
+    const again = list.children.find((li) => li.dataset.ref === ref);
+    assert.equal(ui.dom.document.activeElement, again.children[2], 'the same member\'s first button (now Remove as admin)');
+    ui.click(again.children[3]); await ui.idle('removed');
+    assert.equal(list.children.some((li) => li.dataset.ref === ref), false);
+    assert.equal(ui.dom.document.activeElement?.id, 'group-leave', 'the member is gone: Leave group');
+  } finally { await x.cleanup(); }
+});
+
 test('MSGR-15.4 (UI): the shipped markup and groups.css: the region, the four permission rows, the leave confirm and the script tag', async () => {
   const html = await read('src/renderer/index.html'), css = await read('src/renderer/groups.css');
   assert.match(html, /<span>Who can send<\/span><span class="details-value"><\/span>/, 'the artboard row\'s label verbatim');
