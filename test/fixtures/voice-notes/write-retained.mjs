@@ -7,7 +7,7 @@ async function retain(files, inventory, logName, reportName) {
   // One producer, two sets: a ticket that changes only recording sources leaves the playback set current and main-held,
   // and rewriting it would be refused (write-once). Skip a set whose report main already holds; run the rest.
   const sourceDigest = await digest(inventory);
-  if (heldByMain(new URL(reportName, digestDir(retained, sourceDigest)))) {
+  if (process.env.EVIDENCE_OVERWRITE !== '1' && heldByMain(new URL(reportName, digestDir(retained, sourceDigest)))) {
     console.log(`voice:evidence: ${reportName} for ${sourceDigest.slice(0, 16)} is already on main; skipped`);
     return;
   }

@@ -62,12 +62,14 @@ jobs:
             echo "::error::No pull_request run started for $1. Approve it by hand: gh run list --commit $1"
             return 1
           }
-          open="$(gh pr list --state open --json number,headRefName --jq '[.[] | select(.headRefName | startswith("chore/evidence-prune-"))] | .[0].number // empty')"
+          prs="$(gh pr list --state open --json number,headRefName --jq '[.[] | select(.headRefName | startswith("chore/evidence-prune-")) | .number] | join(" ")')"
           if [ "$WEEKLY" != true ]; then
+            open="${prs%% *}"
             [ -n "$open" ] || { echo "::notice::No open prune PR to maintain."; exit 0; }
-            state="$(gh pr view "$open" --json mergeStateStatus,headRefOid --jq '.mergeStateStatus + " " + .headRefOid')"
-            [ "${state%% *}" = BEHIND ] || { echo "::notice::Prune PR #$open is ${state%% *}; nothing to do."; exit 0; }
-            old="${state#* }"
+            old="$(gh pr view "$open" --json headRefOid --jq .headRefOid)"
+            # mergeStateStatus reports BLOCKED ahead of BEHIND while review is pending; the compare count is exact.
+            behind="$(gh api "repos/$GH_REPO/compare/main...$old" --jq .behind_by)"
+            [ "$behind" -gt 0 ] || { echo "::notice::Prune PR #$open is up to date with main."; exit 0; }
             gh api -X PUT "repos/$GH_REPO/pulls/$open/update-branch" -f expected_head_sha="$old" >/dev/null
             new="$old"
             for _ in $(seq 1 24); do sleep 10; new="$(gh pr view "$open" --json headRefOid --jq .headRefOid)"; [ "$new" != "$old" ] && break; done
@@ -75,9 +77,9 @@ jobs:
             approve_parked "$new"
             exit 0
           fi
-          if [ -n "$open" ]; then
+          for open in $prs; do
             gh pr close "$open" --delete-branch --comment "Superseded by this week's prune from current main."
-          fi
+          done
           node scripts/evidence-prune.mjs
           git add -A
           if git diff --cached --quiet; then echo "::notice::Nothing stale."; exit 0; fi

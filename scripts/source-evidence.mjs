@@ -9,7 +9,7 @@
 // (write-once against main), so healing only ever ADDS evidence and never rewrites what main already holds.
 import { existsSync, realpathSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { digestDir, heldByMain, reportFailed } from '../test/evidence-dir.mjs';
 import * as probe from '../test/probe/evidence.mjs';
@@ -66,11 +66,19 @@ export async function staleProducers(sets, { exists: has = exists, fresh = probe
   return scripts;
 }
 
-/** Run one npm script, bounded: a hung Electron must not hold the device for the lane's whole phase timeout. */
-const runScript = (script) => {
-  const r = spawnSync(npm, ['run', script], { stdio: 'inherit', timeout: 20 * 60 * 1000, killSignal: 'SIGKILL' });
-  return !r.error && r.status === 0;
-};
+/**
+ * Run one npm script, bounded: a hung Electron must not hold the device for the lane's whole phase timeout. The script runs
+ * in its own process group and a timeout kills the whole group, so no Electron grandchild outlives it beside the retry.
+ */
+const runScript = (script, timeoutMs = 20 * 60 * 1000) => new Promise((resolve) => {
+  const child = spawn(npm, ['run', script], { stdio: 'inherit', detached: process.platform !== 'win32' });
+  const timer = setTimeout(() => {
+    console.error(`source-evidence: ${script} exceeded ${timeoutMs / 60000} min; killing its process group`);
+    try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGKILL'); } catch { /* already gone */ }
+  }, timeoutMs);
+  child.once('error', () => { clearTimeout(timer); resolve(false); });
+  child.once('close', (code) => { clearTimeout(timer); resolve(code === 0); });
+});
 
 /** Remove the sentinels `script` left in this branch (never main's), so a failed run is regenerated next time. */
 function dropSentinels(sets, script) {
@@ -85,11 +93,11 @@ function dropSentinels(sets, script) {
 /** Heal every stale producer; returns { ok, healed } or { ok: false, failed | still }. */
 export async function heal(sets, { run = runScript, stale = (s) => staleProducers(s), drop = dropSentinels, log = console.log } = {}) {
   const scripts = await stale(sets);
-  if (scripts.length && !run('build')) return { ok: false, failed: 'build' };
+  if (scripts.length && !(await run('build'))) return { ok: false, failed: 'build' };
   for (const script of scripts) {
     let done = false;
     for (let attempt = 1; attempt <= 2 && !done; attempt++) {
-      done = run(script) && !(await stale(sets)).includes(script);
+      done = (await run(script)) && !(await stale(sets)).includes(script);
       if (!done && attempt === 1) log(`source-evidence: ${script} failed or left its sentinel stale; retrying once`);
     }
     if (!done) { drop(sets, script); return { ok: false, failed: script }; }
