@@ -2,6 +2,8 @@ import { app, BrowserWindow, ipcMain, session, utilityProcess } from 'electron';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { capabilities, dispatchCapability, mayNavigate, mayRequest, permissionDecision, windowOpenAction, windowPreferences } from '../../dist/main/security.js';
 import { bindScreenLock, bindWindow } from '../../dist/main/media-protection.js';
 import { utilityChannel, mediaWorkerForkOptions } from '../../dist/main/media-decoder.js';
@@ -13,7 +15,7 @@ import { EventEmitter } from 'node:events';
 import { messagesFixture, alice, groupId } from '../fixtures/messages/harness.mjs';
 import { peerKey, profileFixture, profilePath, wire, within } from '../fixtures/profile/harness.mjs';
 import { digest, retained } from '../fixtures/profile/evidence.mjs';
-import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
+import { finishProbe, makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
 
 const entrypoint = new URL('../../dist/renderer/index.html', import.meta.url).href;
 const host = `${process.platform}-${process.arch}`;
@@ -50,7 +52,7 @@ const geometry = (selector) => run(`(() => {
 })()`);
 
 async function probe() {
-  directory = await mkdtemp(fileURLToPath(new URL('../../.profile-ui-', import.meta.url)));
+  directory = await mkdtemp(join(tmpdir(), 'msgr-profile-ui-'));
   app.setPath('userData', directory);
   await app.whenReady();
   report.sourceDigest = await digest();
@@ -120,11 +122,13 @@ void probe().catch((error) => {
   process.exitCode = 1;
 }).finally(async () => {
   if (win && !win.isDestroyed()) win.destroy();
-  try {
-    // The report first: a cleanup error (an ENOTEMPTY rmdir race was seen) must not drop the evidence while exiting 0.
-    await writeEvidence(new URL(`ui-${host}.json`, await evidenceDir), JSON.stringify(report, null, 2) + '\n');
-    await fixture?.cleanup();
-    await messageFixture?.cleanup();
-    if (directory) await rm(directory, { recursive: true, force: true });
-  } finally { app.exit(process.exitCode ?? 0); }
+  await finishProbe({
+    write: async () => writeEvidence(new URL(`ui-${host}.json`, await evidenceDir), JSON.stringify(report, null, 2) + '\n'),
+    cleanup: async () => {
+      await fixture?.cleanup();
+      await messageFixture?.cleanup();
+      if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    },
+    exit: (code) => app.exit(code), code: process.exitCode ?? 0,
+  });
 });

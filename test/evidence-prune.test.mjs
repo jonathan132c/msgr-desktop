@@ -2,15 +2,14 @@
 // ONLY stale 16-lowercase-hex directories, never static inputs, files or other names.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
 import { currentSets, pruneStale } from '../scripts/evidence-prune.mjs';
 import { evidenceSets, heal, staleProducers } from '../scripts/source-evidence.mjs';
-import { digestDir, digestName, heldByMain, makeDigestDir, reportFailed, writeEvidence } from './evidence-dir.mjs';
+import { digestDir, digestName, finishProbe, heldByMain, makeDigestDir, reportFailed, writeEvidence } from './evidence-dir.mjs';
 
 test('prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings', async () => {
   const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-prune-'));
@@ -137,4 +136,36 @@ test('voice:evidence skips a set whose report main already holds, before running
   assert.ok(body.indexOf('heldByMain(') > 0 && body.indexOf('heldByMain(') < body.indexOf('spawn('), 'the held check runs before the suites');
   const guard = body.slice(body.indexOf('heldByMain('), body.indexOf('spawn('));
   assert.match(guard, /^heldByMain\(new URL\(reportName, digestDir\(retained, sourceDigest\)\)\)/); assert.match(guard, /\breturn;/);
+});
+
+const enotempty = () => Promise.reject(Object.assign(new Error('ENOTEMPTY: directory not empty'), { code: 'ENOTEMPTY' }));
+
+test('MSGR-660: a cleanup that races Electron still leaves the report and keeps the probe outcome', async () => {
+  const steps = [];
+  let exited;
+  await finishProbe({ write: async () => { steps.push('write'); }, cleanup: async () => { steps.push('cleanup'); return enotempty(); },
+    exit: (code) => { exited = code; }, code: 0 });
+  assert.deepEqual(steps, ['write', 'cleanup']);
+  assert.equal(exited, 0);
+});
+
+test('MSGR-660: a report that was not written exits non-zero, even when the probe passed', async () => {
+  let exited, cleaned = false;
+  await finishProbe({ write: () => Promise.reject(new Error('EACCES')), cleanup: async () => { cleaned = true; },
+    exit: (code) => { exited = code; }, code: 0 });
+  assert.equal(exited, 1);
+  assert.equal(cleaned, true, 'cleanup still runs');
+});
+
+test('MSGR-660: a failing probe keeps its failing code', async () => {
+  let exited;
+  await finishProbe({ write: async () => {}, cleanup: enotempty, exit: (code) => { exited = code; }, code: 1 });
+  assert.equal(exited, 1);
+});
+
+test('MSGR-660: the profile probe finishes through finishProbe with its temp profile outside the repository', async () => {
+  const source = await readFile(new URL('./probe/profile.mjs', import.meta.url), 'utf8');
+  assert.match(source, /await finishProbe\(\{/);
+  assert.doesNotMatch(source, /\.profile-ui-/);
+  assert.match(source, /mkdtemp\(join\(tmpdir\(\), 'msgr-profile-ui-'\)\)/);
 });
