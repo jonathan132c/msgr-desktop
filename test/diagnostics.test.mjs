@@ -473,7 +473,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.
       '<script src="./emoji-only.js" defer>', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       // MSGR-15.3-DESKTOP: New group and the details panel's group info.
-      '<script src="./gif.js" defer>', '<script src="./groups.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>',
+      '<script src="./gif.js" defer>', '<script src="./groups-members.js" defer>', '<script src="./groups.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>', '<script src="./preview.js" defer>',
       // MSGR-16.1-DESKTOP: the Settings > Privacy script; MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2 and Settings > Profile), sorted before profile.js.
       '<script src="./privacy.js" defer>', '<script src="./profile-edit.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
@@ -624,6 +624,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const groups = await readFile(new URL('contracts/msgr-15-3-desktop.yaml', root), 'utf8');
   const groupsList = [...(groups.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual(groupsList, ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit']);
+  // MSGR-15.4-DESKTOP: a group's members, roles, permissions and Leave.
+  const groupMembers = await readFile(new URL('contracts/msgr-15-4-desktop.yaml', root), 'utf8');
+  const groupMembersList = [...(groupMembers.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(groupMembersList, ['groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave']);
   // MSGR-15.9-DESKTOP: voice calls.
   const calls = await readFile(new URL('contracts/msgr-15-9-desktop.yaml', root), 'utf8');
   const callsList = [...(calls.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
@@ -631,7 +635,7 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...callsList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...groupMembersList, ...callsList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

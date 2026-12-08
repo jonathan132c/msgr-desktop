@@ -80,6 +80,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
       // MSGR-15.3-DESKTOP: create a group of picker contacts and a group chat's info / edit, newest last.
       'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
+      // MSGR-15.4-DESKTOP: a group's roster rows, admin-only role / removal / permission changes and Leave.
+      'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave',
       // MSGR-15.9-DESKTOP: voice calls (call-security.ts shapes, call-boundary.ts).
       'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });

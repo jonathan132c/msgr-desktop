@@ -129,6 +129,8 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-15.3-DESKTOP: the group service, its codec, relay client, shapes and boundary main.ts composes at launch, and its script and theme file.
   'src/main/groups.ts', 'src/main/groups-codec.ts', 'src/main/groups-ports.ts', 'src/main/groups-security.ts', 'src/main/groups-boundary.ts',
   'src/renderer/groups.js', 'src/renderer/groups.css',
+  // MSGR-15.4-DESKTOP: the member service, its boundary and the members / leave renderer script.
+  'src/main/groups-members.ts', 'src/main/groups-members-boundary.ts', 'src/renderer/groups-members.js',
   // MSGR-18.3-DESKTOP: the contact profile's renderer script and its theme file, loaded by the entrypoint.
   'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css']);
 

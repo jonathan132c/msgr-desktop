@@ -155,6 +155,20 @@
 <p id="group-edit-note" class="group-note" hidden></p>
 <button id="group-edit-save" class="button-accent safety-action" type="button">Save</button>
 </div>
+<!-- MSGR-15.4-DESKTOP: the group's members, permissions and Leave group (groups-members.js over groups.members / setRole / remove / setPermission / leave). The permission rows are the Desktop.dc.html details card's ("Who can send" / "All members" verbatim; the other three reuse its row); the role / remove controls and the permission buttons show only while groups.members says manage (this account is an admin), and the main process re-checks every change against the stored roster (a forged one answers forbidden). Leave group opens #group-leave-confirm. Named gaps: no members-list, leave or confirm artboard (the details card row and DesktopAddMembers.dc.html's member row are reused, groups.css); the artboard's Invite link row is MSGR-15.5 and not shown. -->
+<div id="group-members" class="group-members" data-state="none" hidden>
+<h3 id="group-members-title" class="picker-title">Members</h3>
+<ul id="group-members-list" class="group-member-list" aria-labelledby="group-members-title"></ul>
+<h3 id="group-rules-title" class="picker-title">Permissions</h3>
+<div id="group-rules" class="details-rows" role="group" aria-labelledby="group-rules-title">
+<div class="details-row group-rule" data-permission="sendMessages"><span>Who can send</span><span class="details-value"></span><button class="devices-button group-rule-change" type="button" aria-label="Change who can send" hidden></button></div>
+<div class="details-row group-rule" data-permission="addMembers"><span>Who can add members</span><span class="details-value"></span><button class="devices-button group-rule-change" type="button" aria-label="Change who can add members" hidden></button></div>
+<div class="details-row group-rule" data-permission="editInfo"><span>Who can edit info</span><span class="details-value"></span><button class="devices-button group-rule-change" type="button" aria-label="Change who can edit info" hidden></button></div>
+<div class="details-row group-rule" data-permission="pinMessages"><span>Who can pin messages</span><span class="details-value"></span><button class="devices-button group-rule-change" type="button" aria-label="Change who can pin messages" hidden></button></div>
+</div>
+<p id="group-members-note" class="group-note" hidden></p>
+<button id="group-leave" class="devices-button unlink-confirm group-leave" type="button" aria-haspopup="dialog" aria-controls="group-leave-confirm">Leave group</button>
+</div>
 </section>
 </aside>
 </div>
@@ -393,6 +407,12 @@
 <div class="unlink-actions"><button id="block-cancel" class="devices-button" type="button">Cancel</button><button id="block-ok" class="devices-button unlink-confirm" type="button">Block</button></div>
 </div></div>
 <p id="block-live" class="block-live" role="status" aria-live="polite" aria-atomic="true"></p>
+<!-- MSGR-15.4-DESKTOP: Leave group (groups-members.js) confirms first: Cancel is focused, Tab stays inside, Cancel / Escape / an untrusted Leave send nothing and return focus to Leave group; only a trusted Leave sends ONE groups.leave. The copy says what happens before it does. Named gap: the design of record has no leave or confirm artboard; the dialog reuses the folder confirm (workspace.css .folder-confirm). -->
+<div id="group-leave-confirm" class="folder-confirm" role="alertdialog" aria-modal="true" aria-labelledby="group-leave-title" aria-describedby="group-leave-copy" hidden><div class="folder-confirm-panel">
+<h2 id="group-leave-title" class="folder-confirm-title">Leave this group?</h2>
+<p id="group-leave-copy" class="folder-confirm-copy">You can no longer send or receive its messages, and its member list is removed from this computer. The group's member list on the server no longer includes you, so your phone and the other members see that you left.</p>
+<div class="unlink-actions"><button id="group-leave-cancel" class="devices-button" type="button">Cancel</button><button id="group-leave-ok" class="devices-button unlink-confirm" type="button">Leave</button></div>
+</div></div>
 <!-- MSGR-15.3-DESKTOP: New group's and group edit's one polite region (groups.js), here beside the other page-level regions and never inside #details, which is display:none with no chat selected or details closed. -->
 <p id="group-live" class="group-live" role="status" aria-live="polite" aria-atomic="true"></p>
 <!-- MSGR-11.135-DESKTOP: a failed Block / Unblock (offline, limit, unavailable, failed) is also SHOWN here, from whichever entry point asked, until the next confirm, a done / unchanged answer or a chat switch. Deliberately not a live region: #block-live stays the one announcement. Reuses the Undo toast's card and the muted line (workspace.css .folder-undo, .picker-empty). -->
@@ -404,4 +424,4 @@
 <p id="folder-note" class="folder-undo picker-empty" hidden></p>
 <p id="folder-undo-live" class="folder-undo-live" role="status" aria-live="polite" aria-atomic="true"></p>
 <div id="folder-undo" class="folder-undo" hidden><span id="folder-undo-text" class="folder-undo-text"></span><button id="folder-undo-button" class="button-accent" type="button" aria-keyshortcuts="Control+Z Meta+Z">Undo</button></div>
-</div><script src="./diagnostics.js"></script><script src="./safety.js" defer></script><script src="./timer.js" defer></script><script src="./username.js" defer></script><script src="./block.js" defer></script><script src="./contact-profile.js" defer></script><script src="./sounds.js" defer></script><script src="./sounds-settings.js" defer></script><script src="./settings-nav.js" defer></script><script src="./settings-sections.js" defer></script><script src="./stories.js" defer></script><script src="./licenses.js" defer></script><script src="./release-notes.js" defer></script><script src="./about.js" defer></script><script src="./privacy.js" defer></script><script src="./appearance.js" defer></script><script src="./voice.js" defer></script><script src="./profile.js" defer></script><script src="./profile-edit.js" defer></script><script src="./groups.js" defer></script><script src="./call.js" defer></script></body></html>
+</div><script src="./diagnostics.js"></script><script src="./safety.js" defer></script><script src="./timer.js" defer></script><script src="./username.js" defer></script><script src="./block.js" defer></script><script src="./contact-profile.js" defer></script><script src="./sounds.js" defer></script><script src="./sounds-settings.js" defer></script><script src="./settings-nav.js" defer></script><script src="./settings-sections.js" defer></script><script src="./stories.js" defer></script><script src="./licenses.js" defer></script><script src="./release-notes.js" defer></script><script src="./about.js" defer></script><script src="./privacy.js" defer></script><script src="./appearance.js" defer></script><script src="./voice.js" defer></script><script src="./profile.js" defer></script><script src="./profile-edit.js" defer></script><script src="./groups.js" defer></script><script src="./groups-members.js" defer></script><script src="./call.js" defer></script></body></html>

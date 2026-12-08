@@ -46,6 +46,7 @@ import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
 import { groupsBoundary } from '../dist/main/groups-boundary.js';
 import { callBoundary } from '../dist/main/call-boundary.js';
+import { groupMembersBoundary } from '../dist/main/groups-members-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -201,6 +202,19 @@ test('MSGR-15.9-DESKTOP: on an unlinked computer call.status is unlinked, place 
   await assert.rejects(call('call.place', { ref: 'nope' }), /capability refused/);
 });
 
+// MSGR-15.4-DESKTOP: the member channels with no service composed (unlinked): not found / unavailable, nothing sent.
+const groupMembersHandlers = groupMembersBoundary(() => null);
+
+test('MSGR-15.4-DESKTOP: on an unlinked computer the member channels answer not found / unavailable; a word off its list refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32), memberRef = 'b'.repeat(32);
+  const call = (channel, payload) => dispatchCapability(groupMembersHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.equal((await call('groups.members', { ref, stamp: '' })).found, false);
+  assert.deepEqual(await call('groups.setRole', { ref, memberRef, role: 'admin' }), { schemaVersion: 1, state: 'unavailable' });
+  assert.deepEqual(await call('groups.leave', { ref }), { schemaVersion: 1, state: 'unavailable' });
+  await assert.rejects(call('groups.setRole', { ref, memberRef, role: 'owner' }), /capability refused/);
+  await assert.rejects(call('groups.setPermission', { ref, permission: 'sendMessages', level: 'everyone' }), /capability refused/);
+});
+
 test('MSGR-15.3-DESKTOP: on an unlinked computer groups answer unavailable / not found; a malformed ref or picture refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
   const call = (channel, payload) => dispatchCapability(groupsHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
@@ -275,7 +289,7 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
-    storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, callHandlers].map((table) => Object.keys(table));
+    storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, callHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

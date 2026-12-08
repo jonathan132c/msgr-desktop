@@ -8,9 +8,17 @@
 //     5xx after commit or a malformed 200 would: 'lost' rejects with a plain (connected) transport error, 'error' -> 500,
 //     'garbled' -> 200 with an off-shape body. Each created group also joins the message harness's group rosters, so the
 //     production group send (PUT /v1/groups/<id>/messages) addresses it as msgr-server storeGroupBatch would.
-//   - GET /v1/groups/:id: the record for an active member (403 for anyone else, 404 unknown).
-//   - PATCH /v1/groups/:id: 403 for a member when editInfo is admins (or `mode.patch` 'forbidden'), 409 {error REVISION_MISMATCH,
-//     revision} for a stale revision, else the state replaced and the revision bumped -> 200 {revision}; 'down' -> unreachable.
+//   - GET /v1/groups/:id: the record for an active member (403 FORBIDDEN "not a member of this group", the handler's own
+//     message, for anyone else; 404 unknown); MSGR-15.4-DESKTOP `mode.get`
+//     'down' -> unreachable, 'any' -> the record whoever asks (a record that no longer lists this account, read back),
+//     'forbidden' -> 403 whoever asks (a pre-handler refusal: device auth or the compat gate, the roster never read).
+//   - PATCH /v1/groups/:id: 403 for a member's state change when editInfo is admins (or `mode.patch` 'forbidden'), 409 {error
+//     REVISION_MISMATCH, revision} for a stale revision, else the state replaced and the revision bumped -> 200 {revision};
+//     'down' -> unreachable (never sent), 'lost' -> a transport error after a connection, 'invalid' -> 400 VALIDATION_FAILED
+//     (group-store.ts refusing the change itself). MSGR-15.4-DESKTOP: a `members` roster
+//     is a full replacement (removing yourself is allowed for any role; removing or re-roling anyone else needs admin -> 403;
+//     active members with no admin -> 400 VALIDATION_FAILED) and `permissions` need admin (403); the message harness's roster
+//     follows the answered one.
 //   - POST /v1/attachments/upload-url: a fresh attachment id (mode.attachmentId: a hostile relay repeating one) and a signed https URL for exactly the requested content-length.
 // Every request reaches this edge through the harness's recorded http (h.requests); `calls` lists this relay's own.
 import { randomUUID } from 'node:crypto';
@@ -46,12 +54,31 @@ export function groupRelay(f, { own, accounts }) {
       relay.calls.push({ method, path, body: b });
       if (!g) return json(404, error('NOT_FOUND'));
       const role = g.members.find((x) => x.aci === own)?.role;
-      if (!role || role === 'pending') return json(403, error('FORBIDDEN'));
+      if (method === 'GET' && relay.mode.get === 'down') return Promise.reject(unsentError('request failed'));
+      if (method === 'GET' && relay.mode.get === 'forbidden') return json(403, error('FORBIDDEN'));
+      if ((!role || role === 'pending') && !(method === 'GET' && relay.mode.get === 'any')) {
+        return json(403, method === 'GET' ? { error: { code: 'FORBIDDEN', message: 'not a member of this group', requestId: 'req-1' } } : error('FORBIDDEN'));
+      }
       if (method === 'GET') return json(200, { id: m[1], revision: g.revision, members: g.members, permissions: g.permissions, stateCiphertext: g.stateCiphertext, inviteLinkApproval: g.inviteLinkApproval });
       if (relay.mode.patch === 'down') return Promise.reject(unsentError('request failed'));
-      if (relay.mode.patch === 'forbidden' || (role !== 'admin' && g.permissions.editInfo === 'admins')) return json(403, error('FORBIDDEN'));
+      if (relay.mode.patch === 'lost') return Promise.reject(new Error('request failed'));
+      if (relay.mode.patch === 'invalid') return json(400, error('VALIDATION_FAILED'));
+      if (relay.mode.patch === 'forbidden' || (b.stateCiphertext !== undefined && role !== 'admin' && g.permissions.editInfo === 'admins')) return json(403, error('FORBIDDEN'));
       if (b.revision !== g.revision) return json(409, { ...error('REVISION_MISMATCH'), revision: g.revision });
+      // MSGR-15.4-DESKTOP: group-store.ts patch's member / permission rules (full-replacement roster; self-removal for any role).
+      if (b.members !== undefined) {
+        const next = new Map(b.members.map((x) => [x.aci, x.role]));
+        for (const [aci, was] of g.members.map((x) => [x.aci, x.role])) {
+          if (!next.has(aci) && aci !== own && role !== 'admin') return json(403, error('FORBIDDEN'));
+          if (next.has(aci) && next.get(aci) !== was && role !== 'admin') return json(403, error('FORBIDDEN'));
+        }
+        const roles = [...next.values()];
+        if (roles.some((r) => r !== 'pending') && !roles.includes('admin')) return json(400, error('VALIDATION_FAILED'));
+      }
+      if (b.permissions !== undefined && role !== 'admin') return json(403, error('FORBIDDEN'));
       if (b.stateCiphertext !== undefined) g.stateCiphertext = b.stateCiphertext;
+      if (b.members !== undefined) { g.members = b.members; f.rosters.set(m[1], b.members.filter((x) => x.role !== 'pending').map((x) => x.aci)); }
+      if (b.permissions !== undefined) g.permissions = b.permissions;
       g.revision += 1;
       return json(200, { revision: g.revision });
     }

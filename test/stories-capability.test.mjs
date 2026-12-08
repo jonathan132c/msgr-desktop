@@ -18,7 +18,7 @@ const memoryStore = () => { const m = new Map(); return { get: (ns, id) => m.get
 const call = (handlers, channel, payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload });
 
 test('MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-20, -17), ['stories.status', 'stories.list', 'stories.setEnabled']);
+  assert.deepEqual(Object.keys(capabilities).slice(-25, -22), ['stories.status', 'stories.list', 'stories.setEnabled']);
   assert.deepEqual(capabilities['stories.status'], { request: {}, response: { schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['stories.list'], { request: { index: 'number' },
     response: { schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' } });
