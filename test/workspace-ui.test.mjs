@@ -426,7 +426,7 @@ test('MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the art
   // The keyframes' geometry as the artboard draws it: colours and the exact 15 px radius all come from tokens.css.
   assert.match(tokens, /--radius-control: 15px;/);
   assert.doesNotMatch(css, /--radius-control\s*:|--ws-send-in-radius\s*:/, 'the starting radius is owned by tokens.css');
-  assert.match(frames['send-in'], /0% \{ transform: translate\(-56px, 74px\) scale\(\.9, \.82\); background: var\(--color-surface\); color: var\(--color-text\); border-radius: var\(--radius-control\); opacity: \.9; \}/);
+  assert.match(frames['send-in'], /0% \{ transform: translate\(-56px, 74px\) scale\(\.9, \.82\); background: linear-gradient\(135deg, var\(--color-surface\) 0%, var\(--color-surface\) 100%\); color: var\(--color-text\); border-radius: var\(--radius-control\); opacity: \.9; \}/);
   // MSGR-27.16-DESKTOP: it settles as the sent bubble now rests, in the accent fade.
   assert.match(frames['send-in'], /55% \{ background: var\(--color-accent-fade\); color: var\(--color-on-accent\); \} 100% \{ transform: none; opacity: 1; \}/);
   assert.match(frames['recv-in'], /0% \{ transform: translateY\(96px\) scale\(\.94\); opacity: 0; \} 35% \{ opacity: 1; \} 100% \{ transform: none; opacity: 1; \}/);
@@ -436,8 +436,11 @@ test('MSGR-21.3 AC3 workspace.css carries the five motion keyframes with the art
   assert.match(frames['fade-only'], /from \{ opacity: 0; \} to \{ opacity: 1; \}/);
   for (const body of Object.values(frames)) {
     for (const [, prop, value] of body.matchAll(/(background|color|border-radius|border-color): ([^;]+);/g)) {
-      const name = /^var\((--[a-z0-9-]+)\)$/.exec(value.trim())?.[1];
-      assert.ok(name && tokens.includes(`${name}: `), `${prop}: ${value} comes from tokens.css`);
+      // MSGR-11.226-DESKTOP: a fill may also be the fade's two-stop 135deg gradient shape over tokens (send-in 0%).
+      const names = [...value.matchAll(/var\((--[a-z0-9-]+)\)/g)].map((m) => m[1]);
+      const shape = value.trim().replace(/var\(--[a-z0-9-]+\)/g, 'V');
+      assert.ok(names.length && names.every((name) => tokens.includes(`${name}: `)) && (shape === 'V' || shape === 'linear-gradient(135deg, V 0%, V 100%)'),
+        `${prop}: ${value} comes from tokens.css`);
     }
   }
   // Where they play: the ACTIVE transcript's arrivals only, durations and curves by name.
