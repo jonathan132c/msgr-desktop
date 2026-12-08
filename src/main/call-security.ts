@@ -17,11 +17,11 @@ export const callCapabilities = Object.freeze({
   'call.end': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, done: b, state: s }) }),
   'call.mute': Object.freeze({ request: Object.freeze({ on: b }), response: Object.freeze({ schemaVersion: n, done: b, muted: b }) }),
   'call.peer': Object.freeze({ request: Object.freeze({}),
-    response: Object.freeze({ schemaVersion: n, state: s, width: n, height: n, rgba: s, found: b, name: s, about: s, members: n, revision: n }) }),
+    response: Object.freeze({ schemaVersion: n, state: s, width: n, height: n, rgba: s, found: b, name: s, about: s, members: n, sharedName: s, username: s, revision: n }) }),
 } as const);
 type CallStatusView = { schemaVersion: number; state: string; reason: string; incoming: boolean; muted: boolean; revision: number };
 export type CallPeerView = { schemaVersion: number; state: string; width: number; height: number; rgba: string; found: boolean; name: string; about: string;
-  members: number; revision: number };
+  members: number; sharedName: string; username: string; revision: number };
 export interface CallContract {
   'call.status': { request: Record<string, never>; response: CallStatusView };
   'call.place': { request: { ref: string }; response: { schemaVersion: number; placed: boolean; state: string } };

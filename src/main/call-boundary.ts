@@ -12,7 +12,7 @@ import type { CapabilityHandlersFor } from './security.js';
  */
 type Channels = 'call.status' | 'call.place' | 'call.accept' | 'call.end' | 'call.mute' | 'call.peer';
 const emptyPeer = (revision: number): CallPeerView => ({ schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: false, name: '', about: '',
-  members: 0, revision });
+  members: 0, sharedName: '', username: '', revision });
 
 export function callBoundary(call: () => Call | null, peer: (rowRef: string) => CallPeerView | Promise<CallPeerView>): CapabilityHandlersFor<Channels> {
   const view = () => call()?.view() ?? { state: 'unlinked' as const, reason: '' as const, peerRef: '', incoming: false, muted: false, revision: 0 };

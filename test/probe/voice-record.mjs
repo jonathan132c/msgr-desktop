@@ -1,6 +1,6 @@
 // Graphical proof with synthetic input and the production capture, picker, send and player.
 import { app, BrowserWindow, ipcMain, session } from 'electron';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,7 @@ import { onboardingBoundary } from '../../dist/main/onboarding-boundary.js';
 import { receivedVoiceFixture } from '../fixtures/voice-notes/harness.mjs';
 import { digest, recordingSources, retained } from '../fixtures/voice-notes/evidence.mjs';
 import { within } from '../fixtures/unlink/harness.mjs';
+import { makeDigestDir } from '../evidence-dir.mjs';
 
 app.enableSandbox();
 app.on('window-all-closed', () => {});
@@ -173,7 +174,7 @@ async function probe() {
     const hasSentControls = state !== 'sent' || ['sent-play', 'sent-speed'].every((id) => sizes.some((size) => size.id === id));
     check(`${state} controls at ${width} px meet shared hit targets`, sizes.length > 0 && hasSentControls &&
       sizes.every((s) => s.visible && s.width >= s.minimum && s.height >= s.minimum), sizes);
-    await writeFile(new URL(`record-${host}-${width}-${state}.png`, retained), (await win.webContents.capturePage()).toPNG());
+    await writeFile(new URL(`record-${host}-${width}-${state}.png`, await evidenceDir), (await win.webContents.capturePage()).toPNG());
   };
   for (const width of [480, 800, 1600]) await geometry(width, 'picker');
   win.setContentSize(800, 800);
@@ -232,7 +233,9 @@ async function probe() {
   report.status = 'observed-controlled';
 }
 
-void mkdir(retained, { recursive: true }).then(probe).catch((error) => {
+// The recording set's <digest16>/ directory (of the digest this report records), created before the probe runs.
+const evidenceDir = digest(recordingSources).then((d) => makeDigestDir(retained, d));
+void evidenceDir.then(probe).catch((error) => {
   const reason = String(error?.message);
   report.failure = report.checks.find((c) => !c.pass)?.name ??
     (reason.startsWith('timed out waiting for: ') ? reason : 'recording probe failed before a named check completed');
@@ -250,6 +253,6 @@ void mkdir(retained, { recursive: true }).then(probe).catch((error) => {
   if (win && !win.isDestroyed()) win.destroy();
   try { await fixture?.cleanup(); if (profile) await rm(profile, { recursive: true, force: true }); }
   catch { process.exitCode = 1; report.status = 'incomplete'; }
-  try { await writeFile(new URL(`record-ui-${host}.json`, retained), JSON.stringify(report, null, 2) + '\n'); }
+  try { await writeFile(new URL(`record-ui-${host}.json`, await evidenceDir), JSON.stringify(report, null, 2) + '\n'); }
   finally { app.exit(process.exitCode ?? 0); }
 });

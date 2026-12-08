@@ -1,0 +1,269 @@
+# MSGR-18.3-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: f0f311f (git archive), overlaid with ONLY these test files: test/contact-profile-ui.test.mjs, test/safety-ui.test.mjs, test/profile-capability.test.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/contact-profile/dom.mjs, test/fixtures/contact-profile/state.mjs; built with the base sources.
+# Command: node --test test/contact-profile-ui.test.mjs test/safety-ui.test.mjs test/profile-capability.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/contact-profile/prefix-red.mjs.
+✖ MSGR-18.3 AC1 the header name opens the contact profile: name, Profile name + Username, the three actions and the rows in order; Verify safety number NOT shown (492.297792ms)
+✖ MSGR-18.3 AC1 boundaries: no shared profile name hides its row, an unknown username hides its row, re-read on the poll (20528.104833ms)
+✖ MSGR-18.3 AC3 picking 1 week from Disappearing messages sends ONE chats.setTimer and the row reads 1 week on return (no poll ticked) (20476.893584ms)
+✖ MSGR-18.3 AC4 Block <first name> confirms through the ONE existing dialog, blocks once against the relay, then reads Unblock <first name> (20777.970375ms)
+✖ MSGR-18.3 AC5 a group header opens Group info as before: the details open, no contact profile, no profile read (258.603625ms)
+✖ MSGR-18.3 navigation: Enter opens, Back and Message close (Message returns to the conversation), a chat switch closes (20562.50625ms)
+✖ MSGR-18.3 Voice and Video follow the header: disabled while its call is, and under a changed safety number (21044.98275ms)
+✖ MSGR-18.3 every row and button is 44 px tall with an accessible name, and every visual value lives in contact-profile.css (3.883083ms)
+✖ profiles.view is one closed capability over listed refs and exact bounded pixel replies (0.768208ms)
+✖ the current active roster authorizes member indices, and delisting, block and protection withdraw pixels (578.293875ms)
+✖ MSGR-18.3-DESKTOP a direct peer carries its raw profile name and synced username; groups and members carry neither (395.325833ms)
+✖ AC1 the details show the 60 digits as 12 groups of 5 and paint the QR module matrix, one dark square per dark module (939.338792ms)
+✖ AC1 Mark as verified acts only on a trusted activation, sends the digits shown, then the state and header badge say Verified (MSGR-18.3 AC2: Back shows the profile row Verified and the title check) (408.317333ms)
+✖ MSGR-18.3 the safety number is never shown inline: #safety stays hidden for a selected direct chat until its profile row opens it (371.387792ms)
+✖ AC2 a changed identity shows the warning with Accept; the composer says the message is held; a trusted Accept clears both (866.028084ms)
+✔ AC2 a held ATTACHMENT and a held EDIT are each said in the composer (#composer-note), not only in Details (837.414ms)
+✔ AC2 a held GROUP text says a member's number changed and that it is accepted in that member's own chat, not in the group's Details (563.379791ms)
+✖ the help line shows only with a number and a code; the digits group keeps its static label (the spans are read once) (168.711458ms)
+✔ the section is for direct chats only: a group shows none and asks nothing; every visual value lives in workspace.css (350.028042ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 3
+ℹ fail 16
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 104332.222875
+
+✖ failing tests:
+
+test at test/contact-profile-ui.test.mjs:48:1
+✖ MSGR-18.3 AC1 the header name opens the contact profile: name, Profile name + Username, the three actions and the rows in order; Verify safety number NOT shown (492.297792ms)
+  AssertionError [ERR_ASSERTION]: contact-profile.js ran
+      at TestContext.<anonymous> (file://<base>/test/contact-profile-ui.test.mjs:51:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/contact-profile-ui.test.mjs:84:1
+✖ MSGR-18.3 AC1 boundaries: no shared profile name hides its row, an unknown username hides its row, re-read on the poll (20528.104833ms)
+  Error: timed out waiting for: the profile answered
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/contact-profile-ui.test.mjs:99:1
+✖ MSGR-18.3 AC3 picking 1 week from Disappearing messages sends ONE chats.setTimer and the row reads 1 week on return (no poll ticked) (20476.893584ms)
+  Error: timed out waiting for: the profile answered
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/contact-profile-ui.test.mjs:133:1
+✖ MSGR-18.3 AC4 Block <first name> confirms through the ONE existing dialog, blocks once against the relay, then reads Unblock <first name> (20777.970375ms)
+  Error: timed out waiting for: the profile answered
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/contact-profile-ui.test.mjs:156:1
+✖ MSGR-18.3 AC5 a group header opens Group info as before: the details open, no contact profile, no profile read (258.603625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + null
+  - 'Group info, Book club'
+  
+      at TestContext.<anonymous> (file://<base>/test/contact-profile-ui.test.mjs:163:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'Group info, Book club',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/contact-profile-ui.test.mjs:181:1
+✖ MSGR-18.3 navigation: Enter opens, Back and Message close (Message returns to the conversation), a chat switch closes (20562.50625ms)
+  Error: timed out waiting for: the profile answered
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/contact-profile-ui.test.mjs:201:1
+✖ MSGR-18.3 Voice and Video follow the header: disabled while its call is, and under a changed safety number (21044.98275ms)
+  Error: timed out waiting for: the profile answered
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/contact-profile-ui.test.mjs:216:1
+✖ MSGR-18.3 every row and button is 44 px tall with an accessible name, and every visual value lives in contact-profile.css (3.883083ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/contact-profile.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/contact-profile.js' }
+
+test at test/profile-capability.test.mjs:10:1
+✖ profiles.view is one closed capability over listed refs and exact bounded pixel replies (0.768208ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:573:15)
+      at async TestContext.<anonymous> (file://<base>/test/profile-capability.test.mjs:20:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/profile-capability.test.mjs:34:1
+✖ the current active roster authorizes member indices, and delisting, block and protection withdraw pixels (578.293875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      about: '',
+      found: false,
+      height: 0,
+      members: 0,
+      name: '',
+  -   profileName: '',
+      revision: 2,
+      rgba: '',
+      schemaVersion: 1,
+      state: 'protected',
+  -   username: '',
+      width: 0
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/profile-capability.test.mjs:65:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, found: false, name: '', about: '', members: 0, state: 'protected', width: 0, height: 0, rgba: '', revision: 2 },
+    expected: { schemaVersion: 1, found: false, name: '', about: '', members: 0, profileName: '', username: '', state: 'protected', width: 0, height: 0, rgba: '', revision: 2 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/profile-capability.test.mjs:79:1
+✖ MSGR-18.3-DESKTOP a direct peer carries its raw profile name and synced username; groups and members carry neither (395.325833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'bob.42',
+  +   undefined,
+  +   undefined
+  -   '',
+  -   'bob.42'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/profile-capability.test.mjs:93:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'bob.42', undefined, undefined ],
+    expected: [ 'bob.42', '', 'bob.42' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/safety-ui.test.mjs:54:1
+✖ AC1 the details show the 60 digits as 12 groups of 5 and paint the QR module matrix, one dark square per dark module (939.338792ms)
+  AssertionError [ERR_ASSERTION]: never shown inline for the selected chat
+  
+  false !== true
+  
+      at openScreen (file://<base>/test/safety-ui.test.mjs:22:10)
+      at openAlice (file://<base>/test/safety-ui.test.mjs:38:21)
+      at async TestContext.<anonymous> (file://<base>/test/safety-ui.test.mjs:57:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/safety-ui.test.mjs:68:1
+✖ AC1 Mark as verified acts only on a trusted activation, sends the digits shown, then the state and header badge say Verified (MSGR-18.3 AC2: Back shows the profile row Verified and the title check) (408.317333ms)
+  AssertionError [ERR_ASSERTION]: never shown inline for the selected chat
+  
+  false !== true
+  
+      at openScreen (file://<base>/test/safety-ui.test.mjs:22:10)
+      at openAlice (file://<base>/test/safety-ui.test.mjs:38:21)
+      at async TestContext.<anonymous> (file://<base>/test/safety-ui.test.mjs:71:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/safety-ui.test.mjs:95:1
+✖ MSGR-18.3 the safety number is never shown inline: #safety stays hidden for a selected direct chat until its profile row opens it (371.387792ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   false,
+      true,
+  -   true
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/safety-ui.test.mjs:100:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ false, true ],
+    expected: [ true, true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/safety-ui.test.mjs:112:1
+✖ AC2 a changed identity shows the warning with Accept; the composer says the message is held; a trusted Accept clears both (866.028084ms)
+  AssertionError [ERR_ASSERTION]: with no profile screen open
+  + actual - expected
+  
+    [
+  +   false,
+      true,
+  -   true
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/safety-ui.test.mjs:137:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ false, true ],
+    expected: [ true, true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/safety-ui.test.mjs:230:1
+✖ the help line shows only with a number and a code; the digits group keeps its static label (the spans are read once) (168.711458ms)
+  AssertionError [ERR_ASSERTION]: never shown inline for the selected chat
+  
+  false !== true
+  
+      at openScreen (file://<base>/test/safety-ui.test.mjs:22:10)
+      at openAlice (file://<base>/test/safety-ui.test.mjs:38:21)
+      at async TestContext.<anonymous> (file://<base>/test/safety-ui.test.mjs:234:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

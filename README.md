@@ -42,7 +42,7 @@ only after the OS's own verification passes. A missing identity or host exits 3 
 
 `npm run probe` (after downloading Electron) boots the production main process, runs
 hostile-renderer probes in the production window and main-process loads through the production
-request filter, and writes the retained per-OS report `test/probe/reports/<platform>-<arch>.json`.
+request filter, and writes the retained per-OS report `test/probe/reports/<digest16>/<platform>-<arch>.json`.
 Commit that report. `npm run check` cannot launch Electron, so `test/probe-evidence.test.mjs`
 verifies the retained reports instead. Each report must pass every required check and carry the
 digest of the current launch sources (`test/probe/evidence.mjs`). If you change any of those
@@ -96,7 +96,7 @@ Search, compose and calls are later tickets: search and the composer render as d
 and details content come from those tickets (the chat rows are MSGR-13.2-DESKTOP, below).
 
 `npm run layout` (after downloading Electron) measures the workspace in the production-sandboxed window at 1280, 800 and
-600 px with the design's sample chats as controlled content, and writes `test/layout/reports/<platform>-<arch>.json`
+600 px with the design's sample chats as controlled content, and writes `test/layout/reports/<digest16>/<platform>-<arch>.json`
 plus one screenshot per width. Commit them. `test/workspace-layout.test.mjs` gates the retained report against the
 digest of the layout sources (`test/layout/evidence.mjs`), the same way as the launch probe.
 

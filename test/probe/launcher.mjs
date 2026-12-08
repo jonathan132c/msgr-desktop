@@ -1,14 +1,14 @@
 // Hostile-renderer probe (MSGR-12.1-DESKTOP): `npm run probe` runs `electron test/probe/launcher.mjs`.
 // It boots the REAL production main process (dist/main/main.js), then drives renderer-context probes in the
 // production window plus main-process loads through the production request filter, and writes the retained
-// per-OS report test/probe/reports/<platform>-<arch>.json (stamped with the launch-source digest that
+// per-OS report test/probe/reports/<digest16>/<platform>-<arch>.json (stamped with the launch-source digest that
 // test/probe-evidence.test.mjs re-derives in `npm run check`). Every wait is bounded and named on the effect's
 // own signal (no fixed sleeps). Canary checks fail loudly if the harness itself never ran. Exit 1 on any failure.
 // MSGR-12.4-DESKTOP adds a store phase: the encrypted device store main.ts opens with the real OS secret store.
 // MSGR-12.6-DESKTOP adds a link phase: the link screen measured in the production window (linkProbe below).
 import { app, BrowserWindow, safeStorage, shell } from 'electron';
 import { mkdtempSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -42,6 +42,7 @@ import { currentVersion, feedUrl, platform, trusted, updateCases } from '../fixt
 import { fakeTimer, fixtureFetch } from '../fixtures/update/run-case.mjs';
 import { filesUnder, scanForSecrets, snapshotTree } from '../fixtures/fake-secret-store.mjs';
 import { launchDigest, redact, reportName, reportsDir, ticket } from './evidence.mjs';
+import { makeDigestDir } from '../evidence-dir.mjs';
 import { mediaProbe } from './media.mjs';
 // MSGR-12.13-DESKTOP: launch routing and the onboarding steps driven in this production window (and a relaunched process).
 import { onboardingProbe } from './onboarding.mjs';
@@ -55,6 +56,8 @@ const userData = probeProfile;
 
 const report = { ticket, platform: process.platform, arch: process.arch, osVersion: process.getSystemVersion(),
   electron: process.versions.electron, sourceDigest: null, startedAt: new Date().toISOString(), checks: [] };
+// This run's digest-keyed report directory (<digest16>/ of the launch digest), created up front: link-preview writes into it.
+const evidenceDir = launchDigest().then((digest) => makeDigestDir(reportsDir, digest));
 const check = (name, pass, observed) => { report.checks.push({ name, pass: pass === true, observed }); };
 const within = (promise, ms, name) => Promise.race([promise,
   new Promise((_resolve, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms).unref())]);
@@ -611,13 +614,12 @@ async function idleProbe() {
 async function main() {
   try { report.sourceDigest = await launchDigest(); await probe(); await storeProbe(); await linkProbe(); await unlinkProbe(); await idleProbe();
     await onboardingProbe({ check, within, wc: BrowserWindow.getAllWindows()[0].webContents });
-    await linkPreviewProbe({ check, within, wc: BrowserWindow.getAllWindows()[0].webContents });
+    await linkPreviewProbe({ check, within, wc: BrowserWindow.getAllWindows()[0].webContents, dir: await evidenceDir });
     await mediaProbe({ check, within }); } catch (error) { check('probe harness completed', false, String(error?.message ?? error)); }
   await rm(userData, { recursive: true, force: true }).catch(() => undefined);
   const failed = report.checks.length === 0 || report.checks.some((c) => !c.pass);
   report.finishedAt = new Date().toISOString(); report.result = failed ? 'fail' : 'pass';
-  await mkdir(reportsDir, { recursive: true });
-  const out = new URL(reportName(process.platform, process.arch), reportsDir);
+  const out = new URL(reportName(process.platform, process.arch), await evidenceDir);
   await writeFile(out, redact(JSON.stringify(report, null, 2) + '\n'));
   await rm(probeProfile, { recursive: true, force: true }).catch(() => {});
   for (const c of report.checks) console.log(`${c.pass ? 'ok' : 'FAIL'} - ${c.name}`);

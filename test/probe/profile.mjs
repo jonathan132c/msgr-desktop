@@ -13,6 +13,7 @@ import { EventEmitter } from 'node:events';
 import { messagesFixture, alice, groupId } from '../fixtures/messages/harness.mjs';
 import { peerKey, profileFixture, profilePath, wire, within } from '../fixtures/profile/harness.mjs';
 import { digest, retained } from '../fixtures/profile/evidence.mjs';
+import { makeDigestDir } from '../evidence-dir.mjs';
 
 const entrypoint = new URL('../../dist/renderer/index.html', import.meta.url).href;
 const host = `${process.platform}-${process.arch}`;
@@ -21,6 +22,8 @@ const report = { schema: 'msgr-profile-ui/1', host, electron: process.versions.e
 let win, directory, messageFixture, fixture, worker;
 app.enableSandbox();
 app.on('window-all-closed', () => {});
+// The set's <digest16>/ directory (of the digest this report records), created up front.
+const evidenceDir = digest().then((d) => makeDigestDir(retained, d));
 
 const run = (script) => within(win.webContents.executeJavaScript(script), 'profile renderer measurement');
 const wait = (expression, name) => within(win.webContents.executeJavaScript(`new Promise((resolve) => {
@@ -34,7 +37,7 @@ const shot = async (label) => {
       'profile frame presented before capture');
     const image = await within(win.webContents.capturePage(), 'profile screenshot capture');
     if (image.isEmpty()) throw new Error('empty capture');
-    await writeFile(new URL(`ui-${host}-${label}.png`, retained), image.toPNG());
+    await writeFile(new URL(`ui-${host}-${label}.png`, await evidenceDir), image.toPNG());
     report.checks.push({ name: `${label} screenshot captured`, pass: true });
   } catch { report.checks.push({ name: `${label} screenshot captured`, pass: false }); }
 };
@@ -121,6 +124,6 @@ void probe().catch((error) => {
     await fixture?.cleanup();
     await messageFixture?.cleanup();
     if (directory) await rm(directory, { recursive: true, force: true });
-    await writeFile(new URL(`ui-${host}.json`, retained), JSON.stringify(report, null, 2) + '\n');
+    await writeFile(new URL(`ui-${host}.json`, await evidenceDir), JSON.stringify(report, null, 2) + '\n');
   } finally { app.exit(process.exitCode ?? 0); }
 });

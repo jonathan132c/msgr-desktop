@@ -7,18 +7,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { baseline, benchDigest, coldOpenMetric, comparison, dataset, medianRun, openMetric, openRuns, percentile, reportName, retainedDir, round, schema, scrollFrames, scrollMetric,
+import { baseline, benchDigest, coldOpenMetric, comparison, dataset, medianRun, openMetric, openRuns, percentile, reportName, retainedDir as retainedBase, round, schema, scrollFrames, scrollMetric,
   scrollRuns, scrollSummary, targets, ticket }
   from './fixtures/transcript/bench-evidence.mjs';
+import { digestDir } from './evidence-dir.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+// Only the current sources' <digest16>/ directory counts: an artifact for any other sources is simply not read.
+const digest = await benchDigest(), retainedDir = digestDir(retainedBase, digest);
 const names = (await readdir(retainedDir).catch(() => [])).filter((n) => /^bench-.*\.json$/.test(n)).sort();
 const reports = await Promise.all(names.map(async (name) => ({ name, text: await readFile(new URL(name, retainedDir), 'utf8') })));
-const digest = await benchDigest();
 const ms = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 test('at least one retained transcript benchmark artifact exists', () => {
-  assert.ok(reports.length > 0, 'no artifact under test/fixtures/transcript/retained/: run `npm run bench:transcript` on a host with a window server');
+  assert.ok(reports.length > 0, 'no artifact under test/fixtures/transcript/retained/ for the current sources: re-run `npm run bench:transcript` on a host with a window server after changing them');
 });
 for (const { name, text } of reports) {
   const report = JSON.parse(text);

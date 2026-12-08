@@ -5,10 +5,11 @@
 export const profileMemberLimit = 1000; // Relay and desktop group roster limit.
 const natural = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
 export function boundedProfileView(value: Record<string, unknown>): boolean {
-  const { state, width, height, rgba, found, name, about, members, revision } = value;
+  const { state, width, height, rgba, found, name, about, members, revision, sharedName, username } = value;
   if (value.schemaVersion !== 1 || typeof name !== 'string' || name.length > 4096 || typeof about !== 'string' || about.length > 4096
-    || !natural(members) || Number(members) > profileMemberLimit || !natural(revision)
-    || (found === true ? !name || state === 'protected' : name !== '' || about !== '' || members !== 0)) return false;
+    || !natural(members) || Number(members) > profileMemberLimit || !natural(revision) || typeof sharedName !== 'string' || sharedName.length > 4096
+    || typeof username !== 'string' || username.length > 4096 // MSGR-18.3-DESKTOP: the contact profile's two rows; both '' when not found
+    || (found === true ? !name || state === 'protected' : name !== '' || about !== '' || members !== 0 || sharedName !== '' || username !== '')) return false;
   if (state === 'protected' || state === 'none') return width === 0 && height === 0 && rgba === '';
   if (state !== 'ready' || found !== true || !natural(width) || !natural(height)
     || Number(width) < 1 || Number(width) > 160 || Number(height) < 1 || Number(height) > 160 || typeof rgba !== 'string') return false;

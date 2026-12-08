@@ -35,6 +35,7 @@
     timerLine: by('conversation-timer-line'), timer: by('conversation-timer'), call: by('conversation-call'),
     pinned: by('conversation-pinned'), pinnedText: by('conversation-pinned-text'), pinnedCount: by('conversation-pinned-count'),
     composer: by('composer-field'), details: by('details-title') };
+  const identity = by('conversation-identity');
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 
   // Details column / slide-over: the default follows the 900 px breakpoint on load and on every crossing of it.
@@ -62,6 +63,7 @@
     // MSGR-14.1-DESKTOP: the composer is a real field now; its prompt is the placeholder (as Desktop.dc.html), never its value.
     head.composer.setAttribute('placeholder', `Message ${title}`); head.composer.setAttribute('aria-label', `Message ${title}`);
     write(head.details, d.kind === 'group' ? 'Group details' : 'Details');
+    if (identity) identity.setAttribute('aria-label', d.kind === 'group' ? `Group info, ${title}` : `Contact info, ${title}`);
     workspace.dataset.selected = 'true'; workspace.dataset.pane = 'conversation';
     if (stacked.matches) back.focus();
   };
@@ -69,6 +71,13 @@
     const row = event.target.closest('[role="option"]');
     if (row !== null && row.parentNode === rows) open(row);
   });
+  // MSGR-18.3-DESKTOP: the header's avatar and name block opens the details on a TRUSTED click / Enter / Space: a group's Group
+  // info, as the details already show it, or (contact-profile.js, on the same activation) a direct chat's contact profile.
+  if (identity) {
+    const reveal = (event) => { if (event.isTrusted === true && selected !== null) setDetails(true); };
+    identity.addEventListener('click', reveal);
+    identity.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(event); } });
+  }
   back.addEventListener('click', () => {
     workspace.dataset.pane = 'list'; if (!column.matches) setDetails(false);
     if (selected !== null) selected.focus();
