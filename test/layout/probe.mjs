@@ -21,7 +21,7 @@ import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
-import { makeDigestDir } from '../evidence-dir.mjs';
+import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
 
 const anchorImageUrl = new URL(`../../dist/renderer/${anchorImage.file}`, import.meta.url);
 // This run's digest-keyed report directory (<digest16>/ of the layout digest); screenshots land in it as they are taken.
@@ -59,7 +59,7 @@ async function probe(win) {
   const resize = async (w) => { win.setContentSize(w, contentHeight); await until(`innerWidth === ${w} && innerHeight === ${contentHeight}`, `content size ${w}x${contentHeight}`); };
   const click = (selector, name) => run(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.click(); return true; })()`, name);
   const shot = async (w) => { const image = await within(wc.capturePage(), 10000, `screenshot ${w}`); const file = shotName(report.platform, report.arch, w);
-    await writeFile(new URL(file, await evidenceDir), image.toPNG()); report.screenshots.push(file); };
+    await writeEvidence(new URL(file, await evidenceDir), image.toPNG()); report.screenshots.push(file); };
   // MSGR-11.110: actual rectangles and hit testing in the hardened window; the modeled DOM does not prove geometry.
   const pinScan = async (width) => {
     const m = await run(`(() => { const L = window.__layout, row = L.q('#conversation-pinned'), button = L.q('#conversation-pinned-open');
@@ -599,7 +599,7 @@ async function main() {
     check('harness completed', false, String(error && error.message));
   }
   await rm(anchorImageUrl, { force: true });
-  await writeFile(new URL(reportName(report.platform, report.arch), await evidenceDir), JSON.stringify(report, null, 2) + '\n');
+  await writeEvidence(new URL(reportName(report.platform, report.arch), await evidenceDir), JSON.stringify(report, null, 2) + '\n');
   for (const c of report.checks) process.stdout.write(`${c.pass ? 'ok  ' : 'FAIL'} ${c.name}\n`);
   process.stdout.write(`layout ${report.result}: ${report.checks.filter((c) => c.pass).length}/${report.checks.length}\n`);
   app.exit(code);

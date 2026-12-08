@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
+import { syntaxFiles } from '../scripts/check-syntax.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url));
 
@@ -21,8 +22,8 @@ test('MSGR-20.3 AC4 npm run build puts exactly the three files in dist/renderer/
 });
 
 test('MSGR-20.3 AC5 sounds.js and its test are in the lint list; the script holds no authority and logs nothing', async () => {
-  const { scripts } = JSON.parse((await read('package.json')).toString('utf8'));
-  for (const file of ['src/renderer/sounds.js', 'test/sounds-ui.test.mjs', 'test/sounds-assets.test.mjs', 'test/fixtures/sounds/sounds-ui.mjs', 'src/renderer/sounds-settings.js']) assert.match(scripts.lint, new RegExp(`node --check ${file.replace(/\./g, '\\.')}( |$)`), file);
+  const checked = syntaxFiles();
+  for (const file of ['src/renderer/sounds.js', 'test/sounds-ui.test.mjs', 'test/sounds-assets.test.mjs', 'test/fixtures/sounds/sounds-ui.mjs', 'src/renderer/sounds-settings.js']) assert.ok(checked.includes(file), file);
   const source = (await read('src/renderer/sounds.js')).toString('utf8');
   assert.doesNotMatch(source, /console\.|window\.msgr|invoke\(|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|innerHTML|textContent\s*=/, 'no bridge, other storage, network, logging or text writes');
   // MSGR-20.6-DESKTOP: exactly one storage use, a read of the Message sounds key (sounds-settings.js is its only writer).
