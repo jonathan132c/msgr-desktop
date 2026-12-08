@@ -7,11 +7,12 @@
 // capture flakes under load). A producer that fails twice has its branch-local sentinels removed, so the next attempt
 // regenerates instead of reading failing evidence as fresh, and fails this phase. Producers write through writeEvidence
 // (write-once against main), so healing only ever ADDS evidence and never rewrites what main already holds.
-import { existsSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { digestDir, heldByMain, reportFailed } from '../test/evidence-dir.mjs';
+import { digestDir, digestName, digestNamePattern, heldByMain, reportFailed } from '../test/evidence-dir.mjs';
 import * as probe from '../test/probe/evidence.mjs';
 import * as layout from '../test/layout/evidence.mjs';
 import * as voice from '../test/fixtures/voice-notes/evidence.mjs';
@@ -109,6 +110,40 @@ export async function heal(sets, { run = runScript, stale = (s) => staleProducer
   return still.length ? { ok: false, still } : { ok: true, healed: scripts };
 }
 
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+/** True when origin/main holds anything under `dir` (absolute); without an origin/main ref, true (never drop blind). */
+function dirOnMain(dir) {
+  const git = (args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  try { git(['rev-parse', '--verify', '-q', 'origin/main^{commit}']); } catch { return true; }
+  try { return git(['ls-tree', '--name-only', 'origin/main', '--', `${relative(repoRoot, dir).split('\\').join('/')}/`]).trim() !== ''; } catch { return true; }
+}
+
+/**
+ * Drop stale digest directories that only THIS branch ever had: a ticket that regenerates, then changes sources again
+ * (a repair round, a merge of main), leaves its first set behind, and every such PR carried two copies of each set.
+ * A directory main never held is absent from the branch's net diff once deleted, so dropping it cannot conflict; a
+ * directory main holds is never touched (pruning those ships only in the deletions-only prune PR).
+ */
+export function dropBranchLocalStale(sets, { list = (dir) => readdirSync(dir, { withFileTypes: true }), held = dirOnMain,
+  remove = (dir) => rmSync(dir, { recursive: true }) } = {}) {
+  const keep = new Map();
+  for (const [, base, digest] of sets) keep.set(base.href, (keep.get(base.href) ?? new Set()).add(digestName(digest)));
+  const removed = [];
+  for (const [href, names] of keep) {
+    const dir = fileURLToPath(href);
+    let entries;
+    try { entries = list(dir); } catch { continue; }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !digestNamePattern.test(entry.name) || names.has(entry.name)) continue;
+      const stale = `${dir}${entry.name}`;
+      if (held(stale)) continue;
+      remove(stale);
+      removed.push(relative(repoRoot, stale).split('\\').join('/'));
+    }
+  }
+  return removed;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   // The detached producer no longer shares this process's group, so a SIGTERM/SIGINT sent to the phase is forwarded to it.
   for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130]]) process.once(signal, () => { if (live) killGroup(live); process.exit(code); });
@@ -118,4 +153,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
   if (result.failed) { console.error(`source-evidence: ${result.failed} failed twice`); process.exit(1); }
   if (result.still) { console.error(`source-evidence: still stale after healing: ${result.still.join(', ')}`); process.exit(1); }
   console.log(result.healed.length ? `source-evidence: healed ${result.healed.join(', ')}` : 'source-evidence: every retained evidence set matches the current sources');
+  for (const dir of dropBranchLocalStale(await evidenceSets())) console.log(`source-evidence: dropped branch-local stale set ${dir}/`);
 }
