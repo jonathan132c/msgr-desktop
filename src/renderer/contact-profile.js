@@ -54,7 +54,17 @@
   const save = by('nickname-save'), cancel = by('nickname-cancel'), remove = by('nickname-remove'), nickNote = by('nickname-note');
   const refreshMs = 3000, maxNickname = 32;
   const write = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
-  const initials = (name) => name.trim().split(/\s+/u).slice(0, 2).map((word) => [...word][0] ?? '').join('').toUpperCase();
+  // MSGR-18.6-DESKTOP: the chat list's avatar (initials + tint) is chats.js's ONE rule, asked over its synchronous msgr:avatar event
+  // on #chat-requests (as requests.js does); the first + last word fallback mirrors it only when chats.js is absent.
+  const requestsNode = by('chat-requests');
+  const avatarOf = (title) => {
+    const d = { ref, title };
+    if (requestsNode && typeof CustomEvent === 'function') requestsNode.dispatchEvent(new CustomEvent('msgr:avatar', { detail: d }));
+    if (typeof d.initials === 'string') return { initials: d.initials, tint: typeof d.tint === 'string' ? d.tint : '' };
+    const words = title.trim().split(/\s+/u).filter((w) => w !== ''), first = (w) => (w === undefined ? '' : ([...w][0] ?? '').toUpperCase());
+    return { initials: words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0]), tint: '' };
+  };
+  const initials = (name) => avatarOf(name).initials;
   const selected = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null;
   const screen = () => details.dataset.screen ?? 'none';
   let ref = '', row = null, displayed = '', loads = 0, timer = null, canvas = null;
@@ -130,7 +140,9 @@
     if (parts.length > maxNickname) nickField.value = parts.slice(0, maxNickname).join('');
     const count = Math.min(parts.length, maxNickname), trimmed = nickField.value.trim(), shown = trimmed || nick.original || displayed;
     write(counter, `${count}/${maxNickname}`);
-    write(previewName, shown); write(previewTile, initials(shown));
+    const tile = avatarOf(shown);
+    write(previewName, shown); write(previewTile, tile.initials);
+    if (previewTile) previewTile.className = tile.tint ? `avatar cp-preview-tile tint-${tile.tint}` : 'avatar cp-preview-tile';
     if (save) save.disabled = saving || trimmed === '' || trimmed === prefill;
   };
   const closeSheet = (focus = true) => {

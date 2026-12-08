@@ -79,9 +79,12 @@
     if (row !== null && row.parentNode === rows) open(row);
   });
   // MSGR-18.6-DESKTOP: chats.js repaints a row in place (a nickname saved or removed renames it); the open chat's header name
-  // follows, only when the title really changed (the avatar, which profile.js may paint, is left alone).
+  // follows, only when the title really changed, and so do the avatar's initials and tint (its data-profile-ref is left alone).
   rows.addEventListener('msgr:chats', () => {
-    if (selected !== null && selected.parentNode === rows && (selected.dataset.title || 'Unknown') !== shownTitle) named(selected.dataset);
+    if (selected === null || selected.parentNode !== rows || (selected.dataset.title || 'Unknown') === shownTitle) return;
+    const d = selected.dataset;
+    named(d); write(head.avatar, d.initials || '');
+    head.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
   });
   // MSGR-18.3-DESKTOP: the header's avatar and name block opens the details on a TRUSTED click / Enter / Space: a group's Group
   // info, as the details already show it, or (contact-profile.js, on the same activation) a direct chat's contact profile.

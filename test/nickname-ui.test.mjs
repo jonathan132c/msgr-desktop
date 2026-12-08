@@ -122,6 +122,26 @@ test('MSGR-18.6 AC3 33 characters leave 32 in the field and the counter at 32/32
   } finally { await u.cleanup(); }
 });
 
+test('MSGR-18.6 review: the sheet preview tile is the chat list row\'s avatar (first + last word initials, the row\'s tint) and the header avatar follows a rename', async () => {
+  const u = await nicknameUi();
+  try {
+    const { c } = u, tile = c.by('nickname-preview-initials');
+    await u.open();
+    trusted(c.by('contact-profile-nickname'));
+    u.type('Mara Ada Okafor');
+    const row = c.row(PROFILE_NAME);
+    assert.equal(tile.textContent, 'MO', 'first word + last word, as chats.js');
+    assert.equal(tile.className, row.dataset.tint ? `avatar cp-preview-tile tint-${row.dataset.tint}` : 'avatar cp-preview-tile', 'the row\'s tint');
+    assert.ok(row.dataset.tint !== '', 'the fixture row carries a tint, so the class clause above is pinned');
+    trusted(c.by('nickname-save'));
+    await c.until(() => u.answers() === 1 && u.surfaces().row === 'Mara Ada Okafor', 'saved and the row repainted');
+    assert.equal(c.by('contact-profile-initials').textContent, 'MO', 'the profile avatar uses the same rule');
+    const renamed = c.row('Mara Ada Okafor');
+    assert.equal(c.by('conversation-avatar').textContent, renamed.dataset.initials, 'the header avatar follows the rename');
+    assert.equal(c.by('conversation-avatar').className, renamed.dataset.tint ? `avatar tint-${renamed.dataset.tint}` : 'avatar', 'the header tint follows the rename');
+  } finally { await u.cleanup(); }
+});
+
 test('MSGR-18.6 the Verify safety number copy and the changed warning use the displayed name, say the nickname line only while one is set, and the footnote names it', async () => {
   const u = await nicknameUi();
   try {
@@ -158,7 +178,11 @@ test('MSGR-18.6 the shipped markup: the Nickname row is the first row of the fir
   const at = sheetOrder.map((id) => section.indexOf(`id="${id}"`));
   assert.ok(at.every((i) => i > 0), 'every sheet node shipped');
   assert.deepEqual(at, [...at].sort((a, b) => a - b), 'in order');
-  assert.match(section, /id="nickname-sheet" class="cp-sheet" role="dialog" aria-modal="true"/);
+  // Non-modal: it traps no focus and leaves the profile live, so it must not tell assistive technology the rest is hidden.
+  assert.match(section, /id="nickname-sheet" class="cp-sheet" role="dialog" aria-labelledby="nickname-title"/);
+  assert.doesNotMatch(section, /id="nickname-sheet"[^>]*aria-modal/, 'no aria-modal on a sheet that traps no focus');
+  assert.match(css, /\.cp-sheet \.cp-action, \.cp-sheet \.cp-block \{ background: var\(--color-bg\); \}/, 'sheet buttons are a distinct fill');
+  assert.match(css, /\.cp-sheet \.cp-sheet-save:disabled \{ background: var\(--color-bg\);/, 'a disabled Save keeps a visible shape');
   assert.match(section, />Save nickname</); assert.match(section, />Cancel</); assert.match(section, />Remove nickname</);
   assert.match(css, /\.cp-label \{[^}]*text-transform: uppercase/, 'the NICKNAME label');
   assert.match(css, /\.cp-field:focus-within \{ border-color: var\(--cp-field-focus\); \}/, 'the accent border while focused');

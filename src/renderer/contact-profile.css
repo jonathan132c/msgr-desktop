@@ -80,6 +80,8 @@ button.cp-row { width: 100%; border: 0; background: none; color: var(--color-tex
 .cp-preview-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--cp-row); }
 .cp-preview-tile { width: var(--cp-tile); height: var(--cp-tile); flex-shrink: 0; }
 .cp-preview-name { font-size: var(--ws-name-size); font-weight: 600; overflow-wrap: anywhere; }
-.cp-sheet-save { background: var(--color-accent-fade); color: var(--color-on-accent); font-weight: 600; }
-.cp-sheet-save:disabled { background: var(--color-surface); color: var(--color-muted); }
+/* Inside the surface sheet its buttons take the page fill, so Cancel, Remove and a disabled Save keep a visible 44 px shape. */
+.cp-sheet .cp-action, .cp-sheet .cp-block { background: var(--color-bg); }
+.cp-sheet .cp-sheet-save { background: var(--color-accent-fade); color: var(--color-on-accent); font-weight: 600; }
+.cp-sheet .cp-sheet-save:disabled { background: var(--color-bg); color: var(--color-muted); }
 .cp-sheet-cancel { color: var(--color-text); }

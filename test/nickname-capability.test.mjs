@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { nicknameBoundary } from '../dist/main/nickname-boundary.js';
 import { createNicknames } from '../dist/main/nicknames.js';
 import { capabilities, dispatchCapability, validateCapabilityRequest } from '../dist/main/security.js';
+import { linkedStateRecordId, syncNamespace } from '../dist/main/sync.js';
 import { pairedHarness } from './fixtures/account-sync/harness.mjs';
 import { alice } from './fixtures/account-sync/phone.mjs';
 
@@ -32,6 +33,30 @@ test('MSGR-18.6 request bounds: a non-hex ref, an extra field, a missing field o
     assert.deepEqual(validateCapabilityRequest(channel, payload), { ok: false, reason: 'malformed-request' }, JSON.stringify(payload));
   }
   assert.equal(validateCapabilityRequest('nicknames.set', { ref: REF, nickname: '' }).ok, true, "'' (remove) is a valid request");
+});
+
+test('MSGR-18.6 review nit: nicknames.status on the 3 s polls decodes the linked snapshot once per committed record, not once per call', async () => {
+  const h = await pairedHarness();
+  try {
+    let decodes = 0, current = null, wrapped = null;
+    // The same wrapper object for the same store, so a per-store memo can key on it; it counts only nicknames.ts's own reads.
+    const port = () => {
+      const s = h.store();
+      if (s !== current) {
+        current = s;
+        wrapped = { get: (ns, id) => { if (ns === syncNamespace && id === linkedStateRecordId) decodes++; return s.get(ns, id); }, recordToken: (ns, id) => s.recordToken(ns, id) };
+      }
+      return wrapped;
+    };
+    const service = createNicknames({ store: port, linked: () => true, members: () => h.chats.members(), profileName: () => undefined,
+      emit: (change) => h.account.emit(change), now: () => h.clock.now });
+    const ref = h.chats.members().find((m) => m.row.kind === 'direct' && m.aci === alice).row.ref;
+    const first = service.status(ref);
+    const once = decodes;
+    for (let i = 0; i < 10; i++) assert.deepEqual(service.status(ref), first, 'the same answer');
+    assert.equal(decodes, once, 'no further linked-snapshot read while its record is unchanged');
+    assert.ok(once <= 1, 'one read for the first call');
+  } finally { await h.cleanup(); }
 });
 
 test('MSGR-18.6 the real service through the dispatcher: status / set / remove by row ref, a group ref and an unknown ref refused or not found, no aci out', async () => {

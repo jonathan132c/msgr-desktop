@@ -4,7 +4,7 @@ import type { EmitResult } from './account-sync.js';
 import type { ChatMember } from './chats.js';
 import { displayName } from './profile.js';
 import { isLowerUuid } from './sync-codec.js';
-import { readApplied, type SyncStore } from './sync.js';
+import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
 
 /**
  * Private nicknames for contacts (MSGR-18.6-DESKTOP), main process only. A nickname is this account's own name for a DIRECT
@@ -18,7 +18,9 @@ import { readApplied, type SyncStore } from './sync.js';
  *     outbox entry to this account's OTHER devices (offline: retained, sent on the next connect). Nothing is ever addressed to
  *     the peer and nothing leaves in plaintext. The same value again sends and writes nothing ('unchanged'); serialized.
  *   - status(ref) is what the contact profile shows: the nickname ('' none), the name it replaces (the decrypted profile name,
- *     else the known username, else the synced title, else Unknown; never an aci or number) and the displayed name.
+ *     else the known username, else the synced title, else Unknown; never an aci or number) and the displayed name. The applied
+ *     snapshot is decoded once per committed record (appliedOf); the ref is still re-derived against members() on every call,
+ *     since that live listing is the call's authorization (a keyed chats.ts lookup would change another module's port: declined).
  * The optional `log` receives closed event names only, never the nickname or anything naming the contact (AC6).
  */
 export const nicknameEvents = Object.freeze(['nickname.saved', 'nickname.removed', 'nickname.unchanged', 'nickname.refused', 'nickname.unavailable'] as const);
@@ -26,7 +28,7 @@ export type NicknameEvent = (typeof nicknameEvents)[number];
 export type NicknameState = 'saved' | 'removed' | 'unchanged' | 'refused' | 'unavailable';
 export type NicknameView = Readonly<{ found: boolean; nickname: string; original: string; shown: string }>;
 export interface NicknamePorts {
-  store(): Pick<SyncStore, 'get'> | null;
+  store(): Pick<SyncStore, 'get' | 'recordToken'> | null;
   linked(): boolean;
   /** chats.ts members(): the listed chats with their peer (main process only). */
   members(): readonly ChatMember[];
@@ -46,6 +48,20 @@ export interface Nicknames {
 const refused = () => new Error('nickname refused');
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const none: NicknameView = Object.freeze({ found: false, nickname: '', original: '', shown: '' });
+/**
+ * The applied snapshot, decoded once per committed linked-state record (the store's record token; username.ts appliedUsername's
+ * pattern), so the profile's and safety's 3 s nicknames.status polls do not re-validate it on every call. Without a token: read fresh.
+ */
+type AppliedReader = Pick<SyncStore, 'get' | 'recordToken'>;
+const appliedSnapshots = new WeakMap<object, Readonly<{ token: symbol; applied: AppliedState | null }>>();
+function appliedOf(store: AppliedReader): AppliedState | null {
+  const token = store.recordToken?.(syncNamespace, linkedStateRecordId), cached = appliedSnapshots.get(store);
+  if (token !== undefined && cached?.token === token) return cached.applied;
+  appliedSnapshots.delete(store);
+  const applied = readApplied(store);
+  if (token !== undefined) appliedSnapshots.set(store, { token, applied });
+  return applied;
+}
 /** The text a user typed as the nickname it saves: trimmed, then '' (remove) or 1..32 grapheme clusters; null when refused. */
 export function nicknameInput(text: unknown): string | null {
   if (typeof text !== 'string' || text.length > 4096) return null;
@@ -76,7 +92,7 @@ export function createNicknames(ports: NicknamePorts): Nicknames {
       const aci = member.aci;
       try {
         const nickname = nicknameOf(s, aci);
-        const applied = readApplied(s), contact = applied?.contacts.find((c) => c.aci === aci);
+        const applied = appliedOf(s), contact = applied?.contacts.find((c) => c.aci === aci);
         let profile: string | undefined;
         try { profile = ports.profileName(aci); } catch { profile = undefined; }
         // The name the nickname replaces: never the row title while a nickname is set (that title IS the nickname), but the synced
