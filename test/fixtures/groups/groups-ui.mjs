@@ -14,11 +14,15 @@ import { within } from './state.mjs';
 const entry = 'file:///app/dist/renderer/index.html';
 const read = (path) => readFile(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
-export async function loadGroupsUi(handlers) {
-  const [html, script] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/groups.js')]);
+/** `members` (MSGR-15.4-DESKTOP, fixtures/groups/groups-members-ui.mjs) also loads the page-level #group-leave-confirm and runs the
+ *  production src/renderer/groups-members.js after groups.js, as index.html defers them. */
+export async function loadGroupsUi(handlers, { members = false } = {}) {
+  const [html, script, membersScript] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/groups.js'),
+    members ? read('src/renderer/groups-members.js') : null]);
   const dom = createDom();
   dom.body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
   dom.body.appendChild(dom.parse(html, '<aside id="details"', 'aside'));
+  if (members) dom.body.appendChild(dom.parse(html, '<div id="group-leave-confirm"', 'div'));
   dom.body.appendChild(dom.parse(html, '<p id="group-live"', 'p')); // page level, outside #details
   dom.document.createElementNS = (_ns, tag) => dom.element(tag); // the check box's tick (an svg + path)
   for (const node of dom.all(dom.html)) {
@@ -61,6 +65,7 @@ export async function loadGroupsUi(handlers) {
     dom.dispatch(target, 'click');
   };
   vm.runInContext(script, context, { filename: 'groups.js' });
+  if (membersScript) vm.runInContext(membersScript, context, { filename: 'groups-members.js' });
   const type = (id, value) => { const field = by(id); field.value = value; dom.dispatch(field, 'input'); };
   const click = (node, { untrusted = false } = {}) => { const n = typeof node === 'string' ? by(node) : node; if (!n.disabled) dom.dispatch(n, 'click', { isTrusted: !untrusted }); };
   /** Fires every armed, not cancelled page timer once (the refresh cadence); how many fired. */

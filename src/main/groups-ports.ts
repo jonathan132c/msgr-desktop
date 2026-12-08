@@ -14,7 +14,7 @@ import { wasUnsent } from './unlink-ports.js';
  *     any other status, an off-shape 200. The caller re-POSTs only after offline, never after unconfirmed;
  *   - get: 200 record re-derived whole -> found; 403 -> forbidden; 404 -> missing; else offline;
  *   - patch: 200 {revision} -> saved; 409 {error REVISION_MISMATCH, revision} -> stale (the current revision); 403 -> forbidden;
- *     else offline.
+ *     400 -> invalid (MSGR-15.4-DESKTOP: group-store.ts refused the change itself, e.g. no admin left; nothing written); else offline.
  * A group id that is not a lowercase uuid never reaches the network (offline / missing). Nothing here logs: the group id is a
  * path segment only, the bodies are ciphertext and roster acis the service built.
  */
@@ -25,7 +25,7 @@ export type CreateAnswer = Readonly<{ state: 'created'; id: string; revision: nu
 /** Statuses msgr-server answers before the create handler runs (device auth, the compat gate, body limit, rate limit). */
 export const createNeverRan: readonly number[] = Object.freeze([401, 403, 413, 426, 429]);
 export type GetAnswer = Readonly<{ state: 'found'; record: GroupRecord } | { state: 'forbidden' } | { state: 'missing' } | { state: 'offline' }>;
-export type PatchAnswer = Readonly<{ state: 'saved'; revision: number } | { state: 'stale'; revision: number } | { state: 'forbidden' } | { state: 'offline' }>;
+export type PatchAnswer = Readonly<{ state: 'saved'; revision: number } | { state: 'stale'; revision: number } | { state: 'forbidden' } | { state: 'invalid' } | { state: 'offline' }>;
 export interface GroupsClient {
   create(body: string): Promise<CreateAnswer>;
   get(groupId: string): Promise<GetAnswer>;
@@ -65,6 +65,7 @@ export function httpsGroups(send: Authed, auth: () => DeviceAuth | null): Groups
       const answer = await call('PATCH', groupPath(groupId), body);
       if (!answer) return offline;
       if (answer.status === 403) return Object.freeze({ state: 'forbidden' });
+      if (answer.status === 400) return Object.freeze({ state: 'invalid' });
       const revision = answer.status === 200 || answer.status === 409 ? decodeRevision(answer.body, answer.status === 409) : null;
       if (revision === null) return offline;
       return Object.freeze({ state: answer.status === 200 ? 'saved' : 'stale', revision });

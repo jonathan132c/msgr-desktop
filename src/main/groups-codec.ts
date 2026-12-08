@@ -11,7 +11,8 @@ import { canonicalJson, isLowerUuid, strictBase64 } from './sync-codec.js';
  *     pinMessages: admins|members}, inviteLinkApproval?} -> 200 {id, revision} (the caller is always an admin);
  *     GET /v1/groups/:id -> 200 {id, revision, members [{aci, role admin|member|pending}], permissions, stateCiphertext,
  *     inviteLinkApproval} (403 for a non-member); PATCH /v1/groups/:id {revision, members?, permissions?, stateCiphertext?,
- *     inviteLinkApproval?} -> 200 {revision} | 409 {error: REVISION_MISMATCH, revision: <current>} | 403 FORBIDDEN.
+ *     inviteLinkApproval?} -> 200 {revision} | 409 {error: REVISION_MISMATCH, revision: <current>} | 403 FORBIDDEN | 400
+ *     VALIDATION_FAILED (group-store.ts `invalid`, e.g. a roster with active members and no admin; MSGR-15.4-DESKTOP).
  *     stateCiphertext is standard padded base64 of at most 65536 bytes. The route takes NO client idempotency key.
  *   - the encrypted group state, msgr-ios docs/content-schema.md "Group state" (MSGR-6.3-IOS GroupStateCipher.swift; the same
  *     bytes msgr-android GroupStateCipher.kt writes): the canonical JSON {avatarAttachmentId?, description, name, timerSeconds}
@@ -80,6 +81,20 @@ export function decodeCreateAnswer(body: Uint8Array): Readonly<{ id: string; rev
 export function encodePatchBody(revision: number, stateCiphertext: Uint8Array): string {
   if (!revisionOk(revision) || stateCiphertext.length < 1 || stateCiphertext.length > maxStateCiphertextBytes) throw new Error('group patch refused');
   return JSON.stringify({ revision, stateCiphertext: Buffer.from(stateCiphertext).toString('base64') });
+}
+/**
+ * MSGR-15.4-DESKTOP: the PATCH body replacing the WHOLE roster at `revision` (group-store.ts patch: the members list is a full
+ * replacement; a removed aci is simply absent). Each row {aci, role admin | member | pending} in routes.ts memberSchema order.
+ */
+export function encodeMembersPatchBody(revision: number, members: readonly RosterMember[]): string {
+  if (!revisionOk(revision) || members.length > maxGroupMembers || new Set(members.map((m) => m.aci)).size !== members.length
+    || !members.every((m) => isLowerUuid(m.aci) && (rosterMemberRoles as readonly unknown[]).includes(m.role))) throw new Error('group patch refused');
+  return JSON.stringify({ revision, members: members.map((m) => ({ aci: m.aci, role: m.role })) });
+}
+/** MSGR-15.4-DESKTOP: the PATCH body replacing the four permissions at `revision` (keys in GROUP_PERMISSION_KEYS order). */
+export function encodePermissionsPatchBody(revision: number, permissions: Permissions): string {
+  if (!revisionOk(revision) || !permissionsOf(permissions)) throw new Error('group patch refused');
+  return JSON.stringify({ revision, permissions: Object.fromEntries(permissionKeys.map((k) => [k, permissions[k]])) });
 }
 /** PATCH 200 {revision} or 409 {error, revision}: the revision, else null. */
 export function decodeRevision(body: Uint8Array, conflict: boolean): number | null {

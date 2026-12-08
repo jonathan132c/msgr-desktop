@@ -12,6 +12,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { encodeAccountDocument } from '../dist/main/account-sync-codec.js';
+import { sealGroupState } from '../dist/main/groups-codec.js';
+import { createGroupMembers } from '../dist/main/groups-members.js';
+import { httpsGroups } from '../dist/main/groups-ports.js';
+import { groupRelay } from './fixtures/groups/relay.mjs';
+import { bookClubKey } from './fixtures/groups/state.mjs';
 import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { typingResendMs } from '../dist/main/typing.js';
 import { events } from './fixtures/account-sync/phone.mjs';
@@ -97,6 +102,38 @@ test('MSGR-22.3 AC4 the group blocked: no group typing document is sealed or sen
     assert.ok(answer instanceof Error || answer.signalled === false, 'refused or not signalled');
     await f.settled('nothing sent');
     assert.deepEqual([f.groupPuts(), f.puts(bob), f.h.requests.length], [[], [], requests]);
+  } finally { await f.cleanup(); }
+});
+
+// MSGR-15.4-DESKTOP AC2: Leave group, through the PRODUCTION member service (groups-members.ts over groups-ports.ts and the
+// transcribed relay, fixtures/groups/relay.mjs), stops this computer's group typing: the same group composer that sent a started
+// before the leave seals and sends nothing after it, while a direct chat's typing still leaves (the stop is that group's, never a
+// global one).
+test('MSGR-15.4 AC2 after Leave group the group composer sends no typing; a direct chat\'s typing still leaves', async () => {
+  const f = await messagesFixture({ typing: true });
+  try {
+    const own = f.h.ctx.aci, relay = groupRelay(f, { own, accounts: [alice, bob] }), synced = readApplied(f.h.store()).groups.find((g) => g.groupId === groupId);
+    relay.seed(groupId, { revision: synced.revision, members: synced.members, permissions: synced.permissions,
+      stateCiphertext: sealGroupState({ name: GROUP, description: '', timerSeconds: synced.timerSeconds, avatarAttachmentId: null }, bookClubKey).toString('base64') });
+    const auth = () => { const c = f.h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; };
+    const members = createGroupMembers({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth),
+      exclusive: (work) => f.h.sync.exclusive(work) });
+    const ref = await f.ref(GROUP);
+    assert.deepEqual(await set(f, GROUP, true), { schemaVersion: 1, signalled: true }, 'control: before leaving, group typing leaves');
+    await set(f, GROUP, false); await f.settled('control sent');
+    const peer = Array.from({ length: synced.members.length }, (_, i) => members.view(ref, i)).find((r) => r && !r.mine);
+    assert.equal(await members.setRole(ref, peer.memberRef, 'admin'), 'saved', 'a second admin first (the sole admin cannot leave)');
+    assert.equal(await members.leave(ref), 'left');
+    await within(members.settled(), 'leave settled');
+    f.advance(typingResendMs);
+    const puts = f.groupPuts().length, toBob = f.puts(bob).length;
+    const answer = await f.call('typing.set', { ref, active: true }).catch((e) => e);
+    assert.ok(answer instanceof Error || answer.signalled === false, 'refused or not signalled');
+    await f.settled('nothing sent after leaving');
+    assert.deepEqual([f.groupPuts().length, f.puts(bob).length], [puts, toBob], 'no group batch, no sender-key hand-off');
+    assert.deepEqual(await set(f, 'Alice Liddell', true), { schemaVersion: 1, signalled: true }, 'a direct chat is unaffected');
+    await f.settled('direct typing');
+    assert.ok(f.puts(alice).length > 0);
   } finally { await f.cleanup(); }
 });
 
