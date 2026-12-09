@@ -406,7 +406,8 @@ async function linkProbe() {
   // and the MSGR-20.6-DESKTOP Settings > Sounds checkbox, which cannot carry typed text and is stored only in this window's localStorage,
   // and the MSGR-15.1-DESKTOP own-profile fields: onboarding step 2's (inside the hidden #onboarding) and Settings > Profile's (the
   // data-settings-only #profile section, hidden outside the settings view), and the MSGR-23.20-DESKTOP New story text area and
-  // link field, inside the #story-compose dialog that stays hidden until a trusted click in the Stories column opens it.
+  // link field, inside the #story-compose dialog that stays hidden until a trusted click in the Stories column opens it (and,
+  // MSGR-23.22-DESKTOP, its New custom list name field in the same dialog).
   const inputs = JSON.parse(await run(`JSON.stringify({ link: document.querySelector('.link-layout')?.querySelectorAll('input, textarea, select, [contenteditable], form').length ?? -1,
     page: [...document.querySelectorAll('input, textarea, select, [contenteditable], form')].map((e) => e.id + ':' + (e.type ?? e.tagName)),
     foldersHidden: document.getElementById('folders')?.hidden === true, onboardingHidden: document.getElementById('onboarding')?.hidden === true,
@@ -421,7 +422,8 @@ async function linkProbe() {
       'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',
       'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text',
       // MSGR-23.20-DESKTOP: New story's text area and link field, inside its closed (hidden) dialog.
-      'story-text:textarea', 'story-link-input:url']) && inputs.storyHidden, inputs);
+      // MSGR-23.22-DESKTOP: and the New custom list dialog's name field, inside that same hidden dialog.
+      'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden, inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();

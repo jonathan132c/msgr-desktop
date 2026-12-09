@@ -1,14 +1,22 @@
 import { httpsUrl, maxStoryBodyLength, storyFonts } from './messages-codec.js';
 
 /**
- * The stories capabilities' reviewed shapes (MSGR-23.4-DESKTOP's three, moved here unchanged, and MSGR-23.20-DESKTOP's
- * stories.post), split out of security.ts for its size gate and spread into its ONE registry at the same position (security.ts
- * owns validation and dispatch; this file only declares and bounds). Pure: no import of security.ts, so no runtime cycle.
- *   - stories.post {text, background, font, link, audience} -> {schemaVersion, state, note}: posts ONE text story to "My story"
- *     (stories-post.ts). The request is bounded here before any handler runs (a body of 1..700 UTF-16 code units with a
- *     non-blank character, a background word of storyBackgroundNames, a font of the producer's set, link '' or https of at most 2048 UTF-8 bytes, audience
- *     exactly 'my-story'); the answer is a closed state word and the main process's own failure note. No aci, name, key,
- *     timestamp or recipient count crosses.
+ * The stories capabilities' reviewed shapes (MSGR-23.4-DESKTOP's three, moved here unchanged, MSGR-23.20-DESKTOP's stories.post and
+ * MSGR-23.22-DESKTOP's five custom-list channels), split out of security.ts for its size gate and spread into its ONE registry at the
+ * same position (security.ts owns validation and dispatch; this file only declares and bounds). Pure: no import of security.ts, so no
+ * runtime cycle.
+ *   - stories.post {text, background, font, link, audience} -> {schemaVersion, state, note}: posts ONE text story to "My story" or to
+ *     a custom list (stories-post.ts). The request is bounded here before any handler runs (a body of 1..700 UTF-16 code units with a
+ *     non-blank character, a background word of storyBackgroundNames, a font of the producer's set, link '' or https of at most 2048
+ *     UTF-8 bytes, audience exactly 'my-story' or a 32-hex per-launch list ref of stories.customList); the answer is a closed state
+ *     word and the main process's own failure note. No aci, name, key, timestamp or recipient count crosses.
+ *   - stories.customLists {} -> {schemaVersion, count, revision} / stories.customList {index} -> {schemaVersion, found, ref, name, meta}:
+ *     the saved custom lists (story-lists.ts), one snapshot per count call that the index calls read. `name` is the list's own name and
+ *     `meta` the main process's "Custom list · N people" line; the ref is an opaque per-launch handle. No member, aci or id crosses.
+ *   - stories.listCandidates {} -> {schemaVersion, count} / stories.listCandidate {index} -> {schemaVersion, found, ref, name}: the
+ *     accepted direct conversations a new list may hold, by opaque per-launch ref and the chat's name only.
+ *   - stories.createList {name, refs} -> {schemaVersion, state, ref}: saves ONE list from candidate refs (space-joined, distinct);
+ *     the answer is `saved` with the new list's ref or `unavailable` with ''. A refusal throws, never answers.
  */
 const s = 'string', n = 'number', b = 'boolean';
 export const storyCapabilities = Object.freeze({
@@ -18,12 +26,23 @@ export const storyCapabilities = Object.freeze({
   'stories.setEnabled': Object.freeze({ request: Object.freeze({ on: b }), response: Object.freeze({ schemaVersion: n, done: b }) }),
   'stories.post': Object.freeze({ request: Object.freeze({ text: s, background: s, font: s, link: s, audience: s }),
     response: Object.freeze({ schemaVersion: n, state: s, note: s }) }),
+  'stories.customLists': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, count: n, revision: n }) }),
+  'stories.customList': Object.freeze({ request: Object.freeze({ index: n }),
+    response: Object.freeze({ schemaVersion: n, found: b, ref: s, name: s, meta: s }) }),
+  'stories.listCandidates': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, count: n }) }),
+  'stories.listCandidate': Object.freeze({ request: Object.freeze({ index: n }), response: Object.freeze({ schemaVersion: n, found: b, ref: s, name: s }) }),
+  'stories.createList': Object.freeze({ request: Object.freeze({ name: s, refs: s }), response: Object.freeze({ schemaVersion: n, state: s, ref: s }) }),
 } as const);
 export interface StoriesContract {
   'stories.status': { request: Record<string, never>; response: { schemaVersion: number; enabled: boolean; rows: number; revision: number } };
   'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
   'stories.setEnabled': { request: { on: boolean }; response: { schemaVersion: number; done: boolean } };
   'stories.post': { request: { text: string; background: string; font: string; link: string; audience: string }; response: { schemaVersion: number; state: string; note: string } };
+  'stories.customLists': { request: Record<string, never>; response: { schemaVersion: number; count: number; revision: number } };
+  'stories.customList': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string } };
+  'stories.listCandidates': { request: Record<string, never>; response: { schemaVersion: number; count: number } };
+  'stories.listCandidate': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string } };
+  'stories.createList': { request: { name: string; refs: string }; response: { schemaVersion: number; state: string; ref: string } };
 }
 /**
  * stories.post's background WORDS, index-aligned with messages-codec.ts storyBackgrounds (Moss first ... Rose last): the renderer
@@ -33,16 +52,48 @@ export const storyBackgroundNames = Object.freeze(['moss', 'ocean', 'plum', 'cla
 /** The main process's one failure copy (the ticket's); the renderer shows it as given. */
 export const storyPostFailedNote = "Couldn't post. Check your connection.";
 export const storyPostStates = Object.freeze(['posted', 'failed', 'refused', 'unavailable'] as const);
+/** MSGR-23.22-DESKTOP bounds: at most this many saved lists (folder-style), a trimmed name of 1..maxStoryListName, 1..maxStoryListMembers members. */
+export const maxStoryLists = 100, maxStoryListName = 256, maxStoryListMembers = 500;
+/** An opaque per-launch list or candidate ref, and the stored list id: 32 lowercase hex. */
+export const storyListRef = /^[0-9a-f]{32}$/;
+export const storyListStates = Object.freeze(['saved', 'unavailable'] as const);
+/** A saved list's name: trimmed (as the renderer sends it), 1..maxStoryListName code units. */
+export const storyListNameOk = (name: unknown): name is string => typeof name === 'string' && name === name.trim() && name.length >= 1 && name.length <= maxStoryListName;
+/** The main process's own meta line for a list (the renderer holds no copy): "Custom list · N people", "· 1 person". */
+export const storyListMeta = (people: number) => `Custom list · ${people} ${people === 1 ? 'person' : 'people'}`;
+const metaOk = (v: unknown) => typeof v === 'string' && /^Custom list · (?:1 person|(?:0|[2-9]|[1-9]\d+) people)$/.test(v);
+const natural = (v: unknown, max = Number.MAX_SAFE_INTEGER) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= max;
+/** createList's refs: 1..maxStoryListMembers distinct 32-hex tokens joined by single spaces. */
+const refsOk = (refs: unknown) => {
+  if (typeof refs !== 'string') return false;
+  const tokens = refs.split(' ');
+  return tokens.length >= 1 && tokens.length <= maxStoryListMembers && tokens.every((t) => storyListRef.test(t)) && new Set(tokens).size === tokens.length;
+};
 /** Request bounds beyond the field types (stories-post.ts re-validates the whole input again; the link by messages-codec.ts httpsUrl). */
 export function storiesRequestOk(channel: string, p: Record<string, unknown>): boolean {
+  if (channel === 'stories.createList') return storyListNameOk(p.name) && refsOk(p.refs);
   if (channel !== 'stories.post') return true;
   const { text, background, font, link, audience } = p as { text: string; background: string; font: string; link: string; audience: string };
   return text.trim() !== '' && text.length <= maxStoryBodyLength && (storyBackgroundNames as readonly string[]).includes(background)
-    && (storyFonts as readonly string[]).includes(font) && audience === 'my-story'
+    && (storyFonts as readonly string[]).includes(font) && (audience === 'my-story' || storyListRef.test(audience))
     && (link === '' || httpsUrl(link));
 }
-/** Response bounds: schema version 1, a closed state word, the failure note exactly on `failed` and '' otherwise. */
+/**
+ * Response bounds: stories.post schema version 1, a closed state word, the failure note exactly on `failed` and '' otherwise;
+ * the custom-list answers re-derived here too (a mistyped handler result never crosses): createList's closed states with a ref only on
+ * `saved`, customList's meta line shape, and a found:false row wholly empty.
+ */
 export function storiesResponseOk(channel: string, v: Record<string, unknown>): boolean {
-  if (channel !== 'stories.post') return true;
-  return v.schemaVersion === 1 && (storyPostStates as readonly unknown[]).includes(v.state) && v.note === (v.state === 'failed' ? storyPostFailedNote : '');
+  switch (channel) {
+    case 'stories.post': return v.schemaVersion === 1 && (storyPostStates as readonly unknown[]).includes(v.state) && v.note === (v.state === 'failed' ? storyPostFailedNote : '');
+    case 'stories.createList': return v.schemaVersion === 1 && (storyListStates as readonly unknown[]).includes(v.state)
+      && (v.state === 'saved' ? typeof v.ref === 'string' && storyListRef.test(v.ref) : v.ref === '');
+    case 'stories.customLists': return v.schemaVersion === 1 && natural(v.count, maxStoryLists) && natural(v.revision);
+    case 'stories.customList': return v.schemaVersion === 1 && (v.found === true
+      ? typeof v.ref === 'string' && storyListRef.test(v.ref) && storyListNameOk(v.name) && metaOk(v.meta) : v.ref === '' && v.name === '' && v.meta === '');
+    case 'stories.listCandidates': return v.schemaVersion === 1 && natural(v.count, maxStoryListMembers);
+    case 'stories.listCandidate': return v.schemaVersion === 1 && (v.found === true
+      ? typeof v.ref === 'string' && storyListRef.test(v.ref) && typeof v.name === 'string' && v.name.length <= 4096 : v.ref === '' && v.name === '');
+    default: return true;
+  }
 }

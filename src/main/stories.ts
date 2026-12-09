@@ -157,6 +157,23 @@ export function myStoryAudience(store: StoriesStore, ownAci: string, members: St
   const candidates = new Set([...reads.convs.filter((c) => c.kind === 'direct').map((c) => c.recipientAci), ...rows.filter((m) => m.row.kind === 'direct').map((m) => m.aci)]);
   return [...candidates].filter((aci): aci is string => typeof aci === 'string' && aci !== ownAci && acceptedDirect(store, aci, listed, reads)).sort();
 }
+/**
+ * MSGR-23.22-DESKTOP: a custom list's audience NOW: the list's saved `acis` kept only where the SAME acceptedDirect() rule that admits a
+ * received story and builds My story's audience still admits them (a member since blocked, whose synced conversation became pending,
+ * no longer known or this account's own is left out), deduplicated and sorted. ONE read of the two records; throws on an unreadable state.
+ * customListAudiences() is the same rule over several lists in that ONE pass (each distinct aci judged once), for the listing's counts.
+ */
+export function customListAudiences(store: StoriesStore, ownAci: string, members: StoriesPorts['members'], lists: readonly (readonly string[])[]): string[][] {
+  const reads = audienceReads(store), rows = members?.() ?? [], listed = () => rows, judged = new Map<string, boolean>();
+  const admitted = (aci: string) => {
+    let ok = judged.get(aci);
+    if (ok === undefined) { ok = aci !== ownAci && acceptedDirect(store, aci, listed, reads); judged.set(aci, ok); }
+    return ok;
+  };
+  return lists.map((acis) => [...new Set(acis)].filter(admitted).sort());
+}
+export const customListAudience = (store: StoriesStore, ownAci: string, members: StoriesPorts['members'], acis: readonly string[]): string[] =>
+  customListAudiences(store, ownAci, members, [acis])[0] ?? [];
 
 /** Who may post: the rule over the store as it is NOW (fails closed on an unreadable state). */
 function admits(store: StoriesStore, aci: string, story: PeerStory, groupTag: string | null, members: StoriesPorts['members']): StoryRefusal {

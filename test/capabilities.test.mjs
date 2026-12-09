@@ -74,6 +74,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'stories.status', 'stories.list', 'stories.setEnabled',
       // MSGR-23.20-DESKTOP: posting a text story to My story, right after them.
       'stories.post',
+      // MSGR-23.22-DESKTOP: the custom lists a story can go to (list / row, candidates / row, save), right after it.
+      'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList',
       // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.
       'privacy.status', 'privacy.set',
       // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref).

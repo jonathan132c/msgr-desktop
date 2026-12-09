@@ -4,18 +4,22 @@ import type { SendAnswer } from './delivery-codec.js';
 import type { StoryLane } from './messages-api.js';
 import { encodeStory, httpsUrl, maxStoryBodyLength, storyBackgrounds, storyFonts, type StoryText } from './messages-codec.js';
 import { settledWithin } from './messages-group.js';
-import { myStoryAudience, type StoriesStore } from './stories.js';
-import { storyBackgroundNames } from './stories-security.js';
+import { customListAudience, myStoryAudience, type StoriesStore } from './stories.js';
+import { storyBackgroundNames, storyListRef } from './stories-security.js';
+import type { StoryLists } from './story-lists.js';
 
 /**
- * Posting a text story to "My story" from this computer (MSGR-23.20-DESKTOP), main process only; the ONE audience-resolution and
- * fan-out path later story pieces extend. post():
- *   - re-validates the whole input (never trusting the renderer or the dispatcher alone): audience exactly 'my-story', a
- *     non-blank body of at most maxStoryBodyLength, a background WORD (stories-security.ts storyBackgroundNames, mapped here to
- *     the producer's wire hex), a font of the producer's set, link '' or https (encodeStory's rules); anything else is `refused`
- *     with nothing sent.
- *   - the audience is stories.ts myStoryAudience(): every aci with an accepted, unblocked direct conversation (acceptedDirect,
- *     the SAME rule a received story is admitted by), never this account's own. An unreadable store is `unavailable`.
+ * Posting a text story to "My story" or to a custom list from this computer (MSGR-23.20-DESKTOP, MSGR-23.22-DESKTOP), main process
+ * only; the ONE audience-resolution and fan-out path later story pieces extend. post():
+ *   - re-validates the whole input (never trusting the renderer or the dispatcher alone): audience exactly 'my-story' or a 32-hex
+ *     per-launch list ref (stories.customList), a non-blank body of at most maxStoryBodyLength, a background WORD
+ *     (stories-security.ts storyBackgroundNames, mapped here to the producer's wire hex), a font of the producer's set, link '' or
+ *     https (encodeStory's rules); anything else is `refused` with nothing sent.
+ *   - the audience is stories.ts myStoryAudience() for My story: every aci with an accepted, unblocked direct conversation
+ *     (acceptedDirect, the SAME rule a received story is admitted by), never this account's own. A list ref is resolved by
+ *     story-lists.ts resolve() (null = an unknown or stale ref, `refused`; an unreadable record or an absent lists port =
+ *     `unavailable`, never a silent `posted`) and its saved acis are re-filtered NOW by stories.ts customListAudience(), the same rule,
+ *     so a member since blocked or pending is not reached. An unreadable store is `unavailable`.
  *   - ONE document encoded once (messages-codec.ts encodeStory, the producer's field order) at max(now, last + 1); per
  *     recipient: messages.ts storyLane() seal (every known device, envelope type `story`), then delivery.ts sendNow (ephemeral,
  *     never the outbox). A 409/410 answer is corrected as a message's (storyLane correct, messages-policy.ts
@@ -23,9 +27,11 @@ import { storyBackgroundNames } from './stories-security.js';
  *     null), a send not answered within storySendDeadlineMs on the injected timer (a stalled socket) or a seal that cannot be made
  *     fails that recipient. Recipients are reached storyConcurrency at a time, so one slow recipient never serializes the rest.
  *   - every recipient reached = `posted` (none to reach = `posted` with no request). Otherwise `failed`, and ONE in-memory pending
- *     post is kept (bound to the store, keyed by a sha-256 of the content): an identical retry reuses its timestamp and sends only
- *     to recipients not yet reached (receivers already drop a duplicate (authorAci, timestamp)), so a retry never posts twice;
- *     other content replaces it. Posts run one at a time. The document bytes are zeroed after use. Nothing logs.
+ *     post is kept (bound to the store, keyed by a sha-256 of the content AND its audience: 'my-story' or the list's stored id): an
+ *     identical retry to the same audience reuses its timestamp and sends only to recipients not yet reached (receivers already drop
+ *     a duplicate (authorAci, timestamp)), so a retry never posts twice; other content, or the same content to another audience, is a
+ *     new post with a new timestamp and replaces it. Posts run one at a time. The document bytes are zeroed after use. Nothing logs.
+ *     The document, the lane seal, the 409/410 correction and the deadline are the same for every audience.
  * Named gaps: the posted story is not stored or listed here and is not synced to this account's other devices.
  */
 export const maxStoryCorrections = 2;
@@ -49,18 +55,20 @@ export interface StoryPosterPorts {
   members(): readonly ChatMember[];
   /** Runs `fn` once after `ms` (main.ts: an unref'd setTimeout); returns its cancel. Bounds every send (storySendDeadlineMs). */
   timer(fn: () => void, ms: number): () => void;
+  /** MSGR-23.22-DESKTOP: the custom lists (story-lists.ts), or null. REQUIRED, so main.ts cannot forget it; an absent / null one answers `unavailable` for a list audience. */
+  lists(): StoryLists | null;
 }
 export interface StoryPoster { post(input: StoryPostInput): Promise<StoryPostState> }
 
-/** The renderer's input as encodeStory will take it, or null (refused whole). */
-export function storyInput(input: unknown): { text: StoryText; link: string | null } | null {
+/** The renderer's input as encodeStory will take it plus its audience ('my-story' or a list ref), or null (refused whole). */
+export function storyInput(input: unknown): { text: StoryText; link: string | null; audience: string } | null {
   if (typeof input !== 'object' || input === null) return null;
   const { text, background, font, link, audience } = input as Record<string, unknown>;
   const hex = storyBackgrounds[(storyBackgroundNames as readonly unknown[]).indexOf(background)];
-  if (typeof text !== 'string' || text.trim() === '' || text.length > maxStoryBodyLength || audience !== 'my-story' || hex === undefined
-    || !(storyFonts as readonly unknown[]).includes(font)
+  if (typeof text !== 'string' || text.trim() === '' || text.length > maxStoryBodyLength || typeof audience !== 'string' || !(audience === 'my-story' || storyListRef.test(audience))
+    || hex === undefined || !(storyFonts as readonly unknown[]).includes(font)
     || typeof link !== 'string' || (link !== '' && !httpsUrl(link))) return null;
-  return { text: { body: text, background: hex, font: font as StoryText['font'] }, link: link === '' ? null : link };
+  return { text: { body: text, background: hex, font: font as StoryText['font'] }, link: link === '' ? null : link, audience };
 }
 
 export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
@@ -85,9 +93,20 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
       if (!story) return 'refused';
       const store = ports.store(), own = ports.ownAci(), lane = ports.lane();
       if (!store || !own || !lane) return 'unavailable';
-      let audience: string[];
-      try { audience = myStoryAudience(store, own, () => ports.members()); } catch { return 'unavailable'; }
-      const key = createHash('sha256').update(JSON.stringify([story.text.body, story.text.background, story.text.font, story.link])).digest('hex');
+      let audience: string[], audienceKey = 'my-story';
+      if (story.audience === 'my-story') {
+        try { audience = myStoryAudience(store, own, () => ports.members()); } catch { return 'unavailable'; }
+      } else {
+        // A list ref: unknown / stale = refused, an unreadable record (or no lists service) = unavailable, never a silent `posted`.
+        const lists = ports.lists?.() ?? null;
+        if (!lists) return 'unavailable';
+        let list: ReturnType<StoryLists['resolve']>;
+        try { list = lists.resolve(story.audience); } catch { return 'unavailable'; }
+        if (!list) return 'refused';
+        try { audience = customListAudience(store, own, () => ports.members(), list.members); } catch { return 'unavailable'; }
+        audienceKey = `list:${list.id}`;
+      }
+      const key = createHash('sha256').update(JSON.stringify([story.text.body, story.text.background, story.text.font, story.link, audienceKey])).digest('hex');
       if (pending?.store !== store || pending.key !== key) {
         const timestamp = Math.max(ports.now(), last + 1);
         pending = { store, key, timestamp, reached: new Set() };
