@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
+import { callPlaceCheck } from './call-place.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
 import { toastChecks } from './toasts.mjs';
@@ -25,8 +26,9 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-27.16-DESKTOP with the monochrome accent and its fade: the fills measured as background-image, and the New message
 // button, sent bubble and unread badge at rest in both themes with their screenshots (test/layout/accent-fade.mjs);
 // MSGR-27.3-DESKTOP with the shared press style held by real mouse / Space / Enter input on six controls in both themes, the
-// reduced-motion form and the held accent button's screenshots (test/layout/press.mjs).
-export const ticket = 'MSGR-27.3-DESKTOP';
+// reduced-motion form and the held accent button's screenshots (test/layout/press.mjs);
+// MSGR-15.9-DESKTOP with the header's Call control measured at the media-leg launcher's window size (test/layout/call-place.mjs).
+export const ticket = 'MSGR-15.9-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -85,7 +87,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-18.3-DESKTOP: the contact profile (the header control's layout, the details screen) and its theme file.
   'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css',
   // MSGR-27.3-DESKTOP: the shared press style, its keyboard half and the press measurement.
-  'src/renderer/press.css', 'src/renderer/press.js', 'test/layout/press.mjs']);
+  'src/renderer/press.css', 'src/renderer/press.js', 'test/layout/press.mjs',
+  // MSGR-15.9-DESKTOP: the call script and theme (the header's #call-place) and its launcher-size measurement and visibility rule.
+  'src/renderer/call.js', 'src/renderer/call.css', 'test/layout/call-place.mjs', 'test/call-media/evidence.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -229,6 +233,7 @@ export const requiredChecks = Object.freeze([
   'anchor: a column handed back keeps its own position and anchor',
   'anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing',
   ...toastChecks,
+  callPlaceCheck,
   'MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element\'s type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion',
   'MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
   'MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',

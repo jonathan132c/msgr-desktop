@@ -115,11 +115,13 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       // MSGR-15.3-DESKTOP: New group and the details panel's group info, deferred last (its row listener follows ui.js's).
       ['src="./groups.js" defer', ''],
       // MSGR-15.4-DESKTOP: the group's members, permissions and Leave group, deferred right after groups.js.
-      ['src="./groups-members.js" defer', '']]);
+      ['src="./groups-members.js" defer', ''],
+      // MSGR-15.9-DESKTOP: the Call control and the call card, deferred last (its row observer follows ui.js's selection).
+      ['src="./call.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'contact-profile.js', 'press.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'contact-profile.js', 'call.js', 'call-media.js', 'press.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

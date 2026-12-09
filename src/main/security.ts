@@ -2,6 +2,8 @@ import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
 import { groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js';
+import { callCapabilities, callRequestOk, callResponseOk, trustedCallOnly, type CallContract } from './call-security.js';
+import { boundedProfileEdit, boundedProfileView, profileEditStates, profileMemberLimit } from './profile-security.js';
 
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -238,6 +240,9 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * main process only). State words and the prefill text out; no key, ciphertext, aci, path, URL, avatarKey or byte crosses.
  * groups.create / groups.info / groups.pickPicture / groups.edit (MSGR-15.3-DESKTOP, groups-boundary.ts, shapes in groups-security.ts):
  * create a group of picker contacts by opaque refs, a group chat's details and an edit of its name / about / picture. No aci, groupId or key.
+ * call.status / call.place / call.accept / call.end / call.mute / call.peer (MSGR-15.9-DESKTOP, call-boundary.ts, shapes in call-security.ts):
+ * place a voice call to a listed direct chat by its opaque row ref, answer / end / mute the one current call, its state words,
+ * and its peer as the profiles.view shape. No aci, call id, SDP, ICE candidate, TURN credential or key. place / accept need trustedCall.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -426,6 +431,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   ...groupCapabilities,
+  ...callCapabilities,
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -435,7 +441,7 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
-export interface CapabilityContract extends GroupsContract {
+export interface CapabilityContract extends GroupsContract, CallContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
   'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
@@ -596,31 +602,6 @@ function conversationRows(value: unknown): value is readonly SyncConversationRow
   }
   return true;
 }
-const profileMemberLimit = 1000; // Relay and desktop group roster limit.
-const natural = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
-function boundedProfileView(value: Record<string, unknown>): boolean {
-  const { state, width, height, rgba, found, name, about, members, revision, sharedName, username } = value;
-  if (value.schemaVersion !== 1 || typeof name !== 'string' || name.length > 4096 || typeof about !== 'string' || about.length > 4096
-    || !natural(members) || Number(members) > profileMemberLimit || !natural(revision) || typeof sharedName !== 'string' || sharedName.length > 4096
-    || typeof username !== 'string' || username.length > 4096 // MSGR-18.3-DESKTOP: the contact profile's two rows; both '' when not found
-    || (found === true ? !name || state === 'protected' : name !== '' || about !== '' || members !== 0 || sharedName !== '' || username !== '')) return false;
-  if (state === 'protected' || state === 'none') return width === 0 && height === 0 && rgba === '';
-  if (state !== 'ready' || found !== true || !natural(width) || !natural(height)
-    || Number(width) < 1 || Number(width) > 160 || Number(height) < 1 || Number(height) > 160 || typeof rgba !== 'string') return false;
-  const size = Number(width) * Number(height) * 4;
-  if (rgba.length !== Math.ceil(size / 3) * 4) return false;
-  const bytes = Buffer.from(rgba, 'base64');
-  return bytes.length === size && bytes.toString('base64') === rgba;
-}
-/** MSGR-15.1-DESKTOP: the own-profile editor answers words from closed sets and the bounded prefill text only. */
-const profileEditStates: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  'profiles.editView': ['ready', 'unavailable'], 'profiles.pickPicture': ['picked', 'none', 'refused', 'unsupported', 'failed', 'unavailable'],
-  'profiles.editSave': ['saved', 'refused', 'picture', 'upload', 'rejected', 'offline', 'failed', 'unavailable'] });
-function boundedProfileEdit(channel: string, value: Record<string, unknown>): boolean {
-  if (value.schemaVersion !== 1 || !profileEditStates[channel]?.includes(value.state as string)) return false;
-  return channel !== 'profiles.editView' || ((value.name as string).length <= 4096 && (value.about as string).length <= 4096
-    && ['none', 'set', 'unknown', 'picked'].includes(value.picture as string) && (value.state === 'ready' || (value.name === '' && value.about === '')));
-}
 /** Only bounded playback state can cross the public voice boundary, even if a handler returns a mistyped native result. */
 function boundedVoiceView(value: Record<string, unknown>): boolean {
   return value.schemaVersion === 1 && typeof value.state === 'string'
@@ -642,6 +623,7 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
     || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
   if (Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
+  if (Object.hasOwn(callCapabilities, known) && !callRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -672,8 +654,8 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
  * message (paths, names, content) to the renderer.
  */
 export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
-  call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown; trustedRecord?: boolean }): Promise<unknown> {
-  if (call.channel === 'voice.recordStart' && call.trustedRecord !== true) throw new Error('capability refused');
+  call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown; trustedRecord?: boolean; trustedCall?: boolean }): Promise<unknown> {
+  if ((call.channel === 'voice.recordStart' && call.trustedRecord !== true) || (trustedCallOnly(call.channel) && call.trustedCall !== true)) throw new Error('capability refused');
   const verdict = mayNavigate(call.senderUrl, call.entrypoint) ? validateCapabilityRequest(call.channel, call.payload) : null;
   const handler = verdict?.ok && Object.hasOwn(handlers, verdict.channel) ? handlers[verdict.channel] : undefined;
   if (!verdict?.ok || typeof handler !== 'function') throw new Error('capability refused');
@@ -686,7 +668,8 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || (verdict.channel === 'chats.list' && (typeof response.activity !== 'number' || !Number.isSafeInteger(response.activity) || response.activity < 0))
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
-      || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
+      || ((verdict.channel === 'profiles.view' || verdict.channel === 'call.peer') && !boundedProfileView(response))
+      || (Object.hasOwn(callCapabilities, verdict.channel) && !callResponseOk(verdict.channel, response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
       || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response))
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))

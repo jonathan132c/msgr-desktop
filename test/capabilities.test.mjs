@@ -80,8 +80,10 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
       // MSGR-15.3-DESKTOP: create a group of picker contacts and a group chat's info / edit, newest last.
       'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-      // MSGR-15.4-DESKTOP: a group's roster rows, admin-only role / removal / permission changes and Leave, newest last.
-      'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave']);
+      // MSGR-15.4-DESKTOP: a group's roster rows, admin-only role / removal / permission changes and Leave.
+      'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave',
+      // MSGR-15.9-DESKTOP: voice calls (call-security.ts shapes, call-boundary.ts).
+      'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {
@@ -187,5 +189,8 @@ test('the sandboxed preload bridges exactly the registry channels', async () => 
   assert.ok(list, 'preload declares its frozen channel list');
   assert.deepEqual(JSON.parse(list[1].replaceAll("'", '"')), Object.keys(capabilities));
   assert.match(source, /exposeInMainWorld\('msgr', Object\.freeze\(\{ invoke:/);
+  // The microphone-opening channels stay off the generic bridge (preload-owned trusted listeners only; MSGR-14.13 / MSGR-15.9).
+  assert.match(source, /const trustedOnly = Object\.freeze\(\['voice\.recordStart', 'call\.place', 'call\.accept'\]\);/);
+  assert.match(source, /&& !trustedOnly\.includes\(channel\)/);
   assert.doesNotMatch(source, /ipcRenderer\.(send|on|once|sendSync|postMessage)\b/);
 });

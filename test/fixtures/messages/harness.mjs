@@ -217,7 +217,9 @@ function compose(h, state) {
     // MSGR-14.10-DESKTOP: main.ts's attachment sink, composed by fixtures/attachments/harness.mjs (absent: refused as unavailable).
     attachments: () => h.hooks.attachments?.() ?? null, receipts: () => receipts,
     learnedProfile: (aci, key) => h.hooks.learnedProfile?.(aci, key),
-    typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt) });
+    typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt),
+    // MSGR-15.9-DESKTOP: where a decrypted call step goes, as main.ts composes it (fixtures/calls/harness.mjs sets the call service).
+    calls: (aci, doc, sentAt) => { if (!h.hooks.calls) throw new Error('no call service'); h.hooks.calls(aci, doc, sentAt); } });
   h.hooks.received.push((e) => messages.received(e)); h.hooks.answered.push((entry, answer) => messages.answered(entry, answer));
   h.hooks.connected.push(() => { typing.reset(); void messages.resume(); }); h.hooks.drafts = () => messages.draftPort();
   h.hooks.settled.push(() => messages.settled()); h.hooks.settled.push(() => typing.settled());

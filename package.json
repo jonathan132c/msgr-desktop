@@ -14,6 +14,7 @@
     "build": "tsc && node scripts/copy-ui.mjs && node scripts/release-config.mjs && node scripts/server-config.mjs && node scripts/licenses.mjs && node scripts/release-notes.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "node scripts/check-syntax.mjs",
+    "call:media": "npm run build && electron test/call-media/launcher.mjs",
     "tokens": "node scripts/render-tokens.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
     "check": "npm run typecheck && npm run lint && npm test",
