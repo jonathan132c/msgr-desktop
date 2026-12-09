@@ -5,6 +5,9 @@
 // call in flight, the Leave confirm (Cancel / Escape / an untrusted Leave send nothing and return focus), each answer said once
 // in the one polite region and a failure also shown, the members region emptied after leaving, nothing asked while hidden, and
 // the shipped groups.css rules. The node DOM does no layout: element presence, text and focus are asserted; layout is not claimed.
+// MSGR-11.235-DESKTOP (review nits 3, 4 and 5): a chat switch the poll notices reads the new roster once, the member action buttons
+// carry their visible text first in their accessible name, and the Permissions card and Leave group are not offered (nor armed)
+// until the roster is ready (pre-fix red run: fixtures/groups/prefix-red-msgr-11-235.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -175,4 +178,74 @@ test('MSGR-15.4 (UI): the shipped markup and groups.css: the region, the four pe
   assert.match(css, /\.group-members\[hidden\], \.group-member-list:empty \{ display: none; \}/);
   assert.match(css, /\.group-member \{\n {2}flex-shrink: 0; min-height: var\(--gr-row-height\);/, 'the Add members row height, a named reference value');
   assert.doesNotMatch(css.slice(css.indexOf('MSGR-15.4-DESKTOP'), css.indexOf('.group-live {')), /#[0-9a-fA-F]{3,8}\b|\d+px/, 'no new literal colour or length: tokens and named values only');
+});
+
+// ---- MSGR-11.235-DESKTOP ------------------------------------------------------------------------------------------------------
+test('MSGR-11.235 N3: a chat switch the poll notices reads the new roster ONCE (one groups.members call, one chain), not once for the switch and again for the poll', async () => {
+  const x = await groupsFixture();
+  try {
+    const contacts = await x.contacts();
+    assert.equal((await x.call('groups.create', { refs: [contacts.find((c) => c.name === 'Alice Liddell').ref, contacts.find((c) => c.name === '').ref].join(' '), name: 'Reading circle' })).state, 'created');
+    await x.settled('second group created');
+    const rows = await listed(x), second = rows.find((r) => r.title === 'Reading circle').ref;
+    const ui = await loadMembersUi(x.handlers);
+    ui.setRows(rows); ui.open('Book club');
+    await ui.idle('first group shown');
+    const before = ui.used('groups.members').length;
+    // chats.js / ui.js move the selection (aria-selected) with no click or keydown reaching #chat-rows: only the poll can notice.
+    for (const row of ui.by('chat-rows').children) row.setAttribute('aria-selected', String(row.dataset.title === 'Reading circle'));
+    ui.tick(); await ui.idle('switch noticed');
+    assert.deepEqual(ui.used('groups.members').slice(before).map((c) => c.payload), [{ ref: second, stamp: '' }], 'ONE call for the switch');
+    const created = x.group([...x.relay.groups.keys()].find((id) => id !== bookClub));
+    assert.deepEqual([ui.by('group-members').dataset.state, ui.roster().length], ['ready', created.members.length], 'the new group\'s roster is shown');
+    ui.tick(); await ui.idle('next poll');
+    const polls = ui.used('groups.members').slice(before + 1);
+    assert.equal(polls.length, 1, 'then one call per poll: a single chain');
+    assert.match(polls[0].payload.stamp, /^[0-9a-f]{16}$/);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.235 N4: every member action button names itself with its visible text first and its member second (WCAG 2.5.3 Label in Name)', async () => {
+  const x = await groupsFixture();
+  try {
+    const ui = await opened(x), list = ui.by('group-members-list');
+    const actions = () => list.children.flatMap((li) => li.children.slice(2).map((b) => ({ text: b.textContent, label: b.getAttribute('aria-label'), name: li.children[0].textContent })));
+    const named = (shown) => { for (const a of shown) { assert.ok(a.label.startsWith(a.text), `"${a.label}" starts with its visible text "${a.text}"`); assert.ok(a.label.includes(a.name), `"${a.label}" names "${a.name}"`); } };
+    assert.deepEqual(actions().map((a) => a.label), ['Make admin: Unknown', 'Remove Unknown from the group']);
+    named(actions());
+    ui.click(list.children[ui.roster().findIndex((r) => r[0] !== 'You')].children[2]); await ui.idle('promoted');
+    assert.deepEqual(actions().map((a) => a.label), ['Remove as admin: Unknown', 'Remove Unknown from the group']);
+    named(actions());
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.235 N5: the Permissions card and Leave group are hidden, and a trusted Leave click is inert, while the roster is loading or failed; all are shown once it is ready', async () => {
+  const x = await groupsFixture();
+  try {
+    let down = true, release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const handlers = { ...x.handlers, 'groups.members': async (req) => { await gate; if (down) throw new Error('ipc down'); return x.handlers['groups.members'](req); } };
+    const ui = await loadMembersUi(handlers), region = ui.by('group-members'), dialog = ui.by('group-leave-confirm');
+    const offered = () => ['group-rules-title', 'group-rules', 'group-leave'].map((id) => !ui.by(id).hidden);
+    ui.setRows(await listed(x)); ui.open('Book club');
+    assert.deepEqual([region.dataset.state, offered()], ['loading', [false, false, false]], 'nothing of the card is offered while loading');
+    ui.click('group-leave');
+    assert.deepEqual([dialog.hidden, ui.used('groups.leave').length], [true, 0], 'a trusted Leave click while loading opens nothing');
+    release(); await ui.idle('failed read');
+    assert.deepEqual([region.dataset.state, offered()], ['failed', [false, false, false]], 'nor after a failed first read');
+    ui.click('group-leave');
+    assert.deepEqual([dialog.hidden, ui.used('groups.leave').length], [true, 0], 'a trusted Leave click after a failed read opens nothing');
+    down = false; ui.tick(); await ui.idle('next poll');
+    assert.deepEqual([region.dataset.state, offered()], ['ready', [true, true, true]]);
+    assert.deepEqual(ui.rules().map((r) => r[1] !== ''), [true, true, true, true], 'the four permission values are not blank');
+    ui.click('group-leave');
+    assert.equal(dialog.hidden, false, 'ready: Leave group opens its confirm');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.235 control: the shipped .workspace [hidden] rule takes the hidden Permissions card and Leave group out of layout (rule presence; no layout is measured)', async () => {
+  const html = await read('src/renderer/index.html'), css = await read('src/renderer/workspace.css');
+  assert.ok(css.includes('.workspace [hidden] { display: none !important; }'), 'the rule that outranks every display value');
+  const workspace = html.slice(html.indexOf('<div id="workspace"'), html.indexOf('<section id="stories"'));
+  for (const id of ['group-rules-title', 'group-rules', 'group-leave']) assert.ok(workspace.includes(`id="${id}"`), `#${id} sits inside #workspace`);
 });

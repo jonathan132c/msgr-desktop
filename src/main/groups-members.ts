@@ -13,12 +13,14 @@ import { readApplied, type SyncStore } from './sync.js';
  * The rules are msgr-server's (src/groups/group-store.ts patch, MSGR-6.1): a PATCH roster is a FULL replacement; removing
  * yourself is allowed for any role; promoting, demoting or removing anyone else and changing a permission need admin; a
  * roster with active members and no admin is invalid (400); the revision guards every change (409 with the current one).
- *   - roster(ref, known): the listed group chat's WHOLE roster (stored order) for the details panel in ONE read, only while
- *     this account is on the stored roster (a group it left or was removed from shows nobody): per row the display name (ONE
- *     chats.ts memberNames call for every other member, "You" for this account, else Unknown), the role word and an opaque
- *     per-launch memberRef (HMAC-SHA256 of groupId + aci under an in-memory key, never an aci), plus this account's admin flag,
- *     the four permission levels and an opaque stamp that moves with the stored revision; while `known` is that stamp the
- *     rows are left out (nothing changed, no names resolved), so an idle poll costs one store read.
+ *   - roster(ref, known): the listed group chat's WHOLE roster (stored order) for the details panel, only while this account is
+ *     on the stored roster (a group it left or was removed from shows nobody): per row the display name (every other member's
+ *     from ONE names() call over the SAME chat-state read as the group, "You" for this account, else Unknown), the role word and
+ *     an opaque per-launch memberRef (HMAC-SHA256 of groupId + aci under an in-memory key, never an aci), plus this account's
+ *     admin flag, the four permission levels and an opaque stamp that moves with the stored revision; while `known` is that
+ *     stamp the rows are left out (nothing changed, no names resolved). MSGR-11.235-DESKTOP: an idle poll costs ONE chat-state
+ *     read (chats.ts listedChat: the linked state decoded once, no chat rows built, sorted or named, no drafts read), and a
+ *     moved stamp names the rows from that same read, not another.
  *   - setRole / remove / setPermission: THE privileged check comes first: this account's role is re-derived from the STORED
  *     roster here, and a non-admin answers `forbidden` with ZERO network calls, whatever the renderer sent (forged IPC
  *     included). Then the server's other refusals are mirrored before any request (a pending member is approved only by an
@@ -46,12 +48,13 @@ export type LeaveState = 'left' | 'admins' | 'stale' | 'offline' | 'unavailable'
 export type MemberRow = Readonly<{ name: string; role: RosterMember['role']; memberRef: string; mine: boolean }>;
 export type Roster = Readonly<{ count: number; manage: boolean; levels: string; stamp: string; rows: readonly MemberRow[] }>;
 type Ready = { store: SyncStore; aci: string };
-type Found = { group: SyncedGroup };
+/** The listed group's stored record and the names of the very read that found it (MSGR-11.235-DESKTOP). */
+type Found = { group: SyncedGroup; names(acis: readonly string[]): ReadonlyMap<string, string> };
 
 export interface GroupMembersPorts {
   store(): SyncStore | null;
   context(): LinkedDeviceContext;
-  chats(): Pick<Chats, 'members' | 'memberNames'>;
+  chats(): Pick<Chats, 'listedChat'>;
   /** The MSGR-6.1 relay client (groups-ports.ts); null when unconfigured (nothing leaves: `offline`). */
   client(): GroupsClient | null;
   /** sync.ts exclusive(): the applied linked state is written on the initial sync's serial queue. */
@@ -83,14 +86,13 @@ export function createGroupMembers(ports: GroupMembersPorts) {
     const store = ports.store(), ctx = ports.context();
     return !stopped && store && ctx.state === 'ready-for-initial-sync' ? { store, aci: ctx.aci } : null;
   }
-  /** The listed GROUP chat under `ref` with its stored group, null when not listed; throws for a malformed ref or another kind. */
-  const groupOf = (r: Ready, ref: string): Found | null => {
+  /** The listed GROUP chat under `ref` with its stored group (ONE chat-state read), null when not listed; throws for a malformed ref or another kind. */
+  const groupOf = (ref: string): Found | null => {
     if (!isRef(ref)) throw refused();
-    const m = ports.chats().members().find((x) => x.row.ref === ref);
+    const m = ports.chats().listedChat(ref);
     if (!m) return null;
-    if (m.row.kind !== 'group' || !m.groupId) throw refused();
-    const group = readApplied(r.store)?.groups.find((g) => g.groupId === m.groupId);
-    return group ? { group } : null;
+    if (m.kind !== 'group' || !m.groupId) throw refused();
+    return m.group ? { group: m.group, names: m.names } : null;
   };
   /** Writes `change(current)` over the stored group on sync.ts's queue, unless the stored copy is already at `revision` or newer. */
   const applyGroup = (r: Ready, groupId: string, revision: number, change: (g: SyncedGroup) => SyncedGroup) => ports.exclusive(async () => {
@@ -137,7 +139,7 @@ export function createGroupMembers(ports: GroupMembersPorts) {
     const r = ready();
     if (!r) return 'unavailable';
     try {
-      const found = groupOf(r, ref);
+      const found = groupOf(ref);
       return found ? await work(r, found) : 'unavailable';
     } catch (error) { if ((error as Error).message === 'group refused') throw error; return 'unavailable'; }
   });
@@ -176,20 +178,20 @@ export function createGroupMembers(ports: GroupMembersPorts) {
   }
 
   return Object.freeze({
-    /** The listed group's whole roster in ONE read (rows left out while `known` is the current stamp); null when not listed or not a member here. */
+    /** The listed group's whole roster, its names from the same ONE chat-state read as the group (rows left out while `known` is the current stamp); null when not listed or not a member here. */
     roster(ref: string, known: string): Roster | null {
       if (!isRef(ref) || (known !== '' && !/^[0-9a-f]{16}$/.test(known))) throw refused();
       const r = ready();
       if (!r) return null;
       let found: Found | null;
-      try { found = groupOf(r, ref); } catch (error) { if ((error as Error).message === 'group refused') throw error; return null; }
-      const group = found?.group;
-      if (!group || !group.members.some((m) => m.aci === r.aci)) return null;
+      try { found = groupOf(ref); } catch (error) { if ((error as Error).message === 'group refused') throw error; return null; }
+      if (!found || !found.group.members.some((m) => m.aci === r.aci)) return null;
+      const { group } = found;
       const stamp = mac('stamp', group.groupId, String(group.revision)).slice(0, 16), members = group.members.slice(0, maxGroupMembers);
       let rows: MemberRow[] = [];
       if (stamp !== known) {
         let names: ReadonlyMap<string, string> | null = null;
-        try { names = ports.chats().memberNames(members.filter((m) => m.aci !== r.aci).map((m) => m.aci)); } catch { names = null; }
+        try { names = found.names(members.filter((m) => m.aci !== r.aci).map((m) => m.aci)); } catch { names = null; }
         rows = members.map((m) => Object.freeze({ name: m.aci === r.aci ? 'You' : names?.get(m.aci) || 'Unknown', role: m.role,
           memberRef: memberRef(group.groupId, m.aci), mine: m.aci === r.aci }));
       }

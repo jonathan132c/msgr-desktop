@@ -47,6 +47,9 @@ import { readApplied, type AppliedState } from './sync.js';
  * removedAt}]}, hides the conversation from the rows (and every reader of members()/pending()) until it has activity NEWER than
  * the removal (a new message), so a later phone snapshot still listing it cannot bring it back; its activity entry goes in the
  * same write. New message for that contact (start) shows it again by dropping its tombstone. Nothing here is ever synced.
+ * MSGR-11.235-DESKTOP (review nits 1 and 2): THE listing rule (listedOf) is shared by members() and listedChat(ref), the main-process
+ * lookup a group roster needs: ONE view, no row built, titled, sorted or drafted, and the names of that SAME read. memberNames() builds
+ * its first-direct-chat and first-contact maps once per call (find()'s first-one-wins), so it is linear however many acis are asked.
  */
 export const chatsNamespace = 'session';
 export const activityRecordId = 'chat-activity', activityFormat = 'msgr-chat-activity/1';
@@ -77,6 +80,13 @@ export type ChatMember = Readonly<{ row: ChatRow; aci: string | null; groupId: s
  * MSGR-15.8-DESKTOP: `id` is the conversation id Report purges this computer's copy of the request's messages under.
  */
 export type RequestMember = Readonly<{ ref: string; title: string; kind: ChatKind; aci: string | null; id: string }>;
+/**
+ * MSGR-11.235-DESKTOP: what a group roster needs of ONE listed chat, all from the same read of the chat state: its kind, its groupId
+ * (null unless a group), the stored group of that read (null when the state holds none) and names() = memberNames over that read.
+ * MAIN PROCESS ONLY: groups-members.ts resolves the renderer's opaque row ref to it; no boundary returns it.
+ */
+export type ListedChat = Readonly<{ kind: ChatKind; groupId: string | null; group: AppliedState['groups'][number] | null;
+  names(acis: readonly string[]): ReadonlyMap<string, string> }>;
 export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void> }
 import { displayName, phoneLabels } from './profile.js';
 
@@ -113,6 +123,12 @@ export interface Chats {
    * synced direct chat's title, else the synced contact's username; absent when neither is known (the caller says "Someone").
    */
   memberNames(acis: readonly string[]): ReadonlyMap<string, string>;
+  /**
+   * MSGR-11.235-DESKTOP (main process only, fail closed): the chat members() lists under the opaque row `ref`, from ONE read of the
+   * chat state and members()'s listing rule without its work (no row built, sorted or titled, no drafts read); null when no listed
+   * chat has that ref or the state is unreadable. groups-members.ts reads a group's roster and its names through it.
+   */
+  listedChat(ref: string): ListedChat | null;
   /** How many message requests pending() lists (never among the rows). */
   requests(): number;
   /** MSGR-13.6-DESKTOP: the message requests (pending, not blocked, not accepted), newest first; [] when unlinked or unreadable. */
@@ -144,7 +160,9 @@ type ActivityEntry = { conversationId: string; lastActivityAt: number; unreadCou
 type Started = { id: string; recipientAci: string; startedAt: number; timerSeconds?: number };
 type Contact = { aci: string; ref: string; name: string };
 type Removed = { conversationId: string; removedAt: number };
-type View = { store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[]; accepted: ReadonlySet<string>;
+/** One conversation the list shows (listedOf): the identity and ordering inputs of a row, before any title, draft or sort. */
+type Listed = { id: string; title: string; kind: ChatKind; pinned: boolean; since: number | null; aci: string | null; groupId: string | null; timerSeconds: number };
+type View ={ store: ChatsStore; applied: AppliedState | null; activity: ActivityEntry[]; started: Started[]; accepted: ReadonlySet<string>;
   pins: ReadonlyMap<string, boolean>; removed: Removed[]; timers: ReadonlyMap<string, number>; blocks: ReadonlyMap<string, boolean> };
 type Conversation = AppliedState['conversations'][number];
 
@@ -274,37 +292,53 @@ export function createChats(ports: ChatsPorts): Chats {
     } catch { /* fail closed: no group shown */ }
     return shown;
   };
-  const memberNames = (acis: readonly string[]): ReadonlyMap<string, string> => safe((v) => {
+  /**
+   * MSGR-11.235-DESKTOP nit 2: each aci's name as a chat row names the person (membersOf), over ONE already-read view. The first direct
+   * chat and the first contact of an aci are collected once per call (a key is never overwritten: find()'s first-one-wins, a contact
+   * with no username giving ''), so asking for N acis walks the state once, not N times.
+   */
+  const namesIn = (v: View, acis: readonly string[]): ReadonlyMap<string, string> => {
     const conversations = v.applied?.conversations ?? [], out = new Map<string, string>();
     const labels = ports.profileName ? phoneLabels(conversations) : null;
+    const direct = new Map<string, Conversation>(), username = new Map<string, string>();
+    for (const c of conversations) if (c.kind === 'direct' && c.recipientAci !== undefined && !direct.has(c.recipientAci)) direct.set(c.recipientAci, c);
+    for (const c of v.applied?.contacts ?? []) if (!username.has(c.aci)) username.set(c.aci, c.username ?? '');
     for (const aci of acis) {
       if (out.has(aci) || !isLowerUuid(aci)) continue;
-      const direct = conversations.find((c) => c.kind === 'direct' && c.recipientAci === aci);
-      const username = v.applied?.contacts.find((c) => c.aci === aci)?.username ?? '';
+      const chat = direct.get(aci), user = username.get(aci) ?? '';
       // As a chat row names the person (membersOf): the profile name when known, then the synced title / username.
-      const name = ports.profileName ? ports.profileName(aci) || username || direct?.title || labels?.get(aci) || '' : direct?.title || username;
+      const name = ports.profileName ? ports.profileName(aci) || user || chat?.title || labels?.get(aci) || '' : chat?.title || user;
       if (name) out.set(aci, name);
     }
     return out;
-  }, new Map<string, string>());
-  function membersOf(v: View): ChatMember[] {
-    const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
-    // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
-    const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
-    const labels = ports.profileName ? phoneLabels(v.applied?.conversations ?? []) : null;
-    const synced = (v.applied?.conversations ?? []).filter((c) => accepted(v, c))
-      .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null as number | null,
+  };
+  const memberNames = (acis: readonly string[]): ReadonlyMap<string, string> => safe((v) => namesIn(v, acis), new Map<string, string>());
+  /**
+   * MSGR-11.235-DESKTOP nit 1: THE listing rule, shared by membersOf (which builds the rows) and listedChat (one lookup): the accepted
+   * synced conversations, then the local starts no synced direct chat supersedes, minus what Delete (this device only) hides on the
+   * latest activity. Unsorted and untitled but for `startTitle(aci)`, the title a local start shows; no draft is read.
+   */
+  const listedOf = (v: View, activity: ReadonlyMap<string, ActivityEntry>, startTitle: (aci: string) => string): Listed[] => {
+    const synced: Listed[] = (v.applied?.conversations ?? []).filter((c) => accepted(v, c))
+      .map((c) => ({ id: c.id, title: c.title ?? '', kind: c.kind, pinned: c.pinned, since: null,
         aci: c.recipientAci ?? null, groupId: c.groupId ?? null,
         // MSGR-14.9-DESKTOP: a direct chat's converged timer (timer:<aci>, LWW) over the snapshot's, so an older snapshot cannot undo a change.
         timerSeconds: c.kind === 'direct' && c.recipientAci ? v.timers.get(c.recipientAci) ?? c.timerSeconds : c.timerSeconds }));
     const taken = directAcis(v);
     // MSGR-14.9-DESKTOP: a local start keeps the default it inherited when it was started (a later default change applies to NEW chats only).
-    const local = v.started.filter((s) => !taken.has(s.recipientAci))
-      .map((s) => ({ id: s.id, title: username.get(s.recipientAci) ?? '', kind: 'direct' as ChatKind, pinned: false, since: s.startedAt as number | null,
-        aci: s.recipientAci as string | null, groupId: null as string | null,
+    const local: Listed[] = v.started.filter((s) => !taken.has(s.recipientAci))
+      .map((s) => ({ id: s.id, title: startTitle(s.recipientAci), kind: 'direct', pinned: false, since: s.startedAt,
+        aci: s.recipientAci, groupId: null,
         timerSeconds: v.timers.get(s.recipientAci) ?? s.timerSeconds ?? v.applied?.settings.defaultTimerSeconds ?? 0 }));
     const hidden = hiddenIn(v);
-    const rows = [...synced, ...local].map((c) => {
+    return [...synced, ...local].filter((c) => !hidden(c.id, lastActivity(activity.get(c.id), c.since)));
+  };
+  function membersOf(v: View): ChatMember[] {
+    const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
+    // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
+    const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
+    const labels = ports.profileName ? phoneLabels(v.applied?.conversations ?? []) : null;
+    const rows = listedOf(v, activity, (aci) => username.get(aci) ?? '').map((c) => {
       const a = activity.get(c.id), aci = c.kind === 'direct' ? c.aci : null, groupId = c.kind === 'group' ? c.groupId : null;
       // Note to Self keeps its label (Desktop.dc.html); the profile fallback names people only.
       const title = c.kind === 'noteToSelf' ? c.title || 'Note to Self'
@@ -313,7 +347,7 @@ export function createChats(ports: ChatsPorts): Chats {
         row: Object.freeze({ ref: chatRef(c.id), title, kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
           lastActivityAt: lastActivity(a, c.since), unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
           draft: draftText.get(c.id) ?? '' }) };
-    }).filter((r) => !hidden(r.id, r.row.lastActivityAt));
+    });
     // Pinned first; then newest (never-active last); then the conversation id, so equal times never reorder by arrival.
     rows.sort((x, y) => (x.row.pinned !== y.row.pinned ? (x.row.pinned ? -1 : 1)
       : (y.row.lastActivityAt ?? -1) - (x.row.lastActivityAt ?? -1) || byText(x.id, y.id)));
@@ -361,6 +395,14 @@ export function createChats(ports: ChatsPorts): Chats {
     typingMayLeaveGroup: (groupId: string) => typingMayShowGroups([groupId]).has(groupId),
     typingMayShowGroups,
     memberNames,
+    listedChat: (ref: string) => safe<ListedChat | null>((v) => {
+      const c = listedOf(v, new Map(v.activity.map((a) => [a.conversationId, a])), () => '').find((x) => chatRef(x.id) === ref);
+      if (!c) return null;
+      const groupId = c.kind === 'group' ? c.groupId : null;
+      return Object.freeze({ kind: c.kind, groupId, group: groupId ? v.applied?.groups.find((g) => g.groupId === groupId) ?? null : null,
+        // The names of THIS read; never throws, as memberNames never does.
+        names: (acis: readonly string[]) => { try { return namesIn(v, acis); } catch { return new Map<string, string>(); } } });
+    }, null),
     requests: () => safe(requestsOf, 0),
     pending: () => Object.freeze(safe(pendingOf, [])),
     contacts: () => Object.freeze(safe(namesOf, [])),

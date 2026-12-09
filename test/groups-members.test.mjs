@@ -6,10 +6,17 @@
 // authenticates under the held key); AC2: Leave stops group sends through the REAL messages.ts path, empties the stored roster
 // (no prior member data stays readable) and leaves the server roster without this account (what the phone refreshes); an
 // unanswered leave is journalled and settled by resume(). Every wait is on a production settled() signal, bounded and named.
+// MSGR-11.235-DESKTOP (review nits 1 and 2): the COST of one roster read is measured over a counting view of the same real store
+// (an idle poll is ONE chat-state read and no drafts read; names come from that read; memberNames walks the state once however
+// many acis are asked), the answers staying the production ones (pre-fix red run: fixtures/groups/prefix-red-msgr-11-235.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { storeIdentity } from '../dist/main/account-sync.js';
+import { createChats } from '../dist/main/chats.js';
 import { sealGroupState } from '../dist/main/groups-codec.js';
-import { leaveRecordId } from '../dist/main/groups-members.js';
+import { createGroupMembers, leaveRecordId } from '../dist/main/groups-members.js';
+import { readApplied } from '../dist/main/sync.js';
+import { isLowerUuid } from '../dist/main/sync-codec.js';
 import { alice, bob, bookClub, bookClubKey, groupsFixture } from './fixtures/groups/state.mjs';
 
 const GROUP = 'Book club';
@@ -290,5 +297,110 @@ test('MSGR-15.4 off-schema: an off-schema leave journal fails closed, is never o
     assert.deepEqual(x.f.h.store().get('inbox', leaveRecordId), bad);
     assert.equal(x.relay.used('PATCH').length, 0);
     assert.equal(await x.members.resume(), null);
+  } finally { await x.cleanup(); }
+});
+
+// ---- MSGR-11.235-DESKTOP: the measured cost of a roster read ------------------------------------------------------------------
+const cara = '33333333-3333-4333-8333-333333333333';
+const unknownAcis = (n) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+const shape = (rows) => rows.map((r) => [r.name, r.role, r.mine]);
+
+/**
+ * chats.ts and groups-members.ts composed as main.ts composes them over ONE counting view of the fixture's real encrypted store
+ * (the shape of fixtures/sync/harness.mjs observed(): every call forwarded, reads of profile/linked-state counted) with the chats
+ * drafts port counted. `edit` rewrites the linked state a read sees; the record's conversations / contacts arrays are index-counting
+ * proxies, so `visits()` is how many array elements any read touched (readApplied's validation pass is a constant part of it).
+ */
+function measured(x, { edit = (v) => v, profileName } = {}) {
+  const store = x.f.h.store(), count = { linked: 0, drafts: 0, conversations: 0, contacts: 0 };
+  const watched = (rows, name) => new Proxy(rows, { get: (target, key, receiver) => {
+    if (typeof key === 'string' && /^\d+$/.test(key)) count[name]++;
+    return Reflect.get(target, key, receiver);
+  } });
+  const view = Object.freeze({ [storeIdentity]: store, ids: (ns) => store.ids(ns), recordToken: (ns, id) => store.recordToken(ns, id),
+    put: (ns, id, value, batch) => store.put(ns, id, value, batch),
+    get: (ns, id) => {
+      const v = store.get(ns, id);
+      if (ns !== 'profile' || id !== 'linked-state') return v;
+      count.linked++;
+      if (v === undefined) return v;
+      const next = edit(v);
+      return { ...next, conversations: watched(next.conversations, 'conversations'), contacts: watched(next.contacts, 'contacts') };
+    } });
+  const chats = createChats({ store: () => view, linked: () => true, drafts: () => { count.drafts++; return x.f.h.mailbox.drafts(); }, now: () => x.f.h.clock.now,
+    ...(profileName ? { profileName } : {}) });
+  const members = createGroupMembers({ store: () => view, context: () => x.f.h.context(), chats: () => chats, client: () => null,
+    exclusive: (work) => x.f.h.sync.exclusive(work) });
+  return { chats, members, count, visits: () => count.conversations + count.contacts };
+}
+
+test('MSGR-11.235 N1: an idle roster poll costs ONE chat-state read and reads no drafts (the listed chat is looked up: no rows built, sorted or named); the answer is the production one', async () => {
+  const x = await groupsFixture();
+  try {
+    const ref = await x.ref(GROUP), directRef = await x.ref('Alice Liddell'), m = measured(x), production = x.members.roster(ref, '');
+    const first = m.members.roster(ref, '');
+    assert.deepEqual(shape(first.rows), shape(production.rows), 'the same names, role words and own row');
+    assert.deepEqual([first.count, first.manage, first.levels, first.rows.length], [production.count, true, production.levels, production.rows.length]);
+    assert.match(first.stamp, /^[0-9a-f]{16}$/);
+    m.count.linked = 0; m.count.drafts = 0;
+    const idle = m.members.roster(ref, first.stamp);
+    assert.deepEqual([idle.count, idle.manage, idle.levels, idle.stamp, idle.rows], [first.count, true, first.levels, first.stamp, []], 'nothing changed: no rows');
+    assert.deepEqual([m.count.linked, m.count.drafts], [1, 0], 'ONE linked-state read and no drafts read for an idle poll');
+    // Behavior controls: an unlisted ref is not found, a direct chat's row ref and a malformed ref are refused whole, an unreadable chat state is not found.
+    assert.equal(m.members.roster('f'.repeat(32), ''), null);
+    assert.throws(() => m.members.roster(directRef, ''), /group refused/);
+    assert.throws(() => m.members.roster('not-a-ref', ''), /group refused/);
+    const unreadable = measured(x, { edit: () => { throw new Error('chat state unreadable'); } });
+    assert.equal(unreadable.members.roster(ref, ''), null);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.235 N2: a roster whose stamp moved names its members from the SAME chat-state read (one read, not three); memberNames walks the state once however many acis are asked', async () => {
+  const x = await groupsFixture();
+  try {
+    // Alice (who has a direct chat) is also on the roster, so a resolved name shows besides You and the untitled Bob.
+    const withAlice = (v) => ({ ...v, groups: v.groups.map((g) => (g.groupId === bookClub ? { ...g, members: [...g.members, { aci: alice, role: 'member' }] } : g)) });
+    const ref = await x.ref(GROUP), m = measured(x, { edit: withAlice });
+    const roster = m.members.roster(ref, '');
+    assert.deepEqual(shape(roster.rows), [['You', 'admin', true], ['Unknown', 'member', false], ['Alice Liddell', 'member', false]], 'names, roles and own row as the production service answers');
+    assert.equal(m.count.linked, 1, 'ONE chat-state read for the roster AND its names');
+    // memberNames: the same number of element visits for one unknown aci as for forty (maps built once, never a scan per aci).
+    const visited = (acis) => { const w = measured(x); w.chats.memberNames(acis); return w.visits(); };
+    const one = visited(unknownAcis(1)), many = visited(unknownAcis(40));
+    assert.ok(one > 0, 'the counter sees the state being read');
+    assert.equal(many, one, 'asking for 40 acis walks the conversations and contacts no more than asking for 1');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.235 control: memberNames answers the find-based rule (the first direct chat and contact win; unknown and malformed acis are absent; profile names and phone labels keep their precedence)', async () => {
+  const x = await groupsFixture();
+  try {
+    // Duplicate direct chats appended after the first of each person: Alice twice, Cara's untitled one then a titled one, Bob's
+    // untitled one then a titled one. A map that overwrote a key, or skipped an untitled first chat, would answer differently.
+    const duplicated = (v) => {
+      const { title: _title, ...untitled } = v.conversations.find((c) => c.recipientAci === alice);
+      const direct = (id, aci, title) => ({ ...untitled, id, recipientAci: aci, ...(title ? { title } : {}) });
+      return { ...v, conversations: [...v.conversations, direct('dup-alice', alice, 'Alice Two'), direct('dup-cara', cara, 'Cara Two'), direct('bob-a', bob), direct('bob-b', bob, 'Robert')] };
+    };
+    // The rule before MSGR-11.235, written out over the same state: find() for the chat and the contact, phoneLabels() under a profile port.
+    const reference = (state, acis, profile) => {
+      const labels = new Map(), out = new Map();
+      for (const c of state.conversations) if (c.kind === 'direct' && c.recipientAci && c.title && !labels.has(c.recipientAci)) labels.set(c.recipientAci, c.title);
+      for (const aci of acis) {
+        if (out.has(aci) || !isLowerUuid(aci)) continue;
+        const direct = state.conversations.find((c) => c.kind === 'direct' && c.recipientAci === aci);
+        const username = state.contacts.find((c) => c.aci === aci)?.username ?? '';
+        const name = profile ? profile(aci) || username || direct?.title || labels.get(aci) || '' : direct?.title || username;
+        if (name) out.set(aci, name);
+      }
+      return out;
+    };
+    const state = duplicated(readApplied(x.f.h.store())), acis = [x.own, bob, alice, cara, unknownAcis(1)[0], 'bad', alice];
+    const profile = (aci) => (aci === alice ? 'Ally' : undefined);
+    const plain = measured(x, { edit: duplicated }).chats.memberNames(acis), withProfile = measured(x, { edit: duplicated, profileName: profile }).chats.memberNames(acis);
+    assert.deepEqual([...reference(state, acis)], [[alice, 'Alice Liddell'], [cara, 'cara.07']], 'the reference itself says what the rule gives');
+    assert.deepEqual([...plain], [...reference(state, acis)]);
+    assert.deepEqual([...reference(state, acis, profile)], [[bob, 'Robert'], [alice, 'Ally'], [cara, 'cara.07']], 'in the order asked: Bob\'s untitled first chat falls through to the first phone label');
+    assert.deepEqual([...withProfile], [...reference(state, acis, profile)]);
   } finally { await x.cleanup(); }
 });
