@@ -1,0 +1,148 @@
+/* New story (MSGR-23.20-DESKTOP): the ONE theme file of the story composer dialog (story-compose.js), laid out as the board's design
+   of record design/msgr/StoryCompose.dc.html (the phone "New text story" artboard) shown as a centred 390 px modal over a scrim.
+   The artboard's --bg / --surface / --line / --line-strong / --muted / --accent / --on-accent are tokens.css's --color-* (same
+   names, MSGR-12.3-DESKTOP); every other reference value is named once below (--sc-*) so it can be swapped for a design-system
+   token later. The six story background colours are WIRE values (content-schema.md `story`: the document carries the hex), so
+   they are named here and selected by the canvas's / swatch's data attribute, never written inline.
+   Named gaps: the artboard's 56 px status-bar inset and 844 px phone height are not copied (the dialog is as tall as its content
+   and scrolls inside the viewport); its Text / Photo / Video tabs ship with the photo / video piece; it has no artboard for the
+   link field, the link chip or the discard confirm (the confirm reuses workspace.css .folder-confirm); the artboard's Bricolage
+   Grotesque / Hanken Grotesk / JetBrains Mono come from tokens.css's --font-* and fall back to system-ui (the CSP blocks remote font
+   sheets and none is bundled). */
+:root {
+  --sc-panel-width: 390px;            /* reference artboard width */
+  --sc-scrim: rgba(0, 0, 0, 0.5);     /* the ticket's scrim */
+  --sc-panel-radius: var(--radius-5);
+  --sc-head-height: 48px;             /* reference header row: height 48px, padding 0 8px */
+  --sc-head-pad: 0 8px;
+  --sc-close: 44px;                   /* reference Cancel: 44 px, 22 px glyph */
+  --sc-close-icon: 22px;
+  --sc-canvas-margin: 14px 16px 0 16px; /* reference canvas: margin 14px 16px 0; height 440px; radius 24px; padding 28px */
+  --sc-canvas-height: 440px;
+  --sc-canvas-radius: 24px;
+  --sc-canvas-pad: 28px;
+  --sc-canvas-clear: calc(var(--sc-tool-inset) + var(--sc-tool) + var(--sc-tool-gap) - var(--sc-canvas-pad)); /* how far the tools and the link chip reach past the padding: the text keeps that clear, the canvas keeps its 28px padding */
+  --sc-ink: rgb(255, 255, 255);       /* reference canvas text and tool glyphs: white on every story colour */
+  --sc-text-size: 2rem;               /* reference text: 700 32px, line-height 1.15 (type in rem: MSGR-16.5 AC2) */
+  --sc-text-weight: 700;
+  --sc-text-leading: 1.15;
+  --sc-tool: 40px;                    /* reference tools: 40 px, radius 13px, rgba(0,0,0,.28), 6px apart, 12px from the top right */
+  --sc-tool-radius: 13px;
+  --sc-tool-bg: rgba(0, 0, 0, 0.28);
+  --sc-tool-gap: 6px;
+  --sc-tool-inset: 12px;
+  --sc-tool-size: 1.0625rem;          /* reference "Aa": 700 17px */
+  --sc-tool-icon: 18px;
+  --sc-swatch: 32px;                  /* reference swatches: 32 px, radius 12px, 12px apart, 16px below the canvas */
+  --sc-swatch-radius: 12px;
+  --sc-swatch-gap: 12px;
+  --sc-swatch-top: 16px;
+  --sc-ring: 0 0 0 3px var(--color-bg), 0 0 0 5px var(--color-accent); /* reference selected swatch box-shadow */
+  --sc-card-margin: 18px 16px 0 16px; /* reference Send to card: margin 18px 16px 0; radius 18px */
+  --sc-card-radius: 18px;
+  --sc-card-title-pad: 12px 16px 6px 16px; /* reference heading: 13px 600 .6px uppercase muted */
+  --sc-card-title-size: 0.8125rem;
+  --sc-card-title-tracking: 0.6px;
+  --sc-row: 48px;                     /* reference rows: min-height 48px, padding 0 16px, gap 12px, 1px line between */
+  --sc-row-pad: 0 16px;
+  --sc-row-gap: 12px;
+  --sc-line: 1px;
+  --sc-radio: 20px;                   /* reference radio: 20 px, 2px border, 10 px dot */
+  --sc-radio-border: 2px;
+  --sc-radio-dot: 10px;
+  --sc-row-title: 0.9375rem;          /* reference row title 600 15px, sub 12px muted */
+  --sc-row-sub: 0.75rem;
+  --sc-foot-margin: 16px 16px 34px 16px; /* reference footer: margin auto 16px 34px; gap 12px; 12px muted, line-height 1.4 */
+  --sc-foot-gap: 12px;
+  --sc-foot-size: 0.75rem;
+  --sc-foot-leading: 1.4;
+  --sc-post-height: 48px;             /* reference Post: 48 px, padding 0 22px, radius 16px, 600 16px, 8px gap, 18 px arrow */
+  --sc-post-pad: 0 22px;
+  --sc-post-radius: 16px;
+  --sc-post-size: 1rem;
+  --sc-post-gap: 8px;
+  --sc-disabled-opacity: 0.5;
+  --sc-chip-radius: 13px;
+  --sc-focus-ring: 2px;
+  /* The six story backgrounds (content-schema.md `story`, the producer's exact strings). */
+  --sc-bg-moss: #3E6B14;
+  --sc-bg-ocean: #1F5F8B;
+  --sc-bg-plum: #6B3FA0;
+  --sc-bg-clay: #B4532A;
+  --sc-bg-ink: #1C2226;
+  --sc-bg-rose: #A8325E;
+}
+
+.story-compose { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; background: var(--sc-scrim); overflow-y: auto; }
+.story-compose[hidden] { display: none; }
+.story-compose-panel { width: var(--sc-panel-width); max-width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column;
+  border-radius: var(--sc-panel-radius); background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }
+.story-compose-head { display: flex; align-items: center; height: var(--sc-head-height); padding: var(--sc-head-pad); flex-shrink: 0; }
+.story-compose-close { width: var(--sc-close); height: var(--sc-close); padding: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.story-compose-close .icon { width: var(--sc-close-icon); height: var(--sc-close-icon); }
+
+.story-canvas { position: relative; flex-shrink: 0; margin: var(--sc-canvas-margin); height: var(--sc-canvas-height); box-sizing: border-box; padding: var(--sc-canvas-pad);
+  border-radius: var(--sc-canvas-radius); display: flex; align-items: center; justify-content: center; background: var(--sc-bg-moss); }
+.story-canvas[data-background="moss"], .story-swatch[data-swatch="moss"] { background: var(--sc-bg-moss); }
+.story-canvas[data-background="ocean"], .story-swatch[data-swatch="ocean"] { background: var(--sc-bg-ocean); }
+.story-canvas[data-background="plum"], .story-swatch[data-swatch="plum"] { background: var(--sc-bg-plum); }
+.story-canvas[data-background="clay"], .story-swatch[data-swatch="clay"] { background: var(--sc-bg-clay); }
+.story-canvas[data-background="ink"], .story-swatch[data-swatch="ink"] { background: var(--sc-bg-ink); }
+.story-canvas[data-background="rose"], .story-swatch[data-swatch="rose"] { background: var(--sc-bg-rose); }
+.story-text-input { width: 100%; max-height: calc(100% - 2 * var(--sc-canvas-clear)); box-sizing: border-box; margin: var(--sc-canvas-clear) 0; padding: 0; border: 0; resize: none; overflow-y: auto; background: transparent;
+  color: var(--sc-ink); text-align: center; font-family: var(--font-display); font-weight: var(--sc-text-weight); font-size: var(--sc-text-size); line-height: var(--sc-text-leading); field-sizing: content; }
+.story-canvas[data-font="body"] .story-text-input { font-family: var(--font-body); }
+.story-canvas[data-font="mono"] .story-text-input { font-family: var(--font-mono); }
+.story-text-input::placeholder { color: var(--sc-ink); opacity: var(--sc-disabled-opacity); }
+.story-text-input:focus { outline: none; }
+.story-canvas:focus-within { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: var(--sc-focus-ring); }
+.story-tools { position: absolute; top: var(--sc-tool-inset); right: var(--sc-tool-inset); display: flex; gap: var(--sc-tool-gap); }
+.story-tool { width: var(--sc-tool); height: var(--sc-tool); padding: 0; border: 0; border-radius: var(--sc-tool-radius); background: var(--sc-tool-bg); color: var(--sc-ink);
+  font-family: var(--font-display); font-weight: var(--sc-text-weight); font-size: var(--sc-tool-size); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.story-tool .icon { width: var(--sc-tool-icon); height: var(--sc-tool-icon); }
+.story-link-chip { position: absolute; left: var(--sc-tool-inset); right: var(--sc-tool-inset); bottom: var(--sc-tool-inset); display: flex; align-items: center; gap: var(--sc-tool-gap);
+  padding-left: var(--sc-tool-inset); border-radius: var(--sc-chip-radius); background: var(--sc-tool-bg); color: var(--sc-ink); font-size: var(--sc-foot-size); }
+.story-link-chip[hidden], .story-link-form[hidden] { display: none; }
+.story-link-chip-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-link-remove { width: var(--sc-tool); height: var(--sc-tool); padding: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.story-link-remove .icon { width: var(--sc-tool-icon); height: var(--sc-tool-icon); }
+.story-link-form { display: flex; gap: var(--sc-row-gap); margin: var(--sc-swatch-top) 16px 0 16px; }
+.story-link-input { flex: 1; min-width: 0; min-height: var(--size-control); box-sizing: border-box; padding: 0 var(--space-3); border: var(--sc-line) solid var(--color-line);
+  border-radius: var(--sc-swatch-radius); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.story-link-add { min-width: var(--size-control); min-height: var(--size-control); padding: 0 var(--space-4); border: var(--sc-line) solid var(--color-line);
+  border-radius: var(--sc-swatch-radius); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
+.story-link-note { margin: 0 16px; font-size: var(--sc-foot-size); color: var(--color-warn); }
+.story-link-note:empty { display: none; }
+
+.story-backgrounds { display: flex; justify-content: center; gap: var(--sc-swatch-gap); margin-top: var(--sc-swatch-top); flex-shrink: 0; }
+.story-swatch { width: var(--sc-swatch); height: var(--sc-swatch); border-radius: var(--sc-swatch-radius); cursor: pointer; }
+.story-swatch[aria-checked="true"] { box-shadow: var(--sc-ring); }
+.story-swatch:focus-visible { outline: var(--sc-focus-ring) solid var(--color-text); outline-offset: calc(3 * var(--sc-focus-ring) + var(--sc-focus-ring)); }
+
+.story-send-to { margin: var(--sc-card-margin); border-radius: var(--sc-card-radius); background: var(--color-surface); overflow: hidden; flex-shrink: 0; }
+.story-send-title { padding: var(--sc-card-title-pad); font-size: var(--sc-card-title-size); font-weight: 600; letter-spacing: var(--sc-card-title-tracking); text-transform: uppercase; color: var(--color-muted); }
+.story-audience-row { display: flex; align-items: center; gap: var(--sc-row-gap); min-height: var(--sc-row); padding: var(--sc-row-pad); border-top: var(--sc-line) solid var(--color-line); cursor: default; }
+.story-audience-row:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--sc-focus-ring)); }
+.story-radio { width: var(--sc-radio); height: var(--sc-radio); border-radius: 50%; box-sizing: border-box; border: var(--sc-radio-border) solid var(--color-line-strong);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.story-radio-dot { width: var(--sc-radio-dot); height: var(--sc-radio-dot); border-radius: 50%; background: transparent; }
+.story-audience-row[aria-checked="true"] .story-radio { border-color: var(--color-accent); }
+.story-audience-row[aria-checked="true"] .story-radio-dot { background: var(--color-accent-fade); }
+.story-audience-text { flex: 1; display: flex; flex-direction: column; }
+.story-audience-name { font-weight: 600; font-size: var(--sc-row-title); }
+.story-audience-sub { font-size: var(--sc-row-sub); color: var(--color-muted); }
+
+.story-compose-foot { display: flex; align-items: center; gap: var(--sc-foot-gap); margin: var(--sc-foot-margin); flex-shrink: 0; }
+.story-compose-hint { flex: 1; font-size: var(--sc-foot-size); color: var(--color-muted); line-height: var(--sc-foot-leading); }
+.story-post { height: var(--sc-post-height); padding: var(--sc-post-pad); border: 0; border-radius: var(--sc-post-radius); background: var(--color-accent-fade); color: var(--color-on-accent);
+  font-family: inherit; font-weight: 600; font-size: var(--sc-post-size); display: flex; align-items: center; gap: var(--sc-post-gap); cursor: pointer; }
+.story-post .icon { width: var(--sc-tool-icon); height: var(--sc-tool-icon); }
+.story-post:disabled { opacity: var(--sc-disabled-opacity); cursor: default; }
+.story-compose[aria-busy="true"] .story-post { cursor: progress; }
+.story-compose-note { margin: 0 16px 16px 16px; font-size: var(--sc-foot-size); color: var(--color-warn); }
+.story-compose-note:empty { display: none; }
+.story-compose-close:focus-visible, .story-tool:focus-visible, .story-link-remove:focus-visible, .story-post:focus-visible, .story-link-add:focus-visible {
+  outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: var(--sc-focus-ring); }
+
+/* The list header's two 44 px buttons (New story beside Story settings; both workspace.css .stories-settings). */
+.stories-actions { display: flex; gap: var(--space-2); }

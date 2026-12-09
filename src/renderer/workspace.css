@@ -929,8 +929,9 @@ body[data-view="stories"] .stories:not([hidden]) { display: flex; flex: 1 1 auto
   border-radius: var(--st-button-radius); background: none; color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .stories-settings .icon { width: var(--st-icon); height: var(--st-icon); }
 
+/* MSGR-23.20-DESKTOP: the card is a button (it opens New story, story-compose.js): the button's own border, font and colour reset. */
 .stories-mine { margin: var(--st-mine-margin); padding: var(--st-mine-pad); border-radius: var(--st-mine-radius); background: var(--color-surface);
-  display: flex; align-items: center; gap: var(--st-gap); }
+  display: flex; align-items: center; gap: var(--st-gap); border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .stories-mine-sub { font-size: var(--st-sub-size); color: var(--color-muted); line-height: var(--st-sub-leading); }
 
 .story-avatar { position: relative; width: var(--st-avatar); height: var(--st-avatar); flex-shrink: 0; }
@@ -953,7 +954,7 @@ body[data-view="stories"] .stories:not([hidden]) { display: flex; flex: 1 1 auto
   border: 0; border-radius: var(--st-row-radius); background: transparent; color: var(--color-text); font: inherit; width: 100%; cursor: pointer; }
 .story-row[data-section="viewed"] { opacity: var(--st-viewed-opacity); }
 .story-row[aria-current="true"] { background: var(--color-surface); }
-.story-row:focus-visible, .stories-settings:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.story-row:focus-visible, .stories-settings:focus-visible, .stories-mine:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 
 /* Always in the accessibility tree beside the view (which can be hidden), using the existing live-region clipping values. */
 .stories-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;

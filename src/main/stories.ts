@@ -7,12 +7,12 @@ import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { activeIn } from './messages-group.js';
 import { blockDecides } from './messages-policy.js';
-import { isStoryGroupId, storyBackgrounds, storyFonts, type PeerStory, type StoryText } from './messages-codec.js';
+import { httpsUrl, isStoryGroupId, storyBackgrounds, storyFonts, type PeerStory, type StoryText } from './messages-codec.js';
 import { readApplied } from './sync.js';
 import { isLowerUuid } from './sync-codec.js';
 
 /**
- * The Stories list's main-process side (MSGR-23.4-DESKTOP; receive only: posting is MSGR-23.10-DESKTOP, the viewer MSGR-23.7-DESKTOP).
+ * The Stories list's main-process side (MSGR-23.4-DESKTOP; receiving: posting is stories-post.ts, MSGR-23.20-DESKTOP, over acceptedDirect() / myStoryAudience() below; the viewer MSGR-23.7-DESKTOP).
  * The producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, read by messages-codec.ts; this module owns what happens next.
  *   - accept(): messages.ts hands over every decrypted story (an envelope tagged `story`, authorized before decryption like any
  *     other: a blocked or unknown sender never reaches here). It is kept ONLY while the local Stories switch is on, from an aci
@@ -94,10 +94,9 @@ const keysAre = (v: Record<string, unknown>, fields: readonly string[]) => { con
 const entryFields = ['authorAci', 'timestamp', 'groupId', 'text', 'attachment', 'caption', 'link', 'receivedAt', 'expiresAt', 'viewed'] as const;
 const validText = (t: unknown) => t === null || (isObject(t) && keysAre(t, ['body', 'background', 'font']) && typeof t.body === 'string'
   && (storyBackgrounds as readonly unknown[]).includes(t.background) && (storyFonts as readonly unknown[]).includes(t.font));
-const https = (v: unknown) => { try { return typeof v === 'string' && new URL(v).protocol === 'https:'; } catch { return false; } };
 const validEntry = (e: unknown): e is StoredStory => isObject(e) && keysAre(e, entryFields) && isLowerUuid(e.authorAci) && time(e.timestamp)
   && (e.groupId === null || isStoryGroupId(e.groupId)) && validText(e.text) && (e.attachment === null || decodeFile(e.attachment) !== null)
-  && (e.text === null) !== (e.attachment === null) && optText(e.caption) && (e.link === null || https(e.link)) && time(e.receivedAt)
+  && (e.text === null) !== (e.attachment === null) && optText(e.caption) && (e.link === null || httpsUrl(e.link)) && time(e.receivedAt)
   && time(e.expiresAt) && e.expiresAt === Math.min(e.timestamp, e.receivedAt) + storyLifetimeMs && typeof e.viewed === 'boolean';
 /** The stored stories: [] when absent, null when off-schema (fail closed: never listed, never overwritten). */
 export function readStories(store: Pick<StoriesStore, 'get' | 'ids'>, ids: readonly string[] = store.ids(storiesNamespace)): StoredStory[] | null {
@@ -132,17 +131,40 @@ export function syncedTitles(store: Pick<StoriesStore, 'get'>): StoryTitles {
 /** The meta line's age: "N min ago" under an hour, "N h ago" after (whole units, never negative). */
 export const storyAge = (ms: number) => (ms < 3_600_000 ? `${Math.floor(Math.max(0, ms) / 60_000)} min ago` : `${Math.floor(ms / 3_600_000)} h ago`);
 
+type AudienceReads = Readonly<{ applied: ReturnType<typeof readApplied>; versions: ReturnType<typeof readAccountState>['versions']; convs: NonNullable<ReturnType<typeof readApplied>>['conversations'] }>;
+/** The two records the audience rule reads; throws on an unreadable one (every caller fails closed). */
+const audienceReads = (store: StoriesStore): AudienceReads => {
+  const applied = readApplied(store);
+  return { applied, versions: readAccountState(store).versions, convs: applied?.conversations ?? [] };
+};
+/**
+ * MSGR-23.20-DESKTOP: THE accepted-direct rule stories share both ways (accept() admits a direct story by it; stories-post.ts posts
+ * "My story" to exactly the acis it admits): a lowercase aci, not blocked (messages-policy.ts blockDecides), whose synced direct
+ * conversation is accepted (requestState or this account's accept: key; a synced pending one supersedes a local start), else a
+ * locally started direct chat chats.ts lists. Throws on an unreadable state.
+ */
+export function acceptedDirect(store: StoriesStore, aci: string, members: StoriesPorts['members'], reads: AudienceReads = audienceReads(store)): boolean {
+  if (!isLowerUuid(aci) || blockDecides(reads.versions, reads.convs, aci)) return false;
+  const direct = reads.convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
+  if (direct) return direct.requestState === 'accepted' || acceptedPeers(store).has(aci);
+  return members?.().some((m) => m.row.kind === 'direct' && m.aci === aci) ?? false;
+}
+/** MSGR-23.20-DESKTOP: "My story"'s audience NOW: every aci acceptedDirect() admits, deduplicated and sorted, never this account's own. Throws on an unreadable state. */
+export function myStoryAudience(store: StoriesStore, ownAci: string, members: StoriesPorts['members']): string[] {
+  const reads = audienceReads(store), rows = members?.() ?? [], listed = () => rows;
+  const candidates = new Set([...reads.convs.filter((c) => c.kind === 'direct').map((c) => c.recipientAci), ...rows.filter((m) => m.row.kind === 'direct').map((m) => m.aci)]);
+  return [...candidates].filter((aci): aci is string => typeof aci === 'string' && aci !== ownAci && acceptedDirect(store, aci, listed, reads)).sort();
+}
+
 /** Who may post: the rule over the store as it is NOW (fails closed on an unreadable state). */
 function admits(store: StoriesStore, aci: string, story: PeerStory, groupTag: string | null, members: StoriesPorts['members']): StoryRefusal {
   if (groupTag !== null && story.groupId !== groupTag) return 'unsupported';
   try {
-    const applied = readApplied(store), versions = readAccountState(store).versions, convs = applied?.conversations ?? [];
+    const reads = audienceReads(store);
     if (!isLowerUuid(aci)) return 'unknown-sender';
-    if (blockDecides(versions, convs, aci)) return 'blocked';
-    if (story.groupId !== null) return activeIn(applied, story.groupId, aci) ? null : 'unknown-sender';
-    const direct = convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
-    if (direct) return direct.requestState === 'accepted' || acceptedPeers(store).has(aci) ? null : 'unknown-sender';
-    return members?.().some((m) => m.row.kind === 'direct' && m.aci === aci) ? null : 'unknown-sender';
+    if (blockDecides(reads.versions, reads.convs, aci)) return 'blocked';
+    if (story.groupId !== null) return activeIn(reads.applied, story.groupId, aci) ? null : 'unknown-sender';
+    return acceptedDirect(store, aci, members, reads) ? null : 'unknown-sender';
   } catch { return 'unavailable'; }
 }
 

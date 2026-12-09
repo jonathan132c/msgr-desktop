@@ -1,5 +1,7 @@
 import type { CapabilityHandlersFor } from './security.js';
 import type { Stories, StorySnapshot } from './stories.js';
+import type { StoryPoster } from './stories-post.js';
+import { storyPostFailedNote } from './stories-security.js';
 
 /**
  * The Stories list capabilities (MSGR-23.4-DESKTOP), reached only through dispatchCapability(). No aci, group id, timestamp,
@@ -12,13 +14,18 @@ import type { Stories, StorySnapshot } from './stories.js';
  *     found: false outside it, after any effective change, store replacement or the snapshot's first expiry (even before a
  *     sweep). Validity is checked without deriving the list again; N row requests cost N constant-time snapshot lookups.
  *   - stories.setEnabled {on} -> {done}: the Settings > Privacy switch (local to this computer); off deletes every stored story.
+ *   - stories.post {text, background, font, link, audience} -> {state posted | failed | refused | unavailable, note}
+ *     (MSGR-23.20-DESKTOP): ONE text story to My story through stories-post.ts (which re-validates the input whole); `note` is
+ *     the main process's failure copy on `failed` (stories-security.ts storyPostFailedNote), else ''. No poster (unlinked) is
+ *     `unavailable`. Nothing about who received it crosses.
  * Without a service every call answers the empty / off form; a non-integer index refuses the whole call. Nothing logs.
  */
 export const maxListedStories = 500;
 const refused = () => new Error('stories refused');
 const empty = Object.freeze({ schemaVersion: 1, found: false, ref: '', name: '', meta: '', section: '', group: false });
 
-export function storiesBoundary(service: () => Stories | null): CapabilityHandlersFor<'stories.status' | 'stories.list' | 'stories.setEnabled'> {
+export function storiesBoundary(service: () => Stories | null, poster: () => StoryPoster | null = () => null):
+  CapabilityHandlersFor<'stories.status' | 'stories.list' | 'stories.setEnabled' | 'stories.post'> {
   let snapshot: StorySnapshot | null = null, owner: Stories | null = null;
   return Object.freeze({
     'stories.status': () => {
@@ -38,6 +45,10 @@ export function storiesBoundary(service: () => Stories | null): CapabilityHandle
       const s = service();
       snapshot = null; owner = null;
       return { schemaVersion: 1, done: s ? await s.setEnabled(on) : false };
+    },
+    'stories.post': async ({ text, background, font, link, audience }) => {
+      const p = poster(), state = p ? await p.post({ text, background, font, link, audience }) : 'unavailable';
+      return { schemaVersion: 1, state, note: state === 'failed' ? storyPostFailedNote : '' };
     },
   });
 }

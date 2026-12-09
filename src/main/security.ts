@@ -2,6 +2,7 @@ import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
 import { groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js';
+import { storiesRequestOk, storiesResponseOk, storyCapabilities, type StoriesContract } from './stories-security.js';
 
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -225,7 +226,8 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * this public registry. The private decoder/output port is bound to its own sandboxed host, without this preload.
  * stories.status, stories.list and stories.setEnabled (MSGR-23.4-DESKTOP, stories-boundary.ts, newest last): the Stories rail
  * entry's switch state and change revision, one list row by index (name, meta line, New / Viewed, an opaque per-launch ref) and
- * the local Settings > Privacy Stories switch (off deletes every stored story). No aci, group id, content or key crosses.
+ * the local Settings > Privacy Stories switch (off deletes every stored story); MSGR-23.20-DESKTOP stories.post posts one text story
+ * to My story (stories-security.ts bounds it). No aci, group id or key crosses; only stories.post carries the story's own text in.
  * privacy.status and privacy.set (MSGR-16.1-DESKTOP, privacy-boundary.ts, newest last): the Privacy screen's four effective
  * settings (read receipts, typing indicators, who can see / find this account by number; fail closed while not synced) and
  * one change by setting name + value from closed lists, applied locally first, then ONE sealed own-device privacySync /
@@ -407,11 +409,7 @@ export const capabilities = Object.freeze({
   'voice.recordStop': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: recordView }),
   'voice.recordCancel': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: recordView }),
   'voice.recordSend': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: recordView }),
-  'stories.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' }) as FieldSpec }),
-  'stories.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
-    response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' }) as FieldSpec }),
-  'stories.setEnabled': Object.freeze({ request: Object.freeze({ on: 'boolean' }) as FieldSpec, response: folderDone }),
+  ...storyCapabilities, // MSGR-23.4-DESKTOP's three + MSGR-23.20-DESKTOP stories.post (shapes in stories-security.ts), at their registry position
   'privacy.status': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean', numberVisibility: 'string',
       findByNumber: 'string' }) as FieldSpec }),
@@ -435,7 +433,7 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
-export interface CapabilityContract extends GroupsContract {
+export interface CapabilityContract extends GroupsContract, StoriesContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
   'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
@@ -552,9 +550,6 @@ export interface CapabilityContract extends GroupsContract {
   'voice.recordStop': { request: Record<string, never>; response: RecordView };
   'voice.recordCancel': { request: Record<string, never>; response: RecordView };
   'voice.recordSend': { request: Record<string, never>; response: RecordView };
-  'stories.status': { request: Record<string, never>; response: { schemaVersion: number; enabled: boolean; rows: number; revision: number } };
-  'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
-  'stories.setEnabled': { request: { on: boolean }; response: FolderDone };
   'privacy.status': { request: Record<string, never>; response: { schemaVersion: number; synced: boolean; readReceipts: boolean; indicators: boolean;
     numberVisibility: string; findByNumber: string } };
   'privacy.set': { request: { setting: string; value: string }; response: FolderDone };
@@ -641,7 +636,7 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
   if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
     || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
-  if (Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
+  if ((Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) || !storiesRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -688,7 +683,7 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
       || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
-      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response))
+      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response)) || !storiesResponseOk(verdict.channel, response)
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
       || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||
         (response.entries as RecordDevice[]).length !== (response.refreshed ? response.devices : 0)))

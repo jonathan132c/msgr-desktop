@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { authorVerdict, layoutDigest, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
+import { storyComposeVerdict } from './layout/story-compose.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
@@ -56,6 +57,17 @@ for (const { name, report } of reports) {
       const green = m.avatars.find((a) => a.tint === 'green');
       assert.deepEqual(m.mine, { bg: green.bg, ink: green.ink });
     }
+  });
+  // MSGR-23.20-DESKTOP AC2 / AC3 / AC6: re-derived from the retained measurement, never the pass flags alone.
+  test(`MSGR-23.20 ${name}: New story is a centred 390 px dialog over the rgba(0,0,0,.5) scrim, its canvas measured Ocean, its controls at the artboard's sizes, capped at 700 characters`, () => {
+    const m = report.measurements.storyCompose;
+    assert.ok(m, 'the report measured New story');
+    assert.deepEqual(storyComposeVerdict(m), [true, true, true]);
+    assert.equal(m.panel.w, 390); assert.equal(m.scrimBg, 'rgba(0, 0, 0, 0.5)'); assert.deepEqual([m.scrim.w, m.scrim.h], [m.viewport.w, m.viewport.h]);
+    assert.ok(Math.abs(m.panel.x - (m.viewport.w - m.panel.right)) <= 1, 'centred horizontally');
+    assert.equal(m.canvas.bg, 'rgb(31, 95, 139)', 'the canvas is #1F5F8B'); assert.equal(m.canvas.box.h, 440);
+    assert.deepEqual([m.compose.w, m.compose.h, m.compose.y], [44, 44, m.settings.y], 'New story is 44 px beside Story settings');
+    assert.equal(m.maxChars, 700, '701 typed, 700 kept');
   });
   // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
   test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {
