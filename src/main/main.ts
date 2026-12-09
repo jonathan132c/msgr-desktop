@@ -83,6 +83,7 @@ import { createDisappearing } from './disappearing.js';
 import { disappearingBoundary } from './disappearing-boundary.js';
 import { createStories } from './stories.js';
 import { storiesBoundary } from './stories-boundary.js';
+import { createStoryPoster } from './stories-post.js';
 import { createPrivacy } from './privacy.js';
 import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
@@ -438,6 +439,9 @@ const disappearing = createDisappearing({ store: () => openStore, linked: () => 
 // Stories (MSGR-23.4-DESKTOP): received stories (messages.ts hands each decrypted one over) each kept in a sealed inbox/story/ record
 // of the same store, swept at launch (composeLink, before the link flow) and by ONE unref'd timer for the next expiresAt.
 const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
+// MSGR-23.20-DESKTOP: posting a text story to My story (stories-post.ts): the same accepted-direct rule, the message path's storyLane() and sendNow.
+const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members(),
+  timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 // The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
 // ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
 const privacy = createPrivacy({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
@@ -642,7 +646,7 @@ void app.whenReady().then(async () => {
     ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }),
     ...appearanceBoundary(() => appearance, paintTheme), // MSGR-16.5-DESKTOP: System / Light / Dark per device.
     // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
-    ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)),
+    ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null), () => (link.context().state === 'ready-for-initial-sync' ? storyPoster : null)),
     // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
     ...privacyBoundary(() => privacy),
     // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once.

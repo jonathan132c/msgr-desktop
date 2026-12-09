@@ -214,12 +214,19 @@ test('MSGR-27.16 AC6: a progress bar or timer 4 px tall or less keeps the flat a
   }
 });
 
-test('MSGR-27.16 AC6 named gaps: no selected radio dot is drawn and the Stories viewer (MSGR-23.7) is not built, so neither has an accent control yet', async () => {
+test('MSGR-27.16 AC6 named gaps: the Stories viewer (MSGR-23.7) is not built, so it has no accent control yet; MSGR-23.20-DESKTOP\'s selected radio dot takes the fade', async () => {
   const html = await read('src/renderer/index.html');
   assert.match(html, /<div class="stories-stage"><\/div>/, 'the viewer area is still empty; its accent controls must take the fade once built');
   assert.doesNotMatch(html, /type="radio"/, 'no native radio');
-  assert.ok(!componentRules.some((r) => r.selectors.some((s) => /radio/.test(s))), 'no radio-dot rule');
+  // MSGR-23.20-DESKTOP: New story's Send to row draws the first selected radio dot; its fill is the fade, never the flat accent.
+  const radio = componentRules.filter((r) => r.selectors.some((s) => /radio/.test(s)) && FILL.some((p) => declsOf(r)[p] !== undefined && /accent/.test(declsOf(r)[p])));
+  assert.deepEqual(radio.map((r) => [r.file, r.selectors.join(', ')]), [['story-compose.css', '.story-audience-row[aria-checked="true"] .story-radio-dot']]);
+  for (const ctx of contexts) assert.equal(norm(resolve(declsOf(radio[0]).background, ctx.vars)), fade(ctx.mode), `${ctx.name}: the selected radio dot`);
 });
+// MSGR-23.20-DESKTOP named exception: the six story background colours are WIRE strings of the published content schema (the
+// document carries the hex; messages-codec.ts storyBackgrounds), painted as given on New story's canvas and swatches, never an
+// app colour: story-compose.css declares them once (--sc-bg-*) and only those fills may resolve to them.
+const storyWire = (file, value) => file === 'story-compose.css' && /^var\(--sc-bg-(?:moss|ocean|plum|clay|ink|rose)\)$/.test(value.trim());
 
 // Fill properties of an accent SURFACE. Text, icons (stroke), rings, borders, outlines and box-shadows are not fills.
 const FILL = ['background', 'background-color', 'background-image', 'fill', 'accent-color'];
@@ -234,7 +241,7 @@ test('MSGR-27.16 AC4: every remaining flat-accent or raw-hex fill in a component
   const remaining = [];
   for (const rule of componentRules) {
     for (const d of rule.decls) {
-      if (!FILL.includes(d.prop)) continue;
+      if (!FILL.includes(d.prop) || storyWire(rule.file, d.value)) continue;
       const value = resolve(d.value, componentRoot, keepColour);
       RAW_HEX.lastIndex = 0;
       if (flatAccent.test(value) || RAW_HEX.test(value)) remaining.push([rule.file, rule.context.keyframes ? `@keyframes ${rule.context.keyframes} ${rule.selectors.join(', ')}` : rule.selectors.join(', '), d.prop, d.value]);
@@ -266,6 +273,8 @@ test('MSGR-27.16 AC3: no green accent value remains under src/ or design/tokens/
       // Named exception: the story document's background colours are WIRE strings of the published content schema
       // (MSGR-23.2-ANDROID storyBackgrounds, a closed set the codec compares against), not a colour this app paints.
       if (file === 'src/main/messages-codec.ts' && line.startsWith('export const storyBackgrounds = ')) return;
+      // MSGR-23.20-DESKTOP: the same six wire strings, declared once in New story's theme file to paint them as given.
+      if (file === 'src/renderer/story-compose.css' && /^ {2}--sc-bg-(?:moss|ocean|plum|clay|ink|rose): #[0-9A-F]{6};/.test(line)) return;
       for (const m of line.matchAll(RAW_HEX)) raw.push(`${file}:${i + 1}: ${m[0]}`);
     });
   }

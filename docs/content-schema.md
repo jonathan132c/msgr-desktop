@@ -1,8 +1,8 @@
 # Content schema: the `story` kind (desktop copy)
 
 Provenance: copied VERBATIM from msgr-android `docs/content-schema.md` (MSGR-23.2-ANDROID, the producer of the `story` kind):
-its `story` table row and paragraph, and its four story vectors. Desktop (MSGR-23.4-DESKTOP) reads these bytes; it does not
-write stories. `test/story-contract.test.mjs` decodes every vector below through the production codec
+its `story` table row and paragraph, and its four story vectors. Desktop (MSGR-23.4-DESKTOP) reads these bytes, and
+MSGR-23.20-DESKTOP writes text stories with these bytes (the producer's field order; `encodeStory` reproduces `story-text`). `test/story-contract.test.mjs` decodes every vector below through the production codec
 (`src/main/messages-codec.ts`) and checks that each vector line here is byte-identical to the retained iOS candidate below
 and to the Android producer's copy when that checkout is present. Everything else in the content schema (text, attachment,
 receipt, typing, edit, reaction, pin) is still

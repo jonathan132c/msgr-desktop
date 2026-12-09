@@ -405,19 +405,23 @@ async function linkProbe() {
   // MSGR-16.4-DESKTOP Settings > Username field, in the #username section that stays hidden unless a linked account has a username,
   // and the MSGR-20.6-DESKTOP Settings > Sounds checkbox, which cannot carry typed text and is stored only in this window's localStorage,
   // and the MSGR-15.1-DESKTOP own-profile fields: onboarding step 2's (inside the hidden #onboarding) and Settings > Profile's (the
-  // data-settings-only #profile section, hidden outside the settings view).
+  // data-settings-only #profile section, hidden outside the settings view), and the MSGR-23.20-DESKTOP New story text area and
+  // link field, inside the #story-compose dialog that stays hidden until a trusted click in the Stories column opens it.
   const inputs = JSON.parse(await run(`JSON.stringify({ link: document.querySelector('.link-layout')?.querySelectorAll('input, textarea, select, [contenteditable], form').length ?? -1,
     page: [...document.querySelectorAll('input, textarea, select, [contenteditable], form')].map((e) => e.id + ':' + (e.type ?? e.tagName)),
     foldersHidden: document.getElementById('folders')?.hidden === true, onboardingHidden: document.getElementById('onboarding')?.hidden === true,
     usernameHidden: document.getElementById('username')?.hidden === true, profileHidden: document.getElementById('profile')?.hidden === true,
-    recorderHidden: document.getElementById('voice-record')?.hidden === true && document.getElementById('voice-record-device')?.hidden === true })`, 'input scan'));
+    recorderHidden: document.getElementById('voice-record')?.hidden === true && document.getElementById('voice-record-device')?.hidden === true,
+    storyHidden: document.getElementById('story-compose')?.hidden === true })`, 'input scan'));
   check('link screen has no text input of any kind',
     inputs.link === 0 && inputs.foldersHidden && inputs.onboardingHidden && inputs.usernameHidden && inputs.profileHidden && inputs.recorderHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text',
       // MSGR-15.3-DESKTOP: New group's name / filter and a group's edit fields, workspace-only (inside hidden panels).
       'group-create-name:text', 'group-create-filter:search', 'search-field:search',
       'chat-search-field:search', 'voice-record-device:select-one', 'composer-field:textarea', 'group-edit-name:text', 'group-edit-about:text', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
       'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',
-      'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text']), inputs);
+      'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text',
+      // MSGR-23.20-DESKTOP: New story's text area and link field, inside its closed (hidden) dialog.
+      'story-text:textarea', 'story-link-input:url']) && inputs.storyHidden, inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();

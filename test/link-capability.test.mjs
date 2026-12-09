@@ -124,7 +124,10 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
       // MSGR-16.4-DESKTOP: Settings > Username's field, in a section hidden unless a linked account has a username.
       'username-input',
       // MSGR-15.1-DESKTOP: Settings > Profile's fields, in a settings-only section hidden in the markup.
-      'profile-edit-first', 'profile-edit-last', 'profile-edit-about']);
+      'profile-edit-first', 'profile-edit-last', 'profile-edit-about',
+      // MSGR-23.20-DESKTOP: New story's link field, inside the #story-compose dialog hidden in the markup (asserted below).
+      'story-link-input']);
+  assert.match(html, /<section id="story-compose" class="story-compose"[^>]* hidden>/, 'the New story dialog is hidden in the markup');
   assert.match(html, /<section id="profile" class="devices settings-section profile-edit"[^>]* hidden>/, 'the profile section is hidden in the markup');
   assert.match(html, /<section id="username" class="devices username"[^>]* hidden>/, 'the username section is hidden in the markup');
   // MSGR-12.13-DESKTOP: the onboarding username field, in a section hidden until a LINKED account without a username is routed to it.
@@ -133,8 +136,9 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   for (const id of ['picker-filter', 'search-field', 'chat-search-field']) {
     assert.ok(html.indexOf(`id="${id}"`) < html.indexOf('<main class="link-page">'), `${id} is in the workspace, not the link page`);
   }
-  // MSGR-14.1-DESKTOP: the one textarea is the conversation composer, also workspace-only (a chat must be open).
-  assert.deepEqual([...html.matchAll(/<textarea\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]), ['composer-field']);
+  // MSGR-14.1-DESKTOP: the conversation composer, also workspace-only (a chat must be open); MSGR-23.20-DESKTOP: New story's text,
+  // inside its hidden dialog, which only a trusted click in the Stories view opens.
+  assert.deepEqual([...html.matchAll(/<textarea\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]), ['composer-field', 'story-text']);
   assert.ok(html.indexOf('id="composer-field"') < html.indexOf('<main class="link-page">'), 'the composer is in the workspace, not the link page');
   assert.doesNotMatch(html, /contenteditable|<form\b/i);
   // MSGR-14.13-DESKTOP: the one select is the voice recorder's microphone chooser, workspace-only (an open direct chat),

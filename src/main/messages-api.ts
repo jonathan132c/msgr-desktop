@@ -172,6 +172,19 @@ export interface AttachmentSink {
   /** MSGR-14.6-DESKTOP: the message holds an attachment record (sent or received); true on any doubt, so an edit fails closed. */
   holds(messageRef: string): boolean;
 }
+/**
+ * MSGR-23.20-DESKTOP: one story's way out, used by stories-post.ts only. seal(): the padded story document (the caller's bytes,
+ * never zeroed or retained here) sealed on the lane to every device of `aci` messages.ts knows (sessions installed first, as a
+ * text's), each item tagged `story`; null when it cannot be (no session layer, not linked, this account's own aci, a blocked
+ * peer, a held identity change, offline bundle fetch). correct(): a 409/410 answer applied to that peer's device set exactly as
+ * a message's (messages-policy.ts correctDirectDevices), true when it changed (re-seal and re-send). send(): delivery.ts sendNow
+ * (ephemeral, never the outbox; null when offline).
+ */
+export type StoryLane = Readonly<{
+  seal(aci: string, doc: Buffer): Promise<Readonly<{ messages: readonly OutgoingMessage[]; devices: readonly number[] }> | null>;
+  correct(aci: string, answer: SendAnswer): Promise<boolean>;
+  send: MessagePorts['sendNow'];
+}>;
 export interface Messages {
   /** Sends `text` to the listed chat `rowRef` (MSGR-14.4-DESKTOP: quoting its live message `quoteRef`, '' = none); throws on an unknown ref or quote, an empty/oversized text (refused whole). */
   send(rowRef: string, text: string, quoteRef?: string): Promise<SendResult>;
@@ -187,6 +200,7 @@ export interface Messages {
   /** MSGR-14.5-DESKTOP (reactions.ts sendReaction): reacts to (or `remove`s this account's reaction to) the live message `messageRef` of the listed chat `rowRef`; throws on any doubt. */
   react(rowRef: string, messageRef: string, emoji: string, remove: boolean): Promise<ReactResult>;
   /** MSGR-14.8-DESKTOP: the 1:1 send lane pins.ts seals its content-schema pin documents through (this path's queue, stamps and block rule). */ pinLane(): PinLane;
+  /** MSGR-23.20-DESKTOP: the lane stories-post.ts fans a story out through (seal per peer device as envelope type `story`, the shared 409/410 correction, sendNow). */ storyLane(): StoryLane;
   /** The chat's saved draft ('' when none); null when `rowRef` is not a chat listed now. */
   draft(rowRef: string): string | null;
   /** Saves (or clears with '') the chat's draft and syncs it; throws on an unknown ref or an oversized text. */

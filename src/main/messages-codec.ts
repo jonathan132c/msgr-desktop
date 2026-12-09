@@ -58,8 +58,8 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     pin's own send time. Written by encodePin() canonical/padded with `unpin` always written; read strictly: a non-integer
  *     timestamp / targetTimestamp, a non-uuid targetAuthorAci or a non-boolean unpin is null (malformed); an ABSENT unpin reads
  *     false (the producer's rule). Which message it may reach and the 3-per-chat limit are the receiver's rules (pins.ts).
- *   - story {v, kind, timestamp, text {body, background, font} | attachment, caption?, link {url}?, groupId?} (MSGR-23.4-DESKTOP,
- *     read only; the producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, vectors story-text / story-photo-group /
+ *   - story {v, kind, timestamp, text {body, background, font} | attachment, caption?, link {url}?, groupId?} (MSGR-23.4-DESKTOP
+ *     reads it; MSGR-23.20-DESKTOP encodeStory writes text stories in the producer's field order; the producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, vectors story-text / story-photo-group /
  *     story-text-and-attachment / story-http-link, copied into this repo's docs/content-schema.md): EXACTLY one of `text` or
  *     `attachment` (one pointer, attachments-codec.ts decodeFile), `text.background` one of storyBackgrounds and `text.font`
  *     one of storyFonts (exact strings), `link.url` https only, `groupId` the producer's safe groupKey path segment. Unlike every other kind, a story
@@ -160,8 +160,11 @@ const count = (v: unknown): v is number => typeof v === 'number' && Number.isSaf
 const asQuote = (v: unknown): PeerQuote | null => (isObject(v) && count(v.timestamp) && isLowerUuid(v.authorAci) && typeof v.text === 'string'
   ? Object.freeze({ timestamp: v.timestamp, authorAci: v.authorAci, text: v.text }) : null);
 
-/** MSGR-14.16-DESKTOP: an https URL string of at most maxPreviewUrlBytes UTF-8 bytes (the WHATWG parser decides the scheme). */
-const httpsUrl = (v: unknown): v is string => {
+/**
+ * MSGR-14.16-DESKTOP: an https URL string of at most maxPreviewUrlBytes UTF-8 bytes (the WHATWG parser decides the scheme).
+ * MSGR-23.20-DESKTOP: exported as the ONE link rule a story's link is checked by (stories-security.ts, stories-post.ts, stories.ts).
+ */
+export const httpsUrl = (v: unknown): v is string => {
   if (typeof v !== 'string' || v === '' || Buffer.byteLength(v, 'utf8') > maxPreviewUrlBytes) return false;
   try { return new URL(v).protocol === 'https:'; } catch { return false; }
 };
@@ -196,6 +199,25 @@ function readStory(v: Record<string, unknown>): PeerStory | null {
   } else if ((attachment = decodeFile(v.attachment)) === null) return null;
   return Object.freeze({ kind: 'story', timestamp: v.timestamp, text: story, attachment, caption: has('caption') ? v.caption as string : null,
     link: has('link') ? (link as { url: string }).url : null, groupId: has('groupId') ? v.groupId as string : null });
+}
+
+/** MSGR-23.20-DESKTOP: the longest text story body this computer posts (the composer's maxlength, UTF-16 code units). */
+export const maxStoryBodyLength = 700;
+/**
+ * MSGR-23.20-DESKTOP: the padded bytes of one text story as this computer posts it, written in the PRODUCER's field order
+ * {v, kind, timestamp, text {body, background, font}, caption?, link {url}?} (msgr-android MSGR-23.2-ANDROID; the story-text
+ * vector's exact bytes), NOT canonicalJson's sorted keys. Absent optional fields are omitted. Throws on a blank or over-long
+ * body, a background / font outside the producer's sets, a link that is not https (or past maxPreviewUrlBytes), a mistyped
+ * caption or a bad timestamp: anything a receiver would reject is never written.
+ */
+export function encodeStory(timestamp: number, text: StoryText, opts: { caption?: string | null; link?: string | null } = {}): Buffer {
+  const caption = opts.caption ?? null, link = opts.link ?? null;
+  if (!count(timestamp) || !isObject(text) || typeof text.body !== 'string' || text.body.trim() === '' || text.body.length > maxStoryBodyLength
+    || !(storyBackgrounds as readonly unknown[]).includes(text.background) || !(storyFonts as readonly unknown[]).includes(text.font)
+    || (caption !== null && typeof caption !== 'string') || (link !== null && !httpsUrl(link))) throw new Error('story refused');
+  const doc = { v: syncDocumentVersion, kind: storyKind, timestamp, text: { body: text.body, background: text.background, font: text.font },
+    ...(caption !== null ? { caption } : {}), ...(link !== null ? { link: { url: link } } : {}) };
+  return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
 }
 
 /**
