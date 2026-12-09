@@ -12,11 +12,15 @@ import { canonicalJson, pad, syncDocumentVersion } from './sync-codec.js';
  *     is each chunk's ciphertext + 16-byte tag, concatenated: size + 16 * max(1, ceil(size / 1 MiB)) bytes. Reordering,
  *     dropping, truncating or appending fails to open (the chunk that ends the stream is read as final).
  *   - the 100 MiB cap (the server's ATTACHMENT_MAX_BYTES) applies to that SEALED length.
- *   - attachment document {v, kind, timestamp, attachments[], body?, expireTimerSeconds?}: each file {attachmentId (server
- *     UUID), contentType, digest (SHA-256 of the ciphertext, 32 bytes), key (32), nonce (12), size (plaintext bytes),
+ *   - attachment document {v, kind, timestamp, attachments[], body?, expireTimerSeconds?, groupId?}: each file {attachmentId
+ *     (server UUID), contentType, digest (SHA-256 of the ciphertext, 32 bytes), key (32), nonce (12), size (plaintext bytes),
  *     viewOnce, fileName?, width?, height?, duration?}; binary fields standard padded base64. Read with the producer's rules:
  *     missing/empty attachments, a missing or mistyped field, a non-UUID id, a wrong key/nonce/digest length, a negative
  *     size/duration -> Unsupported (null here). Written canonical and padded like every content document.
+ *     MSGR-6.13-DESKTOP, the optional `groupId` (msgr-ios MSGR-6.12-IOS, docs/content-schema.md "Group attachments"): the
+ *     group's UUID, read case-insensitively and kept lowercase, written only for a group send (always lowercase); one that is
+ *     present but not one UUID string makes the whole document Unsupported (null here). A 1:1 attachment omits it and keeps
+ *     its bytes. Whether a group document may be APPLIED is messages.ts's rule (it must equal the envelope's group tag).
  *   - POST /v1/attachments/upload-url {contentLength} -> {attachmentId, uploadUrl, uploadHeaders{content-length}}; GET
  *     /v1/attachments/:id/download-url -> {downloadUrl}. A URL that is not https (or carries credentials) is refused.
  *   - the ONE yielding verify (MSGR-11.96-DESKTOP): sealedDigest() and openedLength() step 1 MiB at a time with an
@@ -36,11 +40,14 @@ export const downloadUrlPath = (attachmentId: string) => `/v1/attachments/${atta
 export const fileWire = Object.freeze({ attachmentId: 'attachmentId', contentType: 'contentType', digest: 'digest', key: 'key', nonce: 'nonce', size: 'size',
   viewOnce: 'viewOnce', fileName: 'fileName', width: 'width', height: 'height', duration: 'duration' } as const);
 export const fileOptional = Object.freeze(['fileName', 'width', 'height', 'duration'] as const);
-export const documentWire = Object.freeze({ v: 'v', kind: 'kind', timestamp: 'timestamp', attachments: 'attachments', body: 'body', expireTimerSeconds: 'expireTimerSeconds' } as const);
+export const documentWire = Object.freeze({ v: 'v', kind: 'kind', timestamp: 'timestamp', attachments: 'attachments', body: 'body', expireTimerSeconds: 'expireTimerSeconds',
+  groupId: 'groupId' } as const);
 
 export type AttachmentFile = Readonly<{ attachmentId: string; contentType: string; digest: Buffer; key: Buffer; nonce: Buffer; size: number; viewOnce: boolean;
   fileName: string | null; width: number | null; height: number | null; duration: number | null }>;
-export type PeerAttachment = Readonly<{ kind: 'attachment'; timestamp: number; attachments: readonly AttachmentFile[]; body: string | null; expireTimerSeconds: number | null }>;
+/** `groupId` (MSGR-6.13-DESKTOP) is present only when the document names a group, and then always lowercase. */
+export type PeerAttachment = Readonly<{ kind: 'attachment'; timestamp: number; attachments: readonly AttachmentFile[]; body: string | null; expireTimerSeconds: number | null;
+  groupId?: string }>;
 export type UploadTicket = Readonly<{ attachmentId: string; uploadUrl: string; uploadHeaders: Readonly<Record<string, string>> }>;
 
 const refused = () => new Error('attachment refused');
@@ -200,14 +207,16 @@ export function decodeFile(v: unknown): AttachmentFile | null {
 }
 /** One parsed v1 `attachment` document (any key order, unknown fields ignored), or null when it is Unsupported. */
 export function decodeAttachmentValue(value: Record<string, unknown>): PeerAttachment | null {
-  const timer = value.expireTimerSeconds;
+  const timer = value.expireTimerSeconds, group = value.groupId;
+  // MSGR-6.13-DESKTOP: a present groupId must be one UUID string (the producer's rule); anything else makes the whole document Unsupported.
   if (value.v !== syncDocumentVersion || value.kind !== attachmentKind || !count(value.timestamp) || !Array.isArray(value.attachments)
     || value.attachments.length === 0 || value.attachments.length > maxFiles || !(value.body === undefined || typeof value.body === 'string')
-    || !(timer === undefined || count(timer))) return null;
+    || !(timer === undefined || count(timer)) || !(group === undefined || (typeof group === 'string' && uuid.test(group)))) return null;
   const files = value.attachments.map(decodeFile);
   if (files.some((f) => f === null)) return null;
   return Object.freeze({ kind: 'attachment', timestamp: value.timestamp, attachments: Object.freeze(files as AttachmentFile[]),
-    body: typeof value.body === 'string' ? value.body : null, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer });
+    body: typeof value.body === 'string' ? value.body : null, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer,
+    ...(typeof group === 'string' ? { groupId: group.toLowerCase() } : {}) });
 }
 /** One file pointer as the producer writes it (optional fields omitted); throws on any field the reader would refuse (MSGR-14.16-DESKTOP: also a link preview's `image`). */
 export function encodeFileValue(f: AttachmentFile): Record<string, unknown> {
@@ -219,13 +228,19 @@ export function encodeFileValue(f: AttachmentFile): Record<string, unknown> {
     nonce: f.nonce.toString('base64'), size: f.size, viewOnce: f.viewOnce, ...(f.fileName !== null ? { fileName: f.fileName } : {}),
     ...(f.width !== null ? { width: f.width } : {}), ...(f.height !== null ? { height: f.height } : {}), ...(f.duration !== null ? { duration: f.duration } : {}) };
 }
-/** The padded canonical bytes of one outgoing attachment document; throws on any field the reader would refuse. */
+/**
+ * The padded canonical bytes of one outgoing attachment document; throws on any field the reader would refuse.
+ * MSGR-6.13-DESKTOP: `groupId` (a group send) must be a lowercase UUID and is written between expireTimerSeconds and kind, the
+ * sorted order of msgr-ios's "Group photo attachment" vector; a 1:1 document omits it and keeps its bytes.
+ */
 export function encodeAttachment(doc: Omit<PeerAttachment, 'kind'>): Buffer {
   const files = doc.attachments.map((f) => encodeFileValue(f));
   if (!count(doc.timestamp) || files.length === 0 || files.length > maxFiles || !(doc.expireTimerSeconds === null || count(doc.expireTimerSeconds))
-    || !(doc.body === null || typeof doc.body === 'string')) throw refused();
+    || !(doc.body === null || typeof doc.body === 'string')
+    || !(doc.groupId === undefined || (typeof doc.groupId === 'string' && uuid.test(doc.groupId) && doc.groupId === doc.groupId.toLowerCase()))) throw refused();
   const value = { v: syncDocumentVersion, kind: attachmentKind, timestamp: doc.timestamp, attachments: files,
-    ...(doc.body !== null && doc.body !== '' ? { body: doc.body } : {}), ...(doc.expireTimerSeconds ? { expireTimerSeconds: doc.expireTimerSeconds } : {}) };
+    ...(doc.body !== null && doc.body !== '' ? { body: doc.body } : {}), ...(doc.expireTimerSeconds ? { expireTimerSeconds: doc.expireTimerSeconds } : {}),
+    ...(doc.groupId !== undefined ? { groupId: doc.groupId } : {}) };
   return pad(Buffer.from(canonicalJson(value), 'utf8'));
 }
 

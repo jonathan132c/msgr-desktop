@@ -15,9 +15,9 @@ import { createAttachments, storedAttachmentId } from '../dist/main/attachments.
 import { messageKey } from '../dist/main/account-sync-reducers.js';
 import { messageRef } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
-import { readApplied } from '../dist/main/sync.js';
+import { linkedStateRecordId, readApplied, syncNamespace } from '../dist/main/sync.js';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
-import { alice, cara } from './fixtures/messages/harness.mjs';
+import { alice, cara, groupId } from './fixtures/messages/harness.mjs';
 import { peerDevice } from './fixtures/messages/peers.mjs';
 import { chunkSnapshot, vector } from './fixtures/sync/phone.mjs';
 import { attachmentsFixture, cap, marker, plaintextOf } from './fixtures/attachments/harness.mjs';
@@ -383,10 +383,19 @@ test('the at-rest guard can fail: a plaintext spool written the wrong way (a tem
   } finally { await a.cleanup(); }
 });
 
-test('AC1 a group chat is unsupported for attachments: nothing is uploaded or written', async () => {
+// MSGR-6.13-DESKTOP: this test used to assert that EVERY group chat is unsupported (a named gap). An active member's group now
+// takes attachments (test/group-attachments-send.test.mjs); what stays unsupported is a chat that takes none NOW.
+test('MSGR-6.13 regression: Note to Self and a group this account is no longer an active member of stay unsupported, with nothing uploaded or written', async () => {
   const a = await attachmentsFixture();
   try {
-    const answer = await a.relay(await a.f.ref(GROUP), 'g.pdf', 'application/pdf', plaintextOf(100));
+    const self = await a.relay(await a.f.ref('Note to Self'), 'n.pdf', 'application/pdf', plaintextOf(100));
+    assert.deepEqual([self.sent, self.state], [false, 'unsupported']);
+    // The synced group no longer lists this account as an active member (a pending one reads the same way).
+    const ref = await a.f.ref(GROUP), applied = readApplied(a.h.store());
+    await a.h.store().put(syncNamespace, linkedStateRecordId, { ...applied,
+      groups: applied.groups.map((g) => (g.groupId === groupId ? { ...g, members: g.members.map((m) => (m.aci === a.h.ctx.aci ? { ...m, role: 'pending' } : m)) } : g)) });
+    assert.equal(a.f.messages.attachmentRefused(ref), true, 'the message path says the group takes no attachment now');
+    const answer = await a.relay(ref, 'g.pdf', 'application/pdf', plaintextOf(100));
     assert.deepEqual([answer.sent, answer.state], [false, 'unsupported']);
     assert.deepEqual([posts(a), a.store.calls.length, a.writes.length], [0, 0, 0]);
   } finally { await a.cleanup(); }
