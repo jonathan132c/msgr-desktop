@@ -25,7 +25,8 @@ test('the preload bridges notify.next and main.ts serves it over the one notifie
   assert.match(preload, /'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'profiles\.editView', 'profiles\.editSave', 'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave'\]\);/);
   assert.match(main, /\.\.\.notifyBoundary\(\(\) => reactionNotes\)/);
   assert.match(main, /reactionNotify: \(conversationId, aci, own, doc, outcome\) => reactionNotes\.reacted\(conversationId, aci, own, doc, outcome\)/);
-  assert.match(main, /new Notification\(\{ title, body \}\)\.show\(\)/);
+  // MSGR-33.14-DESKTOP: the shown Notification is answered as the handle reaction-notify.ts cancel() closes for a wiped group's chat.
+  assert.match(main, /const n = new Notification\(\{ title, body \}\); n\.show\(\); return n;/);
   assert.match(main, /closeStore: async \(\) => \{[\s\S]*?typing\.reset\(\); reactionNotes\.reset\(\);/, 'a wipe drops pending items');
   // The renderer's permission handlers stay deny-all: the notification is shown by the main process, never asked for by the page.
   assert.match(main, /setPermissionRequestHandler\(\(_contents, _permission, callback\) => callback\(permissionDecision\(\)\)\)/);

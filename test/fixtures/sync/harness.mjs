@@ -111,11 +111,15 @@ export async function syncHarness({ device = null, store: reopened = null, phone
       } }));
     return spied.get(s);
   };
-  sync = createInitialSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
+  // MSGR-33.14-DESKTOP: `syncPorts` is kept on hooks so the message harness can later add the optional `groupDisband` port (an own
+  // device's groupDisband, group-disband.ts) exactly as main.ts composeSync() passes it; without it sync.ts leaves own 1:1 envelopes alone.
+  const syncPorts = { context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
     enqueue: (input) => session.enqueue(input), received: () => mailbox.history().received, now: () => clock.now,
     changed: () => hooks.protectedChanged?.(), snapshotApplied: () => hooks.snapshotApplied?.(),
     timer: (fn, ms) => { const t = { ms, cancelled: false, fired: false, fn: () => { t.fired = true; fn(); } }; timers.push(t); return () => { t.cancelled = true; }; },
-    ...(account ? { account: (envelope, plaintext) => accountSync.apply(envelope, plaintext) } : {}) });
+    ...(account ? { account: (envelope, plaintext) => accountSync.apply(envelope, plaintext) } : {}) };
+  hooks.syncPorts = syncPorts;
+  sync = createInitialSync(syncPorts);
   // MSGR-12.11-DESKTOP: the account-state sync composed exactly as main.ts composeAccountSync() does, over the REAL on-device
   // history (search.ts) and chat activity (chats.ts) writers of the same store.
   const search = account ? createMessageSearch({ store: () => observed(store), linked: () => true, now: () => clock.now,

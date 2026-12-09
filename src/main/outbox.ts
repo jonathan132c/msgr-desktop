@@ -85,6 +85,11 @@ export interface Mailbox {
   history(): Readonly<{ received: readonly DeliveredEnvelope[]; sent: readonly OutboxEntry[] }>;
   saveDraft(conversationId: string, text: string, updatedAt: number): Promise<void>;
   drafts(): readonly Draft[];
+  /**
+   * MSGR-33.14-DESKTOP (group-wipe.ts): drops every pending and parked GROUP entry addressed to `groupId` (a disbanded group's
+   * unsent sealed messages); sent history is kept (it is undecryptable ciphertext once the keys go). Idempotent; resolves to how many left.
+   */
+  discardGroup(groupId: string): Promise<number>;
   /** Sends every pending entry oldest first through `send`; one flush at a time (a second call joins the first). */
   flush(send: (entry: OutboxEntry) => Promise<SendAnswer>): Promise<FlushResult>;
 }
@@ -320,6 +325,12 @@ export function createMailbox(current: () => MailboxStore | null): Mailbox {
       await write(draftsRecordId, draftsFormat, 'drafts', text === '' ? rest : [...rest, Object.freeze(draft)]);
     }),
     drafts: () => drafts(),
+    discardGroup: (groupId: string) => serial(async () => {
+      const entries = outbox(), kept = entries.filter((e) => !(e.group === true && e.destinationAci === groupId && e.state !== 'sent'));
+      if (kept.length === entries.length) return 0;
+      await saveOutbox(kept);
+      return entries.length - kept.length;
+    }),
     flush(send: (entry: OutboxEntry) => Promise<SendAnswer>): Promise<FlushResult> {
       flushing ??= runFlush(send).finally(() => { flushing = null; });
       return flushing;

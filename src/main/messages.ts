@@ -9,7 +9,7 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
 import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
-import { activeIn, correctGroupDevices, devicesOf, groupTypingConversation, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
+import { activeIn, correctGroupDevices, devicesOf, groupTypingConversation, handOffDocument, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
 import { accountVersions, attachmentDestination, authorizeEnvelope, blockedDirect, correctDirectDevices, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
 import { emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
@@ -397,9 +397,9 @@ export function createMessages(ports: MessagePorts): Messages {
       const doc = decodePeerDocument(opened.plaintext);
       opened.plaintext.fill(0);
       // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it).
-      // MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too.
+      // MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too (MSGR-33.14: story / groupDisband -> handOffDocument).
       if ((e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story')) refusal = doc === null ? 'malformed' : 'unsupported';
-      else if (doc?.kind === 'story') refusal = await (ports.stories?.()?.accept(aci, doc, verdict.group).catch(() => 'unavailable' as const) ?? 'unavailable');
+      else if (doc?.kind === 'story' || doc?.kind === 'groupDisband') refusal = await handOffDocument(ports, aci, doc, verdict.group);
       else try {
         if (doc?.kind === 'text' && verdict.conversation !== null) {
           // MSGR-14.4-DESKTOP: a quote is kept as the quoted id only; its repeated text is never stored. MSGR-14.16-DESKTOP: a card

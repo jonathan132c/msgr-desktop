@@ -6,7 +6,7 @@ import type { DraftPort } from './account-sync-reducers.js';
 import type { Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import type { PeerReaction, PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
+import type { PeerGroupDisband, PeerReaction, PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
 import type { LinkPreviews } from './link-preview.js';
 import type { Mailbox } from './outbox.js';
 import type { ReactResult } from './reactions.js';
@@ -164,6 +164,12 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   /** MSGR-19.6-DESKTOP reaction-notify.ts reacted(): every decrypted 1:1 peer reaction that was not dropped, with applyPeerReaction()'s outcome (it decides whether to notify). */
   reactionNotify?(conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction, outcome: 'applied' | 'unchanged'): void;
   /** MSGR-23.4-DESKTOP stories.ts accept(): where a decrypted story goes (its acceptance rule is there; null = kept or dropped silently); absent = `unavailable`. */ stories?(): { accept(aci: string, story: PeerStory, groupTag: string | null): Promise<MessageRefusal | null> } | null;
+  /**
+   * MSGR-33.14-DESKTOP group-disband.ts received(): where a decrypted groupDisband goes (messages-group.ts handOffDocument), after
+   * authorize-before-decrypt. It records no history, activity, receipt or request; it only journals a check of the relay (null =
+   * accepted or dropped; `unsupported` inside a group envelope). Absent = `unavailable`.
+   */
+  groupDisband?(): { received(senderAci: string, doc: PeerGroupDisband, groupTag: string | null): Promise<MessageRefusal | null> } | null;
 }
 /**
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).

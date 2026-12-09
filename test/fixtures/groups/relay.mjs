@@ -52,7 +52,13 @@ export function groupRelay(f, { own, accounts }) {
     if (m && (method === 'GET' || method === 'PATCH')) {
       const g = relay.groups.get(m[1]), b = method === 'PATCH' ? JSON.parse(body) : null;
       relay.calls.push({ method, path, body: b });
-      if (!g) return json(404, error('NOT_FOUND'));
+      // MSGR-33.14-DESKTOP: `mode.get` / `mode.patch` 'route-404' answers the router's own route-not-found envelope (msgr-server
+      // src/server/app.ts setNotFoundHandler) and 'bare-404' an empty-bodied 404 (an edge or an older server): neither is a disband.
+      if ((method === 'GET' ? relay.mode.get : relay.mode.patch) === 'route-404') return json(404, { error: { code: 'NOT_FOUND', message: `route ${method} ${path} not found`, requestId: 'req-1' } });
+      if ((method === 'GET' ? relay.mode.get : relay.mode.patch) === 'bare-404') return { status: 404, body: new Uint8Array() };
+      // MSGR-33.14-DESKTOP: a group the relay does not hold (never created, or disbanded) is the HANDLER's own 404 NOT_FOUND "no such
+      // group" (msgr-server src/groups/routes.ts get / patch / invite-link), which is what a disband leaves behind.
+      if (!g) return json(404, { error: { code: 'NOT_FOUND', message: 'no such group', requestId: 'req-1' } });
       const role = g.members.find((x) => x.aci === own)?.role;
       if (method === 'GET' && relay.mode.get === 'down') return Promise.reject(unsentError('request failed'));
       if (method === 'GET' && relay.mode.get === 'forbidden') return json(403, error('FORBIDDEN'));
@@ -100,6 +106,8 @@ export function groupRelay(f, { own, accounts }) {
     transfer: { put: async (url, headers, bytes) => { relay.uploads.push({ url, headers: { ...headers }, bytes: Buffer.from(bytes) }); } },
     /** Seeds a group the relay already holds (the phone created it). */
     seed(id, record) { relay.groups.set(id, { inviteLinkApproval: false, ...record }); },
+    /** MSGR-33.14-DESKTOP: the admin's DELETE /v1/groups/<id> -> 204: the group and its roster are gone, so every group route answers 404 for it. */
+    disband(id) { relay.groups.delete(id); f.rosters.delete(id); },
     /** Resolves once a create is parked unanswered (mode.create 'hold'). */
     parked: () => (relay.held.length > 0 ? Promise.resolve() : new Promise((resolve) => { waiters.push(resolve); })),
     /** Answers every held create. */

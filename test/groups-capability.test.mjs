@@ -28,7 +28,7 @@ test('the registry gains exactly the four group channels, newest last: opaque re
   assert.deepEqual(Object.keys(portsModule).sort(), ['createNeverRan', 'groupsResponseLimit', 'httpsGroups']);
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
   assert.match(preload, /'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n/);
-  assert.match(main, /client: \(\) => \(deliveryOrigin \? httpsGroups\(send, deviceAuth\) : null\),\n {4}exclusive: \(work\) => initialSync\.exclusive\(work\), lane: \(\) => messages\.pinLane\(\)/,
+  assert.match(main, /client: \(\) => \(deliveryOrigin \? httpsGroups\(send, deviceAuth, \(id\) => groupDisband\.gone\(id\)\) : null\),\n {4}exclusive: \(work\) => initialSync\.exclusive\(work\), lane: \(\) => messages\.pinLane\(\)/,
     'the device-authed relay client (none unconfigured), the initial sync\'s lane for the applied state and the message path\'s lane for the key');
   assert.match(main, /\.\.\.groupsBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groups : null\)\),\n/);
   assert.match(main, /const groupsStopped = groups\.stop\(\);[^\n]*await groupsStopped;[^\n]*groups = composeGroups\(\);/, 'reset with the wipe / unlink / idle-expiry closeStore');

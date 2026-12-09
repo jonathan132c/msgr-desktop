@@ -1,5 +1,7 @@
 import { maxBatchMessages, type SendAnswer } from './delivery-codec.js';
 import type { PeerSessions } from './link-native.js';
+import type { MessagePorts, MessageRefusal } from './messages-api.js';
+import type { PeerGroupDisband, PeerStory } from './messages-codec.js';
 import { device, type Progress } from './messages-progress.js';
 import { readApplied, type Ready } from './sync.js';
 
@@ -7,6 +9,17 @@ import { readApplied, type Ready } from './sync.js';
  * messages.ts group-send helpers (MSGR-14.1-DESKTOP), split out of messages.ts unchanged; pure, no state, nothing logs.
  * MSGR-14.17-DESKTOP moved membersOf / rosterOf / devicesOf / sendableGroup / needInstall here unchanged (messages.ts's size gate).
  */
+/**
+ * MSGR-33.14-DESKTOP: where a decrypted document that is not a message goes after authorize-before-decrypt: a story to stories.ts accept()
+ * (MSGR-23.4-DESKTOP), a groupDisband to group-disband.ts received(). A refusal word, or null (kept or dropped silently); a missing port
+ * or a rejection is `unavailable`. Writes no history, activity or receipt itself.
+ */
+export async function handOffDocument(ports: Pick<MessagePorts, 'stories' | 'groupDisband'>, aci: string, doc: PeerStory | PeerGroupDisband, groupTag: string | null): Promise<MessageRefusal | null> {
+  try {
+    const result = doc.kind === 'story' ? await ports.stories?.()?.accept(aci, doc, groupTag) : await ports.groupDisband?.()?.received(aci, doc, groupTag);
+    return result === undefined ? 'unavailable' : result;
+  } catch { return 'unavailable'; }
+}
 /** `fn` over `items`, at most `limit` at a time (one slice after another), results in order; stops after a slice with a `failed` result. */
 export async function windowed<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>, failed: (r: R) => boolean): Promise<R[]> {
   const out: R[] = [];

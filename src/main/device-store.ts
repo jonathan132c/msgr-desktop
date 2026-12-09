@@ -38,6 +38,8 @@ export interface DeviceStore {
   putAttachment(id: string, bytes: Uint8Array, batch?: RecordingBatch): Promise<void>;
   prepareRecording(): RecordingBatch;
   getAttachment(id: string): Promise<Buffer | undefined>;
+  /** MSGR-33.14-DESKTOP: removes the attachment file (no-op when absent); idempotent, serialized with every write, refused after close. */
+  deleteAttachment(id: string): Promise<void>;
   /** Zeroes the in-memory keys; every later call is refused. */
   close(): void;
 }
@@ -269,6 +271,10 @@ async function deviceStore(dir: string, recordKey: Buffer, nameKey: Buffer, reco
       const path = attachmentPath(id);
       if (batch) return batch.putAttachment(id, bytes);
       await serial(() => writeAtomic(path, seal(recordKey, `attachment/${id}`, Buffer.from(bytes))));
+    },
+    async deleteAttachment(id: string): Promise<void> {
+      const path = attachmentPath(id);
+      await serial(() => rm(path, { force: true })); // force: an absent file (ENOENT) is not an error
     },
     async getAttachment(id: string): Promise<Buffer | undefined> {
       const sealed = await readOrNull(attachmentPath(id));

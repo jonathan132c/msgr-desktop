@@ -1,6 +1,7 @@
 import { maxBatchMessages, type DeliveredEnvelope, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { OwnDeviceSessions } from './link-native.js';
+import { decodePeerDocument, type PeerGroupDisband } from './messages-codec.js';
 import { decodeLinkedState, decodeSyncDocument, encodeFiller, encodeRequest, type LinkedState, type SyncedContact,
   type SyncedConversation, type SyncedGroup, type SyncedSettings, type WireBundle } from './sync-codec.js';
 import { deviceId, isObject, primaryDeviceId, readProgress, rememberedSnapshots, saveProgress, seen, unreadable, validKey, type Key, type Pending,
@@ -115,6 +116,13 @@ export interface SyncPorts {
    * coordinator stays the ONE decryptor of own-device `sync` envelopes. The buffer is zeroed when the promise settles.
    */
   account?(envelope: DeliveredEnvelope, plaintext: Buffer): Promise<void>;
+  /**
+   * MSGR-33.14-DESKTOP group-disband.ts received(): where an OWN device's groupDisband goes. The phone sends it to this account's other
+   * devices as an ordinary `prekey` / `ciphertext` envelope from this aci with no group tag (never `sync`), which messages.ts refuses before
+   * decrypting (foreign-sender); so this coordinator, the ONE decryptor of own-device envelopes, opens exactly those and hands over ONLY a
+   * groupDisband (anything else is recorded `malformed`, with no effect). Absent: such envelopes are left alone.
+   */
+  groupDisband?(): { received(senderAci: string, doc: PeerGroupDisband, groupTag: null): Promise<unknown> } | null;
 }
 /**
  * `revision` (MSGR-11.69-DESKTOP): an FNV-1a digest of the accepted rows' (title, pinned) in stored (merge-key) order, so it
@@ -184,6 +192,12 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     return ctx.state === 'ready-for-initial-sync' && store ? { ctx, store } : null;
   };
   const applied = (store: SyncStore) => readApplied(store) !== null;
+  /** MSGR-33.14-DESKTOP: an own device's groupDisband arrives as an ordinary prekey / ciphertext envelope from this aci, no group tag. */
+  const ownPeer = (e: DeliveredEnvelope): boolean => {
+    const c = ports.context();
+    return ports.groupDisband !== undefined && (e.type === 'prekey' || e.type === 'ciphertext') && e.groupId === undefined && e.sourceAci !== null
+      && c.state === 'ready-for-initial-sync' && e.sourceAci === c.aci;
+  };
   /** Arms the re-request: rerequestAfterMs doubled per unanswered expiry up to maxRerequestMs; nothing past maxUnansweredRequests. */
   const arm = (store: SyncStore) => {
     cancel?.(); cancel = null;
@@ -308,7 +322,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
   let deferred: string[] | null = null;
   async function process(envelope: DeliveredEnvelope): Promise<void> {
     const r = ready();
-    if (!r || envelope.type !== 'sync') { gap = true; return; }
+    if (!r || (envelope.type !== 'sync' && !ownPeer(envelope))) { gap = true; return; }
     const { ctx, store } = r;
     // Read once per envelope: every progress write is a job on this serial queue, so nothing else changes it meanwhile.
     const progress = readProgress(store);
@@ -341,6 +355,14 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
     if (!sessions) { counts['session-failed']++; gap = true; return; }
     const opened = await sessions.open(envelope.sourceDeviceId, envelope.content);
     if (!opened.ok) return finish(opened.reason);
+    if (envelope.type !== 'sync') {
+      // MSGR-33.14-DESKTOP: an own device's plain 1:1 envelope: ONLY a groupDisband has an effect (decided by the relay's 404, group-disband.ts).
+      const peer = decodePeerDocument(opened.plaintext);
+      opened.plaintext.fill(0);
+      if (peer?.kind !== 'groupDisband') return finish('malformed');
+      try { await ports.groupDisband?.()?.received(ctx.aci, peer, null); } catch { /* a failed hand-off changes nothing; the guid is recorded */ }
+      return finish(null);
+    }
     const doc = decodeSyncDocument(opened.plaintext);
     if (doc?.kind === 'other' && ports.account) {
       // account-sync counts its own refusals, and retains (in its sealed record) a document it could not apply, before this
@@ -390,7 +412,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       try {
         deferred = [];
         for (const envelope of all.slice(cursor ? all.findIndex((e) => e.guid === cursor) + 1 : 0)) {
-          if (envelope.type === 'sync') await process(envelope);
+          if (envelope.type === 'sync' || ownPeer(envelope)) await process(envelope);
         }
       } finally { tail = deferred ?? []; deferred = null; }
       // A replay that ended on already-processed or deferred envelopes moves the cursor over them and remembers the deferred
@@ -401,7 +423,7 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       }
       if (!applied(r.store)) await request();
     }),
-    received: (envelope: DeliveredEnvelope) => { if (envelope.type === 'sync') void serial(() => process(envelope)); },
+    received: (envelope: DeliveredEnvelope) => { if (envelope.type === 'sync' || ownPeer(envelope)) void serial(() => process(envelope)); },
     answered: (entry: Readonly<{ id: string; destinationAci: string }>, answer: SendAnswer) => {
       if (typeof entry?.id === 'string' && entry.id.startsWith(requestIdPrefix)) void serial(() => correct(entry, answer));
     },

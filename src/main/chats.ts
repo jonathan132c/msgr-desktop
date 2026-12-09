@@ -152,6 +152,12 @@ export interface Chats {
    * its activity entry dropped, in one write. Throws on an off-schema record (never overwritten) or a closed store.
    */
   removeLocal(conversationId: string): Promise<void>;
+  /**
+   * MSGR-33.14-DESKTOP (group-wipe.ts): a wiped group's conversation leaves no trace here: its activity, chat-removed and chat-started
+   * entries are dropped (each only when present, so a re-run writes nothing) and NO tombstone is written. Throws on an off-schema record
+   * (never overwritten) or a closed store.
+   */
+  forget(conversationId: string): Promise<void>;
   /** Resolves when every queued write has finished. */
   settled(): Promise<void>;
 }
@@ -469,6 +475,17 @@ export function createChats(ports: ChatsPorts): Chats {
       // The tombstone lands first: an interrupted delete still hides the chat; the activity entry (unread, time) goes next.
       await store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: next });
       if (activity.some((a) => a.conversationId === id)) await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: activity.filter((a) => a.conversationId !== id) });
+    }),
+    forget: (id: string) => serial(async () => {
+      if (!conversationId(id)) throw new Error('forget refused');
+      const store = ports.store();
+      if (!store) throw new Error('device store closed');
+      const activity = readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords);
+      const removed = readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations);
+      const started = readList<Started>(store, startedRecordId, startedFormat, 'started', validStarted, maxStartedConversations);
+      if (activity.some((a) => a.conversationId === id)) await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: activity.filter((a) => a.conversationId !== id) });
+      if (removed.some((r) => r.conversationId === id)) await store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: removed.filter((r) => r.conversationId !== id) });
+      if (started.some((s) => s.id === id)) await store.put(chatsNamespace, startedRecordId, { format: startedFormat, started: started.filter((s) => s.id !== id) });
     }),
     settled: async () => { await queue.catch(() => undefined); },
   });

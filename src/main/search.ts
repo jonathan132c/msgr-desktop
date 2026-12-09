@@ -3,7 +3,7 @@ import type { RecordingStep, RecordingBatch } from './recording-publication.js';
 import { chatRef } from './chats.js';
 import type { Namespace } from './device-store.js';
 import { nextReactions, validReactions, type SlotReactions } from './reactions.js';
-import type { MessageInput, MessageSearch, PrunedMessage, SearchHit, SearchPorts, SearchStore, StoredPreview, Transcript, TranscriptMessage,
+import type { MessageInput, MessageSearch, PrunedMessage, PurgedMessage, SearchHit, SearchPorts, SearchStore, StoredPreview, Transcript, TranscriptMessage,
   TranscriptQuote } from './search-api.js';
 
 /**
@@ -571,6 +571,14 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       }
       return Object.freeze(out);
     }, []),
+    liveIds: (ids: readonly string[]) => serial(async () => {
+      if (!Array.isArray(ids) || !ids.every(ident)) throw new Error('lookup refused');
+      const store = writable(), wanted = new Set(ids), out = new Set<string>();
+      for (const [n, c] of readManifest(store).entries()) for (let s = 0; s < c.segments && out.size < wanted.size; s++) {
+        for (const m of readSegment(store, n, s, c.id).messages) if (wanted.has(m.id) && isLive(m)) out.add(m.id);
+      }
+      return Object.freeze([...out]);
+    }, []),
     deleteConversation: (conversationId: string) => serial(async () => {
       if (!ident(conversationId)) throw new Error('delete refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], ids: string[] = [];
@@ -578,6 +586,22 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       // Every live message (expired ones too: their text is still stored) is tombstoned and its postings dropped, in one write.
       await tombstone(store, [{ n, c }], () => true, false, ids);
       return Object.freeze(ids.map((id) => messageRef(c.id, id)));
+    }, [conversationId]),
+    purgeConversation: (conversationId: string, beforeWrite?: (removed: readonly PurgedMessage[]) => Promise<void>) => serial(async () => {
+      if (!ident(conversationId)) throw new Error('delete refused');
+      const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], ids: string[] = [];
+      if (!c) return Object.freeze([]);
+      const removed = () => ids.map((id): PurgedMessage => Object.freeze({ messageRef: messageRef(c.id, id), id }));
+      await tombstone(store, [{ n, c }], () => true, false, ids, beforeWrite ? () => beforeWrite(removed()) : undefined);
+      // The slot stays (numbering is append-only) but holds nothing; then every record of it goes, descending, so a failure leaves a
+      // run from segment 0 a re-run finds (a record past the manifest's count is looked for too).
+      const holds = (s: number) => { const v = store.get(searchNamespace, historyRecordId(n, s)); return v !== undefined && v !== null; }; // a null put leaves null
+      let top = c.segments;
+      while (top < maxSegments && holds(top)) top++;
+      if (c.segments > 0) await store.put(searchNamespace, manifestRecordId, { format: manifestFormat, conversations: manifest.map((m) => (m.id === c.id ? { id: m.id, segments: 0 } : m)) });
+      for (let s = top - 1; s >= 0; s--) if (holds(s)) await store.put(searchNamespace, historyRecordId(n, s), null);
+      derived.delete(c.id); shown.delete(c.id);
+      return Object.freeze(removed());
     }, [conversationId]),
     pruneExpired: () => serial(async () => {
       const store = writable(), now = ports.now();

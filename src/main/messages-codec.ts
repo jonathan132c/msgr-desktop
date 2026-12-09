@@ -66,6 +66,11 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     one of storyFonts (exact strings), `link.url` https only, `groupId` the producer's safe groupKey path segment. Unlike every other kind, a story
  *     the producer's rules reject is rejected WHOLE (null): both / neither, an off-set background or font, a non-https link,
  *     an unsafe groupId or a mistyped present field. Who may post one is the receiver's rule (stories.ts), not the codec's.
+ *   - groupDisband {groupId, kind, timestamp, v} (MSGR-33.14-DESKTOP; the producer is msgr-android MSGR-33.13-ANDROID, vector
+ *     group-disband in docs/content-schema.md): the admin's client says group `groupId` was disbanded. Always 1:1, written by
+ *     encodeGroupDisband() in the contract's SORTED-key form (groupId, kind, timestamp, v), which canonicalJson produces. Read
+ *     strictly: a groupId that is not a lowercase uuid or a timestamp that is not a non-negative integer is null (malformed);
+ *     unknown fields are ignored (the producer's reading rule). The document alone never deletes anything (group-disband.ts).
  * Every other kind is `other` (calls ...: their tickets apply them); nothing here logs.
  */
 export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt', editKind = 'edit', reactionKind = 'reaction';
@@ -143,7 +148,11 @@ export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timesta
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
 export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
 export type PeerPin = Readonly<{ kind: 'pin'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; unpin: boolean }>;
-export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+/** MSGR-33.14-DESKTOP: the group-disband hint (msgr-android MSGR-33.13-ANDROID); a receiver acts only after the relay's own 404. */
+export const groupDisbandKind = 'groupDisband';
+export const groupDisbandWire = Object.freeze({ v: 'v', kind: 'kind', groupId: 'groupId', timestamp: 'timestamp' } as const);
+export type PeerGroupDisband = Readonly<{ kind: 'groupDisband'; groupId: string; timestamp: number }>;
+export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | PeerGroupDisband | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -274,6 +283,12 @@ export function encodePin(timestamp: number, targetTimestamp: number, targetAuth
   return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: pinKind, timestamp, targetTimestamp, targetAuthorAci, unpin }), 'utf8'));
 }
 
+/** MSGR-33.14-DESKTOP: the padded sorted-key bytes of one groupDisband for `groupId`; throws unless the id is a lowercase uuid and the time a count. */
+export function encodeGroupDisband(groupId: string, timestamp: number): Buffer {
+  if (!isLowerUuid(groupId) || !count(timestamp)) throw new Error('groupDisband refused');
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: groupDisbandKind, groupId, timestamp }), 'utf8'));
+}
+
 /** One decrypted, padded peer document, or null when it is not a v1 document at all (or a text / distribution that mistypes a field). */
 export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   let value: unknown;
@@ -319,5 +334,9 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     return Object.freeze({ kind: 'pin', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, unpin });
   }
   if (value.kind === storyKind) return readStory(value);
+  if (value.kind === groupDisbandKind) {
+    if (!isLowerUuid(value.groupId) || !count(value.timestamp)) return null;
+    return Object.freeze({ kind: 'groupDisband', groupId: value.groupId, timestamp: value.timestamp });
+  }
   return Object.freeze({ kind: 'other' });
 }
