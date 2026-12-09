@@ -98,6 +98,23 @@ test('MSGR-15.9 an incoming offer rings; Accept answers with the host\'s descrip
   assert.deepEqual([f.call.view().state, f.call.view().reason], ['ended', 'peer-hangup']);
 });
 
+test('MSGR-15.9 busy replies stay bounded: a stale offer while busy sends nothing, and the answered callIds end with the call', async () => {
+  const f = callFixture();
+  f.call.received(peerAci, offer(), f.clock.now);
+  f.call.received(peerAci, offer(otherCall), f.clock.now - staleOfferMs - 1);
+  assert.equal(f.sent.length, 0, 'a stale offer is a missed call: no sealed busy send');
+  f.call.received(peerAci, offer(otherCall), f.clock.now);
+  assert.deepEqual(f.sent.map((s) => [s.doc.type, s.doc.callId]), [['busy', otherCall]]);
+  f.call.end(); f.call.end();
+  assert.equal(await f.call.place(rowRef), true, 'a new call');
+  f.call.received(peerAci, offer(otherCall), f.clock.now);
+  assert.deepEqual(f.sent.filter((s) => s.doc.type === 'busy').length, 2, 'the set was cleared when the first call ended: the new call answers it busy once more');
+  const ids = Array.from({ length: 40 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  for (const id of ids) f.call.received(peerAci, offer(id), f.clock.now);
+  f.call.received(peerAci, offer(ids[0]), f.clock.now);
+  assert.equal(f.sent.filter((s) => s.doc.callId === ids[0]).length, 2, 'past maxBusied callIds the oldest is forgotten: the set never grows past its bound');
+});
+
 test('MSGR-15.9 a stale offer (more than 60 s old), an offer from a chat that is not listed or a step of another call rings nothing', async () => {
   const f = callFixture();
   f.call.received(peerAci, offer(), f.clock.now - staleOfferMs - 1);

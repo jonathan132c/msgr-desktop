@@ -4,12 +4,12 @@ import type { CallLeg, IceServer, LegAnswer, MediaState } from './call.js';
 /**
  * MSGR-15.9-DESKTOP: the private typed media channel msgr-call-media/1 between the main process and the call's hidden,
  * sandboxed media host (call-media-electron.ts; src/renderer/call-media.js runs the RTCPeerConnection). Requests go one at a
- * time, each bounded by callMediaDeadlineMs; every reply is re-derived strictly (callMediaReply), and a malformed, unsolicited
+ * time (later ones queued in order, bounded), each bounded by callMediaDeadlineMs; every reply is re-derived strictly (callMediaReply), and a malformed, unsolicited
  * or late one terminates the host (the call then ends failed-media). The host answers state words, its own session description
  * (re-checked by call.ts secureSdp) and, for the attended launcher only, payload-free media statistics (candidate TYPES,
  * never addresses). Nothing here logs.
  */
-export const callMediaProtocol = 'msgr-call-media/1', callMediaDeadlineMs = 20_000;
+export const callMediaProtocol = 'msgr-call-media/1', callMediaDeadlineMs = 20_000, callMediaQueue = 8;
 export const mediaStates = Object.freeze(['connected', 'disconnected', 'failed'] as const);
 /** Where received audio goes: the computer's speakers (production), or ONLY the synthetic analyser sink (the attended launcher). */
 export type CallOutput = 'speaker' | 'analyser';
@@ -46,11 +46,19 @@ export function createCallMediaLeg(channel: CallMediaChannel, timer: (fn: () => 
   events: { state(s: MediaState): void }, output: CallOutput = 'speaker'): CallMediaLeg {
   let id = 0, dead = false;
   let pending: { id: number; expect: readonly string[]; resolve(v: Record<string, unknown>): void; reject(e: Error): void; cancel(): void } | null = null;
+  /** Requests wait their turn in order (one on the wire at a time, at most callMediaQueue waiting), so a peer's trickled
+   * candidates sent while accept or mute is in flight are applied after it, never refused and dropped. */
+  type Waiting = { command: string; expect: readonly string[]; fields: Record<string, unknown>; resolve(v: Record<string, unknown>): void; reject(e: Error): void };
+  const waiting: Waiting[] = [];
   const stop = () => {
     if (dead) return;
     dead = true;
     const p = pending; pending = null;
-    try { channel.stop(); } catch { /* no host detail crosses */ } finally { p?.cancel(); p?.reject(new Error('call media stopped')); }
+    const queued = waiting.splice(0);
+    try { channel.stop(); } catch { /* no host detail crosses */ } finally {
+      p?.cancel(); p?.reject(new Error('call media stopped'));
+      for (const w of queued) w.reject(new Error('call media stopped'));
+    }
   };
   const fail = () => { if (dead) return; stop(); events.state('failed'); };
   channel.onFailure(fail);
@@ -63,13 +71,20 @@ export function createCallMediaLeg(channel: CallMediaChannel, timer: (fn: () => 
     if (!p || reply.id !== p.id || !p.expect.includes(reply.kind)) { fail(); return; }
     p.cancel(); pending = null;
     if (reply.kind === 'failed') p.reject(new Error('call media failed')); else p.resolve(reply);
+    const next = waiting.shift();
+    if (next) post(next);
   });
+  const post = (w: Waiting) => {
+    const requestId = ++id;
+    pending = { id: requestId, expect: [...w.expect, 'failed'], resolve: w.resolve, reject: w.reject, cancel: timer(fail, callMediaDeadlineMs) };
+    try { channel.post({ v: callMediaProtocol, id: requestId, command: w.command, ...w.fields }); } catch { fail(); }
+  };
+  /** An idle channel posts at once; a busy one queues. A stopped host (or a full queue) takes nothing more. */
   const request = (command: string, expect: readonly string[], fields: Record<string, unknown> = {}) => {
-    if (dead || pending) return Promise.reject(new Error('call media busy'));
+    if (dead || waiting.length >= callMediaQueue) return Promise.reject(new Error('call media busy'));
     return new Promise<Record<string, unknown>>((resolve, reject) => {
-      const requestId = ++id;
-      pending = { id: requestId, expect: [...expect, 'failed'], resolve, reject, cancel: timer(fail, callMediaDeadlineMs) };
-      try { channel.post({ v: callMediaProtocol, id: requestId, command, ...fields }); } catch { fail(); }
+      const w = { command, expect, fields, resolve, reject };
+      if (pending) waiting.push(w); else post(w);
     });
   };
   const servers = (list: readonly IceServer[]) => list.map((s) => ({ urls: [...s.urls], username: s.username, credential: s.credential }));

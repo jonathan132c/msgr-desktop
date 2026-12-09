@@ -66,7 +66,8 @@ test('MSGR-11.162 N2: the first window\'s OS text-size read starts before the la
   const started = ready.indexOf('const firstScale = osTextScale(process.platform, execTextSize);');
   assert.ok(started >= 0 && started < ready.indexOf('paintTheme(await restoredAppearance());'), 'started (not awaited) before the appearance wait');
   assert.ok(ready.indexOf('paintTheme(await restoredAppearance());') < ready.indexOf('void openWindow(firstScale);'), 'the first window takes the started read after the theme is painted');
-  assert.match(ready, /app\.on\('activate', \(\) => \{ if \(BrowserWindow\.getAllWindows\(\)\.length === 0\) void openWindow\(\); \}\);/, 'a later window reads the setting afresh');
+  // MSGR-15.9-DESKTOP: the Dock reopens on the workspace window itself, never counting a hidden media host (call, voice).
+  assert.match(ready, /app\.on\('activate', \(\) => \{ if \(mainWindow === null\) void openWindow\(\); \}\);/, 'a later window reads the setting afresh');
 });
 
 test('MSGR-11.162 N3: reg and gsettings run from their absolute system paths, never a search-path lookup; any other program is refused (osTextScale: 16 px)', async () => {

@@ -1,8 +1,9 @@
 // MSGR-15.9-DESKTOP: the shipped call script (src/renderer/call.js) driven over the shipped markup (fixtures/calls/call-ui.mjs),
 // its bridge the production dispatcher over call-boundary.ts and the production call state machine (fixtures/calls/state.mjs
 // ports: fake TURN and media host, the fixture clock). The node DOM does no layout: #call-place's MEASURED visibility at the
-// launcher's window size is the attended launcher's (test/call-media/launcher.mjs, test/call-media-evidence.test.mjs); this
-// suite pins what the script shows and sends, and the shipped CSS rule that keeps a hidden control hidden.
+// launcher's window size is the driven layout run's (test/layout/call-place.mjs in `npm run layout`, re-read by
+// test/workspace-layout.test.mjs; the attended launcher measures it again); this suite pins what the script shows and sends,
+// and the shipped CSS rule that keeps a hidden control hidden.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -48,7 +49,10 @@ test('MSGR-15.9 the card follows the call: connecting / On call with Mute, End e
   await u.tick();
   assert.equal(u.shows().state, 'On call');
   await u.click(u.by('call-mute'));
-  assert.deepEqual([u.shows().mute, u.by('call-mute').getAttribute('aria-pressed'), f.legs[0].muted], ['Unmute microphone', 'true', true]);
+  assert.deepEqual([u.shows().mute, u.by('call-mute').getAttribute('aria-pressed'), f.legs[0].muted], ['Mute microphone', 'true', true],
+    'ONE fixed name; aria-pressed alone carries the state');
+  await u.click(u.by('call-mute'));
+  assert.deepEqual([u.shows().mute, u.by('call-mute').getAttribute('aria-pressed'), f.legs[0].muted], ['Mute microphone', 'false', false]);
   await u.click(u.by('call-end'));
   assert.deepEqual([u.shows().state, u.shows().end, u.shows().place], ['Call ended', 'Close', 'enabled']);
   await u.click(u.by('call-end'));
@@ -81,6 +85,16 @@ test('MSGR-15.9 the shipped CSS keeps a hidden #call-place and card hidden, and 
     assert.ok(css.includes(`var(${token})`), token);
   }
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,8}\b/i, 'no raw colour');
+  assert.match(css, /\.call-panel \{[^}]*border: var\(--toast-border\) solid var\(--color-line\);/, 'the toast\'s drawn border (a width alone draws nothing)');
+  assert.match(css, /@media \(max-width: 1111px\) \{ \.call-panel \{ left: var\(--toast-inset\); transform: none; \} \}/, 'narrower than 1112 px the card leaves the centre for the top left, clear of #toasts');
+  assert.match(css, /@media \(max-width: 767px\) \{ \.call-panel \{ top: auto; bottom: var\(--toast-inset\); \} \}/, 'narrower than 768 px it takes the bottom left');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   assert.match(html, /<button id="call-place" class="button-accent call-place" type="button" hidden>Call<\/button>/, 'the artboard\'s accent header call button');
+});
+
+test('MSGR-15.9 closing the workspace window ends the call (no card left to end it), and the Dock reopens it whatever hidden host is alive', async () => {
+  const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /mainWindow\.on\('closed', \(\) => \{ mainWindow = null; call\.end\(\); \}\);/, 'the hidden call host is destroyed with the call, so window-all-closed fires');
+  assert.match(main, /app\.on\('activate', \(\) => \{ if \(mainWindow === null\) void openWindow\(\); \}\);/, 'a hidden media host never counts as the workspace');
+  assert.doesNotMatch(main, /getAllWindows\(\)\.length === 0/);
 });

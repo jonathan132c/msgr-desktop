@@ -17,6 +17,8 @@ import { relayCandidates, secureSdp, type CallCandidate, type CallDocument, type
  * (no SDP, ICE candidate, name, ref or key ever reaches a console, the diagnostics log or a crash record).
  */
 export const offerTimeoutMs = 60_000, connectTimeoutMs = 30_000, reconnectWindowMs = 15_000, staleOfferMs = 60_000;
+/** The callIds already answered busy during THIS call (oldest forgotten first); cleared when the call ends. */
+export const maxBusied = 32;
 export const callStates = Object.freeze(['unlinked', 'idle', 'fetching-relay', 'relay-unavailable', 'requesting-mic', 'mic-denied', 'calling', 'ringing',
   'connecting', 'in-call', 'signaling-reconnecting', 'ended'] as const);
 export const callEndReasons = Object.freeze(['hangup', 'timeout', 'peer-hangup', 'busy', 'unlinked', 'failed-signal', 'failed-media'] as const);
@@ -90,7 +92,7 @@ export function createCall(ports: CallPorts): Call {
     ports.send(to, { callId: id, video, ...doc } as CallDocument).catch(() => false);
   const finish = (why: CallEndReason, notify: false | 'hangup' | 'timeout' = false) => {
     if (notify && aci && callId) void step(notify === 'timeout' ? { type: 'hangup', reason: 'timeout' } : { type: 'hangup' });
-    generation++; clearTimer(); dropLeg(); offerSdp = null; muted = false; remote = [];
+    generation++; clearTimer(); dropLeg(); offerSdp = null; muted = false; remote = []; busied.clear();
     set('ended', why);
   };
   const iceServers = (t: TurnCredential): IceServer[] => [{ urls: t.uris, username: t.username, credential: t.password }];
@@ -173,8 +175,13 @@ export function createCall(ports: CallPorts): Call {
     received(from: string, doc: CallDocument, sentAt: number): void {
       if (doc.type === 'offer') {
         if (doc.callId === callId && from === aci) return; // a replayed copy of the ringing offer
-        if (!idleLike()) { if (!busied.has(doc.callId)) { busied.add(doc.callId); void step({ type: 'busy' }, from, doc.callId); } return; }
-        if (ports.now() - sentAt > staleOfferMs || !ports.linked()) return; // a stale offer is a missed call, never media
+        if (ports.now() - sentAt > staleOfferMs || !ports.linked()) return; // a stale offer is a missed call, never media (nor a busy send)
+        if (!idleLike()) {
+          if (busied.has(doc.callId)) return;
+          if (busied.size >= maxBusied) busied.delete(busied.values().next().value as string);
+          busied.add(doc.callId); void step({ type: 'busy' }, from, doc.callId);
+          return;
+        }
         const ref = ports.refOf(from);
         if (!ref) return;
         generation++; clearTimer(); dropLeg();

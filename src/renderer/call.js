@@ -5,7 +5,7 @@
 // (#call-panel, page level so an incoming call shows in any view) follows call.status every second while the page is visible
 // (nothing asked while document.hidden; one ask on becoming visible): the peer from call.peer (the MSGR-15.18-DESKTOP display
 // name, and the decrypted profile picture painted with putImageData, else the name's initials), the state line, Accept for an
-// incoming call (trusted only, ONE call.accept), Mute / Unmute (trusted, ONE call.mute) once connecting, End (Decline while it
+// incoming call (trusted only, ONE call.accept), the Mute microphone toggle (aria-pressed; trusted, ONE call.mute) once connecting, End (Decline while it
 // rings; trusted, ONE call.end), which also dismisses an ended card. Each state line is said once in #call-live. iOS
 // CallPresenter's copy where iOS has it; the rest is desktop-proposed (contracts/msgr-15-9-desktop.yaml copy). No SDP, ICE,
 // aci or key ever reaches this script; nothing is stored or logged.
@@ -57,8 +57,9 @@
     write(stateLine, line);
     accept.hidden = !(status.incoming && (status.state === 'ringing' || status.state === 'mic-denied' || status.state === 'relay-unavailable'));
     mute.hidden = !(status.state === 'connecting' || status.state === 'in-call' || status.state === 'signaling-reconnecting');
+    // ONE fixed name; aria-pressed alone carries the state ("Mute microphone, toggle button, pressed" reads one way only).
     mute.setAttribute('aria-pressed', String(status.muted === true));
-    write(mute, status.muted ? 'Unmute microphone' : 'Mute microphone');
+    write(mute, 'Mute microphone');
     write(end, status.state === 'ended' ? 'Close' : status.state === 'ringing' ? 'Decline' : 'End');
     if (changed && line !== said && !panel.hidden) { said = line; write(live, line); }
     syncPlace();

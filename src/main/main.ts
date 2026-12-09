@@ -605,7 +605,7 @@ async function openWindow(pending?: Promise<number>): Promise<void> {
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   // MSGR-14.20-DESKTOP: the window's visibility drives the media protection (hidden until it shows).
   bindWindow(mainWindow, protection);
-  mainWindow.on('closed', () => { mainWindow = null; });
+  mainWindow.on('closed', () => { mainWindow = null; call.end(); }); // MSGR-15.9: no card left to end it, so the hidden call host goes too
   void mainWindow.loadURL(entrypoint);
 }
 void app.whenReady().then(async () => {
@@ -684,7 +684,7 @@ void app.whenReady().then(async () => {
   nativeTheme.on('updated', updateAppIcon);
   void openWindow(firstScale);
   updater.start();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
+  app.on('activate', () => { if (mainWindow === null) void openWindow(); }); // never counts a hidden media host (call, voice) as the workspace
 });
 // MSGR-16.4-DESKTOP: a Copied username link still within its 60 s is cleared now (only if the clipboard still holds it).
 app.on('before-quit', () => { voiceSuspended = true; protectVoice(); call.end(); updater.stop(); void usernamesSettings.flushCopy(); });

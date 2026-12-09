@@ -53,6 +53,28 @@ test('MSGR-15.9 a malformed, unsolicited or late reply terminates the host: stop
   assert.deepEqual([crashed.c.stopped, crashed.c.states], [1, ['failed']]);
 });
 
+test('MSGR-15.9 a request while another is in flight waits its turn, never refused: candidates sent during accept reach the host after it', async () => {
+  const { c, leg, reply } = channel();
+  const nextPost = () => new Promise((resolve) => { const post = c.post; c.post = (v) => { c.post = post; post(v); resolve(v); }; });
+  const accepted = leg.accept('v=0\r\n');
+  const candidate = { candidate: 'candidate:1 1 udp 1 203.0.113.9 3478 typ relay raddr 0.0.0.0 rport 0', sdpMLineIndex: 0, sdpMid: '0' };
+  const queued = nextPost();
+  const applied = leg.candidates([candidate]);
+  const muted = leg.mute(true);
+  assert.deepEqual(c.posted.map((p) => p.command), ['accept'], 'one request on the wire at a time');
+  reply({ id: 1, kind: 'done' });
+  await accepted;
+  assert.deepEqual((await queued).command, 'candidates', 'the candidates follow the accept, in order');
+  const next = nextPost();
+  reply({ id: 2, kind: 'done' });
+  await applied;
+  assert.deepEqual((await next).command, 'mute');
+  reply({ id: 3, kind: 'done' });
+  await muted;
+  leg.stop();
+  await assert.rejects(leg.mute(false), /call media busy/, 'a stopped host takes nothing more');
+});
+
 test('MSGR-15.9 the launcher\'s stats are payload-free and strictly shaped; stop() is synchronous and idempotent', async () => {
   const { c, leg, reply } = channel();
   const stats = leg.stats();
@@ -94,6 +116,18 @@ test('MSGR-15.9 GET /v1/calling/turn: a 200 credential cached until a minute bef
   auth = null;
   assert.equal(await turn(), null);
   assert.equal(calls.length, 3, 'no request without credentials');
+});
+
+test('MSGR-15.9 a TURN credential is never reused across an unlink and relink, even with no call attempt while unlinked', async () => {
+  const body = { username: '1800003600:own', password: 'cA==', uris: ['turn:t.example.test:3478', 'turns:t.example.test:5349'], ttl: 3600 };
+  const relinked = { ...body, username: '1800003600:new', password: 'cQ==' };
+  const calls = [], answers = [{ status: 200, body: Buffer.from(JSON.stringify(body)) }, { status: 200, body: Buffer.from(JSON.stringify(relinked)) }];
+  let auth = { username: 'device-old', password: 'secret-old' };
+  const turn = httpsTurn(async (_m, _p, a) => { calls.push(a.username); return answers.shift(); }, () => auth, () => 0);
+  assert.deepEqual(await turn(), body);
+  auth = { username: 'device-new', password: 'secret-new' }; // relinked: a new device id and password, turn() never ran meanwhile
+  assert.deepEqual(await turn(), relinked, 'the new link fetches its own credential');
+  assert.deepEqual(calls, ['device-old', 'device-new']);
 });
 
 test('MSGR-15.9 callPeers: only a listed direct chat whose peer is not blocked can be called or ring', () => {

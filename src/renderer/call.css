@@ -14,8 +14,13 @@
   --call-text-gap: 1px;     /* Desktop.dc.html:55 the header title column */
 }
 .call-panel { position: fixed; z-index: 3; top: var(--toast-inset); left: 50%; transform: translateX(-50%); width: min(var(--toast-width), calc(100vw - 2 * var(--toast-inset)));
-  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--toast-padding); border: var(--toast-border);
+  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--toast-padding); border: var(--toast-border) solid var(--color-line);
   border-radius: var(--toast-radius); background: var(--color-surface); color: var(--color-text); box-shadow: var(--toast-shadow); font-family: var(--font-body); }
+/* Never over the #toasts column (top right: --toast-width 360 px at --toast-inset 16 px, toasts.css). Centred, the card's right edge
+   W/2 + 180 clears the column's left edge W - 376 only from W = 1112 px; narrower, the card takes the top LEFT corner (clear while
+   2 x 360 + 3 x 16 = 768 px fit), and below that the bottom left corner. Media queries take no var(): the breakpoints are these sums. */
+@media (max-width: 1111px) { .call-panel { left: var(--toast-inset); transform: none; } }
+@media (max-width: 767px) { .call-panel { top: auto; bottom: var(--toast-inset); } }
 .call-panel[hidden], .call-place[hidden], .call-panel [hidden] { display: none; }
 .call-avatar { width: var(--toast-avatar-size); height: var(--toast-avatar-size); flex-shrink: 0; border-radius: var(--toast-avatar-radius); overflow: hidden;
   display: flex; align-items: center; justify-content: center; background: var(--color-raised); color: var(--color-text); font-weight: var(--call-name-weight); }

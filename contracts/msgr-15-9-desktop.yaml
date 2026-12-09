@@ -148,7 +148,7 @@ dependsOn:
         nullable: false
         optional: true
 copy:
-  iosSource: 'msgr-ios Sources/MsgrCallFeature/CallPresenter.swift (MSGR-8.3-IOS): Calling…, Incoming voice call, Connecting…, Call ended, Accept, Decline, End, Mute microphone, Unmute microphone'
+  iosSource: 'msgr-ios Sources/MsgrCallFeature/CallPresenter.swift (MSGR-8.3-IOS): Calling…, Incoming voice call, Connecting…, Call ended, Accept, Decline, End, Mute microphone (desktop keeps this ONE name on its toggle and lets aria-pressed carry the state, so iOS''s Unmute microphone is not shown)'
   desktopProposed: 'On call; Reconnecting…; No answer; Busy; Call ended: this computer was unlinked; Couldn’t reach them. Try again.; The call couldn’t connect securely.; Microphone access is off. Allow it in your system settings, then try again.; Calls can’t connect right now. Try again.; Close; Call'
 prerequisites:
   turn: 'MSGR-8.1-SERVER GET /v1/calling/turn (msgr-server src/calling/routes.ts; 503 when TURN is unconfigured = relay-unavailable)'

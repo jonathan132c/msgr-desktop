@@ -9,6 +9,7 @@ import { layoutDigest, reportName, reportsDir as reportsBase, repoRoot, required
 import { toastShots } from './layout/toasts.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
+import { callPlaceVisible, windowSize as callWindow } from './call-media/evidence.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
 // Only the current layout digest's <digest16>/ directory counts: a report for any other sources is simply not read.
@@ -28,6 +29,12 @@ for (const { name, report } of reports) {
   test(`${name}: every required layout check ran and passed`, () => {
     assert.deepEqual(report.checks.map((c) => c.name), [...requiredChecks]);
     assert.deepEqual(report.checks.filter((c) => c.pass !== true).map((c) => c.name), []);
+  });
+  test(`MSGR-15.9 ${name}: #call-place re-derived visible from its measurement at the launcher's window size`, () => {
+    const m = report.measurements.callPlace;
+    assert.ok(callPlaceVisible(m), 'rendered, a non-zero box inside the viewport, hit at its centre');
+    assert.deepEqual(m.viewport, { ...callWindow }, 'measured at the launcher\'s window size');
+    assert.equal(m.text, 'Call');
   });
   test(`MSGR-23.4 ${name}: Stories column and controls match the measured artboard dimensions`, () => {
     const m = report.measurements.stories;

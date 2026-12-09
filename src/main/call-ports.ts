@@ -16,15 +16,18 @@ type Authed = ReturnType<typeof httpsAuthed>;
 export const turnResponseLimit = 4096, turnRefreshMarginMs = 60_000;
 
 export function httpsTurn(send: Authed, auth: () => DeviceAuth | null, now: () => number): () => Promise<TurnCredential | null> {
-  let cached: { value: TurnCredential; until: number } | null = null;
+  // The cache belongs to the device credentials it was fetched with: an unlink and relink (a new device id and password)
+  // never reuses the old link's credential, even when no call was attempted while unlinked.
+  let cached: { value: TurnCredential; until: number; username: string; password: string } | null = null;
   return async () => {
     const a = auth();
     if (!a) { cached = null; return null; } // unlinked: a credential of the old link is never reused
+    if (cached && (cached.username !== a.username || cached.password !== a.password)) cached = null;
     if (cached && now() < cached.until) return cached.value;
     let answer: { status: number; body: Uint8Array };
     try { answer = await send('GET', turnPath, a); } catch { return null; }
     const value = answer.status === 200 ? decodeTurnCredential(answer.body) : null;
-    cached = value ? { value, until: now() + value.ttl * 1000 - turnRefreshMarginMs } : null;
+    cached = value ? { value, until: now() + value.ttl * 1000 - turnRefreshMarginMs, username: a.username, password: a.password } : null;
     return value;
   };
 }
