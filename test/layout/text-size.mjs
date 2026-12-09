@@ -6,11 +6,12 @@
 // then measures the Appearance previews' painted colours against the shared tokens in both html[data-theme] modes.
 // Controlled state: the linked signal and the onboarding route (no bridge in these windows), as probe.mjs writes them.
 // Every wait is bounded and named on its own signal (a renderer condition re-checked each animation frame).
+// MSGR-6.11-DESKTOP: also a group chat's rows with their author line (authorScan), measured in both active themes.
 // Not covered here: the native OS text-size controls themselves (a per-OS host observation).
 import { BrowserWindow } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
-import { contentHeight, emojiOnlyVerdict, rowTypingCheck, rowTypingVerdict, textSizes, widths } from './evidence.mjs';
+import { authorCheck, authorEmojiCheck, authorVerdict, contentHeight, emojiOnlyVerdict, rowTypingCheck, rowTypingVerdict, textSizes, widths } from './evidence.mjs';
 
 const entry = fileURLToPath(new URL('../../dist/renderer/index.html', import.meta.url));
 
@@ -105,6 +106,33 @@ const rowTypingScan = `(() => { const el = (tag, cls, text) => { const n = docum
         timing: s.animationTimingFunction, count: s.animationIterationCount, delay: s.animationDelay }; }) };
   row.remove(); return out; })()`;
 
+/** MSGR-6.11-DESKTOP: GROUP rows built as search.js bubble() builds them (div.msg > div.msg-bubble > div.msg-author FIRST, then the quote
+ *  block, the text span, span.msg-meta and the file block), a long-name row, a 1-emoji row tagged by the PRODUCTION
+ *  window.msgrEmojiOnly.mark and a direct row (no author), appended to #transcript; then every part's measured box and the author's
+ *  computed order, size, weight, colour and wrapping, against the active token (the window has no bridge: search.js lists nothing here). */
+const authorScan = `(() => { const t = document.getElementById('transcript'), el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+  // No chat is selected in this window (no bridge), so the conversation is not rendered: the selected signal is written as
+  // probe.mjs writes it, so every box below has a layout, and put back afterwards.
+  const ws = document.getElementById('workspace'), had = ws.dataset.selected; ws.dataset.selected = 'true';
+  const probe = el('span'); document.body.append(probe);
+  const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+  const cs = (e) => getComputedStyle(e), box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, w: r.width, h: r.height }; };
+  const row = (author, text, { quote = false, file = false, emoji = false } = {}) => {
+    const body = el('span', '', text), meta = el('span', 'msg-meta', '13:40'), a = author === null ? null : el('div', 'msg-author', author);
+    const q = quote ? el('span', 'msg-quote') : null, f = file ? el('span', 'msg-file') : null, bubble = el('div', 'msg-bubble'), node = el('div', 'msg');
+    if (q) q.append(el('span', 'msg-quote-author', 'Rowan'), el('span', 'msg-quote-text', 'Can you bring the sheet?'));
+    if (f) f.append(el('span', 'msg-file-name', 'sheet.pdf'), el('span', 'msg-file-size', '12 KB'));
+    bubble.append(...[a, q, body, meta, f].filter((n) => n !== null)); node.append(bubble); t.append(node);
+    if (emoji) window.msgrEmojiOnly.mark(node, text, !quote && !file);
+    const part = (e) => (e === null ? null : box(e));
+    return { text, tag: node.dataset.emojiOnly ?? null, bubble: box(bubble), author: part(a), quote: part(q), file: part(f), body: box(body), bodySize: parseFloat(cs(body).fontSize),
+      style: a === null ? null : { order: cs(a).order, size: parseFloat(cs(a).fontSize), weight: cs(a).fontWeight, color: cs(a).color, wrap: cs(a).overflowWrap, inside: a.scrollWidth <= a.clientWidth } };
+  };
+  const rows = [row('Ines Vidal', 'Can you bring the sign-in sheet?'), row('Ines Vidal', 'See attached', { quote: true, file: true }),
+    row('Wolfeschlegelsteinhausenbergerdorff'.repeat(6), 'ok'), row('Ines Vidal', '\\u{1F44D}', { emoji: true }), row(null, 'Can you bring the sign-in sheet?')];
+  const out = { rows, tokens: { 'color-ink-blue': resolve('--color-ink-blue') } };
+  for (const n of [...t.children].slice(-rows.length)) n.remove(); probe.remove(); if (had === undefined) delete ws.dataset.selected; return out; })()`;
+
 export async function probeTextSize({ check, report, within }) {
   const scans = {}, wins = [];
   try {
@@ -135,6 +163,13 @@ export async function probeTextSize({ check, report, within }) {
       rowTyping.push({ theme, ...(await w.run(rowTypingScan, `row typing scan (${theme})`)) });
     }
     report.measurements.rowTyping = rowTyping;
+    // MSGR-6.11-DESKTOP: a group chat's incoming rows with their author line, in the same workspace window, in both active themes.
+    const groupAuthor = [];
+    for (const theme of ['light', 'dark']) {
+      await w.run(`document.documentElement.dataset.theme = '${theme}'; true`, `group author theme ${theme}`);
+      groupAuthor.push({ theme, ...(await w.run(authorScan, `group author scan (${theme})`)) });
+    }
+    report.measurements.groupAuthor = groupAuthor;
   } finally {
     for (const win of wins) win.destroy();
   }
@@ -167,4 +202,7 @@ export async function probeTextSize({ check, report, within }) {
     e.length === 2 && e.every((x) => emojiOnlyVerdict(x).meta), e);
   const rt = report.measurements.rowTyping;
   check(rowTypingCheck, rt.length === 2 && rt.map((x) => x.theme).join(' ') === 'light dark' && rt.every(rowTypingVerdict), rt);
+  const au = report.measurements.groupAuthor, themes = au.map((x) => x.theme).join(' ') === 'light dark';
+  check(authorCheck, au.length === 2 && themes && au.every((x) => { const v = authorVerdict(x); return v.visible && v.order && v.style && v.wrap; }), au);
+  check(authorEmojiCheck, au.length === 2 && themes && au.every((x) => { const v = authorVerdict(x); return v.emoji && v.direct; }), au);
 }
