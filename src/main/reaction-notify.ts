@@ -46,7 +46,7 @@ export interface ReactionNotifier {
   reacted(conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction, outcome: ReactionOutcome): void;
   /** The oldest pending in-window item, taken (so never delivered twice), or null. */
   next(): PendingNote | null;
-  /** Drops every pending item (a wipe). */
+  /** Drops every pending item and closes every tracked OS notification (a wipe, unlink or idle expiry). */
   reset(): void;
   /** MSGR-33.14-DESKTOP: closes the OS notifications shown for the chat rows `refs` and drops their pending in-window items. Never throws. */
   cancel(refs: readonly string[]): void;
@@ -55,6 +55,7 @@ export interface ReactionNotifier {
 export function createReactionNotifier(ports: ReactionNotifyPorts): ReactionNotifier {
   let pending: PendingNote[] = [];
   const shown: { ref: string; handle: { close(): void } }[] = [];
+  const close = (entry: (typeof shown)[number]) => { try { entry.handle.close(); } catch { /* a notification already gone */ } };
   /** The title and body for this reaction, or null when it must not notify. */
   const compose = (conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction): PendingNote | null => {
     if (doc.remove || senderAci === ownAci || doc.targetAuthorAci !== ownAci) return null;
@@ -82,7 +83,7 @@ export function createReactionNotifier(ports: ReactionNotifyPorts): ReactionNoti
       } catch { /* fail closed: no notification */ }
     },
     next: () => pending.shift() ?? null,
-    reset() { pending = []; shown.length = 0; },
+    reset() { pending = []; for (const entry of shown.splice(0)) close(entry); },
     cancel(refs: readonly string[]) {
       const gone = new Set(refs);
       pending = pending.filter((p) => !gone.has(p.ref));
@@ -90,7 +91,7 @@ export function createReactionNotifier(ports: ReactionNotifyPorts): ReactionNoti
         const entry = shown[i] as (typeof shown)[number];
         if (!gone.has(entry.ref)) continue;
         shown.splice(i, 1);
-        try { entry.handle.close(); } catch { /* a notification already gone */ }
+        close(entry);
       }
     },
   });

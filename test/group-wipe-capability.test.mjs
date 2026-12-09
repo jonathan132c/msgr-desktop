@@ -58,6 +58,12 @@ test('MSGR-33.14 reaction-notify cancel(): closes only the wiped chat\'s shown n
   notes.cancel([ref(1)]);
   assert.equal(notes.next()?.title, 'Name 2', 'the pending in-window item of the cancelled chat is dropped, the other kept');
   assert.equal(notes.next(), null);
+  // reset() (a wipe, unlink or idle expiry) closes every tracked OS notification, once, not only drops the handles.
+  focused = false; closed.length = 0; react(1); react(2);
+  notes.reset();
+  assert.deepEqual(closed, ['Name 1', 'Name 2'], 'reset() closed every shown notification');
+  notes.reset();
+  assert.deepEqual(closed, ['Name 1', 'Name 2'], 'a second reset closes nothing again');
 });
 
 test('MSGR-33.14 outbox discardGroup(): drops the group\'s pending and parked sealed sends only (another group\'s and a 1:1 send stay)', async () => {

@@ -4,7 +4,7 @@ import { groupHeld } from './group-wipe.js';
 import type { GroupsClient } from './groups-ports.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { MessageRefusal } from './messages-api.js';
-import { activeIn } from './messages-group.js';
+import { activeIn, windowed } from './messages-group.js';
 import type { PeerGroupDisband } from './messages-codec.js';
 import { readApplied } from './sync.js';
 import { isLowerUuid } from './sync-codec.js';
@@ -29,8 +29,8 @@ import { isLowerUuid } from './sync-codec.js';
  * Never creates or touches a 1:1 conversation, message request, delivery receipt or notification. Nothing logs.
  */
 export const disbandNamespace = 'inbox', disbandRecordId = 'group-disband', disbandFormat = 'msgr-group-disband/1';
-/** Groups whose check may be pending at once. */
-export const maxPendingDisbands = 64;
+/** Groups whose check may be pending at once; resume() asks the relay about at most resumeConcurrency of them at a time. */
+export const maxPendingDisbands = 64, resumeConcurrency = 4;
 export interface GroupDisbandPorts {
   /** The open device store, or null (closed, wiping). */
   store(): WipeStore | null;
@@ -119,7 +119,8 @@ export function createGroupDisband(ports: GroupDisbandPorts): GroupDisband {
         await ports.wipe.resume();
         const store = ports.store();
         if (!store) return;
-        await Promise.all(readDisbands(store).map((groupId) => check(groupId, true)));
+        // At most resumeConcurrency GETs at once, so a reconnect never bursts every pending check at the relay.
+        await windowed(readDisbands(store), resumeConcurrency, (groupId) => check(groupId, true), () => false);
       } catch { /* an unreadable journal changes nothing; the next connect asks again */ }
     })()),
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); await ports.wipe.settled(); },

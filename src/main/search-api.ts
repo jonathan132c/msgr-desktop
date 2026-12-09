@@ -102,6 +102,8 @@ export interface MessageSearch {
   deleteMessage(conversationId: string, messageId: string): Promise<boolean>;
   /** MSGR-11.112-DESKTOP: which of `conversationIds` hold `messageId` live (read only, on the write queue; nothing written). */
   holders(conversationIds: readonly string[], messageId: string): Promise<readonly string[]>;
+  /** MSGR-33.14-DESKTOP: which of `messageIds` any conversation still holds live (ONE read-only pass over every chat, on the write queue). */
+  liveIds(messageIds: readonly string[]): Promise<readonly string[]>;
   /**
    * MSGR-13.7-DESKTOP Delete (this device only): tombstones EVERY live message of `conversationId` and drops their postings (the
    * explicit delete's machinery, so a re-delivered or re-imported id is never stored again); resolves to the removed messages'

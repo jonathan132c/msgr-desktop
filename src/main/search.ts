@@ -571,6 +571,14 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       }
       return Object.freeze(out);
     }, []),
+    liveIds: (ids: readonly string[]) => serial(async () => {
+      if (!Array.isArray(ids) || !ids.every(ident)) throw new Error('lookup refused');
+      const store = writable(), wanted = new Set(ids), out = new Set<string>();
+      for (const [n, c] of readManifest(store).entries()) for (let s = 0; s < c.segments && out.size < wanted.size; s++) {
+        for (const m of readSegment(store, n, s, c.id).messages) if (wanted.has(m.id) && isLive(m)) out.add(m.id);
+      }
+      return Object.freeze([...out]);
+    }, []),
     deleteConversation: (conversationId: string) => serial(async () => {
       if (!ident(conversationId)) throw new Error('delete refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], ids: string[] = [];

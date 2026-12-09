@@ -4,6 +4,7 @@ import { maxPurgeMessages, nullMessageRecords } from './chat-actions.js';
 import { chatRef, type Chats } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { peerStateRecordId, senderKeysRecordId } from './link-native.js';
+import { windowed } from './messages-group.js';
 import { isGroupItem, readMessagesProgress, writeMessagesProgress } from './messages-progress.js';
 import type { Mailbox } from './outbox.js';
 import type { MessageSearch } from './search.js';
@@ -24,17 +25,17 @@ import { isLowerUuid, unpad } from './sync-codec.js';
  * again, with the removed messages, before the history is purged (search.purgeConversation's beforeWrite); the entry leaves only once
  * every step finished. resume() (main.ts: every authenticated reconnect, through group-disband.ts) finishes an interrupted wipe from
  * it. An off-schema journal makes wipe() answer `unavailable` and is never overwritten. Wipes are single-flight per group.
- * Order: (A, on the sync queue) journal, the synced group + conversations (and with them the group key), sender keys and the group's
- * small records, the message progress's group state; (B) every conversation's history; (C, on the queue) the account-state keys;
- * (D) attachment files, then their pointers and thumbnails; (E) draft and unsent sends; (F) chat activity, stories, notifications; (G) the entry.
+ * Order: (A, on the sync queue) journal, the synced group + conversations (and with them the group key), the group's small records,
+ * the message progress's group state; (A2, off the queue) sender keys; (B) every conversation's history; (C, on the queue) the
+ * account-state keys of ids no other chat holds live; (D) attachment files no other live pointer names, then their pointers and thumbnails; (E) draft and unsent sends; (F) chat activity, stories, notifications; (G) the entry.
  * Named residuals: delivered ciphertext envelopes in the mailbox stay until their bounded rotation (undecryptable once the keys go);
  * a search manifest slot keeps the conversation's id with 0 segments (numbering is append-only); sealed 1:1 hand-offs already queued in
  * the outbox may still flush (harmless without the group); the legacy protocol/sender-keys map of an earlier build is never rewritten,
  * its entries are only tombstoned in the per-record layout, so nothing reads them.
  */
 export const wipeNamespace = 'inbox', wipeRecordId = 'group-wipe', wipeFormat = 'msgr-group-wipe/1';
-/** Bounds: groups wiping at once, conversations one group may name, and (maxPurgeMessages, as chat-actions) messages per group. */
-export const maxPendingWipes = 100, maxWipeConversations = 16;
+/** Bounds: groups journalled at once, conversations one group may name, and (maxPurgeMessages, as chat-actions) messages per group; resume() runs at most resumeConcurrency wipes at a time. */
+export const maxPendingWipes = 100, maxWipeConversations = 16, resumeConcurrency = 4;
 export type WipeOutcome = 'wiped' | 'absent' | 'unavailable';
 export type WipeStore = Pick<DeviceStore, 'get' | 'put' | 'ids' | 'deleteAttachment' | 'recordToken'>;
 export interface GroupWipePorts {
@@ -42,7 +43,7 @@ export interface GroupWipePorts {
   store(): WipeStore | null;
   /** The initial sync's serial queue (sync.ts exclusive): the jobs that rewrite the shared linked-state, progress and account-state records. */
   exclusive<T>(work: () => Promise<T>): Promise<T>;
-  search(): Pick<MessageSearch, 'purgeConversation'> | null;
+  search(): Pick<MessageSearch, 'purgeConversation' | 'liveIds'> | null;
   chats(): Pick<Chats, 'forget'> | null;
   mailbox(): Pick<Mailbox, 'saveDraft' | 'discardGroup'> | null;
   stories(): Pick<Stories, 'dropGroup'> | null;
@@ -111,17 +112,25 @@ export function createGroupWipe(ports: GroupWipePorts): GroupWipe {
         conversations: applied.conversations.filter((c) => !(c.kind === 'group' && c.groupId === gid)) });
     }
     const forget = async (id: string) => { if (held(store.get('inbox', id))) await store.put('inbox', id, null); };
-    // Sender keys, this device's own and every member's, by their `<aci>.<device>.<group id>` record ids; an earlier build's map entries
-    // (read only, never rewritten) are shadowed by a null record in the per-record layout, which the reader never falls back from.
-    for (const id of store.ids('inbox')) if (id.startsWith(peerStateRecordId('sender-key', '')) && id.endsWith(`.${gid}`)) await forget(id);
-    const legacy = store.get('protocol', senderKeysRecordId);
-    if (isObject(legacy) && isObject(legacy.keys)) for (const key of Object.keys(legacy.keys)) if (key.endsWith(`.${gid}`)) await forget(peerStateRecordId('sender-key', key));
     await forget(`group-info/${gid}`);
     for (const id of ['group-create', 'group-leave']) { const v = store.get('inbox', id); if (isObject(v) && v.groupId === gid) await forget(id); }
     const progress = readMessagesProgress(store), outbound = progress.outbound.filter((o) => !(isGroupItem(o) ? o.groupId === gid : handsOff(o.doc, gid)));
     const changed = outbound.length !== progress.outbound.length || Object.hasOwn(progress.absent, gid) || Object.hasOwn(progress.distributed, gid);
     if (changed) { progress.outbound = outbound; delete progress.absent[gid]; delete progress.distributed[gid]; await writeMessagesProgress(store, progress); }
     return true;
+  };
+  /**
+   * (A2) off the sync queue: sender keys, this device's own and every member's, by their `<aci>.<device>.<group id>` record ids, each
+   * its own sealed record (members x devices of them), so the message lane never waits behind them; nothing reads them once (A) dropped
+   * the group. An earlier build's map entries (read only, never rewritten) are shadowed by a null record in the per-record layout,
+   * which the reader never falls back from. An interrupted run is finished by the next wipe of the journalled group.
+   */
+  const dropSenderKeys = async (gid: string): Promise<void> => {
+    const store = open(), ids = new Set<string>();
+    for (const id of store.ids('inbox')) if (id.startsWith(peerStateRecordId('sender-key', '')) && id.endsWith(`.${gid}`)) ids.add(id);
+    const legacy = store.get('protocol', senderKeysRecordId);
+    if (isObject(legacy) && isObject(legacy.keys)) for (const key of Object.keys(legacy.keys)) if (key.endsWith(`.${gid}`)) ids.add(peerStateRecordId('sender-key', key));
+    for (const id of ids) if (held(store.get('inbox', id))) await store.put('inbox', id, null);
   };
   /** (B) every conversation's history, its removed messages journalled before anything is tombstoned. */
   const purgeHistory = async (gid: string): Promise<Entry> => {
@@ -137,22 +146,30 @@ export function createGroupWipe(ports: GroupWipePorts): GroupWipe {
     }
     return entry;
   };
-  /** (C) on the sync queue: the account-state keys of the removed messages and of the group's own chat state. */
-  const dropAccountKeys = async (entry: Entry): Promise<void> => {
+  /**
+   * (C) on the sync queue: the account-state keys of the removed messages and of the group's own chat state. reaction: / pin: / edit:
+   * keys are global per <author>:<ts> (the author picks the ts), so an id another chat still holds live (`kept`, search.ts liveIds,
+   * read once the group's history is gone) keeps its keys, as message-delete.ts's sole-holder rule.
+   */
+  const dropAccountKeys = async (entry: Entry, kept: ReadonlySet<string>): Promise<void> => {
     const store = open(), versions: Record<string, Version> = { ...readAccountState(store).versions };
     let changed = false;
-    for (const key of [...entry.ids.flatMap((id) => [`reaction:${id}`, `pin:${id}`, `edit:${id}`]), draftKey('group', entry.groupId),
+    for (const key of [...entry.ids.filter((id) => !kept.has(id)).flatMap((id) => [`reaction:${id}`, `pin:${id}`, `edit:${id}`]), draftKey('group', entry.groupId),
       conversationPinKey('group', entry.groupId), `timer:${entry.groupId}`]) if (Object.hasOwn(versions, key)) { delete versions[key]; changed = true; }
     if (changed) await store.put(accountNamespace, accountStateRecordId, { format: accountStateFormat, versions });
   };
-  /** (D) each message's attachment files (the pointer names them), then the pointers and thumbnails. */
+  /**
+   * (D) each message's attachment files (the pointer names them), then the pointers and thumbnails. A file is keyed by its relay
+   * attachmentId alone (the peer's document names it), so a file another message's live pointer also names stays.
+   */
   const dropAttachments = async (entry: Entry): Promise<void> => {
-    const store = open();
+    const store = open(), removed = new Set(entry.messages.map(attachmentRecordId));
+    const filesOf = (record: unknown): string[] => (isObject(record) && Array.isArray(record.files)
+      ? record.files.flatMap((file: unknown) => (isObject(file) && typeof file.attachmentId === 'string' ? [file.attachmentId] : [])) : []);
+    const shared = new Set<string>();
+    for (const id of store.ids(attachmentNamespace)) if (id.startsWith(attachmentRecordId('')) && !removed.has(id)) for (const a of filesOf(store.get(attachmentNamespace, id))) shared.add(a);
     for (const ref of entry.messages) {
-      const record = store.get(attachmentNamespace, attachmentRecordId(ref));
-      if (isObject(record) && Array.isArray(record.files)) {
-        for (const file of record.files) if (isObject(file) && typeof file.attachmentId === 'string') await store.deleteAttachment(storedAttachmentId(file.attachmentId));
-      }
+      for (const a of filesOf(store.get(attachmentNamespace, attachmentRecordId(ref)))) if (!shared.has(a)) await store.deleteAttachment(storedAttachmentId(a));
     }
     await nullMessageRecords(store, entry.messages);
   };
@@ -161,8 +178,11 @@ export function createGroupWipe(ports: GroupWipePorts): GroupWipe {
     // Read only first: nothing held and nothing journalled is no work, no lane job and no write.
     if (!readWipes(store).some((e) => e.groupId === gid) && !groupHeld(store, gid)) return 'absent';
     if (!await ports.exclusive(() => destroyState(gid))) return 'absent';
-    const entry = await purgeHistory(gid);
-    await ports.exclusive(() => dropAccountKeys(entry));
+    await dropSenderKeys(gid);
+    const entry = await purgeHistory(gid), search = ports.search();
+    if (!search) throw new Error('search unavailable');
+    const kept = new Set(entry.ids.length > 0 ? await search.liveIds(entry.ids) : []);
+    await ports.exclusive(() => dropAccountKeys(entry, kept));
     await dropAttachments(entry);
     const mailbox = ports.mailbox(), chats = ports.chats(), stories = ports.stories();
     if (!mailbox || !chats || !stories) throw new Error('group wipe services unavailable');
@@ -188,7 +208,8 @@ export function createGroupWipe(ports: GroupWipePorts): GroupWipe {
     resume: async () => {
       let entries: Entry[];
       try { const store = ports.store(); entries = store ? readWipes(store) : []; } catch { return; }
-      await Promise.all(entries.map((e) => wipe(e.groupId)));
+      // At most resumeConcurrency wipes at once, so a reconnect never starts every journalled wipe together.
+      await windowed(entries, resumeConcurrency, (e) => wipe(e.groupId), () => false);
     },
     settled: async () => { while (inFlight.size > 0) await Promise.allSettled([...inFlight]); },
   });

@@ -9,7 +9,9 @@
 // (retained: fixtures/groups/retained/msgr-33-14-prefix-red.log).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { attachmentRecordId } from '../dist/main/attachments.js';
 import { chatRef } from '../dist/main/chats.js';
+import { messageRef } from '../dist/main/search.js';
 import { groupsFixture } from './fixtures/groups/state.mjs';
 import { GROUP_ATTACHMENT, MARKER, alice, assertWiped, controls, disbandFrame, disbandText, groupId, held, seedBookClub, sender } from './fixtures/groups/disband.mjs';
 import { messageFrame, textDoc } from './fixtures/messages/peers.mjs';
@@ -105,6 +107,26 @@ test('MSGR-33.14 AC1 a groupDisband whose GET answers 404 wipes the group: conve
     assert.equal(f.puts(sender).length, putsBefore, 'no delivery receipt to the sender');
     assert.equal(f.h.search.query(MARKER).length, 0);
     assert.equal(await f.h.store().getAttachment(`msgr-attachment/${GROUP_ATTACHMENT}`), undefined);
+  });
+});
+
+test('MSGR-33.14 AC1 the wipe keeps what another chat still holds: a file another live pointer names and the reaction / pin keys of an id another chat holds live', async () => {
+  await withGroup(async (g, ctx) => {
+    const f = g.f, store = f.h.store(), shared = `${sender}:${ctx.T}`;
+    // A direct chat holds a message with the SAME <author>:<ts> id as the member's group text, and a pointer naming the group's file.
+    await f.h.search.recordMessageHistory([{ conversationId: ctx.direct, id: shared, at: ctx.T, outgoing: false, text: 'quartz-direct-shared', expiresAt: null }]);
+    await store.put('inbox', attachmentRecordId(messageRef(ctx.direct, shared)), { format: 'msgr-attachment/1', outgoing: false, state: 'ready',
+      files: [{ attachmentId: GROUP_ATTACHMENT, contentType: 'image/png', key: 'a2V5', nonce: 'bm9uY2U=', digest: 'ZGlnZXN0', size: 8, fileName: null, stored: true }] });
+    const versions = () => Object.keys(store.get('profile', 'account-state')?.versions ?? {});
+    assert.ok(versions().includes(`reaction:${shared}`) && versions().includes(`pin:${shared}`), 'fixture: the phone\'s reaction and pin keys exist');
+    g.relay.disband(groupId);
+    await deliverDisband(g);
+    const after = await held(g, ctx);
+    assert.deepEqual([after.group, after.conversations, after.pointers, after.wipeJournal], [false, [], 0, 0], 'the group itself is wiped');
+    assert.equal(after.groupFile, true, 'the file a direct chat\'s live pointer still names stays');
+    assert.ok(versions().includes(`reaction:${shared}`) && versions().includes(`pin:${shared}`), 'the keys of an id the direct chat holds live stay');
+    assert.equal(versions().includes(`draft:group:${groupId}`), false, 'the group\'s own draft key is still dropped');
+    assert.deepEqual(after.senderKeys, [], 'every sender key is dropped');
   });
 });
 
