@@ -7,7 +7,8 @@ write stories. `test/story-contract.test.mjs` decodes every vector below through
 and to the Android producer's copy when that checkout is present. Everything else in the content schema (text, attachment,
 receipt, typing, edit, reaction, pin) is still
 read from msgr-ios `docs/content-schema.md`, as before, except `typing`'s optional `groupId` (MSGR-22.3-DESKTOP, its own
-section below).
+section below) and `groupDisband` (MSGR-33.14-DESKTOP, its own section at the end: copied from msgr-android
+`docs/content-schema.md` MSGR-33.13-ANDROID and msgr-ios "Group disband" MSGR-33.15-IOS).
 
 The iOS parity source is msgr-ios `docs/content-schema.md` at MSGR-23.3-IOS candidate commit
 `7fcc168494953eebd2c161ab1f289753c650808b` (retained by `refs/salvage/msgr-23-3-ios-20261114`), Git blob
@@ -115,4 +116,41 @@ Typing stopped in the same group. 117 bytes of JSON, padded to 160 bytes (43 zer
 
 ```json vector=typing-stopped-group bytes=117 padded=160
 {"v":1,"kind":"typing","action":"stopped","timestamp":1700000002000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
+```
+
+## `groupDisband` (MSGR-33.14-DESKTOP)
+
+Provenance: the `groupDisband` table row, its paragraph and the vector below are copied from msgr-android `docs/content-schema.md`
+(MSGR-33.13-ANDROID, the producer; msgr-ios carries the same bytes as "Group disband", MSGR-33.15-IOS; the server contract is
+MSGR-33.1-SERVER). Desktop reads AND writes them: `test/group-disband-contract.test.mjs` decodes the vector through the production
+codec (`src/main/messages-codec.ts` decodePeerDocument), encodes it back byte for byte (encodeGroupDisband), and compares the
+vector line to the Android producer's copy and the iOS copy when those checkouts are beside this repo.
+
+| `kind` | Fields |
+| --- | --- |
+| `groupDisband` | `groupId` (a lowercase uuid, the id the relay and the synced group use), `timestamp` (a non-negative integer, ms) — both required; a sorted-key document (`groupId`, `kind`, `timestamp`, `v`) |
+
+An admin's `DELETE /v1/groups/{id}` -> 204 deletes the group, its roster and its invite link, and from then on every group
+route answers 404 for that id. The admin's client then sends `groupDisband` 1:1 (envelope type `ciphertext`, `PUT
+/v1/messages/{aci}`) to every device of every member on its last-known roster but the sending device, its own other
+devices included (an own device receives it as an ordinary `prekey` / `ciphertext` envelope, never `sync`). It is written with its keys in
+ascending order, unlike the kinds above. A receiver never acts on the document alone: it calls `GET /v1/groups/{id}` and wipes
+the group only on **404** (the handler's `NOT_FOUND` "no such group" body); on 200 or 403 it drops the document; with no
+answer (a network error) it asks again on the next connect. Any 404 of that kind from a route naming a group the client holds
+wipes it the same way. A wipe deletes the conversation (its draft with it), every message, reaction, pin, edit and attachment
+file, the group key and the group's sender keys, and cancels the conversation's notifications, leaving no system row. A
+`groupDisband` never creates or touches a 1:1 conversation, message request or notification; for a group the receiver does not
+hold, or from a sender who is not an active member of the held group, it is ignored with no request. Nothing about it is logged.
+
+Desktop's reading of it: unknown fields are ignored; a `groupId` that is not a lowercase uuid, or a `timestamp` that is missing
+or not an integer, makes the document unreadable (malformed) whole; a `groupDisband` under a `typing` or `story` envelope tag, or
+inside a group-tagged envelope, is `unsupported`.
+
+### `group-disband`
+
+Group `00000000-0000-4000-8000-0000000000aa` disbanded at 1800000000000, in the contract's sorted-key form (`groupId`, `kind`,
+`timestamp`, `v`). 104 bytes of JSON, padded to 160 bytes.
+
+```json vector=group-disband bytes=104 padded=160
+{"groupId":"00000000-0000-4000-8000-0000000000aa","kind":"groupDisband","timestamp":1800000000000,"v":1}
 ```

@@ -82,6 +82,19 @@
     workspace.dataset.pane = 'list'; if (!column.matches) setDetails(false);
     if (selected !== null) selected.focus();
   });
+  // MSGR-33.14-DESKTOP: a selected chat whose row left #chat-rows (chats.js drops a row chats.list no longer lists: a disbanded group's
+  // wipe, and also Delete, Block and Report of the open chat) CLOSES: no selection, so workspace.css hides the conversation and details and
+  // shows the empty state; the pane returns to the list, no wiped text stays in the DOM (the transcript is emptied, the header name
+  // cleared) and focus that sat in the closed conversation or on the removed row goes to New message. A row moved in place stays a child.
+  const transcript = by('transcript'), newMessage = by('new-message'), conversation = by('conversation');
+  new MutationObserver(() => {
+    if (selected === null || selected.parentNode === rows) return;
+    const lost = selected.contains(document.activeElement) || (conversation !== null && conversation.contains(document.activeElement)) || document.activeElement === body;
+    selected = null; delete workspace.dataset.selected; workspace.dataset.pane = 'list';
+    if (transcript !== null) transcript.replaceChildren();
+    write(head.name, '');
+    if (lost) (newMessage !== null && !newMessage.disabled ? newMessage : rows).focus();
+  }).observe(rows, { childList: true });
 
   // Theme toggle over the generated tokens.css html[data-theme] override.
   const light = window.matchMedia('(prefers-color-scheme: light)');

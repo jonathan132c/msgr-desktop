@@ -28,6 +28,8 @@ export type MessageInput = Readonly<{ conversationId: string; id: string; at: nu
 /** MSGR-14.9-DESKTOP: one message the sweep removed. `incomingRank` is its position among the chat's incoming (non-system)
  * stored messages, newest first (0 = newest), read before the sweep wrote anything; null for an outgoing one. */
 export type PrunedMessage = Readonly<{ conversationId: string; messageRef: string; incomingRank: number | null }>;
+/** MSGR-33.14-DESKTOP: one message purgeConversation removed (its opaque ref, and its id the account-state keys are named by). */
+export type PurgedMessage = Readonly<{ messageRef: string; id: string }>;
 export type SearchHit = Readonly<{ chatRef: string; messageRef: string; at: number; text: string }>;
 /**
  * MSGR-14.4-DESKTOP: a quoting message's reference resolved at READ time against the chat's live history: `messageRef` and
@@ -106,6 +108,14 @@ export interface MessageSearch {
    * opaque refs (the attachment records keyed by them go next), [] for a conversation with no history.
    */
   deleteConversation(conversationId: string): Promise<readonly string[]>;
+  /**
+   * MSGR-33.14-DESKTOP (group-wipe.ts): deleteConversation, then the chat leaves no history record at all: its manifest slot is kept
+   * with 0 segments (numbering is append-only) and every `search-history-<n>-<s>` record is set to null, descending, so a re-run after
+   * a failure finds whatever is left. `beforeWrite` runs after validation, before any destructive write, on the search queue (must
+   * not call search writers) with each live message's ref and id, so the wipe journals them first. Idempotent; resolves to the
+   * messages this call removed ([] when none), nothing logged.
+   */
+  purgeConversation(conversationId: string, beforeWrite?: (removed: readonly PurgedMessage[]) => Promise<void>): Promise<readonly PurgedMessage[]>;
   /** Removes every message whose disappearing timer has passed; resolves to how many. */
   pruneExpired(): Promise<number>;
   /** MSGR-14.9-DESKTOP: names only newly tombstoned messages. Optional beforeWrite runs after validation, before any

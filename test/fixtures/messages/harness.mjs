@@ -13,6 +13,7 @@
 import { chatsBoundary } from '../../../dist/main/chats-boundary.js';
 import { createLinkPreviews, linkPreviewsOn } from '../../../dist/main/link-preview.js';
 import { linkPreviewBoundary } from '../../../dist/main/link-preview-boundary.js';
+import { httpsGroups } from '../../../dist/main/groups-ports.js';
 import { createMessageDeletes } from '../../../dist/main/message-delete.js';
 import { messageDeleteBoundary } from '../../../dist/main/message-delete-boundary.js';
 import * as messagesModule from '../../../dist/main/messages.js';
@@ -47,6 +48,9 @@ import { messageFrame, peerDevice } from './peers.mjs';
 // no notify.next handler); the retained red run is fixtures/notifications/retained/msgr-19-6-prefix-red.log.
 const reactionNotifyModule = await import('../../../dist/main/reaction-notify.js').catch(() => ({}));
 const notifyBoundaryModule = await import('../../../dist/main/notify-boundary.js').catch(() => ({}));
+// MSGR-33.14-DESKTOP: likewise (a pre-fix base has neither module: no wipe, no disband port; retained red run fixtures/groups/prefix-red-msgr-33-14.mjs).
+const groupWipeModule = await import('../../../dist/main/group-wipe.js').catch(() => ({}));
+const groupDisbandModule = await import('../../../dist/main/group-disband.js').catch(() => ({}));
 
 export { alice, bob, entrypoint };
 export const groupId = '44444444-4444-4444-8444-444444444444', cara = '33333333-3333-4333-8333-333333333333';
@@ -204,11 +208,26 @@ function compose(h, state) {
   // MSGR-19.6-DESKTOP: the reaction notifier composed as main.ts composes it (the chat list, the search history, the sealed
   // attachment records); the window focus and the OS notification sender are the scenario's seams (notifyWindow.focused,
   // osNotifications: every title/body main.ts would hand to Electron's Notification).
-  const notifyWindow = { focused: false }, osNotifications = [];
+  // MSGR-33.14-DESKTOP: notify answers a handle like main.ts's Electron Notification; closedNotifications records every close().
+  const notifyWindow = { focused: false }, osNotifications = [], closedNotifications = [];
   const reactionNotes = reactionNotifyModule.createReactionNotifier?.({ members: () => h.chats.members(), history: () => h.search,
     attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
-    focused: () => notifyWindow.focused, notify: (title, body) => { osNotifications.push({ title, body }); } }) ?? null;
+    focused: () => notifyWindow.focused, notify: (title, body) => { osNotifications.push({ title, body }); return { close: () => { closedNotifications.push({ title, body }); } }; } }) ?? null;
   if (reactionNotes) gate.reactionNotify = (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome);
+  // MSGR-33.14-DESKTOP: the group wipe and the disband service composed as main.ts composes them (the same store, lane, search, chat
+  // list, mailbox, stories and notifier; the group client is the production httpsGroups over the harness's http with its gone()
+  // observer). Read through the namespaces, so this harness still loads on a pre-fix base (no modules: no port, as before).
+  // wipeCancels records every chat row ref the wipe asked the notifier to cancel.
+  const wipeCancels = [], groupAuth = () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; };
+  const groupWipe = groupWipeModule.createGroupWipe?.({ store: () => h.store(), exclusive, search: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox,
+    stories: () => stories, cancel: (refs) => { wipeCancels.push(...refs); reactionNotes?.cancel?.(refs); }, now: () => h.clock.now }) ?? null;
+  let groupDisband = null;
+  groupDisband = groupWipe && groupDisbandModule.createGroupDisband ? groupDisbandModule.createGroupDisband({ store: () => h.store(), context: () => h.context(), wipe: groupWipe,
+    client: () => httpsGroups(h.http, groupAuth, (id) => groupDisband.gone(id)) }) : null;
+  if (groupDisband) {
+    gate.groupDisband = () => groupDisband; h.hooks.syncPorts.groupDisband = () => groupDisband; h.hooks.settled.push(() => groupDisband.settled());
+    h.hooks.answered.push((entry, answer) => groupDisband.answered(entry, answer)); h.hooks.connected.push(() => { void groupDisband.resume(); });
+  }
   const memberReads = { count: 0 };
   const chatsPort = () => h.chats && Object.freeze({ ...h.chats, members: () => { memberReads.count++; return h.chats.members(); } });
   messages = createMessages({ context: () => h.context(), store: messageStore, peers, fetchBundle, ...gate,
@@ -257,7 +276,7 @@ function compose(h, state) {
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
-    reactionNotes, notifyWindow, osNotifications,
+    reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels,
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
     storyTimers: () => storyTimers.filter((t) => !t.cancelled),
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */

@@ -51,11 +51,13 @@ export async function within(promise, name, ms = 60_000) {
 function compose(f, relay, media, dialog) {
   const auth = () => { const c = f.h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; };
   const timer = (fn, ms) => { const t = { at: f.h.clock.now + ms, fn, cancelled: false }; dialog.timers.push(t); return () => { t.cancelled = true; }; };
-  const groups = createGroups({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth),
+  // MSGR-33.14-DESKTOP: the client carries the group wipe's observer, as main.ts builds it (absent on a pre-fix base: nothing observes).
+  const gone = (id) => f.groupDisband?.gone(id);
+  const groups = createGroups({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth, gone),
     exclusive: (work) => f.h.sync.exclusive(work), lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), media, pick: async () => { dialog.opened++; return dialog.next; },
     read: readPicked, attachments: () => attachmentRoutes(f.h.http), transfer: relay.transfer, now: () => f.h.clock.now, timer });
   // MSGR-15.4-DESKTOP: the member service exactly as main.ts composes it (same relay client, the initial sync's lane).
-  const members = createGroupMembers({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth),
+  const members = createGroupMembers({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth, gone),
     exclusive: (work) => f.h.sync.exclusive(work) });
   const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups), ...groupMembersBoundary(() => members) });
   const responses = [];
@@ -67,8 +69,9 @@ function compose(f, relay, media, dialog) {
   return { groups, members, handlers, call, responses };
 }
 
-export async function groupsFixture() {
-  const f = await messagesFixture();
+/** `options` go to the message fixture (MSGR-33.14-DESKTOP: `extraMembers: 1` is a group member who has no direct chat). */
+export async function groupsFixture(options) {
+  const f = await messagesFixture(options);
   const own = f.h.ctx.aci, relay = groupRelay(f, { own, accounts: [alice, bob] });
   const synced = readApplied(f.h.store()).groups.find((g) => g.groupId === bookClub);
   relay.seed(bookClub, { revision: synced.revision, members: synced.members, permissions: synced.permissions,

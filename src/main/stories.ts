@@ -76,6 +76,8 @@ export interface Stories {
   setEnabled(on: boolean): Promise<boolean>;
   /** The viewer's seam (MSGR-23.7-DESKTOP): marks one story viewed. */
   markViewed(authorAci: string, timestamp: number): Promise<boolean>;
+  /** MSGR-33.14-DESKTOP (group-wipe.ts): removes every stored story naming `groupId` (pointer and thumbnail records, then the story record); throws on an unreadable store. Idempotent; how many left. */
+  dropGroup(groupId: string): Promise<number>;
   list(): readonly StoryRow[];
   snapshot(): StorySnapshot | null;
   revision(): number;
@@ -287,6 +289,15 @@ export function createStories(ports: StoriesPorts): Stories {
       await write(s, { ...list[i]!, viewed: true });
       revision++;
       return true;
+    }),
+    dropGroup: (groupId: string) => serial(async () => {
+      const s = ports.store(), list = s ? read(s) : null;
+      if (!s) throw new Error('device store closed');
+      if (!list) throw new Error('stories unreadable'); // fail closed: the wipe stays journalled and is retried
+      const gone = list.filter((e) => e.groupId === groupId);
+      if (gone.length === 0) return 0;
+      try { await purge(s, gone, change()); } finally { arm(); }
+      return gone.length;
     }),
     list: () => snapshot()?.rows ?? [],
     snapshot,
