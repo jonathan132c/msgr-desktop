@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { layoutDigest, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
+import { authorVerdict, layoutDigest, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
@@ -302,6 +302,19 @@ for (const { name, report } of reports) {
       assert.deepEqual([ownEmoji.color, ownEmoji.meta, recvEmoji.meta, own.meta], [tokens['color-text'], tokens['color-muted'], tokens['color-muted'], tokens['color-on-accent-muted']], `${theme}: colours`);
       assert.notEqual(tokens['color-muted'], tokens['color-on-accent-muted'], `${theme}: the measured meta colour tells the bubble-less meta from the accent one`);
       assert.equal(ownEmoji.metaSize, own.metaSize, `${theme}: the meta keeps its size`);
+    }
+  });
+  // MSGR-6.11-DESKTOP AC1, MEASURED in the production window in both active themes (the vm DOM has no cascade), re-derived from the
+  // retained measurements: group rows built as search.js bubble() builds them. The author line is a visible box, FIRST in the bubble
+  // and drawn above the quote block, the file block and the text (order -3 over their -2 / -1), 13 px weight 600 in --color-ink-blue;
+  // a long name wraps inside the bubble; a 1-emoji group row keeps its text at twice the size; a direct row has no author line.
+  test(`MSGR-6.11-DESKTOP ${name}: a group row's author line measures visible, first and above the quote, file and text in the ink-blue token; a direct row has none`, () => {
+    const g = report.measurements.groupAuthor;
+    assert.deepEqual(g.map((x) => x.theme), ['light', 'dark']);
+    assert.deepEqual(g.map((x) => x.tokens['color-ink-blue']), ['rgb(31, 95, 139)', 'rgb(155, 211, 245)'], '#1F5F8B light, #9BD3F5 dark');
+    for (const x of g) {
+      assert.equal(x.rows.length, 5, `${x.theme}: plain, quote + file, long name, 1 emoji, direct`);
+      assert.deepEqual(authorVerdict(x), { visible: true, order: true, style: true, wrap: true, emoji: true, direct: true }, `${x.theme}: ${JSON.stringify(x.rows)}`);
     }
   });
   // MSGR-22.5-DESKTOP AC1 / AC3, MEASURED in the production window in both active themes (the vm DOM has no cascade): the chat

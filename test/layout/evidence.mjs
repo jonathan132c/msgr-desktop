@@ -25,8 +25,9 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-27.16-DESKTOP with the monochrome accent and its fade: the fills measured as background-image, and the New message
 // button, sent bubble and unread badge at rest in both themes with their screenshots (test/layout/accent-fade.mjs);
 // MSGR-27.3-DESKTOP with the shared press style held by real mouse / Space / Enter input on six controls in both themes, the
-// reduced-motion form and the held accent button's screenshots (test/layout/press.mjs).
-export const ticket = 'MSGR-27.3-DESKTOP';
+// reduced-motion form and the held accent button's screenshots (test/layout/press.mjs);
+// MSGR-6.11-DESKTOP with a group chat's incoming rows and their author line measured in both themes (text-size.mjs authorScan).
+export const ticket = 'MSGR-6.11-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -96,6 +97,24 @@ export function rowTypingVerdict({ theme, typing, dots, pad }) {
     && typing.color === accent && typing.size === 15 && typing.weight === '500' && typing.display === 'flex' && typing.align === 'baseline'
     && typing.gap === '3px' && dots.length === 3 && dots.every((d) => d.bg === accent && d.w === 4 && d.h === 4 && d.radius === '2px' && d.name === 'typing-bounce'
       && d.duration === '1.2s' && d.timing === 'ease-in-out' && d.count === 'infinite') && dots.map((d) => d.delay).join(' ') === '0s 0.15s 0.3s';
+}
+/** MSGR-6.11-DESKTOP: a group incoming row's author line, measured by text-size.mjs (authorScan) in both active themes. */
+export const authorCheck = 'MSGR-6.11: a group row\'s .msg-author measures a visible box FIRST in the bubble, drawn above the quote, the file block and the text (order -3), at 13 px weight 600 in the --color-ink-blue token (#1F5F8B light / #9BD3F5 dark); a long name wraps inside the bubble';
+export const authorEmojiCheck = 'MSGR-6.11: a 1-emoji group row keeps its text at twice the regular size under a 13 px author line, and a direct row draws no author line';
+/** MSGR-6.11-DESKTOP: the group rows text-size.mjs measured (its authorScan, rows in its order: plain, quote + file, long name,
+ * 1 emoji, direct) judged; the probe's checks and the gate (test/workspace-layout.test.mjs) both use it on the retained measurements. */
+export function authorVerdict({ rows, tokens }) {
+  const [plain, attached, long, emoji, direct] = rows, group = [plain, attached, long, emoji], sub = 0.5;
+  const above = (a, b) => a !== null && b !== null && a.bottom <= b.top + sub;
+  return {
+    visible: group.every((r) => r.author !== null && r.author.w > 0 && r.author.h > 0 && r.author.top >= r.bubble.top && r.author.bottom <= r.bubble.bottom),
+    order: group.every((r) => r.style.order === '-3') && above(plain.author, plain.body) && above(attached.author, attached.quote)
+      && above(attached.quote, attached.file) && above(attached.file, attached.body),
+    style: group.every((r) => r.style.size === 13 && r.style.weight === '600' && r.style.color === tokens['color-ink-blue']),
+    wrap: long.style.wrap === 'anywhere' && long.style.inside && long.author.right <= long.bubble.right + sub && long.author.h >= 2 * plain.author.h,
+    emoji: emoji.tag === '1' && emoji.bodySize === 2 * plain.bodySize && emoji.style.size === 13 && above(emoji.author, emoji.body),
+    direct: direct.author === null && direct.bodySize === plain.bodySize,
+  };
 }
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
@@ -234,4 +253,6 @@ export const requiredChecks = Object.freeze([
   'MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',
   'MSGR-14.28: the bubble-less own row keeps its time and delivery state visible: text and meta in the regular text / muted colours, the meta at its regular size',
   rowTypingCheck,
+  authorCheck,
+  authorEmojiCheck,
 ]);

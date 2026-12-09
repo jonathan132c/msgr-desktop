@@ -344,7 +344,7 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .msg { display: flex; gap: var(--ws-gap); max-width: var(--ws-bubble-max); }
 .msg-bubble { padding: var(--space-3) var(--space-4); border-radius: var(--ws-tail-radius) var(--radius-5) var(--radius-5) var(--radius-5);
   background: var(--color-raised); display: flex; flex-direction: column; gap: var(--space-1); }
-.msg-author { font-size: var(--ws-meta-size); font-weight: 600; color: var(--color-ink-blue); }
+.msg-author { order: -3; font-size: var(--ws-meta-size); font-weight: 600; color: var(--color-ink-blue); overflow-wrap: anywhere; }
 .msg-meta { align-self: flex-end; font-size: var(--ws-time-size); color: var(--color-muted); }
 .mention { color: var(--color-accent); font-weight: 600; }
 .msg-own { align-self: flex-end; max-width: var(--ws-own-max); padding: var(--space-3) var(--space-4);
@@ -356,6 +356,9 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
    size; without the accent the own row's text and meta (time, Delivered / Read) take the regular text / muted pair. */
 .msg[data-emoji-only] .msg-bubble, .msg-own[data-emoji-only] { background: none; }
 .msg[data-emoji-only] .msg-bubble > span:first-child, .msg-own[data-emoji-only] > span:first-child { font-size: calc(var(--ws-emoji-scale) * 1em); }
+/* MSGR-6.11-DESKTOP: a GROUP incoming emoji-only row leads with its author line (a div, so the rule above never scales it): the text
+   span right behind it takes the same twice-the-size. */
+.msg[data-emoji-only] .msg-bubble > .msg-author + span { font-size: calc(var(--ws-emoji-scale) * 1em); }
 .msg-own[data-emoji-only] { color: var(--color-text); }
 .msg-own[data-emoji-only] .msg-meta { color: var(--color-muted); }
 .msg-own[data-emoji-only] .msg-actions:focus-visible { outline-color: var(--color-accent); }
@@ -529,7 +532,8 @@ button:disabled { cursor: default; }
 .button-icon:disabled { color: var(--color-muted); }
 /* MSGR-14.4-DESKTOP quoted replies (no reference artboard, named gap; every value an existing token or --ws- name). The quote
    block sits first in its bubble, in the DOM too (MSGR-11.89-DESKTOP: search.js puts it before the other parts, so screen
-   readers and Tab reach it before the reply; its `order: -2` only keeps it above the file block's `order: -1`): the bubble's author line (.msg-author: 13 px
+   readers and Tab reach it before the reply; its `order: -2` only keeps it above the file block's `order: -1`; MSGR-6.11-DESKTOP: a group
+   row's author line is the first child of all (`order: -3`, above the quote, the file block and the thumbnail)): the bubble's author line (.msg-author: 13 px
    600 ink blue; the bubble's own ink on an own bubble) over the quoted text in the 13 px meta size, on the surface fill
    inside an incoming bubble and behind the accent line inside an own one (no on-accent fill token exists), at the pinned
    banner's 14 px radius. Clickable only while its original is available (it then shows the pointer and the focus ring).

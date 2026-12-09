@@ -1,0 +1,355 @@
+# MSGR-6.11-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 4ee495cc1f9faa493dcb1cc3d706bb26399e70c9 (git archive), overlaid with ONLY these test files: test/group-author-ui.test.mjs, test/quote-ui.test.mjs, test/fixtures/transcript/transcript-ui.mjs; built with the base sources.
+# Command: node --test test/group-author-ui.test.mjs test/quote-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/transcript/prefix-red.mjs.
+✖ MSGR-6.11 AC1 group text bubbles show the sender exactly as messages.list names it, ahead of the text (1637.801334ms)
+✔ MSGR-6.11 AC2 a direct chat and Note to Self draw no author line, though their rows carry a sender (1172.699542ms)
+✖ MSGR-6.11 AC2 an own bubble (sent, and the optimistic one) and a system row in a group draw no author line (2332.444833ms)
+✖ MSGR-6.11 AC2 / AC3 a sender who is no participant ('') draws no line, and leaving or rejoining the roster updates the SAME row in place (3279.932834ms)
+✖ MSGR-6.11 AC3 a member's profile name change shows on the next re-derive: same node, no reopen, a moved revision (2726.193375ms)
+✖ MSGR-6.11 AC3 a changed synced username shows on the next re-derive, in place (22906.609375ms)
+✖ MSGR-6.11 AC3 a group preview column re-derives with ITS chat's kind: its new bubble has the author, the active direct chat's rows none (1844.04875ms)
+✖ MSGR-6.11 AC1 group attachment and voice bubbles show the author; the file block keeps its place, states, thumbnail and voice mark (315.320625ms)
+✖ MSGR-6.11 AC1 a navigated window (a quote or search result opened) builds the group rows with their author lines too (2.118375ms)
+✖ MSGR-6.11 AC4 the bubble's accessible text names the sender before the message text (plain and quoting group rows) (1.67625ms)
+✖ MSGR-6.11 AC4 R1 a kept group row's re-derive rewrites its TEXT and file block, never the author (lead() counts it) (2.013625ms)
+✔ MSGR-6.11 AC4 R2 the quote chip of a group row quotes the message text, attributed to data-sender, never the author line (2.9475ms)
+✖ MSGR-6.11 AC4 R3 a link preview card of a group row is asked for, and sits after the author (and the quote) before the text (5.342584ms)
+✖ MSGR-6.11 AC4 R5 reaction chips of a group row follow the other parts, repainted in place, the author still first (1.815416ms)
+✖ MSGR-6.11 AC4 R6 an emoji-only group row is still tagged, its text span right after the author line (2.413625ms)
+✖ MSGR-6.11 AC3 / AC4 R7 a sender change and a quote added in place keep the author FIRST, on the same node (1.90375ms)
+✖ MSGR-6.11 the shipped CSS draws the author above the quote and file block, wraps a long name, and keeps the MSGR-14.28 rule (0.918417ms)
+✔ AC1 right-click: the menu's Reply quotes exactly that row into the composer; the send carries its ref and the main process quotes it (1961.203208ms)
+✔ AC1 right-click on an editable own bubble opens ONLY the MSGR-14.6 Edit menu (never a second Reply menu); other rows still get Reply (2542.005833ms)
+✔ AC1 hover action: the row's Reply button (outside the text, keyboard-reachable) quotes that row (2873.380791ms)
+✔ AC1 trackpad swipe: a horizontal two-finger swipe over a row quotes it; a vertical scroll never does (2911.137917ms)
+✔ AC1 keyboard: Cmd+R / Ctrl+R quotes the newest message; ignored in another text field; nothing with an empty chat (2633.644583ms)
+✔ AC1 Cancel drops the quote (button and Escape); a chat switch drops it; the next send carries none (7118.522583ms)
+✔ MSGR-11.89 N3a an Escape that ends an IME composition keeps the quote; the next plain Escape drops it (1407.339583ms)
+✔ MSGR-11.89 N3b in edit mode one Escape cancels the edit only (production compose.js used it); the quote stays until the next Escape (2545.498583ms)
+✔ MSGR-11.89 N5 a reply attaching is said ONCE in the always-present polite #quote-live; an unchanged pick says nothing new; Cancel is said (1872.573625ms)
+✔ MSGR-11.89 N5b a long multi-line original is said as its one-line preview (whitespace collapsed, capped with an ellipsis); the chip keeps the full text (1403.023583ms)
+✔ AC1 Cancel while the send is in flight never strips the quote from the send already taken (1271.40925ms)
+✔ AC1 clicking an available received quote locates the original (scrolled into view, highlighted); an unavailable one invokes nothing (1049.323458ms)
+✔ MSGR-11.89 N4 the quote block is the bubble's FIRST child (DOM / Tab / reading order = shown order) on a received reply and on an own reply once taken (1408.480834ms)
+✔ AC1 in a multi-chat preview column the Reply action and the quote block are inert (no quoting there), live again once handed back (758.969458ms)
+✔ AC2 group attribution in the composer: the chip names the quoted MEMBER exactly as the sent quote does (never "Someone" for a named member) (1170.641167ms)
+✔ AC2 a view-once row offers no Reply: no hover action, no menu, and Cmd/Ctrl+R skips it to the newest quotable row (1160.762917ms)
+✔ AC1 an attachment without a caption offers no Reply (nothing to quote); a captioned one keeps it (1529.810791ms)
+✔ index.html: the quote chip, its Cancel and the menu are in the markup, quote.js loads after typing.js (before the MSGR-14.11-DESKTOP viewer) and reaches no channel (1.31375ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 20
+ℹ fail 15
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36445.179334
+
+✖ failing tests:
+
+test at test/group-author-ui.test.mjs:56:1
+✖ MSGR-6.11 AC1 group text bubbles show the sender exactly as messages.list names it, ahead of the text (1637.801334ms)
+  AssertionError [ERR_ASSERTION]: Bob by his synced username, X (no name) as Someone
+  + actual - expected
+
+    [
+  +   'bob asks',
+  +   'x answers'
+  -   'bob.42',
+  -   'Someone'
+    ]
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:62:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'bob asks', 'x answers' ],
+    expected: [ 'bob.42', 'Someone' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:89:1
+✖ MSGR-6.11 AC2 an own bubble (sent, and the optimistic one) and a system row in a group draw no author line (2332.444833ms)
+  AssertionError [ERR_ASSERTION]: control: the group's incoming rows do carry one
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:99:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:109:1
+✖ MSGR-6.11 AC2 / AC3 a sender who is no participant ('') draws no line, and leaving or rejoining the roster updates the SAME row in place (3279.932834ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   null,
+      'Someone',
+  -   'Someone'
+    ]
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:116:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ null, 'Someone' ],
+    expected: [ 'Someone', 'Someone' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:132:1
+✖ MSGR-6.11 AC3 a member's profile name change shows on the next re-derive: same node, no reopen, a moved revision (2726.193375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  null !== 'Bob P'
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:143:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'Bob P',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:152:1
+✖ MSGR-6.11 AC3 a changed synced username shows on the next re-derive, in place (22906.609375ms)
+  Error: timed out waiting for: transcript re-derive 1
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/group-author-ui.test.mjs:166:1
+✖ MSGR-6.11 AC3 a group preview column re-derives with ITS chat's kind: its new bubble has the author, the active direct chat's rows none (1844.04875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      true,
+  +   null
+  -   'Dad'
+    ]
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:181:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ true, null ],
+    expected: [ true, 'Dad' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:215:1
+✖ MSGR-6.11 AC1 group attachment and voice bubbles show the author; the file block keeps its place, states, thumbnail and voice mark (315.320625ms)
+  AssertionError [ERR_ASSERTION]: row 1
+  + actual - expected
+
+    [
+  -   'msg-author',
+      '',
+      'msg-meta',
+      'msg-file'
+    ]
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:219:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ '', 'msg-meta', 'msg-file' ],
+    expected: [ 'msg-author', '', 'msg-meta', 'msg-file' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:231:1
+✖ MSGR-6.11 AC1 a navigated window (a quote or search result opened) builds the group rows with their author lines too (2.118375ms)
+  AssertionError [ERR_ASSERTION]: every rebuilt row leads with its author
+  + actual - expected
+
+    [
+      '00000000000000000000000000000001',
+      [
+  +     null,
+  +     null
+  -     'bob.42',
+  -     'bob.42'
+      ]
+    ]
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:237:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ '00000000000000000000000000000001', [ null, null ] ],
+    expected: [ '00000000000000000000000000000001', [ 'bob.42', 'bob.42' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:242:1
+✖ MSGR-6.11 AC4 the bubble's accessible text names the sender before the message text (plain and quoting group rows) (1.67625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  -   'bob.42',
+      'plain words',
+  +   '09:00'
+    ]
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:247:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'plain words', '09:00' ],
+    expected: [ 'bob.42', 'plain words' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:253:1
+✖ MSGR-6.11 AC4 R1 a kept group row's re-derive rewrites its TEXT and file block, never the author (lead() counts it) (2.013625ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'textContent')
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:260:106)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/group-author-ui.test.mjs:275:1
+✖ MSGR-6.11 AC4 R3 a link preview card of a group row is asked for, and sits after the author (and the quote) before the text (5.342584ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+  -     'msg-author',
+        'msg-preview',
+        '',
+        'msg-meta'
+      ],
+      [
+  -     'msg-author',
+        'msg-quote',
+        'msg-preview',
+        '',
+        'msg-meta'
+      ]
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:280:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'msg-preview', '', 'msg-meta' ], [ 'msg-quote', 'msg-preview', '', 'msg-meta' ] ],
+    expected: [ [ 'msg-author', 'msg-preview', '', 'msg-meta' ], [ 'msg-author', 'msg-quote', 'msg-preview', '', 'msg-meta' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:284:1
+✖ MSGR-6.11 AC4 R5 reaction chips of a group row follow the other parts, repainted in place, the author still first (1.815416ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+  -     'msg-author',
+        '',
+        'msg-meta',
+        'msg-reactions'
+      ],
+      1
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:288:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ '', 'msg-meta', 'msg-reactions' ], 1 ],
+    expected: [ [ 'msg-author', '', 'msg-meta', 'msg-reactions' ], 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:295:1
+✖ MSGR-6.11 AC4 R6 an emoji-only group row is still tagged, its text span right after the author line (2.413625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      '1',
+      [
+  -     'msg-author',
+        '',
+        'msg-meta'
+      ],
+  +   '09:00'
+  -   '👍'
+    ]
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:298:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '1', [ '', 'msg-meta' ], '09:00' ],
+    expected: [ '1', [ 'msg-author', '', 'msg-meta' ], '👍' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:302:1
+✖ MSGR-6.11 AC3 / AC4 R7 a sender change and a quote added in place keep the author FIRST, on the same node (1.90375ms)
+  AssertionError [ERR_ASSERTION]: the new quote lands after the author
+  + actual - expected
+
+    [
+      true,
+      [
+  -     'msg-author',
+        'msg-quote',
+        '',
+        'msg-meta'
+      ]
+    ]
+
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:307:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ true, [ 'msg-quote', '', 'msg-meta' ] ],
+    expected: [ true, [ 'msg-author', 'msg-quote', '', 'msg-meta' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/group-author-ui.test.mjs:315:1
+✖ MSGR-6.11 the shipped CSS draws the author above the quote and file block, wraps a long name, and keeps the MSGR-14.28 rule (0.918417ms)
+  AssertionError [ERR_ASSERTION]: above .msg-quote (-2) and the file block / thumbnail (-1)
+      at TestContext.<anonymous> (file://<base>/test/group-author-ui.test.mjs:319:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: ' font-size: var(--ws-meta-size); font-weight: 600; color: var(--color-ink-blue); ',
+    expected: /order: -3;/,
+    operator: 'match',
+    diff: 'simple'
+  }

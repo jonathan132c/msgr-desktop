@@ -31,9 +31,9 @@ async function quoting(f, bridge = f) {
   await view.rendered(1);
   const chip = view.by('composer-quote'), transcript = view.by('transcript'), field = view.by('composer-field'), node = view.by('composer');
   const open = async (title) => { const loads = view.signals.transcript.length; view.row(title).click(); await view.until(() => view.signals.transcript.length > loads, `${title} opened`, STALL_MS); };
-  // The bubble's text: its first part after a leading quote block (MSGR-11.89-DESKTOP) or link-preview card.
+  // The bubble's text: its first part after a leading author line (MSGR-6.11-DESKTOP), quote block (MSGR-11.89-DESKTOP) or link-preview card.
   const row = (text) => transcript.children.find((n) => (n.className === 'msg-own' ? n : n.children[0]).children
-    .find((p) => p.className !== 'msg-quote' && p.className !== 'msg-preview')?.textContent === text);
+    .find((p) => p.className !== 'msg-author' && p.className !== 'msg-quote' && p.className !== 'msg-preview')?.textContent === text);
   const picked = (n) => view.until(() => chip.dataset.quotes === String(n), `quote ${n} picked`, STALL_MS);
   const shown = () => ({ hidden: chip.hidden, author: view.by('composer-quote-author').textContent, text: view.by('composer-quote-text').textContent,
     ref: chip.dataset.quoteRef ?? '', via: chip.dataset.via ?? '' });
