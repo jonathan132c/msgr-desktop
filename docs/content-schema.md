@@ -6,9 +6,10 @@ MSGR-23.20-DESKTOP writes text stories with these bytes (the producer's field or
 (`src/main/messages-codec.ts`) and checks that each vector line here is byte-identical to the retained iOS candidate below
 and to the Android producer's copy when that checkout is present. Everything else in the content schema (text, attachment,
 receipt, typing, edit, reaction, pin) is still
-read from msgr-ios `docs/content-schema.md`, as before, except `typing`'s optional `groupId` (MSGR-22.3-DESKTOP, its own
-section below) and `groupDisband` (MSGR-33.14-DESKTOP, its own section at the end: copied from msgr-android
-`docs/content-schema.md` MSGR-33.13-ANDROID and msgr-ios "Group disband" MSGR-33.15-IOS).
+read from msgr-ios `docs/content-schema.md`, as before, except `typing`'s optional `groupId` (MSGR-22.3-DESKTOP) and
+`attachment`'s optional `groupId` (MSGR-6.13-DESKTOP), each its own section below, and `groupDisband`
+(MSGR-33.14-DESKTOP, its own section below: copied from msgr-android `docs/content-schema.md` MSGR-33.13-ANDROID
+and msgr-ios "Group disband" MSGR-33.15-IOS).
 
 The iOS parity source is msgr-ios `docs/content-schema.md` at MSGR-23.3-IOS candidate commit
 `7fcc168494953eebd2c161ab1f289753c650808b` (retained by `refs/salvage/msgr-23-3-ios-20261114`), Git blob
@@ -153,4 +154,47 @@ Group `00000000-0000-4000-8000-0000000000aa` disbanded at 1800000000000, in the 
 
 ```json vector=group-disband bytes=104 padded=160
 {"groupId":"00000000-0000-4000-8000-0000000000aa","kind":"groupDisband","timestamp":1800000000000,"v":1}
+```
+
+## `attachment`'s optional `groupId` (MSGR-6.13-DESKTOP)
+
+Provenance: the paragraph below and the `group-photo-attachment` vector are copied VERBATIM from msgr-ios
+`docs/content-schema.md` (MSGR-6.12-IOS, the contract owner; msgr-ios origin/main `a8568540`, #242: its "Group messages"
+section's "Group attachments" paragraph and its "Group photo attachment" vector). Desktop reads AND writes them.
+`test/group-attachments-contract.test.mjs` encodes the vector through the production codec
+(`src/main/attachments-codec.ts` encodeAttachment) and requires the bytes to equal the vector line here, decodes it back, and
+compares the line to the producer's copy when that checkout is beside this repo.
+
+Group attachments (MSGR-6.12-IOS): an `attachment` document — the same pointer files (`attachmentId`, `key`, `nonce`,
+`digest`, `size`, `contentType`, …) and optional caption `body` — that also carries `groupId`, the group's lowercase
+UUID, is a valid group fan-out document. The sender uploads the sealed file ONCE, then group-encrypts the document
+ONCE and sends it in ONE `PUT /groups/{id}/messages` with envelope type `ciphertext`, exactly like a group text; every
+member gets the same pointer. A receiver group-decrypts it and stores it in that group's conversation, its files
+pending and downloaded after the ack like a 1:1 attachment, only when the document's `groupId` names the same group
+as the envelope's tag (one naming another group, or none, is ignored: only the guid is recorded) and the sender is an
+active member (`admin` / `member`) of a group it holds — the same roster rule as a group text, so a stranger, a pending
+joiner or a removed member writes nothing. Like a group text, it earns no 1:1 delivery receipt. `groupId` is an
+OPTIONAL field: a 1:1 attachment omits it and keeps its bytes (the two attachment vectors are unchanged); one that is
+present but not one UUID string makes the document Unsupported, and an attachment WITH `groupId` arriving 1:1 is
+Unsupported — it is never filed in a 1:1 conversation. A camera capture sent to a group (MSGR-31.14-IOS) is this same
+document. The canonical encoding stays sorted (`groupId` between `expireTimerSeconds` and `kind`); see the "Group
+photo attachment" vector.
+
+Desktop's reading of it: a group attachment leaves through the existing group lane (sender-key hand-offs 1:1 to the
+member devices lacking this device's key, ONE groupEncrypt, ONE `PUT /v1/groups/{id}/messages` of envelope type
+`ciphertext` addressing every active member device except the sending one), after ONE upload, and only for a group
+this account is an active member of (a left, pending or blocked group, Note to Self and a voice note to a group send
+nothing and upload nothing). A received one is authorized BEFORE decryption by the group text rule (an unknown group, a
+non-member or a pending member is refused with nothing written) and applied only when its `groupId` equals the
+envelope's tag; the `groupId` is read case-insensitively (kept lowercase) and written lowercase. One naming another
+group, none in a group envelope, or a group in a 1:1 envelope is refused AFTER decryption (the id is inside the
+ciphertext): only the processed guid is written, no pointer, no row.
+
+### `group-photo-attachment`
+
+The "Group photo attachment" vector (MSGR-6.12-IOS): a group photo with a caption; the group is the "Group key" vector's.
+418 bytes of JSON, padded to 480 bytes (62 zero bytes; 960 hex characters).
+
+```json vector=group-photo-attachment bytes=418 padded=480
+{"attachments":[{"attachmentId":"0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35","contentType":"image/jpeg","digest":"IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=","height":1536,"key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"MzMzMzMzMzMzMzMz","size":412337,"viewOnce":false,"width":2048}],"body":"Meeting notes","groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","kind":"attachment","timestamp":1800000720000,"v":1}
 ```

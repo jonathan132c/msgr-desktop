@@ -86,7 +86,9 @@
     'image-malformed': "This image couldn't be checked for hidden details (like location), so it wasn't sent.",
     'image-too-large': "This image is too large to remove its hidden details (like location). Images can be up to 32 MB.",
     // MSGR-15.2-DESKTOP: taken, kept unsent until the changed safety number is accepted.
-    held: 'Attachment not sent yet: the safety number with this contact changed. Review and accept it in Details to send.' });
+    held: 'Attachment not sent yet: the safety number with this contact changed. Review and accept it in Details to send.',
+    // MSGR-6.13-DESKTOP: a group attachment can be held too; as for a group text, the member's own chat is where it is accepted.
+    heldGroup: "Attachment not sent yet: the safety number of someone in this group changed. Open your chat with them and accept it in that chat's Details to send." });
   const toldSave = "Couldn't save the file. Try again.", toldSending = 'Sending the attachment…';
   const grow = () => { if (field.style) { field.style.height = ''; if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight}px`; } };
   // MSGR-11.79-DESKTOP: a change of the field's WIDTH (window resize, details panel, columns) rewraps its text, so its height is
@@ -248,7 +250,7 @@
     const told = state === 'failed' && !answer.staged ? 'other'
       : state === 'unavailable' && retries.some((r) => r.chat !== chat) ? 'unavailableOtherChat' : state;
     // MSGR-15.2-DESKTOP: a held attachment was taken but is kept unsent, so it is said like a held text.
-    if (ref === chat) say(state === 'held' ? toldFile.held : answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[told] ?? toldFile.other);
+    if (ref === chat) say(state === 'held' ? (kindOf(chat) === 'group' ? toldFile.heldGroup : toldFile.held) : answer && answer.sent === true ? '' : state === 'cancelled' ? '' : toldFile[told] ?? toldFile.other);
     composer.dataset.attachState = state; composer.dataset.attachments = String(++attachments);
     update();
     const next = queue.shift();

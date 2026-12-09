@@ -1,5 +1,34 @@
 # Retained attachment evidence
 
+## MSGR-6.13-DESKTOP: group attachments
+
+A group chat takes an attachment document naming its group (msgr-ios MSGR-6.12-IOS), sent after ONE upload as ONE group batch,
+and a received one is applied only to the group its envelope names. Suites (every test is named `MSGR-6.13 ...`):
+`test/group-attachments-send.test.mjs` (AC1, the main-process send path), `-receive.test.mjs` (AC2 receive, AC3 refusals),
+`-contract.test.mjs` (the codec and the `group-photo-attachment` vector of `docs/content-schema.md`) and `-ui.test.mjs`
+(picker, drop, paste and the viewer through the verbatim renderer scripts). `group-peer.mjs` plays the iOS producer (a
+real-libsignal peer groupSealing the vector's shape) and the harness's `groupPeerSend` builds one group-tagged frame.
+
+- `msgr-6-13-prefix-red.log`: the new suites run against the UNMODIFIED base (`bb77b19`) by
+  `node test/fixtures/attachments/prefix-red-msgr-6-13.mjs bb77b19` (a git archive of the base in a scratch directory inside this
+  worktree, overlaid with ONLY the test inputs, built with the base sources). 23 tests are red: every send answers `unsupported`
+  with nothing uploaded, a received group image leaves no row, a group attachment document filed in a 1:1 chat, the codec drops
+  `groupId`. The runner writes the log only when every named behavior test failed. The AC3 refusals before decryption (3a-3e) and
+  3f / 3h already hold at the base (they were written for group text), so they are green there by construction: they are not
+  pinned by this log but by the next one.
+- `msgr-6-13-broken-candidate.log`: `node test/fixtures/attachments/broken-candidate-msgr-6-13.mjs` (after `npm run build`)
+  copies the built fixed tree, applies ONE mutation to the compiled production modules per run and requires the named tests to go
+  red (and a control run with none to be green): M1 drops the `groupId` equality term (3f, 3g red), M2 restores `trusted: false`
+  (the AC2 receives go `transport`), M3 restores both send refusals (every AC1 send answers `unsupported`), M4 removes `activeIn`
+  from `authorizeEnvelope`'s group branch (3a, 3b, 3d red: the roster rule before decryption), M5 removes the active-membership
+  check from `attachmentDestination` (a pending member's group is no longer refused before the upload).
+
+Not evidence of (recorded incomplete, never passed): a live iPhone-to-desktop or desktop-to-iPhone round trip over a live
+msgr-server (the iOS producer is a real-libsignal peer writing the vector's shape; the phone cannot open a desktop-sent group
+copy: this device's sender key never reaches this account's other devices, and desktop does not emit MSGR-6.19-IOS's group
+sentSync); a voice note to a group (the recorder is direct-only); a view-once camera capture to a group beyond the existing
+view-once row rules.
+
 ## MSGR-14.21-DESKTOP: failed uploads waiting in another chat
 
 The composer keeps each failed upload's staged ref with its chat. If another file is refused `unavailable` while retries

@@ -10,7 +10,7 @@ import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
 import { activeIn, correctGroupDevices, devicesOf, groupTypingConversation, handOffDocument, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
-import { accountVersions, authorizeEnvelope, blockedDirect, correctDirectDevices, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
+import { accountVersions, attachmentDestination, authorizeEnvelope, blockedDirect, correctDirectDevices, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
 import { emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
@@ -29,7 +29,6 @@ export * from './messages-api.js';
 import { bundleConcurrency, draftSyncIdleMs, failedRetryMs, firstFetchWaitMs, maxFailedRetryMs, maxImmediateResends, maxOfflineRetryMs, messageIdPrefix, messageRefusals, offlineRetryMs, rememberedEnvelopes,
   rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState, type StoryLane } from './messages-api.js';
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** A peer envelope this module decrypts: prekey / ciphertext, or `typing` (MSGR-14.23-DESKTOP) / `story` (MSGR-23.4-DESKTOP), whose bytes are either form. */
 const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing' || e.type === 'story';
 
@@ -239,8 +238,7 @@ export function createMessages(ports: MessagePorts): Messages {
     const id = `${messageIdPrefix}group-${item.timestamp}-${latest.sends + 1}`;
     if (messages.length > 0) {
       try { await ports.enqueue({ id, destinationAci: groupId, timestamp: item.timestamp, messages, group: true }); } catch { return fail('network', 'offline'); }
-      sent.set(id, item);
-      for (const old of [...sent.keys()].slice(0, Math.max(0, sent.size - rememberedSends))) sent.delete(old);
+      remember(id, item);
     }
     const progress = readMessagesProgress(r.store);
     progress.sends++;
@@ -415,8 +413,9 @@ export function createMessages(ports: MessagePorts): Messages {
         } else if (doc?.kind === 'typing' && doc.groupId !== undefined) { const to = groupTypingConversation(r, doc.groupId, aci, verdict.group); if (to !== null) ports.typing(to, aci, doc.action, e.timestamp); }
         // Typing without a groupId, like a receipt, only outside a group envelope: the sender's 1:1 conversation.
         else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
-        else if (doc?.kind === 'attachment' && verdict.conversation !== null && verdict.group === null) {
+        else if (doc?.kind === 'attachment' && verdict.conversation !== null && (doc.groupId ?? null) === verdict.group) {
           // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
+          // MSGR-6.13-DESKTOP: a group document is applied only to the group its envelope names (verdict.group, authorized above); another group's, a missing id in a group envelope or a groupId in a 1:1 envelope falls through to `unsupported`.
           // MSGR-11.112-DESKTOP: an unreadable account state throws here: `unavailable`, no pointer and no row (fails closed).
           const sink = ports.attachments?.() ?? null, versions = sink ? accountVersions(r) : null;
           if (!sink) refusal = 'unavailable';
@@ -517,7 +516,7 @@ export function createMessages(ports: MessagePorts): Messages {
       void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
       return Object.freeze({ state, messageRef: messageRef(m.id, id) });
     },
-    async sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer,
+    async sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number, groupId: string | null) => Buffer,
       recorded: (messageRef: string) => Promise<void>, recording?: RecordingSend): Promise<SendResult> {
       const m = member(rowRef);
       if (!m || typeof caption !== 'string' || caption.length > maxSendLength || typeof encode !== 'function') throw new Error('send refused');
@@ -525,19 +524,19 @@ export function createMessages(ports: MessagePorts): Messages {
       const unavailable = Object.freeze({ state: 'unavailable' as const, messageRef: '' });
       const live = () => !stopped && recording?.eligible() !== false;
       if (!r || !history || !chats || !live()) return unavailable;
-      // Named gaps: a group message carries only text (MSGR-6.3-IOS) and no published own-device kind carries an attachment.
-      if (m.row.kind !== 'direct' || !m.aci || blockedDirect(r, m.aci)) { counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' }); }
+      const to = attachmentDestination(r, m, recording !== undefined); // MSGR-6.13-DESKTOP: a group goes through the group lane (one batch); no own-device kind carries an attachment (named gap)
+      if (!to) { counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' }); }
       const timestamp = Math.max(ports.now(), lastSent + 1), timer = m.timerSeconds, id = messageKey(r.ctx.aci, timestamp), ref = messageRef(m.id, id);
       lastSent = timestamp;
-      const peerAci = m.aci, activity = { at: timestamp, unreadCount: 0, mentioned: false };
+      const groupId = 'groupId' in to ? to.groupId : null, activity = { at: timestamp, unreadCount: 0, mentioned: false };
       const row = { conversationId: m.id, id, at: timestamp, outgoing: true, text: caption, expiresAt: timer > 0 ? timestamp + timer * 1000 : null };
-      let doc: Buffer | undefined = recording ? undefined : encode(timestamp, timer);
+      let doc: Buffer | undefined = recording ? undefined : encode(timestamp, timer, groupId);
       const erase = () => { doc?.fill(0); doc = undefined; };
       try {
         await recorded(ref);
         if (!live()) return unavailable;
-        doc ??= encode(timestamp, timer);
-        const item = { peerAci, timestamp, doc: '' };
+        doc ??= encode(timestamp, timer, groupId);
+        const item: Outbound = { ...to, timestamp, doc: '' };
         if (recording) {
           // Until promotion, the peer sealer borrows these revocable bytes. Only a committed
           // envelope can own an ordinary retained document for a 409/410 re-send.
@@ -554,12 +553,12 @@ export function createMessages(ports: MessagePorts): Messages {
           };
           await lane(async () => {
             if (!live()) return;
-            const sealed = await seal(r, item, new Map(), false, pendingDoc);
+            const sealed = await seal(r, item as Retained, new Map(), false, pendingDoc); // a recording is never to a group (attachmentDestination)
             if (!sealed || !live()) return;
             await chats.recordConversationActivity(m.id, activity, { batch: recording.batch, finish: async () => {
               if (!live()) return false;
               // A later progress-write failure cannot revoke an accepted envelope or create a second retry.
-              try { await enqueueSealed(r, item, sealed, { batch: recording.batch, finish: publishHistory }); }
+              try { await enqueueSealed(r, item as Retained, sealed, { batch: recording.batch, finish: publishHistory }); }
               catch (error) { if (!published) throw error; }
               return published;
             } });
@@ -574,6 +573,7 @@ export function createMessages(ports: MessagePorts): Messages {
         return Object.freeze({ state, messageRef: ref });
       } finally { recording?.signal.removeEventListener('abort', erase); erase(); }
     },
+    attachmentRefused: (rowRef: string) => { const m = member(rowRef), r = ready(); return !!m && !!r && !stopped && attachmentDestination(r, m, false) === null; },
     async edit(rowRef: string, ref: string, text: string): Promise<EditResult> {
       const m = member(rowRef);
       if (!m || typeof ref !== 'string' || !/^[0-9a-f]{32}$/.test(ref) || !validEditText(text)) throw new Error('edit refused');

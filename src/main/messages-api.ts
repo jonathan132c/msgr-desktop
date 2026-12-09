@@ -46,9 +46,13 @@ import type { Ready, SyncPorts } from './sync.js';
  *     type `ciphertext`, registration ids from the held session (else the device's bundle). Only a member device that
  *     processed the hand-off can open it. 409 (missing added, extra dropped; an aci with every device extra leaves the
  *     roster) / 410 (stale: re-handed-off) correct it with the same bounded re-send; offline it is retained like a 1:1 text.
- *     Named gaps: no sentSync (the published MSGR-7.3-IOS inventory has no group destination), and this account's other
- *     devices get no hand-off of this device's sender key (no own-device kind carries one), so the phone receives the copy
- *     the server requires but cannot open it; sender-key rotation on a member's removal is the group-management ticket's.
+ *     MSGR-6.13-DESKTOP: a group attachment (sendAttachment) takes this same lane: the document names the group (msgr-ios
+ *     MSGR-6.12-IOS), ONE upload was made before it, and it is groupEncrypt-ed ONCE into ONE batch addressing every active
+ *     member device but this one (messages-policy.ts attachmentDestination).
+ *     Named gaps: no sentSync (the published MSGR-7.3-IOS inventory has no group destination, and msgr-ios's MSGR-6.19-IOS
+ *     group sentSync is not emitted here), and this account's other devices get no hand-off of this device's sender key (no
+ *     own-device kind carries one), so the phone receives the copy the server requires but cannot open it; sender-key
+ *     rotation on a member's removal is the group-management ticket's.
  *   - receive: every pushed envelope of type prekey / ciphertext (or typing: MSGR-14.23-DESKTOP; or story: MSGR-23.4-DESKTOP, its story handed to stories.ts accept(), never a row) the delivery session persisted (the encrypted inbox is
  *     the durable source; own replay cursor + bounded guid window, as sync.ts) is authorized BEFORE decryption: never from
  *     this account's own aci (own devices use `sync`, sync.ts), never from a blocked peer, and only from a peer this
@@ -58,10 +62,14 @@ import type { Ready, SyncPorts } from './sync.js';
  *     sender-key distribution id is not its group tag is `decrypt`); a text lands in the history of ITS chat
  *     (id <sender aci>:<timestamp>, so a redelivery under a new guid, a replay or a resent entry renders once) and the
  *     chat's activity (unread + 1); a senderKeyDistribution is stored only for a synced, unblocked group the sender is an
- *     active member of (else `unknown-sender`); anything else is `unsupported`. MSGR-14.10-DESKTOP: a 1:1 attachment document
- *     (never a group one) goes to the `attachments` sink (its pointers, sealed) before its row, downloading unasked only for
- *     an accepted or locally started chat (a pending request's file waits for an explicit Try again); sendAttachment() sends one
- *     1:1 through the same sealed path as a text (no sentSync: no published own-device kind carries an attachment).
+ *     active member of (else `unknown-sender`); anything else is `unsupported`. MSGR-14.10-DESKTOP: an attachment document goes
+ *     to the `attachments` sink (its pointers, sealed) before its row, downloading unasked only for an accepted or locally
+ *     started chat (a pending request's file waits for an explicit Try again); sendAttachment() sends one 1:1 through the same
+ *     sealed path as a text (no sentSync: no published own-device kind carries an attachment). MSGR-6.13-DESKTOP: one naming
+ *     a group (`groupId`) is applied ONLY from an envelope tagged with that same group, after the authorization above (a
+ *     non-member, an unknown group or a pending member is refused before decryption, nothing written); a document naming
+ *     another group, none in a group envelope, or a group in a 1:1 envelope is `unsupported` after decryption (only the
+ *     guid is recorded: no pointer, no row). A group attachment earns no 1:1 delivery receipt.
  *   - drafts: per chat in outbox.ts msgr-drafts/1, by row ref, on every save; the chat's latest draft also leaves as ONE
  *     desktop-PROPOSED draftSync (account-sync-codec.ts, msgr-linked-draft-v1) through emit once typing paused for
  *     draftSyncIdleMs (injected timer), at once on a switch to another chat or a clear, stamped past the stored version.
@@ -189,12 +197,20 @@ export interface Messages {
   /** Sends `text` to the listed chat `rowRef` (MSGR-14.4-DESKTOP: quoting its live message `quoteRef`, '' = none); throws on an unknown ref or quote, an empty/oversized text (refused whole). */
   send(rowRef: string, text: string, quoteRef?: string): Promise<SendResult>;
   /**
-   * MSGR-14.10-DESKTOP: sends the attachment document `encode` builds for the message's (timestamp, timer) to the listed DIRECT
-   * chat `rowRef` through the same sealed outbox path as a text (409/410-corrected, retained offline); `recorded` runs with
-   * the message ref before the history row is written. A group or Note to Self is `unsupported` (named gaps).
+   * MSGR-14.10-DESKTOP: sends the attachment document `encode` builds for the message's (timestamp, timer) to the listed chat
+   * `rowRef` through the same sealed outbox path as a text (409/410-corrected, retained offline); `recorded` runs with the
+   * message ref before the history row is written. MSGR-6.13-DESKTOP: `encode` also gets the group's id (null for a direct
+   * chat), which the document must carry; a group goes through the group lane (ONE group batch). Note to Self, a group this
+   * account is not an active member of, a blocked chat and a voice recording to a group are `unsupported`.
    */
-  sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer, recorded: (messageRef: string) => Promise<void>,
-    recording?: RecordingSend): Promise<SendResult>;
+  sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number, groupId: string | null) => Buffer,
+    recorded: (messageRef: string) => Promise<void>, recording?: RecordingSend): Promise<SendResult>;
+  /**
+   * MSGR-6.13-DESKTOP: true ONLY when the listed chat `rowRef` is known not to take an attachment now (attachmentDestination:
+   * Note to Self, a group this account left or is pending in, a blocked chat), so attachments.ts refuses BEFORE any upload. False
+   * when not ready, stopped or `rowRef` is unknown: those keep sendAttachment's own `unavailable` / refused answers.
+   */
+  attachmentRefused(rowRef: string): boolean;
   /** MSGR-14.6-DESKTOP: replaces the text of this account's message `messageRef` in the listed chat `rowRef`; throws on any doubt. */
   edit(rowRef: string, messageRef: string, text: string): Promise<EditResult>;
   /** MSGR-14.5-DESKTOP (reactions.ts sendReaction): reacts to (or `remove`s this account's reaction to) the live message `messageRef` of the listed chat `rowRef`; throws on any doubt. */

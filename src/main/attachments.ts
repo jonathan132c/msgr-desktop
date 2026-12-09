@@ -31,7 +31,10 @@ import type { RecordPorts } from './voice-record.js';
  *     through messages.ts sendAttachment: the same per-device libsignal sealing and retained outbox as a text (offline it is
  *     retained and re-sealed on reconnect). The ciphertext is kept in the encrypted device store (putAttachment, under its
  *     own store seal) and the pointers in one sealed record per message (inbox/attachment/<messageRef>, msgr-attachment/1).
- *   - receive: messages.ts hands each authorized, decrypted 1:1 attachment document to sink() BEFORE its row is written;
+ *     MSGR-6.13-DESKTOP: a group chat this account may send to takes the same single upload, then ONE group batch (the
+ *     document names the group, msgr-ios MSGR-6.12-IOS); a chat the message path refuses (attachmentRefused: Note to Self, a
+ *     group this account left or is pending in, a blocked chat) is `unsupported` BEFORE the upload, so nothing is uploaded.
+ *   - receive: messages.ts hands each authorized, decrypted attachment document (1:1, or a group envelope's own, MSGR-6.13-DESKTOP) to sink() BEFORE its row is written;
  *     the record is written once; only for an accepted or locally started chat (messages.ts `auto`) is it `downloading`,
  *     a message request's is `transport` and nothing is fetched until Try again. The download runs off the message lane through a bounded queue
  *     (maxConcurrentDownloads at once, the rest wait): a file whose declared size passes the sealed cap is `decrypt` with no
@@ -53,8 +56,9 @@ import type { RecordPorts } from './voice-record.js';
  * record per message, inbox/attachment-thumb/<messageRef> (msgr-attachment-thumb/1); a received image's is derived only after
  * its download verified AND opened (`ready`), from a sanitized copy of the plaintext (the stored file stays the peer's).
  * The published attachment document is unchanged (width/height stay null): thumbnails are local derivations on each side.
- * Named gaps: attachments go to direct chats only (a group message carries only text, MSGR-6.3-IOS) and leave no own-device
- * copy (no published sentSync carries one); images are not re-encoded (a sanitized JPEG/PNG keeps its stored pixels and
+ * Named gaps: an attachment leaves no own-device copy (no published sentSync carries one; msgr-ios's MSGR-6.19-IOS group
+ * sentSync is not emitted here either) and this device's sender key never reaches this account's other devices; a voice note
+ * to a group is not offered (the recorder is direct-only); images are not re-encoded (a sanitized JPEG/PNG keeps its stored pixels and
  * orientation); a disappearing attachment message's stored ciphertext stays until the wipe. Nothing here logs.
  * MSGR-14.12-DESKTOP: a GIF (GIF87a / GIF89a signature) takes exactly the JPEG/PNG path: buffered whole (maxImageBytes),
  * sanitized in the worker (comment, plain-text, XMP and other application blocks dropped; NETSCAPE looping kept), THEN
@@ -108,7 +112,7 @@ export interface AttachmentPorts {
   auth(): DeviceAuth | null;
   routes: AttachmentRoutes;
   transfer: SignedTransfer;
-  messages(): Pick<Messages, 'sendAttachment'> | null;
+  messages(): Pick<Messages, 'sendAttachment' | 'attachmentRefused'> | null;
   chats(): { members(): readonly ChatMember[] } | null;
   /**
    * Whether `messageRef` is a live message (not deleted or expired) of a chat the chat list shows now (main.ts: chats.ts rows +
@@ -142,7 +146,7 @@ export interface Attachments {
   begin(file: Readonly<{ name: string; type: string; size: number }>): Readonly<{ state: BeginState; ref: string }>;
   /** Seals the next bytes of a staged file; throws on an unknown ref or bytes past the declared size. */
   append(ref: string, bytes: Uint8Array): void;
-  /** Uploads a fully appended staged file and sends it to the listed direct chat `chatRef`; throws on an unknown ref. */
+  /** Uploads a fully appended staged file and sends it to the listed chat `chatRef` (a direct chat or, MSGR-6.13-DESKTOP, a group); throws on an unknown ref. */
   send(ref: string, chatRef: string, caption: string): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
   /** The OS picker, then the same ingest and send (no path crosses to the renderer). */
   pick(chatRef: string, caption: string): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
@@ -407,7 +411,9 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (!s || !isRef(chatRef) || typeof caption !== 'string') throw new Error('attachment refused');
     const member = ports.chats()?.members().find((m) => m.row.ref === chatRef);
     if (!member) throw new Error('attachment refused');
-    if (member.row.kind !== 'direct') { drop(ref); return Object.freeze({ state: 'unsupported' as const, messageRef: '' }); }
+    // MSGR-6.13-DESKTOP: refused HERE, before any seal, upload-url or PUT, for a chat the message path says takes no attachment now
+    // (Note to Self, a group this account left or is pending in, a blocked chat); a group this account may send to is NOT refused.
+    if (ports.messages()?.attachmentRefused(chatRef) === true) { drop(ref); return Object.freeze({ state: 'unsupported' as const, messageRef: '' }); }
     const answer = (state: AttachmentSendState) => Object.freeze({ state, messageRef: '' });
     const live = () => !stopped && !signal.aborted && staged.get(ref) === s && eligible();
     if (!live()) return answer('cancelled');
@@ -446,8 +452,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (batch) signal.addEventListener('abort', retire, { once: true });
     let committed = false;
     try {
-      return await messages.sendAttachment(chatRef, caption, (timestamp, timer) => encodeAttachment({ timestamp, attachments: [file],
-        body: caption === '' ? null : caption, expireTimerSeconds: timer > 0 ? timer : null }), async (messageRef) => {
+      return await messages.sendAttachment(chatRef, caption, (timestamp, timer, groupId) => encodeAttachment({ timestamp, attachments: [file],
+        body: caption === '' ? null : caption, expireTimerSeconds: timer > 0 ? timer : null, ...(groupId ? { groupId } : {}) }), async (messageRef) => {
         await store.putAttachment(blob, ciphertext, batch);
         if (commit && !live()) return;
         const stored: StoredFile = { attachmentId, contentType: s.type, key: s.key.toString('base64'), nonce: s.nonce.toString('base64'), digest: digest.toString('base64'),
