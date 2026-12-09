@@ -17,6 +17,12 @@
 //   - MSGR-11.193: emoji-only / emoji-only-ui. Expected red: the tests named MSGR-11.193 N1 (the base workspace.css plays the
 //     accent-filling send-in on an emoji-only own row) and N2 (the base emojiOnlyCount counts past the third emoji); every
 //     MSGR-14.28 test green.
+//   - MSGR-6.11: group-author-ui / quote-ui (whose row() helper learned to skip the author line). Expected red: every test named
+//     MSGR-6.11 that reads the author line (the base search.js draws none: AC1 text / attachment+voice / navigated window, AC2 own +
+//     system (its control row), AC2 / AC3 roster change, AC3 profile / synced name / preview column, AC4 accessible order and R1,
+//     R3, R5, R6, R7 structure) and the shipped-CSS pin; green: the AC2 direct / Note to Self negative and R2 (the chip quotes the
+//     text), which hold on the base because nothing draws there, whose red proof is
+//     fixtures/transcript/broken-candidate-msgr-6-11.mjs, and every quote-ui test.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -27,6 +33,7 @@ const runs = Object.freeze({
   'MSGR-21.3': { suites: ['test/message-motion-ui.test.mjs', 'test/transcript-ui.test.mjs', 'test/typing-ui.test.mjs', 'test/workspace-ui.test.mjs'], log: 'msgr-21-3-prefix-red.log' },
   'MSGR-14.28': { suites: ['test/emoji-only.test.mjs', 'test/emoji-only-ui.test.mjs'], fixtures: ['test/fixtures/chats/chats-ui.mjs'], log: 'msgr-14-28-prefix-red.log' },
   'MSGR-11.193': { suites: ['test/emoji-only.test.mjs', 'test/emoji-only-ui.test.mjs'], fixtures: ['test/fixtures/chats/chats-ui.mjs'], log: 'msgr-11-193-prefix-red.log' },
+  'MSGR-6.11': { suites: ['test/group-author-ui.test.mjs', 'test/quote-ui.test.mjs'], log: 'msgr-6-11-prefix-red.log' },
 });
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const [base, ticket = 'MSGR-14.26'] = process.argv.slice(2);

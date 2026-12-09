@@ -80,7 +80,8 @@ test('MSGR-6.13 AC2 a group image received from iOS is a painted thumbnail in th
     await groupSend(a, b, iosShaped(a, jpegFixture(), { timestamp: a.h.clock.now - 100 }));
     await a.settled('group image applied');
     await c.open(GROUP);
-    const thumbOf = (m) => { const box = (m.className === 'msg-own' ? m : m.children[0]).children[2]; return box ? box.children.find((x) => x.className === 'msg-thumb') ?? null : null; };
+    // The file block by class, not by index: an incoming group bubble leads with MSGR-6.11's div.msg-author.
+    const thumbOf = (m) => { const box = (m.className === 'msg-own' ? m : m.children[0]).children.find((x) => x.className === 'msg-file'); return box ? box.children.find((x) => x.className === 'msg-thumb') ?? null : null; };
     const thumbs = () => c.t.children.map(thumbOf).filter((x) => x !== null);
     await c.view.until(() => thumbs().filter(painted).length === 1, 'the group image\'s thumbnail painted');
     assert.equal(c.t.children.length, 1, 'one row: the group\'s own transcript');

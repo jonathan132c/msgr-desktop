@@ -193,8 +193,9 @@
   if (!transcript) return;
   const boxOf = (row) => (row.className === 'msg-own' ? row : row.className === 'msg' ? row.children[0] ?? null : null);
   const cardOf = (box) => Array.from(box.children).find((c) => c.className === 'msg-preview') ?? null;
-  // The message text: the bubble's first child that is not its (leading) quote block or card (MSGR-11.89-DESKTOP).
-  const textOf = (box) => Array.from(box.children).find((c) => c.className !== 'msg-preview' && c.className !== 'msg-quote')?.textContent ?? '';
+  // The message text: the bubble's first child that is not its (leading) quote block or card (MSGR-11.89-DESKTOP) or a group
+  // row's author line (MSGR-6.11-DESKTOP: its text is a name, never a link).
+  const textOf = (box) => Array.from(box.children).find((c) => c.className !== 'msg-preview' && c.className !== 'msg-quote' && c.className !== 'msg-author')?.textContent ?? '';
   const inTranscript = (node) => { for (let e = node; e; e = e.parentNode) if (e === transcript) return true; return false; };
   const open = (card, event) => {
     if (event.isTrusted !== true || !inTranscript(card)) return;
@@ -218,8 +219,9 @@
     // MSGR-11.103-DESKTOP: the bubble's FIRST child, so DOM, focus and reading order put it before the text exactly where it
     // shows (no CSS order); search.js / quote.js / compose.js read the text, meta and file after a leading card.
     // MSGR-11.89-DESKTOP: a quoting row's quote block (search.js) stays first: the card goes right after it, before the text.
-    const quoted = box.children[0]?.className === 'msg-quote';
-    box.insertBefore(card, box.children[quoted ? 1 : 0] ?? null);
+    // MSGR-6.11-DESKTOP: a group row's author line leads both, so the card goes after every leading author / quote child.
+    let at = 0; while (['msg-author', 'msg-quote'].includes(box.children[at]?.className)) at += 1;
+    box.insertBefore(card, box.children[at] ?? null);
   };
   let scanning = false, again = false, stale = null;
   /** Asks each shown row's card once per text (one at a time), dropping a card whose text changed (an edit drops it).

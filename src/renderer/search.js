@@ -82,7 +82,6 @@
     };
     const answer = reading.then(work); reading = answer.catch(() => null); return answer;
   };
-
   /** One search: a count, then every result of that snapshot in one parallel batch; null when any answer failed. */
   const run = async (text, chatRef) => {
     const s = await bridge.invoke('search.run', { text, chatRef }).catch(() => null);
@@ -90,7 +89,6 @@
     const answers = await Promise.all(Array.from({ length: clamp(s.count, 100) }, (_, index) => bridge.invoke('search.result', { index }).catch(() => null)));
     return answers.every((r) => r && r.found === true && typeof r.chatRef === 'string' && typeof r.messageRef === 'string') ? answers : null;
   };
-
   // The transcript a chat or a result opens.
   // `applied`: the "<count> <revision>" of what shows for shownRef, set only once a load or re-derive applied; '' = unknown.
   let loads = 0, picking = false, busy = 0, refreshes = 0, shownRef = '', live = false, applied = '';
@@ -172,8 +170,10 @@
   // re-checks everything then). The bubble itself stays plain content (its text, links and meta line are read as they are,
   // never wrapped in a control or renamed); the trigger is always its LAST child, so children[0] / [1] stay text / meta (after a leading quote / card: lead()).
   const actionsOf = (node) => Array.from(node.children).find((c) => c.className === 'msg-actions') ?? null;
-  // MSGR-11.103 / 11.89-DESKTOP: a quote block (search.js), then a stored link-preview card (preview.js) lead the bubble; text / meta / file follow.
-  const lead = (box) => { let o = 0; while (box.children[o]?.className === 'msg-quote' || box.children[o]?.className === 'msg-preview') o += 1; return o; };
+  // MSGR-11.103 / 11.89 / 6.11-DESKTOP: a group row's div.msg-author (paintAuthor: messages.list `sender`, none for ''), a quote block, then a stored link-preview card (preview.js) lead the bubble.
+  const lead = (box) => { let o = 0; while (['msg-author', 'msg-quote', 'msg-preview'].includes(box.children[o]?.className)) o += 1; return o; };
+  const paintAuthor = (box, m, on) => { const a = Array.from(box.children).find((c) => c.className === 'msg-author') ?? null, name = on && m.outgoing !== true ? str(m.sender) : '';
+    if (name === '') { a?.remove(); return a !== null; } if (a === null) box.insertBefore(el('div', 'msg-author', name), box.children[0] ?? null); else if (a.textContent === name) return false; else a.textContent = name; return true; };
   const markEditable = (node, m) => {
     const on = m.outgoing === true && m.editable === true && m.kind !== 'attachment', button = actionsOf(node);
     if (!on) { delete node.dataset.editable; if (button !== null) button.remove(); return; }
@@ -254,7 +254,7 @@
     return node;
   };
   const emojiMark = (node, m) => window.msgrEmojiOnly.mark(node, str(m.text), !isFile(m.kind) && str(m.quoteState) === ''); // MSGR-14.28: emoji-only.js
-  const bubble = (m, newest = false) => {
+  const bubble = (m, newest = false, group = false) => {
     if (m.kind === 'system') return systemRow(m);
     const text = el('span', ''), meta = el('span', 'msg-meta', metaText(m, newest));
     renderText(text, str(m.text));
@@ -268,7 +268,7 @@
     // marked so quote.js never picks it.
     if (replyable(m)) node.append(replyAction()); else node.dataset.quotable = 'false';
     if (m.reactable === true) { node.append(reactAction()); node.dataset.reactable = 'true'; }
-    paintReactions(m.outgoing === true ? node : node.children[0], node, m);
+    const box = m.outgoing === true ? node : node.children[0]; paintReactions(box, node, m); paintAuthor(box, m, group); // MSGR-6.11: an incoming group row's author leads the bubble
     node.append(deleteAction());
     // MSGR-14.6-DESKTOP: the Edit menu trigger stays the own bubble's LAST child (after the Reply, React and Delete actions).
     if (m.outgoing === true) markEditable(node, m);
@@ -370,12 +370,12 @@
   };
   /** The re-derived window over the bubbles shown: kept nodes stay (text/time rewritten only when changed), order follows the
    * answers. True when anything shown changed. */
-  const reconcile = (answers, log = transcript) => {
+  const reconcile = (answers, log = transcript, chat = shownRef) => { // MSGR-6.11: `chat` names the chat whose rows these are (its kind decides the author line)
     let changed = false;
     const put = (node, value) => { if (node.textContent !== value) { node.textContent = value; changed = true; } };
     const known = new Map(Array.from(log.children).map((n) => [n.dataset.messageRef, n])), newest = newestOwn(answers);
     // Unanswered sends belong to the active transcript only; an inactive column (msgr:column-refresh) holds none.
-    const own = log === transcript, pending = own ? Array.from(pendingSends.values()).filter((p) => p.chat === shownRef) : [];
+    const own = log === transcript, pending = own ? Array.from(pendingSends.values()).filter((p) => p.chat === shownRef) : [], group = rowFor(chat)?.dataset.kind === 'group';
     const waiting = pending.length > 0;
     const nodes = answers.map((m, i) => {
       // MSGR-11.161-DESKTOP: `held` marks that an applied window withheld an unidentified own row (see the taken handler).
@@ -385,7 +385,7 @@
       if (n !== undefined && n.dataset.kind === 'system' && m.kind === 'system') { put(n.children[0], str(m.text)); put(n.children[1], str(m.timeLabel)); return n; }
       if (n === undefined || (n.dataset.kind === 'system') !== (m.kind === 'system') || (n.className === 'msg-own') !== (m.outgoing === true) || (n.dataset.kind ?? '') !== (isFile(m.kind) ? m.kind : '')
         || (n.dataset.quotable === 'false') !== !replyable(m)
-        || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest); // never copies an arrival mark
+        || (n.dataset.reactable === 'true') !== (m.reactable === true)) return bubble(m, i === newest, group); // never copies an arrival mark
       const box = n.className === 'msg-own' ? n : n.children[0], o = lead(box);
       // A changed text is rendered again (links rebuilt), never flattened into one text run.
       if (box.children[o].textContent !== str(m.text)) { renderText(box.children[o], str(m.text)); changed = true; }
@@ -395,10 +395,11 @@
       if (isFile(m.kind)) { const file = box.children[2 + o], before = file.textContent + file.dataset.state; paintFile(file, m); if (file.textContent + file.dataset.state !== before) changed = true; }
       // Quotes reconcile in place, including a taken send's first authoritative quote, so its entrance keeps running.
       const q = Array.from(box.children).find((c) => c.className === 'msg-quote');
-      if (str(m.quoteState) === '' || !q) { if (q) { q.remove(); changed = true; } else if (str(m.quoteState) !== '') { box.insertBefore(quoteBlock(m), box.children[0] ?? null); changed = true; } }
+      if (str(m.quoteState) === '' || !q) { if (q) { q.remove(); changed = true; } else if (str(m.quoteState) !== '') { box.insertBefore(quoteBlock(m), box.children[box.children[0]?.className === 'msg-author' ? 1 : 0] ?? null); changed = true; } }
       else { const before = `${q.textContent}${q.dataset.state}${q.dataset.quoteRef}`; paintQuote(q, m); if (`${q.textContent}${q.dataset.state}${q.dataset.quoteRef}` !== before) changed = true; }
       if (n.dataset.quote !== str(m.quoteState)) n.dataset.quote = str(m.quoteState);
       if (n.dataset.sender !== str(m.sender)) n.dataset.sender = str(m.sender);
+      if (paintAuthor(box, m, group)) changed = true; // MSGR-6.11: a changed sender (a profile or synced name) repaints the line in place, ahead of any quote
       if (paintReactions(box, n, m)) changed = true;
       emojiMark(n, m); return n; // after an edit or a taken send's first quote, the tag follows the current text
     }).filter((n) => n !== null);
@@ -449,9 +450,9 @@
     const keptSends = chatRef === shownRef ? Array.from(transcript.children).filter((n) => n.dataset.pending !== undefined) : [];
     shownRef = chatRef; live = false;
     if (failed) { transcript.replaceChildren(); transcript.dataset.state = 'unavailable'; transcript.dataset.live = 'false'; transcript.dataset.load = String(mine); return; }
-    const newest = newestOwn(answers);
+    const newest = newestOwn(answers), group = rowFor(chatRef)?.dataset.kind === 'group'; // MSGR-6.11: chats.js paints chats.list `kind` on the row
     if (messageRef === '') { transcript.replaceChildren(...new Set([...keptSends, ...pendingFor(chatRef)])); reconcile(answers); }
-    else transcript.replaceChildren(...answers.map((m, i) => bubble(m, i === newest)));
+    else transcript.replaceChildren(...answers.map((m, i) => bubble(m, i === newest, group)));
     applied = seen;
     const target = messageRef !== '' && Number.isInteger(o.focus) && o.focus >= 0 ? transcript.children[o.focus] ?? null : null;
     if (target !== null) {
@@ -589,7 +590,6 @@
   };
   transcript.addEventListener('click', (event) => { openLink(event); openQuote(event); });
   transcript.addEventListener('keydown', (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.repeat !== true) { openLink(event); openQuote(event); } });
-
   // Search on this device.
   let queries = 0, timer = null, shown = [], active = -1;
   const say = (text) => { note.hidden = text === ''; write(note, text); };
