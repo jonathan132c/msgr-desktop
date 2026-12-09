@@ -19,6 +19,8 @@ export const groupCapabilities = Object.freeze({
   'groups.remove': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.setPermission': Object.freeze({ request: Object.freeze({ ref: s, permission: s, level: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.leave': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
+  // MSGR-33.5-DESKTOP (group-disband-boundary.ts): an admin disbands the group; LAST in the registry, as every later piece appends.
+  'groups.disband': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
 } as const);
 type GroupChange = { schemaVersion: number; state: string };
 type MemberRowView = Readonly<{ name: string; role: string; memberRef: string; mine: boolean }>;
@@ -48,6 +50,7 @@ export interface GroupsContract {
   'groups.remove': { request: { ref: string; memberRef: string }; response: GroupChange };
   'groups.setPermission': { request: { ref: string; permission: string; level: string }; response: GroupChange };
   'groups.leave': { request: { ref: string }; response: GroupChange };
+  'groups.disband': { request: { ref: string }; response: GroupChange };
 }
 const memberChange = ['saved', 'unchanged', 'forbidden', 'stale', 'invalid', 'offline', 'unavailable'];
 /** The closed state words each channel may answer. */
@@ -56,7 +59,8 @@ export const groupStates: Readonly<Record<string, readonly string[]>> = Object.f
   'groups.pickPicture': ['picked', 'none', 'refused', 'unsupported', 'failed', 'unavailable'],
   'groups.edit': ['saved', 'forbidden', 'stale', 'offline', 'refused', 'picture', 'upload', 'unavailable'],
   'groups.setRole': memberChange, 'groups.remove': memberChange, 'groups.setPermission': memberChange,
-  'groups.leave': ['left', 'admins', 'stale', 'offline', 'unavailable'] });
+  'groups.leave': ['left', 'admins', 'stale', 'offline', 'unavailable'],
+  'groups.disband': ['disbanded', 'forbidden', 'offline', 'gone', 'unavailable'] });
 /** groups-codec.ts permissionKeys / permissionLevels (msgr-server GROUP_PERMISSION_KEYS / PERMISSION_LEVELS), as IPC words. */
 const permissionWords = ['addMembers', 'sendMessages', 'editInfo', 'pinMessages'], levelWords = ['admins', 'members'];
 const levelsOk = (v: unknown) => typeof v === 'string' && /^(admins|members)( (admins|members)){3}$/.test(v);
@@ -75,7 +79,7 @@ export function groupRequestOk(channel: string, payload: Record<string, unknown>
   if (channel === 'groups.setRole') return ref(payload.ref) && ref(payload.memberRef) && ['admin', 'member'].includes(payload.role as string);
   if (channel === 'groups.remove') return ref(payload.ref) && ref(payload.memberRef);
   if (channel === 'groups.setPermission') return ref(payload.ref) && permissionWords.includes(payload.permission as string) && levelWords.includes(payload.level as string);
-  if (channel === 'groups.leave') return ref(payload.ref);
+  if (channel === 'groups.leave' || channel === 'groups.disband') return ref(payload.ref);
   return true;
 }
 /** Response bounds: schema version 1, a closed state word, bounded strings, the info's closed picture / role words. */

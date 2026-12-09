@@ -47,6 +47,7 @@ import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
 import { groupsBoundary } from '../dist/main/groups-boundary.js';
 import { groupMembersBoundary } from '../dist/main/groups-members-boundary.js';
+import { groupDisbandBoundary } from '../dist/main/group-disband-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -190,6 +191,15 @@ const profileEditHandlers = profileEditBoundary(() => null);
 const groupsHandlers = groupsBoundary(() => null);
 // MSGR-15.4-DESKTOP: the member channels with no service composed (unlinked): not found / unavailable, nothing sent.
 const groupMembersHandlers = groupMembersBoundary(() => null);
+// MSGR-33.5-DESKTOP: Disband group with no service composed (unlinked): unavailable, nothing deleted or sent.
+const groupDisbandHandlers = groupDisbandBoundary(() => null);
+
+test('MSGR-33.5-DESKTOP: on an unlinked computer groups.disband answers unavailable; a malformed ref refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
+  const call = (payload) => dispatchCapability(groupDisbandHandlers, { senderUrl: entry, entrypoint: entry, channel: 'groups.disband', payload });
+  assert.deepEqual(await call({ ref }), { schemaVersion: 1, state: 'unavailable' });
+  for (const bad of [{ ref: 'a'.repeat(31) }, { ref: 'A'.repeat(32) }, { ref, aci: 'x' }, {}]) await assert.rejects(call(bad), /capability refused/, JSON.stringify(bad));
+});
 
 test('MSGR-15.4-DESKTOP: on an unlinked computer the member channels answer not found / unavailable; a word off its list refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32), memberRef = 'b'.repeat(32);
@@ -275,7 +285,7 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
-    storiesHandlers, storyListsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers].map((table) => Object.keys(table));
+    storiesHandlers, storyListsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

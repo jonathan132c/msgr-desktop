@@ -18,15 +18,25 @@
 //   - Leave group opens the modal #group-leave-confirm on a trusted click while the roster is ready (focus on Cancel, Tab kept
 //     inside); Cancel, Escape and an untrusted Leave send nothing and return focus to Leave group; only a trusted Leave sends ONE
 //     groups.leave.
+//   - MSGR-33.5-DESKTOP: Disband group (below Leave group) is shown only while the roster is ready AND `manage` (this account is an
+//     admin); it opens the modal #group-disband-confirm on a trusted click ("Disband <group name>?" from the selected chat row's
+//     title, written with textContent; the warning copy; focus on Cancel, Tab kept inside). Cancel, Escape and an untrusted Disband
+//     send nothing and return focus to Disband group; only a trusted Disband sends ONE groups.disband, whose answer (the ticket's
+//     copy: a 403 "Only admins can disband this group", a network failure "Couldn't disband the group. Try again.") is said and shown
+//     like the others'. After disbanded / gone the re-read finds nothing (the main process wiped the group), so the region clears
+//     and ui.js closes the chat when its row leaves; otherwise the roster stays exactly as shown and focus returns to Disband group.
 // Every answer is said once in #group-live (page level, groups.js's region) and a failure is also SHOWN in the non-live
 // #group-members-note (data-warn) until the next answer or chat switch. Signals: #group-members data-state (loading | ready | failed | none) /
-// data-manage / data-loads / data-answer; #group-leave-confirm data-state (open | closed).
+// data-manage / data-loads / data-answer; #group-leave-confirm and #group-disband-confirm data-state (open | closed).
 (() => {
   const by = (id) => document.getElementById(id);
   const bridge = window.msgr, live = by('group-live'), region = by('group-members'), list = by('group-members-list'), rules = by('group-rules');
   const memberNote = by('group-members-note'), leave = by('group-leave'), dialog = by('group-leave-confirm'), cancel = by('group-leave-cancel');
   const ok = by('group-leave-ok'), rows = by('chat-rows'), rulesTitle = by('group-rules-title');
-  if (!bridge || !live || !region || !list || !rules || !rulesTitle || !memberNote || !leave || !dialog || !cancel || !ok || !rows) return;
+  const disband = by('group-disband'), disbandDialog = by('group-disband-confirm'), disbandTitle = by('group-disband-title');
+  const disbandCancel = by('group-disband-cancel'), disbandOk = by('group-disband-ok');
+  if (!bridge || !live || !region || !list || !rules || !rulesTitle || !memberNote || !leave || !dialog || !cancel || !ok || !rows
+    || !disband || !disbandDialog || !disbandTitle || !disbandCancel || !disbandOk) return;
   const say = (text) => { live.textContent = ''; live.textContent = text; };
   const note = (text, warn = text !== '') => {
     memberNote.textContent = text; memberNote.hidden = text === '';
@@ -41,6 +51,11 @@
     loading: 'Loading members…', loadFailed: 'Couldn’t load the members. Trying again…',
     admins: 'Make someone else an admin before you leave. A group with members needs at least one admin.' });
   const succeeded = new Set(['saved', 'unchanged', 'left']);
+  // MSGR-33.5-DESKTOP: groups.disband's words, the ticket's strings byte for byte (ASCII apostrophes); success copy and `gone` are renderer copy (named gap: no artboard).
+  const toldDisband = Object.freeze({
+    disbanded: 'You disbanded the group.', forbidden: 'Only admins can disband this group', offline: "Couldn't disband the group. Try again.",
+    failed: "Couldn't disband the group. Try again.", gone: 'This group no longer exists.', unavailable: told.unavailable });
+  const disbandDone = new Set(['disbanded', 'gone']);
   const roles = Object.freeze({ admin: 'Admin', member: 'Member', pending: 'Waiting for approval' });
   const levels = Object.freeze({ members: 'All members', admins: 'Only admins' });
   const permissionOrder = ['addMembers', 'sendMessages', 'editInfo', 'pinMessages'], refreshMs = 3000;
@@ -49,11 +64,12 @@
   /**
    * The ONE writer of data-state. MSGR-11.235-DESKTOP nit 5: the Permissions title, its card and Leave group are offered only once the
    * roster is ready (the shipped `.workspace [hidden]` rule takes them out of layout), so loading or failed never shows a blank card.
+   * MSGR-33.5-DESKTOP: Disband group needs a ready roster AND `manage`, so a member (or a roster not read yet) never sees it.
    */
   const setState = (s) => {
     region.dataset.state = s;
     const ready = s === 'ready';
-    rulesTitle.hidden = !ready; rules.hidden = !ready; leave.hidden = !ready;
+    rulesTitle.hidden = !ready; rules.hidden = !ready; leave.hidden = !ready; disband.hidden = !(ready && manage);
   };
   const clear = () => { region.hidden = true; setState('none'); list.textContent = ''; stamp = ''; manage = false; shown = {}; };
   const hasClass = (node, name) => String(node?.className ?? '').split(' ').includes(name);
@@ -138,13 +154,13 @@
     return true;
   };
   /** ONE call at a time; the answer said once and, when it failed, shown; then the roster is re-read (redrawn only if its stamp moved). */
-  const run = async (channel, payload) => {
+  const run = async (channel, payload, copy = told, success = succeeded) => {
     if (busy || ref === '') return;
     busy = true; region.setAttribute('aria-busy', 'true');
     const r = await bridge.invoke(channel, payload).catch(() => null);
     busy = false; region.removeAttribute('aria-busy');
-    const state = r && Object.hasOwn(told, r.state) ? r.state : 'failed';
-    say(told[state]); note(succeeded.has(state) ? '' : told[state]); region.dataset.answer = state;
+    const state = r && Object.hasOwn(copy, r.state) ? r.state : 'failed';
+    say(copy[state]); note(success.has(state) ? '' : copy[state]); region.dataset.answer = state;
     await load();
     return state;
   };
@@ -191,6 +207,30 @@
     close(false);
     const state = await run('groups.leave', { ref });
     if (state === 'left') selectedRow()?.focus(); else leave.focus();
+  });
+
+  // MSGR-33.5-DESKTOP: Disband group and its confirm (the same modal rules as Leave group's).
+  const closeDisband = (restore) => {
+    disbandDialog.hidden = true; disbandDialog.dataset.state = 'closed';
+    if (restore) disband.focus();
+  };
+  disband.addEventListener('click', (event) => {
+    // A script-made click opens nothing; neither does one while the roster is not ready or this account does not manage it (the button is hidden then).
+    if (event.isTrusted !== true || ref === '' || busy || region.dataset.state !== 'ready' || !manage) return;
+    disbandTitle.textContent = `Disband ${selectedRow()?.dataset.title || 'Unknown'}?`;
+    disbandDialog.hidden = false; disbandDialog.dataset.state = 'open';
+    disbandCancel.focus();
+  });
+  disbandCancel.addEventListener('click', () => closeDisband(true));
+  disbandDialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); closeDisband(true); return; }
+    if (event.key === 'Tab') { event.preventDefault(); (document.activeElement === disbandCancel ? disbandOk : disbandCancel).focus(); }
+  });
+  disbandOk.addEventListener('click', async (event) => {
+    if (event.isTrusted !== true) { closeDisband(true); return; } // only a trusted Disband disbands
+    closeDisband(false);
+    const state = await run('groups.disband', { ref }, toldDisband, disbandDone);
+    if (state !== undefined && disbandDone.has(state)) selectedRow()?.focus(); else disband.focus();
   });
   rows.addEventListener('click', () => follow());
   rows.addEventListener('keydown', () => follow());

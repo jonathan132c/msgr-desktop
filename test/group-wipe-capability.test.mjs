@@ -28,7 +28,7 @@ test('MSGR-33.14 wiring: main.ts composes the ONE wipe over the sync lane and th
   assert.match(main, /const groupWipe = createGroupWipe\(\{ store: \(\) => openStore, exclusive: \(work\) => initialSync\.exclusive\(work\), search: \(\) => search, chats: \(\) => chats,/);
   assert.match(main, /cancel: \(refs\) => reactionNotes\.cancel\(refs\)/, 'the wipe cancels the group\'s notifications');
   assert.match(main, /const groupDisband: GroupDisband = createGroupDisband\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), wipe: groupWipe,/);
-  assert.equal((main.match(/httpsGroups\([a-zA-Z]+, deviceAuth, \(id\) => groupDisband\.gone\(id\)\)/g) ?? []).length, 3, 'every production group client carries the observer (create/edit, members, the disband check)');
+  assert.equal((main.match(/httpsGroups\([a-zA-Z]+, deviceAuth, \(id\) => groupDisband\.gone\(id\)\)/g) ?? []).length, 4, 'every production group client carries the observer (create/edit, members, the disband check, and MSGR-33.5-DESKTOP\'s disband service, whose DELETE 404 reaches the wipe)');
   assert.match(main, /groupDisband: \(\) => groupDisband,\n {4}snapshotApplied:/, 'sync.ts hands an own device\'s groupDisband over');
   assert.match(main, /previews: \(\) => linkPreviews, stories: \(\) => stories, groupDisband: \(\) => groupDisband,/, 'messages.ts routes a groupDisband through the production dispatcher');
   assert.match(main, /await groupMembers\.settled\(\); await groupDisband\.settled\(\);/, 'drained before the wipe closes the store');
