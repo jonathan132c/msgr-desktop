@@ -50,7 +50,7 @@ export async function needInstall(peers: PeerSessions, progress: Progress, aci: 
   for (const d of progress.devices[aci] ?? [1]) if (refresh.includes(d) || !(await peers.hasSession(aci, d))) out.push(d);
   return out;
 }
-const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
+const sortedSet =(ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
 /**
  * A group entry's 409/410 applied to `progress` (messages.ts correctGroup, split out unchanged for the size gate): the device
  * sets corrected ONLY for acis in `members` (the synced group's active membership); true when anything about a member changed.

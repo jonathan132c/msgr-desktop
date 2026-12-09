@@ -1,0 +1,856 @@
+# MSGR-6.13-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: bb77b19 (git archive), overlaid with ONLY these test inputs: test/group-attachments-send.test.mjs, test/group-attachments-receive.test.mjs, test/group-attachments-contract.test.mjs, test/group-attachments-ui.test.mjs, test/attachments.test.mjs, test/fixtures/attachments/harness.mjs, test/fixtures/attachments/group-peer.mjs, docs/content-schema.md, contracts/msgr-6-13-desktop.yaml; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=MSGR-6.13 test/group-attachments-send.test.mjs test/group-attachments-receive.test.mjs test/group-attachments-contract.test.mjs test/group-attachments-ui.test.mjs test/attachments.test.mjs   (exit 1)
+# Red at base (23): MSGR-6.13 regression: Note to Self and a group this account is no longer an active member of stay unsupported, with nothing uploaded or written | MSGR-6.13 the doc carries the group-photo-attachment vector, 418 bytes padded to 480, and the contract record holds the same line | MSGR-6.13 encodeAttachment over the vector's fields writes the vector byte for byte (sorted keys: groupId between expireTimerSeconds and kind), padded 480 | MSGR-6.13 the vector decodes with a lowercase groupId, and the decoded document re-encodes to the same bytes | MSGR-6.13 a present groupId that is not ONE UUID string makes the whole document unreadable (never re-read as a 1:1 attachment) | MSGR-6.13 an uppercase groupId is read lowercased; the writer refuses anything but a lowercase UUID | MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment | MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once | MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded | MSGR-6.13 regression R7: a group image from a PENDING group request is recorded but not downloaded unasked; once accepted, Try again fetches it | MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is) | MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one | MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one | MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one | MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone | MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes | MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat | MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted | MSGR-6.13 AC1 picker: in a group chat the composer uploads ONCE and ONE accepted group batch goes | MSGR-6.13 AC1 drop: in a group chat the composer uploads ONCE and ONE accepted group batch goes | MSGR-6.13 AC1 paste: in a group chat the composer uploads ONCE and ONE accepted group batch goes | MSGR-6.13 AC2 a group image received from iOS is a painted thumbnail in the group transcript, and a trusted click opens the viewer on its pixels | MSGR-6.13 a group attachment held by a changed safety number says so in the composer in the GROUP wording, never the direct chat's
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/attachments/prefix-red-msgr-6-13.mjs.
+TAP version 13
+# Subtest: MSGR-6.13 regression: Note to Self and a group this account is no longer an active member of stay unsupported, with nothing uploaded or written
+not ok 1 - MSGR-6.13 regression: Note to Self and a group this account is no longer an active member of stay unsupported, with nothing uploaded or written
+  ---
+  duration_ms: 1042.588708
+  type: 'test'
+  location: '<base>/test/attachments.test.mjs:388:1'
+  failureType: 'testCodeFailure'
+  error: 'a.f.messages.attachmentRefused is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/attachments.test.mjs:397:31)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-6.13 the doc carries the group-photo-attachment vector, 418 bytes padded to 480, and the contract record holds the same line
+not ok 2 - MSGR-6.13 the doc carries the group-photo-attachment vector, 418 bytes padded to 480, and the contract record holds the same line
+  ---
+  duration_ms: 1.62175
+  type: 'test'
+  location: '<base>/test/group-attachments-contract.test.mjs:33:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the codec names the field the contract adds
+    + actual - expected
+    
+    + undefined
+    - 'groupId'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'groupId'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-contract.test.mjs:41:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.start (node:internal/test_runner/test:1262:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+  ...
+# Subtest: MSGR-6.13 encodeAttachment over the vector's fields writes the vector byte for byte (sorted keys: groupId between expireTimerSeconds and kind), padded 480
+not ok 3 - MSGR-6.13 encodeAttachment over the vector's fields writes the vector byte for byte (sorted keys: groupId between expireTimerSeconds and kind), padded 480
+  ---
+  duration_ms: 0.827875
+  type: 'test'
+  location: '<base>/test/group-attachments-contract.test.mjs:44:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: the base codec dropped groupId on a re-encode
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-contract.test.mjs:47:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-6.13 the vector decodes with a lowercase groupId, and the decoded document re-encodes to the same bytes
+not ok 4 - MSGR-6.13 the vector decodes with a lowercase groupId, and the decoded document re-encodes to the same bytes
+  ---
+  duration_ms: 0.578708
+  type: 'test'
+  location: '<base>/test/group-attachments-contract.test.mjs:50:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + undefined
+    - '0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-contract.test.mjs:53:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 a present groupId that is not ONE UUID string makes the whole document unreadable (never re-read as a 1:1 attachment)
+not ok 5 - MSGR-6.13 a present groupId that is not ONE UUID string makes the whole document unreadable (never re-read as a 1:1 attachment)
+  ---
+  duration_ms: 0.835166
+  type: 'test'
+  location: '<base>/test/group-attachments-contract.test.mjs:58:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: groupId "" was ignored as an unknown field
+    + actual - expected
+    
+    + {
+    +   attachments: [
+    +     {
+    +       attachmentId: '0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35',
+    +       contentType: 'image/jpeg',
+    +       digest: Buffer(32) [Uint8Array] [
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34,
+    +         34
+    +       ],
+    +       duration: null,
+    +       fileName: null,
+    +       height: 1536,
+    +       key: Buffer(32) [Uint8Array] [
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17,
+    +         17
+    +       ],
+    +       nonce: Buffer(12) [Uint8Array] [
+    +         51,
+    +         51,
+    +         51,
+    +         51,
+    +         51,
+    +         51,
+    +         51,
+    +         51,
+    +         51,
+    +         51,
+    +         51,
+    +         51
+    +       ],
+    +       size: 412337,
+    +       viewOnce: false,
+    +       width: 2048
+    +     }
+    +   ],
+    +   body: 'Meeting notes',
+    +   expireTimerSeconds: null,
+    +   kind: 'attachment',
+    +   timestamp: 1800000720000
+    + }
+    - null
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual:
+    kind: 'attachment'
+    timestamp: 1800000720000
+    attachments:
+      0:
+        attachmentId: '0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35'
+        contentType: 'image/jpeg'
+        digest:
+          0: 34
+          1: 34
+          2: 34
+          3: 34
+          4: 34
+          5: 34
+          6: 34
+          7: 34
+          8: 34
+          9: 34
+          10: 34
+          11: 34
+          12: 34
+          13: 34
+          14: 34
+          15: 34
+          16: 34
+          17: 34
+          18: 34
+          19: 34
+          20: 34
+          21: 34
+          22: 34
+          23: 34
+          24: 34
+          25: 34
+          26: 34
+          27: 34
+          28: 34
+          29: 34
+          30: 34
+          31: 34
+        key:
+          0: 17
+          1: 17
+          2: 17
+          3: 17
+          4: 17
+          5: 17
+          6: 17
+          7: 17
+          8: 17
+          9: 17
+          10: 17
+          11: 17
+          12: 17
+          13: 17
+          14: 17
+          15: 17
+          16: 17
+          17: 17
+          18: 17
+          19: 17
+          20: 17
+          21: 17
+          22: 17
+          23: 17
+          24: 17
+          25: 17
+          26: 17
+          27: 17
+          28: 17
+          29: 17
+          30: 17
+          31: 17
+        nonce:
+          0: 51
+          1: 51
+          2: 51
+          3: 51
+          4: 51
+          5: 51
+          6: 51
+          7: 51
+          8: 51
+          9: 51
+          10: 51
+          11: 51
+        size: 412337
+        viewOnce: false
+        fileName: ~
+        width: 2048
+        height: 1536
+        duration: ~
+    body: 'Meeting notes'
+    expireTimerSeconds: ~
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-contract.test.mjs:61:12)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 an uppercase groupId is read lowercased; the writer refuses anything but a lowercase UUID
+not ok 6 - MSGR-6.13 an uppercase groupId is read lowercased; the writer refuses anything but a lowercase UUID
+  ---
+  duration_ms: 0.152292
+  type: 'test'
+  location: '<base>/test/group-attachments-contract.test.mjs:66:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    read case-insensitively, kept lowercase
+    + actual - expected
+    
+    + undefined
+    - '0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-contract.test.mjs:68:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 regression: the two 1:1 attachment vectors still decode with NO groupId and re-encode unchanged (no groupId key is ever written for a 1:1 send)
+ok 7 - MSGR-6.13 regression: the two 1:1 attachment vectors still decode with NO groupId and re-encode unchanged (no groupId key is ever written for a 1:1 send)
+  ---
+  duration_ms: 0.299042
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 the group vector is byte-identical to the producer's copy (msgr-ios docs/content-schema.md) when that checkout is beside this repo
+ok 8 - MSGR-6.13 the group vector is byte-identical to the producer's copy (msgr-ios docs/content-schema.md) when that checkout is beside this repo # SKIP the msgr-ios checkout is not beside this repo (named: byte parity is checked where the workspace has it; a skip is not a pass)
+  ---
+  duration_ms: 0.643834
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment
+not ok 9 - MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment
+  ---
+  duration_ms: 1447.01725
+  type: 'test'
+  location: '<base>/test/group-attachments-receive.test.mjs:42:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: a group attachment was counted unsupported and left no row
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-receive.test.mjs:49:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once
+not ok 10 - MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once
+  ---
+  duration_ms: 976.614083
+  type: 'test'
+  location: '<base>/test/group-attachments-receive.test.mjs:66:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'outgoing')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-receive.test.mjs:74:40)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded
+not ok 11 - MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded
+  ---
+  duration_ms: 757.217834
+  type: 'test'
+  location: '<base>/test/group-attachments-receive.test.mjs:82:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'attachmentState')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-receive.test.mjs:94:31)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 regression R7: a group image from a PENDING group request is recorded but not downloaded unasked; once accepted, Try again fetches it
+not ok 12 - MSGR-6.13 regression R7: a group image from a PENDING group request is recorded but not downloaded unasked; once accepted, Try again fetches it
+  ---
+  duration_ms: 514.907167
+  type: 'test'
+  location: '<base>/test/group-attachments-receive.test.mjs:105:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    recorded, waiting for the user's Try again
+    + actual - expected
+    
+    + undefined
+    - 'transport'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'transport'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-receive.test.mjs:113:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 AC3 3a a non-member (Alice has a direct chat, not this group): a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 13 - MSGR-6.13 AC3 3a a non-member (Alice has a direct chat, not this group): a group-tagged attachment is refused BEFORE decryption and nothing is written
+  ---
+  duration_ms: 307.4985
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 AC3 3b a stranger: a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 14 - MSGR-6.13 AC3 3b a stranger: a group-tagged attachment is refused BEFORE decryption and nothing is written
+  ---
+  duration_ms: 366.344125
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 AC3 3c tagged for a group this computer does not hold: refused before decryption, nothing written
+ok 15 - MSGR-6.13 AC3 3c tagged for a group this computer does not hold: refused before decryption, nothing written
+  ---
+  duration_ms: 596.151416
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 AC3 3d a member who is pending in the synced group: refused before decryption, nothing written
+ok 16 - MSGR-6.13 AC3 3d a member who is pending in the synced group: refused before decryption, nothing written
+  ---
+  duration_ms: 477.0745
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 AC3 3d a member who is removed in the synced group: refused before decryption, nothing written
+ok 17 - MSGR-6.13 AC3 3d a member who is removed in the synced group: refused before decryption, nothing written
+  ---
+  duration_ms: 508.962583
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 AC3 3e ciphertext sealed under ANOTHER group's sender key but tagged Book club: a decrypt refusal (attempted, failed), nothing written
+ok 18 - MSGR-6.13 AC3 3e ciphertext sealed under ANOTHER group's sender key but tagged Book club: a decrypt refusal (attempted, failed), nothing written
+  ---
+  duration_ms: 396.763083
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 AC3 3f a document naming ANOTHER group inside a Book club envelope, and 3h one naming none: refused after decryption, only the guid recorded
+ok 19 - MSGR-6.13 AC3 3f a document naming ANOTHER group inside a Book club envelope, and 3h one naming none: refused after decryption, only the guid recorded
+  ---
+  duration_ms: 559.256792
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is)
+not ok 20 - MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is)
+  ---
+  duration_ms: 808.753042
+  type: 'test'
+  location: '<base>/test/group-attachments-receive.test.mjs:197:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: the base filed it as a 1:1 attachment
+    + actual - expected
+    
+      [
+    +   0,
+        1,
+    -   1
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: 1
+  actual:
+    0: 0
+    1: 1
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-receive.test.mjs:206:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+not ok 21 - MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+  ---
+  duration_ms: 1063.913792
+  type: 'test'
+  location: '<base>/test/group-attachments-send.test.mjs:51:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: every input answered `unsupported` with nothing uploaded
+    + actual - expected
+    
+      [
+    +   false,
+    +   'unsupported'
+    -   true,
+    -   'queued'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: true
+    1: 'queued'
+  actual:
+    0: false
+    1: 'unsupported'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-send.test.mjs:57:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+not ok 22 - MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+  ---
+  duration_ms: 573.096875
+  type: 'test'
+  location: '<base>/test/group-attachments-send.test.mjs:51:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: every input answered `unsupported` with nothing uploaded
+    + actual - expected
+    
+      [
+    +   false,
+    +   'unsupported'
+    -   true,
+    -   'queued'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: true
+    1: 'queued'
+  actual:
+    0: false
+    1: 'unsupported'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-send.test.mjs:57:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+not ok 23 - MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+  ---
+  duration_ms: 571.717542
+  type: 'test'
+  location: '<base>/test/group-attachments-send.test.mjs:51:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: every input answered `unsupported` with nothing uploaded
+    + actual - expected
+    
+      [
+    +   false,
+    +   'unsupported'
+    -   true,
+    -   'queued'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: true
+    1: 'queued'
+  actual:
+    0: false
+    1: 'unsupported'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-send.test.mjs:57:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone
+not ok 24 - MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone
+  ---
+  duration_ms: 625.652792
+  type: 'test'
+  location: '<base>/test/group-attachments-send.test.mjs:80:1'
+  failureType: 'testCodeFailure'
+  error: 'the only 1:1 documents are sender-key hand-offs: no 1:1 copy of the attachment'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-send.test.mjs:87:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes
+not ok 25 - MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes
+  ---
+  duration_ms: 375.709416
+  type: 'test'
+  location: '<base>/test/group-attachments-send.test.mjs:106:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        false,
+    +   'unsupported'
+    -   'failed'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: false
+    1: 'failed'
+  actual:
+    0: false
+    1: 'unsupported'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-send.test.mjs:112:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 regression R1: a 1:1 attachment is unchanged: Alice's document has no groupId key and nothing goes to the group route
+ok 26 - MSGR-6.13 regression R1: a 1:1 attachment is unchanged: Alice's document has no groupId key and nothing goes to the group route
+  ---
+  duration_ms: 546.486
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat
+not ok 27 - MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat
+  ---
+  duration_ms: 297.167875
+  type: 'test'
+  location: '<base>/test/group-attachments-send.test.mjs:133:1'
+  failureType: 'testCodeFailure'
+  error: 'a.f.messages.attachmentRefused is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-send.test.mjs:137:36)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 regression R5: a voice recording to a group stays unsupported (the recorder is direct-only): nothing recorded, written or sent
+ok 28 - MSGR-6.13 regression R5: a voice recording to a group stays unsupported (the recorder is direct-only): nothing recorded, written or sent
+  ---
+  duration_ms: 408.599167
+  type: 'test'
+  ...
+# Subtest: MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted
+not ok 29 - MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted
+  ---
+  duration_ms: 424.178292
+  type: 'test'
+  location: '<base>/test/group-attachments-send.test.mjs:167:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    +   'unsupported',
+    +   []
+    -   'queued',
+    -   [
+    -     200
+    -   ]
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'queued'
+    1:
+      0: 200
+  actual:
+    0: 'unsupported'
+    1:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-send.test.mjs:173:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 AC1 picker: in a group chat the composer uploads ONCE and ONE accepted group batch goes
+not ok 30 - MSGR-6.13 AC1 picker: in a group chat the composer uploads ONCE and ONE accepted group batch goes
+  ---
+  duration_ms: 1048.212584
+  type: 'test'
+  location: '<base>/test/group-attachments-ui.test.mjs:49:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: the composer said "Can't send attachments to this chat."
+    + actual - expected
+    
+      [
+    +   'unsupported',
+    +   false
+    -   'queued',
+    -   true
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'queued'
+    1: true
+  actual:
+    0: 'unsupported'
+    1: false
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-ui.test.mjs:64:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-6.13 AC1 drop: in a group chat the composer uploads ONCE and ONE accepted group batch goes
+not ok 31 - MSGR-6.13 AC1 drop: in a group chat the composer uploads ONCE and ONE accepted group batch goes
+  ---
+  duration_ms: 584.145875
+  type: 'test'
+  location: '<base>/test/group-attachments-ui.test.mjs:49:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: the composer said "Can't send attachments to this chat."
+    + actual - expected
+    
+      [
+    +   'unsupported',
+    +   false
+    -   'queued',
+    -   true
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'queued'
+    1: true
+  actual:
+    0: 'unsupported'
+    1: false
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-ui.test.mjs:64:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 AC1 paste: in a group chat the composer uploads ONCE and ONE accepted group batch goes
+not ok 32 - MSGR-6.13 AC1 paste: in a group chat the composer uploads ONCE and ONE accepted group batch goes
+  ---
+  duration_ms: 652.291708
+  type: 'test'
+  location: '<base>/test/group-attachments-ui.test.mjs:49:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    pre-fix red anchor: the composer said "Can't send attachments to this chat."
+    + actual - expected
+    
+      [
+    +   'unsupported',
+    +   false
+    -   'queued',
+    -   true
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'queued'
+    1: true
+  actual:
+    0: 'unsupported'
+    1: false
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-ui.test.mjs:64:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.13 AC2 a group image received from iOS is a painted thumbnail in the group transcript, and a trusted click opens the viewer on its pixels
+not ok 33 - MSGR-6.13 AC2 a group image received from iOS is a painted thumbnail in the group transcript, and a trusted click opens the viewer on its pixels
+  ---
+  duration_ms: 20886.283708
+  type: 'test'
+  location: '<base>/test/group-attachments-ui.test.mjs:75:1'
+  failureType: 'testCodeFailure'
+  error: "timed out waiting for: the group image's thumbnail painted"
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+    listOnTimeout (node:internal/timers:685:17)
+    process.processTimers (node:internal/timers:618:7)
+  ...
+# Subtest: MSGR-6.13 a group attachment held by a changed safety number says so in the composer in the GROUP wording, never the direct chat's
+not ok 34 - MSGR-6.13 a group attachment held by a changed safety number says so in the composer in the GROUP wording, never the direct chat's
+  ---
+  duration_ms: 843.666834
+  type: 'test'
+  location: '<base>/test/group-attachments-ui.test.mjs:97:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'unsupported'
+    - 'held'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'held'
+  actual: 'unsupported'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-attachments-ui.test.mjs:115:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..34
+# tests 34
+# suites 0
+# pass 10
+# fail 23
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 24772.49475

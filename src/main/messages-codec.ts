@@ -34,7 +34,8 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     but unsafe groupId makes the document null WHOLE; an absent one is the 1:1 document, its bytes unchanged. messages.ts
  *     routes a groupId document only to that group's entry (replacing MSGR-22.5's interim `grouped` refusal).
  *   - attachment (MSGR-14.10-DESKTOP): read by attachments-codec.ts decodeAttachmentValue (the MSGR-5.5-IOS file pointers);
- *     an off-shape one is null (Unsupported); written by attachments-codec.ts encodeAttachment.
+ *     an off-shape one is null (Unsupported); written by attachments-codec.ts encodeAttachment. MSGR-6.13-DESKTOP: it carries
+ *     the optional lowercase `groupId` of a group attachment (msgr-ios MSGR-6.12-IOS); present but not one UUID is null WHOLE.
  *   - receipt {v, kind, type, timestamps} (MSGR-14.2-DESKTOP, MSGR-4.6-IOS): `type` is "delivery" | "read" and `timestamps`
  *     names the RECEIVER's messages (their text timestamps) delivered to / read on the sending device; one read receipt
  *     lists every unread timestamp. Written by encodeReceipt(); read strictly: a mistyped type, a non-array, an empty list,
