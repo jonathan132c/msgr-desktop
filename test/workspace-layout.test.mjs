@@ -10,6 +10,7 @@ import { toastShots } from './layout/toasts.mjs';
 import { storyComposeVerdict } from './layout/story-compose.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
+import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
 // Only the current layout digest's <digest16>/ directory counts: a report for any other sources is simply not read.
@@ -343,6 +344,30 @@ for (const { name, report } of reports) {
     const shots = await Promise.all(report.accentFadeScreenshots.map((file) => readFile(new URL(file, reportsDir))));
     for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
     assert.ok(!shots[0].equals(shots[1]), 'the dark and light accent-fade screenshots are different frames');
+  });
+  // MSGR-27.3-DESKTOP AC1-AC5, MEASURED under real mouse / Space / Enter input, re-derived from the retained measurements (not the
+  // pass flags): every press grew the held layer exactly 1px per side and 1px rounder, painted the 1px band and nothing beyond,
+  // moved no neighbour and left the control's box, padding, outline and fill alone; the two retained PNGs are the held accent button.
+  test(`MSGR-27.3-DESKTOP ${name}: the shared press grows six controls 1px under mouse, Space and Enter in both themes; reduced motion holds without a transition; both theme screenshots retained`, async () => {
+    const m = report.measurements.press;
+    for (const theme of ['dark', 'light']) {
+      assert.ok(pressVerdict(theme, m?.[theme]), JSON.stringify(m?.[theme]?.cases?.filter((c) => !pressCaseVerdict(theme, c)).map((c) => [c.name, c.input])));
+      assert.deepEqual(m[theme].cases.map((c) => `${c.name}/${c.input}`), pressCases.flatMap((k) => pressInputs.map((input) => `${k.name}/${input}`)));
+      for (const c of m[theme].cases) {
+        assert.deepEqual(c.during.layer.inset, c.before.border.map((b) => -(b + 1)), `${theme} ${c.name}/${c.input}: 1px outside the border box`);
+        assert.deepEqual(c.during.siblings, c.before.siblings, `${theme} ${c.name}/${c.input}: neighbours unchanged`);
+        assert.deepEqual([c.during.rect, c.during.padding, c.during.outline], [c.before.rect, c.before.padding, c.before.outline], `${theme} ${c.name}/${c.input}: own box`);
+      }
+      const accent = m[theme].cases.filter((c) => c.name === 'accent');
+      for (const c of accent) assert.deepEqual([c.during.image, c.during.ink], [accentFadeExpected[theme].image, accentFadeExpected[theme].ink]);
+      for (const c of m[theme].cases.filter((x) => x.fill === 'raised')) assert.equal(c.during.layer.color, pressExpected[theme].raised);
+    }
+    assert.ok(pressMotionVerdict(m?.reducedMotion), JSON.stringify(m?.reducedMotion));
+    assert.equal(m.reducedMotion.during.layer.duration, '0s');
+    assert.deepEqual(report.pressScreenshots, pressShots(report.platform, report.arch));
+    const shots = await Promise.all(report.pressScreenshots.map((file) => readFile(new URL(file, reportsDir))));
+    for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.ok(!shots[0].equals(shots[1]), 'the dark and light pressed-state screenshots are different frames');
   });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));

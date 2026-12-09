@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
+import { pressCheck, pressMotionCheck } from './press.mjs';
 import { storyComposeChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 
@@ -24,6 +25,8 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-11.59-DESKTOP with the link screen's 980 px content width measured before linking (test/layout/link-width.mjs);
 // MSGR-27.16-DESKTOP with the monochrome accent and its fade: the fills measured as background-image, and the New message
 // button, sent bubble and unread badge at rest in both themes with their screenshots (test/layout/accent-fade.mjs);
+// MSGR-27.3-DESKTOP with the shared press style held by real mouse / Space / Enter input on six controls in both themes, the
+// reduced-motion form and the held accent button's screenshots (test/layout/press.mjs);
 // MSGR-23.20-DESKTOP with New story opened, typed into and closed by real input in the Stories view (test/layout/story-compose.mjs).
 export const ticket = 'MSGR-23.20-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
@@ -83,6 +86,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'test/layout/accent-fade.mjs',
   // MSGR-18.3-DESKTOP: the contact profile (the header control's layout, the details screen) and its theme file.
   'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css',
+  // MSGR-27.3-DESKTOP: the shared press style, its keyboard half and the press measurement.
+  'src/renderer/press.css', 'src/renderer/press.js', 'test/layout/press.mjs',
   // MSGR-23.20-DESKTOP: New story's script and theme file and the probe's measurement of it.
   'src/renderer/story-compose.js', 'src/renderer/story-compose.css', 'test/layout/story-compose.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
@@ -195,6 +200,8 @@ export const requiredChecks = Object.freeze([
   'MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row',
   'MSGR-11.132: idle hidden row actions do not intercept pointer targets',
   'MSGR-11.132: rows without Reply or React keep their height and first or second action slot',
+  pressCheck,
+  pressMotionCheck,
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',
