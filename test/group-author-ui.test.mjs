@@ -9,7 +9,8 @@
 // production dispatchCapability, so an off-schema row is refused there. The harness has no CSS engine: the drawn boxes, order,
 // size and colour are MEASURED in Electron (test/layout/text-size.mjs authorScan, test/workspace-layout.test.mjs); here the shipped
 // CSS rules are pinned. Node identity is asserted with ===: a strict-equal diff over the cyclic fake DOM never finishes rendering.
-// Named gaps: the artboard's "· role" suffix and the avatar beside a group bubble; no real screen-reader (AX tree) pass.
+// Named gaps: the artboard's "· role" suffix, its per-sender author ink ({{m.authorInk}}; every .msg-author is
+// --color-ink-blue) and the avatar beside a group bubble; no real screen-reader (AX tree) pass.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
