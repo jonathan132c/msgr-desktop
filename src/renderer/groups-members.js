@@ -8,12 +8,16 @@
 //     answer and every refreshMs while the page is visible (nothing asked while document.hidden; a rejected read keeps what is
 //     shown); ONE groups.members call per read, sent with the shown stamp, so the whole roster comes back (and is redrawn)
 //     only when it moved. Until the first answer the region says it is loading (data-state loading, list aria-busy); a first
-//     read that fails is shown (data-state failed, a warn note) and asked again on the next poll. Make admin / Remove as admin
-//     / Remove and the permission buttons show only while `manage` (this account is an admin) and act only on a trusted
-//     click, ONE call at a time (#group-members aria-busy while one is in flight); after a member action redrew the list,
-//     focus returns to that member's first button, else to Leave group.
-//   - Leave group opens the modal #group-leave-confirm on a trusted click (focus on Cancel, Tab kept inside); Cancel, Escape and
-//     an untrusted Leave send nothing and return focus to Leave group; only a trusted Leave sends ONE groups.leave.
+//     read that fails is shown (data-state failed, a warn note) and asked again on the next poll. MSGR-11.235-DESKTOP: the
+//     Permissions title, its card and Leave group are offered only in data-state ready (hidden while loading or failed, never a
+//     blank card), and a chat switch the poll notices (the selection moved with no click on #chat-rows) reads the new roster once.
+//     Make admin / Remove as admin / Remove and the permission buttons show only while `manage` (this account is an admin), name
+//     themselves with their visible text first ("Make admin: <name>", WCAG 2.5.3) and act only on a trusted click, ONE call at a
+//     time (#group-members aria-busy while one is in flight); after a member action redrew the list, focus returns to that
+//     member's first button, else to Leave group.
+//   - Leave group opens the modal #group-leave-confirm on a trusted click while the roster is ready (focus on Cancel, Tab kept
+//     inside); Cancel, Escape and an untrusted Leave send nothing and return focus to Leave group; only a trusted Leave sends ONE
+//     groups.leave.
 // Every answer is said once in #group-live (page level, groups.js's region) and a failure is also SHOWN in the non-live
 // #group-members-note (data-warn) until the next answer or chat switch. Signals: #group-members data-state (loading | ready | failed | none) /
 // data-manage / data-loads / data-answer; #group-leave-confirm data-state (open | closed).
@@ -21,8 +25,8 @@
   const by = (id) => document.getElementById(id);
   const bridge = window.msgr, live = by('group-live'), region = by('group-members'), list = by('group-members-list'), rules = by('group-rules');
   const memberNote = by('group-members-note'), leave = by('group-leave'), dialog = by('group-leave-confirm'), cancel = by('group-leave-cancel');
-  const ok = by('group-leave-ok'), rows = by('chat-rows');
-  if (!bridge || !live || !region || !list || !rules || !memberNote || !leave || !dialog || !cancel || !ok || !rows) return;
+  const ok = by('group-leave-ok'), rows = by('chat-rows'), rulesTitle = by('group-rules-title');
+  if (!bridge || !live || !region || !list || !rules || !rulesTitle || !memberNote || !leave || !dialog || !cancel || !ok || !rows) return;
   const say = (text) => { live.textContent = ''; live.textContent = text; };
   const note = (text, warn = text !== '') => {
     memberNote.textContent = text; memberNote.hidden = text === '';
@@ -42,7 +46,16 @@
   const permissionOrder = ['addMembers', 'sendMessages', 'editInfo', 'pinMessages'], refreshMs = 3000;
   let ref = '', stamp = '', busy = false, timerId = null, loads = 0, manage = false, shown = {};
 
-  const clear = () => { region.hidden = true; region.dataset.state = 'none'; list.textContent = ''; stamp = ''; manage = false; shown = {}; };
+  /**
+   * The ONE writer of data-state. MSGR-11.235-DESKTOP nit 5: the Permissions title, its card and Leave group are offered only once the
+   * roster is ready (the shipped `.workspace [hidden]` rule takes them out of layout), so loading or failed never shows a blank card.
+   */
+  const setState = (s) => {
+    region.dataset.state = s;
+    const ready = s === 'ready';
+    rulesTitle.hidden = !ready; rules.hidden = !ready; leave.hidden = !ready;
+  };
+  const clear = () => { region.hidden = true; setState('none'); list.textContent = ''; stamp = ''; manage = false; shown = {}; };
   const hasClass = (node, name) => String(node?.className ?? '').split(' ').includes(name);
   const child = (node, name) => Array.from(node.children).find((c) => hasClass(c, name)) ?? null;
   /** The nearest ancestor-or-self of `node` carrying class `name`, below `stop`. */
@@ -76,8 +89,9 @@
       const role = document.createElement('span'); role.className = 'details-value group-member-role'; role.textContent = roles[a.role] ?? '';
       li.appendChild(name); li.appendChild(role);
       if (manage && !a.mine) {
-        if (a.role === 'admin') li.appendChild(button('member', 'Remove as admin', `Remove ${a.name} as admin`));
-        else if (a.role === 'member') li.appendChild(button('admin', 'Make admin', `Make ${a.name} an admin`));
+        // MSGR-11.235-DESKTOP nit 4 (WCAG 2.5.3 Label in Name): the visible text leads the accessible name, the member follows.
+        if (a.role === 'admin') li.appendChild(button('member', 'Remove as admin', `Remove as admin: ${a.name}`));
+        else if (a.role === 'member') li.appendChild(button('admin', 'Make admin', `Make admin: ${a.name}`));
         li.appendChild(button('remove', 'Remove', `Remove ${a.name} from the group`));
       }
       list.appendChild(li);
@@ -95,10 +109,10 @@
       applyRules(answer.levels);
       if (answer.rows.length > 0) { render(answer.rows); stamp = answer.stamp; }
       if (region.dataset.state !== 'ready') note('');
-      region.hidden = false; region.dataset.state = 'ready'; list.removeAttribute('aria-busy');
+      region.hidden = false; setState('ready'); list.removeAttribute('aria-busy');
     } else if (stamp === '') {
       // Nothing shown yet and the read failed: say so (and try again on the next poll); a shown roster is kept as it is.
-      region.hidden = false; region.dataset.state = 'failed'; list.removeAttribute('aria-busy'); note(told.loadFailed);
+      region.hidden = false; setState('failed'); list.removeAttribute('aria-busy'); note(told.loadFailed);
     }
     region.dataset.loads = String(++loads);
   };
@@ -106,18 +120,22 @@
     if (timerId !== null) clearTimeout(timerId);
     timerId = ref === '' ? null : setTimeout(() => {
       timerId = null;
-      follow();
+      // MSGR-11.235-DESKTOP nit 3: a switch this poll just noticed has already started the new chat's read (follow) and re-armed the
+      // timer, so a second read here would ask for the same roster twice.
+      if (follow()) return;
       if (!document.hidden) void load().then(schedule); else schedule();
     }, refreshMs);
   };
+  /** Follows the selected row; true when it moved to another chat (that chat's read is then already on its way, or there is none). */
   const follow = () => {
     const row = selectedRow();
     const next = row && row.dataset.kind === 'group' ? row.dataset.ref ?? '' : '';
-    if (next === ref) return;
+    if (next === ref) return false;
     ref = next; clear(); note('');
-    if (ref === '') { schedule(); return; }
-    region.hidden = false; region.dataset.state = 'loading'; list.setAttribute('aria-busy', 'true'); note(told.loading, false);
+    if (ref === '') { schedule(); return true; }
+    region.hidden = false; setState('loading'); list.setAttribute('aria-busy', 'true'); note(told.loading, false);
     void load().then(schedule);
+    return true;
   };
   /** ONE call at a time; the answer said once and, when it failed, shown; then the roster is re-read (redrawn only if its stamp moved). */
   const run = async (channel, payload) => {
@@ -158,7 +176,8 @@
     if (restore) leave.focus();
   };
   leave.addEventListener('click', (event) => {
-    if (event.isTrusted !== true || ref === '' || busy) return; // a script-made click opens nothing
+    // A script-made click opens nothing; neither does one while the roster is not ready (the button is hidden then: MSGR-11.235-DESKTOP nit 5).
+    if (event.isTrusted !== true || ref === '' || busy || region.dataset.state !== 'ready') return;
     dialog.hidden = false; dialog.dataset.state = 'open';
     cancel.focus();
   });
