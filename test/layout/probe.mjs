@@ -16,6 +16,7 @@ import { windowPreferences } from '../../dist/main/security.js';
 import { probeAccentFade } from './accent-fade.mjs';
 import { probeAnchors } from './anchor.mjs';
 import { probeLinkWidth } from './link-width.mjs';
+import { probePress } from './press.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
@@ -351,6 +352,8 @@ async function probe(win) {
     && flipped.label === (other === 'light' ? 'Switch to dark mode' : 'Switch to light mode') && back.label === start.label, { startMode, start, flipped, back });
   await probeAccentFade({ win, run, check, report, reportsDir: await evidenceDir });
   await probeReactionActions({ win, run, until });
+  // MSGR-27.3-DESKTOP: the shared press style held by real mouse / Space / Enter input (the window is focused above).
+  await probePress({ win, run, until, check, report, reportsDir: await evidenceDir });
   await shot(1280);
 
   // 800: the details slide-over. Crossing below 900 px re-applies the default (closed), so it never starts out covering.
