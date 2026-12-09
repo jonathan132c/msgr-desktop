@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { decodeFile } from '../dist/main/attachments-codec.js';
 import { envelopeTypes } from '../dist/main/delivery-codec.js';
 import * as codec from '../dist/main/messages-codec.js';
 import { decodePeerDocument, storyBackgrounds, storyFonts, storyKind, storyOptional, storyWire } from '../dist/main/messages-codec.js';
@@ -186,4 +187,82 @@ test('MSGR-23.20: the contract record declares the story send side against the d
   assert.match(record.sendSide.correction, /messages-policy\.ts correctDirectDevices/);
   assert.match(record.sendSide.audience, /stories\.ts myStoryAudience.*acceptedDirect/);
   assert.match(record.prerequisites.deferredObservations, /NOT established here: a live phone receiving a desktop-posted story/);
+});
+
+// MSGR-23.21-DESKTOP (tests named MSGR-23.21): the attachment variant of the same send side (a photo or video story). encodeStoryMedia is
+// read through the module namespace so a pre-fix build (no such export) fails these assertions one by one instead of the whole file.
+const photoGroup = () => JSON.parse(vector('story-photo-group').line);
+const photoFile = () => decodeFile(photoGroup().attachment);
+const groupId = '5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e';
+test('MSGR-23.21 AC6: encodeStoryMedia reproduces the shared story-photo-group vector byte for byte (406 bytes, padded 480) in the producer\'s field order', () => {
+  assert.equal(typeof codec.encodeStoryMedia, 'function', 'messages-codec.ts exports encodeStoryMedia');
+  const { line } = vector('story-photo-group'), expected = Buffer.from(line, 'utf8');
+  const file = photoFile();
+  assert.ok(file, 'the vector\'s pointer decodes through the production decodeFile');
+  const padded = codec.encodeStoryMedia(1767225600000, file, { caption: 'Tonight', groupId });
+  assert.equal(padded.length, 480); assert.deepEqual(padded, pad(expected));
+  assert.equal(Buffer.compare(padded.subarray(0, 406), expected), 0, '406 bytes, the vector exactly');
+  assert.equal(padded.subarray(406).every((b) => b === 0), true, 'then 74 zero bytes');
+  assert.notDeepEqual(padded, pad(Buffer.from(canonicalJson(JSON.parse(line)), 'utf8')), 'canonicalJson would sort the keys: the producer\'s order is kept');
+  assert.deepEqual(decodePeerDocument(padded), decode(line), 'and reads back as the receive side reads the vector');
+});
+
+test('MSGR-23.21 AC6: a desktop photo story (no groupId, no caption) is the vector\'s shape and round-trips through decodePeerDocument', () => {
+  assert.equal(typeof codec.encodeStoryMedia, 'function', 'messages-codec.ts exports encodeStoryMedia');
+  const file = photoFile(), padded = codec.encodeStoryMedia(1767225600123, file);
+  const keys = Object.keys(JSON.parse(unpad(padded).toString('utf8')));
+  assert.deepEqual(keys, ['v', 'kind', 'timestamp', 'attachment'], 'an attachment and no text, caption or group');
+  const doc = decodePeerDocument(padded);
+  assert.equal(doc.kind, 'story'); assert.equal(doc.text, null); assert.equal(doc.caption, null); assert.equal(doc.groupId, null);
+  assert.deepEqual(doc.attachment, file);
+  // A pointer with the optional fields the desktop sets: no fileName, a video's duration, viewOnce false.
+  const video = { ...file, contentType: 'video/mp4', fileName: null, duration: 12000, width: 1280, height: 720 };
+  const pointer = JSON.parse(unpad(codec.encodeStoryMedia(5, video, { caption: 'Moving boxes' })).toString('utf8')).attachment;
+  assert.deepEqual(Object.keys(pointer), ['attachmentId', 'key', 'nonce', 'digest', 'size', 'contentType', 'duration', 'viewOnce', 'width', 'height']);
+  assert.equal(pointer.fileName, undefined);
+});
+
+test('MSGR-23.21 AC6: encodeStoryMedia refuses what a receiver would reject (a 201-character caption, a bad pointer, an unsafe groupId, a bad timestamp)', () => {
+  assert.equal(typeof codec.encodeStoryMedia, 'function', 'messages-codec.ts exports encodeStoryMedia');
+  assert.equal(codec.maxStoryCaptionLength, 200);
+  const file = photoFile();
+  assert.ok(codec.encodeStoryMedia(1, file, { caption: 'x'.repeat(200) }).length > 0, '200 characters is the bound, inclusive');
+  const bad = { ...file };
+  for (const [name, args] of [['201', [1, file, { caption: 'x'.repeat(201) }]], ['caption type', [1, file, { caption: 7 }]], ['groupId', [1, file, { groupId: 'a/b' }]],
+    ['timestamp', [-1, file]], ['key', [1, { ...bad, key: Buffer.alloc(31) }]], ['nonce', [1, { ...bad, nonce: Buffer.alloc(11) }]], ['digest', [1, { ...bad, digest: Buffer.alloc(31) }]],
+    ['attachmentId', [1, { ...bad, attachmentId: 'not-a-uuid' }]], ['size', [1, { ...bad, size: -1 }]], ['viewOnce', [1, { ...bad, viewOnce: 'no' }]]]) {
+    assert.throws(() => codec.encodeStoryMedia(...args), /story refused|attachment refused/, name);
+  }
+});
+
+test('MSGR-23.21 AC6: msgr-23-20-desktop.yaml still declares the story send side and now its attachment variant', () => {
+  assert.equal(typeof codec.encodeStoryMedia, 'function', 'messages-codec.ts exports encodeStoryMedia');
+  const text = read('contracts/msgr-23-20-desktop.yaml'), record = parseYamlSubset(text.replace(/^exposes: \[\]$/m, ''));
+  // The existing MSGR-23.20 send-side declarations are unchanged.
+  assert.equal(record.key, 'MSGR-23.20-DESKTOP'); assert.deepEqual(record.exposedSurface.capabilities, ['stories.post']);
+  assert.deepEqual(record.sendSide.fieldOrder, ['v', 'kind', 'timestamp', 'text', 'caption', 'link']); assert.equal(record.sendSide.vector, 'story-text');
+  // The attachment variant is exactly what encodeStoryMedia emits (every optional field present).
+  const full = { ...photoFile(), fileName: 'a.jpg', duration: 1, width: 2, height: 3 };
+  const emitted = JSON.parse(unpad(codec.encodeStoryMedia(1, full, { caption: 'c' })).toString('utf8'));
+  assert.deepEqual(record.sendSide.attachmentFieldOrder, Object.keys(emitted)); assert.deepEqual(record.sendSide.pointerFieldOrder, Object.keys(emitted.attachment));
+  assert.deepEqual(record.sendSide.pointerFieldOrder, [...codec.storyPointerOrder]);
+  assert.equal(record.sendSide.attachmentVector, 'story-photo-group');
+  assert.match(record.sendSide.attachmentEncoding, /encodeStoryMedia.*uploadStory.*the same pointer goes to every recipient device.*story-photo-group vector byte for byte \(406 bytes, padded 480\)/);
+});
+
+test('MSGR-23.21 AC6: msgr-23-21-desktop.yaml owns the three media channels and depends on the story document and envelope type exactly as the codecs read them', () => {
+  const text = read('contracts/msgr-23-21-desktop.yaml'), record = parseYamlSubset(text.replace(/^exposes: \[\]$/m, ''));
+  assert.equal(record.key, 'MSGR-23.21-DESKTOP'); assert.match(text, /^exposes: \[\]$/m);
+  assert.deepEqual(record.exposedSurface.capabilities, ['stories.pickMedia', 'stories.discardMedia', 'stories.postMedia']);
+  assert.equal(record.exposedSurface.registrationApi, false); assert.equal(record.exposedSurface.recoveryKeyApi, false);
+  const [envelope, kind] = record.dependsOn;
+  assert.deepEqual(envelope.requires.wire.type.enum, [...envelopeTypes]); assert.equal(kind.name, 'content-document-story');
+  const top = kind.requires.fields.filter((f) => !f.startsWith('attachment.')), pointer = kind.requires.fields.filter((f) => f.startsWith('attachment.')).map((f) => f.slice('attachment.'.length));
+  assert.deepEqual(top.filter((f) => !Object.keys(storyWire).includes(f)), [], 'every top-level field is a story field the codec reads');
+  assert.deepEqual(pointer, [...codec.storyPointerOrder], 'the pointer fields are encodeStoryMedia\'s, in its order');
+  assert.deepEqual(kind.requires.vectors, storyNames, 'no fifth story vector is added');
+  assert.match(record.sendSide.document, /encodeStoryMedia.*the SAME pointer for every recipient device/);
+  assert.match(record.sendSide.upload, /ONE upload per held media.*uploadStory/);
+  assert.match(record.privacy.renderer, /no path, file name, byte, pointer or key crosses/);
+  assert.match(record.prerequisites.deferredObservations, /NOT established here: a live phone receiving, downloading and playing a desktop-posted photo or video story/);
 });

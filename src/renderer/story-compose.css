@@ -5,7 +5,8 @@
    token later. The six story background colours are WIRE values (content-schema.md `story`: the document carries the hex), so
    they are named here and selected by the canvas's / swatch's data attribute, never written inline.
    Named gaps: the artboard's 56 px status-bar inset and 844 px phone height are not copied (the dialog is as tall as its content
-   and scrolls inside the viewport); its Text / Photo / Video tabs ship with the photo / video piece; it has no artboard for the
+   and scrolls inside the viewport); (MSGR-23.21-DESKTOP) its Text / Photo / Video tabs are the header's tablist, while the Photo / Video canvas
+   content, the Choose button, the caption field and the media notes have no artboard (named in :root); it has no artboard for the
    link field, the link chip or the discard confirm (the confirm reuses workspace.css .folder-confirm), and (MSGR-23.22-DESKTOP) none
    for the New custom list row or its dialog (named below, in :root); the group story row ships with MSGR-23.10; the artboard's Bricolage
    Grotesque / Hanken Grotesk / JetBrains Mono come from tokens.css's --font-* and fall back to system-ui (the CSP blocks remote font
@@ -80,6 +81,26 @@
   --sc-check-mark-stroke: 2px;
   --sc-list-field: var(--size-control);
   --sc-list-max: 440px;
+  /* MSGR-23.21: the header's Text / Photo / Video tablist, the artboard's role=tablist: a --surface track (radius 14px, padding 3px, 14px / 600
+     type), each tab padding 8px 16px; the selected tab on --raised (radius 11px), the others --muted. The artboard's tab is about 35 px
+     tall, under the 44 px target: copied as designed (named gap, flagged for design review). */
+  --sc-tabs-bg: var(--color-surface);
+  --sc-tabs-radius: var(--radius-2);
+  --sc-tabs-pad: 3px;
+  --sc-tab-pad: 8px 16px;
+  --sc-tab-radius: 11px;
+  --sc-tab-size: 0.875rem;
+  --sc-tab-weight: 600;
+  --sc-tab-selected: var(--color-raised);
+  --sc-tab-idle: var(--color-muted);
+  /* The Photo / Video canvas slot, its Choose button, the caption field and the media notes have NO artboard (named gap): the slot is the
+     Text canvas's own 440 px box (--sc-canvas-*) on --surface, the caption field the link field's values (--size-control, the swatch radius,
+     the swatch row's 16 px top margin) in the swatch row's slot, the Choose button the link Add button's. */
+  --sc-media-bg: var(--color-surface);
+  --sc-media-gap: 12px;
+  --sc-media-glyph: 72px;
+  --sc-media-glyph-icon: 40px;
+  --sc-media-radius: var(--sc-swatch-radius);
   /* The six story backgrounds (content-schema.md `story`, the producer's exact strings). */
   --sc-bg-moss: #3E6B14;
   --sc-bg-ocean: #1F5F8B;
@@ -93,7 +114,12 @@
 .story-compose[hidden] { display: none; }
 .story-compose-panel { width: var(--sc-panel-width); max-width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column;
   border-radius: var(--sc-panel-radius); background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }
-.story-compose-head { display: flex; align-items: center; height: var(--sc-head-height); padding: var(--sc-head-pad); flex-shrink: 0; }
+.story-compose-head { display: flex; align-items: center; justify-content: space-between; height: var(--sc-head-height); padding: var(--sc-head-pad); flex-shrink: 0; }
+.story-compose-spacer { width: var(--sc-close); flex-shrink: 0; }
+.story-kinds { display: flex; padding: var(--sc-tabs-pad); border-radius: var(--sc-tabs-radius); background: var(--sc-tabs-bg); font-size: var(--sc-tab-size); font-weight: var(--sc-tab-weight); }
+.story-kind { padding: var(--sc-tab-pad); border: 0; border-radius: var(--sc-tab-radius); background: transparent; color: var(--sc-tab-idle); font: inherit; cursor: pointer; }
+.story-kind[aria-selected="true"] { background: var(--sc-tab-selected); color: var(--color-text); }
+.story-kind:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--sc-focus-ring)); }
 .story-compose-close { width: var(--sc-close); height: var(--sc-close); padding: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .story-compose-close .icon { width: var(--sc-close-icon); height: var(--sc-close-icon); }
 
@@ -130,6 +156,25 @@
 .story-link-note { margin: 0 16px; font-size: var(--sc-foot-size); color: var(--color-warn); }
 .story-link-note:empty { display: none; }
 
+/* MSGR-23.21: Photo / Video. The text-only parts (the text area, Font style and Add link, the link chip / field and the swatch row) leave the
+   slot; #story-media and #story-caption (hidden on the Text tab by the script) take the canvas slot and the swatch row's slot. */
+.story-compose:not([data-kind="text"]) :is(.story-text-input, .story-tools, .story-link-chip, .story-link-form, .story-link-note, .story-backgrounds) { display: none; }
+.story-compose:not([data-kind="text"]) .story-canvas { background: var(--sc-media-bg); }
+.story-media { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sc-media-gap); }
+.story-media[hidden], .story-media-preview[hidden], .story-media-glyph[hidden], .story-media-length[hidden], .story-caption[hidden] { display: none; }
+.story-media-preview { flex: 1; min-height: 0; width: 100%; object-fit: contain; border-radius: var(--sc-media-radius); }
+.story-media-glyph { width: var(--sc-media-glyph); height: var(--sc-media-glyph); border-radius: var(--sc-media-radius); background: var(--color-raised); color: var(--color-text);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.story-media-glyph .icon { width: var(--sc-media-glyph-icon); height: var(--sc-media-glyph-icon); fill: currentColor; }
+.story-media-length { font-size: var(--sc-foot-size); color: var(--color-muted); }
+.story-media-pick { min-width: var(--size-control); min-height: var(--size-control); padding: 0 var(--space-4); border: var(--sc-line) solid var(--color-line); border-radius: var(--sc-swatch-radius);
+  background: var(--color-raised); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+.story-media-pick[aria-busy="true"] { cursor: progress; }
+.story-media-pick:focus-visible, .story-caption:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: var(--sc-focus-ring); }
+.story-media-note { margin: 0; font-size: var(--sc-foot-size); color: var(--color-warn); text-align: center; }
+.story-media-note:empty { display: none; }
+.story-caption { display: block; width: calc(100% - 32px); box-sizing: border-box; margin: var(--sc-swatch-top) 16px 0 16px; min-height: var(--size-control); padding: 0 var(--space-3);
+  border: var(--sc-line) solid var(--color-line); border-radius: var(--sc-swatch-radius); background: var(--color-surface); color: var(--color-text); font: inherit; flex-shrink: 0; }
 .story-backgrounds { display: flex; justify-content: center; gap: var(--sc-swatch-gap); margin-top: var(--sc-swatch-top); flex-shrink: 0; }
 .story-swatch { width: var(--sc-swatch); height: var(--sc-swatch); border-radius: var(--sc-swatch-radius); cursor: pointer; }
 .story-swatch[aria-checked="true"] { box-shadow: var(--sc-ring); }

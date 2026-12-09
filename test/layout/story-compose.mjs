@@ -153,3 +153,105 @@ export async function probeStoryLists({ app, win, run, until, check, report }) {
   report.measurements.storyLists = m;
   storyListsVerdict(m).forEach((pass, i) => check(storyListsChecks[i], pass, m));
 }
+
+// MSGR-23.21-DESKTOP: the Text / Photo / Video tabs and the Photo / Video slot MEASURED, in the same bridge-less layout window with a CONTROLLED
+// frozen bridge answering only stories.pickMedia (a picked photo or video, no pixels) and stories.discardMedia, so the production
+// story-compose.js renders the slot. Real input only (sendInputEvent clicks, webContents.insertText typing, real Escapes). The tablist is
+// measured in BOTH themes (the data-theme attribute the avatar-tint probe also flips), each after a real click on Photo: the artboard's
+// role=tablist on var(--color-surface) (14 px radius, 3 px padding) centred in the 48 px head between the 44 px Cancel and the 44 px
+// spacer, each tab 8 px 16 px at 14 px / 600 with an 11 px radius, the SELECTED tab's background the resolved --color-raised (dark
+// rgb(31, 38, 42), light rgb(233, 236, 230)) and the others transparent in --color-muted. Then the Photo slot (inside the 440 px canvas on
+// the media background, the 44 px caption field 16 px below it, the text-only tools gone, Send to and Post still shown), 201 characters
+// typed into the real caption field (200 kept), Post's disabled opacity (0.5) before a real pick and 1 after, and the discard confirm.
+// The artboard has no Photo / Video content, Choose button, caption or media note (named gaps): their values are the canvas's and the link field's.
+export const storyMediaChecks = Object.freeze([
+  'MSGR-23.21: in dark and light themes a real click on Photo makes it the selected tab on the resolved --color-raised (11 px radius, 8 px 16 px padding, 14 px 600) and the others transparent in --color-muted; the tablist is on --color-surface (14 px radius, 3 px padding) centred in the 48 px head between the 44 px Cancel and a 44 px spacer',
+  'MSGR-23.21: the Photo tab shows #story-media inside the 440 px canvas on --color-surface, a 44 px caption field 16 px below it, no text area, Font style, Add link or swatches, and Send to and Post still shown',
+  'MSGR-23.21: 201 characters typed into the real caption field leave 200; Post is 0.5 opaque while nothing is picked and 1 after a real pick; a real Escape with media asks "Discard this story?" and Discard closes with focus back on New story',
+]);
+const mediaTheme = Object.freeze({ dark: 'rgb(31, 38, 42)', light: 'rgb(233, 236, 230)' });
+
+/** The three checks' verdicts over the retained measurement (the probe and test/workspace-layout.test.mjs both use it). */
+export function storyMediaVerdict(m) {
+  const near = (a, b, tol = 1) => typeof a === 'number' && Math.abs(a - b) <= tol;
+  const themeOk = (name) => {
+    const t = m.themes?.[name];
+    if (!t) return false;
+    const [text, photo, vid] = t.tabs, idle = [text, vid];
+    return t.colors.raised === mediaTheme[name] && t.colors.surface !== t.colors.raised && t.head.h === 48 && near(t.tablist.box.y + t.tablist.box.h / 2, t.head.y + t.head.h / 2)
+      && t.close.w === 44 && t.close.h === 44 && t.spacer.w === 44 && t.tablist.bg === t.colors.surface && t.tablist.radius === '14px' && t.tablist.padding === '3px'
+      && t.tabs.map((x) => x.text).join('|') === 'Text|Photo|Video' && t.tabs.every((x) => x.radius === '11px' && x.padding === '8px 16px' && x.size === '14px' && x.weight === '600')
+      && photo.selected === 'true' && photo.bg === t.colors.raised && idle.every((x) => x.selected === 'false' && x.bg === 'rgba(0, 0, 0, 0)' && x.color === t.colors.muted)
+      && t.kind === 'photo';
+  };
+  const tabs = themeOk('dark') && themeOk('light');
+  const s = m.slot, inside = s.media.x >= s.canvas.x && s.media.right <= s.canvas.right && s.media.y >= s.canvas.y && s.media.bottom <= s.canvas.bottom;
+  const slot = s.canvas.h === 440 && inside && s.canvasBg === s.surface && s.caption.h === 44 && s.caption.y - s.canvas.bottom === 16 && s.caption.w === s.panel.w - 32
+    && s.pick.h >= 44 && s.hidden.every((d) => d === 'none') && s.hidden.length === 3 && s.sendTo !== 'none' && s.post !== 'none' && s.captionHidden === false && s.mediaHidden === false;
+  const rest = m.maxChars === 200 && m.opacityEmpty === '0.5' && m.opacityPicked === '1' && m.picked === true && m.discardShown === true && m.discardTitle === 'Discard this story?'
+    && m.discardButtons.join('|') === 'Keep editing|Discard' && m.closed === true && m.discardCalls === 1;
+  return [tabs, slot, rest];
+}
+
+export async function probeStoryMedia({ app, win, run, until, check, report }) {
+  const wc = win.webContents;
+  if (process.platform === 'darwin') app?.focus?.({ steal: true });
+  win.show(); win.focus(); wc.focus();
+  await until('document.hasFocus()', 'story media: window focused');
+  const clickAt = async (selector, name) => {
+    const p = await run(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`, `${name}: target`);
+    wc.sendInputEvent({ type: 'mouseDown', ...p, button: 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', ...p, button: 'left', clickCount: 1 });
+  };
+  const key = (keyCode) => { wc.sendInputEvent({ type: 'keyDown', keyCode }); wc.sendInputEvent({ type: 'keyUp', keyCode }); };
+  await run(`(() => { window.__mediaCalls = []; window.__mediaTheme = document.documentElement.getAttribute('data-theme');
+    window.msgr = Object.freeze({ invoke: async (channel, payload) => { window.__mediaCalls.push([channel, payload]);
+      if (channel === 'stories.pickMedia') return { schemaVersion: 1, state: 'picked', kind: payload.kind, ref: 'b'.repeat(32), note: '', width: 0, height: 0, rgba: '', seconds: payload.kind === 'video' ? 12 : 0 };
+      if (channel === 'stories.discardMedia') return { schemaVersion: 1, done: true };
+      throw new Error('capability refused'); } });
+    return true; })()`, 'story media: controlled bridge');
+  await clickAt('#stories-compose', 'New story (media)');
+  await until("document.getElementById('story-compose').dataset.state === 'open'", 'story media: New story opened by a real click');
+  const resolver = `const probe = document.createElement('span'); document.body.append(probe);
+    const color = (v) => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };`;
+  const themes = {};
+  for (const name of ['dark', 'light']) {
+    await run(`document.documentElement.dataset.theme = '${name}'; true`, `story media: ${name} theme`);
+    await clickAt('#story-kind-text', `Text tab (${name})`);
+    await until("document.getElementById('story-compose').dataset.kind === 'text'", `story media: Text selected (${name})`);
+    await clickAt('#story-kind-photo', `Photo tab (${name})`);
+    await until("document.getElementById('story-compose').dataset.kind === 'photo'", `story media: Photo selected by a real click (${name})`);
+    themes[name] = await run(`(() => { const L = window.__layout, q = (s) => document.querySelector(s), cs = (el) => getComputedStyle(el); ${resolver}
+      const list = q('#story-kinds'), out = { colors: { raised: color('--color-raised'), surface: color('--color-surface'), muted: color('--color-muted') }, head: L.box(q('.story-compose-head')),
+        close: L.box(q('#story-compose-cancel')), spacer: L.box(q('.story-compose-spacer')), kind: document.getElementById('story-compose').dataset.kind,
+        tablist: { box: L.box(list), bg: cs(list).backgroundColor, radius: cs(list).borderTopLeftRadius, padding: cs(list).paddingTop },
+        tabs: [...list.querySelectorAll('[role=tab]')].map((t) => ({ text: t.textContent, selected: t.getAttribute('aria-selected'), bg: cs(t).backgroundColor, color: cs(t).color,
+          radius: cs(t).borderTopLeftRadius, padding: cs(t).padding, size: cs(t).fontSize, weight: cs(t).fontWeight })) };
+      probe.remove(); return out; })()`, `story media: tabs (${name})`);
+  }
+  await run("document.documentElement.dataset.theme = 'dark'; true", 'story media: dark theme again');
+  const slot = await run(`(() => { const L = window.__layout, q = (s) => document.querySelector(s), cs = (el) => getComputedStyle(el); ${resolver}
+    const out = { canvas: L.box(q('#story-canvas')), media: L.box(q('#story-media')), canvasBg: cs(q('#story-canvas')).backgroundColor, surface: color('--color-surface'), caption: L.box(q('#story-caption')),
+      panel: L.box(q('.story-compose-panel')), pick: L.box(q('#story-media-pick')), hidden: ['#story-text', '.story-tools', '.story-backgrounds'].map((s) => cs(q(s)).display),
+      sendTo: cs(q('#story-audience')).display, post: cs(q('#story-post')).display, captionHidden: q('#story-caption').hidden, mediaHidden: q('#story-media').hidden };
+    probe.remove(); return out; })()`, 'story media: the Photo slot');
+  const opacityEmpty = await run("getComputedStyle(document.getElementById('story-post')).opacity", 'story media: Post while nothing is picked');
+  await clickAt('#story-caption', 'caption field');
+  await until("document.activeElement === document.getElementById('story-caption')", 'story media: focus in the caption by a real click');
+  await wc.insertText('y'.repeat(201));
+  await until("document.getElementById('story-caption').value.length > 0", 'story media: the caption typed by real input');
+  const maxChars = await run("document.getElementById('story-caption').value.length", 'story media: the caption length');
+  await clickAt('#story-media-pick', 'Choose a photo');
+  await until("document.getElementById('story-compose').dataset.media === 'photo'", 'story media: a photo held after a real pick');
+  const opacityPicked = await run("getComputedStyle(document.getElementById('story-post')).opacity", 'story media: Post after a pick');
+  key('Escape');
+  await until("!document.getElementById('story-discard').hidden", 'story media: the discard confirm shown by a real Escape');
+  const discard = await run(`(() => ({ title: document.getElementById('story-discard-title').textContent,
+    buttons: [document.getElementById('story-discard-keep').textContent, document.getElementById('story-discard-confirm').textContent] }))()`, 'story media: the discard confirm');
+  await clickAt('#story-discard-confirm', 'Discard');
+  await until("document.getElementById('story-compose').hidden && document.activeElement === document.getElementById('stories-compose')", 'story media: Discard closed the dialog, focus on New story');
+  const discardCalls = await run("window.__mediaCalls.filter(([c, p]) => c === 'stories.discardMedia' && p.ref === 'b'.repeat(32)).length", 'story media: the discard call');
+  const m = { themes, slot, opacityEmpty, maxChars, opacityPicked, picked: true, discardShown: true, discardTitle: discard.title, discardButtons: discard.buttons, closed: true, discardCalls };
+  await run(`delete window.msgr; delete window.__mediaCalls; if (window.__mediaTheme === null) document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = window.__mediaTheme; delete window.__mediaTheme; true`, 'story media: the controlled bridge removed, the theme restored');
+  report.measurements.storyMedia = m;
+  storyMediaVerdict(m).forEach((pass, i) => check(storyMediaChecks[i], pass, m));
+}

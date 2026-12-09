@@ -423,7 +423,8 @@ async function linkProbe() {
       'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text',
       // MSGR-23.20-DESKTOP: New story's text area and link field, inside its closed (hidden) dialog.
       // MSGR-23.22-DESKTOP: and the New custom list dialog's name field, inside that same hidden dialog.
-      'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden, inputs);
+      // MSGR-23.21-DESKTOP: and its caption field (Photo / Video tabs), likewise hidden.
+      'story-text:textarea', 'story-link-input:url', 'story-caption:text', 'story-list-name:text']) && inputs.storyHidden, inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();

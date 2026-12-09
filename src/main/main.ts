@@ -86,6 +86,8 @@ import { storiesBoundary } from './stories-boundary.js';
 import { createStoryPoster } from './stories-post.js';
 import { createStoryLists } from './story-lists.js';
 import { storyListsBoundary } from './story-lists-boundary.js';
+import { createStoryMedia } from './story-media.js';
+import { storyMediaBoundary } from './story-media-boundary.js';
 import { createPrivacy } from './privacy.js';
 import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
@@ -443,7 +445,8 @@ const disappearing = createDisappearing({ store: () => openStore, linked: () => 
 const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
 // MSGR-23.20-DESKTOP: posting a text story to My story (stories-post.ts): the same accepted-direct rule, the message path's storyLane() and sendNow. MSGR-23.22-DESKTOP: or to a custom list (story-lists.ts: one local sealed inbox/story-lists record, wiped with the store; the poster resolves its refs).
 const storyLists = createStoryLists({ store: () => openStore, ownAci, members: () => chats.members(), now: Date.now });
-const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members(), lists: () => storyLists,
+const storyMedia = createStoryMedia({ pick: (filter) => electronDialogs(dialog).pick(filter), read: readPicked, media }); // MSGR-23.21-DESKTOP: the photo / video the composer picked, in main only
+const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members(), lists: () => storyLists, media: () => storyMedia, upload: (m, signal) => attachments.uploadStory(m, signal),
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 // The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
 // ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
@@ -548,7 +551,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
     // MSGR-15.18-DESKTOP: the profile resolver is stopped (its transfers aborted) once the store is unreachable, and drained before it closes.
-    closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); const groupsStopped = groups.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await storyLists.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; await groupsStopped; await groupMembers.settled(); await groupDisband.settled(); search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); groups = composeGroups(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { stories.stop(); storyMedia.reset(); openStore = null; await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); const groupsStopped = groups.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await storyLists.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; await groupsStopped; await groupMembers.settled(); await groupDisband.settled(); search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); groups = composeGroups(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -651,6 +654,7 @@ void app.whenReady().then(async () => {
     // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
     ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null), () => (link.context().state === 'ready-for-initial-sync' ? storyPoster : null)),
     ...storyListsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? storyLists : null)), // MSGR-23.22-DESKTOP: custom lists (names, meta, opaque refs).
+    ...storyMediaBoundary(() => (link.context().state === 'ready-for-initial-sync' ? storyMedia : null), () => (link.context().state === 'ready-for-initial-sync' ? storyPoster : null)), // MSGR-23.21-DESKTOP
     // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
     ...privacyBoundary(() => privacy),
     // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once.

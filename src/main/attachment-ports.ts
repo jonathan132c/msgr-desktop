@@ -189,8 +189,11 @@ export async function writeChosenFile(path: string, bytes: Uint8Array, deps: Cho
 }
 
 export interface AttachmentDialogs {
-  /** The OS open dialog: one file path, or null when cancelled. */
-  pick(): Promise<string | null>;
+  /**
+   * The OS open dialog: one file path, or null when cancelled. MSGR-23.21-DESKTOP: `filter` ('image' = jpg / jpeg / png, 'video' = mp4 / mov / m4v)
+   * only narrows what the dialog offers (the story composer; story-media.ts checks the file itself); without it the dialog is unchanged.
+   */
+  pick(filter?: 'image' | 'video'): Promise<string | null>;
   /** The OS save dialog prefilled with `defaultName`: the chosen path, or null when cancelled. */
   saveTo(defaultName: string): Promise<string | null>;
 }
@@ -198,12 +201,18 @@ type OpenResult = { canceled: boolean; filePaths: string[] };
 type SaveResult = { canceled: boolean; filePath?: string };
 /** Electron's dialog module, structurally (main.ts passes it): modal to the window when there is one. */
 export interface DialogModule {
-  showOpenDialog(options: { properties: ['openFile'] }): Promise<OpenResult>;
+  showOpenDialog(options: { properties: ['openFile']; filters?: Array<{ name: string; extensions: string[] }> }): Promise<OpenResult>;
   showSaveDialog(options: { defaultPath: string }): Promise<SaveResult>;
 }
+/** MSGR-23.21-DESKTOP: the story composer's open-dialog filters (a convenience: the main process re-checks every picked file). */
+const pickFilters = Object.freeze({ image: Object.freeze({ name: 'Images', extensions: ['jpg', 'jpeg', 'png'] }), video: Object.freeze({ name: 'Videos', extensions: ['mp4', 'mov', 'm4v'] }) });
 export function electronDialogs(dialog: DialogModule): AttachmentDialogs {
   return Object.freeze({
-    pick: async () => { const r = await dialog.showOpenDialog({ properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0] ?? null; },
+    pick: async (filter?: 'image' | 'video') => {
+      const options = filter === 'image' || filter === 'video' ? { properties: ['openFile'] as ['openFile'], filters: [{ ...pickFilters[filter], extensions: [...pickFilters[filter].extensions] }] }
+        : { properties: ['openFile'] as ['openFile'] };
+      const r = await dialog.showOpenDialog(options); return r.canceled ? null : r.filePaths[0] ?? null;
+    },
     saveTo: async (defaultName: string) => { const r = await dialog.showSaveDialog({ defaultPath: defaultName }); return r.canceled || !r.filePath ? null : r.filePath; },
   });
 }

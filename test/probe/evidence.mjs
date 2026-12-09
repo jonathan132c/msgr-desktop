@@ -136,7 +136,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-23.20-DESKTOP: the story poster main.ts composes at launch, the stories channel shapes, and New story's script and theme file.
   'src/main/stories-post.ts', 'src/main/stories-security.ts', 'src/renderer/story-compose.js', 'src/renderer/story-compose.css',
   // MSGR-23.22-DESKTOP: the custom-list service main.ts composes at launch (the sealed list record) and its typed boundary.
-  'src/main/story-lists.ts', 'src/main/story-lists-boundary.ts']);
+  'src/main/story-lists.ts', 'src/main/story-lists-boundary.ts',
+  // MSGR-23.21-DESKTOP: the picked story media main.ts composes at launch, its typed boundary and the worker's video probe.
+  'src/main/story-media.ts', 'src/main/story-media-boundary.ts', 'src/main/video-meta.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

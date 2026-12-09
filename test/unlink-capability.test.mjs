@@ -45,6 +45,8 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
     // MSGR-23.4-DESKTOP: the Stories list and its local switch (no device, code or provisioning).
     'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post', 'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList',
+    // MSGR-23.21-DESKTOP: the photo / video story's pick, discard and post (no device, code or provisioning).
+    'stories.pickMedia', 'stories.discardMedia', 'stories.postMedia',
     // MSGR-16.1-DESKTOP: the Privacy screen's settings (no device, code or provisioning).
     'privacy.status', 'privacy.set',
     // MSGR-19.6-DESKTOP: the in-window reaction notification feed (no device, code or provisioning).

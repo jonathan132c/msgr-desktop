@@ -348,6 +348,8 @@ test('the composer is the workspace\'s one multi-line field (MSGR-14.1-DESKTOP; 
     '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">',
     // MSGR-23.20-DESKTOP: New story's link field (story-compose.js; https only, leaves only through stories.post to the main process).
     '<input id="story-link-input" class="story-link-input" type="url" placeholder="Paste an https link" aria-label="Link address" aria-describedby="story-link-note">',
+    // MSGR-23.21-DESKTOP: New story's caption field on the Photo / Video tabs (story-compose.js; at most 200 characters, leaves only through stories.postMedia to the main process).
+    '<input id="story-caption" class="story-caption" type="text" maxlength="200" placeholder="Add a caption" aria-label="Caption" autocomplete="off" hidden>',
     // MSGR-23.22-DESKTOP: New custom list's name field (story-compose.js; a list's own name, leaves only through stories.createList to the main process).
     '<input id="story-list-name" class="story-list-field" type="text" maxlength="256" autocomplete="off" placeholder="List name" aria-label="List name">']);
 });

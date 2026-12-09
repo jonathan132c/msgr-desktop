@@ -7,6 +7,7 @@ import { createAppearance } from '../dist/main/appearance.js';
 import { appearanceBoundary } from '../dist/main/appearance-boundary.js';
 import { storiesBoundary } from '../dist/main/stories-boundary.js';
 import { storyListsBoundary } from '../dist/main/story-lists-boundary.js';
+import { storyMediaBoundary } from '../dist/main/story-media-boundary.js';
 import { createChatActions } from '../dist/main/chat-actions.js';
 import { chatActionsBoundary } from '../dist/main/chat-actions-boundary.js';
 import { createChatFolders } from '../dist/main/chat-folders.js';
@@ -142,6 +143,7 @@ const appearanceHandlers = appearanceBoundary(() => createAppearance({ store: ()
 // MSGR-23.4-DESKTOP: the Stories list and its local switch, as main.ts composes it on an unlinked computer (no service).
 const storiesHandlers = storiesBoundary(() => null);
 const storyListsHandlers = storyListsBoundary(() => null); // MSGR-23.22-DESKTOP: the custom-list channels (a separate table)
+const storyMediaHandlers = storyMediaBoundary(() => null, () => null); // MSGR-23.21-DESKTOP: the photo / video story channels (a separate table)
 
 test('MSGR-15.7-DESKTOP: on an unlinked computer chats.blockStatus is unknown, Block / Unblock are done: false (unavailable), a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -275,7 +277,7 @@ test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
-    storiesHandlers, storyListsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers].map((table) => Object.keys(table));
+    storiesHandlers, storyListsHandlers, storyMediaHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers].map((table) => Object.keys(table));
   const all = tables.flat();
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());

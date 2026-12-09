@@ -72,6 +72,27 @@ sendSide:
   - background
   - font
   vector: story-text
+  # MSGR-23.21-DESKTOP: the attachment variant (a photo or video story), written by the same send side and declared here, piece 0's entry.
+  attachmentFieldOrder:
+  - v
+  - kind
+  - timestamp
+  - attachment
+  - caption
+  pointerFieldOrder:
+  - attachmentId
+  - key
+  - nonce
+  - digest
+  - size
+  - contentType
+  - fileName
+  - duration
+  - viewOnce
+  - width
+  - height
+  attachmentVector: story-photo-group
+  attachmentEncoding: 'src/main/messages-codec.ts encodeStoryMedia writes the producer field order (v, kind, timestamp, attachment {attachmentId, key, nonce, digest, size, contentType, fileName?, duration?, viewOnce, width?, height?}, then caption, then groupId; absent optional fields omitted), NOT sorted keys, then pads; the media is uploaded ONCE through src/main/attachments.ts uploadStory over MSGR-5.1-SERVER and the same pointer goes to every recipient device; encodeStoryMedia(1767225600000, the story-photo-group pointer, caption Tonight, groupId) equals the story-photo-group vector byte for byte (406 bytes, padded 480)'
   encoding: 'src/main/messages-codec.ts encodeStory writes the producer field order (v, kind, timestamp, text {body, background, font}, then caption, then link {url}; absent optional fields omitted), NOT canonicalJson sorted keys, then pads per sync-codec pad (160-byte blocks); encodeStory(1767225600000, story-text text, caption, link) equals the story-text vector byte for byte (189 bytes, padded 320); this piece writes text, background, font and link (no caption field in its composer, no groupId)'
   envelope: 'one document encoded once per post, sealed per recipient device (messages.ts storyLane seal over the peer libsignal sessions, installed from GET /v1/keys as for a text) and sent under envelope type story via delivery.ts sendNow (PUT /v1/messages/<aci>, ephemeral: never the persisted outbox, ids story-<timestamp>-<aci>, so no message answered() hook acts on them)'
   correction: 'a 409 mismatched-devices or 410 stale-devices answer is applied by the SAME function messages.ts correct() uses (messages-policy.ts correctDirectDevices), then re-sealed and re-sent, at most 2 corrections per recipient; 404, 400, any other answer, no socket or a seal that cannot be made fails that recipient'
@@ -82,6 +103,6 @@ sendSide:
 prerequisites:
   receiveSide: 'MSGR-23.4-DESKTOP (blocked-by): the story kind and its four vectors in docs/content-schema.md, read by the same codec'
   producer: 'MSGR-23.2-ANDROID (relates-to): content-document-story and its field order; iOS MSGR-23.3-IOS commits the same vectors'
-  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/StoryCompose.dc.html (claude.ai artifact JFYEPyG36XYffcSr2oavRU), shown as a centred 390 px modal over a rgba(0,0,0,.5) scrim; the Text / Photo / Video control ships with the photo / video piece'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/StoryCompose.dc.html (claude.ai artifact JFYEPyG36XYffcSr2oavRU), shown as a centred 390 px modal over a rgba(0,0,0,.5) scrim; the Text / Photo / Video control is MSGR-23.21-DESKTOP''s (contracts/msgr-23-21-desktop.yaml)'
   namedGaps: 'no artboard for the link field, the link chip or the discard confirm; the phone artboard''s status-bar inset and fixed height are not copied; fonts fall back to system-ui (no bundled font)'
   deferredObservations: 'NOT established here: a live phone receiving a desktop-posted story over the live relay, and the dialog in the packaged production window'

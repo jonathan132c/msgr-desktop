@@ -21,8 +21,54 @@ import { entry, within } from '../settings/settings-ui.mjs';
 const postModule = await import('../../../dist/main/stories-post.js').catch(() => ({}));
 const listsModule = await import('../../../dist/main/story-lists.js').catch(() => ({}));
 const listsBoundary = await import('../../../dist/main/story-lists-boundary.js').catch(() => ({}));
+const mediaBoundary = await import('../../../dist/main/story-media-boundary.js').catch(() => ({}));
 const repo = new URL('../../../', import.meta.url);
 const read = (path) => readFile(new URL(path, repo), 'utf8');
+/**
+ * MSGR-23.21-DESKTOP: the platform canvas as far as story-compose.js paints the picked photo's thumbnail (chats-ui.mjs's stub): getContext('2d')
+ * with createImageData / putImageData over ONE bitmap (`bitmap`, a copy of what was painted; null before the first paint), reset to
+ * transparent by a width or height assignment as the platform does; `paints` counts putImageData calls.
+ */
+const canvasOf = (node) => {
+  let width = 300, height = 150;
+  const reset = () => { if (node.bitmap) node.bitmap.fill(0); };
+  Object.defineProperty(node, 'width', { get: () => width, set: (v) => { width = Number(v); reset(); }, enumerable: true });
+  Object.defineProperty(node, 'height', { get: () => height, set: (v) => { height = Number(v); reset(); }, enumerable: true });
+  node.bitmap = null; node.paints = 0;
+  const ctx = { createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), clearRect: () => reset(),
+    putImageData: (img) => { node.bitmap = Uint8ClampedArray.from(img.data); node.paints++; } };
+  node.getContext = (kind) => (kind === '2d' ? ctx : null);
+};
+/**
+ * MSGR-23.21-DESKTOP: a CONTROLLED story-media service and poster behind the PRODUCTION story-media-boundary.ts and dispatcher, for the
+ * renderer's state cases. `answers` are the pick answers in order (default: a picked photo); `hold()` makes the next pick wait until the
+ * returned release is called (the OS dialog still open); `posts` and `discards` record what the boundary handed on; `postAnswers` are the
+ * poster's states in order (default posted). The REAL path (worker, upload, relay) is fixtures/stories/media-harness.mjs.
+ */
+export function controlledMedia({ answers = [], postAnswers = [] } = {}) {
+  const queue = [...answers], states = [...postAnswers], picks = [], posts = [], discards = [];
+  let held = null, gate = null, serial = 0;
+  const service = Object.freeze({
+    async pick(kind) {
+      picks.push(kind);
+      if (gate) { const wait = gate; gate = null; await wait; }
+      const next = queue.shift() ?? { state: 'picked' };
+      serial++;
+      const picked = next.state === 'picked';
+      const ref = picked ? (next.ref ?? String(serial).padStart(32, 'a')) : '';
+      if (picked) held = { ref, kind };
+      return { state: next.state, kind, ref, thumb: picked && kind === 'photo' ? ('thumb' in next ? next.thumb : { width: 2, height: 1, rgba: new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]) }) : null,
+        seconds: picked && kind === 'video' ? next.seconds ?? 12 : 0 };
+    },
+    take: (ref) => (held && held.ref === ref ? held : null),
+    remember: () => true,
+    discard(ref) { discards.push(ref); const was = held && held.ref === ref; if (was) held = null; return Boolean(was); },
+    reset() { held = null; },
+  });
+  const poster = Object.freeze({ post: async () => 'posted', postMedia: async (input) => { posts.push(structuredClone(input)); return states.shift() ?? 'posted'; } });
+  const handlers = Object.freeze({ ...storiesBoundary(() => null, () => poster), ...(mediaBoundary.storyMediaBoundary?.(() => service, () => poster) ?? {}) });
+  return { service, poster, handlers, picks, posts, discards, queue, get held() { return held; }, hold() { let release; gate = new Promise((resolve) => { release = resolve; }); return release; } };
+}
 export const peer = '11111111-1111-4111-8111-111111111111';
 export const own = '00000000-0000-4000-8000-0000000000ff';
 /** The accepted direct chats `lists: true` offers (name by aci) and the rows chats.ts would list around them. */
@@ -65,10 +111,11 @@ export async function loadComposeUi({ answers = [], bridge = true, lists = false
   };
   const window = {};
   if (bridge) window.msgr = Object.freeze({ invoke });
-  const context = vm.createContext({ window, document: dom.document, URL, TextEncoder, Promise });
+  const by = (id) => dom.byId.get(id) ?? null;
+  if (by('story-media-preview')) canvasOf(by('story-media-preview'));
+  const context = vm.createContext({ window, document: dom.document, URL, TextEncoder, Promise, atob });
   vm.runInContext(await read('src/renderer/story-compose.js'), context, { filename: 'story-compose.js' });
 
-  const by = (id) => dom.byId.get(id) ?? null;
   /** Every bridge call answered and the script's reaction run. Bounded and named. */
   const idle = (name) => within((async () => {
     for (;;) {
@@ -82,11 +129,17 @@ export async function loadComposeUi({ answers = [], bridge = true, lists = false
   const key = (k, fields = {}) => dom.dispatch(dom.document.activeElement ?? dom.body, 'keydown', { key: k, ...fields });
   /** Types `text` into the story's text area (its value, then the input event the browser fires). */
   const type = (text) => { by('story-text').value = text; dom.dispatch(by('story-text'), 'input'); };
+  /** MSGR-23.21: types into the caption field as the browser does: past its maxlength nothing more is accepted (the value is cut), then the input event. */
+  const typeCaption = (text) => { const field = by('story-caption'), max = Number(field.getAttribute('maxlength') ?? Infinity); field.value = String(text).slice(0, max); dom.dispatch(field, 'input'); };
+  /** MSGR-23.21: the header's tabs, the kind each selects, and the media calls so far. */
+  const tabs = () => by('story-kinds').children;
+  const mediaCalls = (channel) => calls.filter((c) => c.channel === channel);
   const swatches = () => by('story-backgrounds').children;
   const posts = () => calls.filter((c) => c.channel === 'stories.post');
   /** MSGR-23.22: the custom-list rows after My story, the New custom list dialog's rows and typing into its name field. */
   const listRows = () => by('story-audience-lists').children;
   const people = () => by('story-list-people').children;
   const typeName = (text) => { by('story-list-name').value = text; dom.dispatch(by('story-list-name'), 'input'); };
-  return { dom, by, idle, click, key, type, swatches, posts, calls, docs, sends, acis, document: dom.document, visible: dom.visible, service, store, members, listRows, people, typeName };
+  return { dom, by, idle, click, key, type, swatches, posts, calls, docs, sends, acis, document: dom.document, visible: dom.visible, service, store, members, listRows, people, typeName,
+    typeCaption, tabs, mediaCalls };
 }

@@ -37,7 +37,9 @@ test('MSGR-23.20 AC6: the My story card and the 44 px New story button beside St
   assert.equal(textOf(ui, 'story-send-title'), 'Send to');
   assert.equal(textOf(ui, 'story-compose-hint'), 'Visible for 24 hours. Viewers can reply privately.');
   assert.equal(ui.by('story-post').textContent, 'Post');
-  assert.equal(ui.dom.all(ui.by('story-compose')).some((n) => n.getAttribute('role') === 'tablist' || n.getAttribute('role') === 'tab'), false, 'no inert Text / Photo / Video tabs');
+  // MSGR-23.21-DESKTOP: the Text / Photo / Video control is live now (test/story-media-ui.test.mjs): three real tabs, Text selected.
+  assert.deepEqual(ui.dom.all(ui.by('story-compose')).filter((n) => n.getAttribute('role') === 'tab').map((n) => [n.textContent, n.getAttribute('aria-selected')]),
+    [['Text', 'true'], ['Photo', 'false'], ['Video', 'false']]);
   const html = await read('src/renderer/index.html');
   assert.doesNotMatch(html, /phase 2|Post from your phone/i, 'the phase-2 copy is gone');
 });
@@ -226,8 +228,9 @@ test('MSGR-23.20 AC7: story-compose.js holds no filesystem, network or storage a
   const source = await read('src/renderer/story-compose.js');
   assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|WebSocket|EventSource|require\(|import\(|localStorage|sessionStorage|indexedDB|sendBeacon|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
   // MSGR-23.22-DESKTOP: the five custom-list channels join stories.post, in source order (none reads storage or the network either).
+  // MSGR-23.21-DESKTOP: the three media channels join them (no file, path or network capability either: story-media-ui.test.mjs).
   assert.deepEqual([...new Set([...source.matchAll(/invoke\('([a-zA-Z.]+)'/g)].map((m) => m[1]))],
-    ['stories.post', 'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList']);
+    ['stories.discardMedia', 'stories.pickMedia', 'stories.post', 'stories.postMedia', 'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList']);
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   const ui = await opened('stories-mine', { bridge: false });
   ui.type('Offline'); ui.click(ui.by('story-post')); await ui.idle('no bridge');

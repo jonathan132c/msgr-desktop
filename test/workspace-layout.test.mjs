@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { authorVerdict, layoutDigest, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
-import { storyComposeVerdict, storyListsVerdict } from './layout/story-compose.mjs';
+import { storyComposeVerdict, storyListsVerdict, storyMediaVerdict } from './layout/story-compose.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
@@ -81,6 +81,23 @@ for (const { name, report } of reports) {
     assert.deepEqual(m.dialog.rows.map((r) => [r.box.h, r.radius, r.check.w, r.check.radius, r.check.border]), [[56, '14px', 22, '7px', '2px'], [56, '14px', 22, '7px', '2px']]);
     assert.equal(m.dialog.rows[0].check.image, m.colors.fade, 'a checked box takes the accent fade'); assert.equal(m.dialog.field.h, 44);
     assert.ok(m.listClosedByEscape && m.focusOnNew && m.storyClosedByEscape);
+  });
+  // MSGR-23.21-DESKTOP AC1 / AC4: the Text / Photo / Video tablist MEASURED in both themes, the Photo slot, the 200-character caption typed into the real field
+  // and Post's disabled opacity, re-derived from the retained measurement, never the pass flags alone.
+  test(`MSGR-23.21 ${name}: the tablist is measured on --color-surface with the selected tab on --color-raised in both themes; the Photo slot, the 200-character caption and Post's opacity are measured`, () => {
+    const m = report.measurements.storyMedia;
+    assert.ok(m, 'the report measured the photo / video tabs');
+    assert.deepEqual(storyMediaVerdict(m), [true, true, true]);
+    for (const [theme, raised] of [['dark', 'rgb(31, 38, 42)'], ['light', 'rgb(233, 236, 230)']]) {
+      const t = m.themes[theme], selected = t.tabs.find((x) => x.selected === 'true');
+      assert.equal(selected.text, 'Photo', `${theme}: a real click selected Photo`); assert.equal(selected.bg, raised, `${theme}: the selected tab is on var(--raised)`);
+      assert.equal(t.colors.raised, raised); assert.equal(t.tablist.bg, t.colors.surface, `${theme}: the track is on var(--surface)`);
+      assert.deepEqual([t.tablist.radius, t.tablist.padding, selected.radius, selected.padding, selected.size, selected.weight], ['14px', '3px', '11px', '8px 16px', '14px', '600']);
+      assert.ok(t.tabs.filter((x) => x !== selected).every((x) => x.bg === 'rgba(0, 0, 0, 0)' && x.color === t.colors.muted), `${theme}: the others are transparent in --muted`);
+      assert.deepEqual([t.head.h, t.close.w, t.spacer.w], [48, 44, 44]);
+    }
+    assert.equal(m.maxChars, 200, '201 typed, 200 kept'); assert.equal(m.opacityEmpty, '0.5'); assert.equal(m.opacityPicked, '1');
+    assert.equal(m.slot.caption.h, 44); assert.equal(m.slot.canvas.h, 440); assert.equal(m.discardTitle, 'Discard this story?');
   });
   // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
   test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {

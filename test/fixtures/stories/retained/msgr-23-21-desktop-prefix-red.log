@@ -1,0 +1,1282 @@
+# MSGR-23.21-DESKTOP pre-fix red run.
+# Base: 3af53ed (git archive); overlaid tests only: test/story-media-ui.test.mjs, test/story-media.test.mjs, test/story-media-capability.test.mjs, test/story-media-post.test.mjs, test/video-meta.test.mjs, test/story-contract.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs, test/fixtures/stories/video-fixtures.mjs, test/fixtures/stories/media-harness.mjs.
+# Command: node --test test/story-media-ui.test.mjs test/story-media.test.mjs test/story-media-capability.test.mjs test/story-media-post.test.mjs test/video-meta.test.mjs test/story-contract.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 14 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-23.21 AC1: the header holds Cancel, a Text / Photo / Video tablist
+#   MSGR-23.21 AC1: stories.pickMedia runs the OS dialog in the main process
+#   MSGR-23.21 AC1: story-compose.js holds no filesystem or network capability; choosing a file is ONE stories.pickMedia
+#   MSGR-23.21 AC2: a picked JPEG with Exif GPS is uploaded with no location
+#   MSGR-23.21 AC2: a 31 s video is refused with "Videos can be up to 30 seconds"
+#   MSGR-23.21 AC2 (renderer): picking the 31 s video shows the main process's note
+#   MSGR-23.21 AC3: a photo to My story with three accepted recipients is uploaded exactly once
+#   MSGR-23.21 AC4: on the Photo and on the Video tab Post is disabled
+#   MSGR-23.21 AC4: stories.postMedia with a 201-character caption is refused whole
+#   MSGR-23.21 AC4: with a picked photo or video, with or without a caption, Escape and Cancel ask
+#   MSGR-23.21 AC5: a relay refusal keeps the picked image and "Moving boxes"
+#   MSGR-23.21 AC6: encodeStoryMedia reproduces the shared story-photo-group vector
+#   MSGR-23.21 AC6: msgr-23-20-desktop.yaml still declares the story send side and now its attachment variant
+#   MSGR-23.21 AC6: no log line carries attachment bytes
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✔ MSGR-23.4: docs/content-schema.md carries exactly the producer's four story vectors (0.7315ms)
+﹣ MSGR-23.4: each vector is byte-identical to the producer's copy (msgr-android docs/content-schema.md) (4.476042ms) # the msgr-android checkout is not beside this repo (named: byte parity checked where the workspace has it)
+✔ MSGR-23.4: each vector is byte-identical to the retained iOS candidate, without requiring a sibling checkout (0.7005ms)
+✔ MSGR-23.4: story-text decodes to the expected record at its stated byte and padded lengths (0.428958ms)
+✔ MSGR-23.4: story-photo-group decodes with its one pointer, caption and groupId (0.280416ms)
+✔ MSGR-23.4: story-text-and-attachment and story-http-link are rejected whole (decode to nothing) (0.130084ms)
+✔ MSGR-23.4: every other producer rejection rule refuses the whole story (neither, off-set background / font, unsafe groupId, mistyped field) (0.275417ms)
+✔ MSGR-23.4: story groupId follows the producer groupKey path-segment rule, including case and length boundaries (0.173166ms)
+✔ MSGR-23.4: the contract record declares the story receive side with its vectors, as the codecs read it (0.772792ms)
+✔ MSGR-23.20: encodeStory reproduces the shared story-text vector byte for byte, in the producer's field order (not sorted keys) (0.2315ms)
+✔ MSGR-23.20: the AC1 document (Moss, display, no caption or link) is the vector's shape without its optional fields (0.087042ms)
+✔ MSGR-23.20: encodeStory refuses whatever a receiver would reject or the composer cannot send (blank / 701 characters, off-set background / font, non-https link, bad timestamp) (0.255ms)
+✔ MSGR-23.20: the contract record declares the story send side against the docs/content-schema.md vector shared with MSGR-23.4, Android and iOS (0.26575ms)
+✖ MSGR-23.21 AC6: encodeStoryMedia reproduces the shared story-photo-group vector byte for byte (406 bytes, padded 480) in the producer's field order (0.500625ms)
+✖ MSGR-23.21 AC6: a desktop photo story (no groupId, no caption) is the vector's shape and round-trips through decodePeerDocument (0.093875ms)
+✖ MSGR-23.21 AC6: encodeStoryMedia refuses what a receiver would reject (a 201-character caption, a bad pointer, an unsafe groupId, a bad timestamp) (0.087208ms)
+✖ MSGR-23.21 AC6: msgr-23-20-desktop.yaml still declares the story send side and now its attachment variant (0.070583ms)
+✖ MSGR-23.21 AC6: msgr-23-21-desktop.yaml owns the three media channels and depends on the story document and envelope type exactly as the codecs read them (0.090084ms)
+✖ MSGR-23.21 AC1: the registry gains exactly stories.pickMedia, stories.discardMedia and stories.postMedia, after the custom-list channels (1.135666ms)
+✖ MSGR-23.21 AC1: no media channel carries a path, name, pointer or key field, and no field name is one the registry rule forbids (key, pin, secret, identity) (0.308291ms)
+✖ MSGR-23.21 AC1: stories.pickMedia takes exactly {kind: photo | video}; anything else is refused whole before a handler runs (0.290541ms)
+✖ MSGR-23.21 AC4: stories.postMedia with a 201-character caption is refused whole; 200 passes; the media ref and the audience are bounded (0.105791ms)
+✖ MSGR-23.21 AC4: stories.discardMedia takes exactly one 32-hex ref (0.128667ms)
+✖ MSGR-23.21 AC2: the main process's copy is closed: a 31 s video is EXACTLY "Videos can be up to 30 seconds"; the photo refusals reuse compose.js's image wording; a wrong note refuses the answer (0.201666ms)
+✖ MSGR-23.21 AC2: every pick answer is re-derived: a ref only on picked, pixels 1..160 with exactly w x h x 4 canonical base64 bytes or 0 / 0 / "", seconds 1..30 only for a video (0.161334ms)
+✖ MSGR-23.21 AC5: stories.postMedia answers a closed state and the failure note exactly on failed; discardMedia answers {done} (0.098959ms)
+✖ MSGR-23.21 AC2: a picked JPEG with Exif GPS is uploaded with no location: the object at the pointer verifies, opens with the pointer key, and carries no Exif/GPS/XMP/IPTC/ICC/comment (827.644459ms)
+✖ MSGR-23.21 AC3: a photo to My story with three accepted recipients is uploaded exactly once and every recipient device's story envelope carries the same pointer (1024.23125ms)
+✖ MSGR-23.21 AC3: a 409 device mismatch is corrected as for messages: Alice's second device receives the SAME pointer and the upload count stays one (811.159292ms)
+✖ MSGR-23.21 AC3: a 12 s video fans out as video/mp4 with its duration and size, uploaded once, byte-identical after the receiver opens it (853.763875ms)
+✖ MSGR-23.21 AC3: a custom-list audience still resolves for media: only the list's members receive the story, the media is uploaded once (789.758041ms)
+✖ MSGR-23.21 AC5: the refused post answers failed with the note and keeps the uploaded pointer; the accepted retry reaches ONLY the unreached recipient with the same timestamp and no second upload (852.243208ms)
+✖ MSGR-23.21 AC5: a refused UPLOAD answers failed with ZERO story sends and keeps the media; the retry uploads once and posts (656.419834ms)
+✖ MSGR-23.21 AC5: a stalled socket expires the send deadline on the injected timer: failed with the pointer kept; the retry does not re-upload and reaches only that recipient (618.612875ms)
+✖ MSGR-23.21 AC5: an explicit stop (the wipe's reset()) zeroes the held media and pointer; a post with the old ref is refused with nothing uploaded or sent (4471.558292ms)
+✖ MSGR-23.21 AC4: stories.postMedia refuses a 201-character caption whole, uploads nothing and sends nothing; a 200-character one posts (1659.447292ms)
+✖ MSGR-23.21 AC6: no log line carries attachment bytes, the caption, a name, an aci, a key or the pointer (2684.549292ms)
+✖ MSGR-23.21 AC4: the poster re-validates the whole input: a 201-character caption, a bad ref or a bad audience is refused with no upload and no send; a blank caption is omitted (1.098584ms)
+✖ MSGR-23.21 AC3: the poster uploads ONCE however many recipients and retries, sends one document at the pending timestamp, and a changed caption is a new post that reuses the pointer (0.185375ms)
+✖ MSGR-23.21 AC3: no recipient is `posted` with nothing uploaded; an absent media or upload port, or no media of that ref, is never a silent posted (0.135583ms)
+✖ MSGR-23.21 AC5: every upload outcome is its own answer: refused, unavailable, failed, cancelled, a throw; a media discarded while it uploaded is refused and its pointer zeroed (0.306375ms)
+✖ MSGR-23.21 AC6: stories-post.ts posts media through the SAME audience resolution and fan-out as text, and the media story never logs (0.899875ms)
+✖ MSGR-23.21 AC1: the header holds Cancel, a Text / Photo / Video tablist and a 44 px spacer; Text is selected on open; clicks and arrow keys move the selection (6.450042ms)
+✖ MSGR-23.21 AC1: the tabs are the artboard's: the selected tab on var(--sc-tab-selected) = --color-raised, the track on --color-surface (14 px radius, 3 px padding), tabs 8 px 16 px at 14 px / 600, radius 11 px (1.885209ms)
+✖ MSGR-23.21 AC1: story-compose.js holds no filesystem or network capability; choosing a file is ONE stories.pickMedia {kind}; there is no file input (1.260666ms)
+✖ MSGR-23.21 AC2 (renderer): picking the 31 s video shows the main process's note and leaves Post disabled (876.8235ms)
+✖ MSGR-23.21 AC2 (renderer): a picked photo paints its sanitized thumbnail; a picked video shows its length as m:ss and a glyph, never pixels (21.148ms)
+✖ MSGR-23.21 AC4: on the Photo and on the Video tab Post is disabled until media of that kind is picked; Ctrl/Cmd+Enter posts nothing (10.270084ms)
+✖ MSGR-23.21 AC4: the caption field accepts at most 200 characters (maxlength 200, typing 201 keeps 200) and is labelled Caption (2.912916ms)
+✖ MSGR-23.21 AC4: with a picked photo or video, with or without a caption, Escape and Cancel ask "Discard this story?" with Discard and Keep editing (4.219334ms)
+✖ MSGR-23.21 AC4: a pick answered after a tab switch is dropped and its media freed in main; a cancelled or refused pick keeps the media held before (3.050083ms)
+✖ MSGR-23.21 AC5: a media post is ONE stories.postMedia {media: ref, caption, audience}; posted closes the dialog; a held media with its caption survives a failure and is posted again (3.019375ms)
+✖ MSGR-23.21 AC5: a refused media post (the main process no longer holds the ref) drops the stale media and disables Post (5.012625ms)
+✖ MSGR-23.21 AC5: a relay refusal keeps the picked image and "Moving boxes" with the note; the accepted retry closes the dialog without a second upload (959.07425ms)
+✖ MSGR-23.21 AC1: Tab wraps inside the dialog on the Photo / Video tabs (Cancel, the tab, Choose, Caption, Send to, New custom list, Post) and the text-only controls are out of the order (2.635292ms)
+✖ MSGR-23.21 AC1: without the bridge the tabs and the pick change nothing and throw nothing (1.346666ms)
+✖ MSGR-23.21 AC1: stories.pickMedia runs the OS dialog in the main process and reads the file there; no path, name or byte crosses (832.941ms)
+✖ MSGR-23.21 AC1: a cancelled dialog answers cancelled and reads nothing; the media held before stays held (1031.754542ms)
+✖ MSGR-23.21 AC1: electronDialogs narrows the open dialog by kind (Images jpg / jpeg / png, Videos mp4 / mov / m4v); no argument is byte-for-byte the old options (2.027833ms)
+✖ MSGR-23.21 AC2: a picked JPEG is stripped in the worker; only the sanitized bytes are held and the original is zeroed (725.438459ms)
+✖ MSGR-23.21 AC2: a PNG is picked as image/png; GIF, TIFF, a non-image and a missing file are refused, a damaged JPEG is malformed, nothing staged (904.963291ms)
+✖ MSGR-23.21 AC2: a 31 s video is refused with "Videos can be up to 30 seconds"; nothing is staged, uploaded or requested (772.9185ms)
+✖ MSGR-23.21 AC2: exactly 30.000 s is picked, 30.001 s is too long, and a header that lies low (mvhd 10 s, track 31 s) is too long (779.757958ms)
+✖ MSGR-23.21 AC2: a fragmented video and a HEIF-brand file are unsupported, a truncated moov is malformed; a QuickTime file is picked as video/quicktime (625.728083ms)
+✖ MSGR-23.21 AC2: a photo past 32 MiB and a video past the attachment cap are too large BEFORE the file is read (655.454125ms)
+✖ MSGR-23.21 AC2: a worker failure is `failed` (never "send the original"), keeps the held media, and the next pick works on a fresh worker (4441.307625ms)
+✖ MSGR-23.21 AC2: ONE media is held at a time: a successful pick zeroes the one before; discard and reset() zero the bytes and the cached pointer (940.011ms)
+✖ MSGR-23.21 AC2: pick is single-flight; a pick answered after reset() (the wipe) is dropped and zeroed, never staged (2392.882292ms)
+✖ MSGR-23.21 AC2: the request is {kind} exactly; an unknown kind, a path or a name refuses the whole call; with no service every call is unavailable (3631.862ms)
+✖ MSGR-23.21 AC2: the main-process picker never parses a file, logs nothing and imports no parser (23.533166ms)
+✖ MSGR-23.21 AC2: a 12 s MP4 answers its duration in milliseconds, the first video track's size and video/mp4, and nothing else (0.855625ms)
+✖ MSGR-23.21 AC2: exactly 30.000 s is 30000 ms and 30.001 s is 30001 ms (the limit's two sides are distinguishable) (0.139125ms)
+✖ MSGR-23.21 AC2: the duration is the LONGEST of mvhd, every mdhd and every track's stts sum, each over its own timescale (0.136291ms)
+✖ MSGR-23.21 AC2: a duration that is not a whole millisecond rounds UP (never under the limit) (0.104417ms)
+✖ MSGR-23.21 AC2: version 1 (64-bit) movie, track and media headers read the same (0.153792ms)
+✖ MSGR-23.21 AC2: the size is the first VIDEO track's tkhd, whatever order the tracks come in (0.141875ms)
+✖ MSGR-23.21 AC2: a QuickTime file (qt  brand) is video/quicktime, an M4V brand video/mp4 (0.113417ms)
+✖ MSGR-23.21 AC2: a fragmented file (mvex, or a top-level moof) is unsupported, never measured (0.122166ms)
+✖ MSGR-23.21 AC2: a HEIF / AVIF / JPEG XL brand (major or compatible) is unsupported, as is anything that is not an ISO file (0.138042ms)
+✖ MSGR-23.21 AC2: a truncated moov, a second moov, no moov, a zero or indeterminate duration and a zero timescale are malformed (0.171708ms)
+✖ MSGR-23.21 AC2: structurally doubtful boxes are refused whole (an oversized or undersized box, trailing bytes, a lying stts, too many tracks) (0.131416ms)
+✖ MSGR-23.21 AC2: the probe neither mutates nor retains its input, and any throw inside it is a refusal, never an exception (0.190708ms)
+✖ MSGR-23.21 AC2: the worker answers purpose "video" with the container facts only (never the bytes); refusals carry unsupported / malformed (3.547125ms)
+✖ MSGR-23.21 AC2: checkVideoReply re-derives the worker's answer (closed content type, positive safe-integer duration, bounded sizes, no bytes) (0.129166ms)
+✖ MSGR-23.21 AC2: createMediaDecoder().video() asks the worker once, reads its re-derived answer, bounds its input at the attachment cap and kills a worker whose reply is off-shape (0.270667ms)
+✖ MSGR-23.21 AC2: video-meta.ts imports nothing, is loaded only by the worker, and media-decoder.ts still imports only node:zlib (9.557542ms)
+ℹ tests 86
+ℹ suites 0
+ℹ pass 12
+ℹ fail 73
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 18026.343
+
+✖ failing tests:
+
+test at test/story-contract.test.mjs:197:1
+✖ MSGR-23.21 AC6: encodeStoryMedia reproduces the shared story-photo-group vector byte for byte (406 bytes, padded 480) in the producer's field order (0.500625ms)
+  AssertionError [ERR_ASSERTION]: messages-codec.ts exports encodeStoryMedia
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-contract.test.mjs:198:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-contract.test.mjs:210:1
+✖ MSGR-23.21 AC6: a desktop photo story (no groupId, no caption) is the vector's shape and round-trips through decodePeerDocument (0.093875ms)
+  AssertionError [ERR_ASSERTION]: messages-codec.ts exports encodeStoryMedia
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-contract.test.mjs:211:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-contract.test.mjs:225:1
+✖ MSGR-23.21 AC6: encodeStoryMedia refuses what a receiver would reject (a 201-character caption, a bad pointer, an unsafe groupId, a bad timestamp) (0.087208ms)
+  AssertionError [ERR_ASSERTION]: messages-codec.ts exports encodeStoryMedia
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-contract.test.mjs:226:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-contract.test.mjs:238:1
+✖ MSGR-23.21 AC6: msgr-23-20-desktop.yaml still declares the story send side and now its attachment variant (0.070583ms)
+  AssertionError [ERR_ASSERTION]: messages-codec.ts exports encodeStoryMedia
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-contract.test.mjs:239:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-contract.test.mjs:253:1
+✖ MSGR-23.21 AC6: msgr-23-21-desktop.yaml owns the three media channels and depends on the story document and envelope type exactly as the codecs read them (0.090084ms)
+  Error: ENOENT: no such file or directory, open '<base>/contracts/msgr-23-21-desktop.yaml'
+      at readFileSync (node:fs:624:20)
+      at read (file://<base>/test/story-contract.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/story-contract.test.mjs:254:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '<base>/contracts/msgr-23-21-desktop.yaml'
+  }
+
+test at test/story-media-capability.test.mjs:20:1
+✖ MSGR-23.21 AC1: the registry gains exactly stories.pickMedia, stories.discardMedia and stories.postMedia, after the custom-list channels (1.135666ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'privacy.status',
+  +   'privacy.set',
+  +   'notify.next'
+  -   'stories.pickMedia',
+  -   'stories.discardMedia',
+  -   'stories.postMedia'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-capability.test.mjs:22:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'privacy.status', 'privacy.set', 'notify.next' ],
+    expected: [ 'stories.pickMedia', 'stories.discardMedia', 'stories.postMedia' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-capability.test.mjs:31:1
+✖ MSGR-23.21 AC1: no media channel carries a path, name, pointer or key field, and no field name is one the registry rule forbids (key, pin, secret, identity) (0.308291ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'request')
+      at TestContext.<anonymous> (file://<base>/test/story-media-capability.test.mjs:33:63)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-media-capability.test.mjs:39:1
+✖ MSGR-23.21 AC1: stories.pickMedia takes exactly {kind: photo | video}; anything else is refused whole before a handler runs (0.290541ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/story-media-capability.test.mjs:16:38)
+      at TestContext.<anonymous> (file://<base>/test/story-media-capability.test.mjs:41:62)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-capability.test.mjs:49:1
+✖ MSGR-23.21 AC4: stories.postMedia with a 201-character caption is refused whole; 200 passes; the media ref and the audience are bounded (0.105791ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/story-media-capability.test.mjs:16:38)
+      at TestContext.<anonymous> (file://<base>/test/story-media-capability.test.mjs:52:23)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-capability.test.mjs:60:1
+✖ MSGR-23.21 AC4: stories.discardMedia takes exactly one 32-hex ref (0.128667ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/story-media-capability.test.mjs:16:38)
+      at TestContext.<anonymous> (file://<base>/test/story-media-capability.test.mjs:62:26)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-capability.test.mjs:67:1
+✖ MSGR-23.21 AC2: the main process's copy is closed: a 31 s video is EXACTLY "Videos can be up to 30 seconds"; the photo refusals reuse compose.js's image wording; a wrong note refuses the answer (0.201666ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Videos can be up to 30 seconds'
+  - undefined
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-capability.test.mjs:68:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Videos can be up to 30 seconds',
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-capability.test.mjs:84:1
+✖ MSGR-23.21 AC2: every pick answer is re-derived: a ref only on picked, pixels 1..160 with exactly w x h x 4 canonical base64 bytes or 0 / 0 / "", seconds 1..30 only for a video (0.161334ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at Object.call (file://<base>/test/story-media-capability.test.mjs:16:38)
+      at run (file://<base>/test/story-media-capability.test.mjs:85:83)
+      at TestContext.<anonymous> (file://<base>/test/story-media-capability.test.mjs:87:26)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-capability.test.mjs:103:1
+✖ MSGR-23.21 AC5: stories.postMedia answers a closed state and the failure note exactly on failed; discardMedia answers {done} (0.098959ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at Object.call (file://<base>/test/story-media-capability.test.mjs:16:38)
+      at TestContext.<anonymous> (file://<base>/test/story-media-capability.test.mjs:104:155)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:32:1
+✖ MSGR-23.21 AC2: a picked JPEG with Exif GPS is uploaded with no location: the object at the pointer verifies, opens with the pointer key, and carries no Exif/GPS/XMP/IPTC/ICC/comment (827.644459ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at photo (file://<base>/test/story-media-post.test.mjs:23:97)
+      at async file://<base>/test/story-media-post.test.mjs:36:20
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:33:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-media-post.test.mjs:58:1
+✖ MSGR-23.21 AC3: a photo to My story with three accepted recipients is uploaded exactly once and every recipient device's story envelope carries the same pointer (1024.23125ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at photo (file://<base>/test/story-media-post.test.mjs:23:97)
+      at async file://<base>/test/story-media-post.test.mjs:60:20
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:59:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:78:1
+✖ MSGR-23.21 AC3: a 409 device mismatch is corrected as for messages: Alice's second device receives the SAME pointer and the upload count stays one (811.159292ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at photo (file://<base>/test/story-media-post.test.mjs:23:97)
+      at async file://<base>/test/story-media-post.test.mjs:80:20
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:79:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:89:1
+✖ MSGR-23.21 AC3: a 12 s video fans out as video/mp4 with its duration and size, uploaded once, byte-identical after the receiver opens it (853.763875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media-post.test.mjs:91:49
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:90:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:105:1
+✖ MSGR-23.21 AC3: a custom-list audience still resolves for media: only the list's members receive the story, the media is uploaded once (789.758041ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at photo (file://<base>/test/story-media-post.test.mjs:23:97)
+      at async file://<base>/test/story-media-post.test.mjs:113:20
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:106:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:124:1
+✖ MSGR-23.21 AC5: the refused post answers failed with the note and keeps the uploaded pointer; the accepted retry reaches ONLY the unreached recipient with the same timestamp and no second upload (852.243208ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at photo (file://<base>/test/story-media-post.test.mjs:23:97)
+      at async file://<base>/test/story-media-post.test.mjs:126:20
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:125:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:145:1
+✖ MSGR-23.21 AC5: a refused UPLOAD answers failed with ZERO story sends and keeps the media; the retry uploads once and posts (656.419834ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at photo (file://<base>/test/story-media-post.test.mjs:23:97)
+      at async file://<base>/test/story-media-post.test.mjs:147:20
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:146:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:161:1
+✖ MSGR-23.21 AC5: a stalled socket expires the send deadline on the injected timer: failed with the pointer kept; the retry does not re-upload and reaches only that recipient (618.612875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at photo (file://<base>/test/story-media-post.test.mjs:23:97)
+      at async file://<base>/test/story-media-post.test.mjs:163:20
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:162:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:181:1
+✖ MSGR-23.21 AC5: an explicit stop (the wipe's reset()) zeroes the held media and pointer; a post with the old ref is refused with nothing uploaded or sent (4471.558292ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at photo (file://<base>/test/story-media-post.test.mjs:23:97)
+      at async file://<base>/test/story-media-post.test.mjs:183:20
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:182:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:194:1
+✖ MSGR-23.21 AC4: stories.postMedia refuses a 201-character caption whole, uploads nothing and sends nothing; a 200-character one posts (1659.447292ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at photo (file://<base>/test/story-media-post.test.mjs:23:97)
+      at async file://<base>/test/story-media-post.test.mjs:196:20
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:195:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:207:1
+✖ MSGR-23.21 AC6: no log line carries attachment bytes, the caption, a name, an aci, a key or the pointer (2684.549292ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media-post.test.mjs:215:25
+      at async using (file://<base>/test/story-media-post.test.mjs:22:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:211:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:248:1
+✖ MSGR-23.21 AC4: the poster re-validates the whole input: a 201-character caption, a bad ref or a bad audience is refused with no upload and no send; a blank caption is omitted (1.098584ms)
+  AssertionError [ERR_ASSERTION]: the poster exposes postMedia
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:250:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-post.test.mjs:258:1
+✖ MSGR-23.21 AC3: the poster uploads ONCE however many recipients and retries, sends one document at the pending timestamp, and a changed caption is a new post that reuses the pointer (0.185375ms)
+  TypeError [Error]: r.poster.postMedia is not a function
+      at TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:260:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:275:1
+✖ MSGR-23.21 AC3: no recipient is `posted` with nothing uploaded; an absent media or upload port, or no media of that ref, is never a silent posted (0.135583ms)
+  TypeError [Error]: none.poster.postMedia is not a function
+      at TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:277:34)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:286:1
+✖ MSGR-23.21 AC5: every upload outcome is its own answer: refused, unavailable, failed, cancelled, a throw; a media discarded while it uploaded is refused and its pointer zeroed (0.306375ms)
+  TypeError [Error]: r.poster.postMedia is not a function
+      at TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:289:33)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:302:1
+✖ MSGR-23.21 AC6: stories-post.ts posts media through the SAME audience resolution and fan-out as text, and the media story never logs (0.899875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:304:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-ui.test.mjs:28:1
+✖ MSGR-23.21 AC1: the header holds Cancel, a Text / Photo / Video tablist and a 44 px spacer; Text is selected on open; clicks and arrow keys move the selection (6.450042ms)
+  AssertionError [ERR_ASSERTION]: Cancel, the tablist, a spacer: the artboard's header
+  + actual - expected
+  
+    [
+      'story-compose-cancel',
+  -   'story-kinds',
+  -   'story-compose-spacer'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:31:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'story-compose-cancel' ],
+    expected: [ 'story-compose-cancel', 'story-kinds', 'story-compose-spacer' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-ui.test.mjs:53:1
+✖ MSGR-23.21 AC1: the tabs are the artboard's: the selected tab on var(--sc-tab-selected) = --color-raised, the track on --color-surface (14 px radius, 3 px padding), tabs 8 px 16 px at 14 px / 600, radius 11 px (1.885209ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /--sc-tabs-bg: var\(--color-surface\);/. Input:
+  
+  '\n' +
+    ':root {\n' +
+    '  --sc-panel-width: 390px;            \n' +
+    '  --sc-scrim: rgba(0, 0, 0, 0.5);     \n' +
+    '  --sc-panel-radius: var(--radius-5);\n' +
+    '  --sc-head-height: 48px;             \n' +
+    '  --sc-head-pad: 0 8px;\n' +
+    '  --sc-close: 44px;                   \n' +
+    '  --sc-close-icon: 22px;\n' +
+    '  --sc-canvas-margin: 14px 16px 0 16px; \n' +
+    '  --sc-canvas-height: 440px;\n' +
+    '  --sc-canvas-radius: 24px;\n' +
+    '  --sc-canvas-pad: 28px;\n' +
+    '  --sc-canvas-clear: calc(var(--sc-tool-inset) + var(--sc-tool) + var(--sc-tool-gap) - var(--sc-canvas-pad)); \n' +
+    '  --sc-ink: rgb(255, 255, 255);       \n' +
+    '  --sc-text-size: 2rem;               \n' +
+    '  --sc-text-weight: 700;\n' +
+    '  --sc-text-leading: 1.15;\n' +
+    '  --sc-tool: 40px;                    \n' +
+    '  --sc-tool-radius: 13px;\n' +
+    '  --sc-tool-bg: rgba(0, 0, 0, 0.28);\n' +
+    '  --sc-tool-gap: 6px;\n' +
+    '  --sc-tool-inset: 12px;\n' +
+    '  --sc-tool-size: 1.0625rem;          \n' +
+    '  --sc-tool-icon: 18px;\n' +
+    '  --sc-swatch: 32px;                  \n' +
+    '  --sc-swatch-radius: 12px;\n' +
+    '  --sc-swatch-gap: 12px;\n' +
+    '  --sc-swatch-top: 16px;\n' +
+    '  --sc-ring: 0 0 0 3px var(--color-bg), 0 0 0 5px var(--color-accent); \n' +
+    '  --sc-card-margin: 18px 16px 0 16px; \n' +
+    '  --sc-card-radius: 18px;\n' +
+    '  --sc-card-title-pad: 12px 16px 6px 16px; \n' +
+    '  --sc-card-title-size: 0.8125rem;\n' +
+    '  --sc-card-title-tracking: 0.6px;\n' +
+    '  --sc-row: 48px;                     \n' +
+    '  --sc-row-pad: 0 16px;\n' +
+    '  --sc-row-gap: 12px;\n' +
+    '  --sc-line: 1px;\n' +
+    '  --sc-radio: 20px;                   \n' +
+    '  --sc-radio-border: 2px;\n' +
+    '  --sc-radio-dot: 10px;\n' +
+    '  --sc-row-title: 0.9375rem;          \n' +
+    '  --sc-row-sub: 0.75rem;\n' +
+    '  --sc-foot-margin: 16px 16px 34px 16px; \n' +
+    '  --sc-foot-gap: 12px;\n' +
+    '  --sc-foot-size: 0.75rem;\n' +
+    '  --sc-foot-leading: 1.4;\n' +
+    '  --sc-post-height: 48px;             \n' +
+    '  --sc-post-pad: 0 22px;\n' +
+    '  --sc-post-radius: 16px;\n' +
+    '  --sc-post-size: 1rem;\n' +
+    '  --sc-post-gap: 8px;\n' +
+    '  --sc-disabled-opacity: 0.5;\n' +
+    '  --sc-chip-radius: 13px;\n' +
+    '  --sc-focus-ring: 2px;\n' +
+    '  \n' +
+    '  --sc-new-icon: 12px;                \n' +
+    '  --sc-list-row: 56px;\n' +
+    '  --sc-list-row-pad: 0 12px;\n' +
+    '  --sc-list-row-radius: var(--radius-2);\n' +
+    '  --sc-check: 22px;\n' +
+    '  --sc-check-radius: 7px;\n' +
+    '  --sc-check-border: 2px;\n' +
+    '  --sc-check-mark-w: 6px;             \n' +
+    '  --sc-check-mark-h: 11px;\n' +
+    '  --sc-check-mark-stroke: 2px;\n' +
+    '  --sc-list-field: var(--size-control);\n' +
+    '  --sc-list-max: 440px;\n' +
+    '  \n' +
+    '  --sc-bg-moss: #3E6B14;\n' +
+    '  --sc-bg-ocean: #1F5F8B;\n' +
+    '  --sc-bg-plum: #6B3FA0;\n' +
+    '  --sc-bg-clay: #B4532A;\n' +
+    '  --sc-bg-ink: #1C2226;\n' +
+    '  --sc-bg-rose: #A8325E;\n' +
+    '}\n' +
+    '\n' +
+    '.story-compose { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; background: var(--sc-scrim); overflow-y: auto; }\n' +
+    '.story-compose[hidden] { display: none; }\n' +
+    '.story-compose-panel { width: var(--sc-panel-width); max-width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column;\n' +
+    '  border-radius: var(--sc-panel-radius); background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }\n' +
+    '.story-compose-head { display: flex; align-items: center; height: var(--sc-head-height); padding: var(--sc-head-pad); flex-shrink: 0; }\n' +
+    '.story-compose-close { width: var(--sc-close); height: var(--sc-close); padding: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }\n' +
+    '.story-compose-close .icon { width: var(--sc-close-icon); height: var(--sc-close-icon); }\n' +
+    '\n' +
+    '.story-canvas { position: relative; flex-shrink: 0; margin: var(--sc-canvas-margin); height: var(--sc-canvas-height); box-sizing: border-box; padding: var(--sc-canvas-pad);\n' +
+    '  border-radius: var(--sc-canvas-radius); display: flex; align-items: center; justify-content: center; background: var(--sc-bg-moss); }\n' +
+    '.story-canvas[data-background="moss"], .story-swatch[data-swatch="moss"] { background: var(--sc-bg-moss); }\n' +
+    '.story-canvas[data-background="ocean"], .story-swatch[data-swatch="ocean"] { background: var(--sc-bg-ocean); }\n' +
+    '.story-canvas[data-background="plum"], .story-swatch[data-swatch="plum"] { background: var(--sc-bg-plum); }\n' +
+    '.story-canvas[data-background="clay"], .story-swatch[data-swatch="clay"] { background: var(--sc-bg-clay); }\n' +
+    '.story-canvas[data-background="ink"], .story-swatch[data-swatch="ink"] { background: var(--sc-bg-ink); }\n' +
+    '.story-canvas[data-background="rose"], .story-swatch[data-swatch="rose"] { background: var(--sc-bg-rose); }\n' +
+    '.story-text-input { width: 100%; max-height: calc(100% - 2 * var(--sc-canvas-clear)); box-sizing: border-box; margin: var(--sc-canvas-clear) 0; padding: 0; border: 0; resize: none; overflow-y: auto; background: transparent;\n' +
+    '  color: var(--sc-ink); text-align: center; font-family: var(--font-display); font-weight: var(--sc-text-weight); font-size: var(--sc-text-size); line-height: var(--sc-text-leading); field-sizing: content; }\n' +
+    '.story-canvas[data-font="body"] .story-text-input { font-family: var(--font-body); }\n' +
+    '.story-canvas[data-font="mono"] .story-text-input { font-family: var(--font-mono); }\n' +
+    '.story-text-input::placeholder { color: var(--sc-ink); opacity: var(--sc-disabled-opacity); }\n' +
+    '.story-text-input:focus { outline: none; }\n' +
+    '.story-canvas:focus-within { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: var(--sc-focus-ring); }\n' +
+    '.story-tools { position: absolute; top: var(--sc-tool-inset); right: var(--sc-tool-inset); display: flex; gap: var(--sc-tool-gap); }\n' +
+    '.story-tool { width: var(--sc-tool); height: var(--sc-tool); padding: 0; border: 0; border-radius: var(--sc-tool-radius); background: var(--sc-tool-bg); color: var(--sc-ink);\n' +
+    '  font-family: var(--font-display); font-weight: var(--sc-text-weight); font-size: var(--sc-tool-size); display: flex; align-items: center; justify-content: center; cursor: pointer; }\n' +
+    '.story-tool .icon { width: var(--sc-tool-icon); height: var(--sc-tool-icon); }\n' +
+    '.story-link-chip { position: absolute; left: var(--sc-tool-inset); right: var(--sc-tool-inset); bottom: var(--sc-tool-inset); display: flex; align-items: center; gap: var(--sc-tool-gap);\n' +
+    '  padding-left: var(--sc-tool-inset); border-radius: var(--sc-chip-radius); background: var(--sc-tool-bg); color: var(--sc-ink); font-size: var(--sc-foot-size); }\n' +
+    '.story-link-chip[hidden], .story-link-form[hidden] { display: none; }\n' +
+    '.story-link-chip-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n' +
+    '.story-link-remove { width: var(--sc-tool); height: var(--sc-tool); padding: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }\n' +
+    '.story-link-remove .icon { width: var(--sc-tool-icon); height: var(--sc-tool-icon); }\n' +
+    '.story-link-form { display: flex; gap: var(--sc-row-gap); margin: var(--sc-swatch-top) 16px 0 16px; }\n' +
+    '.story-link-input { flex: 1; min-width: 0; min-height: var(--size-control); box-sizing: border-box; padding: 0 var(--space-3); border: var(--sc-line) solid var(--color-line);\n' +
+    '  border-radius: var(--sc-swatch-radius); background: var(--color-surface); color: var(--color-text); font: inherit; }\n' +
+    '.story-link-add { min-width: var(--size-control); min-height: var(--size-control); padding: 0 var(--space-4); border: var(--sc-line) solid var(--color-line);\n' +
+    '  border-radius: var(--sc-swatch-radius); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }\n' +
+    '.story-link-note { margin: 0 16px; font-size: var(--sc-foot-size); color: var(--color-warn); }\n' +
+    '.story-link-note:empty { display: none; }\n' +
+    '\n' +
+    '.story-backgrounds { display: flex; justify-content: center; gap: var(--sc-swatch-gap); margin-top: var(--sc-swatch-top); flex-shrink: 0; }\n' +
+    '.story-swatch { width: var(--sc-swatch); height: var(--sc-swatch); border-radius: var(--sc-swatch-radius); cursor: pointer; }\n' +
+    '.story-swatch[aria-checked="true"] { box-shadow: var(--sc-ring); }\n' +
+    '.story-swatch:focus-visible { outline: var(--sc-focus-ring) solid var(--color-text); outline-offset: calc(3 * var(--sc-focus-ring) + var(--sc-focus-ring)); }\n' +
+    '\n' +
+    '.story-send-to { margin: var(--sc-card-margin); border-radius: var(--sc-card-radius); background: var(--color-surface); overflow: hidden; flex-shrink: 0; }\n' +
+    '.story-send-title { padding: var(--sc-card-title-pad); font-size: var(--sc-card-title-size); font-weight: 600; letter-spacing: var(--sc-card-title-tracking); text-transform: uppercase; color: var(--color-muted); }\n' +
+    '.story-audience-row { display: flex; align-items: center; gap: var(--sc-row-gap); min-height: var(--sc-row); padding: var(--sc-row-pad); border-top: var(--sc-line) solid var(--color-line); cursor: default; }\n' +
+    '.story-audience-row:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--sc-focus-ring)); }\n' +
+    '.story-radio { width: var(--sc-radio); height: var(--sc-radio); border-radius: 50%; box-sizing: border-box; border: var(--sc-radio-border) solid var(--color-line-strong);\n' +
+    '  display: flex; align-items: center; justify-content: center; flex-shrink: 0; }\n' +
+    '.story-radio-dot { width: var(--sc-radio-dot); height: var(--sc-radio-dot); border-radius: 50%; background: transparent; }\n' +
+    '.story-audience-row[aria-checked="true"] .story-radio { border-color: var(--color-accent); }\n' +
+    '.story-audience-row[aria-checked="true"] .story-radio-dot { background: var(--color-accent-fade); }\n' +
+    '.story-audience-text { flex: 1; display: flex; flex-direction: column; }\n' +
+    '.story-audience-name { font-weight: 600; font-size: var(--sc-row-title); }\n' +
+    '.story-audience-sub { font-size: var(--sc-row-sub); color: var(--color-muted); }\n' +
+    '\n' +
+    '.story-audience-new { display: flex; align-items: center; gap: var(--sc-row-gap); width: 100%; min-height: var(--sc-row); padding: var(--sc-row-pad); box-sizing: border-box;\n' +
+    '  border: 0; border-top: var(--sc-line) solid var(--color-line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }\n' +
+    '.story-audience-new:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--sc-focus-ring)); }\n' +
+    '.story-new-glyph { width: var(--sc-radio); height: var(--sc-radio); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--color-muted); }\n' +
+    '.story-new-glyph .icon { width'... 3496 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:60:131)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n:root {\n  --sc-panel-width: 390px;            \n  --sc-scrim: rgba(0, 0, 0, 0.5);     \n  --sc-panel-radius: var(--radius-5);\n  --sc-head-height: 48px;             \n  --sc-head-pad: 0 8px;\n  --sc-close: 44px;                   \n  --sc-close-icon: 22px;\n  --sc-canvas-margin: 14px 16px 0 16px; \n  --sc-canvas-height: 440px;\n  --sc-canvas-radius: 24px;\n  --sc-canvas-pad: 28px;\n  --sc-canvas-clear: calc(var(--sc-tool-inset) + var(--sc-tool) + var(--sc-tool-gap) - var(--sc-canvas-pad)); \n  --sc-ink: rgb(255, 255, 255);       \n  --sc-text-size: 2rem;               \n  --sc-text-weight: 700;\n  --sc-text-leading: 1.15;\n  --sc-tool: 40px;                    \n  --sc-tool-radius: 13px;\n  --sc-tool-bg: rgba(0, 0, 0, 0.28);\n  --sc-tool-gap: 6px;\n  --sc-tool-inset: 12px;\n  --sc-tool-size: 1.0625rem;          \n  --sc-tool-icon: 18px;\n  --sc-swatch: 32px;                  \n  --sc-swatch-radius: 12px;\n  --sc-swatch-gap: 12px;\n  --sc-swatch-top: 16px;\n  --sc-ring: 0 0 0 3px var(--color-bg), 0 0 0 5px var(--color-accent); \n  --sc-card-margin: 18px 16px 0 16px; \n  --sc-card-radius: 18px;\n  --sc-card-title-pad: 12px 16px 6px 16px; \n  --sc-card-title-size: 0.8125rem;\n  --sc-card-title-tracking: 0.6px;\n  --sc-row: 48px;                     \n  --sc-row-pad: 0 16px;\n  --sc-row-gap: 12px;\n  --sc-line: 1px;\n  --sc-radio: 20px;                   \n  --sc-radio-border: 2px;\n  --sc-radio-dot: 10px;\n  --sc-row-title: 0.9375rem;          \n  --sc-row-sub: 0.75rem;\n  --sc-foot-margin: 16px 16px 34px 16px; \n  --sc-foot-gap: 12px;\n  --sc-foot-size: 0.75rem;\n  --sc-foot-leading: 1.4;\n  --sc-post-height: 48px;             \n  --sc-post-pad: 0 22px;\n  --sc-post-radius: 16px;\n  --sc-post-size: 1rem;\n  --sc-post-gap: 8px;\n  --sc-disabled-opacity: 0.5;\n  --sc-chip-radius: 13px;\n  --sc-focus-ring: 2px;\n  \n  --sc-new-icon: 12px;                \n  --sc-list-row: 56px;\n  --sc-list-row-pad: 0 12px;\n  --sc-list-row-radius: var(--radius-2);\n  --sc-check: 22px;\n  --sc-check-radius: 7px;\n  --sc-check-border: 2px;\n  --sc-check-mark-w: 6px;             \n  --sc-check-mark-h: 11px;\n  --sc-check-mark-stroke: 2px;\n  --sc-list-field: var(--size-control);\n  --sc-list-max: 440px;\n  \n  --sc-bg-moss: #3E6B14;\n  --sc-bg-ocean: #1F5F8B;\n  --sc-bg-plum: #6B3FA0;\n  --sc-bg-clay: #B4532A;\n  --sc-bg-ink: #1C2226;\n  --sc-bg-rose: #A8325E;\n}\n\n.story-compose { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; background: var(--sc-scrim); overflow-y: auto; }\n.story-compose[hidden] { display: none; }\n.story-compose-panel { width: var(--sc-panel-width); max-width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column;\n  border-radius: var(--sc-panel-radius); background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }\n.story-compose-head { display: flex; align-items: center; height: var(--sc-head-height); padding: var(--sc-head-pad); flex-shrink: 0; }\n.story-compose-close { width: var(--sc-close); height: var(--sc-close); padding: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }\n.story-compose-close .icon { width: var(--sc-close-icon); height: var(--sc-close-icon); }\n\n.story-canvas { position: relative; flex-shrink: 0; margin: var(--sc-canvas-margin); height: var(--sc-canvas-height); box-sizing: border-box; padding: var(--sc-canvas-pad);\n  border-radius: var(--sc-canvas-radius); display: flex; align-items: center; justify-content: center; background: var(--sc-bg-moss); }\n.story-canvas[data-background="moss"], .story-swatch[data-swatch="moss"] { background: var(--sc-bg-moss); }\n.story-canvas[data-background="ocean"], .story-swatch[data-swatch="ocean"] { background: var(--sc-bg-ocean); }\n.story-canvas[data-background="plum"], .story-swatch[data-swatch="plum"] { background: var(--sc-bg-plum); }\n.story-canvas[data-background="clay"], .story-swatch[data-swatch="clay"] { background: var(--sc-bg-clay); }\n.story-canvas[data-background="ink"], .story-swatch[data-swatch="ink"] { background: var(--sc-bg-ink); }\n.story-canvas[data-background="rose"], .story-swatch[data-swatch="rose"] { background: var(--sc-bg-rose); }\n.story-text-input { width: 100%; max-height: calc(100% - 2 * var(--sc-canvas-clear)); box-sizing: border-box; margin: var(--sc-canvas-clear) 0; padding: 0; border: 0; resize: none; overflow-y: auto; background: transparent;\n  color: var(--sc-ink); text-align: center; font-family: var(--font-display); font-weight: var(--sc-text-weight); font-size: var(--sc-text-size); line-height: var(--sc-text-leading); field-sizing: content; }\n.story-canvas[data-font="body"] .story-text-input { font-family: var(--font-body); }\n.story-canvas[data-font="mono"] .story-text-input { font-family: var(--font-mono); }\n.story-text-input::placeholder { color: var(--sc-ink); opacity: var(--sc-disabled-opacity); }\n.story-text-input:focus { outline: none; }\n.story-canvas:focus-within { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: var(--sc-focus-ring); }\n.story-tools { position: absolute; top: var(--sc-tool-inset); right: var(--sc-tool-inset); display: flex; gap: var(--sc-tool-gap); }\n.story-tool { width: var(--sc-tool); height: var(--sc-tool); padding: 0; border: 0; border-radius: var(--sc-tool-radius); background: var(--sc-tool-bg); color: var(--sc-ink);\n  font-family: var(--font-display); font-weight: var(--sc-text-weight); font-size: var(--sc-tool-size); display: flex; align-items: center; justify-content: center; cursor: pointer; }\n.story-tool .icon { width: var(--sc-tool-icon); height: var(--sc-tool-icon); }\n.story-link-chip { position: absolute; left: var(--sc-tool-inset); right: var(--sc-tool-inset); bottom: var(--sc-tool-inset); display: flex; align-items: center; gap: var(--sc-tool-gap);\n  padding-left: var(--sc-tool-inset); border-radius: var(--sc-chip-radius); background: var(--sc-tool-bg); color: var(--sc-ink); font-size: var(--sc-foot-size); }\n.story-link-chip[hidden], .story-link-form[hidden] { display: none; }\n.story-link-chip-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.story-link-remove { width: var(--sc-tool); height: var(--sc-tool); padding: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }\n.story-link-remove .icon { width: var(--sc-tool-icon); height: var(--sc-tool-icon); }\n.story-link-form { display: flex; gap: var(--sc-row-gap); margin: var(--sc-swatch-top) 16px 0 16px; }\n.story-link-input { flex: 1; min-width: 0; min-height: var(--size-control); box-sizing: border-box; padding: 0 var(--space-3); border: var(--sc-line) solid var(--color-line);\n  border-radius: var(--sc-swatch-radius); background: var(--color-surface); color: var(--color-text); font: inherit; }\n.story-link-add { min-width: var(--size-control); min-height: var(--size-control); padding: 0 var(--space-4); border: var(--sc-line) solid var(--color-line);\n  border-radius: var(--sc-swatch-radius); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }\n.story-link-note { margin: 0 16px; font-size: var(--sc-foot-size); color: var(--color-warn); }\n.story-link-note:empty { display: none; }\n\n.story-backgrounds { display: flex; justify-content: center; gap: var(--sc-swatch-gap); margin-top: var(--sc-swatch-top); flex-shrink: 0; }\n.story-swatch { width: var(--sc-swatch); height: var(--sc-swatch); border-radius: var(--sc-swatch-radius); cursor: pointer; }\n.story-swatch[aria-checked="true"] { box-shadow: var(--sc-ring); }\n.story-swatch:focus-visible { outline: var(--sc-focus-ring) solid var(--color-text); outline-offset: calc(3 * var(--sc-focus-ring) + var(--sc-focus-ring)); }\n\n.story-send-to { margin: var(--sc-card-margin); border-radius: var(--sc-card-radius); background: var(--color-surface); overflow: hidden; flex-shrink: 0; }\n.story-send-title { padding: var(--sc-card-title-pad); font-size: var(--sc-card-title-size); font-weight: 600; letter-spacing: var(--sc-card-title-tracking); text-transform: uppercase; color: var(--color-muted); }\n.story-audience-row { display: flex; align-items: center; gap: var(--sc-row-gap); min-height: var(--sc-row); padding: var(--sc-row-pad); border-top: var(--sc-line) solid var(--color-line); cursor: default; }\n.story-audience-row:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--sc-focus-ring)); }\n.story-radio { width: var(--sc-radio); height: var(--sc-radio); border-radius: 50%; box-sizing: border-box; border: var(--sc-radio-border) solid var(--color-line-strong);\n  display: flex; align-items: center; justify-content: center; flex-shrink: 0; }\n.story-radio-dot { width: var(--sc-radio-dot); height: var(--sc-radio-dot); border-radius: 50%; background: transparent; }\n.story-audience-row[aria-checked="true"] .story-radio { border-color: var(--color-accent); }\n.story-audience-row[aria-checked="true"] .story-radio-dot { background: var(--color-accent-fade); }\n.story-audience-text { flex: 1; display: flex; flex-direction: column; }\n.story-audience-name { font-weight: 600; font-size: var(--sc-row-title); }\n.story-audience-sub { font-size: var(--sc-row-sub); color: var(--color-muted); }\n\n.story-audience-new { display: flex; align-items: center; gap: var(--sc-row-gap); width: 100%; min-height: var(--sc-row); padding: var(--sc-row-pad); box-sizing: border-box;\n  border: 0; border-top: var(--sc-line) solid var(--color-line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }\n.story-audience-new:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--sc-focus-ring)); }\n.story-new-glyph { width: var(--sc-radio); height: var(--sc-radio); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--color-muted); }\n.story-new-glyph .icon { width'... 3496 more characters,
+    expected: /--sc-tabs-bg: var\(--color-surface\);/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/story-media-ui.test.mjs:69:1
+✖ MSGR-23.21 AC1: story-compose.js holds no filesystem or network capability; choosing a file is ONE stories.pickMedia {kind}; there is no file input (1.260666ms)
+  AssertionError [ERR_ASSERTION]: stories.pickMedia
+      at TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:75:100)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-media-ui.test.mjs:89:1
+✖ MSGR-23.21 AC2 (renderer): picking the 31 s video shows the main process's note and leaves Post disabled (876.8235ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:93:63)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:109:1
+✖ MSGR-23.21 AC2 (renderer): a picked photo paints its sanitized thumbnail; a picked video shows its length as m:ss and a glyph, never pixels (21.148ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at picked (file://<base>/test/story-media-ui.test.mjs:25:100)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:110:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:124:1
+✖ MSGR-23.21 AC4: on the Photo and on the Video tab Post is disabled until media of that kind is picked; Ctrl/Cmd+Enter posts nothing (10.270084ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:127:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:143:1
+✖ MSGR-23.21 AC4: the caption field accepts at most 200 characters (maxlength 200, typing 201 keeps 200) and is labelled Caption (2.912916ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:144:34)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:152:1
+✖ MSGR-23.21 AC4: with a picked photo or video, with or without a caption, Escape and Cancel ask "Discard this story?" with Discard and Keep editing (4.219334ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at picked (file://<base>/test/story-media-ui.test.mjs:25:100)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:154:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:180:1
+✖ MSGR-23.21 AC4: a pick answered after a tab switch is dropped and its media freed in main; a cancelled or refused pick keeps the media held before (3.050083ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:183:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:206:1
+✖ MSGR-23.21 AC5: a media post is ONE stories.postMedia {media: ref, caption, audience}; posted closes the dialog; a held media with its caption survives a failure and is posted again (3.019375ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at picked (file://<base>/test/story-media-ui.test.mjs:25:100)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:208:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:223:1
+✖ MSGR-23.21 AC5: a refused media post (the main process no longer holds the ref) drops the stale media and disables Post (5.012625ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at picked (file://<base>/test/story-media-ui.test.mjs:25:100)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:225:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:231:1
+✖ MSGR-23.21 AC5: a relay refusal keeps the picked image and "Moving boxes" with the note; the accepted retry closes the dialog without a second upload (959.07425ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:235:63)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:262:1
+✖ MSGR-23.21 AC1: Tab wraps inside the dialog on the Photo / Video tabs (Cancel, the tab, Choose, Caption, Send to, New custom list, Post) and the text-only controls are out of the order (2.635292ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at picked (file://<base>/test/story-media-ui.test.mjs:25:100)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:263:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-ui.test.mjs:275:1
+✖ MSGR-23.21 AC1: without the bridge the tabs and the pick change nothing and throw nothing (1.346666ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.tabs (file://<base>/test/fixtures/stories/story-compose-ui.mjs:135:39)
+      at tab (file://<base>/test/story-media-ui.test.mjs:22:30)
+      at select (file://<base>/test/story-media-ui.test.mjs:23:39)
+      at TestContext.<anonymous> (file://<base>/test/story-media-ui.test.mjs:277:36)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:20:1
+✖ MSGR-23.21 AC1: stories.pickMedia runs the OS dialog in the main process and reads the file there; no path, name or byte crosses (832.941ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:23:27
+      at async using (file://<base>/test/story-media.test.mjs:18:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:21:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-media.test.mjs:37:1
+✖ MSGR-23.21 AC1: a cancelled dialog answers cancelled and reads nothing; the media held before stays held (1031.754542ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:40:30
+      at using (file://<base>/test/story-media.test.mjs:18:100)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:39:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:50:1
+✖ MSGR-23.21 AC1: electronDialogs narrows the open dialog by kind (Images jpg / jpeg / png, Videos mp4 / mov / m4v); no argument is byte-for-byte the old options (2.027833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      {
+        properties: [
+          'openFile'
+        ]
+      },
+      {
+  -     filters: [
+  -       {
+  -         extensions: [
+  -           'jpg',
+  -           'jpeg',
+  -           'png'
+  -         ],
+  -         name: 'Images'
+  -       }
+  -     ],
+        properties: [
+          'openFile'
+        ]
+      },
+      {
+  -     filters: [
+  -       {
+  -         extensions: [
+  -           'mp4',
+  -           'mov',
+  -           'm4v'
+  -         ],
+  -         name: 'Videos'
+  -       }
+  -     ],
+        properties: [
+          'openFile'
+        ]
+      }
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:55:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { properties: [Array] }, { properties: [Array] }, { properties: [Array] } ],
+    expected: [ { properties: [Array] }, { properties: [Array], filters: [Array] }, { properties: [Array], filters: [Array] } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media.test.mjs:64:1
+✖ MSGR-23.21 AC2: a picked JPEG is stripped in the worker; only the sanitized bytes are held and the original is zeroed (725.438459ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:69:28
+      at async using (file://<base>/test/story-media.test.mjs:18:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:66:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:84:1
+✖ MSGR-23.21 AC2: a PNG is picked as image/png; GIF, TIFF, a non-image and a missing file are refused, a damaged JPEG is malformed, nothing staged (904.963291ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:86:25
+      at async using (file://<base>/test/story-media.test.mjs:18:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:85:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:99:1
+✖ MSGR-23.21 AC2: a 31 s video is refused with "Videos can be up to 30 seconds"; nothing is staged, uploaded or requested (772.9185ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:101:28
+      at async using (file://<base>/test/story-media.test.mjs:18:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:100:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:110:1
+✖ MSGR-23.21 AC2: exactly 30.000 s is picked, 30.001 s is too long, and a header that lies low (mvhd 10 s, track 31 s) is too long (779.757958ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:112:24
+      at async using (file://<base>/test/story-media.test.mjs:18:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:111:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:120:1
+✖ MSGR-23.21 AC2: a fragmented video and a HEIF-brand file are unsupported, a truncated moov is malformed; a QuickTime file is picked as video/quicktime (625.728083ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:122:30
+      at async using (file://<base>/test/story-media.test.mjs:18:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:121:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:135:1
+✖ MSGR-23.21 AC2: a photo past 32 MiB and a video past the attachment cap are too large BEFORE the file is read (655.454125ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:140:30
+      at using (file://<base>/test/story-media.test.mjs:18:100)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:139:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:147:1
+✖ MSGR-23.21 AC2: a worker failure is `failed` (never "send the original"), keeps the held media, and the next pick works on a fresh worker (4441.307625ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:149:27
+      at async using (file://<base>/test/story-media.test.mjs:18:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:148:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:160:1
+✖ MSGR-23.21 AC2: ONE media is held at a time: a successful pick zeroes the one before; discard and reset() zero the bytes and the cached pointer (940.011ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at Object.pick (file://<base>/test/fixtures/stories/media-harness.mjs:71:57)
+      at file://<base>/test/story-media.test.mjs:162:23
+      at async using (file://<base>/test/story-media.test.mjs:18:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:161:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:179:1
+✖ MSGR-23.21 AC2: pick is single-flight; a pick answered after reset() (the wipe) is dropped and zeroed, never staged (2392.882292ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at Object.call (file://<base>/test/fixtures/stories/media-harness.mjs:65:43)
+      at file://<base>/test/story-media.test.mjs:183:21
+      at async using (file://<base>/test/story-media.test.mjs:18:94)
+      at async TestContext.<anonymous> (file://<base>/test/story-media.test.mjs:180:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media.test.mjs:194:1
+✖ MSGR-23.21 AC2: the request is {kind} exactly; an unknown kind, a path or a name refuses the whole call; with no service every call is unavailable (3631.862ms)
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/story-media-boundary.js' imported from <base>/test/story-media.test.mjs
+  Did you mean to import "../../dist/main/story-media-boundary.js"?
+      at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+      at moduleResolve (node:internal/modules/esm/resolve:846:10)
+      at defaultResolve (node:internal/modules/esm/resolve:973:11)
+      at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+      at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+      at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+      at #resolve (node:internal/modules/esm/loader:690:17)
+      at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+      at node:internal/modules/esm/loader:639:32
+      at TracingChannel.tracePromise (node:diagnostics_channel:582:22) {
+    code: 'ERR_MODULE_NOT_FOUND',
+    url: 'file://<base>/dist/main/story-media-boundary.js'
+  }
+
+test at test/story-media.test.mjs:210:1
+✖ MSGR-23.21 AC2: the main-process picker never parses a file, logs nothing and imports no parser (23.533166ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/main/story-media.ts'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/main/story-media.ts' }
+
+test at test/video-meta.test.mjs:19:1
+✖ MSGR-23.21 AC2: a 12 s MP4 answers its duration in milliseconds, the first video track's size and video/mp4, and nothing else (0.855625ms)
+  TypeError [Error]: probeVideo is not a function
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:20:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+
+test at test/video-meta.test.mjs:25:1
+✖ MSGR-23.21 AC2: exactly 30.000 s is 30000 ms and 30.001 s is 30001 ms (the limit's two sides are distinguishable) (0.139125ms)
+  TypeError [Error]: probeVideo is not a function
+      at meta (file://<base>/test/video-meta.test.mjs:17:37)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:26:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/video-meta.test.mjs:31:1
+✖ MSGR-23.21 AC2: the duration is the LONGEST of mvhd, every mdhd and every track's stts sum, each over its own timescale (0.136291ms)
+  TypeError [Error]: probeVideo is not a function
+      at meta (file://<base>/test/video-meta.test.mjs:17:37)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:33:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:41:1
+✖ MSGR-23.21 AC2: a duration that is not a whole millisecond rounds UP (never under the limit) (0.104417ms)
+  TypeError [Error]: probeVideo is not a function
+      at meta (file://<base>/test/video-meta.test.mjs:17:37)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:43:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:47:1
+✖ MSGR-23.21 AC2: version 1 (64-bit) movie, track and media headers read the same (0.153792ms)
+  TypeError [Error]: probeVideo is not a function
+      at meta (file://<base>/test/video-meta.test.mjs:17:37)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:48:20)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:53:1
+✖ MSGR-23.21 AC2: the size is the first VIDEO track's tkhd, whatever order the tracks come in (0.141875ms)
+  TypeError [Error]: probeVideo is not a function
+      at meta (file://<base>/test/video-meta.test.mjs:17:37)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:54:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:59:1
+✖ MSGR-23.21 AC2: a QuickTime file (qt  brand) is video/quicktime, an M4V brand video/mp4 (0.113417ms)
+  TypeError [Error]: probeVideo is not a function
+      at meta (file://<base>/test/video-meta.test.mjs:17:37)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:60:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:65:1
+✖ MSGR-23.21 AC2: a fragmented file (mvex, or a top-level moof) is unsupported, never measured (0.122166ms)
+  TypeError [Error]: probeVideo is not a function
+      at refusal (file://<base>/test/video-meta.test.mjs:16:40)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:66:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:70:1
+✖ MSGR-23.21 AC2: a HEIF / AVIF / JPEG XL brand (major or compatible) is unsupported, as is anything that is not an ISO file (0.138042ms)
+  TypeError [Error]: probeVideo is not a function
+      at refusal (file://<base>/test/video-meta.test.mjs:16:40)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:71:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:82:1
+✖ MSGR-23.21 AC2: a truncated moov, a second moov, no moov, a zero or indeterminate duration and a zero timescale are malformed (0.171708ms)
+  TypeError [Error]: probeVideo is not a function
+      at refusal (file://<base>/test/video-meta.test.mjs:16:40)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:83:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:95:1
+✖ MSGR-23.21 AC2: structurally doubtful boxes are refused whole (an oversized or undersized box, trailing bytes, a lying stts, too many tracks) (0.131416ms)
+  TypeError [Error]: probeVideo is not a function
+      at meta (file://<base>/test/video-meta.test.mjs:17:37)
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:97:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:116:1
+✖ MSGR-23.21 AC2: the probe neither mutates nor retains its input, and any throw inside it is a refusal, never an exception (0.190708ms)
+  TypeError [Error]: probeVideo is not a function
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:118:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:125:1
+✖ MSGR-23.21 AC2: the worker answers purpose "video" with the container facts only (never the bytes); refusals carry unsupported / malformed (3.547125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 7,
+  +   ok: false,
+  +   reason: 'malformed',
+  -   ok: true,
+      v: 'msgr-media-decode/1',
+  -   video: {
+  -     contentType: 'video/mp4',
+  -     durationMs: 31000,
+  -     height: 720,
+  -     width: 1280
+  -   }
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:127:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-media-decode/1', id: 7, ok: false, reason: 'malformed' },
+    expected: { v: 'msgr-media-decode/1', id: 7, ok: true, video: { durationMs: 31000, width: 1280, height: 720, contentType: 'video/mp4' } },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/video-meta.test.mjs:134:1
+✖ MSGR-23.21 AC2: checkVideoReply re-derives the worker's answer (closed content type, positive safe-integer duration, bounded sizes, no bytes) (0.129166ms)
+  TypeError [Error]: checkVideoReply is not a function
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:136:20)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:149:1
+✖ MSGR-23.21 AC2: createMediaDecoder().video() asks the worker once, reads its re-derived answer, bounds its input at the attachment cap and kills a worker whose reply is off-shape (0.270667ms)
+  TypeError [Error]: decoder.video is not a function
+      at TestContext.<anonymous> (file://<base>/test/video-meta.test.mjs:157:34)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/video-meta.test.mjs:169:1
+✖ MSGR-23.21 AC2: video-meta.ts imports nothing, is loaded only by the worker, and media-decoder.ts still imports only node:zlib (9.557542ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/main/video-meta.ts'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/main/video-meta.ts' }

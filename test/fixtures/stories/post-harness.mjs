@@ -27,8 +27,12 @@ export const movingDay = Object.freeze({ text: 'Moving day is Sunday. Pizza for 
 const direct = (id, aci, title, requestState) => ({ id, kind: 'direct', recipientAci: aci, title, timerSeconds: 0, pinned: false, blocked: false, requestState });
 const json = (status, value) => ({ status, body: new Uint8Array(Buffer.from(JSON.stringify(value))) });
 
-export async function postFixture() {
-  const f = await messagesFixture();
+/**
+ * The audience every story-posting fixture shares (MSGR-23.20-DESKTOP, split out for MSGR-23.21-DESKTOP's media harness, behaviour unchanged):
+ * the phone's newer snapshot with Erin / Gus / Dora, the accept: and block: keys, Fay's local start and the peers' devices on the relay edge.
+ * `f` is a messagesFixture() (the attachments harness's `a.f` is one).
+ */
+export async function seedAudience(f) {
   const state = JSON.parse(vector.snapshot);
   for (const g of state.groups) for (const m of g.members) if (m.aci === vector.ownAci) m.aci = f.h.ctx.aci;
   state.conversations.push(direct('conv-erin', erin, 'Erin Vale', 'pending'), direct('conv-gus', gus, 'Gus Moor', 'accepted'), direct('conv-dora', dora, 'Dora Quinn', 'pending'));
@@ -39,12 +43,21 @@ export async function postFixture() {
   const contact = f.h.chats.contacts().find((c) => c.name === 'fay.11');
   if (!contact || (await f.call('chats.start', { ref: contact.ref })).started !== true) throw new Error('fixture: Fay\'s local start failed');
   for (const aci of [erin, fay, gus, dora]) f.accounts.set(aci, [peerDevice({ aci })]);
-  // The relay edge: a scenario may make it refuse (`refuse`: aci -> HTTP status) a PUT /v1/messages/<aci>.
+}
+/** The relay edge: a scenario may make it refuse (the returned map: aci -> HTTP status) a PUT /v1/messages/<aci>; everything else is the route it wraps. */
+export function refusals(f) {
   const refuse = new Map(), route = f.h.hooks.route;
   f.h.hooks.route = (method, path, body) => {
     const aci = method === 'PUT' && path.startsWith('/v1/messages/') ? path.slice('/v1/messages/'.length) : null;
     return aci !== null && refuse.has(aci) ? json(refuse.get(aci), { error: { code: 'UNAVAILABLE', message: 'UNAVAILABLE', requestId: 'req-1' } }) : route(method, path, body);
   };
+  return refuse;
+}
+
+export async function postFixture() {
+  const f = await messagesFixture();
+  await seedAudience(f);
+  const refuse = refusals(f);
   const poster = postModule.createStoryPoster?.({ store: () => f.h.store(), ownAci: () => f.h.ctx.aci, now: () => f.h.clock.now,
     lane: () => f.messages.storyLane?.() ?? null, members: () => f.h.chats.members(),
     // The send deadline's timer never fires here: every fake relay answer settles (the deadline is the fake-lane test's).

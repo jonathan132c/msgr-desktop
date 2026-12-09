@@ -1,7 +1,8 @@
 import { createHash, randomBytes, type Hash } from 'node:crypto';
 import type { AttachmentDialogs, AttachmentRoutes, PickedFile, SignedTransfer } from './attachment-ports.js';
-import { attachmentMaxBytes, chunkPlaintextBytes, createChunkSealer, encodeAttachment, fitsCap, keyBytes, maxContentType, maxFileName, nonceBytes, openChunks, openedLength,
-  sealedDigest, sealedLength, yieldTurn, type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
+import { attachmentMaxBytes, chunkPlaintextBytes, createChunkSealer, encodeAttachment, fitsCap, keyBytes, maxContentType, maxFileName, nonceBytes,
+  sealedDigest, sealedLength, yieldTurn, type AttachmentFile, type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
+import { openWhole, verifies } from './attachments-open.js';
 import type { ChatMember } from './chats.js';
 import type { RecordingBatch } from './recording-publication.js';
 import type { DeviceStore } from './device-store.js';
@@ -104,7 +105,16 @@ type Staged = { name: string; type: string; size: number; duration: number | nul
    * MSGR-14.20-DESKTOP: decided by the first kindPrefix bytes (held in `head` until then): `stream` seals as before, `image`
    * buffers into `image` for the worker, `refused` discards the bytes and send() answers `refusal`.
    */
-  mode: 'pending' | 'stream' | 'image' | 'refused'; head: Buffer[]; received: number; image: Buffer | null; refusal: ImageRefusal | null; thumb: ThumbRecord | null };
+  mode: 'pending' | 'stream' | 'image' | 'refused'; head: Buffer[]; received: number; image: Buffer | null; refusal: ImageRefusal | null; thumb: ThumbRecord | null;
+  /** MSGR-23.21-DESKTOP: the sanitized image's dimensions (sealImage); a story video's come from the caller. */
+  width: number | null; height: number | null };
+/**
+ * MSGR-23.21-DESKTOP uploadStory(): `uploaded` with the ONE pointer a story document carries (fileName null, viewOnce false, the plaintext size,
+ * its width / height / duration), or why not: `refused` (past the cap, an image the worker or the signature check refuses), `failed` (the
+ * worker or the upload failed: nothing is kept, a retry uploads again), `unavailable` (no store / auth, or stopped), `cancelled`.
+ */
+export type StoryUpload = Readonly<{ state: 'uploaded'; file: AttachmentFile }> | Readonly<{ state: 'refused' | 'failed' | 'unavailable' | 'cancelled' }>;
+export type StoryMediaInput = Readonly<{ bytes: Uint8Array; contentType: string; durationMs?: number | null; width?: number | null; height?: number | null }>;
 
 export interface AttachmentPorts {
   store(): Pick<DeviceStore, 'get' | 'put' | 'putAttachment' | 'getAttachment' | 'prepareRecording'> | null;
@@ -150,6 +160,8 @@ export interface Attachments {
   send(ref: string, chatRef: string, caption: string): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
   /** The OS picker, then the same ingest and send (no path crosses to the renderer). */
   pick(chatRef: string, caption: string): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
+  /** MSGR-23.21-DESKTOP: a story's media sealed and uploaded ONCE (no chat, record or blob); the pointer for the story document. Throws on a malformed input. */
+  uploadStory(media: StoryMediaInput, signal?: AbortSignal): Promise<StoryUpload>;
   /** Explicit Save of a ready attachment message: false when not ready or cancelled. */
   save(messageRef: string): Promise<boolean>;
   /** Re-fetches a failed download (a fresh download-url + ciphertext); the resulting state, or null for no such message. */
@@ -217,45 +229,6 @@ export function sizeLabel(bytes: number): string {
 const sanitizable = (kind: ReturnType<typeof imageKind>) => kind === 'jpeg' || kind === 'png' || kind === 'gif';
 /** Keeps freshly sealed chunks and feeds each to the staged file's running digest (one chunk at a time, as it is sealed). */
 const keep = (s: Staged, chunks: readonly Buffer[]) => { for (const c of chunks) { s.hash.update(c); s.sealed.push(c); } };
-/** The digest, then every chunk opened (and zeroed) one at a time, yielding between steps (attachments-codec.ts); true when it opens to exactly `file.size` bytes. */
-async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
-  if (!(await sealedDigest(sealed)).equals(Buffer.from(file.digest, 'base64'))) return false;
-  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
-  try { return (await openedLength(key, nonce, sealed)) === file.size; } finally { key.fill(0); nonce.fill(0); }
-}
-/**
- * A stored file's whole plaintext, opened chunk by chunk, yielding between chunks (a 100 MiB Save never holds the main
- * process for the whole file); each opened chunk is copied into ONE buffer of the declared size and zeroed at once, so the
- * plaintext is held once, not twice. Throws (that buffer zeroed) unless it opens to exactly `file.size` bytes.
- * MSGR-11.83-DESKTOP: `admit` sees the FIRST opened chunk before the buffer is allocated; false = null, nothing more opened
- * (the thumbnail's signature check reads the very chunk this open uses, so no chunk is opened twice).
- */
-async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer>;
-async function openWhole(sealed: Buffer, file: StoredFile, signal: AbortSignal | undefined, admit: (first: Buffer) => boolean): Promise<Buffer | null>;
-async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal, admit?: (first: Buffer) => boolean): Promise<Buffer | null> {
-  signal?.throwIfAborted();
-  const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
-  let at = 0, plain: Buffer | null = null;
-  const erase = () => { plain?.fill(0); key.fill(0); nonce.fill(0); };
-  signal?.addEventListener('abort', erase, { once: true });
-  try {
-    for (const part of openChunks(key, nonce, sealed)) {
-      if (signal?.aborted) { part.fill(0); throw new Error('attachment refused'); }
-      if (plain === null) {
-        if (admit && !admit(part)) { part.fill(0); return null; }
-        plain = Buffer.alloc(file.size);
-      }
-      const fits = at + part.length <= plain.length;
-      if (fits) part.copy(plain, at);
-      at += part.length; part.fill(0);
-      if (!fits) throw new Error('attachment unreadable');
-      await yieldTurn();
-      signal?.throwIfAborted();
-    }
-    if (signal?.aborted || plain === null || at !== plain.length) throw new Error('attachment unreadable');
-  } catch (error) { plain?.fill(0); throw error; } finally { key.fill(0); nonce.fill(0); signal?.removeEventListener('abort', erase); }
-  return plain;
-}
 
 export function createAttachments(ports: AttachmentPorts): Attachments {
   const random = ports.random ?? randomBytes, autoBudget = ports.autoDownloadBytes ?? maxAutoDownloadBytes;
@@ -330,9 +303,64 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         keep(s, sealer.finish());
       } finally { sealer.dispose(); }
     } finally { plain.fill(0); s.image?.fill(0); s.image = null; }
-    s.size = plain.length; s.type = `image/${r.format}`; s.thumb = r.thumb ? { width: r.width, height: r.height, thumb: r.thumb } : null;
+    s.size = plain.length; s.type = `image/${r.format}`; s.thumb = r.thumb ? { width: r.width, height: r.height, thumb: r.thumb } : null; s.width = r.width; s.height = r.height;
     s.digest = s.hash.digest(); s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
     return null;
+  }
+  /**
+   * Finishes a fully appended staged file (decides its mode, the worker's sanitize for an image, the sealer's last chunk) so
+   * s.ciphertext / s.digest are set: a refusal state (the slot dropped), or null once sealed. sendOnce and uploadStory share it.
+   */
+  async function sealStaged(ref: string, s: Staged): Promise<AttachmentSendState | null> {
+    if (s.received !== s.size) { drop(ref); return 'incomplete'; }
+    if (s.mode === 'pending') decide(s);
+    if (s.mode === 'refused') { const refusal = s.refusal as ImageRefusal; drop(ref); return refusal; }
+    if (s.mode === 'image') return sealImage(ref, s);
+    try { keep(s, (s.sealer as ChunkSealer).finish()); } catch { drop(ref); return 'incomplete'; }
+    s.digest = s.hash.digest();
+    s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
+    return null;
+  }
+  /** POST upload-url for the sealed length, then the signed PUT of that ciphertext (MSGR-14.10 path): the slot's attachment id, or why not. */
+  async function uploadCiphertext(s: Staged, auth: DeviceAuth, signal: AbortSignal, live: () => boolean): Promise<{ attachmentId: string } | { state: 'failed' | 'cancelled' }> {
+    const ciphertext = s.ciphertext as Buffer;
+    try {
+      const ticket = await ports.routes.uploadTicket(auth, ciphertext.length);
+      if (!live()) return { state: 'cancelled' };
+      await ports.transfer.put(ticket.uploadUrl, ticket.uploadHeaders, ciphertext, signal);
+      return { attachmentId: ticket.attachmentId };
+    } catch { return { state: live() ? 'failed' : 'cancelled' }; }
+  }
+  /**
+   * MSGR-23.21-DESKTOP: a story's media through the MSGR-14.10 path, ONCE: staged, sanitized (the 14.20 worker re-runs on an image, idempotently
+   * on one already sanitized; a video streams as a file) and sealed like any attachment, then the same POST upload-url + signed PUT. It never
+   * calls messages.sendAttachment and writes no record or blob: the returned pointer (fileName null, viewOnce false) is what the story document
+   * carries for every recipient, its key / nonce copies owned by the caller, the staged slot dropped on every path.
+   */
+  async function uploadStoryMedia(media: StoryMediaInput, signal: AbortSignal): Promise<StoryUpload> {
+    const { bytes, durationMs } = media, auth = ports.auth();
+    const sized = (v: unknown) => v === undefined || v === null || (Number.isSafeInteger(v) && Number(v) >= 0);
+    if (!(bytes instanceof Uint8Array) || bytes.length < 1 || typeof media.contentType !== 'string' || !sized(durationMs) || !sized(media.width) || !sized(media.height)) throw new Error('attachment refused');
+    const opened = self.begin({ name: '', type: media.contentType, size: bytes.length });
+    if (opened.state !== 'open') return Object.freeze({ state: opened.state === 'too-large' ? 'refused' as const : 'unavailable' as const });
+    const s = staged.get(opened.ref) as Staged, ref = opened.ref;
+    s.held = true; s.duration = durationMs ?? null;
+    const live = () => !stopped && !signal.aborted && staged.get(ref) === s;
+    try {
+      for (let at = 0; at < bytes.length; at += maxAppendBytes) {
+        if (at > 0) { await yieldTurn(); if (!live()) return Object.freeze({ state: 'cancelled' as const }); }
+        self.append(ref, bytes.subarray(at, at + maxAppendBytes));
+      }
+      const refusal = await sealStaged(ref, s);
+      if (refusal !== null) return Object.freeze({ state: refusal === 'failed' ? 'failed' as const : refusal === 'unavailable' ? 'unavailable' as const : 'refused' as const });
+      if (!auth || !ports.store() || !live()) return Object.freeze({ state: live() ? 'unavailable' as const : 'cancelled' as const });
+      const up = await uploadCiphertext(s, auth, signal, live);
+      if ('state' in up) return Object.freeze({ state: up.state });
+      if (!live()) return Object.freeze({ state: 'cancelled' as const });
+      const file: AttachmentFile = Object.freeze({ attachmentId: up.attachmentId, contentType: s.type, digest: s.digest as Buffer, key: Buffer.from(s.key), nonce: Buffer.from(s.nonce),
+        size: s.size, viewOnce: false, fileName: null, width: s.width ?? media.width ?? null, height: s.height ?? media.height ?? null, duration: s.duration });
+      return Object.freeze({ state: 'uploaded' as const, file });
+    } catch { return Object.freeze({ state: stopped || signal.aborted ? 'cancelled' as const : 'refused' as const }); } finally { drop(ref); }
   }
   /** The download queue: a turn is taken (at most maxConcurrentDownloads at once) and always released, in order. */
   const turn = () => new Promise<void>((resolve) => { if (running < maxConcurrentDownloads) { running++; resolve(); } else waiting.push(resolve); });
@@ -417,33 +445,17 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     const answer = (state: AttachmentSendState) => Object.freeze({ state, messageRef: '' });
     const live = () => !stopped && !signal.aborted && staged.get(ref) === s && eligible();
     if (!live()) return answer('cancelled');
-    if (!s.ciphertext) {
-      if (s.received !== s.size) { drop(ref); return answer('incomplete'); }
-      if (s.mode === 'pending') decide(s);
-      if (s.mode === 'refused') { const refusal = s.refusal as ImageRefusal; drop(ref); return answer(refusal); }
-      if (s.mode === 'image') {
-        const refusal = await sealImage(ref, s);
-        if (refusal !== null) return answer(refusal);
-      } else {
-        try { keep(s, (s.sealer as ChunkSealer).finish()); } catch { drop(ref); return answer('incomplete'); }
-        s.digest = s.hash.digest();
-        s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
-      }
-    }
+    if (!s.ciphertext) { const refusal = await sealStaged(ref, s); if (refusal !== null) return answer(refusal); }
     const thumb = s.thumb;
     const store = ports.store(), auth = ports.auth(), messages = ports.messages();
     if (!store || !auth || !messages || stopped) return Object.freeze({ state: 'unavailable' as const, messageRef: '' });
     // Sealed above (sealImage sets both for an image), so neither is null here.
     const ciphertext = s.ciphertext as Buffer, digest = s.digest as Buffer;
-    let attachmentId: string;
     // Every attempt is a fresh slot and a fresh PUT of the same ciphertext: a retry always re-issues the encrypted transport.
-    try {
-      const ticket = await ports.routes.uploadTicket(auth, ciphertext.length);
-      if (!live()) return answer('cancelled');
-      await ports.transfer.put(ticket.uploadUrl, ticket.uploadHeaders, ciphertext, signal);
-      attachmentId = ticket.attachmentId;
-    } catch { return answer(live() ? 'failed' : 'cancelled'); }
+    const up = await uploadCiphertext(s, auth, signal, live);
+    if ('state' in up) return answer(up.state);
     if (!live()) return answer('cancelled');
+    const attachmentId = up.attachmentId;
     const file = { attachmentId, contentType: s.type, digest, key: s.key, nonce: s.nonce, size: s.size, viewOnce: false,
       fileName: s.name === '' ? null : s.name, width: null, height: null, duration: s.duration };
     const blob = storedAttachmentId(attachmentId);
@@ -493,7 +505,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       }
       const ref = random(16).toString('hex'), key = random(keyBytes), nonce = random(nonceBytes);
       staged.set(ref, { name: cleanName(file.name), type: cleanType(file.type), size: file.size, duration: null, key, nonce, sealer: null, sealed: [], ciphertext: null,
-        hash: createHash('sha256'), digest: null, held: false, mode: 'pending', head: [], received: 0, image: null, refusal: null, thumb: null });
+        hash: createHash('sha256'), digest: null, held: false, mode: 'pending', head: [], received: 0, image: null, refusal: null, thumb: null, width: null, height: null });
       return Object.freeze({ state: 'open' as const, ref });
     },
     append(ref: string, bytes: Uint8Array) {
@@ -509,6 +521,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       } catch { drop(ref); throw new Error('attachment refused'); }
     },
     send: (ref: string, chatRef: string, caption: string) => track(sendStaged(ref, chatRef, caption)),
+    uploadStory: (media: StoryMediaInput, signal?: AbortSignal) => track(uploadStoryMedia(media, signal ?? aborts.signal)),
     stageVoice: (bytes: Buffer, duration: number): ReturnType<RecordPorts['stage']> => {
       if (!Number.isSafeInteger(duration) || duration < 1 || duration > voiceLimitMs || bytes.length < 1 || bytes.length > maxVoiceBytes)
         throw new Error('recording refused');

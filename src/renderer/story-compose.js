@@ -27,9 +27,21 @@
 //     anything else (a rejection included) says "Couldn't save the list." and keeps the input. Cancel or Escape sends nothing and
 //     returns focus to New custom list. Ctrl/Cmd+Enter posts nothing while it is open. Signals: #story-list-new data-state closed |
 //     open | saving | failed and data-saves (answers received).
-//   - Post is disabled while the text is blank; a trusted Ctrl/Cmd+Enter posts too. One post at a time (aria-busy). `posted`
-//     closes the dialog; any other answer keeps it open with its content and shows the main process's note.
-// Signals: #story-compose data-state closed | open | posting | failed and data-posts (answers received).
+//   - MSGR-23.21-DESKTOP: the header's #story-kinds tablist (Text | Photo | Video, role=tab buttons, roving tabindex, the arrow keys
+//     / Home / End move and select, wrapping, automatic activation). On Photo / Video the canvas slot shows #story-media instead of
+//     the text area and tools, #story-caption (maxlength 200) takes the swatch row's slot, and Send to and the footer stay.
+//     #story-media-pick (a trusted click) sends ONE stories.pickMedia {kind}: the MAIN process opens the OS dialog, reads and checks
+//     the file; this script gets back an opaque ref, a state word, the main process's own note (said in #story-media-note, an alert),
+//     a photo's <= 160 px sanitized thumbnail pixels (painted with putImageData into #story-media-preview) and a video's seconds
+//     (shown as m:ss). There is no file input and no file, path or network capability here. A pick answered after a tab switch or a
+//     close is dropped (an `asks` counter) and its ref discarded in main. Post is enabled for Text with non-blank text, for Photo with
+//     a picked photo, for Video with a picked video; media posts send ONE stories.postMedia {media: ref, caption, audience}. A
+//     cancelled or refused pick keeps the media held before it. Closing with any media (or a caption) asks to discard first, and
+//     closing or Discard sends stories.discardMedia {ref}; a `refused` post drops the stale media (the main process no longer holds it).
+// Post is disabled while there is nothing to post; a trusted Ctrl/Cmd+Enter posts too. One post at a time (aria-busy). `posted`
+// closes the dialog; any other answer keeps it open with its content and shows the main process's note.
+// Signals: #story-compose data-state closed | open | posting | failed, data-posts (answers received), data-kind text | photo | video,
+// data-media none | photo | video (what is held) and data-picks (pick answers received, applied or dropped).
 (() => {
   const by = (id) => document.getElementById(id);
   const scrim = by('story-compose'), text = by('story-text'), canvas = by('story-canvas'), post = by('story-post'), discard = by('story-discard');
@@ -41,17 +53,25 @@
   const dialog = by('story-list-new'), nameField = by('story-list-name'), people = by('story-list-people'), empty = by('story-list-empty');
   const listNote = by('story-list-note'), listCancel = by('story-list-cancel'), listSave = by('story-list-save');
   const openers = [by('stories-mine'), by('stories-compose')].filter(Boolean);
+  const tablist = by('story-kinds'), mediaBox = by('story-media'), pickButton = by('story-media-pick'), preview = by('story-media-preview'), glyph = by('story-media-glyph');
+  const lengthLabel = by('story-media-length'), mediaNote = by('story-media-note'), caption = by('story-caption');
   if (!scrim || !text || !canvas || !post || !discard || !group || !mine || !radios || !listsBox || !newList || !dialog || !nameField || !people || !empty
-    || !listNote || !listCancel || !listSave) return;
+    || !listNote || !listCancel || !listSave || !tablist || !mediaBox || !pickButton || !preview || !glyph || !lengthLabel || !mediaNote || !caption) return;
   const bridge = () => window.msgr ?? null, fonts = ['display', 'body', 'mono'], swatches = Array.from(group.children);
+  const kinds = ['text', 'photo', 'video'], tabs = Array.from(tablist.children);
   let opener = null, link = '', posting = false, posts = 0;
   let listsAsk = 0, candidatesAsk = 0, candidates = [], listSaving = false, saves = 0;
+  // MSGR-23.21: the selected tab, the ONE held media ({ref, kind, pixels, seconds}; the main process holds the bytes), whether a pick is
+  // open in main, `asks` (moved by every pick, tab switch and close: an answer for an older value is dropped) and answers received.
+  let kind = 'text', media = null, picking = false, asks = 0, picks = 0;
 
   const shown = (node) => { for (let at = node; at && at !== scrim.parentNode; at = at.parentNode) if (at.hidden) return false; return true; };
   const blank = () => String(text.value ?? '').trim() === '';
-  const hasContent = () => !blank() || link !== '';
+  const captionText = () => String(caption.value ?? '');
+  const hasContent = () => !blank() || link !== '' || media !== null || captionText().trim() !== '';
+  const canPost = () => (kind === 'text' ? !blank() : media !== null && media.kind === kind);
   const setState = (state) => { if (scrim.dataset.state !== state) scrim.dataset.state = state; };
-  const refresh = () => { post.disabled = blank() || posting; };
+  const refresh = () => { post.disabled = !canPost() || posting || picking; };
   const select = (index, focus = false) => {
     swatches.forEach((swatch, i) => { swatch.setAttribute('aria-checked', i === index ? 'true' : 'false'); swatch.setAttribute('tabindex', i === index ? '0' : '-1'); });
     canvas.dataset.background = swatches[index].dataset.swatch;
@@ -73,9 +93,61 @@
     candidatesAsk++; listSaving = false; candidates = []; people.textContent = ''; nameField.value = ''; listNote.textContent = '';
     empty.hidden = true; dialog.removeAttribute('aria-busy'); dialog.hidden = true; setListState('closed'); refreshSave();
   };
+  // MSGR-23.21: the held media. The main process holds the bytes; this side holds only {ref, kind, pixels, seconds}.
+  const focusMain = () => (kind === 'text' ? text : pickButton).focus();
+  const discardMain = (ref) => { const b = bridge(); if (b) { try { b.invoke('stories.discardMedia', { ref }).catch(() => undefined); } catch { /* nothing to free */ } } };
+  const paintThumb = (width, height, rgba) => {
+    let bytes = null;
+    try { const bin = atob(String(rgba)); bytes = new Uint8ClampedArray(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch { bytes = null; }
+    const ctx = bytes && width >= 1 && height >= 1 && bytes.length === width * height * 4 ? (preview.width = width, preview.height = height, preview.getContext('2d')) : null;
+    const image = ctx?.createImageData(width, height);
+    if (!ctx || !image) { bytes?.fill(0); return false; }
+    image.data.set(bytes); ctx.putImageData(image, 0, 0); bytes.fill(0);
+    return true;
+  };
+  const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  /** What the media slot shows for the selected tab: the held photo's thumbnail, a glyph (a video, or a photo with no thumbnail) and a video's length. */
+  const showMedia = () => {
+    const held = media !== null && media.kind === kind;
+    scrim.dataset.media = media === null ? 'none' : media.kind;
+    preview.hidden = !(held && media.kind === 'photo' && media.pixels);
+    glyph.hidden = !(held && !(media.kind === 'photo' && media.pixels));
+    glyph.setAttribute('aria-label', kind === 'photo' ? 'Selected photo' : 'Selected video');
+    lengthLabel.hidden = !(held && media.kind === 'video'); lengthLabel.textContent = held && media.kind === 'video' ? clock(media.seconds) : '';
+    pickButton.textContent = kind === 'video' ? 'Choose a video' : 'Choose a photo';
+  };
+  const dropHeld = () => { const held = media; media = null; asks++; if (held) discardMain(held.ref); showMedia(); };
+  const selectKind = (index, focus = false) => {
+    tabs.forEach((tab, i) => { tab.setAttribute('aria-selected', i === index ? 'true' : 'false'); tab.setAttribute('tabindex', i === index ? '0' : '-1'); });
+    if (kinds[index] !== kind) { kind = kinds[index]; asks++; }
+    scrim.dataset.kind = kind; mediaBox.hidden = kind === 'text'; caption.hidden = kind === 'text'; mediaNote.textContent = '';
+    showMedia(); refresh();
+    if (focus) tabs[index].focus();
+  };
+  const pickMedia = async () => {
+    const b = bridge();
+    if (!b || kind === 'text' || picking || posting) return;
+    const asked = kind, mine = ++asks;
+    picking = true; pickButton.setAttribute('aria-busy', 'true'); mediaNote.textContent = ''; refresh();
+    let answer = null;
+    try { answer = await b.invoke('stories.pickMedia', { kind: asked }); } catch { answer = null; }
+    picking = false; pickButton.removeAttribute('aria-busy'); picks++; scrim.dataset.picks = String(picks);
+    const ok = answer !== null && answer.state === 'picked' && typeof answer.ref === 'string';
+    if (mine !== asks) {
+      // Answered after a tab switch or a close: dropped. The main process replaced what it held with this pick, so the pick is freed there
+      // and whatever this side showed is gone too.
+      if (ok) { media = null; discardMain(answer.ref); showMedia(); }
+      refresh(); return;
+    }
+    if (!ok) { mediaNote.textContent = answer && typeof answer.note === 'string' ? answer.note : ''; refresh(); return; }
+    const pixels = answer.width >= 1 && answer.height >= 1 && paintThumb(answer.width, answer.height, answer.rgba);
+    media = { ref: answer.ref, kind: asked, pixels, seconds: Number.isSafeInteger(answer.seconds) ? answer.seconds : 0 };
+    note.textContent = ''; if (scrim.dataset.state === 'failed') setState('open');
+    showMedia(); refresh();
+  };
   const reset = () => {
     text.value = ''; canvas.dataset.font = fonts[0]; select(0); showLink(''); closeForm(); linkInput.value = '';
-    linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); note.textContent = ''; discard.hidden = true; refresh();
+    linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); note.textContent = ''; discard.hidden = true; caption.value = ''; dropHeld(); selectKind(0); refresh();
     listsAsk++; listsBox.textContent = ''; radios.dataset.lists = '0'; chooseRow(mine); resetList();
   };
   const open = (from) => {
@@ -100,15 +172,20 @@
     linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); showLink(value); closeForm(); linkInput.value = ''; linkButton.focus();
   };
   const send = async () => {
-    const b = bridge(), row = selectedRow();
-    if (posting || blank() || !b) return;
+    const b = bridge(), row = selectedRow(), sent = kind, held = media;
+    if (posting || picking || !canPost() || !b) return;
     posting = true; refresh(); scrim.setAttribute('aria-busy', 'true'); setState('posting'); note.textContent = '';
     let answer = null;
     try {
-      answer = await b.invoke('stories.post', { text: String(text.value), background: canvas.dataset.background, font: canvas.dataset.font, link, audience: row.dataset.audience });
+      answer = sent === 'text'
+        ? await b.invoke('stories.post', { text: String(text.value), background: canvas.dataset.background, font: canvas.dataset.font, link, audience: row.dataset.audience })
+        : await b.invoke('stories.postMedia', { media: held.ref, caption: captionText(), audience: row.dataset.audience });
     } catch { answer = null; }
     posting = false; scrim.removeAttribute('aria-busy'); posts++; scrim.dataset.posts = String(posts);
-    if (answer && answer.state === 'posted') { close(); return; }
+    // A posted media is already gone in main (nothing to discard); a failed one stays held, with its caption, for the retry.
+    if (answer && answer.state === 'posted') { media = null; close(); return; }
+    // `refused` for media: the main process no longer holds that ref (or the audience went stale), so the stale media is dropped here.
+    if (answer && answer.state === 'refused' && sent !== 'text' && media === held) { media = null; showMedia(); }
     setState('failed'); note.textContent = answer && typeof answer.note === 'string' ? answer.note : ''; refresh();
     if (answer && answer.state === 'refused' && row !== mine) void loadLists();
   };
@@ -188,12 +265,22 @@
 
   /** The focusable controls of the dialog on top, in Tab order (the discard confirm, then the list dialog, while they show). */
   const focusables = () => (!discard.hidden ? [keep, discardButton] : !dialog.hidden ? [nameField, ...candidates.map((c) => c.node), listCancel, listSave]
-    : [cancel, text, fontButton, linkButton, chipRemove, linkInput, linkAdd, swatches.find((s) => s.getAttribute('tabindex') === '0'),
-      rows().find((r) => r.getAttribute('tabindex') === '0'), newList, post])
+    : [cancel, tabs.find((t) => t.getAttribute('tabindex') === '0'), ...(kind === 'text' ? [text, fontButton, linkButton, chipRemove, linkInput, linkAdd,
+      swatches.find((s) => s.getAttribute('tabindex') === '0')] : [pickButton, caption]), rows().find((r) => r.getAttribute('tabindex') === '0'), newList, post])
     .filter((node) => node && shown(node) && !node.disabled);
 
   for (const button of openers) button.addEventListener('click', (event) => { if (event.isTrusted) open(button); });
   text.addEventListener('input', () => { refresh(); if (scrim.dataset.state === 'failed') setState('open'); });
+  caption.addEventListener('input', () => { if (scrim.dataset.state === 'failed') setState('open'); });
+  pickButton.addEventListener('click', (event) => { if (event.isTrusted) void pickMedia(); });
+  for (const tab of tabs) tab.addEventListener('click', (event) => { if (event.isTrusted) selectKind(tabs.indexOf(tab), true); });
+  tablist.addEventListener('keydown', (event) => {
+    const at = tabs.indexOf(event.target), last = tabs.length - 1;
+    if (!event.isTrusted || at < 0) return;
+    const next = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: last }[event.key];
+    if (next === undefined) return;
+    event.preventDefault(); selectKind((next + tabs.length) % tabs.length, true);
+  });
   fontButton.addEventListener('click', (event) => {
     if (!event.isTrusted) return;
     canvas.dataset.font = fonts[(fonts.indexOf(canvas.dataset.font) + 1) % fonts.length];
@@ -227,7 +314,7 @@
   listSave.addEventListener('click', (event) => { if (event.isTrusted) void saveList(); });
   post.addEventListener('click', (event) => { if (event.isTrusted) void send(); });
   cancel.addEventListener('click', (event) => { if (event.isTrusted) askClose(); });
-  keep.addEventListener('click', (event) => { if (event.isTrusted) { discard.hidden = true; text.focus(); } });
+  keep.addEventListener('click', (event) => { if (event.isTrusted) { discard.hidden = true; focusMain(); } });
   discardButton.addEventListener('click', (event) => { if (event.isTrusted) close(); });
   // On <body>, not the scrim: a press on the scrim or a non-focusable part of the panel leaves focus on <body>, whose keydown
   // never passes through the scrim; read here, Escape and the Tab wrap still act while the dialog is open.
@@ -235,7 +322,7 @@
     if (!event.isTrusted || scrim.hidden) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!discard.hidden) { discard.hidden = true; text.focus(); } else if (!dialog.hidden) closeList(); else askClose();
+      if (!discard.hidden) { discard.hidden = true; focusMain(); } else if (!dialog.hidden) closeList(); else askClose();
     } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && discard.hidden && dialog.hidden) {
       event.preventDefault(); void send();
     } else if (event.key === 'Tab') {

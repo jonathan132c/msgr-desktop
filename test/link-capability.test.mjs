@@ -127,6 +127,8 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
       'profile-edit-first', 'profile-edit-last', 'profile-edit-about',
       // MSGR-23.20-DESKTOP: New story's link field, inside the #story-compose dialog hidden in the markup (asserted below).
       'story-link-input',
+      // MSGR-23.21-DESKTOP: New story's caption field (Photo / Video tabs), inside the same hidden dialog; at most 200 characters, leaves only through stories.postMedia.
+      'story-caption',
       // MSGR-23.22-DESKTOP: New custom list's name field, inside the same hidden dialog; it holds a list's own name and leaves only through stories.createList.
       'story-list-name']);
   assert.match(html, /<section id="story-compose" class="story-compose"[^>]* hidden>/, 'the New story dialog is hidden in the markup');

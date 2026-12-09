@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
-import { storyComposeChecks, storyListsChecks } from './story-compose.mjs';
+import { storyComposeChecks, storyListsChecks, storyMediaChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
@@ -216,6 +216,7 @@ export const requiredChecks = Object.freeze([
   'MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
   ...storyComposeChecks,
   ...storyListsChecks,
+  ...storyMediaChecks,
   'the theme toggle switches the shared tokens to light and back',
   accentFadeCheck,
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',

@@ -60,7 +60,7 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     timestamp / targetTimestamp, a non-uuid targetAuthorAci or a non-boolean unpin is null (malformed); an ABSENT unpin reads
  *     false (the producer's rule). Which message it may reach and the 3-per-chat limit are the receiver's rules (pins.ts).
  *   - story {v, kind, timestamp, text {body, background, font} | attachment, caption?, link {url}?, groupId?} (MSGR-23.4-DESKTOP
- *     reads it; MSGR-23.20-DESKTOP encodeStory writes text stories in the producer's field order; the producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, vectors story-text / story-photo-group /
+ *     reads it; MSGR-23.20-DESKTOP encodeStory writes text stories and MSGR-23.21-DESKTOP encodeStoryMedia photo / video stories in the producer's field order; the producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, vectors story-text / story-photo-group /
  *     story-text-and-attachment / story-http-link, copied into this repo's docs/content-schema.md): EXACTLY one of `text` or
  *     `attachment` (one pointer, attachments-codec.ts decodeFile), `text.background` one of storyBackgrounds and `text.font`
  *     one of storyFonts (exact strings), `link.url` https only, `groupId` the producer's safe groupKey path segment. Unlike every other kind, a story
@@ -218,6 +218,27 @@ export function encodeStory(timestamp: number, text: StoryText, opts: { caption?
     || (caption !== null && typeof caption !== 'string') || (link !== null && !httpsUrl(link))) throw new Error('story refused');
   const doc = { v: syncDocumentVersion, kind: storyKind, timestamp, text: { body: text.body, background: text.background, font: text.font },
     ...(caption !== null ? { caption } : {}), ...(link !== null ? { link: { url: link } } : {}) };
+  return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
+}
+
+/** MSGR-23.21-DESKTOP: the longest caption this computer posts on a photo / video story (UTF-16 code units; a send-side rule: readStory takes any string). */
+export const maxStoryCaptionLength = 200;
+/** The pointer's keys in the PRODUCER's order (msgr-android AttachmentJson.writePointer; the story-photo-group vector's bytes). */
+export const storyPointerOrder = Object.freeze(['attachmentId', 'key', 'nonce', 'digest', 'size', 'contentType', 'fileName', 'duration', 'viewOnce', 'width', 'height'] as const);
+/**
+ * MSGR-23.21-DESKTOP: the padded bytes of one photo / video story as this computer posts it, in the PRODUCER's field order
+ * {v, kind, timestamp, attachment {attachmentId, key, nonce, digest, size, contentType, fileName?, duration?, viewOnce, width?, height?},
+ * caption?, groupId?} (msgr-android StoryJson.putStory + AttachmentJson.writePointer; the story-photo-group vector's exact bytes),
+ * NOT canonicalJson's sorted keys. ONE pointer, exactly what attachments.ts uploadStory returned, the same for every recipient.
+ * Throws on anything a receiver would reject: a pointer decodeFile would refuse, a caption past maxStoryCaptionLength or not a
+ * string, an unsafe groupId or a bad timestamp. Absent optional fields are omitted. Nothing logs.
+ */
+export function encodeStoryMedia(timestamp: number, file: AttachmentFile, opts: { caption?: string | null; groupId?: string | null } = {}): Buffer {
+  const caption = opts.caption ?? null, groupId = opts.groupId ?? null;
+  if (!count(timestamp) || (caption !== null && (typeof caption !== 'string' || caption.length > maxStoryCaptionLength)) || (groupId !== null && !isStoryGroupId(groupId))) throw new Error('story refused');
+  const wire = encodeFileValue(file), pointer: Record<string, unknown> = {};
+  for (const key of storyPointerOrder) if (wire[key] !== undefined) pointer[key] = wire[key];
+  const doc = { v: syncDocumentVersion, kind: storyKind, timestamp, attachment: pointer, ...(caption !== null ? { caption } : {}), ...(groupId !== null ? { groupId } : {}) };
   return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
 }
 

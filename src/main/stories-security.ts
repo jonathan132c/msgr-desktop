@@ -1,4 +1,4 @@
-import { httpsUrl, maxStoryBodyLength, storyFonts } from './messages-codec.js';
+import { httpsUrl, maxStoryBodyLength, maxStoryCaptionLength, storyFonts } from './messages-codec.js';
 
 /**
  * The stories capabilities' reviewed shapes (MSGR-23.4-DESKTOP's three, moved here unchanged, MSGR-23.20-DESKTOP's stories.post and
@@ -17,6 +17,15 @@ import { httpsUrl, maxStoryBodyLength, storyFonts } from './messages-codec.js';
  *     accepted direct conversations a new list may hold, by opaque per-launch ref and the chat's name only.
  *   - stories.createList {name, refs} -> {schemaVersion, state, ref}: saves ONE list from candidate refs (space-joined, distinct);
  *     the answer is `saved` with the new list's ref or `unavailable` with ''. A refusal throws, never answers.
+ *   - stories.pickMedia {kind} -> {schemaVersion, state, kind, ref, note, width, height, rgba, seconds} (MSGR-23.21-DESKTOP): the MAIN process
+ *     opens the OS dialog (story-media.ts); the answer is a closed state word, the kind echoed, the opaque 32-hex per-pick ref only on
+ *     `picked`, the main process's own refusal note (storyMediaNote: exactly the ticket's 'Videos can be up to 30 seconds' for too-long), a
+ *     picked photo's <= 160 px sanitized thumbnail (width / height 1..160 and exactly width x height x 4 bytes of canonical base64, else
+ *     0 / 0 / '') and a picked video's whole seconds (1..30; 0 otherwise). No path, name, byte, pointer or key crosses.
+ *   - stories.discardMedia {ref} -> {schemaVersion, done}: drops the held media (zeroed) the ref names.
+ *   - stories.postMedia {media, caption, audience} -> {schemaVersion, state, note}: posts the held media by its ref as ONE photo or video
+ *     story (stories-post.ts postMedia). Bounded here before any handler runs: a 32-hex media ref, a caption of at most
+ *     maxStoryCaptionLength UTF-16 units, the audience rule; the answer is stories.post's (a closed state word, the failure note exactly on `failed`).
  */
 const s = 'string', n = 'number', b = 'boolean';
 export const storyCapabilities = Object.freeze({
@@ -32,6 +41,10 @@ export const storyCapabilities = Object.freeze({
   'stories.listCandidates': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, count: n }) }),
   'stories.listCandidate': Object.freeze({ request: Object.freeze({ index: n }), response: Object.freeze({ schemaVersion: n, found: b, ref: s, name: s }) }),
   'stories.createList': Object.freeze({ request: Object.freeze({ name: s, refs: s }), response: Object.freeze({ schemaVersion: n, state: s, ref: s }) }),
+  'stories.pickMedia': Object.freeze({ request: Object.freeze({ kind: s }),
+    response: Object.freeze({ schemaVersion: n, state: s, kind: s, ref: s, note: s, width: n, height: n, rgba: s, seconds: n }) }),
+  'stories.discardMedia': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, done: b }) }),
+  'stories.postMedia': Object.freeze({ request: Object.freeze({ media: s, caption: s, audience: s }), response: Object.freeze({ schemaVersion: n, state: s, note: s }) }),
 } as const);
 export interface StoriesContract {
   'stories.status': { request: Record<string, never>; response: { schemaVersion: number; enabled: boolean; rows: number; revision: number } };
@@ -43,6 +56,9 @@ export interface StoriesContract {
   'stories.listCandidates': { request: Record<string, never>; response: { schemaVersion: number; count: number } };
   'stories.listCandidate': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string } };
   'stories.createList': { request: { name: string; refs: string }; response: { schemaVersion: number; state: string; ref: string } };
+  'stories.pickMedia': { request: { kind: string }; response: { schemaVersion: number; state: string; kind: string; ref: string; note: string; width: number; height: number; rgba: string; seconds: number } };
+  'stories.discardMedia': { request: { ref: string }; response: { schemaVersion: number; done: boolean } };
+  'stories.postMedia': { request: { media: string; caption: string; audience: string }; response: { schemaVersion: number; state: string; note: string } };
 }
 /**
  * stories.post's background WORDS, index-aligned with messages-codec.ts storyBackgrounds (Moss first ... Rose last): the renderer
@@ -69,9 +85,57 @@ const refsOk = (refs: unknown) => {
   const tokens = refs.split(' ');
   return tokens.length >= 1 && tokens.length <= maxStoryListMembers && tokens.every((t) => storyListRef.test(t)) && new Set(tokens).size === tokens.length;
 };
+/** MSGR-23.21-DESKTOP: the kinds a story's media is picked as, the closed pick states and the post states (a media post answers stories.post's). */
+export const storyMediaKinds = Object.freeze(['photo', 'video'] as const);
+export const storyPickStates = Object.freeze(['picked', 'cancelled', 'too-long', 'too-large', 'unsupported', 'malformed', 'failed', 'unavailable'] as const);
+export type StoryMediaKind = (typeof storyMediaKinds)[number];
+export type StoryPickState = (typeof storyPickStates)[number];
+/** The ticket's exact copy for a video past 30 seconds. */
+export const storyVideoTooLongNote = 'Videos can be up to 30 seconds';
+const photoNotes: Readonly<Partial<Record<StoryPickState, string>>> = Object.freeze({
+  // The photo refusals reuse compose.js's existing image wording (MSGR-14.20-DESKTOP): the same sanitizer refuses them.
+  unsupported: "This image type can't be sent yet: its hidden details (like location) can't be removed. Send a JPEG or PNG instead.",
+  malformed: "This image couldn't be checked for hidden details (like location), so it wasn't sent.",
+  'too-large': 'This image is too large to remove its hidden details (like location). Images can be up to 32 MB.',
+});
+const videoNotes: Readonly<Partial<Record<StoryPickState, string>>> = Object.freeze({
+  'too-long': storyVideoTooLongNote,
+  'too-large': 'This video is too large. Videos can be up to 100 MB.',
+  unsupported: "This video type isn't supported yet. Choose an MP4 or MOV video.",
+  malformed: "This video couldn't be read, so it wasn't added.",
+});
+/** The failure copy of a pick that could not complete, whatever the kind. */
+const pickFailedNote = "Couldn't open that file. Try again.";
+/**
+ * The main process's ONE copy for a pick (the renderer shows it as given): '' for `picked` and `cancelled`, the kind's own refusal, the
+ * shared failure line for `failed` / `unavailable`; null for a combination that cannot happen (a photo is never `too-long`), which a
+ * response check then refuses.
+ */
+export function storyMediaNote(kind: unknown, state: unknown): string | null {
+  if ((kind !== 'photo' && kind !== 'video') || !(storyPickStates as readonly unknown[]).includes(state)) return null;
+  const st = state as StoryPickState;
+  if (st === 'picked' || st === 'cancelled') return '';
+  if (st === 'failed' || st === 'unavailable') return pickFailedNote;
+  return (kind === 'photo' ? photoNotes : videoNotes)[st] ?? null;
+}
+/** width / height 1..160 with exactly width x height x 4 canonical base64 bytes, or 0 / 0 / '' (the attachments.thumbnail rule). */
+function pixelsOk(width: unknown, height: unknown, rgba: unknown): boolean {
+  if (width === 0 && height === 0 && rgba === '') return true;
+  if (!natural(width, 160) || !natural(height, 160) || Number(width) < 1 || Number(height) < 1 || typeof rgba !== 'string') return false;
+  const size = Number(width) * Number(height) * 4;
+  if (rgba.length !== Math.ceil(size / 3) * 4) return false;
+  const bytes = Buffer.from(rgba, 'base64');
+  return bytes.length === size && bytes.toString('base64') === rgba;
+}
 /** Request bounds beyond the field types (stories-post.ts re-validates the whole input again; the link by messages-codec.ts httpsUrl). */
 export function storiesRequestOk(channel: string, p: Record<string, unknown>): boolean {
   if (channel === 'stories.createList') return storyListNameOk(p.name) && refsOk(p.refs);
+  if (channel === 'stories.pickMedia') return (storyMediaKinds as readonly unknown[]).includes(p.kind);
+  if (channel === 'stories.discardMedia') return storyListRef.test(p.ref as string);
+  if (channel === 'stories.postMedia') {
+    const { media, caption, audience } = p as { media: string; caption: string; audience: string };
+    return storyListRef.test(media) && caption.length <= maxStoryCaptionLength && (audience === 'my-story' || storyListRef.test(audience));
+  }
   if (channel !== 'stories.post') return true;
   const { text, background, font, link, audience } = p as { text: string; background: string; font: string; link: string; audience: string };
   return text.trim() !== '' && text.length <= maxStoryBodyLength && (storyBackgroundNames as readonly string[]).includes(background)
@@ -85,7 +149,17 @@ export function storiesRequestOk(channel: string, p: Record<string, unknown>): b
  */
 export function storiesResponseOk(channel: string, v: Record<string, unknown>): boolean {
   switch (channel) {
-    case 'stories.post': return v.schemaVersion === 1 && (storyPostStates as readonly unknown[]).includes(v.state) && v.note === (v.state === 'failed' ? storyPostFailedNote : '');
+    case 'stories.post':
+    case 'stories.postMedia': return v.schemaVersion === 1 && (storyPostStates as readonly unknown[]).includes(v.state) && v.note === (v.state === 'failed' ? storyPostFailedNote : '');
+    case 'stories.discardMedia': return v.schemaVersion === 1;
+    case 'stories.pickMedia': {
+      const note = v.schemaVersion === 1 && (storyPickStates as readonly unknown[]).includes(v.state) ? storyMediaNote(v.kind, v.state) : null;
+      if (note === null || v.note !== note || !pixelsOk(v.width, v.height, v.rgba)) return false;
+      if (v.state !== 'picked') return v.ref === '' && v.width === 0 && v.seconds === 0;
+      if (typeof v.ref !== 'string' || !storyListRef.test(v.ref)) return false;
+      // A picked video has seconds (<= 30, rounded up) and no pixels; a picked photo has no seconds (its thumbnail may be absent: progressive JPEG).
+      return v.kind === 'video' ? v.width === 0 && natural(v.seconds, 30) && Number(v.seconds) >= 1 : v.seconds === 0;
+    }
     case 'stories.createList': return v.schemaVersion === 1 && (storyListStates as readonly unknown[]).includes(v.state)
       && (v.state === 'saved' ? typeof v.ref === 'string' && storyListRef.test(v.ref) : v.ref === '');
     case 'stories.customLists': return v.schemaVersion === 1 && natural(v.count, maxStoryLists) && natural(v.revision);

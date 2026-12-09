@@ -1,0 +1,93 @@
+# Blackboard contract record for MSGR-23.21-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# Posting a PHOTO or VIDEO story from desktop. The story document and its send side are MSGR-23.20-DESKTOP's (contracts/msgr-23-20-desktop.yaml
+# sendSide, which this ticket extends with the attachment variant: the docs/content-schema.md story-photo-group vector shared with
+# MSGR-23.4-DESKTOP, Android and iOS); this record adds the three renderer-reachable capabilities that pick, discard and post the media, and
+# the privacy boundary around the file. test/architecture-record.test.mjs keeps the capability list below and the registry in
+# src/main/security.ts in agreement; test/story-contract.test.mjs pins the attachment send side to the production codec (src/main/messages-codec.ts
+# encodeStoryMedia reproduces the story-photo-group vector byte for byte, 406 bytes padded to 480).
+# No receipts script: this record publishes no new producer; it writes the published MSGR-23.2-ANDROID content-document-story with an
+# attachment pointer, uploaded through the MSGR-14.10-DESKTOP path over the MSGR-5.1-SERVER object store (the MSGR-5.5-IOS chunked AEAD).
+key: MSGR-23.21-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, answers re-derived):
+#   stories.pickMedia {kind photo | video} -> {state picked | cancelled | too-long | too-large | unsupported | malformed | failed | unavailable,
+#   kind, ref, note, width, height, rgba, seconds}: the MAIN process opens the OS file dialog and reads the file; a photo is stripped of its
+#   Exif / GPS in the isolated media worker (MSGR-14.20-DESKTOP) and only the sanitized bytes are kept; a video's duration is read from its
+#   container in the same worker (src/main/video-meta.ts) and one longer than 30 seconds is refused with the main process's note "Videos can
+#   be up to 30 seconds". ref is an opaque per-pick 32-hex handle (only on picked); width / height / rgba are a picked photo's sanitized
+#   thumbnail of at most 160 px (0 / 0 / '' otherwise); seconds a picked video's whole seconds.
+#   stories.discardMedia {ref} -> {done}: drops the held media (its bytes zeroed).
+#   stories.postMedia {media, caption, audience} -> {state posted | failed | refused | unavailable, note}: posts the held media by its ref as ONE
+#   story (a caption of at most 200 characters, audience my-story or a stories.customList ref); the failure note is "Couldn't post. Check your
+#   connection." The renderer names no file, path, pointer or key.
+exposedSurface:
+  capabilities:
+    - stories.pickMedia
+    - stories.discardMedia
+    - stories.postMedia
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+dependsOn:
+- name: msgr-server-envelope-type-v1
+  requires:
+    fields:
+    - type
+    wire:
+      type:
+        name: type
+        nullable: false
+        optional: false
+        enum:
+        - prekey
+        - ciphertext
+        - receipt
+        - typing
+        - sync
+        - call
+        - story
+- name: content-document-story
+  requires:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - attachment
+    - caption
+    - groupId
+    - attachment.attachmentId
+    - attachment.key
+    - attachment.nonce
+    - attachment.digest
+    - attachment.size
+    - attachment.contentType
+    - attachment.fileName
+    - attachment.duration
+    - attachment.viewOnce
+    - attachment.width
+    - attachment.height
+    vectors:
+    - story-text
+    - story-photo-group
+    - story-text-and-attachment
+    - story-http-link
+
+sendSide:
+  extends: 'contracts/msgr-23-20-desktop.yaml sendSide: attachmentFieldOrder, pointerFieldOrder and attachmentVector declare this ticket''s variant; the text variant is unchanged'
+  upload: 'ONE upload per held media: src/main/attachments.ts uploadStory seals the (sanitized) bytes with the MSGR-5.5-IOS chunked AEAD (fresh key and nonce), POST /v1/attachments/upload-url for the sealed length and the signed PUT to the object store (the MSGR-14.10-DESKTOP path); it writes no record or blob and never sends a message; the returned pointer (fileName null, viewOnce false, the plaintext size, width, height, duration) is cached on the held media, so a retry never uploads again'
+  document: 'src/main/messages-codec.ts encodeStoryMedia writes the producer field order {v, kind, timestamp, attachment {attachmentId, key, nonce, digest, size, contentType, fileName?, duration?, viewOnce, width?, height?}, caption?, groupId?}, then pads; ONE document per post, the SAME pointer for every recipient device; it throws on a pointer decodeFile refuses, a caption over 200 characters, an unsafe groupId or a bad timestamp'
+  envelope: 'unchanged from MSGR-23.20-DESKTOP: sealed per recipient device (messages.ts storyLane) and sent under envelope type story via delivery.ts sendNow (ids story-<timestamp>-<aci>), a 409 / 410 corrected by messages-policy.ts correctDirectDevices exactly as for messages, at most 2 corrections per recipient'
+  outcome: 'every recipient reached = posted and the held media is discarded; a refused post or a failed upload = failed with the main-process note and the renderer keeps the media and caption; an identical retry (same media content, caption and audience) reuses the timestamp and reaches only the unreached recipients, with no second upload'
+  video: 'a video is uploaded as the file it is (an ISO base media file: MP4 / M4V / QuickTime MOV, not fragmented) with contentType video/mp4 or video/quicktime and its duration in milliseconds; edit lists are ignored when measuring it'
+
+privacy:
+  renderer: 'the renderer gets back only an opaque per-pick ref, a state word, the main process''s own note, a photo''s sanitized thumbnail pixels (at most 160 px) and a video''s whole seconds; no path, file name, byte, pointer or key crosses; it holds no filesystem or network capability and has no file input'
+  main: 'the file is read in the main process; a photo''s original bytes are zeroed once the worker returned the sanitized copy; a refused or discarded pick is zeroed; one media is held at a time; nothing about a pick or a story (name, path, caption, key, pointer) is logged'
+  namedGap: 'a video''s own metadata atoms (location, device) are uploaded as they are: only images have a sanitizer (MSGR-14.20-DESKTOP); a reviewer may require neutralizing them in the worker'
+
+prerequisites:
+  blockedBy: 'MSGR-14.10-DESKTOP (the upload path), MSGR-14.20-DESKTOP (the image strip), MSGR-23.4-DESKTOP (the story document), MSGR-23.20-DESKTOP (the audience resolution and fan-out this extends)'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/StoryCompose.dc.html (claude.ai artifact JFYEPyG36XYffcSr2oavRU): the header Text / Photo / Video tablist on --surface (radius 14, padding 3, 14 px 600, tabs 8 px 16 px radius 11, the selected tab on --raised)'
+  namedGaps: 'no artboard for the Photo / Video canvas content, the Choose button, the caption field or the media notes (they reuse the canvas, link-field and swatch-row values named in src/renderer/story-compose.css); the artboard''s tab is under the 44 px target and copied as designed; a video has no preview frame (no video decoder in the isolated worker); the video notes and the pick-failure note are new main-process copy; the own story is not stored or listed here'
+  deferredObservations: 'NOT established here: a live phone receiving, downloading and playing a desktop-posted photo or video story over the live relay, the real OS file dialog appearing, and the dialog in the packaged production window'

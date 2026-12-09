@@ -26,8 +26,14 @@
  * text (link-preview-html.ts); preview() answers only {title, description} (each a string of at most maxPreviewField code units,
  * or null) and checkPreviewReply() re-derives that (no bytes, nothing else). A crash, hang or off-shape reply rejects like
  * every request: the main process never parses the page itself.
+ * MSGR-23.21-DESKTOP: a request with purpose 'video' hands the worker a picked story video (at most videoMaxBytes, the attachment cap)
+ * to read the CONTAINER'S duration from (video-meta.ts, metadata only, no frame decoded); video() answers only {durationMs, width,
+ * height, contentType} and checkVideoReply() re-derives that (no bytes, a closed content type, a positive safe-integer duration, sizes
+ * within videoMaxEdge). The main process never parses the container itself.
  */
 export const mediaProtocol = 'msgr-media-decode/1';
+/** MSGR-23.21-DESKTOP: a story video's bounds in a worker request / reply (mirror attachments-codec.ts attachmentMaxBytes and video-meta.ts's 32-bit tkhd integer part, pinned equal by a test). */
+export const videoMaxBytes = 104_857_600, videoMaxEdge = 65_535;
 /** The thumbnail long edge (mirrors image-decode.ts thumbEdge, which the worker owns; a test pins the two equal). */
 export const thumbEdge = 160;
 /** The viewer rendition's long edge (MSGR-14.11-DESKTOP; mirrors image-decode.ts viewEdge, pinned equal by a test). */
@@ -41,7 +47,12 @@ export const maxFrameJobs = 2, maxFrameInput = 32 * 1_048_576, maxFrameInputs = 
 /** Admission pressure is distinct from a worker failure; only the main service translates it to an IPC state. */
 export class MediaFramesBusy extends Error { constructor() { super('media frames busy'); } }
 export type MediaFormat = 'jpeg' | 'png' | 'gif';
-export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' | 'preview' }>;
+export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' | 'preview' | 'video' }>;
+/** MSGR-23.21-DESKTOP: a picked story video's container facts (video-meta.ts): never the video bytes. */
+export type MediaVideo = Readonly<{ durationMs: number; width: number; height: number; contentType: 'video/mp4' | 'video/quicktime' }>;
+export type MediaVideoReply = Readonly<{ v: typeof mediaProtocol; id: number; ok: true; video: MediaVideo }>
+  | Readonly<{ v: typeof mediaProtocol; id: number; ok: false; reason: 'unsupported' | 'malformed' }>;
+export type MediaVideoResult = Readonly<{ ok: true; video: MediaVideo }> | Readonly<{ ok: false; reason: 'unsupported' | 'malformed' }>;
 /** MSGR-14.16-DESKTOP: a preview field's bound in a worker reply (mirrors link-preview-html.ts maxPreviewField, pinned equal by a test). */
 export const maxPreviewField = 1000;
 export type MediaPreview = Readonly<{ title: string | null; description: string | null }>;
@@ -93,6 +104,8 @@ export interface MediaDecoder {
   frames(bytes: Uint8Array, signal?: AbortSignal): Promise<MediaFramesResult>;
   /** MSGR-14.16-DESKTOP: the title / description of a fetched page, read as text in the worker; rejects on any failure (a refusal too). */
   preview(page: Uint8Array): Promise<MediaPreview>;
+  /** MSGR-23.21-DESKTOP: a picked story video's duration / size / MIME word, read from its container in the worker; rejects like prepare() (also past videoMaxBytes). */
+  video(bytes: Uint8Array): Promise<MediaVideoResult>;
   stop(): void;
 }
 
@@ -185,6 +198,20 @@ export function checkFramesReply(reply: unknown, id: number): MediaFramesResult 
   return { ok: true, frames: { width: f.width as number, height: f.height as number, plays: f.plays as number, delays: [...f.delays as number[]], rgba: f.rgba } };
 }
 
+/**
+ * MSGR-23.21-DESKTOP: a purpose 'video' reply re-derived: the right id/protocol, no bytes, exactly {durationMs, width, height,
+ * contentType}: a positive safe-integer duration, 0..videoMaxEdge sizes (0 = the file names none) and a closed content type; a refusal
+ * names `unsupported` or `malformed` only. Anything else is null (the worker is then killed, never trusted).
+ */
+export function checkVideoReply(reply: unknown, id: number): MediaVideoResult | null {
+  if (!isObject(reply) || reply.v !== mediaProtocol || reply.id !== id || typeof reply.ok !== 'boolean' || 'bytes' in reply) return null;
+  if (!reply.ok) return reply.reason === 'unsupported' || reply.reason === 'malformed' ? { ok: false, reason: reply.reason } : null;
+  const v = reply.video;
+  if (!isObject(v) || Object.keys(v).sort().join() !== 'contentType,durationMs,height,width' || !inRange(v.durationMs, 1, Number.MAX_SAFE_INTEGER)
+    || !inRange(v.width, 0, videoMaxEdge) || !inRange(v.height, 0, videoMaxEdge) || (v.contentType !== 'video/mp4' && v.contentType !== 'video/quicktime')) return null;
+  return { ok: true, video: { durationMs: v.durationMs as number, width: v.width as number, height: v.height as number, contentType: v.contentType } };
+}
+
 const previewField = (v: unknown) => v === null || (typeof v === 'string' && v.length <= maxPreviewField);
 /** MSGR-14.16-DESKTOP: a purpose 'preview' reply re-derived: the right id/protocol, ok, no bytes, exactly {title, description} each a bounded string or null. */
 export function checkPreviewReply(reply: unknown, id: number): MediaPreview | null {
@@ -201,14 +228,15 @@ export function checkPreviewReply(reply: unknown, id: number): MediaPreview | nu
 export function createMediaDecoder(spawn: () => MediaChannel, options: { timeoutMs?: number; timer?: (fn: () => void, ms: number) => () => void } = {}): MediaDecoder {
   const timeoutMs = options.timeoutMs ?? mediaTimeoutMs;
   const timer = options.timer ?? ((fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); });
-  type Purpose = 'prepare' | 'view' | 'frames' | 'preview';
+  type Purpose = 'prepare' | 'view' | 'frames' | 'preview' | 'video';
   type Job = { bytes: Uint8Array | null; size: number; purpose: Purpose; signal?: AbortSignal; detach: () => void;
     resolve: (r: unknown) => void; reject: (e: Error) => void };
   const queue: Job[] = [];
   let channel: MediaChannel | null = null, next = 1, stopped = false, frameJobs = 0, frameBytes = 0;
   let pending: { id: number; job: Job; cancel: () => void } | null = null;
   const checks: Record<Purpose, (reply: unknown, id: number, input: Uint8Array) => unknown> = { prepare: checkReply,
-    view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id), preview: (reply, id) => checkPreviewReply(reply, id) };
+    view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id), preview: (reply, id) => checkPreviewReply(reply, id),
+    video: (reply, id) => checkVideoReply(reply, id) };
   const finish = (job: Job, error: Error | null, result?: unknown) => {
     job.detach(); job.detach = () => undefined; job.signal = undefined; job.bytes = null;
     if (job.purpose === 'frames') { frameJobs--; frameBytes -= job.size; }
@@ -262,6 +290,7 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
     if (purpose === 'frames' && (bytes.length > maxFrameInput || frameJobs >= maxFrameJobs || frameBytes + bytes.length > maxFrameInputs)) {
       return Promise.reject(new MediaFramesBusy());
     }
+    if (purpose === 'video' && bytes.length > videoMaxBytes) return Promise.reject(new Error('media refused'));
     return new Promise<unknown>((resolve, reject) => {
       const job: Job = { bytes, size: bytes.length, purpose, signal, resolve, reject, detach: () => undefined };
       if (purpose === 'frames') { frameJobs++; frameBytes += bytes.length; }
@@ -280,6 +309,7 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
     view: (bytes: Uint8Array) => enqueue(bytes, 'view') as Promise<MediaViewResult>,
     frames: (bytes: Uint8Array, signal?: AbortSignal) => enqueue(bytes, 'frames', signal) as Promise<MediaFramesResult>,
     preview: (page: Uint8Array) => enqueue(page, 'preview') as Promise<MediaPreview>,
+    video: (bytes: Uint8Array) => enqueue(bytes, 'video') as Promise<MediaVideoResult>,
     stop() {
       stopped = true;
       const c = channel; channel = null;

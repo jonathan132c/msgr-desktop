@@ -118,9 +118,17 @@ test('isolation: the sanitizers and the decoders are imported ONLY by the media 
     "import { animBudget, animEdge, gifFrames, gifRendition, isGif, sanitizeGif } from './image-gif.js';", "import { sanitizeImage } from './image-metadata.js';",
     // MSGR-14.16-DESKTOP: the link preview page parser (text only, imported nowhere else: test/link-preview-fetch.test.mjs).
     "import { parsePreviewHtml } from './link-preview-html.js';",
-    "import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type MediaReply, type MediaViewReply } from './media-decoder.js';"]);
+    "import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type MediaReply, type MediaVideoReply, type MediaViewReply } from './media-decoder.js';",
+    // MSGR-23.21-DESKTOP: the story video's container probe (metadata only, imported nowhere else, itself importing nothing).
+    "import { probeVideo } from './video-meta.js';"]);
   assert.deepEqual(importing('link-preview-html'), ['main/media-worker.ts']);
   assert.equal(((await read('main/link-preview-html.ts')).match(/^import [^\n]+$/gm) ?? []).length, 0, 'the page parser imports nothing');
+  assert.deepEqual(importing('video-meta'), ['main/media-worker.ts'], 'MSGR-23.21: only the worker reads a video container');
+  assert.equal(((await read('main/video-meta.ts')).match(/^import [^\n]+$/gm) ?? []).length, 0, 'MSGR-23.21: the container probe imports nothing');
+  // The main-process side never parses a container: story-media.ts asks the worker and keeps only its four-number answer.
+  const storyMedia = await read('main/story-media.ts');
+  assert.doesNotMatch((storyMedia.match(/^import [^\n]+$/gm) ?? []).join('\n'), /video-meta|image-(?:decode|metadata|gif)|node:zlib/, 'MSGR-23.21: story-media.ts imports no parser');
+  assert.doesNotMatch(storyMedia.replace(/\/\*\*[\s\S]*?\*\//g, ''), /moov|mvhd|ftyp|inflateSync/, 'MSGR-23.21: story-media.ts never parses a video or an image');
   // MSGR-14.11-DESKTOP: the viewer's main-process side opens and hands bytes on, but never parses or decodes an image itself.
   const viewer = await read('main/attachment-viewer.ts');
   assert.doesNotMatch(viewer, /from '\.\/image-(?:decode|metadata)\.js'|from 'node:zlib'|inflateSync/);
