@@ -113,9 +113,9 @@ export function createDom() {
     scroll.top = next;
     queueMicrotask(() => { for (const fn of documentListeners.scroll ?? []) fn({ type: 'scroll', target: document, isTrusted: true }); });
   };
-  /** Dispatches a bubbling event; `isTrusted` false is a script-made event. */
-  const dispatch = (node, type, { isTrusted = true, key } = {}) => {
-    const event = { type, target: node, isTrusted, key, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  /** Dispatches a bubbling event; `isTrusted` false is a script-made event. MSGR-23.20-DESKTOP: other fields (ctrlKey, metaKey, shiftKey) are copied onto it. */
+  const dispatch = (node, type, { isTrusted = true, key, ...fields } = {}) => {
+    const event = { ...fields, type, target: node, isTrusted, key, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
     for (let at = node; at; at = at.parentNode) for (const fn of at.listeners[type] ?? []) fn(event);
     return event;
   };
