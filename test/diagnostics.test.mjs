@@ -613,6 +613,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const storyPost = await readFile(new URL('contracts/msgr-23-20-desktop.yaml', root), 'utf8');
   const storyPostList = [...(storyPost.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual(storyPostList, ['stories.post']);
+  // MSGR-23.22-DESKTOP: the story custom lists, right after posting.
+  const storyLists = await readFile(new URL('contracts/msgr-23-22-desktop.yaml', root), 'utf8');
+  const storyListsList = [...(storyLists.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(storyListsList, ['stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList']);
   // MSGR-16.1-DESKTOP: the Privacy screen.
   const privacy = await readFile(new URL('contracts/msgr-16-1-desktop.yaml', root), 'utf8');
   const privacyList = [...(privacy.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
@@ -636,7 +640,7 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...storyPostList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...groupMembersList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...storyPostList, ...storyListsList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...groupMembersList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

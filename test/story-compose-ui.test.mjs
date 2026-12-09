@@ -225,7 +225,9 @@ test('MSGR-23.20 AC5: a refused post keeps the dialog open with the text intact 
 test('MSGR-23.20 AC7: story-compose.js holds no filesystem, network or storage authority; its only bridge call is stories.post; without the bridge nothing throws', async () => {
   const source = await read('src/renderer/story-compose.js');
   assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|WebSocket|EventSource|require\(|import\(|localStorage|sessionStorage|indexedDB|sendBeacon|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  assert.deepEqual([...new Set([...source.matchAll(/invoke\('([a-zA-Z.]+)'/g)].map((m) => m[1]))], ['stories.post']);
+  // MSGR-23.22-DESKTOP: the five custom-list channels join stories.post, in source order (none reads storage or the network either).
+  assert.deepEqual([...new Set([...source.matchAll(/invoke\('([a-zA-Z.]+)'/g)].map((m) => m[1]))],
+    ['stories.post', 'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList']);
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   const ui = await opened('stories-mine', { bridge: false });
   ui.type('Offline'); ui.click(ui.by('story-post')); await ui.idle('no bridge');

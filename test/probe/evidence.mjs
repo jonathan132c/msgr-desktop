@@ -134,7 +134,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-18.3-DESKTOP: the contact profile's renderer script and its theme file, loaded by the entrypoint.
   'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css',
   // MSGR-23.20-DESKTOP: the story poster main.ts composes at launch, the stories channel shapes, and New story's script and theme file.
-  'src/main/stories-post.ts', 'src/main/stories-security.ts', 'src/renderer/story-compose.js', 'src/renderer/story-compose.css']);
+  'src/main/stories-post.ts', 'src/main/stories-security.ts', 'src/renderer/story-compose.js', 'src/renderer/story-compose.css',
+  // MSGR-23.22-DESKTOP: the custom-list service main.ts composes at launch (the sealed list record) and its typed boundary.
+  'src/main/story-lists.ts', 'src/main/story-lists-boundary.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

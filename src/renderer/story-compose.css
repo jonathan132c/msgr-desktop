@@ -6,7 +6,8 @@
    they are named here and selected by the canvas's / swatch's data attribute, never written inline.
    Named gaps: the artboard's 56 px status-bar inset and 844 px phone height are not copied (the dialog is as tall as its content
    and scrolls inside the viewport); its Text / Photo / Video tabs ship with the photo / video piece; it has no artboard for the
-   link field, the link chip or the discard confirm (the confirm reuses workspace.css .folder-confirm); the artboard's Bricolage
+   link field, the link chip or the discard confirm (the confirm reuses workspace.css .folder-confirm), and (MSGR-23.22-DESKTOP) none
+   for the New custom list row or its dialog (named below, in :root); the group story row ships with MSGR-23.10; the artboard's Bricolage
    Grotesque / Hanken Grotesk / JetBrains Mono come from tokens.css's --font-* and fall back to system-ui (the CSP blocks remote font
    sheets and none is bundled). */
 :root {
@@ -64,6 +65,21 @@
   --sc-disabled-opacity: 0.5;
   --sc-chip-radius: 13px;
   --sc-focus-ring: 2px;
+  /* MSGR-23.22: New custom list. The artboard has no custom-list row or dialog (named gap): the row reuses the Send to row's values
+     above and its glyph the radio slot; the dialog's people list takes DesktopAddMembers.dc.html's contact rows (min-height 56px,
+     padding 0 12px, radius 14px, 12px gap, list max-height 440px) and their 22 px / 7 px radius / 2 px border check box. */
+  --sc-new-icon: 12px;                /* the New custom list plus glyph, inside the radio slot (--sc-radio) */
+  --sc-list-row: 56px;
+  --sc-list-row-pad: 0 12px;
+  --sc-list-row-radius: var(--radius-2);
+  --sc-check: 22px;
+  --sc-check-radius: 7px;
+  --sc-check-border: 2px;
+  --sc-check-mark-w: 6px;             /* the check mark: a 6 x 11 px L, 2 px stroke, turned 45 degrees */
+  --sc-check-mark-h: 11px;
+  --sc-check-mark-stroke: 2px;
+  --sc-list-field: var(--size-control);
+  --sc-list-max: 440px;
   /* The six story backgrounds (content-schema.md `story`, the producer's exact strings). */
   --sc-bg-moss: #3E6B14;
   --sc-bg-ocean: #1F5F8B;
@@ -131,6 +147,29 @@
 .story-audience-text { flex: 1; display: flex; flex-direction: column; }
 .story-audience-name { font-weight: 600; font-size: var(--sc-row-title); }
 .story-audience-sub { font-size: var(--sc-row-sub); color: var(--color-muted); }
+/* MSGR-23.22: the New custom list row shares the Send to row's height, padding, gap and 1 px line; its own class keeps `.story-audience-row` the radio rows only. */
+.story-audience-new { display: flex; align-items: center; gap: var(--sc-row-gap); width: 100%; min-height: var(--sc-row); padding: var(--sc-row-pad); box-sizing: border-box;
+  border: 0; border-top: var(--sc-line) solid var(--color-line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.story-audience-new:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--sc-focus-ring)); }
+.story-new-glyph { width: var(--sc-radio); height: var(--sc-radio); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--color-muted); }
+.story-new-glyph .icon { width: var(--sc-new-icon); height: var(--sc-new-icon); }
+.story-list-panel { width: min(100%, var(--sc-panel-width)); box-sizing: border-box; max-height: 100%; overflow-y: auto; }
+.story-list-field { min-height: var(--sc-list-field); box-sizing: border-box; padding: 0 var(--space-3); border: var(--sc-line) solid var(--color-line); border-radius: var(--sc-list-row-radius);
+  background: var(--color-bg); color: var(--color-text); font: inherit; }
+.story-list-field:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: var(--sc-focus-ring); }
+.story-list-people { display: flex; flex-direction: column; max-height: var(--sc-list-max); overflow-y: auto; }
+.story-list-people:empty { display: none; }
+.story-candidate { flex-shrink: 0; display: flex; align-items: center; gap: var(--sc-row-gap); min-height: var(--sc-list-row); padding: var(--sc-list-row-pad); border-radius: var(--sc-list-row-radius); cursor: pointer; }
+.story-candidate:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--sc-focus-ring)); }
+.story-candidate-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.story-check { position: relative; width: var(--sc-check); height: var(--sc-check); box-sizing: border-box; flex-shrink: 0; border: var(--sc-check-border) solid var(--color-line-strong); border-radius: var(--sc-check-radius); }
+.story-candidate[aria-checked="true"] .story-check { border-color: var(--color-accent); background: var(--color-accent-fade); }
+.story-candidate[aria-checked="true"] .story-check::after { content: ""; position: absolute; top: 45%; left: 50%; width: var(--sc-check-mark-w); height: var(--sc-check-mark-h); box-sizing: border-box;
+  border: solid var(--color-on-accent); border-width: 0 var(--sc-check-mark-stroke) var(--sc-check-mark-stroke) 0; transform: translate(-50%, -55%) rotate(45deg); }
+.story-list-note { margin: 0; font-size: var(--sc-foot-size); color: var(--color-warn); }
+.story-list-note:empty { display: none; }
+.story-list-new[aria-busy="true"] .story-list-save { cursor: progress; }
+.story-list-save:disabled { opacity: var(--sc-disabled-opacity); cursor: default; }
 
 .story-compose-foot { display: flex; align-items: center; gap: var(--sc-foot-gap); margin: var(--sc-foot-margin); flex-shrink: 0; }
 .story-compose-hint { flex: 1; font-size: var(--sc-foot-size); color: var(--color-muted); line-height: var(--sc-foot-leading); }

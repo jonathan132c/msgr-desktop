@@ -347,7 +347,9 @@ test('the composer is the workspace\'s one multi-line field (MSGR-14.1-DESKTOP; 
     '<input id="profile-edit-last" class="profile-edit-input" type="text" autocomplete="family-name">',
     '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">',
     // MSGR-23.20-DESKTOP: New story's link field (story-compose.js; https only, leaves only through stories.post to the main process).
-    '<input id="story-link-input" class="story-link-input" type="url" placeholder="Paste an https link" aria-label="Link address" aria-describedby="story-link-note">']);
+    '<input id="story-link-input" class="story-link-input" type="url" placeholder="Paste an https link" aria-label="Link address" aria-describedby="story-link-note">',
+    // MSGR-23.22-DESKTOP: New custom list's name field (story-compose.js; a list's own name, leaves only through stories.createList to the main process).
+    '<input id="story-list-name" class="story-list-field" type="text" maxlength="256" autocomplete="off" placeholder="List name" aria-label="List name">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
   // Validate CSS declarations, excluding the artboard's token aliases quoted in comments.

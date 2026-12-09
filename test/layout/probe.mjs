@@ -16,7 +16,7 @@ import { windowPreferences } from '../../dist/main/security.js';
 import { probeAccentFade } from './accent-fade.mjs';
 import { probeAnchors } from './anchor.mjs';
 import { probeLinkWidth } from './link-width.mjs';
-import { probeStoryCompose } from './story-compose.mjs';
+import { probeStoryCompose, probeStoryLists } from './story-compose.mjs';
 import { probePress } from './press.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
@@ -337,6 +337,7 @@ async function probe(win) {
     column.avatarTints.length === 2 && column.avatarTints.every((m) => m.avatars.length === 5
       && [...m.avatars, m.mine].every((a) => a.bg[0] === a.bg[1] && a.ink[0] === a.ink[1])), column.avatarTints);
   await probeStoryCompose({ app, win, run, until, check, report }); // MSGR-23.20-DESKTOP: New story, by real input (test/layout/story-compose.mjs)
+  await probeStoryLists({ app, win, run, until, check, report }); // MSGR-23.22-DESKTOP: the custom-list row and its dialog, controlled bridge + real input
   await run("document.getElementById('rail-chats').click(); document.getElementById('rail').dataset.stories = 'disabled'; true", 'back to chats');
   await until("document.body.dataset.view === 'workspace'", 'workspace view again');
   // The toggle starts from the host's OS mode, so the probe flips from whichever it is and back; the page background is

@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
-import { storyComposeChecks } from './story-compose.mjs';
+import { storyComposeChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
@@ -28,6 +28,8 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-27.3-DESKTOP with the shared press style held by real mouse / Space / Enter input on six controls in both themes, the
 // reduced-motion form and the held accent button's screenshots (test/layout/press.mjs);
 // MSGR-23.20-DESKTOP with New story opened, typed into and closed by real input in the Stories view (test/layout/story-compose.mjs);
+// MSGR-23.22-DESKTOP with a custom-list row and the New custom list dialog rendered by the production script from a controlled bridge and
+// measured by real input (the same file, probeStoryLists);
 // MSGR-6.11-DESKTOP with a group chat's incoming rows and their author line measured in both themes (text-size.mjs authorScan).
 export const ticket = 'MSGR-6.11-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
@@ -213,6 +215,7 @@ export const requiredChecks = Object.freeze([
   'MSGR-23.4: Stories rows measure 64 px with 14 px radii and 48 px avatars; New and Viewed rings resolve to 2.5 px accent and 2 px line-strong, Viewed opacity .8 and My story 2 px dashed',
   'MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
   ...storyComposeChecks,
+  ...storyListsChecks,
   'the theme toggle switches the shared tokens to light and back',
   accentFadeCheck,
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',

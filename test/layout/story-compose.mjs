@@ -62,3 +62,94 @@ export async function probeStoryCompose({ app, win, run, until, check, report })
   report.measurements.storyCompose = m;
   storyComposeVerdict(m).forEach((pass, i) => check(storyComposeChecks[i], pass, m));
 }
+
+// MSGR-23.22-DESKTOP: the custom-list row and the New custom list dialog MEASURED, in the same bridge-less layout window. The production
+// story-compose.js reads window.msgr at each call, so a CONTROLLED frozen bridge (the toasts.mjs precedent) answering only the five list
+// channels with fixed data feeds the production script, which renders the rows: one list "Close friends" / "Custom list · 2 people" and two
+// candidates. Real input only (sendInputEvent clicks, webContents.insertText, a real Escape): New story, the Close friends row, New custom
+// list, a typed name and one candidate. Measured: the row (>= 48 px, 1 px solid var(--color-line) top border, 15 px / 600 title, 12 px
+// var(--color-muted) sub, 20 px radio with a 2 px border) unselected and after the click (accent border, the accent-fade dot), the New
+// custom list row, and the dialog (56 px rows at a 14 px radius, a 22 px / 7 px / 2 px check box, checked = accent border + accent fade, the
+// 44 px name field). Escape closes the dialog (focus on New custom list), a second one New story; the bridge is then removed again.
+// There is no artboard for the row or the dialog (named gap): the values are the Send to row's and DesktopAddMembers.dc.html's.
+export const storyListsChecks = Object.freeze([
+  'MSGR-23.22: the Close friends row is at least 48 px with a 1 px solid line top border, a 15 px 600 title, a 12 px muted sub and a 20 px radio with a 2 px border; a real click selects it (accent border, accent-fade dot); New custom list is at least 48 px with the same 1 px line',
+  'MSGR-23.22: the New custom list dialog lists 56 px rows at a 14 px radius, each with a 22 px check box (7 px radius, 2 px border); a real click checks one (accent border and accent fade); the name field is 44 px; Save is enabled by a typed name and a checked row',
+  'MSGR-23.22: a real Escape closes the New custom list dialog with focus back on New custom list, and a second real Escape closes New story',
+]);
+
+/** The three checks' verdicts over the retained measurement (the probe and test/workspace-layout.test.mjs both use it). */
+export function storyListsVerdict(m) {
+  const c = m.colors, row = m.row, sel = m.selected;
+  const listRow = row.box.h >= 48 && row.line === '1px' && row.lineStyle === 'solid' && row.lineColor === c.line && row.title.size === '15px' && row.title.weight === '600'
+    && row.sub.size === '12px' && row.sub.color === c.muted && row.radio.w === 20 && row.radio.h === 20 && row.radio.border === '2px'
+    && row.name === 'Close friends' && row.meta === 'Custom list · 2 people' && row.checked === 'false' && row.dotImage === 'none' && m.rowCount === 1
+    && sel.checked === 'true' && sel.mine === 'false' && sel.radioBorder === c.accent && sel.dotImage === c.fade
+    && m.newRow.box.h >= 48 && m.newRow.line === '1px' && m.newRow.lineStyle === 'solid' && m.newRow.lineColor === c.line && m.newRow.text === 'New custom list';
+  const d = m.dialog, [on, off] = d.rows;
+  const dialog = m.dialogOpened === true && d.rows.length === 2 && d.rows.every((r) => r.box.h === 56 && r.radius === '14px' && r.check.w === 22 && r.check.h === 22
+      && r.check.radius === '7px' && r.check.border === '2px') && on.checked === 'true' && on.check.borderColor === c.accent && on.check.image === c.fade
+    && off.checked === 'false' && off.check.borderColor === c.lineStrong && off.check.image === 'none' && d.names.join('|') === 'Alice Liddell|Erin Vale'
+    && d.field.h === 44 && d.typed === 'Weekend crew' && d.saveEnabled === true && d.listMax === '440px';
+  const closes = m.listClosedByEscape === true && m.focusOnNew === true && m.storyClosedByEscape === true;
+  return [listRow, dialog, closes];
+}
+
+export async function probeStoryLists({ app, win, run, until, check, report }) {
+  const wc = win.webContents;
+  if (process.platform === 'darwin') app?.focus?.({ steal: true });
+  win.show(); win.focus(); wc.focus();
+  await until('document.hasFocus()', 'story lists: window focused');
+  // The panel scrolls inside the viewport: bring the target into view first, then read where a real click must land.
+  const clickAt = async (selector, name) => {
+    const p = await run(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`, `${name}: target`);
+    wc.sendInputEvent({ type: 'mouseDown', ...p, button: 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', ...p, button: 'left', clickCount: 1 });
+  };
+  await run(`(() => {
+    const lists = [{ ref: 'a'.repeat(32), name: 'Close friends', meta: 'Custom list · 2 people' }];
+    const people = [{ ref: '1'.repeat(32), name: 'Alice Liddell' }, { ref: '2'.repeat(32), name: 'Erin Vale' }];
+    const row = (rows) => ({ index }) => { const r = rows[index]; return { schemaVersion: 1, found: r !== undefined, ref: r ? r.ref : '', name: r ? r.name : '', ...(rows === lists ? { meta: r ? r.meta : '' } : {}) }; };
+    const answers = { 'stories.customLists': () => ({ schemaVersion: 1, count: lists.length, revision: 1 }), 'stories.customList': row(lists),
+      'stories.listCandidates': () => ({ schemaVersion: 1, count: people.length }), 'stories.listCandidate': row(people) };
+    window.msgr = Object.freeze({ invoke: async (channel, payload) => { if (!Object.hasOwn(answers, channel)) throw new Error('capability refused'); return answers[channel](payload); } });
+    return true; })()`, 'story lists: controlled bridge');
+  await clickAt('#stories-compose', 'New story (lists)');
+  await until("document.getElementById('story-compose').dataset.state === 'open' && document.querySelectorAll('#story-audience-lists .story-audience-row').length === 1", 'story lists: the row rendered by the production script');
+  const resolver = `const probe = document.createElement('span'); document.body.append(probe);
+    const color = (v) => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
+    const image = (v) => { probe.style.backgroundImage = 'var(' + v + ')'; return getComputedStyle(probe).backgroundImage; };`;
+  const before = await run(`(() => { const L = window.__layout, q = (s) => document.querySelector(s), cs = (el) => getComputedStyle(el); ${resolver}
+    const row = q('#story-audience-lists .story-audience-row'), title = row.querySelector('.story-audience-name'), sub = row.querySelector('.story-audience-sub'), radio = row.querySelector('.story-radio'), neu = q('#story-audience-new');
+    const out = { colors: { line: color('--color-line'), muted: color('--color-muted'), accent: color('--color-accent'), lineStrong: color('--color-line-strong'), fade: image('--color-accent-fade') },
+      rowCount: document.querySelectorAll('.story-audience-row').length - 1,
+      row: { box: L.box(row), line: cs(row).borderTopWidth, lineStyle: cs(row).borderTopStyle, lineColor: cs(row).borderTopColor, title: { size: cs(title).fontSize, weight: cs(title).fontWeight },
+        sub: { size: cs(sub).fontSize, color: cs(sub).color }, radio: { w: Math.round(radio.getBoundingClientRect().width), h: Math.round(radio.getBoundingClientRect().height), border: cs(radio).borderTopWidth },
+        name: title.textContent, meta: sub.textContent, checked: row.getAttribute('aria-checked'), dotImage: cs(row.querySelector('.story-radio-dot')).backgroundImage },
+      newRow: { box: L.box(neu), line: cs(neu).borderTopWidth, lineStyle: cs(neu).borderTopStyle, lineColor: cs(neu).borderTopColor, text: neu.textContent } };
+    probe.remove(); return out; })()`, 'story lists: row geometry');
+  await clickAt('#story-audience-lists .story-audience-row', 'Close friends row');
+  await until("document.querySelector('#story-audience-lists .story-audience-row').getAttribute('aria-checked') === 'true'", 'story lists: the row selected by a real click');
+  const selected = await run(`(() => { const cs = (el) => getComputedStyle(el), row = document.querySelector('#story-audience-lists .story-audience-row');
+    return { checked: row.getAttribute('aria-checked'), mine: document.getElementById('story-audience-mine').getAttribute('aria-checked'),
+      radioBorder: cs(row.querySelector('.story-radio')).borderTopColor, dotImage: cs(row.querySelector('.story-radio-dot')).backgroundImage }; })()`, 'story lists: selected row');
+  await clickAt('#story-audience-new', 'New custom list');
+  await until("document.getElementById('story-list-new').dataset.state === 'open' && document.querySelectorAll('#story-list-people [role=checkbox]').length === 2", 'story lists: the dialog opened by a real click with its candidates');
+  await wc.insertText('Weekend crew');
+  await until("document.getElementById('story-list-name').value === 'Weekend crew'", 'story lists: the name typed by real input');
+  await clickAt('#story-list-people [role=checkbox]', 'first candidate');
+  await until("document.querySelector('#story-list-people [role=checkbox]').getAttribute('aria-checked') === 'true'", 'story lists: a candidate checked by a real click');
+  const dialog = await run(`(() => { const L = window.__layout, cs = (el) => getComputedStyle(el), people = document.getElementById('story-list-people');
+    const rows =[...people.querySelectorAll('[role=checkbox]')].map((r) => { const box = r.querySelector('.story-check'), b = L.box(box);
+      return { box: L.box(r), radius: cs(r).borderTopLeftRadius, checked: r.getAttribute('aria-checked'), check: { w: b.w, h: b.h, radius: cs(box).borderTopLeftRadius, border: cs(box).borderTopWidth, borderColor: cs(box).borderTopColor, image: cs(box).backgroundImage } }; });
+    return { rows, names: [...people.querySelectorAll('.story-candidate-name')].map((n) => n.textContent), field: L.box(document.getElementById('story-list-name')), typed: document.getElementById('story-list-name').value,
+      saveEnabled: !document.getElementById('story-list-save').disabled, listMax: cs(people).maxHeight }; })()`, 'story lists: dialog geometry');
+  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+  await until("document.getElementById('story-list-new').hidden && document.activeElement === document.getElementById('story-audience-new')", 'story lists: the dialog closed by a real Escape, focus on New custom list');
+  const m = { ...before, selected, dialog, dialogOpened: true, listClosedByEscape: true, focusOnNew: true };
+  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+  await until("document.getElementById('story-compose').hidden && document.activeElement === document.getElementById('stories-compose')", 'story lists: New story closed by a second real Escape');
+  m.storyClosedByEscape = true;
+  await run('delete window.msgr; true', 'story lists: the controlled bridge removed');
+  report.measurements.storyLists = m;
+  storyListsVerdict(m).forEach((pass, i) => check(storyListsChecks[i], pass, m));
+}

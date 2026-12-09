@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { authorVerdict, layoutDigest, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
-import { storyComposeVerdict } from './layout/story-compose.mjs';
+import { storyComposeVerdict, storyListsVerdict } from './layout/story-compose.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
@@ -68,6 +68,19 @@ for (const { name, report } of reports) {
     assert.equal(m.canvas.bg, 'rgb(31, 95, 139)', 'the canvas is #1F5F8B'); assert.equal(m.canvas.box.h, 440);
     assert.deepEqual([m.compose.w, m.compose.h, m.compose.y], [44, 44, m.settings.y], 'New story is 44 px beside Story settings');
     assert.equal(m.maxChars, 700, '701 typed, 700 kept');
+  });
+  // MSGR-23.22-DESKTOP AC1 / AC2: the custom-list row and the New custom list dialog, re-derived from the retained measurement, never the pass flags alone.
+  test(`MSGR-23.22 ${name}: the Close friends row, New custom list and the people dialog are measured at the Send to row's and the contact list's values, and Escape closes them in order`, () => {
+    const m = report.measurements.storyLists;
+    assert.ok(m, 'the report measured the custom lists');
+    assert.deepEqual(storyListsVerdict(m), [true, true, true]);
+    assert.ok(m.row.box.h >= 48 && m.newRow.box.h >= 48, 'both rows are at least 48 px');
+    assert.deepEqual([m.row.line, m.row.lineStyle, m.row.lineColor === m.colors.line, m.newRow.lineColor === m.colors.line], ['1px', 'solid', true, true]);
+    assert.deepEqual([m.row.title.size, m.row.title.weight, m.row.sub.size, m.row.sub.color === m.colors.muted], ['15px', '600', '12px', true]);
+    assert.deepEqual([m.row.radio.w, m.row.radio.h, m.row.radio.border, m.selected.radioBorder === m.colors.accent, m.selected.dotImage === m.colors.fade], [20, 20, '2px', true, true]);
+    assert.deepEqual(m.dialog.rows.map((r) => [r.box.h, r.radius, r.check.w, r.check.radius, r.check.border]), [[56, '14px', 22, '7px', '2px'], [56, '14px', 22, '7px', '2px']]);
+    assert.equal(m.dialog.rows[0].check.image, m.colors.fade, 'a checked box takes the accent fade'); assert.equal(m.dialog.field.h, 44);
+    assert.ok(m.listClosedByEscape && m.focusOnNew && m.storyClosedByEscape);
   });
   // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
   test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {
