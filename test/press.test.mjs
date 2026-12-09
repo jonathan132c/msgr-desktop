@@ -139,6 +139,34 @@ test('MSGR-27.3 AC2: a no-fill control (rail icons, ghost and outlined buttons, 
   assert.ok(press.indexOf(ghost) > -1 && sheets['press.css'].indexOf('background: var(--color-raised)') > sheets['press.css'].indexOf('background: inherit'));
 });
 
+test('MSGR-27.3 AC2: the .button-icon variants that drop the surface fill (chat search, quote cancel, preview remove, contact-profile back) show --raised while held', () => {
+  // Each sets background: none on a borderless .button-icon, so the inherited layer would draw nothing at all.
+  assert.match(sheets['workspace.css'], /\.chat-search \.button-icon \{ background: none;/);
+  assert.match(sheets['workspace.css'], /\.composer-quote-cancel \{ background: none; \}/);
+  assert.match(sheets['workspace.css'], /\.composer-preview-remove \{ background: none; \}/);
+  assert.match(sheets['contact-profile.css'], /\.cp-back \{[^}]*background: none;/);
+  assert.ok(ghostList.includes('.button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back)'), ghostList.join(' | '));
+});
+
+test('MSGR-27.3 AC2: every standalone button is pressed, a no-fill one shows --raised, and the non-interactive profile square never shows a press', () => {
+  for (const control of ['.settings-choice', '.privacy-switch', '.pinned-open', '.chat-requests', '.profile-edit-photo']) assert.ok(hostList.includes(control), `the definition covers ${control}`);
+  for (const control of ['.privacy-switch', '.pinned-open']) assert.ok(ghostList.includes(control), `${control} has no fill, so it shows --raised`);
+  for (const control of ['.settings-choice', '.chat-requests', '.profile-edit-photo']) assert.ok(!ghostList.some((g) => g.startsWith(control)), `${control} keeps its own fill`);
+  assert.match(html, /<span id="rail-profile" class="rail-item rail-profile" role="img"/);
+  const off = press.find((r) => r.nested?.replace(/\s+/g, ' ') === '&:where(.rail-profile)::after');
+  assert.ok(off && off.media === null, 'the profile square (role=img) is neutralised');
+  assert.deepEqual(declsOf(off), { display: 'none' });
+  assert.ok(press.indexOf(off) > press.indexOf(ghost), 'declared after the raised rule');
+});
+
+test('MSGR-27.3 AC2: a held control whose label is on-accent gets a tint of its own label colour, never --raised under on-accent text', () => {
+  const tint = press.find((r) => r.nested?.replace(/\s+/g, ' ') === '&:where(.username-copy, .msg-actions, .msg-own .msg-file-action, .msg-own .msg-gif-play)::after');
+  assert.ok(tint && tint.media === null, 'the on-accent rule exists');
+  assert.match(declsOf(tint).background ?? '', /currentColor/);
+  assert.doesNotMatch(declsOf(tint).background ?? '', /--color-raised/);
+  assert.ok(press.indexOf(tint) > press.indexOf(ghost), 'declared after the raised rule, so it wins at equal (zero) specificity');
+});
+
 test('MSGR-27.3 AC3: the press transition is ~200 ms on an overshooting curve (inset and radius), the fade-in shorter', () => {
   const ms = /^(\d+)ms$/.exec(root$['--ps-press-time']);
   assert.ok(ms && Number(ms[1]) >= 180 && Number(ms[1]) <= 220, root$['--ps-press-time']);

@@ -26,7 +26,8 @@
 :where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,
   .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,
   .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,
-  .reaction-more, .cp-action, .cp-block, .stories-settings, .toast-send, .toast-dismiss, #update-install) {
+  .reaction-more, .cp-action, .cp-block, .stories-settings, .toast-send, .toast-dismiss, #update-install, .settings-choice,
+  .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo) {
   position: relative; isolation: isolate;
   &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;
     inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));
@@ -41,7 +42,14 @@
   &:where(.rail-item:not([aria-current="page"]), .chip:not([aria-pressed="true"], [aria-selected="true"]),
     .multi-toggle:not([aria-pressed="true"]), .devices-button:not(.unlink-confirm), .link-new-code, .onboarding-skip, .username-copy,
     .composer-preview-generate, .column-close, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play,
-    .reaction-option:not([aria-pressed="true"]), .reaction-more, .stories-settings, .toast-dismiss)::after { background: var(--color-raised); }
+    .reaction-option:not([aria-pressed="true"]), .reaction-more, .stories-settings, .toast-dismiss, .privacy-switch, .pinned-open,
+    .button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back))::after { background: var(--color-raised); }
+  /* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on
+     --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble. */
+  &:where(.username-copy, .msg-actions, .msg-own .msg-file-action, .msg-own .msg-gif-play)::after {
+    background: color-mix(in srgb, currentColor 20%, transparent); }
+  /* The rail's profile square is an image (role=img), not a control: it never shows a press. */
+  &:where(.rail-profile)::after { display: none; }
   /* A chip clips its label (workspace.css: overflow hidden, the ellipsis), and that clip, rounded to its padding box, keeps the
      layer inside the border: the layer still gives a held chip its fill, and the 1px growth is a ring in the chip's own border
      colour just outside its border box (a 1px spread, whose outer corners are the radius + 1px; line, or accent once selected). */
