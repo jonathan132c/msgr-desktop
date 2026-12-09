@@ -192,7 +192,8 @@ const callHandlers = callBoundary(() => null, () => { throw new Error('unused');
 
 test('MSGR-15.9-DESKTOP: on an unlinked computer call.status is unlinked, place / accept / end / mute do nothing, no peer; a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html';
-  const call = (channel, payload) => dispatchCapability(callHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  // trustedCall: call.place / call.accept as the preload's trusted routes deliver them (calls-capability.test.mjs pins the refusal).
+  const call = (channel, payload) => dispatchCapability(callHandlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall: true });
   assert.deepEqual(await call('call.status', {}), { schemaVersion: 1, state: 'unlinked', reason: '', incoming: false, muted: false, revision: 0 });
   assert.deepEqual(await call('call.place', { ref: 'a'.repeat(32) }), { schemaVersion: 1, placed: false, state: 'unlinked' });
   assert.deepEqual(await call('call.accept', {}), { schemaVersion: 1, accepted: false, state: 'unlinked' });

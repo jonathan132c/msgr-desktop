@@ -32,7 +32,7 @@ async function compose() {
   const p = callPorts();
   const call = createCall({ ...p.ports, ...callPeers(() => f.chats.members(), () => false) });
   const handlers = callBoundary(() => call, (ref) => f.handlers['profiles.view']({ ref, index: -1 }));
-  const u = await loadCallUi({ invoke: (channel, payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload }) });
+  const u = await loadCallUi({ invoke: (channel, payload, { trustedCall }) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall }) });
   const ref = f.chats.members().find((c) => c.aci === alice).row.ref;
   await u.select(u.row(ref, 'direct'));
   /** A fresh call to Alice from the header's Call control (ending any earlier one), then what the card shows. */

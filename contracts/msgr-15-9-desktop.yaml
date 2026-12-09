@@ -35,6 +35,7 @@ exposedSurface:
   - call.mute
   - call.peer
   placeInput: 'call.place.ref, the opaque chat row ref of a listed, accepted, unblocked direct chat, never an account id'
+  trustedGesture: 'call.place and call.accept open the microphone: window.msgr.invoke refuses them, and IPC reaches them only as call:trusted-place / call:trusted-accept, sent by the preload''s own trusted pointer / Enter / Space listeners on the call-place / call-accept controls and dispatched by main only from the focused workspace window''s main frame (the MSGR-14.13-DESKTOP voice.recordStart rule)'
   peerView: 'call.peer, the profiles.view shape with the MSGR-15.18-DESKTOP display fallback name and the decrypted, protection-gated picture of the current call''s chat'
   divergence: 'the declared call.mediaTask / call.mediaReport (a media peer in the workspace renderer, the TURN credential crossing to it) are NOT exposed: the media runs in the private host instead, so no credential, SDP or candidate ever reaches the workspace renderer; call.mute is added'
   registrationApi: false

@@ -2,7 +2,7 @@ import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
 import { groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js';
-import { callCapabilities, callRequestOk, callResponseOk, type CallContract } from './call-security.js';
+import { callCapabilities, callRequestOk, callResponseOk, trustedCallOnly, type CallContract } from './call-security.js';
 import { boundedProfileEdit, boundedProfileView, profileEditStates, profileMemberLimit } from './profile-security.js';
 
 export function windowPreferences() {
@@ -242,7 +242,7 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * create a group of picker contacts by opaque refs, a group chat's details and an edit of its name / about / picture. No aci, groupId or key.
  * call.status / call.place / call.accept / call.end / call.mute / call.peer (MSGR-15.9-DESKTOP, call-boundary.ts, shapes in call-security.ts):
  * place a voice call to a listed direct chat by its opaque row ref, answer / end / mute the one current call, its state words,
- * and its peer as the profiles.view shape. No aci, call id, SDP, ICE candidate, TURN credential or key.
+ * and its peer as the profiles.view shape. No aci, call id, SDP, ICE candidate, TURN credential or key. place / accept need trustedCall.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -654,8 +654,8 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
  * message (paths, names, content) to the renderer.
  */
 export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
-  call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown; trustedRecord?: boolean }): Promise<unknown> {
-  if (call.channel === 'voice.recordStart' && call.trustedRecord !== true) throw new Error('capability refused');
+  call: { senderUrl: string; entrypoint: string; channel: unknown; payload: unknown; trustedRecord?: boolean; trustedCall?: boolean }): Promise<unknown> {
+  if ((call.channel === 'voice.recordStart' && call.trustedRecord !== true) || (trustedCallOnly(call.channel) && call.trustedCall !== true)) throw new Error('capability refused');
   const verdict = mayNavigate(call.senderUrl, call.entrypoint) ? validateCapabilityRequest(call.channel, call.payload) : null;
   const handler = verdict?.ok && Object.hasOwn(handlers, verdict.channel) ? handlers[verdict.channel] : undefined;
   if (!verdict?.ok || typeof handler !== 'function') throw new Error('capability refused');

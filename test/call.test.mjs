@@ -118,6 +118,7 @@ test('MSGR-15.9 busy replies stay bounded: a stale offer while busy sends nothin
 test('MSGR-15.9 a stale offer (more than 60 s old), an offer from a chat that is not listed or a step of another call rings nothing', async () => {
   const f = callFixture();
   f.call.received(peerAci, offer(), f.clock.now - staleOfferMs - 1);
+  f.call.received(peerAci, offer(), f.clock.now + staleOfferMs + 1); // future-dated beyond the window: bounded both ways
   f.call.received('22222222-2222-4222-8222-222222222222', offer(), f.clock.now);
   f.call.received(peerAci, { callId, type: 'hangup', video: false }, f.clock.now);
   assert.equal(f.call.view().state, 'idle');

@@ -137,4 +137,8 @@ test('MSGR-15.9 callPeers: only a listed direct chat whose peer is not blocked c
   assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map((x) => peers.peer(x.repeat(32))), ['p1', null, null, null, null]);
   assert.deepEqual([peers.refOf('p1'), peers.refOf('p2'), peers.refOf('p3')], ['a'.repeat(32), null, null]);
   assert.equal(callPeers(() => { throw new Error('store closed'); }, () => false).peer('a'.repeat(32)), null, 'fails closed');
+  const asked = [];
+  callPeers(() => members, (aci) => { asked.push(aci); return false; }).peer('a'.repeat(32));
+  assert.deepEqual(asked, ['p1'], 'the block rule (a snapshot re-read each) runs for the matching member only');
+  assert.equal(callPeers(() => members, () => { throw new Error('unreadable'); }).refOf('p1'), null, 'a failing block check fails closed');
 });

@@ -1,0 +1,587 @@
+{
+  "schema": "msgr-transcript-bench/1",
+  "ticket": "MSGR-13.10-DESKTOP",
+  "platform": "darwin",
+  "arch": "arm64",
+  "startedAt": "2026-12-09T00:54:21.736Z",
+  "device": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "osVersion": "26.6.2",
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M3 Max",
+    "cpus": 16,
+    "memoryGiB": 128,
+    "displayHz": 120.00000762939453,
+    "scaleFactor": 2
+  },
+  "build": {
+    "electron": "45.0.0",
+    "chrome": "156.0.8078.48",
+    "node": "24.22.0",
+    "commit": "d7c1d5690c2e32754777c93451a4c88a48672fa2",
+    "sourceDigest": "6bfdd31ecee575c6ccda63e9e18262c1e8df44647814fb6c4654b93456d32069",
+    "secretStore": "test fixture wrap (fake-secret-store.mjs), real AES-256-GCM records",
+    "window": {
+      "width": 1280,
+      "height": 800
+    }
+  },
+  "dataset": {
+    "seed": 4880,
+    "messages": 10000,
+    "batch": 1000,
+    "outgoingPercent": 40,
+    "generatorDigest": "d42d87d73d6e19683cea29ecfb9bbbf90f42e48b2f38894662ac785cf97fbba3",
+    "rendered": 200,
+    "storeFiles": 56,
+    "storeBytes": 3248079
+  },
+  "open": {
+    "runs": 41,
+    "perOpen": [
+      {
+        "loadedMs": 79.6,
+        "firstFrameMs": 82.5,
+        "paintMs": 90.8
+      },
+      {
+        "loadedMs": 14.9,
+        "firstFrameMs": 16.1,
+        "paintMs": 24.4
+      },
+      {
+        "loadedMs": 14.4,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 15.6,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 15.7,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 15.5,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 15.7,
+        "firstFrameMs": 24.7,
+        "paintMs": 41.2
+      },
+      {
+        "loadedMs": 15.3,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 16.8,
+        "firstFrameMs": 24.5,
+        "paintMs": 32.9
+      },
+      {
+        "loadedMs": 15.5,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 14.4,
+        "firstFrameMs": 21.6,
+        "paintMs": 29.9
+      },
+      {
+        "loadedMs": 14.3,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 15,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 14.1,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 15.7,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 14.1,
+        "firstFrameMs": 16.2,
+        "paintMs": 23.1
+      },
+      {
+        "loadedMs": 14.8,
+        "firstFrameMs": 17.5,
+        "paintMs": 25.9
+      },
+      {
+        "loadedMs": 14.6,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 14.6,
+        "firstFrameMs": 14.8,
+        "paintMs": 25
+      },
+      {
+        "loadedMs": 15.7,
+        "firstFrameMs": 16.5,
+        "paintMs": 24.1
+      },
+      {
+        "loadedMs": 15.3,
+        "firstFrameMs": 16.4,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 14.6,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 14.3,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 14.3,
+        "firstFrameMs": 14.6,
+        "paintMs": 22.9
+      },
+      {
+        "loadedMs": 14.7,
+        "firstFrameMs": 17.9,
+        "paintMs": 26.3
+      },
+      {
+        "loadedMs": 15.4,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 18,
+        "firstFrameMs": 24.4,
+        "paintMs": 32.8
+      },
+      {
+        "loadedMs": 15.3,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 15.5,
+        "firstFrameMs": 15.6,
+        "paintMs": 25
+      },
+      {
+        "loadedMs": 14.8,
+        "firstFrameMs": 16.2,
+        "paintMs": 24.5
+      },
+      {
+        "loadedMs": 14.7,
+        "firstFrameMs": 16.3,
+        "paintMs": 23
+      },
+      {
+        "loadedMs": 15.2,
+        "firstFrameMs": 17.9,
+        "paintMs": 33
+      },
+      {
+        "loadedMs": 25.6,
+        "firstFrameMs": 26.4,
+        "paintMs": 34.4
+      },
+      {
+        "loadedMs": 15.9,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 15.3,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.6
+      },
+      {
+        "loadedMs": 14.4,
+        "firstFrameMs": 14.8,
+        "paintMs": 24.9
+      },
+      {
+        "loadedMs": 15.4,
+        "firstFrameMs": 16,
+        "paintMs": 24.2
+      },
+      {
+        "loadedMs": 13.7,
+        "firstFrameMs": 16.3,
+        "paintMs": 24.7
+      },
+      {
+        "loadedMs": 14.5,
+        "firstFrameMs": 16.2,
+        "paintMs": 23.2
+      },
+      {
+        "loadedMs": 16.9,
+        "firstFrameMs": 24.3,
+        "paintMs": 42.2
+      },
+      {
+        "loadedMs": 14.1,
+        "firstFrameMs": 16,
+        "paintMs": 23.5
+      }
+    ],
+    "firstPaintMs": 90.8,
+    "warmP50Ms": 24.6,
+    "warmP95Ms": 34.4,
+    "warmMaxMs": 42.2
+  },
+  "scroll": {
+    "scrollRangePx": 17746,
+    "viewportPx": 633,
+    "frames": 241,
+    "durationMs": 2000.1,
+    "meanFps": 119.99,
+    "p50FrameMs": 8.3,
+    "p95FrameMs": 10.2,
+    "maxFrameMs": 10.4,
+    "longFrames": 0,
+    "trace": [
+      0,
+      8.3,
+      16.7,
+      25.1,
+      33.4,
+      41.7,
+      50,
+      58.4,
+      66.7,
+      75,
+      83.4,
+      91.7,
+      100,
+      108.4,
+      116.8,
+      124.2,
+      133.6,
+      141.7,
+      150.1,
+      158.4,
+      166.7,
+      175.1,
+      182.4,
+      191.7,
+      200.1,
+      208.3,
+      216.7,
+      225.1,
+      233.3,
+      241.7,
+      250.1,
+      258.3,
+      266.6,
+      274.7,
+      283.4,
+      291.7,
+      299.6,
+      308.4,
+      316.6,
+      324.6,
+      333.5,
+      341.7,
+      350,
+      358.4,
+      366.7,
+      375.1,
+      383.4,
+      391.7,
+      400.1,
+      408.4,
+      415.5,
+      425.3,
+      433.3,
+      441.7,
+      450.1,
+      458.4,
+      466.3,
+      475.2,
+      483.3,
+      491.7,
+      498.9,
+      507.6,
+      516.9,
+      525,
+      533.4,
+      541.7,
+      550,
+      558.4,
+      566.7,
+      575.1,
+      583.4,
+      591.7,
+      600.1,
+      608.4,
+      616.7,
+      625.1,
+      633.4,
+      641.7,
+      650,
+      658.3,
+      666.7,
+      675.1,
+      683.4,
+      690.2,
+      700.4,
+      708.3,
+      716.7,
+      725.1,
+      733.3,
+      741.7,
+      750,
+      758.3,
+      766.7,
+      775,
+      783.3,
+      791.7,
+      800,
+      808.4,
+      816.7,
+      825,
+      833.3,
+      841.7,
+      850,
+      858.3,
+      866.7,
+      875,
+      883.4,
+      891.7,
+      900,
+      908.3,
+      916.7,
+      925,
+      933.3,
+      941.7,
+      950,
+      958.4,
+      966.7,
+      975.1,
+      983.4,
+      990,
+      998.4,
+      1008.7,
+      1016.6,
+      1023.5,
+      1033.7,
+      1041.6,
+      1049.9,
+      1058.4,
+      1066.7,
+      1075.1,
+      1081.7,
+      1092,
+      1100,
+      1108.4,
+      1116.7,
+      1125,
+      1133.3,
+      1141.3,
+      1150.1,
+      1158.3,
+      1166.7,
+      1175,
+      1183.3,
+      1191.7,
+      1200,
+      1208.3,
+      1216.7,
+      1225,
+      1231.7,
+      1242,
+      1248.4,
+      1258.7,
+      1265.1,
+      1273.4,
+      1283.7,
+      1291.6,
+      1300,
+      1306.8,
+      1317,
+      1324.9,
+      1333.2,
+      1340,
+      1350.3,
+      1358.3,
+      1366.7,
+      1375,
+      1383.4,
+      1391.7,
+      1398.4,
+      1408.7,
+      1416.6,
+      1425.1,
+      1433.3,
+      1441.7,
+      1450,
+      1458.3,
+      1466.7,
+      1475,
+      1483.4,
+      1491.7,
+      1500,
+      1508.4,
+      1515.1,
+      1525.4,
+      1533.3,
+      1540.1,
+      1548.4,
+      1558.7,
+      1566.6,
+      1575.1,
+      1581.7,
+      1590.1,
+      1600.4,
+      1608.3,
+      1616.7,
+      1625,
+      1631.7,
+      1640.1,
+      1648.4,
+      1656.7,
+      1665.1,
+      1673.3,
+      1683.7,
+      1691.6,
+      1700,
+      1708.4,
+      1716.7,
+      1723.8,
+      1733.3,
+      1741.7,
+      1750,
+      1758.4,
+      1766.7,
+      1775,
+      1783.4,
+      1790.1,
+      1800.3,
+      1808.3,
+      1816.7,
+      1825,
+      1833.3,
+      1841.7,
+      1850.1,
+      1856.8,
+      1865,
+      1873.4,
+      1881.8,
+      1892,
+      1899.9,
+      1908.3,
+      1916.7,
+      1925,
+      1931.7,
+      1941.7,
+      1950,
+      1956.7,
+      1966.7,
+      1975,
+      1983.3,
+      1991.7,
+      2000.1
+    ],
+    "reportedRun": 2,
+    "runs": [
+      {
+        "frames": 241,
+        "durationMs": 2000.2,
+        "meanFps": 119.99,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 10,
+        "maxFrameMs": 10.4,
+        "longFrames": 0
+      },
+      {
+        "frames": 241,
+        "durationMs": 2000,
+        "meanFps": 120,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 9.2,
+        "maxFrameMs": 10.3,
+        "longFrames": 0
+      },
+      {
+        "frames": 241,
+        "durationMs": 2000.1,
+        "meanFps": 119.99,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 10.2,
+        "maxFrameMs": 10.4,
+        "longFrames": 0
+      },
+      {
+        "frames": 241,
+        "durationMs": 2016.6,
+        "meanFps": 119.01,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 10.3,
+        "maxFrameMs": 18.6,
+        "longFrames": 0
+      },
+      {
+        "frames": 241,
+        "durationMs": 1999,
+        "meanFps": 120.06,
+        "p50FrameMs": 8.3,
+        "p95FrameMs": 10.2,
+        "maxFrameMs": 10.4,
+        "longFrames": 0
+      }
+    ]
+  },
+  "comparison": {
+    "baseScrollP95FrameMs": 10.2,
+    "scrollP95FrameMs": 10.2,
+    "deltaMs": 0,
+    "withinBase": true,
+    "passP95RangeMs": [
+      9.2,
+      10.3
+    ],
+    "passSpreadMs": 1.1,
+    "baseWithinPasses": true
+  },
+  "targets": {
+    "openPaint": {
+      "proposedMs": 300,
+      "metric": "p95 over the warm opens of: row click -> the animation frame after the first frame that started after the transcript load landed (that load's frame has been presented)",
+      "measuredMs": 34.4,
+      "warmMet": true,
+      "coldMetric": "the first (cold, uncached derive) open of: the same row click -> presented-frame measurement",
+      "coldMs": 90.8,
+      "coldMet": true,
+      "met": true
+    },
+    "scrolling": {
+      "proposedFps": 60,
+      "floorFps": 59,
+      "metric": "mean frames per second over the programmatic scroll, from the recorded requestAnimationFrame timestamps",
+      "measuredFps": 119.99,
+      "met": true
+    }
+  }
+}

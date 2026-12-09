@@ -8,7 +8,9 @@ import type { CapabilityHandlersFor } from './security.js';
  * call.mute act on the ONE current call; call.status answers its state words; call.peer answers the current call's peer as the
  * profiles.view shape (main.ts: profile-boundary.ts's own view of that row ref at index -1, so the call UI shows exactly the
  * MSGR-15.18-DESKTOP display fallback and the decrypted, protection-gated picture the chat shows), an empty `none` view without
- * a call. No call service (unlinked / not composed) answers unlinked and refuses every action. Nothing logs.
+ * a call. No call service (unlinked / not composed) answers unlinked and refuses every action. Nothing logs. call.place / call.accept
+ * open the microphone: IPC reaches them only as call:trusted-place / call:trusted-accept (call-security.ts trustedCallRoutes, bound by
+ * voice-record-boundary.ts bindWorkspaceCapabilities), whose only caller is the preload's own trusted-gesture listener.
  */
 type Channels = 'call.status' | 'call.place' | 'call.accept' | 'call.end' | 'call.mute' | 'call.peer';
 const emptyPeer = (revision: number): CallPeerView => ({ schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: false, name: '', about: '',

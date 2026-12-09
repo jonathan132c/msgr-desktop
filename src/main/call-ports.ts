@@ -34,9 +34,15 @@ export function httpsTurn(send: Authed, auth: () => DeviceAuth | null, now: () =
 
 /** The call's chat eligibility over the chat list (main.ts: chats.ts members() + the messages-policy.ts block rule, fail closed). */
 export function callPeers(members: () => readonly ChatMember[], blocked: (aci: string) => boolean) {
-  const direct = () => { try { return members().filter((m) => m.row.kind === 'direct' && m.aci !== null && !blocked(m.aci)); } catch { return []; } };
+  // The matching direct member first, then the block rule for that one alone (each check re-reads the synced snapshot).
+  const direct = (match: (m: ChatMember) => boolean) => {
+    try {
+      const m = members().find((c) => c.row.kind === 'direct' && c.aci !== null && match(c));
+      return m && m.aci !== null && !blocked(m.aci) ? m : null;
+    } catch { return null; }
+  };
   return Object.freeze({
-    peer: (rowRef: string) => direct().find((m) => m.row.ref === rowRef)?.aci ?? null,
-    refOf: (aci: string) => direct().find((m) => m.aci === aci)?.row.ref ?? null,
+    peer: (rowRef: string) => direct((m) => m.row.ref === rowRef)?.aci ?? null,
+    refOf: (aci: string) => direct((m) => m.aci === aci)?.row.ref ?? null,
   });
 }

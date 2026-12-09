@@ -189,5 +189,8 @@ test('the sandboxed preload bridges exactly the registry channels', async () => 
   assert.ok(list, 'preload declares its frozen channel list');
   assert.deepEqual(JSON.parse(list[1].replaceAll("'", '"')), Object.keys(capabilities));
   assert.match(source, /exposeInMainWorld\('msgr', Object\.freeze\(\{ invoke:/);
+  // The microphone-opening channels stay off the generic bridge (preload-owned trusted listeners only; MSGR-14.13 / MSGR-15.9).
+  assert.match(source, /const trustedOnly = Object\.freeze\(\['voice\.recordStart', 'call\.place', 'call\.accept'\]\);/);
+  assert.match(source, /&& !trustedOnly\.includes\(channel\)/);
   assert.doesNotMatch(source, /ipcRenderer\.(send|on|once|sendSync|postMessage)\b/);
 });

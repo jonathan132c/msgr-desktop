@@ -175,7 +175,8 @@ export function createCall(ports: CallPorts): Call {
     received(from: string, doc: CallDocument, sentAt: number): void {
       if (doc.type === 'offer') {
         if (doc.callId === callId && from === aci) return; // a replayed copy of the ringing offer
-        if (ports.now() - sentAt > staleOfferMs || !ports.linked()) return; // a stale offer is a missed call, never media (nor a busy send)
+        // A stale (or future-dated) offer is a missed call, never media (nor a busy send): bounded both ways.
+        if (Math.abs(ports.now() - sentAt) > staleOfferMs || !ports.linked()) return;
         if (!idleLike()) {
           if (busied.has(doc.callId)) return;
           if (busied.size >= maxBusied) busied.delete(busied.values().next().value as string);

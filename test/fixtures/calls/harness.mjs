@@ -40,7 +40,8 @@ export async function callHarness({ turn = turnCredential } = {}) {
   const call = createCall(ports);
   f.h.hooks.calls = (aci, doc, sentAt) => call.received(aci, doc, sentAt);
   const handlers = callBoundary(() => call, () => ({ schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: false, name: '', about: '', members: 0, sharedName: '', username: '', revision: 0 }));
-  const invoke = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
+  // trustedCall: call.place / call.accept as main's trusted routes deliver them after the preload's trusted gesture.
+  const invoke = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload, trustedCall: true });
   /** Every call step Alice's first device decrypts from what this computer sent her since the last read: {type, doc}. */
   const aliceReads = async () => (await f.reads(a1)).map((d) => ({ type: d.type, doc: JSON.parse(d.text) }));
   /** One sealed call step from Alice (envelope type `call`), delivered and settled. */

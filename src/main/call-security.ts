@@ -30,6 +30,14 @@ export interface CallContract {
   'call.mute': { request: { on: boolean }; response: { schemaVersion: number; done: boolean; muted: boolean } };
   'call.peer': { request: Record<string, never>; response: CallPeerView };
 }
+/**
+ * call.place / call.accept open the microphone and stream it to the peer, so (as MSGR-14.13's voice.recordStart) window.msgr.invoke
+ * refuses them and IPC reaches them ONLY through these routes, called by the preload's own trusted-gesture listeners on #call-place /
+ * #call-accept; voice-record-boundary.ts bindWorkspaceCapabilities sets dispatchCapability's trustedCall for them alone, from the
+ * focused workspace window's main frame, and security.ts refuses either channel without it.
+ */
+export const trustedCallRoutes: Readonly<Record<string, string>> = Object.freeze({ 'call.place': 'call:trusted-place', 'call.accept': 'call:trusted-accept' });
+export const trustedCallOnly = (channel: unknown): channel is string => typeof channel === 'string' && Object.hasOwn(trustedCallRoutes, channel);
 const rowRef = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const word = (v: unknown) => (callStates as readonly unknown[]).includes(v);
 /** Request bounds beyond the field types (an IPC bound only; call.ts re-derives the ref against the listed chats). */

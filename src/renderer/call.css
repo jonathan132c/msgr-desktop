@@ -6,7 +6,8 @@
    (Desktop.dc.html:60-61, --radius-control), the 17 px / 600 peer name and the 13 px muted state line (Desktop.dc.html:56-57). The
    header's Call control (#call-place) is the artboard's accent call button itself (Desktop.dc.html:60, workspace.css
    .button-accent, its disabled look workspace.css .button-accent:disabled); End is the destructive warn fade (tokens.css
-   --color-warn-fade, the iOS call's End); a pressed Mute takes the accent-soft fill. */
+   --color-warn-fade, the iOS call's End); a pressed Mute takes the solid accent fill with its on-accent ink (tokens.css: far from
+   --color-raised in both themes, so a sighted user sees Mute is on; accent-soft sat a few RGB steps from the unpressed fill). */
 :root {
   --call-name-size: 1.0625rem;  /* Desktop.dc.html:56 the header title (17 px at the 16 px base, so it follows the OS text size) */
   --call-state-size: 0.8125rem; /* Desktop.dc.html:57 the header subtitle (13 px at the 16 px base) */
@@ -25,13 +26,15 @@
 .call-avatar { width: var(--toast-avatar-size); height: var(--toast-avatar-size); flex-shrink: 0; border-radius: var(--toast-avatar-radius); overflow: hidden;
   display: flex; align-items: center; justify-content: center; background: var(--color-raised); color: var(--color-text); font-weight: var(--call-name-weight); }
 .call-picture { width: 100%; height: 100%; object-fit: cover; }
-.call-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--call-text-gap); }
+/* The avatar and the peer's name and state share the first row (the name keeps a real minimum, never a few letters); the actions
+   (Mute microphone and End, or Accept and Decline) always take their own row, right-aligned, as the card wraps. */
+.call-text { flex: 1 1 8rem; min-width: 0; display: flex; flex-direction: column; gap: var(--call-text-gap); }
 .call-peer { font-weight: var(--call-name-weight); font-size: var(--call-name-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .call-state { font-size: var(--call-state-size); color: var(--color-muted); }
-.call-actions { display: flex; gap: var(--space-2); }
+.call-actions { display: flex; flex: 1 0 100%; justify-content: flex-end; gap: var(--space-2); }
 .call-button { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-control);
   background: var(--color-raised); color: var(--color-text); font: inherit; font-weight: var(--call-name-weight); cursor: pointer; }
-.call-button[aria-pressed="true"] { background: var(--color-accent-soft); }
+.call-button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); }
 .call-end { background: var(--color-warn-fade); color: var(--color-on-warn); }
 .call-place { flex-shrink: 0; }
 /* The always-present polite status region: read, never seen (clipped, as the workspace's other live regions). */

@@ -17,7 +17,7 @@ const peerView = { schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '
 async function ui() {
   const f = callFixture();
   const handlers = callBoundary(() => f.call, () => peerView);
-  const u = await loadCallUi({ invoke: (channel, payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload }) });
+  const u = await loadCallUi({ invoke: (channel, payload, { trustedCall }) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall }) });
   return { f, u };
 }
 
@@ -65,6 +65,10 @@ test('MSGR-15.9 an incoming call shows Accept and Decline in any view; Accept an
   f.call.received(peerAci, { callId, type: 'offer', video: false, sdp: sdp({ byte: 'CD' }) }, f.clock.now);
   await u.tick();
   assert.deepEqual([u.shows().panel, u.shows().state, u.shows().accept, u.shows().end], [true, 'Incoming voice call', true, 'Decline']);
+  assert.equal(u.shows().live, 'Incoming voice call from Mara Okafor', 'a screen reader hears who is calling');
+  await u.click(u.by('call-accept'), { untrusted: true });
+  await assert.rejects(u.window.msgr.invoke('call.accept', {}), /capability refused/, 'a page script cannot answer through the bridge');
+  assert.deepEqual([u.calls.filter((c) => c.channel === 'call.accept'), u.shows().state], [[], 'Incoming voice call'], 'nothing answered, no microphone');
   f.state.next.push({ kind: 'denied' });
   await u.click(u.by('call-accept'));
   assert.deepEqual([u.shows().state, u.shows().accept], ['Microphone access is off. Allow it in your system settings, then try again.', true]);
@@ -88,6 +92,10 @@ test('MSGR-15.9 the shipped CSS keeps a hidden #call-place and card hidden, and 
   assert.match(css, /\.call-panel \{[^}]*border: var\(--toast-border\) solid var\(--color-line\);/, 'the toast\'s drawn border (a width alone draws nothing)');
   assert.match(css, /@media \(max-width: 1111px\) \{ \.call-panel \{ left: var\(--toast-inset\); transform: none; \} \}/, 'narrower than 1112 px the card leaves the centre for the top left, clear of #toasts');
   assert.match(css, /@media \(max-width: 767px\) \{ \.call-panel \{ top: auto; bottom: var\(--toast-inset\); \} \}/, 'narrower than 768 px it takes the bottom left');
+  assert.match(css, /\.call-button\[aria-pressed="true"\] \{ background: var\(--color-accent\); color: var\(--color-on-accent\); \}/,
+    'a pressed Mute is the solid accent, not accent-soft (a few RGB steps from --color-raised)');
+  assert.match(css, /\.call-text \{ flex: 1 1 8rem; min-width: 0;/, 'the peer name keeps a real minimum width');
+  assert.match(css, /\.call-actions \{ display: flex; flex: 1 0 100%; justify-content: flex-end;/, 'the actions take their own row');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   assert.match(html, /<button id="call-place" class="button-accent call-place" type="button" hidden>Call<\/button>/, 'the artboard\'s accent header call button');
 });

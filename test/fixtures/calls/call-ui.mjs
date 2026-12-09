@@ -4,7 +4,8 @@
 // adds (data-ref, data-kind, aria-selected, as chats.js / ui.js write them) and selects with a trusted click, as ui.js's own row
 // listener hears it. The canvas is the platform's as far as call.js paints the peer's picture (getContext('2d'),
 // createImageData / putImageData over ONE bitmap; a width or height assignment resets it). The bridge is `invoke` (a case
-// routes it through the production dispatcher); every bridge call is recorded; call.js's poll timer runs only on tick();
+// routes it through the production dispatcher, given { trustedCall }); the bridge object and the Call / Accept listeners are the
+// shipped preload's; every bridge call is recorded; call.js's poll timer runs only on tick();
 // every wait is bounded and named.
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
@@ -30,13 +31,28 @@ export async function loadCallUi({ invoke = null } = {}) {
   canvas.getContext = (kind) => (kind === '2d' ? { createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
     putImageData: (img) => { canvas.bitmap = Uint8ClampedArray.from(img.data); canvas.paints++; } } : null);
   const calls = [], inflight = new Set(), timers = [];
-  const bridge = invoke && Object.freeze({ invoke: (channel, payload) => {
+  // The bridge is the SHIPPED preload's (src/preload/preload.cjs, run verbatim): its invoke refuses call.place / call.accept, and
+  // its own trusted listeners send the routes call:trusted-place / call:trusted-accept, relayed as the channel with trustedCall
+  // (bindWorkspaceCapabilities' rule) and recorded as that channel.
+  const routed = { 'call:trusted-place': 'call.place', 'call:trusted-accept': 'call.accept' };
+  const ipcInvoke = (route, payload) => {
+    const channel = routed[route] ?? route, trustedCall = Object.hasOwn(routed, route);
     calls.push({ channel, payload: structuredClone(payload) });
-    const answer = Promise.resolve().then(() => invoke(channel, structuredClone(payload))).then((v) => structuredClone(v));
+    const answer = Promise.resolve().then(() => invoke(channel, structuredClone(payload), { trustedCall })).then((v) => structuredClone(v));
     const settled = answer.then(() => undefined, () => undefined);
     inflight.add(settled); void settled.then(() => inflight.delete(settled));
     return answer;
-  } });
+  };
+  let bridge = null;
+  const preloadListeners = {};
+  const preloadDocument = { get hidden() { return dom.document.hidden; }, body: dom.body, getElementById: (id) => dom.byId.get(id) ?? null,
+    addEventListener: (type, fn) => { (preloadListeners[type] ??= []).push(fn); } };
+  for (const id of ['call-place', 'call-accept']) { const node = dom.byId.get(id); node.dispatchEvent = (event) => dom.dispatch(node, event.type, { isTrusted: false }); }
+  if (invoke) {
+    vm.runInNewContext(await read('src/preload/preload.cjs'), { require: () => ({ contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
+      ipcRenderer: { invoke: ipcInvoke } }), document: preloadDocument, Event: class { constructor(type) { this.type = type; } } }, { filename: 'preload.cjs' });
+    for (const fn of preloadListeners.DOMContentLoaded ?? []) fn({ type: 'DOMContentLoaded' });
+  }
   const window = bridge ? { msgr: bridge } : {};
   const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, Promise, atob, Uint8ClampedArray, queueMicrotask,
     setTimeout: (fn) => { const t = { fn, cancelled: false }; timers.push(t); return t; }, clearTimeout: (t) => { if (t) t.cancelled = true; } });
@@ -54,11 +70,19 @@ export async function loadCallUi({ invoke = null } = {}) {
   /** One chat row as chats.js renders it; `select` marks it as ui.js does on its click and dispatches the trusted click. */
   const row = (ref, kind) => { const r = dom.element('div', { role: 'option', 'aria-selected': 'false', 'data-ref': ref, 'data-kind': kind }); rows.appendChild(r); return r; };
   const select = async (r) => { for (const other of rows.children) other.setAttribute('aria-selected', String(other === r)); dom.dispatch(r, 'click', { isTrusted: true }); await idle('selected'); };
-  const click = async (node, { untrusted = false } = {}) => { dom.dispatch(node, 'click', { isTrusted: !untrusted }); await idle('clicked'); };
+  /** A trusted click is a real one: the document hears the primary-button press and release on the node first (the preload's rule). */
+  const click = async (node, { untrusted = false } = {}) => {
+    if (!untrusted) {
+      for (const fn of preloadListeners.pointerdown ?? []) fn({ type: 'pointerdown', isTrusted: true, button: 0, composedPath: () => [node] });
+      for (const fn of preloadListeners.pointerup ?? []) fn({ type: 'pointerup', isTrusted: true, button: 0, composedPath: () => [node] });
+    }
+    dom.dispatch(node, 'click', { isTrusted: !untrusted });
+    await idle('clicked');
+  };
   const shows = () => ({ place: dom.visible(by('call-place')) ? (by('call-place').disabled ? 'disabled' : 'enabled') : 'hidden', panel: dom.visible(panel),
     peer: by('call-peer').textContent, initials: dom.visible(by('call-initials')) ? by('call-initials').textContent : null, picture: dom.visible(canvas),
     state: by('call-state').textContent, accept: dom.visible(by('call-accept')), mute: dom.visible(by('call-mute')) ? by('call-mute').textContent : null,
     end: dom.visible(by('call-end')) ? by('call-end').textContent : null, live: live.textContent });
   await idle('call.js loaded (its first call.status answered, the poll armed)');
-  return { dom, by, idle, tick, row, select, click, shows, calls, canvas };
+  return { dom, by, idle, tick, row, select, click, shows, calls, canvas, window };
 }
