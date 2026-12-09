@@ -9,7 +9,8 @@
 //     "none". safety.js owns "safety" (the Verify safety number screen its row opens) and its Back returns here.
 //   - Renders the Contact info artboard top to bottom: Back, the large rounded-square avatar (the profile picture's protected
 //     pixels from profiles.view on a canvas, else the row's initials on the accent-soft tile), the displayed name with the
-//     accent verified check, Message (Voice and Video only while the row offers calls, as the header's call button, and
+//     shared verified badge (MSGR-30.3-DESKTOP: verified-badge.js fills #contact-profile-verified; this script only shows or
+//     hides that host from safety.js's state), Message (Voice and Video only while the row offers calls, as the header's call button, and
 //     disabled under the same changed-safety-number gate), the Profile name and Username rows (each hidden while unknown),
 //     Disappearing messages (the chat's chats.timer label as timer.js last read it, Off when none), Verify safety number
 //     (Verified / Not verified + chevron) and

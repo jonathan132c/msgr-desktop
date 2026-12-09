@@ -484,7 +484,8 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
       '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update-offer.js" defer>', '<script src="./update.js" defer>',
       // MSGR-16.4-DESKTOP: Settings > Username.
-      '<script src="./username.js" defer>', '<script src="./viewer.js" defer>',
+      // MSGR-30.3-DESKTOP: the authority-free verified badge component (sorted between username.js and viewer.js).
+      '<script src="./username.js" defer>', '<script src="./verified-badge.js" defer>', '<script src="./viewer.js" defer>',
       // MSGR-14.24-DESKTOP: received voice-note playback controls.
       '<script src="./voice-record.js" defer>', '<script src="./voice.js" defer>'],
     'exactly the reviewed bundled scripts, including MSGR-19.3-DESKTOP toasts, all external');

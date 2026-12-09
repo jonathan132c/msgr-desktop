@@ -78,5 +78,13 @@
     "retrieved": "2026-12-03",
     "method": "verbatim authored board export staged byte-exact at subprojects/boards/MSGR/assets/design/DesignSystem-monochrome.dc.html (the current DesignSystem artboard, MSGR-27.16-DESKTOP)",
     "sha256": "f736a8990acc38a6b8982cadc3629d61ef9d824aeb5d468f32e8b0b25895b954"
+  },
+  "DesktopContactInfo": {
+    "file": "design/exports/DesktopContactInfo.dc.html",
+    "page": "Desktop",
+    "url": "https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU",
+    "retrieved": "2026-12-09",
+    "method": "verbatim operator export of the design of record, design/msgr/DesktopContactInfo.dc.html on the MSGR board (MSGR-30.3-DESKTOP: the verified badge's seal, check, ring and placement)",
+    "sha256": "9c911b90108c034f80fc6ddf9634c6674057b3633c0c5d83501ec00ef99e4bcd"
   }
 }

@@ -3,14 +3,19 @@
    design/exports/DesktopAddMembers.dc.html (the picker: 56 px person rows at 14 px radius, a 22 px check box at 7 px radius
    with a 2 px border, the accent-soft picked row, the 44 px / 14 px search field, the uppercase 13 px "Selected · N" heading)
    and the board's Desktop.dc.html details aside (the 16 px surface card with 44 px rows, the 6 px heading gap, the muted 1.4
-   description line). Named gaps: no create-group or group-edit artboard (the Add members picker and the details card are reused;
-   no avatar initials or tints in the picker rows, no "Selected" side column), no group photo preview (only its state word).
+   description line). MSGR-30.3-DESKTOP: each person row leads with the artboard's 40 px / 13 px-radius avatar (14 px initials; the
+   tint pair is chats.js's, and a verified contact wears verified-badge.css's badge). Named gaps: no create-group or group-edit
+   artboard (the Add members picker and the details card are reused; no "Selected" side column), no group photo preview (only its
+   state word).
    MSGR-11.212-DESKTOP: the 10 px search gap and the 2 px focus width are workspace.css's own named values (--ws-gap,
    --ws-focus-ring; same document), not copies, and the uppercase "Selected · N" / Name / Description headings reuse
    workspace.css's .picker-title rule (index.html) instead of a duplicate here. Resolved values are unchanged. */
 .group-create, .group-info {
   --gr-row-height: 56px;
   --gr-row-radius: var(--radius-2);
+  --gr-avatar: 40px;
+  --gr-avatar-radius: 13px;
+  --gr-avatar-text: 0.875rem; /* the artboard's 14 px, as rem so it scales with the OS text size (MSGR-16.5) */
   --gr-check: 22px;
   --gr-check-radius: 7px;
   --gr-check-border: 2px;
@@ -39,6 +44,7 @@
 }
 .group-person[aria-checked="true"] { background: var(--color-accent-soft); }
 .group-person[hidden] { display: none; }
+.group-person-avatar { width: var(--gr-avatar); height: var(--gr-avatar); border-radius: var(--gr-avatar-radius); font-size: var(--gr-avatar-text); }
 .group-person-name { flex: 1; min-width: 0; font-weight: 600; }
 /* MSGR-11.226-DESKTOP: the unchecked frame is the only state cue of a role=checkbox row (its background is transparent), and
    the artboard's line-strong is under WCAG 1.4.11's 3:1 on bg / surface, so it takes --color-muted as shell.css's .toggle input

@@ -82,7 +82,7 @@ const idleExpiry = createIdleExpiry({ linked: () => false, read: () => undefined
 const idleHandlers = idleBoundary(() => idleExpiry);
 const deliveryHandlers = deliveryBoundary(() => ({ status: () => ({ state: 'unlinked', pending: 0, parked: 0 }) }));
 const syncHandlers = syncBoundary(() => ({ status: () => ({ state: 'unlinked' }), conversations: () => [] }));
-const chatsHandlers = chatsBoundary(() => ({ overview: () => ({ linked: false, rows: [], requests: 0, contacts: [] }), rows: () => [], contacts: () => [],
+const chatsHandlers = chatsBoundary(() => ({ overview: () => ({ linked: false, rows: [], members: [], requests: 0, contacts: [], contactAcis: [] }), rows: () => [], contacts: () => [],
   start: async () => null }), () => 0);
 const searchHandlers = searchBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), () => 0);
 const layoutHandlers = chatLayoutBoundary(() => createChatLayout({ store: () => null, linked: () => false, rows: () => [] }));

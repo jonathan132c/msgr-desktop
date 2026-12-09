@@ -17,8 +17,9 @@ const read = (path) => readFile(new URL(`../../../${path}`, import.meta.url), 'u
 /** `members` (MSGR-15.4-DESKTOP, fixtures/groups/groups-members-ui.mjs) also loads the page-level #group-leave-confirm and runs the
  *  production src/renderer/groups-members.js after groups.js, as index.html defers them. */
 export async function loadGroupsUi(handlers, { members = false } = {}) {
-  const [html, script, membersScript] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/groups.js'),
-    members ? read('src/renderer/groups-members.js') : null]);
+  // MSGR-30.3-DESKTOP: the authority-free verified badge (loaded before groups.js, as index.html defers it; '' on a pre-fix base).
+  const [html, script, membersScript, badgeScript] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/groups.js'),
+    members ? read('src/renderer/groups-members.js') : null, read('src/renderer/verified-badge.js').catch(() => '')]);
   const dom = createDom();
   dom.body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
   dom.body.appendChild(dom.parse(html, '<aside id="details"', 'aside'));
@@ -44,7 +45,13 @@ export async function loadGroupsUi(handlers, { members = false } = {}) {
   };
   const setTimer = (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return t; };
   const clearTimer = (t) => { if (t) t.cancelled = true; };
-  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }) }, document: dom.document, setTimeout: setTimer, clearTimeout: clearTimer, Promise });
+  // MSGR-30.3-DESKTOP: the platform CustomEvent (type, detail), and chats.js's answer to the picker rows' synchronous msgr:avatar
+  // event on #chat-requests: absent here (chats.js does not run), so a row's avatar is blank unless a test installs `avatarAnswer`.
+  class CustomEvent { constructor(type, init = {}) { this.type = String(type); this.detail = init.detail ?? null; } }
+  const asked = [], seam = { avatar: null };
+  const requestsEntry = dom.byId.get('chat-requests');
+  if (requestsEntry) requestsEntry.dispatchEvent = (event) => { asked.push(event.detail.ref); seam.avatar?.(event.detail); return true; };
+  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }) }, document: dom.document, setTimeout: setTimer, clearTimeout: clearTimer, Promise, CustomEvent });
   const idle = (name) => within((async () => {
     for (;;) {
       while (inflight.size > 0) await Promise.all([...inflight]);
@@ -64,6 +71,7 @@ export async function loadGroupsUi(handlers, { members = false } = {}) {
     for (const row of rowsNode.children) { const hit = row.dataset.title === title; row.setAttribute('aria-selected', String(hit)); if (hit) target = row; }
     dom.dispatch(target, 'click');
   };
+  if (badgeScript !== '') vm.runInContext(badgeScript, context, { filename: 'verified-badge.js' });
   vm.runInContext(script, context, { filename: 'groups.js' });
   if (membersScript) vm.runInContext(membersScript, context, { filename: 'groups-members.js' });
   const type = (id, value) => { const field = by(id); field.value = value; dom.dispatch(field, 'input'); };
@@ -71,5 +79,7 @@ export async function loadGroupsUi(handlers, { members = false } = {}) {
   /** Fires every armed, not cancelled page timer once (the refresh cadence); how many fired. */
   const tick = () => { const due = timers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); return due.length; };
   const used = (channel) => calls.filter((c) => c.channel === channel);
-  return { dom, by, idle, type, click, open, setRows, tick, used, calls, said, invoke, setHidden: (v) => { dom.document.hidden = Boolean(v); } };
+  return { dom, by, idle, type, click, open, setRows, tick, used, calls, said, invoke, setHidden: (v) => { dom.document.hidden = Boolean(v); },
+    /** MSGR-30.3-DESKTOP: the refs the picker asked #chat-requests's msgr:avatar for, and a seam standing in for chats.js's answer. */
+    avatarAsks: asked, setAvatarAnswer: (fn) => { seam.avatar = fn; } };
 }

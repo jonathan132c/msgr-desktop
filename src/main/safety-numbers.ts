@@ -29,6 +29,9 @@ import type { DeviceAuth } from './unlink.js';
  *     again. Accept is not Verify: the badge stays off until Mark as verified.
  *   - verify(ref, digits): Mark as verified, only for the PINNED key whose number is `digits`, with no change open: ONE
  *     verifySync {peerAci, identityKey} through account-sync.ts emit (applied locally first, then one sealed own-device send).
+ *   - verifiedPeers(acis) (MSGR-30.3-DESKTOP): the chat list's verified badge. It answers the subset of `acis` whose status() would be
+ *     'verified' right now, by the SAME rule (stateOf), from one account-state read and without the chat list; a peer it cannot read
+ *     is simply not verified.
  * No camera, no scan input: comparing is the phone's (it scans this QR). Refs are the chat list's opaque row refs, direct
  * chats only, refused whole on doubt. Nothing logs; no key, aci or conversation id leaves through status().
  */
@@ -61,6 +64,13 @@ export interface SafetyPorts {
   now(): number;
 }
 export interface SafetyNumbers extends SafetyGate {
+  /**
+   * MSGR-30.3-DESKTOP (main process only; the chat list's verified badge): the subset of `acis` whose status() is 'verified' now:
+   * a lowercase-uuid peer other than this account, with a pinned key, no change open and verify:<aci> equal to that key. ONE
+   * account-state read and no chat list (never ports.members()); each peer fails closed on its own (an off-schema change record
+   * unverifies that peer only), and an unready store or unreadable account state verifies nobody.
+   */
+  verifiedPeers(acis: readonly string[]): ReadonlySet<string>;
   status(ref: string): SafetyView;
   verify(ref: string, digits: string): Promise<boolean>;
   accept(ref: string, digits: string): Promise<boolean>;
@@ -84,6 +94,9 @@ export const digitGroups = (digits: string): string[] => (/^\d{60}$/.test(digits
 export function createSafetyNumbers(ports: SafetyPorts): SafetyNumbers {
   const verifiedKey = (r: Ready, aci: string) => readAccountState(r.store).versions[verifyKey(aci)]?.[1] ?? '';
   const put = (r: Ready, aci: string, value: Change | null) => r.store.put(changeNamespace, changeRecordId(aci), value);
+  /** THE state rule status() answers and the chat list's badge (verifiedPeers) reads, so the two can never disagree. */
+  const stateOf = (r: Ready, aci: string, pinned: Uint8Array | null, change: Change | null): SafetyState =>
+    change ? 'changed' : !pinned ? 'unavailable' : verifiedKey(r, aci) === b64(pinned) ? 'verified' : 'unverified';
   const peerOf = (ref: string): string => {
     const m = typeof ref === 'string' && /^[0-9a-f]{32}$/.test(ref) ? ports.members().find((x) => x.row.ref === ref) : undefined;
     if (!m || m.row.kind !== 'direct' || !isLowerUuid(m.aci)) throw refused();
@@ -141,9 +154,22 @@ export function createSafetyNumbers(ports: SafetyPorts): SafetyNumbers {
       if (!r) return none;
       const pinned = ports.peers(r)?.pinnedIdentity(aci) ?? null, change = readChange(r.store, aci);
       const shown = change ? strictBase64(change.candidate, 33) : pinned;
-      const state: SafetyState = change ? 'changed' : !pinned ? 'unavailable' : verifiedKey(r, aci) === b64(pinned) ? 'verified' : 'unverified';
+      const state = stateOf(r, aci, pinned, change);
       const f = shown ? fingerprint(r, aci, shown) : null;
       return Object.freeze({ state, digits: f?.digits ?? '', qr: f?.qr ?? '' });
+    },
+    verifiedPeers(acis: readonly string[]): ReadonlySet<string> {
+      const out = new Set<string>(), r = ports.ready();
+      if (!r) return out;
+      let versions: ReturnType<typeof readAccountState>['versions'], peers: ReturnType<SafetyPorts['peers']>;
+      try { versions = readAccountState(r.store).versions; peers = ports.peers(r); } catch { return out; }
+      if (!peers) return out;
+      for (const aci of acis) {
+        // Only a peer with a verify:<aci> key can be verified; skipping the rest keeps an idle poll to the account-state read.
+        if (!isLowerUuid(aci) || aci === r.ctx.aci || !versions[verifyKey(aci)]?.[1]) continue;
+        try { if (stateOf(r, aci, peers.pinnedIdentity(aci), readChange(r.store, aci)) === 'verified') out.add(aci); } catch { /* fail closed for this peer only */ }
+      }
+      return out;
     },
     async verify(ref: string, digits: string): Promise<boolean> {
       const aci = peerOf(ref), r = ports.ready();

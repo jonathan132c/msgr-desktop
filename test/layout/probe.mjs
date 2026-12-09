@@ -20,6 +20,7 @@ import { probeStoryCompose, probeStoryLists } from './story-compose.mjs';
 import { probePress } from './press.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
+import { probeVerifiedBadge } from './verified-badge.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
 import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
@@ -142,7 +143,11 @@ async function probe(win) {
       mention.hidden = !r.mention; badge.hidden = !r.unread;
       const bottom = el('span', 'chat-row-bottom'); bottom.append(el('span', 'chat-row-preview', r.preview), mention, badge);
       const text = el('span', 'chat-row-text'); text.append(top, bottom);
-      row.append(el('span', r.tint ? 'avatar tint-' + r.tint : 'avatar', r.initials), text); list.append(row);
+      // chats.js builds the avatar aria-hidden and then asks the production badge component (MSGR-30.3-DESKTOP) about it on every paint: a
+      // verified DIRECT row wears the badge, every other row (a group that says verified, Note to Self) is marked decorative.
+      const avatar = el('span', r.tint ? 'avatar tint-' + r.tint : 'avatar', r.initials);
+      avatar.setAttribute('aria-hidden', 'true'); window.msgrVerifiedBadge.mark(avatar, r.verified === 'true' && r.kind === 'direct', r.title);
+      row.append(avatar, text); list.append(row);
     }
     const log = document.getElementById('transcript');
     const inMsg = el('div', 'msg'), bubble = el('div', 'msg-bubble'), line = el('span');
@@ -241,7 +246,8 @@ async function probe(win) {
       search: [L.name(document.getElementById('conversation-search')), !!inside('conversation-search')] }; })()`, 'header scan');
   report.measurements.header = header;
   check('1280: the chat header exposes avatar, name, verified state, timer, call and search', JSON.stringify(header) === JSON.stringify({
-    avatar: ['Tenants Union', 'TU', true], name: ['Tenants Union', true], verified: ['Verified', true], timer: ['248 members · disappears after 4 weeks', true],
+    // MSGR-30.3-DESKTOP: Tenants Union is a GROUP whose row says verified; its header shows no badge (the host keeps its name, hidden).
+    avatar: ['Tenants Union', 'TU', true], name: ['Tenants Union', true], verified: ['Verified', false], timer: ['248 members · disappears after 4 weeks', true],
     call: ['Join call · 12', true], search: ['Search in chat', true] }), header);
   const places = (r) => r['conversation-header'].shown && r.pinned.shown && r.transcript.shown && r.composer.shown && r['conversation-header'].bottom <= r.pinned.y
     && r.pinned.bottom <= r.transcript.y && r.transcript.bottom <= r.composer.y && near(r.composer.bottom, contentHeight, tolerance.edge)
@@ -357,6 +363,8 @@ async function probe(win) {
   await probeReactionActions({ win, run, until });
   // MSGR-27.3-DESKTOP: the shared press style held by real mouse / Space / Enter input (the window is focused above).
   await probePress({ win, run, until, check, report, reportsDir: await evidenceDir });
+  // MSGR-30.3-DESKTOP: the verified badge on a list avatar and beside the header / contact profile name, measured in both themes.
+  await probeVerifiedBadge({ win, run, until, check, report, reportsDir: await evidenceDir });
   await shot(1280);
 
   // 800: the details slide-over. Crossing below 900 px re-applies the default (closed), so it never starts out covering.
