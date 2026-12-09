@@ -1,0 +1,64 @@
+/* MSGR-27.3-DESKTOP: the ONE shared press style of every button, chip, tab (the folder tabs are .chip, role=tab) and icon
+   button, and its theme file: tokens.css var()s plus the named --ps-* reference values. Source: the board's DesignSystem.dc.html
+   "Press" rule (design/msgr/DesignSystem.dc.html: .pg / .pg::before / .pg:active::before / .pg-ghost::before), whose button
+   fade tokens accent-1 / accent-2 are tokens.css's --color-accent-fade. As the reference draws it, a copy of the control's
+   filled shape sits behind its content (position: relative + isolation: isolate on the control, the layer at z-index -1,
+   background inherited); while the control is held down it grows 1px outward on every side from its centre and its corner
+   radius by 1px, so the control's own box, size, padding and focus ring (outline) never change and nothing around it moves.
+   Held down = the pointer (:active) or a held Space / Enter (press.js's data-pressed: Chromium never keeps a button :active
+   while Enter is held). The layer is ::after (the reference's ::before is .msg-actions' glyph), and it copies the control's
+   border too, so a bordered control grows as a whole: press.js measures the control's border widths and corner radii into
+   --ps-b* / --ps-r* as the press starts (the reference's per-control --pr, measured instead of hand-listed). A control with no
+   fill (rail icons, ghost and outlined buttons, an unselected chip) shows the raised colour while held, as .pg-ghost does.
+   The spring: inset and radius 200 ms on the reference's overshooting curve, the fade-in 120 ms; under prefers-reduced-motion
+   no transition at all (the held state still applies at once). A disabled control is never pressed. Nothing here is a
+   capability: the renderer gains no IPC, storage or network authority. */
+:root {
+  --ps-grow: 1px;                               /* reference .pg:active::before { inset: -1px } and calc(var(--pr) + 1px) */
+  --ps-press-time: 200ms;                       /* reference transition: inset .2s, border-radius .2s */
+  --ps-press-ease: cubic-bezier(.2,.9,.3,1.25); /* reference: the same curve, its 1.25 the slight overshoot */
+  --ps-fade-time: 120ms;                        /* reference transition: opacity .12s */
+}
+
+/* Every button, chip, tab and icon button: the press layer, its held state, the no-fill subset and the reduced-motion form,
+   in ONE definition (nested; :where keeps the host part at zero specificity, so a control's own position, e.g. the absolute
+   .msg-actions / .toast-dismiss / .chat-row-add, still wins). Rows and cards are a later ticket. */
+:where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,
+  .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,
+  .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,
+  .reaction-more, .cp-action, .cp-block, .stories-settings, .toast-send, .toast-dismiss, #update-install, .settings-choice,
+  .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo) {
+  position: relative; isolation: isolate;
+  &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;
+    inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));
+    border: inherit; border-radius: inherit; background: inherit; opacity: 0;
+    transition: inset var(--ps-press-time) var(--ps-press-ease), border-radius var(--ps-press-time) var(--ps-press-ease),
+      opacity var(--ps-fade-time); }
+  &:is(:active, [data-pressed="true"]):not(:disabled)::after { opacity: 1;
+    inset: calc(-1 * var(--ps-bt, 0px) - var(--ps-grow)) calc(-1 * var(--ps-br, 0px) - var(--ps-grow))
+      calc(-1 * var(--ps-bb, 0px) - var(--ps-grow)) calc(-1 * var(--ps-bl, 0px) - var(--ps-grow));
+    border-top-left-radius: calc(var(--ps-rtl, 0px) + var(--ps-grow)); border-top-right-radius: calc(var(--ps-rtr, 0px) + var(--ps-grow));
+    border-bottom-right-radius: calc(var(--ps-rbr, 0px) + var(--ps-grow)); border-bottom-left-radius: calc(var(--ps-rbl, 0px) + var(--ps-grow)); }
+  &:where(.rail-item:not([aria-current="page"]), .chip:not([aria-pressed="true"], [aria-selected="true"]),
+    .multi-toggle:not([aria-pressed="true"]), .devices-button:not(.unlink-confirm), .link-new-code, .onboarding-skip, .username-copy,
+    .composer-preview-generate, .column-close, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play,
+    .reaction-option:not([aria-pressed="true"]), .reaction-more, .stories-settings, .toast-dismiss, .privacy-switch, .pinned-open,
+    .button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back))::after { background: var(--color-raised); }
+  /* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on
+     --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble. */
+  &:where(.username-copy, .msg-actions, .msg-own .msg-file-action, .msg-own .msg-gif-play)::after {
+    background: color-mix(in srgb, currentColor 20%, transparent); }
+  /* The rail's profile square is an image (role=img), not a control: it never shows a press. */
+  &:where(.rail-profile)::after { display: none; }
+  /* A chip clips its label (workspace.css: overflow hidden, the ellipsis), and that clip, rounded to its padding box, keeps the
+     layer inside the border: the layer still gives a held chip its fill, and the 1px growth is a ring in the chip's own border
+     colour just outside its border box (a 1px spread, whose outer corners are the radius + 1px; line, or accent once selected). */
+  &:where(.chip) { transition: box-shadow var(--ps-press-time) var(--ps-press-ease); }
+  &:where(.chip):is(:active, [data-pressed="true"]):not(:disabled) { box-shadow: 0 0 0 var(--ps-grow) var(--color-line); }
+  &:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled) {
+    box-shadow: 0 0 0 var(--ps-grow) var(--color-accent); }
+  @media (prefers-reduced-motion: reduce) {
+    &::after { transition: none; }
+    &:where(.chip) { transition: none; }
+  }
+}

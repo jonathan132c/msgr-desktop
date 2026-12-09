@@ -1,0 +1,265 @@
+# MSGR-27.3-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 6a6dc202b485456b50bd73ad0e54b46c2dfb1b3b (git archive), overlaid with ONLY these test files: test/press.test.mjs, test/workspace-layout.test.mjs, test/fixtures/press/press-ui.mjs, test/layout/press.mjs; sources only, nothing built.
+# Command: node --test test/press.test.mjs test/workspace-layout.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/press/prefix-red-msgr-27-3.mjs.
+✖ MSGR-27.3 AC3: a source search finds ONE shared press definition, in press.css, for buttons, chips, tabs and icon buttons (1.920417ms)
+✖ MSGR-27.3 AC1: held, the layer is the control's border box grown exactly 1px per side with each corner 1px rounder; at rest it is the border box (0.199792ms)
+✖ MSGR-27.3 AC4: the press changes no control's size, padding, margin or focus ring, and no host fill or text colour (0.122333ms)
+✖ MSGR-27.3 AC2: a no-fill control (rail icons, ghost and outlined buttons, an unselected chip) shows --raised while held; filled ones show their own fill (0.204708ms)
+✖ MSGR-27.3 AC3: the press transition is ~200 ms on an overshooting curve (inset and radius), the fade-in shorter (2.177333ms)
+✖ MSGR-27.3 AC2: under prefers-reduced-motion the press has no transition, while the held state itself stays outside the media query (0.104583ms)
+✖ MSGR-27.3 AC6: press.css / press.js carry no raw colour and no flat-accent fill; press.js holds no authority and logs nothing (0.069ms)
+✖ MSGR-27.3 AC6: the entrypoint links press.css after workspace.css (last, so its .chip clip wins) and loads press.js under script-src 'self' (0.135625ms)
+✖ MSGR-27.3 AC1: a held Space on a focused button sets data-pressed and measures it; its release clears it (3.440333ms)
+✖ MSGR-27.3 AC1: a held Enter on a focused button sets data-pressed and measures it; its release clears it (0.294208ms)
+✖ MSGR-27.3 AC1: auto-repeat neither re-measures nor re-sets; focus loss and window blur release; other keys, modifiers, disabled and non-buttons do nothing (0.214792ms)
+✖ MSGR-27.3 AC1: a pointer down on a button (or inside one) measures that button for :active, without setting data-pressed (0.168292ms)
+✖ MSGR-27.3: press.js listens in the capture phase on the window, so no control's own handler can hide a press from it (0.167542ms)
+✔ at least one retained workspace layout report exists (0.545583ms)
+✔ darwin-arm64.json: a passing layout run of the pinned Electron for this ticket (0.084958ms)
+✔ darwin-arm64.json: every required layout check ran and passed (0.338083ms)
+✔ MSGR-23.4 darwin-arm64.json: Stories column and controls match the measured artboard dimensions (0.123417ms)
+✔ MSGR-23.4 darwin-arm64.json: story avatars preserve each shared tint pair and My story is green in both themes (0.1115ms)
+✔ MSGR-11.59 N4 darwin-arm64.json: the link screen's measured layout is 980 px inside the 24 px inline padding (0.060333ms)
+✔ darwin-arm64.json: the report proves the current layout sources (re-run `npm run layout` after changing them) (0.039ms)
+✔ darwin-arm64.json: MSGR-11.110 the measured banner button covers the surface, including glyph and padding, at every conversation layout (0.190209ms)
+✔ darwin-arm64.json: >= 900 px the rail is 72 px, the list about 320 px, details about 300 px, the conversation the rest (0.087416ms)
+✔ darwin-arm64.json: below 900 px details overlay the conversation without reflowing it (0.091209ms)
+✔ darwin-arm64.json: below 640 px list and conversation stack, one at a time, full width beside the rail (0.063625ms)
+✔ darwin-arm64.json: folder tabs: All | Work | Family | Unread as 36 px pills, 8 px apart, above the rows (0.0775ms)
+✔ MSGR-11.77 darwin-arm64.json: a 256-character folder pill stays one line in the strip; the open row menu covers the rows without moving them (0.058667ms)
+✔ darwin-arm64.json: multi-chat: 4 columns at 1600 px and 3 below it, every column at least 320 px, side by side (0.063125ms)
+✔ darwin-arm64.json: multi-chat: exactly the active column carries the 3 px accent inset and the accent-filled number (0.082292ms)
+✔ darwin-arm64.json: multi-chat: at the limit no +N badge shows and the hint names the limit (0.057667ms)
+✔ darwin-arm64.json: transcript position: composer growth, resize, image load and multi-chat relayout keep the visible anchor and the 12 px spacing (0.075041ms)
+✔ MSGR-21.3-DESKTOP darwin-arm64.json: a sent and a received row's entrance played, grew the transcript by two rows and kept the newest in view with the 12 px spacing (0.061083ms)
+✔ darwin-arm64.json: transcript position: two columns scroll independently and a handed-back column keeps its own position (0.051667ms)
+✔ darwin-arm64.json: onboarding: only the username step renders (no rail, list, conversation or link screen), as the design's column (0.040583ms)
+✔ MSGR-11.132-DESKTOP darwin-arm64.json: short Reply/React rows contain both full-size controls level with the bubble, with no added row or bubble height (0.103125ms)
+✔ MSGR-11.132-DESKTOP darwin-arm64.json: React receives actual injected pointer events across the hover bridge and idle actions intercept nothing (0.052667ms)
+✔ MSGR-16.5-DESKTOP darwin-arm64.json: type scales with the default text size and the Appearance previews paint the shared tokens (0.187209ms)
+✔ MSGR-11.148-DESKTOP darwin-arm64.json: the Appearance cards' measured gaps, fixed preview borders, accent bubbles and the column border (0.099959ms)
+✔ MSGR-14.28-DESKTOP darwin-arm64.json: emoji-only rows measure 2x the text size with no bubble; 3+ emoji and mixed rows stay regular (0.079208ms)
+✔ MSGR-22.5-DESKTOP darwin-arm64.json: the row's typing text and dots measure the accent per theme and the shared bounce (0.079417ms)
+✔ MSGR-11.213-DESKTOP darwin-arm64.json: the row's dots wrapper measures no left padding; the transcript row's keeps its 1 px (0.027417ms)
+✔ MSGR-27.16-DESKTOP darwin-arm64.json: New message, the sent bubble and an unread badge measure the accent fade at rest; both theme screenshots retained (4.214458ms)
+✖ MSGR-27.3-DESKTOP darwin-arm64.json: the shared press grows six controls 1px under mouse, Space and Enter in both themes; reduced motion holds without a transition; both theme screenshots retained (2.411292ms)
+✔ darwin-arm64.json: one retained PNG screenshot per measured width (0.860125ms)
+✔ darwin-arm64.json: toasts have measured heights, tokens, keyboard order, motion and theme screenshots (0.441958ms)
+✔ darwin-arm64.json: the report carries no host-absolute path (0.35025ms)
+ℹ tests 45
+ℹ suites 0
+ℹ pass 31
+ℹ fail 14
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 118.978958
+
+✖ failing tests:
+
+test at test/press.test.mjs:81:1
+✖ MSGR-27.3 AC3: a source search finds ONE shared press definition, in press.css, for buttons, chips, tabs and icon buttons (1.920417ms)
+  AssertionError [ERR_ASSERTION]: exactly one press rule
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     'press.css',
+  -     '&:is(:active, [data-pressed="true"]):not(:disabled)::after'
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:83:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ 'press.css', '&:is(:active, [data-pressed="true"]):not(:disabled)::after' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:96:1
+✖ MSGR-27.3 AC1: held, the layer is the control's border box grown exactly 1px per side with each corner 1px rounder; at rest it is the border box (0.199792ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== '1px'
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:97:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: '1px',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:112:1
+✖ MSGR-27.3 AC4: the press changes no control's size, padding, margin or focus ring, and no host fill or text colour (0.122333ms)
+  AssertionError [ERR_ASSERTION]: .button-accent keeps its accent fade
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:123:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:126:1
+✖ MSGR-27.3 AC2: a no-fill control (rail icons, ghost and outlined buttons, an unselected chip) shows --raised while held; filled ones show their own fill (0.204708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + {}
+  - {
+  -   background: 'var(--color-raised)'
+  - }
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:127:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: {},
+    expected: { background: 'var(--color-raised)' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:137:1
+✖ MSGR-27.3 AC3: the press transition is ~200 ms on an overshooting curve (inset and radius), the fade-in shorter (2.177333ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(ms && Number(ms[1]) >= 180 && Number(ms[1]) <= 220, root$['--ps-press-time'])
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:139:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:146:1
+✖ MSGR-27.3 AC2: under prefers-reduced-motion the press has no transition, while the held state itself stays outside the media query (0.104583ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + {}
+  - {
+  -   transition: 'none'
+  - }
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:147:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: {},
+    expected: { transition: 'none' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:153:1
+✖ MSGR-27.3 AC6: press.css / press.js carry no raw colour and no flat-accent fill; press.js holds no authority and logs nothing (0.069ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'replace')
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:154:43)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/press.test.mjs:159:1
+✖ MSGR-27.3 AC6: the entrypoint links press.css after workspace.css (last, so its .chip clip wins) and loads press.js under script-src 'self' (0.135625ms)
+  AssertionError [ERR_ASSERTION]: tokens.css,shell.css,link.css,workspace.css,onboarding.css,profile-edit.css,username.css,settings.css,toasts.css,groups.css,contact-profile.css
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:161:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:172:3
+✖ MSGR-27.3 AC1: a held Space on a focused button sets data-pressed and measures it; its release clears it (3.440333ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/press.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/press.js' }
+
+test at test/press.test.mjs:172:3
+✖ MSGR-27.3 AC1: a held Enter on a focused button sets data-pressed and measures it; its release clears it (0.294208ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/press.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/press.js' }
+
+test at test/press.test.mjs:185:1
+✖ MSGR-27.3 AC1: auto-repeat neither re-measures nor re-sets; focus loss and window blur release; other keys, modifiers, disabled and non-buttons do nothing (0.214792ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/press.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/press.js' }
+
+test at test/press.test.mjs:208:1
+✖ MSGR-27.3 AC1: a pointer down on a button (or inside one) measures that button for :active, without setting data-pressed (0.168292ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/press.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/press.js' }
+
+test at test/press.test.mjs:219:1
+✖ MSGR-27.3: press.js listens in the capture phase on the window, so no control's own handler can hide a press from it (0.167542ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/press.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/press.js' }
+
+test at test/workspace-layout.test.mjs:337:3
+✖ MSGR-27.3-DESKTOP darwin-arm64.json: the shared press grows six controls 1px under mouse, Space and Enter in both themes; reduced motion holds without a transition; both theme screenshots retained (2.411292ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(pressVerdict(theme, m?.[theme]), JSON.stringify(m?.[theme]?.cases?.filter((c) => !pressCaseVerdict(theme, c)).map((c) => [c.name, c.input])))
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-layout.test.mjs:340:14)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
