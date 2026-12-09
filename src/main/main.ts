@@ -438,7 +438,8 @@ const disappearing = createDisappearing({ store: () => openStore, linked: () => 
 // of the same store, swept at launch (composeLink, before the link flow) and by ONE unref'd timer for the next expiresAt.
 const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
 // MSGR-23.20-DESKTOP: posting a text story to My story (stories-post.ts): the same accepted-direct rule, the message path's storyLane() and sendNow.
-const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members() });
+const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members(),
+  timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 // The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
 // ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
 const privacy = createPrivacy({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,

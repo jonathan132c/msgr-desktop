@@ -32,7 +32,7 @@ export async function loadComposeUi({ answers = [], bridge = true } = {}) {
   });
   const store = { get: () => undefined, ids: () => [], put: async () => {} };
   const poster = postModule.createStoryPoster?.({ store: () => store, ownAci: () => '00000000-0000-4000-8000-0000000000ff', now: () => 1_800_000_000_000,
-    lane: () => lane, members: () => [{ aci: peer, id: 'conv-peer', row: { kind: 'direct', ref: 'a'.repeat(32) } }] }) ?? null;
+    lane: () => lane, members: () => [{ aci: peer, id: 'conv-peer', row: { kind: 'direct', ref: 'a'.repeat(32) } }], timer: () => () => {} }) ?? null;
   const handlers = Object.freeze({ ...storiesBoundary(() => null, () => poster) });
   const calls = [], inflight = new Set();
   const invoke = (channel, payload) => {

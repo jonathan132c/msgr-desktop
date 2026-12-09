@@ -13,6 +13,8 @@ import * as policy from '../dist/main/messages-policy.js';
 import { pad } from '../dist/main/sync-codec.js';
 import { peerDevice } from './fixtures/messages/peers.mjs';
 import { alice, bob, cara, dora, erin, fay, gus, movingDay, postFixture } from './fixtures/stories/post-harness.mjs';
+import { within } from './fixtures/unlink/harness.mjs';
+import * as messagesApi from '../dist/main/messages-api.js';
 
 const postModule = await import('../dist/main/stories-post.js').catch(() => ({}));
 const failedNote = "Couldn't post. Check your connection.";
@@ -123,6 +125,32 @@ test('MSGR-23.20 AC5: offline (no socket, sendNow answers null) is failed too, w
   } finally { await f.cleanup(); }
 });
 
+test('MSGR-23.20: a recipient whose session bundle download stalls fails within firstFetchWaitMs (the lane freed), and the retry takes that same fetch', async () => {
+  const { f, poster } = await postFixture();
+  let hold = null;
+  try {
+    hold = f.holdFetches();
+    let answer = null;
+    const posting = poster.post(movingDay).then((state) => { answer = state; });
+    await within(hold.entered, 'a story seal reached GET /v1/keys', 20_000);
+    // Each stalled recipient arms its bounded wait on the injected timer; fire each one as it is armed until the post answers.
+    await within((async () => {
+      while (answer === null) {
+        if (f.fetchWaits().length > 0) f.advance(messagesApi.firstFetchWaitMs);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    })(), 'the post answered while the downloads still stall', 20_000);
+    await posting;
+    assert.equal(answer, 'failed', 'the recipients without a session were not reached; the lane was not held');
+    hold.release(); hold = null;
+    assert.equal(await within(poster.post(movingDay), 'the retry', 20_000), 'posted');
+    for (const aci of [erin, fay]) {
+      assert.equal(f.h.requests.filter((r) => r.method === 'GET' && r.path === `/v1/keys/${aci}/1`).length, 1, `${aci}: the stalled bundle was requested once and reused`);
+      assert.equal((await f.reads(f.device(aci))).length, 1, `${aci} reads the story`);
+    }
+  } finally { hold?.release(); await f.cleanup(); }
+});
+
 test('MSGR-23.20 AC7: no log line carries the story body, a name, an aci or a key, across success, refusal, 409 and offline', async () => {
   const { f, post, refuse } = await postFixture();
   const lines = [], saved = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug, out: process.stdout.write, err: process.stderr.write };
@@ -151,7 +179,7 @@ const fakeLane = (answers = () => ({ kind: 'sent' })) => {
     correct: async (aci, answer) => { corrections.push({ aci, answer }); return true; },
     send: async (input) => { sends.push(input); return answers(input); } }) };
 };
-const ports = (lane, { store = {}, own = 'own', audience = [] } = {}) => ({ store: () => store, ownAci: () => own, now: () => 1000, lane: () => lane, members: () => audience });
+const ports = (lane, { store = {}, own = 'own', audience = [], timer = () => () => {} } = {}) => ({ store: () => store, ownAci: () => own, now: () => 1000, lane: () => lane, members: () => audience, timer });
 
 test('MSGR-23.20: the poster refuses a malformed input whole (nothing sealed), answers unavailable without a store, lane or aci, and posts to an empty audience with no request', async () => {
   assert.equal(typeof postModule.createStoryPoster, 'function', 'stories-post.ts exports createStoryPoster');
@@ -176,6 +204,43 @@ test('MSGR-23.20: each swatch word the renderer sends becomes the producer\'s wi
     const rec = fakeLane(), poster = postModule.createStoryPoster(ports(rec.lane, { store, audience: [{ aci, row: { kind: 'direct', ref: 'r' }, id: 'c' }] }));
     assert.equal(await poster.post({ ...movingDay, background: word }), 'posted', word);
     assert.equal(decodePeerDocument(rec.seals[0].doc).text.background, hex, word);
+  }
+});
+
+test('MSGR-23.20: a stalled send fails on its own deadline (storySendDeadlineMs, the injected timer), and recipients are reached at once, not one after another', async () => {
+  assert.equal(postModule.storySendDeadlineMs, 10_000); assert.equal(postModule.storyConcurrency, 8);
+  const a = '11111111-1111-4111-8111-111111111111', b = '22222222-2222-4222-8222-222222222222';
+  const store = { get: () => undefined, ids: () => [], put: async () => {} };
+  const members = [a, b].map((aci) => ({ aci, row: { kind: 'direct', ref: aci }, id: `c-${aci}` }));
+  let bothSent, bothArmed;
+  const sentTwice = new Promise((resolve) => { bothSent = resolve; }), armedTwice = new Promise((resolve) => { bothArmed = resolve; });
+  const timers = [], sends = [];
+  const lane = Object.freeze({
+    seal: async () => ({ messages: [{ destinationDeviceId: 1, destinationRegistrationId: 1, type: 'story', content: 'AA==' }], devices: [1] }),
+    correct: async () => false,
+    send: (input) => { sends.push(input); if (sends.length === 2) bothSent(); return new Promise(() => {}); }, // a socket that never answers
+  });
+  const timer = (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); if (timers.length === 2) bothArmed(); return () => { t.cancelled = true; }; };
+  const posting = postModule.createStoryPoster(ports(lane, { store, audience: members, timer })).post(movingDay);
+  const bounded = (p, name) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error(`timed out: ${name}`)), 5000).unref())]);
+  await bounded(sentTwice, 'both recipients\' sends in flight together'); await bounded(armedTwice, 'both deadlines armed');
+  assert.deepEqual(sends.map((s) => s.destinationAci).sort(), [a, b], 'the second recipient did not wait for the first');
+  assert.ok(timers.every((t) => t.ms === postModule.storySendDeadlineMs));
+  for (const t of timers) t.fn();
+  assert.equal(await bounded(posting, 'post settles after the deadlines'), 'failed', 'expiry = a failed send, the composer leaves posting');
+});
+
+test('MSGR-23.20: one link rule: the dispatcher bound and the poster both use messages-codec.ts httpsUrl (https, at most 2048 UTF-8 bytes)', async () => {
+  const codec = await import('../dist/main/messages-codec.js'), security = await import('../dist/main/stories-security.js');
+  assert.equal(typeof codec.httpsUrl, 'function');
+  const long = `https://example.org/${'a'.repeat(2048)}`;
+  for (const link of ['https://example.org', 'http://example.org', long, 'not a url']) {
+    const ok = codec.httpsUrl(link);
+    assert.equal(security.storiesRequestOk('stories.post', { ...movingDay, link }), ok, link.slice(0, 30));
+    assert.equal(postModule.storyInput({ ...movingDay, link }) !== null, ok, link.slice(0, 30));
+  }
+  for (const file of ['stories-post.ts', 'stories-security.ts', 'stories.ts']) {
+    assert.doesNotMatch(await readFile(new URL(`../src/main/${file}`, import.meta.url), 'utf8'), /protocol === 'https:'/, `${file} has no https check of its own`);
   }
 });
 

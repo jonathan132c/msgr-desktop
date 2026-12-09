@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import type { ChatMember } from './chats.js';
 import type { SendAnswer } from './delivery-codec.js';
 import type { StoryLane } from './messages-api.js';
-import { encodeStory, maxPreviewUrlBytes, maxStoryBodyLength, storyBackgrounds, storyFonts, type StoryText } from './messages-codec.js';
+import { encodeStory, httpsUrl, maxStoryBodyLength, storyBackgrounds, storyFonts, type StoryText } from './messages-codec.js';
+import { settledWithin } from './messages-group.js';
 import { myStoryAudience, type StoriesStore } from './stories.js';
 import { storyBackgroundNames } from './stories-security.js';
 
@@ -19,7 +20,8 @@ import { storyBackgroundNames } from './stories-security.js';
  *     recipient: messages.ts storyLane() seal (every known device, envelope type `story`), then delivery.ts sendNow (ephemeral,
  *     never the outbox). A 409/410 answer is corrected as a message's (storyLane correct, messages-policy.ts
  *     correctDirectDevices), then re-sealed and re-sent, at most maxStoryCorrections times; any other answer, no socket (sendNow
- *     null) or a seal that cannot be made fails that recipient.
+ *     null), a send not answered within storySendDeadlineMs on the injected timer (a stalled socket) or a seal that cannot be made
+ *     fails that recipient. Recipients are reached storyConcurrency at a time, so one slow recipient never serializes the rest.
  *   - every recipient reached = `posted` (none to reach = `posted` with no request). Otherwise `failed`, and ONE in-memory pending
  *     post is kept (bound to the store, keyed by a sha-256 of the content): an identical retry reuses its timestamp and sends only
  *     to recipients not yet reached (receivers already drop a duplicate (authorAci, timestamp)), so a retry never posts twice;
@@ -27,6 +29,10 @@ import { storyBackgroundNames } from './stories-security.js';
  * Named gaps: the posted story is not stored or listed here and is not synced to this account's other devices.
  */
 export const maxStoryCorrections = 2;
+/** One story send's own deadline (as messages-api.ts typingSendDeadlineMs): past it the send counts as failed, the post moves on. */
+export const storySendDeadlineMs = 10_000;
+/** At most this many recipients are being reached at once (seals still run one at a time on the messages lane). */
+export const storyConcurrency = 8;
 /** Every story send's sendNow id starts with this, never messages.ts's `message-`, so no message answered() hook acts on it. */
 export const storyIdPrefix = 'story-';
 export type StoryPostInput = Readonly<{ text: string; background: string; font: string; link: string; audience: string }>;
@@ -41,10 +47,11 @@ export interface StoryPosterPorts {
   lane(): StoryLane | null;
   /** chats.ts members(): the listed chats, including local starts. */
   members(): readonly ChatMember[];
+  /** Runs `fn` once after `ms` (main.ts: an unref'd setTimeout); returns its cancel. Bounds every send (storySendDeadlineMs). */
+  timer(fn: () => void, ms: number): () => void;
 }
 export interface StoryPoster { post(input: StoryPostInput): Promise<StoryPostState> }
 
-const https = (v: string) => { try { return new URL(v).protocol === 'https:'; } catch { return false; } };
 /** The renderer's input as encodeStory will take it, or null (refused whole). */
 export function storyInput(input: unknown): { text: StoryText; link: string | null } | null {
   if (typeof input !== 'object' || input === null) return null;
@@ -52,7 +59,7 @@ export function storyInput(input: unknown): { text: StoryText; link: string | nu
   const hex = storyBackgrounds[(storyBackgroundNames as readonly unknown[]).indexOf(background)];
   if (typeof text !== 'string' || text.trim() === '' || text.length > maxStoryBodyLength || audience !== 'my-story' || hex === undefined
     || !(storyFonts as readonly unknown[]).includes(font)
-    || typeof link !== 'string' || (link !== '' && (!https(link) || Buffer.byteLength(link, 'utf8') > maxPreviewUrlBytes))) return null;
+    || typeof link !== 'string' || (link !== '' && !httpsUrl(link))) return null;
   return { text: { body: text, background: hex, font: font as StoryText['font'] }, link: link === '' ? null : link };
 }
 
@@ -65,7 +72,8 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
     for (let round = 0; round <= maxStoryCorrections; round++) {
       const sealed = await lane.seal(aci, doc);
       if (!sealed) return false;
-      const answer: SendAnswer | null = await lane.send({ id: `${storyIdPrefix}${timestamp}-${aci}`, destinationAci: aci, timestamp, messages: sealed.messages }).catch(() => null);
+      const sending = lane.send({ id: `${storyIdPrefix}${timestamp}-${aci}`, destinationAci: aci, timestamp, messages: sealed.messages }).catch(() => null);
+      const answer: SendAnswer | null = await settledWithin(sending, storySendDeadlineMs, ports.timer, null);
       if (answer?.kind === 'sent') return true;
       if ((answer?.kind !== 'mismatched-devices' && answer?.kind !== 'stale-devices') || !(await lane.correct(aci, answer))) return false;
     }
@@ -88,7 +96,10 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
       last = Math.max(last, post.timestamp);
       const doc = encodeStory(post.timestamp, story.text, { link: story.link });
       try {
-        for (const aci of audience) if (!post.reached.has(aci) && await reach(lane, aci, post.timestamp, doc)) post.reached.add(aci);
+        const unreached = audience.filter((aci) => !post.reached.has(aci));
+        for (let i = 0; i < unreached.length; i += storyConcurrency) {
+          await Promise.all(unreached.slice(i, i + storyConcurrency).map(async (aci) => { if (await reach(lane, aci, post.timestamp, doc)) post.reached.add(aci); }));
+        }
       } finally { doc.fill(0); }
       if (audience.some((aci) => !post.reached.has(aci))) return 'failed';
       if (pending === post) pending = null;

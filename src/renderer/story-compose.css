@@ -21,6 +21,7 @@
   --sc-canvas-height: 440px;
   --sc-canvas-radius: 24px;
   --sc-canvas-pad: 28px;
+  --sc-canvas-clear: calc(var(--sc-tool-inset) + var(--sc-tool) + var(--sc-tool-gap) - var(--sc-canvas-pad)); /* how far the tools and the link chip reach past the padding: the text keeps that clear, the canvas keeps its 28px padding */
   --sc-ink: rgb(255, 255, 255);       /* reference canvas text and tool glyphs: white on every story colour */
   --sc-text-size: 2rem;               /* reference text: 700 32px, line-height 1.15 (type in rem: MSGR-16.5 AC2) */
   --sc-text-weight: 700;
@@ -88,7 +89,7 @@
 .story-canvas[data-background="clay"], .story-swatch[data-swatch="clay"] { background: var(--sc-bg-clay); }
 .story-canvas[data-background="ink"], .story-swatch[data-swatch="ink"] { background: var(--sc-bg-ink); }
 .story-canvas[data-background="rose"], .story-swatch[data-swatch="rose"] { background: var(--sc-bg-rose); }
-.story-text-input { width: 100%; max-height: 100%; box-sizing: border-box; margin: 0; padding: 0; border: 0; resize: none; overflow-y: auto; background: transparent;
+.story-text-input { width: 100%; max-height: calc(100% - 2 * var(--sc-canvas-clear)); box-sizing: border-box; margin: var(--sc-canvas-clear) 0; padding: 0; border: 0; resize: none; overflow-y: auto; background: transparent;
   color: var(--sc-ink); text-align: center; font-family: var(--font-display); font-weight: var(--sc-text-weight); font-size: var(--sc-text-size); line-height: var(--sc-text-leading); field-sizing: content; }
 .story-canvas[data-font="body"] .story-text-input { font-family: var(--font-body); }
 .story-canvas[data-font="mono"] .story-text-input { font-family: var(--font-mono); }

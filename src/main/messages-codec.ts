@@ -151,8 +151,11 @@ const count = (v: unknown): v is number => typeof v === 'number' && Number.isSaf
 const asQuote = (v: unknown): PeerQuote | null => (isObject(v) && count(v.timestamp) && isLowerUuid(v.authorAci) && typeof v.text === 'string'
   ? Object.freeze({ timestamp: v.timestamp, authorAci: v.authorAci, text: v.text }) : null);
 
-/** MSGR-14.16-DESKTOP: an https URL string of at most maxPreviewUrlBytes UTF-8 bytes (the WHATWG parser decides the scheme). */
-const httpsUrl = (v: unknown): v is string => {
+/**
+ * MSGR-14.16-DESKTOP: an https URL string of at most maxPreviewUrlBytes UTF-8 bytes (the WHATWG parser decides the scheme).
+ * MSGR-23.20-DESKTOP: exported as the ONE link rule a story's link is checked by (stories-security.ts, stories-post.ts, stories.ts).
+ */
+export const httpsUrl = (v: unknown): v is string => {
   if (typeof v !== 'string' || v === '' || Buffer.byteLength(v, 'utf8') > maxPreviewUrlBytes) return false;
   try { return new URL(v).protocol === 'https:'; } catch { return false; }
 };

@@ -46,7 +46,9 @@ export async function postFixture() {
     return aci !== null && refuse.has(aci) ? json(refuse.get(aci), { error: { code: 'UNAVAILABLE', message: 'UNAVAILABLE', requestId: 'req-1' } }) : route(method, path, body);
   };
   const poster = postModule.createStoryPoster?.({ store: () => f.h.store(), ownAci: () => f.h.ctx.aci, now: () => f.h.clock.now,
-    lane: () => f.messages.storyLane?.() ?? null, members: () => f.h.chats.members() }) ?? null;
+    lane: () => f.messages.storyLane?.() ?? null, members: () => f.h.chats.members(),
+    // The send deadline's timer never fires here: every fake relay answer settles (the deadline is the fake-lane test's).
+    timer: () => () => {} }) ?? null;
   const handlers = boundaryModule.storiesBoundary(() => f.stories, () => poster);
   /** stories.post through the production dispatcher; resolves after every consumer settled. */
   const post = async (payload = movingDay) => {

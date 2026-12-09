@@ -7,12 +7,13 @@
 //     remembering that opener; focus goes to the text area. Closing (Cancel, Escape, Discard or a post that landed) resets
 //     everything and returns focus to the opener. Cancel / Escape with content (non-blank text or a link) first asks "Discard
 //     this story?" (#story-discard, focus on Keep editing; Keep editing returns to the text, its text intact). Tab and
-//     Shift+Tab wrap inside whichever dialog is on top.
+//     Shift+Tab wrap inside whichever dialog is on top, also once a press on the scrim or the panel background left focus on
+//     <body> (the keys are read on <body> while the dialog is open).
 //   - Font style cycles display -> body -> mono -> display (#story-canvas data-font); the Background colour radio group moves its
 //     selection by click or the arrow keys (wrapping; Home / End), roving tabindex, #story-canvas data-background = the swatch's
 //     word (moss ... rose), the word stories.post carries (the main process writes the wire hex; story-compose.css paints it).
 //     Moss and display are the defaults. Add link opens an inline field: an https URL of at most 2048 UTF-8 bytes becomes the
-//     chip, anything else says "Use an https link" and shows no chip.
+//     chip, anything else says "Use an https link" (#story-link-note is an alert, the field aria-invalid) and shows no chip.
 //   - Post is disabled while the text is blank; a trusted Ctrl/Cmd+Enter posts too. One post at a time (aria-busy). `posted`
 //     closes the dialog; any other answer keeps it open with its content and shows the main process's note.
 // Signals: #story-compose data-state closed | open | posting | failed and data-posts (answers received).
@@ -42,7 +43,7 @@
   const closeForm = () => { linkForm.hidden = true; linkButton.setAttribute('aria-expanded', 'false'); };
   const reset = () => {
     text.value = ''; canvas.dataset.font = fonts[0]; select(0); showLink(''); closeForm(); linkInput.value = '';
-    linkNote.textContent = ''; note.textContent = ''; discard.hidden = true; refresh();
+    linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); note.textContent = ''; discard.hidden = true; refresh();
   };
   const open = (from) => {
     if (!scrim.hidden) return;
@@ -62,8 +63,8 @@
     const value = String(linkInput.value ?? '').trim();
     let ok = false;
     try { ok = new URL(value).protocol === 'https:' && new TextEncoder().encode(value).length <= 2048; } catch { ok = false; }
-    if (!ok) { linkNote.textContent = 'Use an https link'; linkInput.focus(); return; }
-    linkNote.textContent = ''; showLink(value); closeForm(); linkInput.value = ''; linkButton.focus();
+    if (!ok) { linkNote.textContent = 'Use an https link'; linkInput.setAttribute('aria-invalid', 'true'); linkInput.focus(); return; }
+    linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); showLink(value); closeForm(); linkInput.value = ''; linkButton.focus();
   };
   const send = async () => {
     if (posting || blank() || !bridge) return;
@@ -106,7 +107,9 @@
   cancel.addEventListener('click', (event) => { if (event.isTrusted) askClose(); });
   keep.addEventListener('click', (event) => { if (event.isTrusted) { discard.hidden = true; text.focus(); } });
   discardButton.addEventListener('click', (event) => { if (event.isTrusted) close(); });
-  scrim.addEventListener('keydown', (event) => {
+  // On <body>, not the scrim: a press on the scrim or a non-focusable part of the panel leaves focus on <body>, whose keydown
+  // never passes through the scrim; read here, Escape and the Tab wrap still act while the dialog is open.
+  document.body.addEventListener('keydown', (event) => {
     if (!event.isTrusted || scrim.hidden) return;
     if (event.key === 'Escape') {
       event.preventDefault();

@@ -95,9 +95,9 @@ export function createMessages(ports: MessagePorts): Messages {
     const hold = gate ? await gate.held(aci) : false;
     if (hold) return none('identity', hold === 'offline' ? 'held-offline' : 'held');
     for (const d of await needInstall(peers, before, aci)) {
-      // MSGR-11.79-DESKTOP: a send's first attempt waits at most firstFetchWaitMs, then answers `waiting` (retained) and frees the lane.
+      // MSGR-11.79-DESKTOP: a send's first attempt waits at most firstFetchWaitMs, then answers `waiting` (retained) and frees the lane (MSGR-23.20: a story's late fetch is kept for its next seal).
       const fetching = fetchOnce(r, bundles, aci, d), bundle = first ? await settledWithin(fetching, firstFetchWaitMs, ports.timer, 'late' as const) : await fetching;
-      if (bundle === 'late') { whenFetched(item, `${aci}.${d}`, fetching); return none('network', 'offline'); }
+      if (bundle === 'late') { if (storyItems.has(item)) lateBundles.set(`${aci}.${d}`, fetching); else whenFetched(item, `${aci}.${d}`, fetching); return none('network', 'offline'); }
       if (!bundle) return none('network', 'offline');
       const installed = await peers.install(aci, bundle);
       if (installed === 'foreign-identity' && gate && await gate.changed(aci, bundle.identityKey)) return none('identity', 'held');
@@ -599,12 +599,12 @@ export function createMessages(ports: MessagePorts): Messages {
     },
     react: (rowRef: string, ref: string, emoji: string, remove: boolean) => sendReaction(sendLane(), rowRef, ref, emoji, remove),
     pinLane: () => sendLane(),
-    // MSGR-23.20-DESKTOP (stories-post.ts, messages-api.ts StoryLane): a story sealed per device as type `story` (never this account, never retained).
+    // MSGR-23.20-DESKTOP (stories-post.ts, StoryLane): sealed per device as `story` (never this account, never retained); bundles bounded by firstFetchWaitMs.
     storyLane: (): StoryLane => Object.freeze({ send: ports.sendNow,
       seal: (aci: string, doc: Buffer) => lane(async () => {
         const r = ready(), item: Retained = { peerAci: aci, timestamp: 0, doc: '' };
         if (!r || typeof aci !== 'string' || aci === r.ctx.aci || blockedDirect(r, aci)) return null;
-        storyItems.add(item); const s = await seal(r, item, new Map(), false, doc);
+        storyItems.add(item); const s = await seal(r, item, new Map(), true, doc);
         if (s) await refreshed(r, aci, s.devices);
         return s && Object.freeze({ messages: s.messages, devices: s.devices });
       }).catch(() => null),

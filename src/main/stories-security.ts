@@ -1,4 +1,4 @@
-import { maxPreviewUrlBytes, maxStoryBodyLength, storyFonts } from './messages-codec.js';
+import { httpsUrl, maxStoryBodyLength, storyFonts } from './messages-codec.js';
 
 /**
  * The stories capabilities' reviewed shapes (MSGR-23.4-DESKTOP's three, moved here unchanged, and MSGR-23.20-DESKTOP's
@@ -33,14 +33,13 @@ export const storyBackgroundNames = Object.freeze(['moss', 'ocean', 'plum', 'cla
 /** The main process's one failure copy (the ticket's); the renderer shows it as given. */
 export const storyPostFailedNote = "Couldn't post. Check your connection.";
 export const storyPostStates = Object.freeze(['posted', 'failed', 'refused', 'unavailable'] as const);
-const https = (v: string) => { try { return new URL(v).protocol === 'https:'; } catch { return false; } };
-/** Request bounds beyond the field types (stories-post.ts re-validates the whole input again). */
+/** Request bounds beyond the field types (stories-post.ts re-validates the whole input again; the link by messages-codec.ts httpsUrl). */
 export function storiesRequestOk(channel: string, p: Record<string, unknown>): boolean {
   if (channel !== 'stories.post') return true;
   const { text, background, font, link, audience } = p as { text: string; background: string; font: string; link: string; audience: string };
   return text.trim() !== '' && text.length <= maxStoryBodyLength && (storyBackgroundNames as readonly string[]).includes(background)
     && (storyFonts as readonly string[]).includes(font) && audience === 'my-story'
-    && (link === '' || (https(link) && Buffer.byteLength(link, 'utf8') <= maxPreviewUrlBytes));
+    && (link === '' || httpsUrl(link));
 }
 /** Response bounds: schema version 1, a closed state word, the failure note exactly on `failed` and '' otherwise. */
 export function storiesResponseOk(channel: string, v: Record<string, unknown>): boolean {

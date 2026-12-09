@@ -7,7 +7,7 @@ import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { activeIn } from './messages-group.js';
 import { blockDecides } from './messages-policy.js';
-import { isStoryGroupId, storyBackgrounds, storyFonts, type PeerStory, type StoryText } from './messages-codec.js';
+import { httpsUrl, isStoryGroupId, storyBackgrounds, storyFonts, type PeerStory, type StoryText } from './messages-codec.js';
 import { readApplied } from './sync.js';
 import { isLowerUuid } from './sync-codec.js';
 
@@ -94,10 +94,9 @@ const keysAre = (v: Record<string, unknown>, fields: readonly string[]) => { con
 const entryFields = ['authorAci', 'timestamp', 'groupId', 'text', 'attachment', 'caption', 'link', 'receivedAt', 'expiresAt', 'viewed'] as const;
 const validText = (t: unknown) => t === null || (isObject(t) && keysAre(t, ['body', 'background', 'font']) && typeof t.body === 'string'
   && (storyBackgrounds as readonly unknown[]).includes(t.background) && (storyFonts as readonly unknown[]).includes(t.font));
-const https = (v: unknown) => { try { return typeof v === 'string' && new URL(v).protocol === 'https:'; } catch { return false; } };
 const validEntry = (e: unknown): e is StoredStory => isObject(e) && keysAre(e, entryFields) && isLowerUuid(e.authorAci) && time(e.timestamp)
   && (e.groupId === null || isStoryGroupId(e.groupId)) && validText(e.text) && (e.attachment === null || decodeFile(e.attachment) !== null)
-  && (e.text === null) !== (e.attachment === null) && optText(e.caption) && (e.link === null || https(e.link)) && time(e.receivedAt)
+  && (e.text === null) !== (e.attachment === null) && optText(e.caption) && (e.link === null || httpsUrl(e.link)) && time(e.receivedAt)
   && time(e.expiresAt) && e.expiresAt === Math.min(e.timestamp, e.receivedAt) + storyLifetimeMs && typeof e.viewed === 'boolean';
 /** The stored stories: [] when absent, null when off-schema (fail closed: never listed, never overwritten). */
 export function readStories(store: Pick<StoriesStore, 'get' | 'ids'>, ids: readonly string[] = store.ids(storiesNamespace)): StoredStory[] | null {

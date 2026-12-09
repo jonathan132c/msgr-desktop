@@ -145,6 +145,52 @@ test('MSGR-23.20 AC4: Tab never leaves the dialog: the last control wraps to the
   assert.equal(ui.document.activeElement, ui.by('story-discard-confirm')); assert.ok(inside());
 });
 
+test('MSGR-23.20 AC4: after a click on the scrim or the panel background left focus on the page body, Tab still lands inside the dialog and Escape still closes it', async () => {
+  const ui = await opened();
+  const inside = () => ui.by('story-compose').contains(ui.document.activeElement);
+  // A press on a non-focusable part of the dialog (or the scrim) blurs the focused control: keydown then targets <body>.
+  const blur = () => { ui.document.activeElement = ui.document.body; };
+  blur(); ui.key('Tab');
+  assert.equal(ui.document.activeElement, ui.by('story-compose-cancel'), 'Tab from the body goes to the first control'); assert.ok(inside());
+  ui.type('Draft'); blur(); ui.key('Tab', { shiftKey: true });
+  assert.ok(inside(), 'Shift+Tab from the body stays inside');
+  blur(); ui.key('Escape');
+  assert.equal(ui.by('story-discard').hidden, false, 'Escape from the body asks to discard'); assert.equal(ui.document.activeElement, ui.by('story-discard-keep'));
+  blur(); ui.key('Tab');
+  assert.equal(ui.document.activeElement, ui.by('story-discard-keep'), 'the confirm on top keeps Tab');
+  blur(); ui.key('Escape');
+  assert.equal(ui.by('story-discard').hidden, true); assert.equal(ui.document.activeElement, ui.by('story-text'));
+  ui.type(''); blur(); ui.key('Escape');
+  assert.equal(ui.by('story-compose').hidden, true, 'Escape from the body closes the empty dialog');
+  assert.equal(ui.document.activeElement, ui.by('stories-mine'));
+  blur(); ui.key('Tab');
+  assert.equal(ui.document.activeElement, ui.document.body, 'closed: a key on the body is left alone');
+});
+
+test('MSGR-23.20 AC3: a refused link is announced (the note is an alert, the field aria-invalid) and the mark clears once a link is added', async () => {
+  const ui = await opened();
+  assert.equal(ui.by('story-link-note').getAttribute('role'), 'alert');
+  ui.click(ui.by('story-link'));
+  ui.by('story-link-input').value = 'http://example.org'; ui.key('Enter');
+  assert.equal(ui.by('story-link-note').textContent, 'Use an https link'); assert.equal(ui.by('story-link-input').getAttribute('aria-invalid'), 'true');
+  ui.by('story-link-input').value = 'https://example.org'; ui.key('Enter');
+  assert.equal(ui.by('story-link-input').getAttribute('aria-invalid'), null);
+  ui.click(ui.by('story-link')); ui.by('story-link-input').value = 'ftp://x'; ui.key('Enter');
+  ui.key('Escape'); ui.click(ui.by('story-discard-confirm'));
+  ui.click(ui.by('stories-mine')); assert.equal(ui.by('story-link-input').getAttribute('aria-invalid'), null, 'a reset clears it');
+});
+
+test('MSGR-23.20 AC6: the canvas keeps its text clear of the tool row and the link chip (the text area\'s block margin past both, the canvas padding as designed)', async () => {
+  const css = (await read('src/renderer/story-compose.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /--sc-canvas-clear: calc\(var\(--sc-tool-inset\) \+ var\(--sc-tool\) \+ var\(--sc-tool-gap\) - var\(--sc-canvas-pad\)\);/);
+  assert.match(css, /\.story-canvas \{[^}]*padding: var\(--sc-canvas-pad\);/, 'the canvas keeps the design of record\'s 28 px padding');
+  const text = css.match(/\.story-text-input \{[^}]*\}/)?.[0] ?? '';
+  assert.match(text, /max-height: calc\(100% - 2 \* var\(--sc-canvas-clear\)\);/);
+  assert.match(text, /margin: var\(--sc-canvas-clear\) 0;/);
+  assert.match(text, /overflow-y: auto;/);
+  assert.match(text, /field-sizing: content;/);
+});
+
 test('MSGR-23.20 AC4: closing returns focus to the opener: Discard and Escape with no content, from the My story card and from New story', async () => {
   for (const from of ['stories-mine', 'stories-compose']) {
     const ui = await opened(from);
