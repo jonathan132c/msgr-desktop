@@ -1,0 +1,158 @@
+# MSGR-6.13-DESKTOP broken-candidate guard proof: node --test --test-reporter=tap --test-name-pattern=MSGR-6.13 test/group-attachments-send.test.mjs test/group-attachments-receive.test.mjs
+# Host: darwin-arm64, node v26.13.1. Each candidate is the BUILT fixed tree with exactly one compiled-module mutation (see the header of test/fixtures/attachments/broken-candidate-msgr-6-13.mjs).
+## control (no mutation): exit 0; red (0): none
+ok 1 - MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment
+ok 2 - MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once
+ok 3 - MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded
+ok 4 - MSGR-6.13 regression R7: a group image from a PENDING group request is recorded but not downloaded unasked; once accepted, Try again fetches it
+ok 5 - MSGR-6.13 AC3 3a a non-member (Alice has a direct chat, not this group): a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 6 - MSGR-6.13 AC3 3b a stranger: a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 7 - MSGR-6.13 AC3 3c tagged for a group this computer does not hold: refused before decryption, nothing written
+ok 8 - MSGR-6.13 AC3 3d a member who is pending in the synced group: refused before decryption, nothing written
+ok 9 - MSGR-6.13 AC3 3d a member who is removed in the synced group: refused before decryption, nothing written
+ok 10 - MSGR-6.13 AC3 3e ciphertext sealed under ANOTHER group's sender key but tagged Book club: a decrypt refusal (attempted, failed), nothing written
+ok 11 - MSGR-6.13 AC3 3f a document naming ANOTHER group inside a Book club envelope, and 3h one naming none: refused after decryption, only the guid recorded
+ok 12 - MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is)
+ok 13 - MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 14 - MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 15 - MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 16 - MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone
+ok 17 - MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes
+ok 18 - MSGR-6.13 regression R1: a 1:1 attachment is unchanged: Alice's document has no groupId key and nothing goes to the group route
+ok 19 - MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat
+ok 20 - MSGR-6.13 regression R5: a voice recording to a group stays unsupported (the recorder is direct-only): nothing recorded, written or sent
+ok 21 - MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted
+# tests 21
+# pass 21
+# fail 0
+# skipped 0
+## M1 drop the groupId equality term: exit 1; red (2): MSGR-6.13 AC3 3f a document naming ANOTHER group inside a Book club envelope, and 3h one naming none: refused after decryption, only the guid recorded | MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is)
+ok 1 - MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment
+ok 2 - MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once
+ok 3 - MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded
+ok 4 - MSGR-6.13 regression R7: a group image from a PENDING group request is recorded but not downloaded unasked; once accepted, Try again fetches it
+ok 5 - MSGR-6.13 AC3 3a a non-member (Alice has a direct chat, not this group): a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 6 - MSGR-6.13 AC3 3b a stranger: a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 7 - MSGR-6.13 AC3 3c tagged for a group this computer does not hold: refused before decryption, nothing written
+ok 8 - MSGR-6.13 AC3 3d a member who is pending in the synced group: refused before decryption, nothing written
+ok 9 - MSGR-6.13 AC3 3d a member who is removed in the synced group: refused before decryption, nothing written
+ok 10 - MSGR-6.13 AC3 3e ciphertext sealed under ANOTHER group's sender key but tagged Book club: a decrypt refusal (attempted, failed), nothing written
+not ok 11 - MSGR-6.13 AC3 3f a document naming ANOTHER group inside a Book club envelope, and 3h one naming none: refused after decryption, only the guid recorded
+not ok 12 - MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is)
+ok 13 - MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 14 - MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 15 - MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 16 - MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone
+ok 17 - MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes
+ok 18 - MSGR-6.13 regression R1: a 1:1 attachment is unchanged: Alice's document has no groupId key and nothing goes to the group route
+ok 19 - MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat
+ok 20 - MSGR-6.13 regression R5: a voice recording to a group stays unsupported (the recorder is direct-only): nothing recorded, written or sent
+ok 21 - MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted
+# tests 21
+# pass 19
+# fail 2
+# skipped 0
+## M2 restore trusted: false for a group envelope: exit 1; red (3): MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment | MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once | MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded
+not ok 1 - MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment
+not ok 2 - MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once
+not ok 3 - MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded
+ok 4 - MSGR-6.13 regression R7: a group image from a PENDING group request is recorded but not downloaded unasked; once accepted, Try again fetches it
+ok 5 - MSGR-6.13 AC3 3a a non-member (Alice has a direct chat, not this group): a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 6 - MSGR-6.13 AC3 3b a stranger: a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 7 - MSGR-6.13 AC3 3c tagged for a group this computer does not hold: refused before decryption, nothing written
+ok 8 - MSGR-6.13 AC3 3d a member who is pending in the synced group: refused before decryption, nothing written
+ok 9 - MSGR-6.13 AC3 3d a member who is removed in the synced group: refused before decryption, nothing written
+ok 10 - MSGR-6.13 AC3 3e ciphertext sealed under ANOTHER group's sender key but tagged Book club: a decrypt refusal (attempted, failed), nothing written
+ok 11 - MSGR-6.13 AC3 3f a document naming ANOTHER group inside a Book club envelope, and 3h one naming none: refused after decryption, only the guid recorded
+ok 12 - MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is)
+ok 13 - MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 14 - MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 15 - MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 16 - MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone
+ok 17 - MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes
+ok 18 - MSGR-6.13 regression R1: a 1:1 attachment is unchanged: Alice's document has no groupId key and nothing goes to the group route
+ok 19 - MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat
+ok 20 - MSGR-6.13 regression R5: a voice recording to a group stays unsupported (the recorder is direct-only): nothing recorded, written or sent
+ok 21 - MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted
+# tests 21
+# pass 18
+# fail 3
+# skipped 0
+## M3 restore both send refusals (the one before the upload and the one in the message path): exit 1; red (7): MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one | MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one | MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one | MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone | MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes | MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat | MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted
+ok 1 - MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment
+ok 2 - MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once
+ok 3 - MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded
+ok 4 - MSGR-6.13 regression R7: a group image from a PENDING group request is recorded but not downloaded unasked; once accepted, Try again fetches it
+ok 5 - MSGR-6.13 AC3 3a a non-member (Alice has a direct chat, not this group): a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 6 - MSGR-6.13 AC3 3b a stranger: a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 7 - MSGR-6.13 AC3 3c tagged for a group this computer does not hold: refused before decryption, nothing written
+ok 8 - MSGR-6.13 AC3 3d a member who is pending in the synced group: refused before decryption, nothing written
+ok 9 - MSGR-6.13 AC3 3d a member who is removed in the synced group: refused before decryption, nothing written
+ok 10 - MSGR-6.13 AC3 3e ciphertext sealed under ANOTHER group's sender key but tagged Book club: a decrypt refusal (attempted, failed), nothing written
+ok 11 - MSGR-6.13 AC3 3f a document naming ANOTHER group inside a Book club envelope, and 3h one naming none: refused after decryption, only the guid recorded
+ok 12 - MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is)
+not ok 13 - MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+not ok 14 - MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+not ok 15 - MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+not ok 16 - MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone
+not ok 17 - MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes
+ok 18 - MSGR-6.13 regression R1: a 1:1 attachment is unchanged: Alice's document has no groupId key and nothing goes to the group route
+not ok 19 - MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat
+ok 20 - MSGR-6.13 regression R5: a voice recording to a group stays unsupported (the recorder is direct-only): nothing recorded, written or sent
+not ok 21 - MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted
+# tests 21
+# pass 14
+# fail 7
+# skipped 0
+## M4 remove activeIn from authorizeEnvelope's group branch: exit 1; red (4): MSGR-6.13 AC3 3a a non-member (Alice has a direct chat, not this group): a group-tagged attachment is refused BEFORE decryption and nothing is written | MSGR-6.13 AC3 3b a stranger: a group-tagged attachment is refused BEFORE decryption and nothing is written | MSGR-6.13 AC3 3d a member who is pending in the synced group: refused before decryption, nothing written | MSGR-6.13 AC3 3d a member who is removed in the synced group: refused before decryption, nothing written
+ok 1 - MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment
+ok 2 - MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once
+ok 3 - MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded
+ok 4 - MSGR-6.13 regression R7: a group image from a PENDING group request is recorded but not downloaded unasked; once accepted, Try again fetches it
+not ok 5 - MSGR-6.13 AC3 3a a non-member (Alice has a direct chat, not this group): a group-tagged attachment is refused BEFORE decryption and nothing is written
+not ok 6 - MSGR-6.13 AC3 3b a stranger: a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 7 - MSGR-6.13 AC3 3c tagged for a group this computer does not hold: refused before decryption, nothing written
+not ok 8 - MSGR-6.13 AC3 3d a member who is pending in the synced group: refused before decryption, nothing written
+not ok 9 - MSGR-6.13 AC3 3d a member who is removed in the synced group: refused before decryption, nothing written
+ok 10 - MSGR-6.13 AC3 3e ciphertext sealed under ANOTHER group's sender key but tagged Book club: a decrypt refusal (attempted, failed), nothing written
+ok 11 - MSGR-6.13 AC3 3f a document naming ANOTHER group inside a Book club envelope, and 3h one naming none: refused after decryption, only the guid recorded
+ok 12 - MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is)
+ok 13 - MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 14 - MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 15 - MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 16 - MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone
+ok 17 - MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes
+ok 18 - MSGR-6.13 regression R1: a 1:1 attachment is unchanged: Alice's document has no groupId key and nothing goes to the group route
+ok 19 - MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat
+ok 20 - MSGR-6.13 regression R5: a voice recording to a group stays unsupported (the recorder is direct-only): nothing recorded, written or sent
+ok 21 - MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted
+# tests 21
+# pass 17
+# fail 4
+# skipped 0
+## M5 remove the active-membership check from attachmentDestination: exit 1; red (1): MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat
+ok 1 - MSGR-6.13 AC2 composer: a group image from an iOS member appears in the desktop group chat as a viewable image, downloaded like a 1:1 attachment
+ok 2 - MSGR-6.13 AC2 camera: a group image with no caption (the camera capture) appears the same way; a redelivery under a new guid renders once
+ok 3 - MSGR-6.13 AC2 failures: a dropped download is `transport` (Try again re-fetches over the network), a tampered object is `decrypt`; neither is ever decoded
+ok 4 - MSGR-6.13 regression R7: a group image from a PENDING group request is recorded but not downloaded unasked; once accepted, Try again fetches it
+ok 5 - MSGR-6.13 AC3 3a a non-member (Alice has a direct chat, not this group): a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 6 - MSGR-6.13 AC3 3b a stranger: a group-tagged attachment is refused BEFORE decryption and nothing is written
+ok 7 - MSGR-6.13 AC3 3c tagged for a group this computer does not hold: refused before decryption, nothing written
+ok 8 - MSGR-6.13 AC3 3d a member who is pending in the synced group: refused before decryption, nothing written
+ok 9 - MSGR-6.13 AC3 3d a member who is removed in the synced group: refused before decryption, nothing written
+ok 10 - MSGR-6.13 AC3 3e ciphertext sealed under ANOTHER group's sender key but tagged Book club: a decrypt refusal (attempted, failed), nothing written
+ok 11 - MSGR-6.13 AC3 3f a document naming ANOTHER group inside a Book club envelope, and 3h one naming none: refused after decryption, only the guid recorded
+ok 12 - MSGR-6.13 AC3 3g a group attachment document inside a 1:1 envelope is refused: never filed in a 1:1 chat (the same document without groupId is)
+ok 13 - MSGR-6.13 AC1 picker: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 14 - MSGR-6.13 AC1 drop: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 15 - MSGR-6.13 AC1 paste: an image to the group uploads ONCE and ONE accepted group batch addresses every active member device except this one
+ok 16 - MSGR-6.13 AC1 a member opens it: the document names the group, the pointer's object opens to the SANITIZED image, and nothing else went to anyone
+ok 17 - MSGR-6.13 AC1 a failed upload sends nothing to the group; Send retries with a fresh upload and then ONE batch goes
+ok 18 - MSGR-6.13 regression R1: a 1:1 attachment is unchanged: Alice's document has no groupId key and nothing goes to the group route
+not ok 19 - MSGR-6.13 regression R3/R4/R12: a chat that takes no attachment NOW is refused before any upload: Note to Self, a pending member's group, a blocked direct chat
+ok 20 - MSGR-6.13 regression R5: a voice recording to a group stays unsupported (the recorder is direct-only): nothing recorded, written or sent
+ok 21 - MSGR-6.13 regression R9: the safety hold covers a group attachment: a verified member whose identity changed gets no batch and no hand-off while the change is unaccepted
+# tests 21
+# pass 20
+# fail 1
+# skipped 0

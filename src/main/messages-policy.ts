@@ -3,7 +3,7 @@ import type { ChatMember } from './chats.js';
 import { maxBatchMessages, type DeliveredEnvelope, type SendAnswer } from './delivery-codec.js';
 import type { MessageRefusal } from './messages-api.js';
 import { decodePeerDocument } from './messages-codec.js';
-import { activeIn } from './messages-group.js';
+import { activeIn, sendableGroup } from './messages-group.js';
 import { device, type Progress } from './messages-progress.js';
 import { readPrivacySettings } from './privacy-state.js';
 import { readApplied, type Ready } from './sync.js';
@@ -34,6 +34,17 @@ export function blockDecides(versions: AccountVersions, conversations: Conversat
 /** A direct peer this computer must not send to, by the same rule authorize() refuses on (fails closed: blocked). */
 export function blockedDirect(r: Ready, aci: string): boolean {
   try { return blockDecides(readAccountState(r.store).versions, readApplied(r.store)?.conversations ?? [], aci); } catch { return true; }
+}
+/**
+ * MSGR-6.13-DESKTOP: where an attachment to the listed chat `m` may go NOW, else null (the send is `unsupported`, nothing written,
+ * fetched or uploaded; fail closed, so an unreadable state is null). A group: one this account is an active (not pending) member
+ * of, whose conversation is unblocked (messages-group.ts sendableGroup); a direct chat: an unblocked peer; never Note to Self, and
+ * never a voice recording to a group (`recording`: the recorder is direct-only, as voice-record-boundary.ts canRecordVoice).
+ */
+export function attachmentDestination(r: Ready, m: ChatMember, recording: boolean): Readonly<{ groupId: string }> | Readonly<{ peerAci: string }> | null {
+  if (m.row.kind === 'group' && m.groupId && !recording && sendableGroup(r, m.groupId)) return Object.freeze({ groupId: m.groupId });
+  if (m.row.kind === 'direct' && m.aci && !blockedDirect(r, m.aci)) return Object.freeze({ peerAci: m.aci });
+  return null;
 }
 /**
  * MSGR-14.2-DESKTOP: the synced readReceipts switch (receipts.ts markRead, retainedReceiptGated); anything unreadable is OFF (no
@@ -75,7 +86,8 @@ export function correctDirectDevices(progress: Pick<Progress, 'devices' | 'refre
  * The chat an authorized sender's 1:1 text belongs to, or a refusal reason (decided BEFORE anything is decrypted; messages.ts
  * authorize(), split out unchanged for the size gate). `trusted`: the chat is accepted (synced requestState 'accepted' or this
  * account's accept: key, as chats.ts derives it) or was started locally; a pending request's peer is authorized but never
- * trusted (fails closed on an unreadable state).
+ * trusted (fails closed on an unreadable state). MSGR-6.13-DESKTOP: a group's `trusted` is its own synced requestState 'accepted'
+ * (a group this account created writes it, groups.ts), so a pending group request's file, like a 1:1 request's, waits for Try again.
  */
 export function authorizeEnvelope(r: Ready, e: DeliveredEnvelope, members: () => readonly ChatMember[]):
   { conversation: string | null; group: string | null; timer: number; trusted: boolean } | MessageRefusal {
@@ -90,7 +102,7 @@ export function authorizeEnvelope(r: Ready, e: DeliveredEnvelope, members: () =>
   if (e.groupId !== undefined) {
     const conv = convs.find((c) => c.kind === 'group' && c.groupId === e.groupId);
     if (!conv || !activeIn(applied, e.groupId, aci)) return 'unknown-sender';
-    return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds, trusted: false };
+    return { conversation: conv.id, group: e.groupId, timer: conv.timerSeconds, trusted: conv.requestState === 'accepted' };
   }
   const local = direct ? null : members().find((m) => m.row.kind === 'direct' && m.aci === aci) ?? null;
   const conversation = direct?.id ?? local?.id ?? null;

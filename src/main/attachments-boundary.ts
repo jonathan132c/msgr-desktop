@@ -13,8 +13,8 @@ import type { CapabilityHandlersFor } from './security.js';
  *     100 MiB) is decided before anything is stored or sent; `ref` is an opaque per-launch staging ref ('' unless open);
  *   - attachments.append {ref, bytes} -> {ok}: the next <= 3 MiB of the file as standard base64 (sealed at once, in memory);
  *   - attachments.send {ref, chatRef, caption} -> {sent, state, messageRef}: uploads the ciphertext, then sends the pointer
- *     document 1:1 (queued | waiting | unsupported | unavailable | too-large | failed | incomplete); `failed` keeps the ref
- *     staged so the same call retries a fresh upload;
+ *     document 1:1 or (MSGR-6.13-DESKTOP) once to a group (queued | waiting | unsupported | unavailable | too-large | failed |
+ *     incomplete); `failed` keeps the ref staged so the same call retries a fresh upload;
  *   - attachments.pick {chatRef, caption} -> the same answer (`cancelled` when the picker was dismissed);
  *   - attachments.save {messageRef} -> {saved}: the OS save dialog, then the decrypted file ONLY at the chosen path;
  *   - attachments.retry {messageRef} -> {found, state}: a failed download fetched again over the network.
