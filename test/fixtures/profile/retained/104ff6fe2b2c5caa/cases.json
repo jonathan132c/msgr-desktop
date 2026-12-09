@@ -1,6 +1,6 @@
 {
   "schema": "msgr-profile-cases/1",
-  "sourceDigest": "75c41915e5385bf58e77c685b5567d458b634697eb53aa73df45e7b2a036d188",
+  "sourceDigest": "104ff6fe2b2c5caa3865970c6d1e39eb0e67be25448861f1e1c06ea0f2543816",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "groups": {
@@ -13,7 +13,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "c951dcf34e11a7403cb372735f274f0a13e51c64af6c7b78d6226608adc7822b",
+      "tapDigest": "a3b8418e4aa8ed0316ad3339d5749b928f2d352c3f76bd93aa65c154554f1caa",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -43,7 +43,7 @@
         "test/profile-codec.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "dcec283e0044d8a44a8f6ff51a2b62b6254a72b41620daf073b7de2fcfa81a8c",
+      "tapDigest": "4fecafc430d9880a03405a83d480266e6e35524e5f8d9bde23484eb81bb01727",
       "cases": [
         "iOS vectors pin profile field keys, padded names and about, and the raw avatar seal",
         "native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces",
@@ -59,7 +59,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "39fa246511a285e2b07f7f74a8ddd8a3a138db0382cee7613886f8233c606963",
+      "tapDigest": "f3707523379f061130819f7bef77f002decd9ab0fdac5c5f9082583ad14bf434",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -77,7 +77,7 @@
         "test/media-isolation.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "4306a193b946459be9fa57239cfff78281e187ec93e336b4919a029083916633",
+      "tapDigest": "57804997477511de163cb140bddba2f1414e22ab2441071cefb196100aaad529",
       "cases": [
         "the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)",
         "a worker process forked with that environment inherits no environment variable (not the test runner's)",
@@ -141,7 +141,7 @@
         "test/lint-coverage.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "dcfaa163f1cac83837398e9f0b7177e311aaa633f3da5632cdca40d31d029817",
+      "tapDigest": "b9147e7716634c587e033f66c2c692aae49ed37f5073f71acf5d23b66f8d8abb",
       "cases": [
         "AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map",
         "AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling",
