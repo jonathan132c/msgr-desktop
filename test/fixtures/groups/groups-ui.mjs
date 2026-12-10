@@ -46,7 +46,7 @@ export async function loadGroupsUi(handlers, { members = false } = {}) {
   };
   const setTimer = (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return t; };
   const clearTimer = (t) => { if (t) t.cancelled = true; };
-  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }) }, document: dom.document, setTimeout: setTimer, clearTimeout: clearTimer, Promise });
+  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }) }, document: dom.document, setTimeout: setTimer, clearTimeout: clearTimer, Promise, CustomEvent });
   const idle = (name) => within((async () => {
     for (;;) {
       while (inflight.size > 0) await Promise.all([...inflight]);
@@ -55,6 +55,7 @@ export async function loadGroupsUi(handlers, { members = false } = {}) {
     }
   })(), name);
   const rowsNode = by('chat-rows');
+  rowsNode.dispatchEvent = (event) => dom.dispatch(rowsNode, event.type, { detail: event.detail });
   /** Lists `rows` [{ref, title, kind}] as chats.js renders them. */
   const setRows = (rows) => {
     rowsNode.textContent = '';

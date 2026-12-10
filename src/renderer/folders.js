@@ -511,7 +511,9 @@
       closeChatConfirm(false);
       const request = disband ? bridge.invoke('chats.disband', { ref }) : bridge.invoke('chats.delete', { ref });
       const ok = (await request.catch(() => null))?.done === true;
-      // The row leaves on chats.js's next poll; focus goes to the chat after it (else before it), never to a removed node.
+      // Reconcile the list now so the selected conversation closes as soon as the deletion succeeds.
+      if (ok) rows.dispatchEvent(new CustomEvent('msgr:chats-refresh'));
+      // Focus goes to the chat after it (else before it), never to a removed node.
       // MSGR-11.99-DESKTOP: the only visible row (the only chat, or a folder tab's last) falls back to the active tab.
       (ok ? next ?? made.get(active) : rowFor(ref))?.focus();
       announce(disband

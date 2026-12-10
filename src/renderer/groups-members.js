@@ -238,7 +238,10 @@
     closeDisband(false);
     if (target === '' || selectedRow()?.dataset.ref !== target || ref !== target) return;
     const state = await run('groups.disband', { ref: target }, toldDisband, disbandDone);
-    if (state !== undefined && disbandDone.has(state)) selectedRow()?.focus(); else disband.focus();
+    if (state !== undefined && disbandDone.has(state)) {
+      selectedRow()?.focus();
+      rows.dispatchEvent(new CustomEvent('msgr:chats-refresh'));
+    } else disband.focus();
   });
   rows.addEventListener('click', () => follow());
   rows.addEventListener('keydown', () => follow());
