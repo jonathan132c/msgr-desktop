@@ -108,20 +108,28 @@ export async function probeStoryLists({ app, win, run, until, check, report }) {
   await run(`(() => {
     const lists = [{ ref: 'a'.repeat(32), name: 'Close friends', meta: 'Custom list · 2 people' }];
     const people = [{ ref: '1'.repeat(32), name: 'Alice Liddell' }, { ref: '2'.repeat(32), name: 'Erin Vale' }];
-    const row = (rows) => ({ index }) => { const r = rows[index]; return { schemaVersion: 1, found: r !== undefined, ref: r ? r.ref : '', name: r ? r.name : '', ...(rows === lists ? { meta: r ? r.meta : '' } : {}) }; };
+    const groups = [{ ref: 'group-' + 'b'.repeat(32), name: 'Tenants Union', meta: 'Group story · 23 members' }];
+    const row = (rows) => ({ index }) => { const r = rows[index]; return { schemaVersion: 1, found: r !== undefined, ref: r ? r.ref : '', name: r ? r.name : '', ...(rows === people ? {} : { meta: r ? r.meta : '' }) }; };
     const answers = { 'stories.customLists': () => ({ schemaVersion: 1, count: lists.length, revision: 1 }), 'stories.customList': row(lists),
+      'stories.groupAudiences': () => ({ schemaVersion: 1, count: groups.length, revision: 1 }), 'stories.groupAudience': row(groups),
       'stories.listCandidates': () => ({ schemaVersion: 1, count: people.length }), 'stories.listCandidate': row(people) };
     window.msgr = Object.freeze({ invoke: async (channel, payload) => { if (!Object.hasOwn(answers, channel)) throw new Error('capability refused'); return answers[channel](payload); } });
     return true; })()`, 'story lists: controlled bridge');
   await clickAt('#stories-compose', 'New story (lists)');
-  await until("document.getElementById('story-compose').dataset.state === 'open' && document.querySelectorAll('#story-audience-lists .story-audience-row').length === 1", 'story lists: the row rendered by the production script');
+  await until("document.getElementById('story-compose').dataset.state === 'open' && document.querySelectorAll('#story-audience-lists .story-audience-row').length === 2", 'story lists: the list row and (MSGR-23.10) the group row rendered by the production script');
   const resolver = `const probe = document.createElement('span'); document.body.append(probe);
     const color = (v) => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
     const image = (v) => { probe.style.backgroundImage = 'var(' + v + ')'; return getComputedStyle(probe).backgroundImage; };`;
   const before = await run(`(() => { const L = window.__layout, q = (s) => document.querySelector(s), cs = (el) => getComputedStyle(el); ${resolver}
     const row = q('#story-audience-lists .story-audience-row'), title = row.querySelector('.story-audience-name'), sub = row.querySelector('.story-audience-sub'), radio = row.querySelector('.story-radio'), neu = q('#story-audience-new');
+    const g = q('#story-audience-lists .story-audience-row[data-audience^="group-"]'), gTitle = g.querySelector('.story-audience-name'), gSub = g.querySelector('.story-audience-sub'), gRadio = g.querySelector('.story-radio');
     const out = { colors: { line: color('--color-line'), muted: color('--color-muted'), accent: color('--color-accent'), lineStrong: color('--color-line-strong'), fade: image('--color-accent-fade') },
-      rowCount: document.querySelectorAll('.story-audience-row').length - 1,
+      rowCount: document.querySelectorAll('#story-audience-lists .story-audience-row:not([data-audience^="group-"])').length,
+      groupCount: document.querySelectorAll('#story-audience-lists .story-audience-row[data-audience^="group-"]').length,
+      groupRow: { box: L.box(g), line: cs(g).borderTopWidth, lineStyle: cs(g).borderTopStyle, lineColor: cs(g).borderTopColor, title: { size: cs(gTitle).fontSize, weight: cs(gTitle).fontWeight },
+        sub: { size: cs(gSub).fontSize, color: cs(gSub).color }, radio: { w: Math.round(gRadio.getBoundingClientRect().width), h: Math.round(gRadio.getBoundingClientRect().height), border: cs(gRadio).borderTopWidth },
+        name: gTitle.textContent, meta: gSub.textContent, checked: g.getAttribute('aria-checked'), dotImage: cs(g.querySelector('.story-radio-dot')).backgroundImage,
+        afterList: row.nextElementSibling === g, top: Math.round(g.getBoundingClientRect().top) > Math.round(row.getBoundingClientRect().top) },
       row: { box: L.box(row), line: cs(row).borderTopWidth, lineStyle: cs(row).borderTopStyle, lineColor: cs(row).borderTopColor, title: { size: cs(title).fontSize, weight: cs(title).fontWeight },
         sub: { size: cs(sub).fontSize, color: cs(sub).color }, radio: { w: Math.round(radio.getBoundingClientRect().width), h: Math.round(radio.getBoundingClientRect().height), border: cs(radio).borderTopWidth },
         name: title.textContent, meta: sub.textContent, checked: row.getAttribute('aria-checked'), dotImage: cs(row.querySelector('.story-radio-dot')).backgroundImage },
@@ -132,6 +140,13 @@ export async function probeStoryLists({ app, win, run, until, check, report }) {
   const selected = await run(`(() => { const cs = (el) => getComputedStyle(el), row = document.querySelector('#story-audience-lists .story-audience-row');
     return { checked: row.getAttribute('aria-checked'), mine: document.getElementById('story-audience-mine').getAttribute('aria-checked'),
       radioBorder: cs(row.querySelector('.story-radio')).borderTopColor, dotImage: cs(row.querySelector('.story-radio-dot')).backgroundImage }; })()`, 'story lists: selected row');
+  // MSGR-23.10-DESKTOP: a real click on the group row selects it, the same selected look as a list row.
+  await clickAt('#story-audience-lists .story-audience-row[data-audience^="group-"]', 'Tenants Union row');
+  await until("document.querySelector('#story-audience-lists .story-audience-row[data-audience^=\"group-\"]').getAttribute('aria-checked') === 'true'", 'story groups: the row selected by a real click');
+  const groupSelected = await run(`(() => { const cs = (el) => getComputedStyle(el), row = document.querySelector('#story-audience-lists .story-audience-row[data-audience^="group-"]');
+    return { checked: row.getAttribute('aria-checked'), mine: document.getElementById('story-audience-mine').getAttribute('aria-checked'),
+      listChecked: document.querySelector('#story-audience-lists .story-audience-row:not([data-audience^="group-"])').getAttribute('aria-checked'),
+      radioBorder: cs(row.querySelector('.story-radio')).borderTopColor, dotImage: cs(row.querySelector('.story-radio-dot')).backgroundImage }; })()`, 'story groups: selected row');
   await clickAt('#story-audience-new', 'New custom list');
   await until("document.getElementById('story-list-new').dataset.state === 'open' && document.querySelectorAll('#story-list-people [role=checkbox]').length === 2", 'story lists: the dialog opened by a real click with its candidates');
   await wc.insertText('Weekend crew');
@@ -145,11 +160,27 @@ export async function probeStoryLists({ app, win, run, until, check, report }) {
       saveEnabled: !document.getElementById('story-list-save').disabled, listMax: cs(people).maxHeight }; })()`, 'story lists: dialog geometry');
   wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
   await until("document.getElementById('story-list-new').hidden && document.activeElement === document.getElementById('story-audience-new')", 'story lists: the dialog closed by a real Escape, focus on New custom list');
-  const m = { ...before, selected, dialog, dialogOpened: true, listClosedByEscape: true, focusOnNew: true };
+  const m = { ...before, selected, groupSelected, dialog, dialogOpened: true, listClosedByEscape: true, focusOnNew: true };
   wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
   await until("document.getElementById('story-compose').hidden && document.activeElement === document.getElementById('stories-compose')", 'story lists: New story closed by a second real Escape');
   m.storyClosedByEscape = true;
   await run('delete window.msgr; true', 'story lists: the controlled bridge removed');
   report.measurements.storyLists = m;
   storyListsVerdict(m).forEach((pass, i) => check(storyListsChecks[i], pass, m));
+  storyGroupsVerdict(m).forEach((pass, i) => check(storyGroupsChecks[i], pass, m));
+}
+
+// MSGR-23.10-DESKTOP: the group row ("Tenants Union" / "Group story · 23 members", the artboard's third Send to row) MEASURED in the same
+// controlled-bridge window: the production script renders it from the two group channels, after the list row, with the Send to row's values.
+export const storyGroupsChecks = Object.freeze([
+  'MSGR-23.10: the Tenants Union row follows the custom list, is at least 48 px with a 1 px solid line top border, a 15 px 600 title, a 12 px muted sub and a 20 px radio with a 2 px border; a real click selects it (accent border, accent-fade dot) and deselects the others',
+]);
+
+/** The group row's verdict over the retained measurement (the probe and test/workspace-layout.test.mjs both use it). */
+export function storyGroupsVerdict(m) {
+  const c = m.colors, g = m.groupRow, sel = m.groupSelected;
+  return [m.groupCount === 1 && m.rowCount === 1 && g.afterList === true && g.top === true && g.box.h >= 48 && g.line === '1px' && g.lineStyle === 'solid' && g.lineColor === c.line
+    && g.title.size === '15px' && g.title.weight === '600' && g.sub.size === '12px' && g.sub.color === c.muted && g.radio.w === 20 && g.radio.h === 20 && g.radio.border === '2px'
+    && g.name === 'Tenants Union' && g.meta === 'Group story · 23 members' && g.checked === 'false' && g.dotImage === 'none'
+    && sel.checked === 'true' && sel.mine === 'false' && sel.listChecked === 'false' && sel.radioBorder === c.accent && sel.dotImage === c.fade];
 }

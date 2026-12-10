@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { authorVerdict, layoutDigest, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
-import { storyComposeVerdict, storyListsVerdict } from './layout/story-compose.mjs';
+import { storyComposeVerdict, storyGroupsVerdict, storyListsVerdict } from './layout/story-compose.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
@@ -82,6 +82,18 @@ for (const { name, report } of reports) {
     assert.deepEqual(m.dialog.rows.map((r) => [r.box.h, r.radius, r.check.w, r.check.radius, r.check.border]), [[56, '14px', 22, '7px', '2px'], [56, '14px', 22, '7px', '2px']]);
     assert.equal(m.dialog.rows[0].check.image, m.colors.fade, 'a checked box takes the accent fade'); assert.equal(m.dialog.field.h, 44);
     assert.ok(m.listClosedByEscape && m.focusOnNew && m.storyClosedByEscape);
+  });
+  // MSGR-23.10-DESKTOP AC2: the group row's MEASURED height, border and text, re-derived from the retained measurement (never the pass flags alone).
+  test(`MSGR-23.10 ${name}: the Tenants Union row is at least 48 px with the Send to row's 1 px line and text sizes, reads "Group story · 23 members" and is selected by a real click`, () => {
+    const m = report.measurements.storyLists, g = m?.groupRow;
+    assert.ok(g, 'the report measured the group row');
+    assert.deepEqual(storyGroupsVerdict(m), [true]);
+    assert.ok(g.box.h >= 48, `a row of at least 48 px (measured ${g.box.h})`);
+    assert.deepEqual([g.line, g.lineStyle, g.lineColor === m.colors.line], ['1px', 'solid', true]);
+    assert.deepEqual([g.title.size, g.title.weight, g.sub.size, g.sub.color === m.colors.muted], ['15px', '600', '12px', true]);
+    assert.deepEqual([g.radio.w, g.radio.h, g.radio.border], [20, 20, '2px']);
+    assert.deepEqual([g.name, g.meta, m.groupCount, g.afterList], ['Tenants Union', 'Group story · 23 members', 1, true]);
+    assert.deepEqual([m.groupSelected.radioBorder === m.colors.accent, m.groupSelected.dotImage === m.colors.fade, m.groupSelected.mine, m.groupSelected.listChecked], [true, true, 'false', 'false']);
   });
   // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
   test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {

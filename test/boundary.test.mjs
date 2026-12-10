@@ -8,6 +8,7 @@ import { createAppearance } from '../dist/main/appearance.js';
 import { appearanceBoundary } from '../dist/main/appearance-boundary.js';
 import { storiesBoundary } from '../dist/main/stories-boundary.js';
 import { storyListsBoundary } from '../dist/main/story-lists-boundary.js';
+import { storyGroupsBoundary } from '../dist/main/story-groups-boundary.js';
 import { createChatActions } from '../dist/main/chat-actions.js';
 import { chatActionsBoundary } from '../dist/main/chat-actions-boundary.js';
 import { createChatFolders } from '../dist/main/chat-folders.js';
@@ -144,6 +145,7 @@ const appearanceHandlers = appearanceBoundary(() => createAppearance({ store: ()
 // MSGR-23.4-DESKTOP: the Stories list and its local switch, as main.ts composes it on an unlinked computer (no service).
 const storiesHandlers = storiesBoundary(() => null);
 const storyListsHandlers = storyListsBoundary(() => null); // MSGR-23.22-DESKTOP: the custom-list channels (a separate table)
+const storyGroupsHandlers = storyGroupsBoundary(() => null); // MSGR-23.10-DESKTOP: the group-audience channels (a separate table)
 
 test('MSGR-15.7-DESKTOP: on an unlinked computer chats.blockStatus is unknown, Block / Unblock are done: false (unavailable), a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -286,7 +288,7 @@ test('the boundary tables and inline disband handlers cover the capability regis
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
-    storiesHandlers, storyListsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers].map((table) => Object.keys(table));
+    storiesHandlers, storyListsHandlers, storyGroupsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers].map((table) => Object.keys(table));
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   const disbandHandlers = Array.from(main.matchAll(/^\s+'([^']+)': (?:async )?\(\{ ref \}\) => .*conversationDisbands\./gm), (match) => match[1]);
   assert.deepEqual(disbandHandlers, ['chats.disbandAllowed', 'chats.disband']);

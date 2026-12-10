@@ -7,6 +7,10 @@
 // and the stored-record golden overlaid) and retains retained/msgr-23-22-desktop-prefix-red.log ONLY when every acceptance test named
 // below appears as a FAILING test of that run (a green run, a timeout, an import-only failure or an unrelated failure is not a
 // reproduction: the receipt is not written, and the run exits non-zero naming what did not fail).
+// MSGR-23.10-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-23.10` runs the four group-story suites (story-groups-post /
+// story-groups / story-groups-ui / story-groups-contract) over their fixtures and retains retained/msgr-23-10-desktop-prefix-red.log under
+// the same receipt rule. Left out of its required list, and why: the no-log guard (it passes on the base by construction, nothing logs, and
+// proves itself with an in-test positive control) and the measured layout of the group row (it needs the post-fix renderer in Electron).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -14,22 +18,33 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const [base, ticket = 'MSGR-23.4'] = process.argv.slice(2);
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.22'].includes(ticket)) {
-  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.22]\n'); process.exit(2);
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.22', 'MSGR-23.10'].includes(ticket)) {
+  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.22 | MSGR-23.10]\n'); process.exit(2);
 }
-const posting = ticket === 'MSGR-23.20', custom = ticket === 'MSGR-23.22';
-const suites = custom
+const posting = ticket === 'MSGR-23.20', listed = ticket === 'MSGR-23.22', grouped = ticket === 'MSGR-23.10', custom = listed || grouped;
+const suites = listed
   ? ['test/story-lists-post.test.mjs', 'test/story-lists.test.mjs', 'test/story-lists-ui.test.mjs', 'test/story-lists-contract.test.mjs']
-  : posting
+  : grouped
+    ? ['test/story-groups-post.test.mjs', 'test/story-groups.test.mjs', 'test/story-groups-ui.test.mjs', 'test/story-groups-contract.test.mjs']
+    : posting
     ? ['test/stories-post.test.mjs', 'test/story-compose-ui.test.mjs', 'test/story-contract.test.mjs', 'test/stories-capability.test.mjs', 'test/stories-ui.test.mjs',
       'test/stories.test.mjs', 'test/architecture-record.test.mjs']
     : ['test/stories.test.mjs', 'test/stories-capability.test.mjs', 'test/stories-ui.test.mjs', 'test/story-contract.test.mjs', 'test/settings-nav-ui.test.mjs'];
 const overlay = [...suites, ...(custom ? [] : ['test/fixtures/stories/state.mjs', 'test/fixtures/stories/stories-ui.mjs']), 'test/fixtures/settings/dom.mjs',
   'test/fixtures/settings/settings-ui.mjs', 'test/fixtures/messages/harness.mjs',
   ...(posting || custom ? ['test/fixtures/stories/post-harness.mjs', 'test/fixtures/stories/story-compose-ui.mjs'] : []),
-  ...(custom ? ['test/fixtures/stories/list-harness.mjs', 'test/fixtures/stories/story-lists-v1.json'] : [])];
+  ...(listed ? ['test/fixtures/stories/list-harness.mjs', 'test/fixtures/stories/story-lists-v1.json'] : [])];
 /** The acceptance tests that must FAIL on the base (each matched by the start of its name), from the ticket's testStrategy. */
-const required = custom ? [
+const required = grouped ? [
+  'MSGR-23.10 AC1: Tenants Union selected posts ONE group send carrying its groupId and no 1:1 story envelope',
+  'MSGR-23.10 AC1: a relay refusal fails with the note and keeps no pending 1:1 story',
+  'MSGR-23.10 AC1: the send deadline fails the group post',
+  'MSGR-23.10 AC1: a 409 corrects the group devices and re-sends once',
+  'MSGR-23.10 AC2: the group row reads Tenants Union / Group story · 23 members',
+  'MSGR-23.10 AC2 (renderer): Send to shows the Tenants Union row and posts to it',
+  'MSGR-23.10 AC3: the contract record declares the group story send side',
+  'MSGR-23.10 AC3: a group story document writes groupId last and round-trips to a member device',
+] : listed ? [
   'MSGR-23.22 AC1: Close friends / Custom list · 2 people is listed and a post to it reaches only those two',
   'MSGR-23.22 AC1 (renderer): Send to shows Close friends / Custom list · 2 people and posts to it',
   'MSGR-23.22 AC2: the New custom list candidates are only accepted direct conversations',
@@ -42,7 +57,7 @@ const required = custom ? [
   'MSGR-23.22 AC4: every off-schema variant fails closed',
   'MSGR-23.22 AC4: no log line carries a list name',
 ] : [];
-const receipt = custom ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
+const receipt = grouped ? 'retained/msgr-23-10-desktop-prefix-red.log' : listed ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });
