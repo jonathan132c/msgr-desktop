@@ -468,7 +468,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     // MSGR-16.5-DESKTOP: appearance.js, the per-device appearance.
     ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
       // MSGR-18.3-DESKTOP: the contact profile in the details panel.
-      '<script src="./contact-profile.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">',
+      '<script src="./contact-profile.js" defer>', '<script src="./conversation-video.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">',
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.
       '<script src="./emoji-only.js" defer>', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       // MSGR-15.3-DESKTOP: New group and the details panel's group info.
@@ -493,7 +493,8 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
   for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
     assert.ok(csp.split('; ').includes(directive), directive);
   }
-  assert.doesNotMatch(csp, /unsafe|https?:|\*|data:|blob:/);
+  assert.ok(csp.split('; ').includes("media-src 'self' blob:"));
+  assert.doesNotMatch(csp.replace("media-src 'self' blob:", ''), /unsafe|https?:|\*|data:|blob:/);
 });
 test('UI: the consent disclosure names every kind of fact a crash record holds, and only those', async () => {
   const html = await readFile(new URL('src/renderer/index.html', root), 'utf8');
@@ -556,6 +557,8 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const messagesList = [...(messages.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const attachments = await readFile(new URL('contracts/msgr-14-10-desktop.yaml', root), 'utf8');
   const attachmentsList = [...(attachments.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const video = await readFile(new URL('contracts/conversation-video-capabilities.yaml', root), 'utf8');
+  const videoList = [...(video.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const thumbs = await readFile(new URL('contracts/msgr-14-20-desktop.yaml', root), 'utf8');
   const thumbsList = [...(thumbs.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   const viewer = await readFile(new URL('contracts/msgr-14-11-desktop.yaml', root), 'utf8');
@@ -642,7 +645,7 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const groupDisbandList = [...(groupDisband.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual(groupDisbandList, ['groups.disband']);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
-    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList, ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
+    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList.slice(0, 4), ...videoList, ...attachmentsList.slice(4), ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
     ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...storyPostList, ...storyListsList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...groupMembersList, ...groupDisbandList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
