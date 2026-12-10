@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { currentSets, pruneStale } from '../scripts/evidence-prune.mjs';
-import { dropBranchLocalStale, evidenceSets, heal, heldOutsideBranch, staleProducers } from '../scripts/source-evidence.mjs';
+import { dropBranchLocalStale, evidenceDirt, evidenceSets, heal, healClean, heldOutsideBranch, restoreEvidence, staleProducers } from '../scripts/source-evidence.mjs';
 import { digestDir, digestName, finishProbe, heldByMain, makeDigestDir, reportFailed, writeEvidence } from './evidence-dir.mjs';
 
 test('prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings', async () => {
@@ -210,5 +210,60 @@ test('heldOutsideBranch keeps every directory but one this branch alone added', 
     assert.equal(held('ev/d2'), true, 'brought in by a merge of main, even past a stale origin/main: keep');
     git('update-ref', '-d', 'refs/remotes/origin/main');
     assert.equal(held('ev/db'), true, 'without origin/main nothing is provably branch-only');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// A heal that fails part-way must leave the evidence roots as it found them: the lane treats a tracked file differing from the
+// index, or a new untracked file, as a candidate changed after its readiness review, and records a red run as INCOMPLETE, so
+// the repair round never sees the failing producer (MSGR-15.5/15.6 parked on exactly that, 2026-12-10).
+test('restoreEvidence undoes only the failed run\'s own evidence writes and keeps prior dirt and other paths', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-restore-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  const put = async (path, body) => { await mkdir(join(root, path, '..'), { recursive: true }); await writeFile(join(root, path), body); };
+  try {
+    git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+    for (const p of ['ev/d1/rewritten.tap', 'ev/d1/sentinel.json', 'ev/d1/dirty-before.tap', 'ev/d1/staged.tap', 'src/app.ts']) await put(p, `committed ${p}`);
+    git('add', '-A'); git('commit', '-qm', 'base');
+    await put('ev/d1/staged.tap', 'the staged candidate'); git('add', 'ev/d1/staged.tap');
+    await put('ev/d1/dirty-before.tap', 'an edit that predates the heal'); await put('ev/d1/new-before.json', 'untracked before');
+    const before = evidenceDirt(['ev'], root);
+    assert.deepEqual(before, { changed: ['ev/d1/dirty-before.tap'], added: ['ev/d1/new-before.json'] });
+    // The failed run: rewrites a tracked file, drops a tracked sentinel, writes a new set; a source edit is outside the roots.
+    await put('ev/d1/rewritten.tap', 'partial rerun'); await rm(join(root, 'ev/d1/sentinel.json')); await put('ev/d1/staged.tap', 'partial rerun');
+    await put('ev/d2/report.json', '{"pass":false}'); await put('src/app.ts', 'not evidence');
+    const undone = restoreEvidence(['ev'], before, root);
+    assert.deepEqual(undone.sort(), ['ev/d1/rewritten.tap', 'ev/d1/sentinel.json', 'ev/d1/staged.tap', 'ev/d2/report.json']);
+    assert.equal(await readFile(join(root, 'ev/d1/staged.tap'), 'utf8'), 'the staged candidate', 'restored from the index, not HEAD');
+    assert.equal(await readFile(join(root, 'ev/d1/rewritten.tap'), 'utf8'), 'committed ev/d1/rewritten.tap');
+    assert.equal(await readFile(join(root, 'ev/d1/sentinel.json'), 'utf8'), 'committed ev/d1/sentinel.json');
+    assert.deepEqual(evidenceDirt(['ev'], root), before, 'exactly the pre-heal dirt remains under the roots');
+    assert.equal(await readFile(join(root, 'src/app.ts'), 'utf8'), 'not evidence', 'paths outside the roots are never touched');
+    assert.deepEqual(restoreEvidence(['ev'], before, root), [], 'a second call has nothing to undo');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// The entrypoint's wiring (healClean): a failing heal ends on the pre-run evidence roots, a passing one keeps what it wrote,
+// and a git error never swallows the heal's own result.
+test('healClean undoes a failed heal\'s writes, keeps a passing heal\'s, and survives git errors', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-healclean-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  const write = (path, body) => async () => { await mkdir(join(root, path, '..'), { recursive: true }); await writeFile(join(root, path), body); };
+  const logs = [], log = (line) => logs.push(line);
+  try {
+    git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+    await write('ev/d1/cases.json', 'committed')(); git('add', '-A'); git('commit', '-qm', 'base');
+    const failing = async () => { await write('ev/d1/cases.json', 'partial')(); await write('ev/d2/report.json', '{}')(); return { ok: false, failed: 'p' }; };
+    assert.deepEqual(await healClean([], { run: failing, roots: ['ev'], cwd: root, log }), { ok: false, failed: 'p' });
+    assert.deepEqual(evidenceDirt(['ev'], root), { changed: [], added: [] }, 'the failed run left nothing behind');
+    assert.match(logs.at(-1), /undid 2 evidence write/);
+    const passing = async () => { await write('ev/d3/report.json', '{}')(); return { ok: true, healed: ['p'] }; };
+    assert.deepEqual(await healClean([], { run: passing, roots: ['ev'], cwd: root, log }), { ok: true, healed: ['p'] });
+    assert.deepEqual(evidenceDirt(['ev'], root).added, ['ev/d3/report.json'], 'a passing heal keeps its new evidence');
+    const notRepo = await mkdtemp(join(tmpdir(), 'msgr-evidence-norepo-'));
+    try {
+      const result = await healClean([], { run: async () => ({ ok: false, still: ['q'] }), roots: ['ev'], cwd: notRepo, log });
+      assert.deepEqual(result, { ok: false, still: ['q'] }, 'outside a repo the heal result still stands');
+      assert.match(logs.at(-1), /cannot measure the evidence roots/);
+    } finally { await rm(notRepo, { recursive: true, force: true }); }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
