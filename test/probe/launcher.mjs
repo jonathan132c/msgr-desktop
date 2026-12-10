@@ -413,7 +413,9 @@ async function linkProbe() {
     foldersHidden: document.getElementById('folders')?.hidden === true, onboardingHidden: document.getElementById('onboarding')?.hidden === true,
     usernameHidden: document.getElementById('username')?.hidden === true, profileHidden: document.getElementById('profile')?.hidden === true,
     recorderHidden: document.getElementById('voice-record')?.hidden === true && document.getElementById('voice-record-device')?.hidden === true,
-    storyHidden: document.getElementById('story-compose')?.hidden === true })`, 'input scan'));
+    storyHidden: document.getElementById('story-compose')?.hidden === true,
+    storyMediaHidden: document.getElementById('story-media-file')?.hidden === true &&
+      document.getElementById('story-media-compose')?.open === false })`, 'input scan'));
   check('link screen has no text input of any kind',
     inputs.link === 0 && inputs.foldersHidden && inputs.onboardingHidden && inputs.usernameHidden && inputs.profileHidden && inputs.recorderHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text',
       // MSGR-15.3-DESKTOP: New group's name / filter and a group's edit fields, workspace-only (inside hidden panels).
@@ -423,7 +425,7 @@ async function linkProbe() {
       'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text',
       // MSGR-23.20-DESKTOP: New story's text area and link field, inside its closed (hidden) dialog.
       // MSGR-23.22-DESKTOP: and the New custom list dialog's name field, inside that same hidden dialog.
-      'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden, inputs);
+      'story-media-file:file', 'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden && inputs.storyMediaHidden, inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();

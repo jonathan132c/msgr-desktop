@@ -1,7 +1,7 @@
 import { createHash, randomBytes, type Hash } from 'node:crypto';
 import type { AttachmentDialogs, AttachmentRoutes, PickedFile, SignedTransfer } from './attachment-ports.js';
 import { attachmentMaxBytes, chunkPlaintextBytes, createChunkSealer, encodeAttachment, fitsCap, keyBytes, maxContentType, maxFileName, nonceBytes, openChunks, openedLength,
-  sealedDigest, sealedLength, videoLifetimeSeconds, yieldTurn, type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
+  sealedDigest, sealedLength, videoLifetimeSeconds, yieldTurn, type AttachmentFile, type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
 import type { ChatMember } from './chats.js';
 import type { RecordingBatch } from './recording-publication.js';
 import type { DeviceStore } from './device-store.js';
@@ -150,6 +150,7 @@ export interface Attachments {
   send(ref: string, chatRef: string, caption: string): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
   /** The OS picker, then the same ingest and send (no path crosses to the renderer). */
   pick(chatRef: string, caption: string, video?: boolean): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
+  storyUpload(ref: string): Promise<{ file: AttachmentFile; sealed: Buffer } | null>;
   /** Explicit Save of a ready attachment message: false when not ready or cancelled. */
   save(messageRef: string): Promise<boolean>;
   /** Re-fetches a failed download (a fresh download-url + ciphertext); the resulting state, or null for no such message. */
@@ -398,6 +399,23 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
   };
 
   /** Holds the slot while its upload is in flight, and afterwards only when it `failed` (the one answer the renderer keeps a retry ref for). */
+  async function prepareStage(ref: string, s: Staged): Promise<AttachmentSendState | null> {
+    if (!s.ciphertext) {
+      if (s.received !== s.size) { drop(ref); return 'incomplete'; }
+      if (s.mode === 'pending') decide(s);
+      if (s.mode === 'refused') { const refusal = s.refusal as ImageRefusal; drop(ref); return refusal; }
+      if (s.mode === 'image') {
+        const refusal = await sealImage(ref, s);
+        if (refusal !== null) return refusal;
+      } else {
+        try { keep(s, (s.sealer as ChunkSealer).finish()); } catch { drop(ref); return 'incomplete'; }
+        s.digest = s.hash.digest();
+        s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
+      }
+    }
+    return null;
+  }
+
   const videoStages = new Set<string>();
   async function sendStaged(ref: string, chatRef: string, caption: string, signal = aborts.signal, eligible: () => boolean = () => true,
     commit?: () => boolean) {
@@ -419,19 +437,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     const answer = (state: AttachmentSendState) => Object.freeze({ state, messageRef: '' });
     const live = () => !stopped && !signal.aborted && staged.get(ref) === s && eligible();
     if (!live()) return answer('cancelled');
-    if (!s.ciphertext) {
-      if (s.received !== s.size) { drop(ref); return answer('incomplete'); }
-      if (s.mode === 'pending') decide(s);
-      if (s.mode === 'refused') { const refusal = s.refusal as ImageRefusal; drop(ref); return answer(refusal); }
-      if (s.mode === 'image') {
-        const refusal = await sealImage(ref, s);
-        if (refusal !== null) return answer(refusal);
-      } else {
-        try { keep(s, (s.sealer as ChunkSealer).finish()); } catch { drop(ref); return answer('incomplete'); }
-        s.digest = s.hash.digest();
-        s.ciphertext = Buffer.concat(s.sealed); s.sealed = [];
-      }
-    }
+    const rejected = await prepareStage(ref, s);
+    if (rejected !== null) return answer(rejected);
     const thumb = s.thumb;
     const store = ports.store(), auth = ports.auth(), messages = ports.messages();
     if (!store || !auth || !messages || stopped) return Object.freeze({ state: 'unavailable' as const, messageRef: '' });
@@ -554,6 +561,27 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         return r;
       } finally { videoStages.delete(opened.ref); }
     },
+    storyUpload: (ref: string) => track((async () => {
+      const s = staged.get(ref), auth = ports.auth(), store = ports.store();
+      if (!s || s.held || !auth || !store || !/^(image|video)\//i.test(s.type)) return null;
+      s.held = true;
+      const live = () => !stopped && ports.store() === store && staged.get(ref) === s;
+      try {
+        if (await prepareStage(ref, s) !== null || !s.ciphertext || !s.digest || !live()) return null;
+        const ticket = await ports.routes.uploadTicket(auth, s.ciphertext.length);
+        if (!live()) return null;
+        await ports.transfer.put(ticket.uploadUrl, ticket.uploadHeaders, s.ciphertext, aborts.signal);
+        if (!live()) return null;
+        const uploaded = {
+          file: { attachmentId: ticket.attachmentId, contentType: s.type, size: s.size, viewOnce: false,
+            key: Buffer.from(s.key), nonce: Buffer.from(s.nonce), digest: Buffer.from(s.digest),
+            fileName: s.name || null, duration: s.duration, width: null, height: null },
+          sealed: Buffer.from(s.ciphertext),
+        };
+        drop(ref);
+        return uploaded;
+      } finally { s.held = false; }
+    })()),
     async save(messageRef: string) {
       if (!isRef(messageRef)) throw new Error('attachment refused');
       const store = ports.store();

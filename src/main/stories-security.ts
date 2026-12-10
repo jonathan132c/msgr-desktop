@@ -26,6 +26,10 @@ export const storyCapabilities = Object.freeze({
   'stories.setEnabled': Object.freeze({ request: Object.freeze({ on: b }), response: Object.freeze({ schemaVersion: n, done: b }) }),
   'stories.post': Object.freeze({ request: Object.freeze({ text: s, background: s, font: s, link: s, audience: s }),
     response: Object.freeze({ schemaVersion: n, state: s, note: s }) }),
+  'stories.postMedia': Object.freeze({ request: Object.freeze({ ref: s, audience: s }),
+    response: Object.freeze({ schemaVersion: n, state: s, note: s }) }),
+  'stories.ownMedia': Object.freeze({ request: Object.freeze({ index: n, includeMedia: b }),
+    response: Object.freeze({ schemaVersion: n, count: n, revision: n, state: s, mime: s, bytes: 'mediaBytes' as const }) }),
   'stories.customLists': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, count: n, revision: n }) }),
   'stories.customList': Object.freeze({ request: Object.freeze({ index: n }),
     response: Object.freeze({ schemaVersion: n, found: b, ref: s, name: s, meta: s }) }),
@@ -38,6 +42,8 @@ export interface StoriesContract {
   'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
   'stories.setEnabled': { request: { on: boolean }; response: { schemaVersion: number; done: boolean } };
   'stories.post': { request: { text: string; background: string; font: string; link: string; audience: string }; response: { schemaVersion: number; state: string; note: string } };
+  'stories.postMedia': { request: { ref: string; audience: string }; response: { schemaVersion: number; state: string; note: string } };
+  'stories.ownMedia': { request: { index: number; includeMedia: boolean }; response: { schemaVersion: number; count: number; revision: number; state: string; mime: string; bytes: Uint8Array } };
   'stories.customLists': { request: Record<string, never>; response: { schemaVersion: number; count: number; revision: number } };
   'stories.customList': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string } };
   'stories.listCandidates': { request: Record<string, never>; response: { schemaVersion: number; count: number } };
@@ -72,6 +78,9 @@ const refsOk = (refs: unknown) => {
 /** Request bounds beyond the field types (stories-post.ts re-validates the whole input again; the link by messages-codec.ts httpsUrl). */
 export function storiesRequestOk(channel: string, p: Record<string, unknown>): boolean {
   if (channel === 'stories.createList') return storyListNameOk(p.name) && refsOk(p.refs);
+  if (channel === 'stories.ownMedia') return natural(p.index);
+  if (channel === 'stories.postMedia') return typeof p.ref === 'string' && storyListRef.test(p.ref) &&
+    typeof p.audience === 'string' && (p.audience === 'my-story' || storyListRef.test(p.audience));
   if (channel !== 'stories.post') return true;
   const { text, background, font, link, audience } = p as { text: string; background: string; font: string; link: string; audience: string };
   return text.trim() !== '' && text.length <= maxStoryBodyLength && (storyBackgroundNames as readonly string[]).includes(background)
@@ -85,7 +94,11 @@ export function storiesRequestOk(channel: string, p: Record<string, unknown>): b
  */
 export function storiesResponseOk(channel: string, v: Record<string, unknown>): boolean {
   switch (channel) {
+    case 'stories.postMedia':
     case 'stories.post': return v.schemaVersion === 1 && (storyPostStates as readonly unknown[]).includes(v.state) && v.note === (v.state === 'failed' ? storyPostFailedNote : '');
+    case 'stories.ownMedia': return v.schemaVersion === 1 && natural(v.count) && natural(v.revision) && v.bytes instanceof Uint8Array &&
+      (v.state === 'ready' ? v.count !== 0 && v.bytes.byteLength > 0 && typeof v.mime === 'string' && /^(image|video)\//.test(v.mime)
+        : (v.state === 'none' || v.state === 'protected') && v.mime === '' && v.bytes.byteLength === 0);
     case 'stories.createList': return v.schemaVersion === 1 && (storyListStates as readonly unknown[]).includes(v.state)
       && (v.state === 'saved' ? typeof v.ref === 'string' && storyListRef.test(v.ref) : v.ref === '');
     case 'stories.customLists': return v.schemaVersion === 1 && natural(v.count, maxStoryLists) && natural(v.revision);
