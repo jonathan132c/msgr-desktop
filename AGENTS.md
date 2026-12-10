@@ -18,8 +18,9 @@ and dependencies. The current app is a development shell. Do not describe planne
 - Digest-bound retained evidence (probe, layout, voice-notes, profile, transcript, messages, search) lives under
   `<base>/<digest16>/` (`test/evidence-dir.mjs`): producers only add a directory and never delete a sibling, and write through
   `writeEvidence`, which refuses to rewrite a file main already holds (a set is write-once). The gate's setup phase
-  (`node scripts/source-evidence.mjs`) heals every stale set by running its producers, drops a sentinel its failed run
-  left and drops stale sets only this branch ever had, so re-running it is the way to regenerate. Evidence roots
+  (`node scripts/source-evidence.mjs`) heals every stale set by running its producers and drops stale sets only this branch
+  ever had, so re-running it is the way to regenerate. A failed heal undoes every evidence write of its run (the gate then
+  fails red on a clean tree, not "incomplete"), so run it by hand only without WIP under the evidence roots. Evidence roots
   (`test/**/retained/`, `test/**/reports/`) hold only plain `.tap .json .png .log .md` files
   (`test/evidence-review-scope.test.mjs`): the review lane leaves them out of the reviewed diff, so code never goes there. Stale directories are removed only by the weekly `evidence-prune`
   workflow's deletions-only PR (or `node scripts/evidence-prune.mjs` from a clean tree, in a PR of its own). Never prune on a ticket or

@@ -6,11 +6,12 @@
 // timeout) and counts as done only when it exited 0 and its sentinel is no longer stale; it is retried once (Electron screen
 // capture flakes under load). A producer that fails twice has its branch-local sentinels removed, so the next attempt
 // regenerates instead of reading failing evidence as fresh, and fails this phase. Producers write through writeEvidence
-// (write-once against main), so healing only ever ADDS evidence and never rewrites what main already holds.
+// (write-once against main), so healing only ever ADDS evidence and never rewrites what main already holds. A heal that
+// fails then undoes every evidence write of its own run (restoreEvidence), so the phase fails red on a clean tree.
 import { existsSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digestDir, digestName, digestNamePattern, heldByMain, reportFailed } from '../test/evidence-dir.mjs';
 import * as probe from '../test/probe/evidence.mjs';
@@ -111,6 +112,53 @@ export async function heal(sets, { run = runScript, stale = (s) => staleProducer
 }
 
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+
+/** The repo-relative evidence roots of `sets`, deduplicated. */
+export const evidenceRoots = (sets, cwd = repoRoot) => [...new Set(sets.map(([, base]) => relative(cwd, fileURLToPath(base))))];
+
+const gitList = ([command, ...args], cwd) => execFileSync('git', [command, '-z', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).split('\0').filter(Boolean);
+/** Under `roots`: tracked files that differ from the index, and untracked files (the two things the lane's readiness check refuses). */
+export const evidenceDirt = (roots, cwd = repoRoot) => ({
+  changed: gitList(['diff', '--name-only', '--', ...roots], cwd),
+  added: gitList(['ls-files', '--others', '--exclude-standard', '--', ...roots], cwd),
+});
+
+/**
+ * Undo what a FAILED heal wrote under `roots`: restore tracked files it rewrote or deleted from the INDEX (the staged
+ * candidate the lane reviewed), remove files it created. A path already dirty in `before` is left alone, keeping whatever
+ * the run wrote to it; in the lane `before` is empty, since readiness requires the tree to equal the index. Run by hand,
+ * any new untracked file under the roots that appeared during the run is removed. Without this a producer that dies
+ * part-way leaves a partial set, the lane reads it as a candidate that changed after its readiness review, and records the
+ * run as incomplete instead of red, so no repair round ever sees the failing producer (MSGR-15.5 and 15.6, 2026-12-10).
+ * Returns the paths undone.
+ */
+export function restoreEvidence(roots, before, cwd = repoRoot) {
+  const now = evidenceDirt(roots, cwd);
+  const changed = now.changed.filter((p) => !before.changed.includes(p));
+  const added = now.added.filter((p) => !before.added.includes(p));
+  if (changed.length) execFileSync('git', ['checkout', '--', ...changed], { cwd });
+  for (const p of added) rmSync(join(cwd, p), { force: true });
+  return [...changed, ...added];
+}
+
+/**
+ * The phase's heal: heal(), then on failure undo this run's evidence writes so the phase fails red on a clean tree. A git
+ * error while measuring or restoring is logged and never replaces the heal's own result, so the caller still prints the
+ * real failure.
+ */
+export async function healClean(sets, { run = heal, cwd = repoRoot, roots = evidenceRoots(sets, cwd), log = console.error } = {}) {
+  let before = null;
+  try { before = evidenceDirt(roots, cwd); } catch (error) { log(`source-evidence: cannot measure the evidence roots, a failure will not be undone: ${error.message}`); }
+  const result = await run(sets);
+  if (!result.ok && before) {
+    try {
+      const undone = restoreEvidence(roots, before, cwd);
+      if (undone.length) log(`source-evidence: undid ${undone.length} evidence write(s) of this failed run, e.g. ${undone.slice(0, 3).join(', ')}`);
+    } catch (error) { log(`source-evidence: could not undo this failed run's evidence writes: ${error.message}`); }
+  }
+  return result;
+}
+
 /**
  * False only when `dir` (absolute) provably belongs to THIS branch alone: main's history never touched it, and every commit
  * that touched it is on the branch's own first-parent line since it forked from origin/main. A directory main held at the
@@ -162,7 +210,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
   for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130]]) process.once(signal, () => { if (live) killGroup(live); process.exit(code); });
   const install = spawnSync(process.execPath, ['node_modules/electron/install.js'], { stdio: 'inherit' });
   if (install.error || install.status !== 0) process.exit(install.status ?? 1);
-  const result = await heal(await evidenceSets());
+  const result = await healClean(await evidenceSets());
   if (result.failed) { console.error(`source-evidence: ${result.failed} failed twice`); process.exit(1); }
   if (result.still) { console.error(`source-evidence: still stale after healing: ${result.still.join(', ')}`); process.exit(1); }
   console.log(result.healed.length ? `source-evidence: healed ${result.healed.join(', ')}` : 'source-evidence: every retained evidence set matches the current sources');
