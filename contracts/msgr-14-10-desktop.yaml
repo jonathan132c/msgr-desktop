@@ -24,6 +24,8 @@ exposedSurface:
     - attachments.append
     - attachments.send
     - attachments.pick
+    - attachments.pickVideo
+    - attachments.video
     - attachments.save
     - attachments.retry
   registrationApi: false

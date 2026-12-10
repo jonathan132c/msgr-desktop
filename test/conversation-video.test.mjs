@@ -26,7 +26,7 @@ test('the video picker sends an encrypted clip that uses the chat’s shorter ti
     assert.equal(video.state, 'ready');
     assert.equal(video.mime, 'video/mp4');
     assert.deepEqual(Buffer.from(video.bytes), plain);
-    a.h.advance(3_600_000);
+    a.f.advance(3_600_000);
     assert.equal((await a.transcript('Alice Liddell')).length, 0);
     assert.equal((await a.call('attachments.video', { messageRef: sent.messageRef })).state, 'none');
   } finally { await a.cleanup(); }

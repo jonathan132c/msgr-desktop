@@ -118,7 +118,7 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const messagesOwned = await owned('msgr-14-1-desktop.yaml');
   assert.deepEqual(messagesOwned, ['messages.send', 'drafts.get', 'drafts.set'], 'MSGR-14.1-DESKTOP owns the composer');
   const attachmentsOwned = await owned('msgr-14-10-desktop.yaml');
-  assert.deepEqual(attachmentsOwned, ['attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry'],
+  assert.deepEqual(attachmentsOwned, ['attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.pickVideo', 'attachments.video', 'attachments.save', 'attachments.retry'],
     'MSGR-14.10-DESKTOP owns the attachments');
   const thumbsOwned = await owned('msgr-14-20-desktop.yaml');
   assert.deepEqual(thumbsOwned, ['attachments.thumbnail'], 'MSGR-14.20-DESKTOP owns the protected image thumbnail');
