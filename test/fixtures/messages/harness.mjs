@@ -66,9 +66,11 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
  * Linked, snapshot applied, a session both ways with the phone; Alice (2 devices) and Bob (1) are other accounts.
  * `extraMembers` adds that many active members (one device each) to the synced group and the server's roster.
  * `settleMs` bounds waits on service completion; large real-crypto/store fixtures can opt into more host-load headroom.
+ * MSGR-33.5-DESKTOP: `ownOthers` is the number of further own devices of this account besides the phone and this computer (live from the
+ * start, each a real libsignal device, fixtures/sync/harness.mjs `others`); the default 0 leaves every existing suite unchanged.
  */
-export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, aliceInGroup = false, typing = false, safety = false, previews = null, settleMs = 60_000 } = {}) {
-  const h = paired ? await pairedHarness({ settleMs }) : await unpairedHarness({ settleMs });
+export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, aliceInGroup = false, typing = false, safety = false, previews = null, settleMs = 60_000, ownOthers = 0 } = {}) {
+  const h = paired ? await pairedHarness({ settleMs, others: ownOthers }) : await unpairedHarness({ settleMs, others: ownOthers });
   // MSGR-22.3-DESKTOP: `aliceInGroup` also makes Alice (who keeps her direct chat) an active member of the synced group.
   const extra = [...(aliceInGroup ? [alice] : []), ...extraMemberAcis(extraMembers)];
   // The retained MSGR-7.4-IOS vector's group roster names the PRODUCER's example own aci, not this linked account's. The phone

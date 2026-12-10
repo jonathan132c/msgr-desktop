@@ -19,6 +19,8 @@
 //     is a full replacement (removing yourself is allowed for any role; removing or re-roling anyone else needs admin -> 403;
 //     active members with no admin -> 400 VALIDATION_FAILED) and `permissions` need admin (403); the message harness's roster
 //     follows the answered one.
+//   - MSGR-33.5-DESKTOP DELETE /v1/groups/:id: an admin's disband (204; the group is gone, every group route then 404s), 403 for anyone
+//     else, the handler's own 404 for an unknown id; `mode.delete` models the unreachable / lost / forbidden / 5xx / non-handler 404 cases.
 //   - POST /v1/attachments/upload-url: a fresh attachment id (mode.attachmentId: a hostile relay repeating one) and a signed https URL for exactly the requested content-length.
 // Every request reaches this edge through the harness's recorded http (h.requests); `calls` lists this relay's own.
 import { randomUUID } from 'node:crypto';
@@ -49,6 +51,27 @@ export function groupRelay(f, { own, accounts }) {
       return new Promise((resolve) => { relay.held.push(() => resolve(reply)); for (const w of waiters.splice(0)) w(); });
     }
     const m = groupPath.exec(path);
+    // MSGR-33.5-DESKTOP: DELETE /v1/groups/:id, transcribed from msgr-server src/groups/routes.ts (405-426): an admin caller -> 204 and the
+    // relay deletes the group, its roster and its invite link at once (disband()), so every group route then answers 404 for the id; any
+    // other caller -> 403 FORBIDDEN "only an admin can disband the group"; an unknown id -> the handler's own 404 NOT_FOUND "no such group".
+    // `mode.delete`: 'down' -> the relay unreachable (the request rejects as unlink-ports' never-sent unsentError: nothing deleted), 'lost'
+    // -> a plain (connected) transport error, the answer lost and nothing deleted, 'forbidden' -> 403 whoever asks, 'error' -> 500
+    // (nothing deleted), 'route-404' -> the router's route-not-found envelope and 'bare-404' -> an empty 404 (neither is a disband).
+    if (m && method === 'DELETE') {
+      relay.calls.push({ method, path, body: null });
+      const mode = relay.mode.delete ?? 'ok', g = relay.groups.get(m[1]);
+      if (mode === 'down') return Promise.reject(unsentError('request failed'));
+      if (mode === 'lost') return Promise.reject(new Error('request failed'));
+      if (mode === 'error') return json(500, error('INTERNAL'));
+      if (mode === 'route-404') return json(404, { error: { code: 'NOT_FOUND', message: `route ${method} ${path} not found`, requestId: 'req-1' } });
+      if (mode === 'bare-404') return { status: 404, body: new Uint8Array() };
+      if (!g) return json(404, { error: { code: 'NOT_FOUND', message: 'no such group', requestId: 'req-1' } });
+      if (mode === 'forbidden' || g.members.find((x) => x.aci === own)?.role !== 'admin') {
+        return json(403, { error: { code: 'FORBIDDEN', message: 'only an admin can disband the group', requestId: 'req-1' } });
+      }
+      relay.disband(m[1]);
+      return { status: 204, body: new Uint8Array() };
+    }
     if (m && (method === 'GET' || method === 'PATCH')) {
       const g = relay.groups.get(m[1]), b = method === 'PATCH' ? JSON.parse(body) : null;
       relay.calls.push({ method, path, body: b });

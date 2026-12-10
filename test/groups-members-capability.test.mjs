@@ -16,8 +16,8 @@ const channels = ['groups.members', 'groups.setRole', 'groups.remove', 'groups.s
 const change = { schemaVersion: 'number', state: 'string' };
 const entry = 'file:///app/dist/renderer/index.html';
 
-test('the registry gains exactly the five member channels, newest last: opaque refs and closed words in; display strings and words out', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-5), channels);
+test('the registry gains exactly the five member channels (MSGR-33.5-DESKTOP\'s groups.disband follows them): opaque refs and closed words in; display strings and words out', async () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-6), [...channels, 'groups.disband']);
   assert.deepEqual(capabilities['groups.members'], { request: { ref: 'string', stamp: 'string' }, response: { schemaVersion: 'number', found: 'boolean', count: 'number',
     manage: 'boolean', levels: 'string', stamp: 'string', rows: 'memberRows' } });
   assert.deepEqual(capabilities['groups.setRole'], { request: { ref: 'string', memberRef: 'string', role: 'string' }, response: change });
@@ -26,7 +26,7 @@ test('the registry gains exactly the five member channels, newest last: opaque r
   assert.deepEqual(capabilities['groups.leave'], { request: { ref: 'string' }, response: change });
   assert.deepEqual(Object.keys(boundaryModule), ['groupMembersBoundary']);
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave'\]\);/);
+  assert.match(preload, /'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband'\]\);/);
   assert.match(main, /createGroupMembers\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats,\n {2}client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\)\) : null\), exclusive: \(work\) => initialSync\.exclusive\(work\) \}\);/,
     'the device-authed relay client (none unconfigured) and the initial sync\'s lane for the applied state');
   assert.match(main, /\.\.\.groupMembersBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groupMembers : null\)\),\n/);

@@ -16,6 +16,10 @@ import { wasUnsent } from './unlink-ports.js';
  *     FORBIDDEN "not a member of this group" envelope, groups-codec decodeNotMember); 404 -> missing; else offline;
  *   - patch: 200 {revision} -> saved; 409 {error REVISION_MISMATCH, revision} -> stale (the current revision); 403 -> forbidden;
  *     400 -> invalid (MSGR-15.4-DESKTOP: group-store.ts refused the change itself, e.g. no admin left; nothing written); else offline.
+ *   - delete (MSGR-33.5-DESKTOP, an admin's disband; msgr-server src/groups/routes.ts): 204 -> deleted; 403 -> forbidden (only an
+ *     admin may); the handler's own 404 "no such group" -> missing (already disbanded; reported to the wipe observer below like any
+ *     group route's); EVERY other outcome (a bare or router 404, 5xx, 401 / 426 / 429, a lost answer, no credentials) -> offline: only
+ *     a 204 proves the group is gone, so nothing a caller does afterwards (no document sent, no wipe) rests on anything less.
  * A group id that is not a lowercase uuid never reaches the network (offline / missing). Nothing here logs: the group id is a
  * path segment only, the bodies are ciphertext and roster acis the service built.
  */
@@ -28,10 +32,13 @@ export const createNeverRan: readonly number[] = Object.freeze([401, 403, 413, 4
 /** `notMember` only when the 403 is the GET handler's own "not a member" answer (groups-codec decodeNotMember), never inferred. */
 export type GetAnswer = Readonly<{ state: 'found'; record: GroupRecord } | { state: 'forbidden'; notMember?: true } | { state: 'missing'; noSuchGroup?: true } | { state: 'offline' }>;
 export type PatchAnswer = Readonly<{ state: 'saved'; revision: number } | { state: 'stale'; revision: number } | { state: 'forbidden' } | { state: 'invalid' } | { state: 'offline' }>;
+/** MSGR-33.5-DESKTOP: DELETE /v1/groups/:id (an admin's disband): 204 `deleted`, 403 `forbidden`, the handler's own 404 `missing`, anything else `offline`. */
+export type DeleteAnswer = Readonly<{ state: 'deleted' } | { state: 'forbidden' } | { state: 'missing' } | { state: 'offline' }>;
 export interface GroupsClient {
   create(body: string): Promise<CreateAnswer>;
   get(groupId: string): Promise<GetAnswer>;
   patch(groupId: string, body: string): Promise<PatchAnswer>;
+  delete(groupId: string): Promise<DeleteAnswer>;
 }
 const lowerUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const offline = Object.freeze({ state: 'offline' as const }), unconfirmed = Object.freeze({ state: 'unconfirmed' as const });
@@ -44,7 +51,7 @@ const offline = Object.freeze({ state: 'offline' as const }), unconfirmed = Obje
  * change. An observer that throws or rejects never changes the answer; it is tolerated absent at runtime (older .mjs fixtures).
  */
 export function httpsGroups(send: Authed, auth: () => DeviceAuth | null, gone: (groupId: string) => void | Promise<void>): GroupsClient {
-  const call = async (method: 'GET' | 'POST' | 'PATCH', path: string, body?: string) => {
+  const call = async (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: string) => {
     const a = auth();
     if (!a) return null;
     try { return await send(method, path, a, body); } catch { return null; }
@@ -84,6 +91,15 @@ export function httpsGroups(send: Authed, auth: () => DeviceAuth | null, gone: (
       const revision = answer.status === 200 || answer.status === 409 ? decodeRevision(answer.body, answer.status === 409) : null;
       if (revision === null) return offline;
       return Object.freeze({ state: answer.status === 200 ? 'saved' : 'stale', revision });
+    },
+    delete: async (groupId: string): Promise<DeleteAnswer> => {
+      if (!lowerUuid.test(groupId)) return offline;
+      const answer = await call('DELETE', groupPath(groupId));
+      if (!answer) return offline;
+      if (answer.status === 204) return Object.freeze({ state: 'deleted' });
+      if (answer.status === 403) return Object.freeze({ state: 'forbidden' });
+      // Only the handler's own 404 "no such group" is a disband already done (reported to the wipe like any group route's); a bare or router 404 is not.
+      return noSuchGroup(groupId, answer) ? Object.freeze({ state: 'missing' }) : offline;
     },
   });
 }

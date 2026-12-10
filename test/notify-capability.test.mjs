@@ -12,7 +12,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const entry = 'file:///app/dist/renderer/index.html';
 
 test('the registry gains exactly notify.next, newest last: nothing in; a flag, an opaque row ref, a title and a body out', () => {
-  assert.equal(Object.keys(capabilities).at(-14), 'notify.next'); // (and MSGR-15.3-DESKTOP's four groups.* channels, MSGR-15.4-DESKTOP's five) // then MSGR-15.18-DESKTOP profiles.view and MSGR-15.1-DESKTOP's three editor channels
+  assert.equal(Object.keys(capabilities).at(-15), 'notify.next'); // (and MSGR-15.3-DESKTOP's four groups.* channels, MSGR-15.4-DESKTOP's five) // then MSGR-15.18-DESKTOP profiles.view and MSGR-15.1-DESKTOP's three editor channels
   assert.deepEqual(capabilities['notify.next'], { request: {}, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', body: 'string' } });
   for (const field of Object.keys(capabilities['notify.next'].response)) {
     assert.doesNotMatch(field, /aci|hash|number|uuid|guid|key|^id$|conversation|author|reactor|emoji|timestamp/i, field);
@@ -22,7 +22,7 @@ test('the registry gains exactly notify.next, newest last: nothing in; a flag, a
 
 test('the preload bridges notify.next and main.ts serves it over the one notifier, whose OS sender is the main-process Notification', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'profiles\.editView', 'profiles\.editSave', 'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave'\]\);/);
+  assert.match(preload, /'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'profiles\.editView', 'profiles\.editSave', 'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband'\]\);/);
   assert.match(main, /\.\.\.notifyBoundary\(\(\) => reactionNotes\)/);
   assert.match(main, /reactionNotify: \(conversationId, aci, own, doc, outcome\) => reactionNotes\.reacted\(conversationId, aci, own, doc, outcome\)/);
   // MSGR-33.14-DESKTOP: the shown Notification is answered as the handle reaction-notify.ts cancel() closes for a wiped group's chat.

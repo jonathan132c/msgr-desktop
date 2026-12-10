@@ -165,6 +165,7 @@
 </div>
 <p id="group-members-note" class="group-note" hidden></p>
 <button id="group-leave" class="devices-button unlink-confirm group-leave" type="button" aria-haspopup="dialog" aria-controls="group-leave-confirm">Leave group</button>
+<button id="group-disband" class="devices-button unlink-confirm group-leave" type="button" aria-haspopup="dialog" aria-controls="group-disband-confirm" hidden>Disband group</button>
 </div>
 </section>
 </aside>
@@ -409,6 +410,12 @@
 <h2 id="group-leave-title" class="folder-confirm-title">Leave this group?</h2>
 <p id="group-leave-copy" class="folder-confirm-copy">You can no longer send or receive its messages, and its member list is removed from this computer. The group's member list on the server no longer includes you, so your phone and the other members see that you left.</p>
 <div class="unlink-actions"><button id="group-leave-cancel" class="devices-button" type="button">Cancel</button><button id="group-leave-ok" class="devices-button unlink-confirm" type="button">Leave</button></div>
+</div></div>
+<!-- MSGR-33.5-DESKTOP: Disband group (groups-members.js, shown only to an admin with a ready roster) confirms first: the title names the group (its chat row's title, written with textContent), Cancel is focused, Tab stays inside, Cancel / Escape / an untrusted Disband send nothing and return focus to Disband group; only a trusted Disband sends ONE groups.disband, which the main process re-checks against the stored roster. Named gap: the design of record has no disband or confirm artboard; the dialog reuses the folder confirm (workspace.css .folder-confirm). -->
+<div id="group-disband-confirm" class="folder-confirm" role="alertdialog" aria-modal="true" aria-labelledby="group-disband-title" aria-describedby="group-disband-copy" hidden><div class="folder-confirm-panel">
+<h2 id="group-disband-title" class="folder-confirm-title"></h2>
+<p id="group-disband-copy" class="folder-confirm-copy">This deletes the group and all of its messages and media from every member's devices. This can't be undone.</p>
+<div class="unlink-actions"><button id="group-disband-cancel" class="devices-button" type="button">Cancel</button><button id="group-disband-ok" class="devices-button unlink-confirm" type="button">Disband</button></div>
 </div></div>
 <!-- MSGR-15.3-DESKTOP: New group's and group edit's one polite region (groups.js), here beside the other page-level regions and never inside #details, which is display:none with no chat selected or details closed. -->
 <p id="group-live" class="group-live" role="status" aria-live="polite" aria-atomic="true"></p>
