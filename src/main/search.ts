@@ -579,12 +579,14 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
       }
       return Object.freeze([...out]);
     }, []),
-    deleteConversation: (conversationId: string) => serial(async () => {
+    deleteConversation: (conversationId: string, through = Number.MAX_SAFE_INTEGER,
+      beforeWrite?: (removed: readonly string[]) => Promise<void>) => serial(async () => {
       if (!ident(conversationId)) throw new Error('delete refused');
       const store = writable(), manifest = readManifest(store), n = manifest.findIndex((c) => c.id === conversationId), c = manifest[n], ids: string[] = [];
       if (!c) return Object.freeze([]);
       // Every live message (expired ones too: their text is still stored) is tombstoned and its postings dropped, in one write.
-      await tombstone(store, [{ n, c }], () => true, false, ids);
+      await tombstone(store, [{ n, c }], (message) => message.at <= through, false, ids,
+        beforeWrite ? () => beforeWrite(ids.map((id) => messageRef(c.id, id))) : undefined);
       return Object.freeze(ids.map((id) => messageRef(c.id, id)));
     }, [conversationId]),
     purgeConversation: (conversationId: string, beforeWrite?: (removed: readonly PurgedMessage[]) => Promise<void>) => serial(async () => {

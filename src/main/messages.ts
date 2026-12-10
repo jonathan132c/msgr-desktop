@@ -10,7 +10,7 @@ import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
 import { activeIn, correctGroupDevices, devicesOf, groupTypingConversation, handOffDocument, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
-import { accountVersions, attachmentDestination, authorizeEnvelope, blockedDirect, correctDirectDevices, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
+import { accountVersions, attachmentDestination, authorizeEnvelope, blockedDirect, correctDirectDevices, disbandedMessage, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
 import { emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
@@ -21,10 +21,6 @@ import { messageRef, type MessageSearch, type StoredPreview } from './search.js'
 import type { WireBundle } from './sync-codec.js';
 import { readApplied, type Ready } from './sync.js';
 
-/**
- * Encrypted 1:1 and group text (MSGR-14.1-DESKTOP), main process only. The module's contract, constants, ports and the Messages
- * interface live in messages-api.ts (split out unchanged for the size gate) and are re-exported here, so callers are unchanged.
- */
 export * from './messages-api.js';
 import { bundleConcurrency, draftSyncIdleMs, failedRetryMs, firstFetchWaitMs, maxFailedRetryMs, maxImmediateResends, maxOfflineRetryMs, messageIdPrefix, messageRefusals, offlineRetryMs, rememberedEnvelopes,
   rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState, type StoryLane } from './messages-api.js';
@@ -401,7 +397,8 @@ export function createMessages(ports: MessagePorts): Messages {
       if ((e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story')) refusal = doc === null ? 'malformed' : 'unsupported';
       else if (doc?.kind === 'story' || doc?.kind === 'groupDisband') refusal = await handOffDocument(ports, aci, doc, verdict.group);
       else try {
-        if (doc?.kind === 'text' && verdict.conversation !== null) {
+        if (disbandedMessage(r, aci, doc, verdict.group)) { /* keep the ratchet advance only */ }
+        else if (doc?.kind === 'text' && verdict.conversation !== null) {
           // MSGR-14.4-DESKTOP: a quote is kept as the quoted id only; its repeated text is never stored. MSGR-14.16-DESKTOP: a card
           // only when its url is one of the body's links (sanitized, its image pointer never fetched: nothing contacts the linked site).
           await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null,

@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
 import { actionsFixture, alice, refs } from './fixtures/chat-actions/state.mjs';
 
-async function actionsUi({ max4 = false, bob = false } = {}) {
-  const f = await actionsFixture();
+async function actionsUi({ max4 = false, bob = false, disbandSend } = {}) {
+  const f = await actionsFixture(disbandSend);
   // Every chats.setLayout a renderer sent must land before the store's directory goes (multichat.js saves coalesce).
   const pending = new Set();
   const answer = (channel, payload) => { const p = f.call(channel, JSON.parse(JSON.stringify(payload))); if (channel === 'chats.setLayout') { const q = p.catch(() => null); pending.add(q); void q.then(() => pending.delete(q)); } return p; };
@@ -53,15 +53,39 @@ test('AC1 the row menu (right-click or Shift+F10) offers Pin or Unpin from the r
     const shown = () => u.by('row-menu-actions').children.filter((b) => !b.hidden).map((b) => b.textContent);
     u.view.row('Alice Liddell').dispatch('contextmenu', { isTrusted: true });
     assert.equal(u.rowMenu.hidden, false);
-    assert.deepEqual(shown(), ['Unpin', 'Mark as read', 'Open in new window', 'Delete (this device only)'], 'Alice is pinned by the phone');
+    assert.deepEqual(shown(), ['Unpin', 'Mark as read', 'Open in new window', 'Delete for me'], 'Alice is pinned by the phone');
     u.rowMenu.dispatch('keydown', { key: 'Escape' });
     const row = u.openByKey('Book club');
-    assert.deepEqual(shown(), ['Pin', 'Mark as read', 'Open in new window', 'Delete (this device only)']);
+    assert.deepEqual(shown(), ['Pin', 'Mark as read', 'Open in new window', 'Delete for me']);
     assert.equal(u.view.focused(), u.item('row-menu-pin'), 'focus moves into the menu, on its first item');
     u.view.focused().dispatch('keydown', { key: 'ArrowDown' });
     assert.equal(u.view.focused(), u.item('row-menu-read'));
     u.view.focused().dispatch('keydown', { key: 'Escape' });
     assert.deepEqual([u.rowMenu.hidden, u.view.focused()], [true, row], 'Escape closes and returns focus to the row');
+  } finally { await u.cleanup(); }
+});
+
+test('a confirmed direct disband removes that chat from the rendered list', async () => {
+  const calls = [];
+  const u = await actionsUi({ disbandSend: async (method, path, _auth, body) => {
+    calls.push([method, path]);
+    if (method === 'DELETE') return { status: 204, body: Buffer.alloc(0) };
+    assert.deepEqual(JSON.parse(body), { peer: alice });
+    return { status: 200, body: Buffer.from(JSON.stringify({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', target: alice, kind: 'direct', cutoff: u.f.h.clock.now,
+    })) };
+  } });
+  try {
+    u.openByKey('Alice Liddell');
+    const action = u.item('row-menu-disband');
+    await u.view.idle();
+    assert.equal(action.hidden, false, 'direct disband is offered');
+    u.press(action);
+    assert.deepEqual(calls, []);
+    u.press(u.by('chat-delete-ok'));
+    await u.view.until(() => u.confirm.dataset.answer === 'done', 'confirmed disband');
+    await u.poll(() => !u.titles().includes('Alice Liddell'), 'the disbanded chat no longer appears');
+    assert.deepEqual(calls, [['POST', '/v1/conversation-disbands/direct'], ['DELETE', '/v1/conversation-disbands/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']]);
   } finally { await u.cleanup(); }
 });
 

@@ -109,7 +109,8 @@ export interface MessageSearch {
    * explicit delete's machinery, so a re-delivered or re-imported id is never stored again); resolves to the removed messages'
    * opaque refs (the attachment records keyed by them go next), [] for a conversation with no history.
    */
-  deleteConversation(conversationId: string): Promise<readonly string[]>;
+  deleteConversation(conversationId: string, through?: number,
+    beforeWrite?: (removed: readonly string[]) => Promise<void>): Promise<readonly string[]>;
   /**
    * MSGR-33.14-DESKTOP (group-wipe.ts): deleteConversation, then the chat leaves no history record at all: its manifest slot is kept
    * with 0 segments (numbering is append-only) and every `search-history-<n>-<s>` record is set to null, descending, so a re-run after

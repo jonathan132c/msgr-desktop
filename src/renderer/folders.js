@@ -73,9 +73,10 @@
   const chatCancel = by('chat-delete-cancel'), chatOk = by('chat-delete-ok'), multiToggle = by('multi-toggle');
   // MSGR-15.7-DESKTOP: Block / Unblock for a direct row (block.js acts on it; absent markup: no such item).
   act.block = by('row-menu-block');
+  act.disband = by('row-menu-disband');
   act.mute = by('row-menu-mute');
   const actions = rowActions && act.pin && act.read && act.window && act.remove && chatBox && chatName && chatCancel && chatOk
-    ? [act.pin, ...(act.mute ? [act.mute] : []), act.read, act.window, ...(act.block ? [act.block] : []), act.remove] : [];
+    ? [act.pin, ...(act.mute ? [act.mute] : []), act.read, act.window, ...(act.block ? [act.block] : []), act.remove, ...(act.disband ? [act.disband] : [])] : [];
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const count = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
@@ -250,6 +251,14 @@
     if (act.mute) write(act.mute, soundMutes.has(ref) ? 'Unmute sounds' : 'Mute sounds until window closes');
     rowMenu.dataset.ref = ref;
     if (actions.length && act.block) labelBlock(ref, row.dataset.kind === 'direct');
+    if (act.disband) {
+      act.disband.hidden = true;
+      if (row.dataset.kind === 'direct' || row.dataset.kind === 'group') {
+        void bridge.invoke('chats.disbandAllowed', { ref }).then((answer) => {
+          if (open.ref === ref && !rowMenu.hidden) act.disband.hidden = answer?.done !== true;
+        }).catch(() => {});
+      }
+    }
     showMenu(rowMenu, ref, row, how);
   };
   // MSGR-15.7-DESKTOP: the item shows only for a direct row, once ONE chats.blockStatus for the ref the menu was opened on said
@@ -462,13 +471,23 @@
     if (b === act.mute && event.isTrusted !== true) return;
     closeMenu(rowMenu, false);
     if (b === act.block) return; // MSGR-15.7-DESKTOP: block.js opened its confirm from the item's own click (before this bubbled here)
-    if (b === act.remove) askChatDelete(ref, opener); else void chatAction(b, ref);
+    if (b === act.remove || b === act.disband) askChatDelete(ref, opener, b === act.disband); else void chatAction(b, ref);
   });
-  const chatAsking = { ref: null, opener: null };
-  const askChatDelete = (ref, opener) => {
+  const chatAsking = { ref: null, opener: null, disband: false };
+  const chatVerb = by('chat-delete-verb'), chatSuffix = by('chat-delete-suffix'), chatCopy = by('chat-delete-copy');
+  const localCopy = chatCopy?.textContent;
+  const askChatDelete = (ref, opener, disband) => {
     const row = rowFor(ref);
     if (!row) return;
-    chatAsking.ref = ref; chatAsking.opener = opener;
+    chatAsking.ref = ref; chatAsking.opener = opener; chatAsking.disband = disband;
+    if (chatVerb && chatSuffix && chatCopy) {
+      write(chatVerb, disband ? 'Disband' : 'Delete');
+      write(chatSuffix, disband ? '?' : ' on this computer?');
+      write(chatOk, disband ? 'Disband' : 'Delete');
+      write(chatCopy, !disband ? localCopy : row.dataset.kind === 'group'
+        ? 'This removes the group and its messages for every member.'
+        : 'This removes the conversation and its messages for both people.');
+    }
     write(chatName, row.dataset.title || 'Unknown'); chatBox.hidden = false; chatBox.dataset.state = 'open';
     chatCancel.focus();
   };
@@ -487,14 +506,17 @@
     });
     chatOk.addEventListener('click', async (event) => {
       if (event.isTrusted !== true || chatAsking.ref === null) return; // a script-made click deletes nothing
-      const { ref } = chatAsking, list = Array.from(rows.children).filter((r) => !r.hidden), at = list.findIndex((r) => r.dataset.ref === ref);
+      const { ref, disband } = chatAsking, list = Array.from(rows.children).filter((r) => !r.hidden), at = list.findIndex((r) => r.dataset.ref === ref);
       const name = chatName.textContent, next = list[at + 1] ?? list[at - 1] ?? null;
       closeChatConfirm(false);
-      const ok = (await bridge.invoke('chats.delete', { ref }).catch(() => null))?.done === true;
+      const request = disband ? bridge.invoke('chats.disband', { ref }) : bridge.invoke('chats.delete', { ref });
+      const ok = (await request.catch(() => null))?.done === true;
       // The row leaves on chats.js's next poll; focus goes to the chat after it (else before it), never to a removed node.
       // MSGR-11.99-DESKTOP: the only visible row (the only chat, or a folder tab's last) falls back to the active tab.
       (ok ? next ?? made.get(active) : rowFor(ref))?.focus();
-      announce(ok ? `${name} deleted on this computer.` : `Couldn't delete ${name}.`);
+      announce(disband
+        ? (ok ? `${name} disbanded.` : `Couldn't disband ${name}.`)
+        : (ok ? `${name} deleted on this computer.` : `Couldn't delete ${name}.`));
       chatBox.dataset.answer = ok ? 'done' : 'refused';
     });
   }

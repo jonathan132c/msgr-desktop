@@ -49,6 +49,7 @@ export interface ChatActions {
   pin(ref: string, onTop: boolean): Promise<boolean>;
   /** Deletes the chat listed under `ref` now from THIS computer only: true once purged. */
   deleteLocal(ref: string): Promise<boolean>;
+  deleteThrough(id: string, cutoff: number): Promise<void>;
   settled(): Promise<void>;
 }
 
@@ -178,6 +179,22 @@ export function createChatActions(ports: ChatActionsPorts): ChatActions {
       await chats.settled();
       await purge(store, pending, entry);
       return true;
+    }),
+    deleteThrough: (id: string, cutoff: number) => serial(async () => {
+      const store = ports.store();
+      if (!store) throw refused();
+      const journal = `direct-disband-purge/${id}`;
+      const previous = store.get(purgeNamespace, journal) ?? [];
+      if (!Array.isArray(previous) || !previous.every(isRef) || previous.length > maxPurgeMessages) throw refused();
+      let removed: readonly string[] = previous;
+      await ports.search().deleteConversation(id, cutoff, async (refs) => {
+        removed = [...new Set([...previous, ...refs])];
+        await store.put(purgeNamespace, journal, removed);
+      });
+      await nullMessageRecords(store, removed);
+      await ports.saveDraft(id, '', ports.now());
+      await ports.chats().removeLocal(id, cutoff);
+      if (removed.length > 0) await store.put(purgeNamespace, journal, null);
     }),
     settled: async () => { await queue.catch(() => undefined); },
   });
