@@ -206,18 +206,21 @@ function readStory(v: Record<string, unknown>): PeerStory | null {
 export const maxStoryBodyLength = 700;
 /**
  * MSGR-23.20-DESKTOP: the padded bytes of one text story as this computer posts it, written in the PRODUCER's field order
- * {v, kind, timestamp, text {body, background, font}, caption?, link {url}?} (msgr-android MSGR-23.2-ANDROID; the story-text
- * vector's exact bytes), NOT canonicalJson's sorted keys. Absent optional fields are omitted. Throws on a blank or over-long
+ * {v, kind, timestamp, text {body, background, font}, caption?, link {url}?, groupId?} (msgr-android MSGR-23.2-ANDROID; the story-text
+ * vector's exact bytes), NOT canonicalJson's sorted keys. Absent optional fields are omitted; MSGR-23.10-DESKTOP: `groupId` (a lowercase
+ * uuid, the synced / relay group id, also a safe story groupKey) is the LAST key. Throws on a blank or over-long
  * body, a background / font outside the producer's sets, a link that is not https (or past maxPreviewUrlBytes), a mistyped
  * caption or a bad timestamp: anything a receiver would reject is never written.
  */
-export function encodeStory(timestamp: number, text: StoryText, opts: { caption?: string | null; link?: string | null } = {}): Buffer {
-  const caption = opts.caption ?? null, link = opts.link ?? null;
+export function encodeStory(timestamp: number, text: StoryText, opts: { caption?: string | null; link?: string | null; groupId?: string | null } = {}): Buffer {
+  const caption = opts.caption ?? null, link = opts.link ?? null, groupId = opts.groupId ?? null;
   if (!count(timestamp) || !isObject(text) || typeof text.body !== 'string' || text.body.trim() === '' || text.body.length > maxStoryBodyLength
     || !(storyBackgrounds as readonly unknown[]).includes(text.background) || !(storyFonts as readonly unknown[]).includes(text.font)
-    || (caption !== null && typeof caption !== 'string') || (link !== null && !httpsUrl(link))) throw new Error('story refused');
+    || (caption !== null && typeof caption !== 'string') || (link !== null && !httpsUrl(link))
+    || (groupId !== null && !(isLowerUuid(groupId) && isStoryGroupId(groupId)))) throw new Error('story refused');
+  // MSGR-23.10-DESKTOP: groupId is written LAST (msgr-android StoryJson.putStory order: ... caption, link, groupId); absent = the story-text bytes.
   const doc = { v: syncDocumentVersion, kind: storyKind, timestamp, text: { body: text.body, background: text.background, font: text.font },
-    ...(caption !== null ? { caption } : {}), ...(link !== null ? { link: { url: link } } : {}) };
+    ...(caption !== null ? { caption } : {}), ...(link !== null ? { link: { url: link } } : {}), ...(groupId !== null ? { groupId } : {}) };
   return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
 }
 

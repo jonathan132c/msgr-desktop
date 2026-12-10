@@ -1,5 +1,5 @@
 import type { RecordingStep, RecordingSend } from './recording-publication.js';
-import type { DeliveredEnvelope, OutgoingMessage, SendAnswer } from './delivery-codec.js';
+import type { DeliveredEnvelope, GroupOutgoingMessage, OutgoingMessage, SendAnswer } from './delivery-codec.js';
 import type { LinkedEvent } from './account-sync-codec.js';
 import type { EmitResult } from './account-sync.js';
 import type { DraftPort } from './account-sync-reducers.js';
@@ -191,6 +191,16 @@ export interface AttachmentSink {
 export type StoryLane = Readonly<{
   seal(aci: string, doc: Buffer): Promise<Readonly<{ messages: readonly OutgoingMessage[]; devices: readonly number[] }> | null>;
   correct(aci: string, answer: SendAnswer): Promise<boolean>;
+  /**
+   * MSGR-23.10-DESKTOP (story-lane.ts): a story to a GROUP the way a group text is sealed: this device's sender key 1:1 to each member
+   * device lacking it (documents of kind senderKeyDistribution, never a story), then `doc` groupEncrypt-ed ONCE into the batch of group
+   * items, every one tagged `story`. null when not ready, when this account is not an active member of the unblocked synced group, or
+   * when a seal fails or a safety-number hold applies. Nothing is queued, retained or counted; `doc` is never zeroed or kept; `timestamp`
+   * is the story's, which the 1:1 hand-offs carry.
+   */
+  sealGroup(groupId: string, doc: Buffer, timestamp: number): Promise<Readonly<{ messages: readonly GroupOutgoingMessage[] }> | null>;
+  /** MSGR-23.10-DESKTOP: a group send's 409/410 applied to the group's device sets (messages-group.ts correctGroupDevices); true when it changed (re-seal and re-send). */
+  correctGroup(groupId: string, answer: SendAnswer): Promise<boolean>;
   send: MessagePorts['sendNow'];
 }>;
 export interface Messages {

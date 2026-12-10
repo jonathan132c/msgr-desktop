@@ -7,7 +7,8 @@
    Named gaps: the artboard's 56 px status-bar inset and 844 px phone height are not copied (the dialog is as tall as its content
    and scrolls inside the viewport); its Text / Photo / Video tabs ship with the photo / video piece; it has no artboard for the
    link field, the link chip or the discard confirm (the confirm reuses workspace.css .folder-confirm), and (MSGR-23.22-DESKTOP) none
-   for the New custom list row or its dialog (named below, in :root); the group story row ships with MSGR-23.10; the artboard's Bricolage
+   for the New custom list row or its dialog (named below, in :root); (MSGR-23.10-DESKTOP) a group story row is the artboard's
+   "Tenants Union" / "Group story · 23 members" row and reuses .story-audience-row unchanged, so it adds no value here; the artboard's Bricolage
    Grotesque / Hanken Grotesk / JetBrains Mono come from tokens.css's --font-* and fall back to system-ui (the CSP blocks remote font
    sheets and none is bundled). */
 :root {

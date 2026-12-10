@@ -73,7 +73,8 @@ test('MSGR-23.20 AC5: a 409 device mismatch is corrected as for messages and eve
     for (const n of [1, 2]) assert.equal((await f.reads(f.device(alice, n))).length, 1, `device ${n} decrypts the story`);
     // "As for messages": the ONE correction function both message and story answers go through.
     assert.equal(typeof policy.correctDirectDevices, 'function');
-    const source = await readFile(new URL('../src/main/messages.ts', import.meta.url), 'utf8');
+    // MSGR-23.10-DESKTOP: the storyLane moved to story-lane.ts unchanged, so the second call site is read there.
+    const source = (await readFile(new URL('../src/main/messages.ts', import.meta.url), 'utf8')) + (await readFile(new URL('../src/main/story-lane.ts', import.meta.url), 'utf8'));
     assert.equal([...source.matchAll(/correctDirectDevices\(progress, (?:entry\.destinationAci|aci), answer\)/g)].length, 2, 'message correct() and storyLane correct() share it');
   } finally { await f.cleanup(); }
 });

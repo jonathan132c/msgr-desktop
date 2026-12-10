@@ -179,7 +179,7 @@ test('MSGR-23.22 AC4: the contract record still declares the story send side (MS
 test('MSGR-23.22 AC4: main.ts composes the lists as the ONE store-backed service: the poster resolves its refs, the boundary is served only while linked, it drains before the store closes', async () => {
   const main = await read('src/main/main.ts');
   assert.match(main, /import \{ createStoryLists \} from '\.\/story-lists\.js';/); assert.match(main, /import \{ storyListsBoundary \} from '\.\/story-lists-boundary\.js';/);
-  assert.match(main, /const storyLists = createStoryLists\(\{ store: \(\) => openStore, ownAci, members: \(\) => chats\.members\(\), now: Date\.now \}\);/);
+  assert.match(main, /const storyLists = createStoryLists\(\{ store: \(\) => openStore, ownAci, members: \(\) => chats\.members\(\), now: Date\.now \}\)[;,]/); // MSGR-23.10-DESKTOP: the group audience service shares the declaration
   assert.match(main, /const storyPoster = createStoryPoster\([^\n]*members: \(\) => chats\.members\(\), lists: \(\) => storyLists,/);
   assert.match(main, /\.\.\.storyListsBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? storyLists : null\)\)/);
   const close = main.slice(main.indexOf('closeStore: async'), main.indexOf('opened.store.close()'));

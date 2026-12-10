@@ -9,7 +9,7 @@ import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
 import { disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
-import { storyComposeChecks, storyListsChecks } from './story-compose.mjs';
+import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 import { verifiedBadgeChecks } from './verified-badge.mjs';
 
@@ -226,6 +226,7 @@ export const requiredChecks = Object.freeze([
   'MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
   ...storyComposeChecks,
   ...storyListsChecks,
+  ...storyGroupsChecks,
   'the theme toggle switches the shared tokens to light and back',
   accentFadeCheck,
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',
