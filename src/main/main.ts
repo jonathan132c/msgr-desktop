@@ -86,8 +86,8 @@ import { createStories } from './stories.js';
 import { storiesBoundary } from './stories-boundary.js';
 import { storyMedia } from './story-media.js';
 import { createStoryPoster } from './stories-post.js';
-import { createStoryLists } from './story-lists.js';
-import { storyListsBoundary } from './story-lists-boundary.js';
+import { createStoryLists } from './story-lists.js'; import { createStoryGroups } from './story-groups.js'; // MSGR-23.10-DESKTOP: group audiences
+import { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js';
 import { createPrivacy } from './privacy.js';
 import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
@@ -442,9 +442,9 @@ function revalidateVoice(): void { voiceRecorder.revalidate(); voice.revalidate(
 const disappearing = createDisappearing({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
   search: () => search, chats: () => chats, emit: (event) => accountSync.emit(event) });
 const stories = createStories({ store: () => openStore, ownAci, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
-const storyLists = createStoryLists({ store: () => openStore, ownAci, members: () => chats.members(), now: Date.now });
+const storyLists = createStoryLists({ store: () => openStore, ownAci, members: () => chats.members(), now: Date.now }), storyGroups = createStoryGroups({ store: () => openStore, ownAci, members: () => chats.members() });
 const ownStoryMedia = storyMedia(() => openStore, ownAci, () => stories, Date.now);
-const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members(), lists: () => storyLists,
+const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members(), lists: () => storyLists, groups: () => storyGroups,
   media: { upload: (ref) => attachments.storyUpload(ref), save: ownStoryMedia.save },
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 // The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
@@ -663,7 +663,7 @@ void app.whenReady().then(async () => {
     // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
     ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null), () => (link.context().state === 'ready-for-initial-sync' ? storyPoster : null),
       ownStoryMedia, () => protection.revealAllowed()),
-    ...storyListsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? storyLists : null)), // MSGR-23.22-DESKTOP: custom lists (names, meta, opaque refs).
+    ...storyListsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? storyLists : null)), ...storyGroupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? storyGroups : null)), // MSGR-23.22-DESKTOP custom lists; MSGR-23.10-DESKTOP group audiences (names, meta, opaque refs).
     // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
     ...privacyBoundary(() => privacy),
     // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once.

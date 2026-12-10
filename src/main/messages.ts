@@ -22,6 +22,7 @@ import type { WireBundle } from './sync-codec.js';
 import { readApplied, type Ready } from './sync.js';
 
 export * from './messages-api.js';
+import { createStoryLane } from './story-lane.js';
 import { bundleConcurrency, draftSyncIdleMs, failedRetryMs, firstFetchWaitMs, maxFailedRetryMs, maxImmediateResends, maxOfflineRetryMs, messageIdPrefix, messageRefusals, offlineRetryMs, rememberedEnvelopes,
   rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState, type StoryLane } from './messages-api.js';
 
@@ -35,7 +36,7 @@ export function createMessages(ports: MessagePorts): Messages {
   const counts = Object.fromEntries(messageRefusals.map((r) => [r, 0])) as Record<MessageRefusal, number>;
   const sent = new Map<string, Outbound>();
   // MSGR-14.3-DESKTOP: typing items: sent through sendNow (never the outbox), re-sent at once after a 409/410 like a text (bounded), never retained.
-  const transient = new WeakSet<Outbound>(), storyItems = new WeakSet<Outbound>(); // MSGR-23.20-DESKTOP: storyLane() items, tagged `story`
+  const transient = new WeakSet<Outbound>(), storyItems = new WeakSet<Outbound>(), storyOut = new WeakMap<Outbound, GroupOutgoingMessage[]>(); // MSGR-23.20-DESKTOP: storyLane() items, tagged `story`; MSGR-23.10: a group story's sealed batch is handed back through storyOut
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const lane = <T>(work: () => Promise<T>): Promise<T> => (stopped ? Promise.reject(new Error('messages stopped')) : track(ports.exclusive(work)));
   const ready = (): Ready | null => {
@@ -181,7 +182,7 @@ export function createMessages(ports: MessagePorts): Messages {
     // MSGR-22.3-DESKTOP: a group typing item (send or 409/410 re-send) re-checks switch, listed group and own membership NOW (MSGR-14.18 rule).
     const typingOff = () => { const off = transient.has(item) && (!sendableGroup(r, groupId) || ports.chats()?.typingMayLeaveGroup?.(groupId) !== true); if (off) failure = 'other'; return off; };
     if (typingOff()) return false;
-    const drop = async () => { counts.unsupported++; if (transient.has(item)) return false; const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); return true; };
+    const drop = async () => { counts.unsupported++; if (transient.has(item) || storyItems.has(item)) return false; const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); return true; };
     if (!roster || roster.length > maxRoster) return drop();
     // MSGR-15.2-DESKTOP: a group text waits (retained, `held`, nothing sealed or sent to anyone) while ANY active member is a
     // previously verified peer whose changed identity is unaccepted, whether or not that member already holds this device's sender key.
@@ -227,8 +228,10 @@ export function createMessages(ports: MessagePorts): Messages {
     const fetched = await windowed(missing, bundleConcurrency, (t) => ports.fetchBundle(r.ctx.deviceAuth(), t.aci, t.d).catch(() => null), (b) => !b);
     if (fetched.length < missing.length || fetched.some((b) => !b)) return fail('network', 'offline');
     missing.forEach((t, i) => { t.registrationId = (fetched[i] as WireBundle).registrationId; });
-    const messages: GroupOutgoingMessage[] = targets.map((t) => ({ destinationAci: t.aci, destinationDeviceId: t.d, destinationRegistrationId: t.registrationId as number, type: transient.has(item) ? 'typing' : 'ciphertext', content }));
+    const messages: GroupOutgoingMessage[] = targets.map((t) => ({ destinationAci: t.aci, destinationDeviceId: t.d, destinationRegistrationId: t.registrationId as number, type: transient.has(item) ? 'typing' : storyItems.has(item) ? 'story' : 'ciphertext', content }));
     if (messages.length > maxGroupMessages) return drop();
+    // MSGR-23.10-DESKTOP: a group story is handed back to story-lane.ts, never enqueued, counted or remembered (stories-post.ts sends it).
+    if (storyItems.has(item)) { storyOut.set(item, messages); return messages.length > 0; }
     // MSGR-22.3-DESKTOP: a typing item leaves EPHEMERAL through sendNow (every item tagged `typing`), remembered only for its 409/410 re-send.
     if (transient.has(item)) { remember(typingId(item), item); if (messages.length > 0) void sendOrdered(item, messages); return messages.length > 0; }
     const id = `${messageIdPrefix}group-${item.timestamp}-${latest.sends + 1}`;
@@ -598,17 +601,8 @@ export function createMessages(ports: MessagePorts): Messages {
     react: (rowRef: string, ref: string, emoji: string, remove: boolean) => sendReaction(sendLane(), rowRef, ref, emoji, remove),
     pinLane: () => sendLane(),
     // MSGR-23.20-DESKTOP (stories-post.ts, StoryLane): sealed per device as `story` (never this account, never retained); bundles bounded by firstFetchWaitMs.
-    storyLane: (): StoryLane => Object.freeze({ send: ports.sendNow,
-      seal: (aci: string, doc: Buffer) => lane(async () => {
-        const r = ready(), item: Retained = { peerAci: aci, timestamp: 0, doc: '' };
-        if (!r || typeof aci !== 'string' || aci === r.ctx.aci || blockedDirect(r, aci)) return null;
-        storyItems.add(item); const s = await seal(r, item, new Map(), true, doc);
-        if (s) await refreshed(r, aci, s.devices);
-        return s && Object.freeze({ messages: s.messages, devices: s.devices });
-      }).catch(() => null),
-      correct: (aci: string, answer: SendAnswer) => lane(async () => {
-        const r = ready(), progress = r ? readMessagesProgress(r.store) : null, changed = !!r && !!progress && correctDirectDevices(progress, aci, answer);
-        if (r && progress && changed) await save(r, progress); return changed; }).catch(() => false) }),
+    // MSGR-23.10-DESKTOP: story-lane.ts (the 1:1 seal / correct moved there unchanged, plus the group form).
+    storyLane: (): StoryLane => createStoryLane({ lane, ready, seal, refreshed, save, deliverGroup, storyItems, storyOut, sendNow: ports.sendNow }),
     draft(rowRef: string): string | null {
       const m = member(rowRef);
       if (!m) return null;

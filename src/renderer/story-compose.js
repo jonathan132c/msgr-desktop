@@ -17,9 +17,12 @@
 //     chip, anything else says "Use an https link" (#story-link-note is an alert, the field aria-invalid) and shows no chip.
 //   - Send to (#story-audience, a radio group): My story, then one row per saved custom list (stories.customLists, then
 //     stories.customList per index, fetched each time the dialog opens: a rejected or absent bridge shows none; #story-audience
-//     data-lists is their count). A click or the arrow keys (wrapping; Home / End) select, roving tabindex, selection follows focus;
-//     closing reselects My story. Post sends the selected row's data-audience: 'my-story' or the list's opaque ref; a `refused` answer
-//     to a list (a ref the main process no longer knows) fetches the lists again.
+//     data-lists is their count), then (MSGR-23.10-DESKTOP) one row per group the account is an active member of (stories.groupAudiences,
+//     then stories.groupAudience per index, the same row as a list's: the group's name over the main process's "Group story · N members"
+//     line; #story-audience data-groups is their count, a miss drops only the group rows). A click or the arrow keys (wrapping; Home /
+//     End) select, roving tabindex, selection follows focus; closing reselects My story. Post sends the selected row's data-audience:
+//     'my-story' or the list's / group's opaque ref; a `refused` answer to a list or group (a ref the main process no longer knows)
+//     fetches the rows again.
 //   - New custom list (#story-audience-new) opens the #story-list-new dialog on a trusted click: a name field and one checkbox row
 //     (role=checkbox, data-ref) per accepted direct conversation (stories.listCandidates / stories.listCandidate; "No chats to add
 //     yet." when none). Save is enabled for a non-blank name with at least one row checked and sends ONE stories.createList {name
@@ -76,7 +79,7 @@
   const reset = () => {
     text.value = ''; canvas.dataset.font = fonts[0]; select(0); showLink(''); closeForm(); linkInput.value = '';
     linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); note.textContent = ''; discard.hidden = true; refresh();
-    listsAsk++; listsBox.textContent = ''; radios.dataset.lists = '0'; chooseRow(mine); resetList();
+    listsAsk++; listsBox.textContent = ''; radios.dataset.lists = '0'; radios.dataset.groups = '0'; chooseRow(mine); resetList();
   };
   const open = (from) => {
     if (!scrim.hidden) return;
@@ -134,12 +137,17 @@
   };
   const loadLists = async (want = null) => {
     const ask = ++listsAsk, b = bridge();
-    const found = b ? await fetchRows(() => b.invoke('stories.customLists', {}), (index) => b.invoke('stories.customList', { index })) : [];
+    // MSGR-23.10-DESKTOP: the group rows come from their own channel pair; a miss in one drops only that answer (the other stays).
+    const [found, groupRows] = b ? await Promise.all([
+      fetchRows(() => b.invoke('stories.customLists', {}), (index) => b.invoke('stories.customList', { index })),
+      fetchRows(() => b.invoke('stories.groupAudiences', {}), (index) => b.invoke('stories.groupAudience', { index })),
+    ]) : [[], []];
     if (ask !== listsAsk) return;
     const keepRef = want ?? selectedRow().dataset.audience;
     listsBox.textContent = '';
     for (const l of found) listsBox.appendChild(listRow(String(l.ref), String(l.name), String(l.meta)));
-    radios.dataset.lists = String(found.length);
+    for (const g of groupRows) listsBox.appendChild(listRow(String(g.ref), String(g.name), String(g.meta)));
+    radios.dataset.lists = String(found.length); radios.dataset.groups = String(groupRows.length);
     chooseRow(rows().find((r) => r.dataset.audience === keepRef) ?? mine);
   };
 

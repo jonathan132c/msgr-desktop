@@ -137,6 +137,8 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/stories-post.ts', 'src/main/stories-security.ts', 'src/renderer/story-compose.js', 'src/renderer/story-compose.css',
   // MSGR-23.22-DESKTOP: the custom-list service main.ts composes at launch (the sealed list record) and its typed boundary.
   'src/main/story-lists.ts', 'src/main/story-lists-boundary.ts',
+  // MSGR-23.10-DESKTOP: the group-audience service and boundary main.ts composes at launch, and the story lane messages.ts hands out.
+  'src/main/story-groups.ts', 'src/main/story-groups-boundary.ts', 'src/main/story-lane.ts',
   // MSGR-33.5-DESKTOP: the disband service and its boundary main.ts composes at launch.
   'src/main/group-disband-send.ts', 'src/main/group-disband-boundary.ts']);
 

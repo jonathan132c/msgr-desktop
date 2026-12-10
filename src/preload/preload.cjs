@@ -78,7 +78,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
   'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
   'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post', 'stories.postMedia', 'stories.ownMedia',
-  'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList',
+  'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList', 'stories.groupAudiences', 'stories.groupAudience',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',

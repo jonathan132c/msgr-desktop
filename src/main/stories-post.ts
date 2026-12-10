@@ -6,7 +6,8 @@ import type { StoryLane } from './messages-api.js';
 import { encodeMediaStory, encodeStory, httpsUrl, maxStoryBodyLength, storyBackgrounds, storyFonts, type StoryText } from './messages-codec.js';
 import { settledWithin } from './messages-group.js';
 import { customListAudience, myStoryAudience, storiesEnabled, type StoriesStore } from './stories.js';
-import { storyBackgroundNames, storyListRef } from './stories-security.js';
+import { storyAudienceOk, storyBackgroundNames, storyGroupRef } from './stories-security.js';
+import type { StoryGroups } from './story-groups.js';
 import type { StoryLists } from './story-lists.js';
 
 /**
@@ -33,7 +34,13 @@ import type { StoryLists } from './story-lists.js';
  *     a duplicate (authorAci, timestamp)), so a retry never posts twice; other content, or the same content to another audience, is a
  *     new post with a new timestamp and replaces it. Posts run one at a time. The document bytes are zeroed after use. Nothing logs.
  *     The document, the lane seal, the 409/410 correction and the deadline are the same for every audience.
- * Media posts retain a protected local copy and share the same audience rules.
+ * Media posts retain a protected local copy and share the same audience rules, except a group (below).
+ * MSGR-23.10-DESKTOP: the audience may also be a 'group-' + 32-hex ref, resolved by the REQUIRED `groups` port (story-groups.ts resolve:
+ * unknown / stale / no longer offered = `refused`, a throw / null port = `unavailable`). A group is ONE recipient: the document names
+ * the group (encodeStory groupId, last key), storyLane sealGroup seals it ONCE (sender-key hand-offs 1:1, one groupSeal), ONE group
+ * send (sendNow group: true, every item `story`) goes out, a 409/410 is corrected through correctGroup and re-sealed (the same
+ * maxStoryCorrections and storySendDeadlineMs), and the per-aci loop never runs. The pending-retry key adds `group:<id>`; `reached`
+ * holds the group id. postMedia with a group audience is `refused` before any upload (a photo / video story to a group is a named gap).
  */
 export const maxStoryCorrections = 2;
 /** One story send's own deadline (as messages-api.ts typingSendDeadlineMs): past it the send counts as failed, the post moves on. */
@@ -58,6 +65,8 @@ export interface StoryPosterPorts {
   timer(fn: () => void, ms: number): () => void;
   /** MSGR-23.22-DESKTOP: the custom lists (story-lists.ts), or null. REQUIRED, so main.ts cannot forget it; an absent / null one answers `unavailable` for a list audience. */
   lists(): StoryLists | null;
+  /** MSGR-23.10-DESKTOP: the group audiences (story-groups.ts), or null. REQUIRED, so main.ts cannot forget it; an absent / null one answers `unavailable` for a group audience. */
+  groups(): StoryGroups | null;
   media?: {
     upload(ref: string): Promise<MediaUpload | null>;
     save(store: StoriesStore, author: string, timestamp: number, upload: MediaUpload): Promise<boolean>;
@@ -75,7 +84,7 @@ export function storyInput(input: unknown): { text: StoryText; link: string | nu
   if (typeof input !== 'object' || input === null) return null;
   const { text, background, font, link, audience } = input as Record<string, unknown>;
   const hex = storyBackgrounds[(storyBackgroundNames as readonly unknown[]).indexOf(background)];
-  if (typeof text !== 'string' || text.trim() === '' || text.length > maxStoryBodyLength || typeof audience !== 'string' || !(audience === 'my-story' || storyListRef.test(audience))
+  if (typeof text !== 'string' || text.trim() === '' || text.length > maxStoryBodyLength || !storyAudienceOk(audience)
     || hex === undefined || !(storyFonts as readonly unknown[]).includes(font)
     || typeof link !== 'string' || (link !== '' && !httpsUrl(link))) return null;
   return { text: { body: text, background: hex, font: font as StoryText['font'] }, link: link === '' ? null : link, audience };
@@ -86,19 +95,29 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
   let pending: { store: StoriesStore; key: string; timestamp: number; reached: Set<string> } | null = null;
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   /** One recipient: seal, send, and on a 409/410 correct then re-seal and re-send (bounded). True once the relay answered 200. */
-  async function reach(lane: StoryLane, aci: string, timestamp: number, doc: Buffer): Promise<boolean> {
+  async function reach(lane: StoryLane, aci: string, timestamp: number, doc: Buffer, groupId?: string): Promise<boolean> {
+    // MSGR-23.10-DESKTOP: with a groupId the one "recipient" is the group: sealGroup, ONE group send, correctGroup (never a per-aci loop).
+    const to = groupId ?? aci;
     for (let round = 0; round <= maxStoryCorrections; round++) {
-      const sealed = await lane.seal(aci, doc);
+      const sealed = groupId ? await lane.sealGroup(groupId, doc, timestamp) : await lane.seal(aci, doc);
       if (!sealed) return false;
-      const sending = lane.send({ id: `${storyIdPrefix}${timestamp}-${aci}`, destinationAci: aci, timestamp, messages: sealed.messages }).catch(() => null);
+      const sending = lane.send({ id: `${storyIdPrefix}${timestamp}-${to}`, destinationAci: to, timestamp, messages: sealed.messages, ...(groupId ? { group: true as const } : {}) }).catch(() => null);
       const answer: SendAnswer | null = await settledWithin(sending, storySendDeadlineMs, ports.timer, null);
       if (answer?.kind === 'sent') return true;
-      if ((answer?.kind !== 'mismatched-devices' && answer?.kind !== 'stale-devices') || !(await lane.correct(aci, answer))) return false;
+      if ((answer?.kind !== 'mismatched-devices' && answer?.kind !== 'stale-devices') || !(await (groupId ? lane.correctGroup(groupId, answer) : lane.correct(aci, answer)))) return false;
     }
     return false;
   }
-  function audienceFor(store: StoriesStore, own: string, audienceRef: string): { audience: string[]; audienceKey: string } | 'refused' | 'unavailable' {
+  function audienceFor(store: StoriesStore, own: string, audienceRef: string): { audience: string[]; audienceKey: string; groupId?: string } | 'refused' | 'unavailable' {
     let audience: string[], audienceKey = 'my-story';
+    if (storyGroupRef.test(audienceRef)) {
+      // MSGR-23.10-DESKTOP: a group ref: unknown / stale / no longer offered = refused, an unreadable state (or no groups service) = unavailable.
+      const groups = ports.groups?.() ?? null;
+      if (!groups) return 'unavailable';
+      let group: ReturnType<StoryGroups['resolve']>;
+      try { group = groups.resolve(audienceRef); } catch { return 'unavailable'; }
+      return group ? { audience: [group.groupId], audienceKey: `group:${group.groupId}`, groupId: group.groupId } : 'refused';
+    }
     if (audienceRef === 'my-story') {
       try { audience = myStoryAudience(store, own, () => ports.members()); } catch { return 'unavailable'; }
     } else {
@@ -127,7 +146,7 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
       if (!store || !own || !lane) return 'unavailable';
       const target = audienceFor(store, own, story.audience);
       if (typeof target === 'string') return target;
-      const { audience, audienceKey } = target;
+      const { audience, audienceKey, groupId } = target;
       const key = createHash('sha256').update(JSON.stringify([story.text.body, story.text.background, story.text.font, story.link, audienceKey])).digest('hex');
       if (pending?.store !== store || pending.key !== key) {
         const timestamp = Math.max(ports.now(), last + 1);
@@ -135,11 +154,13 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
       }
       const post = pending;
       last = Math.max(last, post.timestamp);
-      const doc = encodeStory(post.timestamp, story.text, { link: story.link });
+      // A group story's document names its group (encodeStory writes the id last); a stored id that is no lowercase uuid is refused, never encoded.
+      let doc: Buffer;
+      try { doc = encodeStory(post.timestamp, story.text, { link: story.link, ...(groupId ? { groupId } : {}) }); } catch { return 'refused'; }
       try {
         const unreached = audience.filter((aci) => !post.reached.has(aci));
         for (let i = 0; i < unreached.length; i += storyConcurrency) {
-          await Promise.all(unreached.slice(i, i + storyConcurrency).map(async (aci) => { if (await reach(lane, aci, post.timestamp, doc)) post.reached.add(aci); }));
+          await Promise.all(unreached.slice(i, i + storyConcurrency).map(async (aci) => { if (await reach(lane, aci, post.timestamp, doc, groupId)) post.reached.add(aci); }));
         }
       } finally { doc.fill(0); }
       if (audience.some((aci) => !post.reached.has(aci))) return 'failed';
@@ -148,6 +169,7 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
     }),
     clear: () => serial(async () => { pending = null; clearMedia(); }),
     postMedia: ({ ref, audience: audienceRef }: { ref: string; audience: string }) => serial(async (): Promise<StoryPostState> => {
+      if (typeof audienceRef === 'string' && storyGroupRef.test(audienceRef)) return 'refused'; // MSGR-23.10-DESKTOP: a photo / video story to a group is not offered (named gap), refused before any upload
       const store = ports.store(), own = ports.ownAci(), lane = ports.lane(), media = ports.media;
       if (!store || !own || !lane || !media || !storiesEnabled(store)) return 'unavailable';
       if (!/^[0-9a-f]{32}$/.test(ref)) return 'refused';

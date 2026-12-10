@@ -227,7 +227,7 @@ test('MSGR-23.20 AC7: story-compose.js holds no filesystem, network or storage a
   assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|WebSocket|EventSource|require\(|import\(|localStorage|sessionStorage|indexedDB|sendBeacon|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
   // MSGR-23.22-DESKTOP: the five custom-list channels join stories.post, in source order (none reads storage or the network either).
   assert.deepEqual([...new Set([...source.matchAll(/invoke\('([a-zA-Z.]+)'/g)].map((m) => m[1]))],
-    ['stories.post', 'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList']);
+    ['stories.post', 'stories.customLists', 'stories.customList', 'stories.groupAudiences', 'stories.groupAudience', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList']); // MSGR-23.10-DESKTOP: the group pair
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   const ui = await opened('stories-mine', { bridge: false });
   ui.type('Offline'); ui.click(ui.by('story-post')); await ui.idle('no bridge');
