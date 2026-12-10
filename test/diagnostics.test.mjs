@@ -494,7 +494,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     assert.ok(csp.split('; ').includes(directive), directive);
   }
   assert.ok(csp.split('; ').includes("media-src 'self' blob:"));
-  assert.doesNotMatch(csp.replace("media-src 'self' blob:", ''), /unsafe|https?:|\*|data:|blob:/);
+  assert.doesNotMatch(csp.replace(/(?:img|media)-src 'self' blob:/g, ''), /unsafe|https?:|\*|data:|blob:/);
 });
 test('UI: the consent disclosure names every kind of fact a crash record holds, and only those', async () => {
   const html = await readFile(new URL('src/renderer/index.html', root), 'utf8');

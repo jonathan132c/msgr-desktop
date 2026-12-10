@@ -124,11 +124,11 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
       // MSGR-16.4-DESKTOP: Settings > Username's field, in a section hidden unless a linked account has a username.
       'username-input',
       // MSGR-15.1-DESKTOP: Settings > Profile's fields, in a settings-only section hidden in the markup.
-      'profile-edit-first', 'profile-edit-last', 'profile-edit-about',
+      'profile-edit-first', 'profile-edit-last', 'profile-edit-about', 'story-media-file',
       // MSGR-23.20-DESKTOP: New story's link field, inside the #story-compose dialog hidden in the markup (asserted below).
       'story-link-input',
       // MSGR-23.22-DESKTOP: New custom list's name field, inside the same hidden dialog; it holds a list's own name and leaves only through stories.createList.
-      'story-list-name', 'story-media-file']);
+      'story-list-name']);
   assert.match(html, /<input id="story-media-file" type="file" accept="image\/\*,video\/\*" hidden>/);
   assert.match(html, /<section id="story-compose" class="story-compose"[^>]* hidden>/, 'the New story dialog is hidden in the markup');
   assert.match(html, /<section id="profile" class="devices settings-section profile-edit"[^>]* hidden>/, 'the profile section is hidden in the markup');

@@ -28,3 +28,4 @@
   height: 100%;
   object-fit: cover;
 }
+#stories-photos, .story-media-actions button, #story-media-file { font: inherit; }
