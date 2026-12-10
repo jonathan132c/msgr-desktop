@@ -11,23 +11,29 @@
    --ps-b* / --ps-r* as the press starts (the reference's per-control --pr, measured instead of hand-listed). A control with no
    fill (rail icons, ghost and outlined buttons, an unselected chip) shows the raised colour while held, as .pg-ghost does.
    The spring: inset and radius 200 ms on the reference's overshooting curve, the fade-in 120 ms; under prefers-reduced-motion
-   no transition at all (the held state still applies at once). A disabled control is never pressed. Nothing here is a
-   capability: the renderer gains no IPC, storage or network authority. */
+   no transition at all (the held state still applies at once). A disabled control is never pressed. MSGR-27.6-DESKTOP: the same
+   definition covers every clickable row and card (chat list rows, settings navigation rows, story rows, picker, group-person,
+   contact-profile and menu rows, the My story card); a row with no fill shows --raised while held, and a control that now rests
+   on --color-neutral-fade (Multi, the unselected chip, the secondary buttons) is no longer in the no-fill subset: its layer
+   inherits the fade, as the reference's .pg::before does. A scroll container clips what grows past its padding box, so the
+   full-bleed lists that hold rows (.settings-nav, .picker-list, .group-people) each keep --ps-grow (1px) of room, written as
+   equal padding and negative margin in their own theme file (net zero: no box moves). Nothing here is a capability: the renderer gains no IPC, storage or
+   network authority. */
 :root {
-  --ps-grow: 1px;                               /* reference .pg:active::before { inset: -1px } and calc(var(--pr) + 1px) */
-  --ps-press-time: 200ms;                       /* reference transition: inset .2s, border-radius .2s */
+  --ps-grow: 1px;                               /* reference .pg:active::before { inset: -1px } and calc(var(--pr) + 1px) */  --ps-press-time: 200ms;                       /* reference transition: inset .2s, border-radius .2s */
   --ps-press-ease: cubic-bezier(.2,.9,.3,1.25); /* reference: the same curve, its 1.25 the slight overshoot */
   --ps-fade-time: 120ms;                        /* reference transition: opacity .12s */
 }
 
 /* Every button, chip, tab and icon button: the press layer, its held state, the no-fill subset and the reduced-motion form,
    in ONE definition (nested; :where keeps the host part at zero specificity, so a control's own position, e.g. the absolute
-   .msg-actions / .toast-dismiss / .chat-row-add, still wins). Rows and cards are a later ticket. */
+   .msg-actions / .toast-dismiss / .chat-row-add, still wins). Rows and cards: MSGR-27.6-DESKTOP, the last seven hosts. */
 :where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,
   .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,
   .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,
   .reaction-more, .cp-action, .cp-block, .stories-settings, .toast-send, .toast-dismiss, #update-install, .settings-choice,
-  .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo) {
+  .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo, .chat-row, .settings-nav-item, .story-row, .picker-option,
+  .group-person, button.details-row, .folder-menu-item, .stories-mine) {
   position: relative; isolation: isolate;
   &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;
     inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));
@@ -39,10 +45,11 @@
       calc(-1 * var(--ps-bb, 0px) - var(--ps-grow)) calc(-1 * var(--ps-bl, 0px) - var(--ps-grow));
     border-top-left-radius: calc(var(--ps-rtl, 0px) + var(--ps-grow)); border-top-right-radius: calc(var(--ps-rtr, 0px) + var(--ps-grow));
     border-bottom-right-radius: calc(var(--ps-rbr, 0px) + var(--ps-grow)); border-bottom-left-radius: calc(var(--ps-rbl, 0px) + var(--ps-grow)); }
-  &:where(.rail-item:not([aria-current="page"]), .chip:not([aria-pressed="true"], [aria-selected="true"]),
-    .multi-toggle:not([aria-pressed="true"]), .devices-button:not(.unlink-confirm), .link-new-code, .onboarding-skip, .username-copy,
-    .composer-preview-generate, .column-close, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play,
-    .reaction-option:not([aria-pressed="true"]), .reaction-more, .stories-settings, .toast-dismiss, .privacy-switch, .pinned-open,
+  &:where(.rail-item:not([aria-current="page"]), .link-new-code, .onboarding-skip, .username-copy, .column-close, .msg-actions,
+    .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option:not([aria-pressed="true"]), .reaction-more,
+    .toast-dismiss, .privacy-switch, .pinned-open, .chat-row:not([aria-selected="true"]), .settings-nav-item:not([aria-current="true"]),
+    .story-row:not([aria-current="true"]), .picker-option:not([aria-selected="true"]), .group-person:not([aria-checked="true"]),
+    button.details-row, .folder-menu-item,
     .button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back))::after { background: var(--color-raised); }
   /* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on
      --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble. */

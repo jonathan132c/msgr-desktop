@@ -132,7 +132,7 @@ test('MSGR-11.71-DESKTOP N6: the badge and picker sizes are the board exports\' 
   const members = await read('design/exports/DesktopAddMembers.dc.html');
   assert.match(members, /max-height: 440px; overflow-y: auto;/);
   assert.equal(value('--ws-picker-max'), '440px');
-  assert.match(css, /\n\.picker-list \{[^}]*max-height: var\(--ws-picker-max\); overflow-y: auto; \}/);
+  assert.match(css, /\n\.picker-list \{[^}]*max-height: var\(--ws-picker-max\); overflow-y: auto;(?:\s+padding: 1px; margin: -1px;[^}]*)? \}/); // MSGR-27.6: the net-zero 1px room for a pressed row's growth
 });
 // MSGR-12.13-DESKTOP: with #onboarding on the page, its route decides where the linked signal goes (the regression above
 // is the page without it: the workspace opens on the linked signal alone, as before).

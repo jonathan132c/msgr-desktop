@@ -126,7 +126,7 @@
 .story-link-input { flex: 1; min-width: 0; min-height: var(--size-control); box-sizing: border-box; padding: 0 var(--space-3); border: var(--sc-line) solid var(--color-line);
   border-radius: var(--sc-swatch-radius); background: var(--color-surface); color: var(--color-text); font: inherit; }
 .story-link-add { min-width: var(--size-control); min-height: var(--size-control); padding: 0 var(--space-4); border: var(--sc-line) solid var(--color-line);
-  border-radius: var(--sc-swatch-radius); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
+  border-radius: var(--sc-swatch-radius); background: var(--color-neutral-fade); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
 .story-link-note { margin: 0 16px; font-size: var(--sc-foot-size); color: var(--color-warn); }
 .story-link-note:empty { display: none; }
 

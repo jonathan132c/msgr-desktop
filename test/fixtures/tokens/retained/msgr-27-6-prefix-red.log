@@ -1,0 +1,354 @@
+# MSGR-27.6-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 9d99297 (git archive), overlaid with ONLY these test files: test/neutral-fade.test.mjs, test/fixtures/tokens/css-cascade.mjs; sources only, nothing built.
+# Command: node --test test/neutral-fade.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/tokens/prefix-red-msgr-27-6.mjs.
+✖ MSGR-27.6 AC1: the Multi button, an unselected folder chip and a received message bubble resolve to --neutral-fade in every System / Light / Dark context (8.449125ms)
+✖ MSGR-27.6 AC1: the fade is a generated, sourced token of both modes: the artifact names it, tokens.css renders it in every theme block (0.334459ms)
+✖ MSGR-27.6 AC2: primary and muted text meet 4.5:1 against both stops of the fade in both themes (8 pairs), and the inks actually painted on it are those tokens (0.30525ms)
+✖ MSGR-27.6 task 2: every remaining surface / surface-2 / raised fill is a named exception, and every converted control rests on the fade (2.268209ms)
+✖ MSGR-27.6 AC3 / task 3: every clickable row and card is a host of the ONE press definition, and an unselected row without a fill shows --raised (0.298333ms)
+✖ MSGR-27.6 task 3 / 4: the rows keep their rest fills, and each is a <button>, so press.js (closest('button')) holds it for Space and Enter (168.339541ms)
+✖ MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --raised fill, never the fade, in every context; the ghost icon buttons keep background: none (53.45875ms)
+✖ MSGR-27.6 AC4 broken candidate: with the :disabled rule removed a neutral-fade control would keep the fade, and the guard sees it (7.757667ms)
+✖ MSGR-27.6 AC3: the row-press verdict accepts a grown --raised layer and refuses a missing layer, a moved neighbour and a selected row (0.416625ms)
+✖ MSGR-27.6 AC1: the rest verdict accepts the two stops and refuses a flat bubble, a missing token and a moved theme (0.214958ms)
+✖ MSGR-27.6 AC4: the disabled verdict accepts a flat, inert button and refuses a faded or pressed one (0.129417ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 0
+ℹ fail 11
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 986.894833
+
+✖ failing tests:
+
+test at test/neutral-fade.test.mjs:31:1
+✖ MSGR-27.6 AC1: the Multi button, an unselected folder chip and a received message bubble resolve to --neutral-fade in every System / Light / Dark context (8.449125ms)
+  AssertionError [ERR_ASSERTION]: System (OS dark): .multi-toggle is the theme's neutral-1 to neutral-2 fade
+  + actual - expected
+  
+  + 'transparent'
+  - 'linear-gradient(135deg,#283036 0%,#191F22 100%)'
+  
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:35:14)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'transparent',
+    expected: 'linear-gradient(135deg,#283036 0%,#191F22 100%)',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/neutral-fade.test.mjs:49:1
+✖ MSGR-27.6 AC1: the fade is a generated, sourced token of both modes: the artifact names it, tokens.css renders it in every theme block (0.334459ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'stops')
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:50:54)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/neutral-fade.test.mjs:60:1
+✖ MSGR-27.6 AC2: primary and muted text meet 4.5:1 against both stops of the fade in both themes (8 pairs), and the inks actually painted on it are those tokens (0.30525ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'stops')
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:61:54)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/neutral-fade.test.mjs:107:1
+✖ MSGR-27.6 task 2: every remaining surface / surface-2 / raised fill is a named exception, and every converted control rests on the fade (2.268209ms)
+  AssertionError [ERR_ASSERTION]: a flat fill that is neither converted nor a named exception
+  + actual - expected
+  
+  + [
+  +   'contact-profile.css .cp-action',
+  +   'settings.css .settings-choice',
+  +   'story-compose.css .story-link-add',
+  +   'username.css .username-reset',
+  +   'workspace.css .button-icon',
+  +   'workspace.css .chat-requests',
+  +   'workspace.css .pinned',
+  +   'workspace.css .msg-bubble',
+  +   'workspace.css .composer-cancel',
+  +   'workspace.css .msg-voice-speed',
+  +   'workspace.css .chat-row-add',
+  +   'workspace.css .timer-option',
+  +   'workspace.css .stories-mine'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:116:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'contact-profile.css .cp-action', 'settings.css .settings-choice', 'story-compose.css .story-link-add', 'username.css .username-reset', 'workspace.css .button-icon', 'workspace.css .chat-requests', 'workspace.css .pinned', 'workspace.css .msg-bubble', 'workspace.css .composer-cancel', 'workspace.css .msg-voice-speed', 'workspace.css .chat-row-add', 'workspace.css .timer-option', 'workspace.css .stories-mine' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/neutral-fade.test.mjs:135:1
+✖ MSGR-27.6 AC3 / task 3: every clickable row and card is a host of the ONE press definition, and an unselected row without a fill shows --raised (0.298333ms)
+  AssertionError [ERR_ASSERTION]: .chat-row is a press host
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:136:39)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/neutral-fade.test.mjs:147:1
+✖ MSGR-27.6 task 3 / 4: the rows keep their rest fills, and each is a <button>, so press.js (closest('button')) holds it for Space and Enter (168.339541ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /\.settings-nav \{[^}]*padding: var\(--space-5\) var\(--space-3\) var\(--space-5\) var\(--ps-clip\); margin-left: calc\(-1 \* var\(--ps-clip\)\);/. Input:
+  
+  '/* Settings navigation and the MSGR-16.12-DESKTOP sections: their ONE theme file. Every product value is a var() from tokens.css\n' +
+    '   or a named reference value below, read from design/exports/DesktopSettings.dc.html (the settings column: a 28 px Bricolage\n' +
+    '   "Settings" title over 48 px section buttons with a 14 px radius, the current one on the surface in the accent ink; each\n' +
+    '   section a 26 px heading, a muted 1.45 lede and 18 px-radius surface cards of 52 px rows divided by the page background; the\n' +
+    '   Appearance cards 12 px padded, 18 px radius, a 92 px preview, the checked one with a 2 px accent border). Fonts fall back to\n' +
+    "   the token stacks (the CSP forbids the reference's remote fonts). The column is a persistent aside, as the reference's: it stays\n" +
+    '   in view (sticky) while the sections scroll, carries the 1 px right border, and the layout wraps the column above the sections\n' +
+    "   on a narrow window (the reference's flex-wrap of a 260 px aside beside a 560 px main). Named gaps: no Notifications, Calls or\n" +
+    "   Help and About artboard (those sections reuse the card vocabulary); the column's per-section value text is not rendered; the\n" +
+    "   reference shows ONLY the selected section, while here every section stays stacked on one page (the older sections' scripts\n" +
+    '   own their own visibility) and an entry moves focus to its section instead. MSGR-11.148-DESKTOP: the Appearance previews are the\n' +
+    "   artboard's mockup (DesktopSettings.dc.html:136-142: a side panel and two bubbles, the accent on the outgoing one; Match system\n" +
+    "   one accent bubble in each half), each mode's colours and border fixed whatever the active theme; no simplification remains. */\n" +
+    ':root {\n' +
+    '  --settings-nav-width: 260px;       /* reference settings column basis */\n' +
+    '  --settings-nav-span: 64;          /* grid rows the column spans beside the stacked sections (more than main.link-page holds) */\n' +
+    '  --settings-nav-gap: 4px;\n' +
+    '  --settings-title-size: 1.75rem;\n' +
+    '  --settings-title-tracking: -0.5px;\n' +
+    '  --settings-item-height: 48px;\n' +
+    '  --settings-item-radius: 14px;\n' +
+    '  --settings-heading-size: 1.625rem;\n' +
+    '  --settings-lede-leading: 1.45;\n' +
+    '  --settings-card-radius: 18px;\n' +
+    '  --settings-row-height: 52px;\n' +
+    '  --settings-small-size: 0.8125rem;\n' +
+    '  --settings-small-tracking: 0.6px;\n' +
+    '  --settings-choice-min: 190px;\n' +
+    '  --settings-choice-padding: 12px;\n' +
+    '  --settings-choice-gap: 10px;       /* reference card: preview, label and hint 10 px apart */\n' +
+    '  --settings-preview-height: 92px;\n' +
+    '  --settings-preview-radius: 12px;\n' +
+    '  --settings-choice-text-gap: 2px;   /* reference card: label and hint 2 px apart in one group (DesktopSettings.dc.html:144) */\n' +
+    "  /* MSGR-11.148-DESKTOP: the preview mockup's geometry (DesktopSettings.dc.html:136, 139, 142). */\n" +
+    '  --settings-preview-pad: 8px;\n' +
+    '  --settings-preview-gap: 6px;\n' +
+    '  --settings-panel-basis: 34%;\n' +
+    '  --settings-panel-radius: 8px;\n' +
+    '  --settings-bubble-height: 12px;\n' +
+    '  --settings-bubble-radius: 6px;\n' +
+    '  --settings-bubble-gap: 5px;\n' +
+    '  --settings-bubble-in-width: 60%;\n' +
+    '  --settings-bubble-out-width: 50%;\n' +
+    '  --settings-bubble-half-width: 70%;\n' +
+    "  --settings-checked-border: 2px;    /* the checked Appearance card's accent border */\n" +
+    '  --settings-focus-ring: 2px;        /* keyboard focus outline width and offset */\n' +
+    '  --settings-focus-offset: 2px;\n' +
+    '  --settings-heading-focus-offset: 4px;\n' +
+    "  /* The previews show each mode's own background and accent whatever mode is active, as the artboard does: the shared\n" +
+    "     tokens' light / dark --color-bg / --color-accent under tokens.css's mode-fixed names, never a copied literal. MSGR-11.148-DESKTOP:\n" +
+    "     so do the mockup's panel (surface), incoming bubble (raised) and border (Light line, Dark line, Match system light\n" +
+    "     line-strong). MSGR-27.16-DESKTOP: the outgoing bubble is the mode's accent FADE, as every sent bubble. */\n" +
+    '  --settings-preview-light-bg: var(--light-color-bg);\n' +
+    '  --settings-preview-light-accent: var(--light-color-accent-fade);\n' +
+    '  --settings-preview-dark-bg: var(--dark-color-bg);\n' +
+    '  --settings-preview-dark-accent: var(--dark-color-accent-fade);\n' +
+    '  --settings-preview-light-surface: var(--light-color-surface);\n' +
+    '  --settings-preview-light-raised: var(--light-color-raised);\n' +
+    '  --settings-preview-light-line: var(--light-color-line);\n' +
+    '  --settings-preview-dark-surface: var(--dark-color-surface);\n' +
+    '  --settings-preview-dark-raised: var(--dark-color-raised);\n' +
+    '  --settings-preview-dark-line: var(--dark-color-line);\n' +
+    '  --settings-preview-system-line: var(--light-color-line-strong);\n' +
+    "  /* MSGR-23.4-DESKTOP: the artboard's switch (DesktopSettings.dc.html Privacy rows): a 48 x 44 px target around a 48 x 28 px track,\n" +
+    '     3 px padding, 14 px radius, a 22 px knob; on = accent track + on-accent knob at the end, off = line track + muted knob. */\n' +
+    '  --settings-switch-width: 48px;\n' +
+    '  --settings-switch-target: 44px;\n' +
+    '  --settings-switch-height: 28px;\n' +
+    '  --settings-switch-pad: 3px;\n' +
+    '  --settings-switch-radius: 14px;\n' +
+    '  --settings-switch-knob: 22px;\n' +
+    '  --settings-switch-knob-radius: 11px;\n' +
+    '}\n' +
+    '/* The column sits beside the sections only in the settings view (settings-nav.js unhides it there; [hidden] must win): a\n' +
+    '   two-column grid, the column in the first, spanning every row beside the stacked sections and sticky within that span (the\n' +
+    '   document is the scroll container in the settings view), every other child of the page in the second. */\n' +
+    'body[data-view="settings"] main.link-page { max-width: calc(var(--link-layout-max) + var(--settings-nav-width) + var(--space-6)); display: grid;\n' +
+    '  grid-template-columns: var(--settings-nav-width) minmax(0, 1fr); column-gap: var(--space-6); align-content: start; }\n' +
+    'body[data-view="settings"] main.link-page > * { grid-column: 2; }\n' +
+    'body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: 1 / span var(--settings-nav-span); }\n' +
+    '.settings-nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; box-sizing: border-box;\n' +
+    '  padding: var(--space-5) var(--space-3) var(--space-5) 0; border-right: 1px solid var(--color-raised);\n' +
+    '  display: flex; flex-direction: column; gap: var(--settings-nav-gap); }\n' +
+    '/* Narrow window (72 px rail + page padding + 260 px column + 560 px main no longer fit): the column wraps above the sections, as\n' +
+    "   the reference's flex-wrap does, and scrolls with the page. */\n" +
+    '@media (max-width: 940px) {\n' +
+    '  body[data-view="settings"] main.link-page { max-width: var(--link-layout-max); grid-template-columns: minmax(0, 1fr); }\n' +
+    '  body[data-view="settings"] main.link-page > *, body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: auto; }\n' +
+    '  .settings-nav { position: static; max-height: none; overflow-y: visible; padding: 0 0 var(--space-4); margin-bottom: var(--space-4);\n' +
+    '    border-right: 0; border-bottom: 1px solid var(--color-line); }\n' +
+    '}\n' +
+    '.settings-nav[hidden], .settings-section[hidden] { display: none; }\n' +
+    '.settings-title { margin: 0 var(--space-2) var(--space-3); font-family: var(--font-display); font-weight: 700; font-size: var(--settings-title-size);\n' +
+    '  letter-spacing: var(--settings-title-tracking); color: var(--color-text); }\n' +
+    '.settings-nav-item { min-height: var(--settings-item-height); padding: 0 var(--space-3); border: 0; border-radius: var(--settings-item-radius); background: transparent;\n' +
+    '  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }\n' +
+    '.settings-nav-item:hover { background: var(--color-surface-2); }\n' +
+    '.settings-nav-item[aria-current="true"] { background: var(--color-surface); color: var(--color-accent); font-weight: 600; }\n' +
+    '.settings-nav-item:focus-visible, .settings-choice:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }\n' +
+    '.settings-nav-note { margin: var(--space-2); font-size: var(--settings-small-size); color: var(--color-muted); }\n' +
+    '.settings-nav-note:empty { display: none; }\n' +
+    '.settings-section h2, #devices h2, #folders h2, #timers h2, #username h2 { font-family: var(--font-display); font-weight: 700; font-size: var(--settings-heading-size); }\n' +
+    '.settings-section h2:focus, #devices h2:focus, #folders h2:focus, #timers h2:focus, #username h2:focus { outline: none; }\n' +
+    '.settings-section h2:focus-visible, #devices h2:focus-visible, #folders h2:focus-visible, #timers h2:focus-visible, #username h2:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-heading-focus-offset); }\n' +
+    '.settings-lede { margin: 0 0 var(--space-4); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n' +
+    '.settings-hint { margin: var(--space-3) 0 0; font-size: var(--settings-small-size); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n' +
+    '.settings-card { display: flex; flex-direction: column; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n' +
+    '.settings-row { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }\n' +
+    '.settings-row + .settings-row { border-top: 1px solid var(--color-bg); }\n' +
+    '.settings-value { color: var(--color-muted); }\n' +
+    '.settings-section[data-state="ready"] .settings-value[data-on="true"] { color: var(--color-accent); }\n' +
+    '/* MSGR-16.9-DESKTOP: the Secure backups artboard draws an On status in the accent; only a READY On is (a stale or unavailable\n' +
+    '   status stays muted, so an old or unknown status never looks like a current success). */\n' +
+    '.settings-section[data-state="ready"] .backups-state[data-backup="on"] { color: var(--color-accent); }\n' +
+    '.settings-subhead { margin: var(--space-5) 0 var(--space-2); font-size: var(--settings-small-size); font-weight: 600; letter-spacing: var(--settings-small-tracking);\n' +
+    '  text-transform: uppercase; color: var(--color-muted); }\n' +
+    '.settings-notes { margin: 0; white-space: pre-line; }\n' +
+    '.settings-notes[data-state="unavailable"] { color: var(--color-muted); }\n' +
+    '.settings-licenses { margin: var(--space-3) 0; padding: 0; list-style: none; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n' +
+    '.settings-lic'... 4934 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:167:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `/* Settings navigation and the MSGR-16.12-DESKTOP sections: their ONE theme file. Every product value is a var() from tokens.css\n   or a named reference value below, read from design/exports/DesktopSettings.dc.html (the settings column: a 28 px Bricolage\n   "Settings" title over 48 px section buttons with a 14 px radius, the current one on the surface in the accent ink; each\n   section a 26 px heading, a muted 1.45 lede and 18 px-radius surface cards of 52 px rows divided by the page background; the\n   Appearance cards 12 px padded, 18 px radius, a 92 px preview, the checked one with a 2 px accent border). Fonts fall back to\n   the token stacks (the CSP forbids the reference's remote fonts). The column is a persistent aside, as the reference's: it stays\n   in view (sticky) while the sections scroll, carries the 1 px right border, and the layout wraps the column above the sections\n   on a narrow window (the reference's flex-wrap of a 260 px aside beside a 560 px main). Named gaps: no Notifications, Calls or\n   Help and About artboard (those sections reuse the card vocabulary); the column's per-section value text is not rendered; the\n   reference shows ONLY the selected section, while here every section stays stacked on one page (the older sections' scripts\n   own their own visibility) and an entry moves focus to its section instead. MSGR-11.148-DESKTOP: the Appearance previews are the\n   artboard's mockup (DesktopSettings.dc.html:136-142: a side panel and two bubbles, the accent on the outgoing one; Match system\n   one accent bubble in each half), each mode's colours and border fixed whatever the active theme; no simplification remains. */\n:root {\n  --settings-nav-width: 260px;       /* reference settings column basis */\n  --settings-nav-span: 64;          /* grid rows the column spans beside the stacked sections (more than main.link-page holds) */\n  --settings-nav-gap: 4px;\n  --settings-title-size: 1.75rem;\n  --settings-title-tracking: -0.5px;\n  --settings-item-height: 48px;\n  --settings-item-radius: 14px;\n  --settings-heading-size: 1.625rem;\n  --settings-lede-leading: 1.45;\n  --settings-card-radius: 18px;\n  --settings-row-height: 52px;\n  --settings-small-size: 0.8125rem;\n  --settings-small-tracking: 0.6px;\n  --settings-choice-min: 190px;\n  --settings-choice-padding: 12px;\n  --settings-choice-gap: 10px;       /* reference card: preview, label and hint 10 px apart */\n  --settings-preview-height: 92px;\n  --settings-preview-radius: 12px;\n  --settings-choice-text-gap: 2px;   /* reference card: label and hint 2 px apart in one group (DesktopSettings.dc.html:144) */\n  /* MSGR-11.148-DESKTOP: the preview mockup's geometry (DesktopSettings.dc.html:136, 139, 142). */\n  --settings-preview-pad: 8px;\n  --settings-preview-gap: 6px;\n  --settings-panel-basis: 34%;\n  --settings-panel-radius: 8px;\n  --settings-bubble-height: 12px;\n  --settings-bubble-radius: 6px;\n  --settings-bubble-gap: 5px;\n  --settings-bubble-in-width: 60%;\n  --settings-bubble-out-width: 50%;\n  --settings-bubble-half-width: 70%;\n  --settings-checked-border: 2px;    /* the checked Appearance card's accent border */\n  --settings-focus-ring: 2px;        /* keyboard focus outline width and offset */\n  --settings-focus-offset: 2px;\n  --settings-heading-focus-offset: 4px;\n  /* The previews show each mode's own background and accent whatever mode is active, as the artboard does: the shared\n     tokens' light / dark --color-bg / --color-accent under tokens.css's mode-fixed names, never a copied literal. MSGR-11.148-DESKTOP:\n     so do the mockup's panel (surface), incoming bubble (raised) and border (Light line, Dark line, Match system light\n     line-strong). MSGR-27.16-DESKTOP: the outgoing bubble is the mode's accent FADE, as every sent bubble. */\n  --settings-preview-light-bg: var(--light-color-bg);\n  --settings-preview-light-accent: var(--light-color-accent-fade);\n  --settings-preview-dark-bg: var(--dark-color-bg);\n  --settings-preview-dark-accent: var(--dark-color-accent-fade);\n  --settings-preview-light-surface: var(--light-color-surface);\n  --settings-preview-light-raised: var(--light-color-raised);\n  --settings-preview-light-line: var(--light-color-line);\n  --settings-preview-dark-surface: var(--dark-color-surface);\n  --settings-preview-dark-raised: var(--dark-color-raised);\n  --settings-preview-dark-line: var(--dark-color-line);\n  --settings-preview-system-line: var(--light-color-line-strong);\n  /* MSGR-23.4-DESKTOP: the artboard's switch (DesktopSettings.dc.html Privacy rows): a 48 x 44 px target around a 48 x 28 px track,\n     3 px padding, 14 px radius, a 22 px knob; on = accent track + on-accent knob at the end, off = line track + muted knob. */\n  --settings-switch-width: 48px;\n  --settings-switch-target: 44px;\n  --settings-switch-height: 28px;\n  --settings-switch-pad: 3px;\n  --settings-switch-radius: 14px;\n  --settings-switch-knob: 22px;\n  --settings-switch-knob-radius: 11px;\n}\n/* The column sits beside the sections only in the settings view (settings-nav.js unhides it there; [hidden] must win): a\n   two-column grid, the column in the first, spanning every row beside the stacked sections and sticky within that span (the\n   document is the scroll container in the settings view), every other child of the page in the second. */\nbody[data-view="settings"] main.link-page { max-width: calc(var(--link-layout-max) + var(--settings-nav-width) + var(--space-6)); display: grid;\n  grid-template-columns: var(--settings-nav-width) minmax(0, 1fr); column-gap: var(--space-6); align-content: start; }\nbody[data-view="settings"] main.link-page > * { grid-column: 2; }\nbody[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: 1 / span var(--settings-nav-span); }\n.settings-nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; box-sizing: border-box;\n  padding: var(--space-5) var(--space-3) var(--space-5) 0; border-right: 1px solid var(--color-raised);\n  display: flex; flex-direction: column; gap: var(--settings-nav-gap); }\n/* Narrow window (72 px rail + page padding + 260 px column + 560 px main no longer fit): the column wraps above the sections, as\n   the reference's flex-wrap does, and scrolls with the page. */\n@media (max-width: 940px) {\n  body[data-view="settings"] main.link-page { max-width: var(--link-layout-max); grid-template-columns: minmax(0, 1fr); }\n  body[data-view="settings"] main.link-page > *, body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: auto; }\n  .settings-nav { position: static; max-height: none; overflow-y: visible; padding: 0 0 var(--space-4); margin-bottom: var(--space-4);\n    border-right: 0; border-bottom: 1px solid var(--color-line); }\n}\n.settings-nav[hidden], .settings-section[hidden] { display: none; }\n.settings-title { margin: 0 var(--space-2) var(--space-3); font-family: var(--font-display); font-weight: 700; font-size: var(--settings-title-size);\n  letter-spacing: var(--settings-title-tracking); color: var(--color-text); }\n.settings-nav-item { min-height: var(--settings-item-height); padding: 0 var(--space-3); border: 0; border-radius: var(--settings-item-radius); background: transparent;\n  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }\n.settings-nav-item:hover { background: var(--color-surface-2); }\n.settings-nav-item[aria-current="true"] { background: var(--color-surface); color: var(--color-accent); font-weight: 600; }\n.settings-nav-item:focus-visible, .settings-choice:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }\n.settings-nav-note { margin: var(--space-2); font-size: var(--settings-small-size); color: var(--color-muted); }\n.settings-nav-note:empty { display: none; }\n.settings-section h2, #devices h2, #folders h2, #timers h2, #username h2 { font-family: var(--font-display); font-weight: 700; font-size: var(--settings-heading-size); }\n.settings-section h2:focus, #devices h2:focus, #folders h2:focus, #timers h2:focus, #username h2:focus { outline: none; }\n.settings-section h2:focus-visible, #devices h2:focus-visible, #folders h2:focus-visible, #timers h2:focus-visible, #username h2:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-heading-focus-offset); }\n.settings-lede { margin: 0 0 var(--space-4); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n.settings-hint { margin: var(--space-3) 0 0; font-size: var(--settings-small-size); color: var(--color-muted); line-height: var(--settings-lede-leading); }\n.settings-card { display: flex; flex-direction: column; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n.settings-row { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }\n.settings-row + .settings-row { border-top: 1px solid var(--color-bg); }\n.settings-value { color: var(--color-muted); }\n.settings-section[data-state="ready"] .settings-value[data-on="true"] { color: var(--color-accent); }\n/* MSGR-16.9-DESKTOP: the Secure backups artboard draws an On status in the accent; only a READY On is (a stale or unavailable\n   status stays muted, so an old or unknown status never looks like a current success). */\n.settings-section[data-state="ready"] .backups-state[data-backup="on"] { color: var(--color-accent); }\n.settings-subhead { margin: var(--space-5) 0 var(--space-2); font-size: var(--settings-small-size); font-weight: 600; letter-spacing: var(--settings-small-tracking);\n  text-transform: uppercase; color: var(--color-muted); }\n.settings-notes { margin: 0; white-space: pre-line; }\n.settings-notes[data-state="unavailable"] { color: var(--color-muted); }\n.settings-licenses { margin: var(--space-3) 0; padding: 0; list-style: none; border-radius: var(--settings-card-radius); background: var(--color-surface); }\n.settings-lic`... 4934 more characters,
+    expected: /\.settings-nav \{[^}]*padding: var\(--space-5\) var\(--space-3\) var\(--space-5\) var\(--ps-clip\); margin-left: calc\(-1 \* var\(--ps-clip\)\);/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/neutral-fade.test.mjs:181:1
+✖ MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --raised fill, never the fade, in every context; the ghost icon buttons keep background: none (53.45875ms)
+  AssertionError [ERR_ASSERTION]: .multi-toggle:disabled
+  + actual - expected
+  
+  + null
+  - 'var(--color-raised)'
+  
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:182:61)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'var(--color-raised)',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/neutral-fade.test.mjs:191:1
+✖ MSGR-27.6 AC4 broken candidate: with the :disabled rule removed a neutral-fade control would keep the fade, and the guard sees it (7.757667ms)
+  AssertionError [ERR_ASSERTION]: the mutation applied
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:193:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: `/* Desktop workspace theme (MSGR-13.1-DESKTOP): the ONE place every visual value of the four-region workspace lives, laid\n   out as the board's design of record design/msgr/Desktop.dc.html (the authored export with the app rail is retained at\n   design/exports/Desktop.dc.html): a 72 px app rail, an about-320 px chat list, the flexible conversation and an\n   about-300 px collapsible details column. Colors, fonts, radii, spacing and control sizes are var()s from tokens.css\n   (MSGR-12.3-DESKTOP); the few reference values the token export does not carry are named once below so they can be\n   swapped for tokens later. Fonts fall back to system-ui: the renderer CSP forbids the reference's remote font sheet.\n   Breakpoints (900 px: details becomes a slide-over; 640 px: list and conversation stack) are media-query literals,\n   because custom properties cannot be used in a media condition.\n   MSGR-27.16-DESKTOP: every accent FILL (buttons, the sent bubble, badges, the selected chip, slot badges, the on switch) is\n   var(--color-accent-fade), the DesignSystem artboard's 135-degree two-tone fade, with on-accent / on-accent-muted on it; the\n   flat --color-accent stays for text, icons, links, rings, outlines and the 4 px typing dots (test/accent-fade.test.mjs). */\n:root {\n  --ws-rail-width: 72px;                 /* reference rail: flex 0 0 72px */\n  --ws-list-width: 320px;                /* story: about 320 px chat list */\n  --ws-details-width: 300px;             /* reference details: flex 1 1 300px */\n  --ws-rail-item: var(--size-control-lg); /* reference rail buttons (48 px) */\n  --ws-profile: 40px;                    /* reference profile avatar */\n  --ws-profile-text: 0.875rem;               /* reference profile initials */\n  --ws-profile-radius: 13px;\n  --ws-control-radius: 15px;             /* reference 44 px buttons */\n  --ws-kbd-radius: 6px;\n  --ws-tail-radius: 6px;                 /* reference bubble tail corner */\n  --ws-chip-radius: var(--radius-4);     /* reference chips (18 px) */\n  --ws-chip-pad: 14px;                   /* reference chips: padding 0 14px (MSGR-13.4: the folder tabs) */\n  --ws-chip-max: 100%;                   /* MSGR-11.77: a pill is never wider than the strip; a longer name ends in an ellipsis (no reference artboard for long names) */\n  --ws-row-min: 64px;                    /* reference chat row */\n  --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */\n  --ws-gap: 10px;\n  --ws-gap-xs: 2px;\n  --ws-title-size: 1.75rem;\n  --ws-title-tracking: -0.5px;\n  --ws-name-size: 1.0625rem;\n  --ws-details-title: 1.25rem;\n  --ws-meta-size: 0.8125rem;\n  --ws-time-size: 0.75rem;\n  --ws-preview-size: 0.875rem;\n  --ws-body-size: 0.9375rem;\n  --ws-label-tracking: 0.6px;\n  --ws-bubble-max: 560px;\n  --ws-own-max: 480px;\n  --ws-line: 1px;\n  --ws-badge: 20px;                      /* MSGR-11.71: reference unread badge (DesktopInAppNotification.dc.html chat row: min-width 20px, height 20px, */\n  --ws-badge-pad: 6px;                   /*   padding 0 6px, radius 10px, 12 px / 600 on the accent pair) */\n  --ws-picker-max: 440px;                /* MSGR-11.71: reference contact picker list (DesktopAddMembers.dc.html: max-height 440px, overflow-y auto) */\n  --ws-focus-ring: 2px;                  /* MSGR-13.3: search field focus ring and the found-message highlight (no reference artboard) */\n  --ws-column-min: 320px;                /* MSGR-13.8: every open chat column keeps at least 320 px */\n  --ws-active-line: 3px;                 /* reference active window: inset 0 3px 0 accent */\n  --ws-slot: 26px;                       /* reference window number (26 px, radius 9) */\n  --ws-slot-radius: 9px;\n  --ws-row-slot: 30px;                   /* reference row +N / number badge (30 px, radius 10, 6 px inset) */\n  --ws-row-slot-radius: 10px;\n  --ws-row-slot-inset: 6px;\n  --ws-column-control: 40px;             /* reference window close (40 px, radius 13) */\n  --ws-column-control-radius: 13px;\n  --ws-composer-line: 22px;              /* MSGR-14.1: one composer line; 22 + 2 x 13 = the reference 48 px field */\n  --ws-composer-pad: 13px;\n  --ws-composer-max: 144px;              /* MSGR-14.1: the field grows to three control heights, then scrolls (no reference artboard) */\n  --ws-thumb-edge: 160px;                /* MSGR-14.20: the worker's thumbnail long edge (media-decoder.ts thumbEdge), shown 1:1 */\n  --ws-typing-height: 18px;              /* MSGR-14.3: reference typing row (Desktop.dc.html: height 18px, gap 3px) */\n  --ws-typing-gap: 3px;\n  --ws-typing-dot: 4px;                  /* reference .typing-dot: 4 x 4 px, radius 2 px */\n  --ws-typing-dot-radius: 2px;\n  --ws-typing-dots-pad: 0 0 4px 1px;     /* reference dots wrapper padding */\n  --ws-typing-bounce: -4px;              /* reference typing-bounce: translateY(-4px) at 30% */\n  --ws-typing-shimmer-time: 1.8s;        /* reference typing-shimmer 1.8s linear infinite */\n  --ws-typing-bounce-time: 1.2s;         /* reference typing-bounce 1.2s ease-in-out infinite, dots 2 / 3 delayed .15s / .3s */\n  --ws-typing-delay: 0.15s;\n  --ws-typing-shimmer-size: 250% 100%;   /* reference background-size */\n  --ws-typing-dim: 0.5;                  /* reference dot opacity at rest; 1 at the top of the bounce */\n  --ws-typing-still: 0.8;                /* reference reduced-motion dot opacity */\n  --ws-row-typing-size: 0.9375rem;       /* MSGR-22.5: ChatListTyping.dc.html .row-typing (15 px at the 16 px base, weight 500, accent) */\n  --ws-row-typing-weight: 500;\n  --ws-row-typing-bounce: -3px;          /* reference typing-bounce: translateY(-3px) at 30% (the list's dots) */\n  --ws-row-typing-still: 0.9;            /* reference reduced-motion: .typing-dot{animation:none;opacity:.9} */\n  --ws-row-typing-dots-pad: 0 0 4px 0;   /* MSGR-11.213: ChatListTyping.dc.html row dots wrapper (gap 3px; padding-bottom 4px, no left pad) */\n  --ws-swap-in-time: 180ms;              /* reference .swap-in: swap-in 180ms ease-out both */\n  --ws-swap-in-lift: 3px;                /* reference swap-in: from translateY(3px) */\n  --ws-clip: 1px;                        /* MSGR-14.3: the visually hidden live phrase's box (not a visual value) */\n  --ws-safety-columns: 4;                /* MSGR-15.2: 3 lines of 4 groups (msgr-ios docs/safety-numbers.md: 12 groups of 5) */\n  --ws-safety-digits-size: 1.0625rem;         /* MSGR-15.2: the digits at the header name size, in the mono token font (no reference artboard) */\n  --ws-safety-digits-tracking: 1px;\n  --ws-reaction-columns: 6;              /* MSGR-14.5: the picker's rows of six, the phone's quick row width (no reference artboard) */\n  --ws-safety-qr-max: 200px;            /* MSGR-15.2: the QR fits the details column's card (no reference artboard); painted in link.css's QR pair */\n  --ws-timer-option-min: 150px;          /* MSGR-14.9: DesktopSettings.dc.html default-timer grid: minmax(150px, 1fr), gap 8px */\n  --ws-timer-option-gap: 8px;\n  --ws-timer-option-height: 48px;        /* reference option button min-height 48px, radius 14px, checked border 2px */\n  --ws-timer-option-radius: 14px;\n  --ws-timer-checked-line: 2px;\n  --ws-send-in-time: 380ms;              /* MSGR-21.3: MessageMotion.dc.html .send-in: 380 ms, slight overshoot */\n  --ws-send-in-ease: cubic-bezier(.2,.9,.25,1.12);\n  --ws-recv-in-time: 340ms;              /* reference .recv-in: 340 ms, a small spring */\n  --ws-recv-in-ease: cubic-bezier(.2,.9,.25,1.1);\n  --ws-row-grow-time: 280ms;             /* reference .row-grow: the new row opens, older rows glide up */\n  --ws-row-grow-ease: cubic-bezier(.2,.8,.2,1);\n  --ws-row-grow-max: 240px;              /* reference row-grow: max-height 0 -> 240px */\n  --ws-typing-out-time: 140ms;           /* reference .typing-out: 140ms ease-in, before the received bubble (search.js typingOutMs) */\n  --ws-typing-out-lift: -6px;            /* reference typing-out: translateY(-6px) */\n  --ws-fade-only-time: 150ms;            /* reference reduced motion: "A 150 ms fade only" */\n  --ws-arrive-stagger: 70ms;             /* reference bursts: "Several at once arrive 70 ms apart" (search.js staggerMs) */\n  --ws-privacy-row: 52px;                /* MSGR-16.1: DesktopSettings.dc.html Privacy: value rows min-height 52px, switch rows 56px */\n  --ws-privacy-switch-row: 56px;\n  --ws-privacy-head-pad: 14px 16px 6px;  /* reference section heading padding */\n  --ws-privacy-track-w: 48px;            /* reference switch: 48 x 28 track, 3 px padding, 14 px radius, 22 px knob */\n  --ws-privacy-track-h: 28px;\n  --ws-privacy-track-pad: 3px;\n  --ws-privacy-track-radius: 14px;\n  --ws-privacy-knob: 22px;\n  --ws-emoji-scale: 2;                   /* MSGR-14.28: an emoji-only message at twice the regular message text size (the ticket's value; named gap: no emoji-only artboard) */\n}\n:root[data-theme="light"] { color-scheme: light; }\n:root[data-theme="dark"] { color-scheme: dark; }\n\n/* Views. "link" (default) is the unchanged link screen; "workspace" and "settings" add the rail. */\n.app { display: contents; }\n.rail, .workspace { display: none; }\n/* shell.css centers the link screen (grid, place-items: center); the rail views span the whole window instead. */\nbody[data-view="workspace"], body[data-view="settings"] { display: block; place-items: normal; font-size: var(--ws-body-size); }\nbody[data-view="workspace"] .app, body[data-view="settings"] .app { display: flex; width: 100%; min-height: 100vh; }\nbody[data-view="workspace"] .rail, body[data-view="settings"] .rail { display: flex; }\nbody[data-view="workspace"] .app { height: 100vh; overflow: hidden; }\nbody[data-view="workspace"] .workspace { display: flex; }\nbody[data-view="workspace"] main.link-page { display: none; }\nbody[data-view="settings"] main.link-page { flex: 1 1 auto; min-width: 0; margin: 0 auto; }\nbody[data-view="settings"] .link-layout { display: none; }\n.rail [hidden], .workspace [hidden] { display: none !important; }\n\n/* App rail. */\n.rail { flex: 0 0 var(--ws-rail-width); width: var(--ws-rail-width); box-sizing: bord`... 85706 more characters,
+    expected: `/* Desktop workspace theme (MSGR-13.1-DESKTOP): the ONE place every visual value of the four-region workspace lives, laid\n   out as the board's design of record design/msgr/Desktop.dc.html (the authored export with the app rail is retained at\n   design/exports/Desktop.dc.html): a 72 px app rail, an about-320 px chat list, the flexible conversation and an\n   about-300 px collapsible details column. Colors, fonts, radii, spacing and control sizes are var()s from tokens.css\n   (MSGR-12.3-DESKTOP); the few reference values the token export does not carry are named once below so they can be\n   swapped for tokens later. Fonts fall back to system-ui: the renderer CSP forbids the reference's remote font sheet.\n   Breakpoints (900 px: details becomes a slide-over; 640 px: list and conversation stack) are media-query literals,\n   because custom properties cannot be used in a media condition.\n   MSGR-27.16-DESKTOP: every accent FILL (buttons, the sent bubble, badges, the selected chip, slot badges, the on switch) is\n   var(--color-accent-fade), the DesignSystem artboard's 135-degree two-tone fade, with on-accent / on-accent-muted on it; the\n   flat --color-accent stays for text, icons, links, rings, outlines and the 4 px typing dots (test/accent-fade.test.mjs). */\n:root {\n  --ws-rail-width: 72px;                 /* reference rail: flex 0 0 72px */\n  --ws-list-width: 320px;                /* story: about 320 px chat list */\n  --ws-details-width: 300px;             /* reference details: flex 1 1 300px */\n  --ws-rail-item: var(--size-control-lg); /* reference rail buttons (48 px) */\n  --ws-profile: 40px;                    /* reference profile avatar */\n  --ws-profile-text: 0.875rem;               /* reference profile initials */\n  --ws-profile-radius: 13px;\n  --ws-control-radius: 15px;             /* reference 44 px buttons */\n  --ws-kbd-radius: 6px;\n  --ws-tail-radius: 6px;                 /* reference bubble tail corner */\n  --ws-chip-radius: var(--radius-4);     /* reference chips (18 px) */\n  --ws-chip-pad: 14px;                   /* reference chips: padding 0 14px (MSGR-13.4: the folder tabs) */\n  --ws-chip-max: 100%;                   /* MSGR-11.77: a pill is never wider than the strip; a longer name ends in an ellipsis (no reference artboard for long names) */\n  --ws-row-min: 64px;                    /* reference chat row */\n  --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */\n  --ws-gap: 10px;\n  --ws-gap-xs: 2px;\n  --ws-title-size: 1.75rem;\n  --ws-title-tracking: -0.5px;\n  --ws-name-size: 1.0625rem;\n  --ws-details-title: 1.25rem;\n  --ws-meta-size: 0.8125rem;\n  --ws-time-size: 0.75rem;\n  --ws-preview-size: 0.875rem;\n  --ws-body-size: 0.9375rem;\n  --ws-label-tracking: 0.6px;\n  --ws-bubble-max: 560px;\n  --ws-own-max: 480px;\n  --ws-line: 1px;\n  --ws-badge: 20px;                      /* MSGR-11.71: reference unread badge (DesktopInAppNotification.dc.html chat row: min-width 20px, height 20px, */\n  --ws-badge-pad: 6px;                   /*   padding 0 6px, radius 10px, 12 px / 600 on the accent pair) */\n  --ws-picker-max: 440px;                /* MSGR-11.71: reference contact picker list (DesktopAddMembers.dc.html: max-height 440px, overflow-y auto) */\n  --ws-focus-ring: 2px;                  /* MSGR-13.3: search field focus ring and the found-message highlight (no reference artboard) */\n  --ws-column-min: 320px;                /* MSGR-13.8: every open chat column keeps at least 320 px */\n  --ws-active-line: 3px;                 /* reference active window: inset 0 3px 0 accent */\n  --ws-slot: 26px;                       /* reference window number (26 px, radius 9) */\n  --ws-slot-radius: 9px;\n  --ws-row-slot: 30px;                   /* reference row +N / number badge (30 px, radius 10, 6 px inset) */\n  --ws-row-slot-radius: 10px;\n  --ws-row-slot-inset: 6px;\n  --ws-column-control: 40px;             /* reference window close (40 px, radius 13) */\n  --ws-column-control-radius: 13px;\n  --ws-composer-line: 22px;              /* MSGR-14.1: one composer line; 22 + 2 x 13 = the reference 48 px field */\n  --ws-composer-pad: 13px;\n  --ws-composer-max: 144px;              /* MSGR-14.1: the field grows to three control heights, then scrolls (no reference artboard) */\n  --ws-thumb-edge: 160px;                /* MSGR-14.20: the worker's thumbnail long edge (media-decoder.ts thumbEdge), shown 1:1 */\n  --ws-typing-height: 18px;              /* MSGR-14.3: reference typing row (Desktop.dc.html: height 18px, gap 3px) */\n  --ws-typing-gap: 3px;\n  --ws-typing-dot: 4px;                  /* reference .typing-dot: 4 x 4 px, radius 2 px */\n  --ws-typing-dot-radius: 2px;\n  --ws-typing-dots-pad: 0 0 4px 1px;     /* reference dots wrapper padding */\n  --ws-typing-bounce: -4px;              /* reference typing-bounce: translateY(-4px) at 30% */\n  --ws-typing-shimmer-time: 1.8s;        /* reference typing-shimmer 1.8s linear infinite */\n  --ws-typing-bounce-time: 1.2s;         /* reference typing-bounce 1.2s ease-in-out infinite, dots 2 / 3 delayed .15s / .3s */\n  --ws-typing-delay: 0.15s;\n  --ws-typing-shimmer-size: 250% 100%;   /* reference background-size */\n  --ws-typing-dim: 0.5;                  /* reference dot opacity at rest; 1 at the top of the bounce */\n  --ws-typing-still: 0.8;                /* reference reduced-motion dot opacity */\n  --ws-row-typing-size: 0.9375rem;       /* MSGR-22.5: ChatListTyping.dc.html .row-typing (15 px at the 16 px base, weight 500, accent) */\n  --ws-row-typing-weight: 500;\n  --ws-row-typing-bounce: -3px;          /* reference typing-bounce: translateY(-3px) at 30% (the list's dots) */\n  --ws-row-typing-still: 0.9;            /* reference reduced-motion: .typing-dot{animation:none;opacity:.9} */\n  --ws-row-typing-dots-pad: 0 0 4px 0;   /* MSGR-11.213: ChatListTyping.dc.html row dots wrapper (gap 3px; padding-bottom 4px, no left pad) */\n  --ws-swap-in-time: 180ms;              /* reference .swap-in: swap-in 180ms ease-out both */\n  --ws-swap-in-lift: 3px;                /* reference swap-in: from translateY(3px) */\n  --ws-clip: 1px;                        /* MSGR-14.3: the visually hidden live phrase's box (not a visual value) */\n  --ws-safety-columns: 4;                /* MSGR-15.2: 3 lines of 4 groups (msgr-ios docs/safety-numbers.md: 12 groups of 5) */\n  --ws-safety-digits-size: 1.0625rem;         /* MSGR-15.2: the digits at the header name size, in the mono token font (no reference artboard) */\n  --ws-safety-digits-tracking: 1px;\n  --ws-reaction-columns: 6;              /* MSGR-14.5: the picker's rows of six, the phone's quick row width (no reference artboard) */\n  --ws-safety-qr-max: 200px;            /* MSGR-15.2: the QR fits the details column's card (no reference artboard); painted in link.css's QR pair */\n  --ws-timer-option-min: 150px;          /* MSGR-14.9: DesktopSettings.dc.html default-timer grid: minmax(150px, 1fr), gap 8px */\n  --ws-timer-option-gap: 8px;\n  --ws-timer-option-height: 48px;        /* reference option button min-height 48px, radius 14px, checked border 2px */\n  --ws-timer-option-radius: 14px;\n  --ws-timer-checked-line: 2px;\n  --ws-send-in-time: 380ms;              /* MSGR-21.3: MessageMotion.dc.html .send-in: 380 ms, slight overshoot */\n  --ws-send-in-ease: cubic-bezier(.2,.9,.25,1.12);\n  --ws-recv-in-time: 340ms;              /* reference .recv-in: 340 ms, a small spring */\n  --ws-recv-in-ease: cubic-bezier(.2,.9,.25,1.1);\n  --ws-row-grow-time: 280ms;             /* reference .row-grow: the new row opens, older rows glide up */\n  --ws-row-grow-ease: cubic-bezier(.2,.8,.2,1);\n  --ws-row-grow-max: 240px;              /* reference row-grow: max-height 0 -> 240px */\n  --ws-typing-out-time: 140ms;           /* reference .typing-out: 140ms ease-in, before the received bubble (search.js typingOutMs) */\n  --ws-typing-out-lift: -6px;            /* reference typing-out: translateY(-6px) */\n  --ws-fade-only-time: 150ms;            /* reference reduced motion: "A 150 ms fade only" */\n  --ws-arrive-stagger: 70ms;             /* reference bursts: "Several at once arrive 70 ms apart" (search.js staggerMs) */\n  --ws-privacy-row: 52px;                /* MSGR-16.1: DesktopSettings.dc.html Privacy: value rows min-height 52px, switch rows 56px */\n  --ws-privacy-switch-row: 56px;\n  --ws-privacy-head-pad: 14px 16px 6px;  /* reference section heading padding */\n  --ws-privacy-track-w: 48px;            /* reference switch: 48 x 28 track, 3 px padding, 14 px radius, 22 px knob */\n  --ws-privacy-track-h: 28px;\n  --ws-privacy-track-pad: 3px;\n  --ws-privacy-track-radius: 14px;\n  --ws-privacy-knob: 22px;\n  --ws-emoji-scale: 2;                   /* MSGR-14.28: an emoji-only message at twice the regular message text size (the ticket's value; named gap: no emoji-only artboard) */\n}\n:root[data-theme="light"] { color-scheme: light; }\n:root[data-theme="dark"] { color-scheme: dark; }\n\n/* Views. "link" (default) is the unchanged link screen; "workspace" and "settings" add the rail. */\n.app { display: contents; }\n.rail, .workspace { display: none; }\n/* shell.css centers the link screen (grid, place-items: center); the rail views span the whole window instead. */\nbody[data-view="workspace"], body[data-view="settings"] { display: block; place-items: normal; font-size: var(--ws-body-size); }\nbody[data-view="workspace"] .app, body[data-view="settings"] .app { display: flex; width: 100%; min-height: 100vh; }\nbody[data-view="workspace"] .rail, body[data-view="settings"] .rail { display: flex; }\nbody[data-view="workspace"] .app { height: 100vh; overflow: hidden; }\nbody[data-view="workspace"] .workspace { display: flex; }\nbody[data-view="workspace"] main.link-page { display: none; }\nbody[data-view="settings"] main.link-page { flex: 1 1 auto; min-width: 0; margin: 0 auto; }\nbody[data-view="settings"] .link-layout { display: none; }\n.rail [hidden], .workspace [hidden] { display: none !important; }\n\n/* App rail. */\n.rail { flex: 0 0 var(--ws-rail-width); width: var(--ws-rail-width); box-sizing: bord`... 85706 more characters,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/neutral-fade.test.mjs:207:44
+✖ MSGR-27.6 AC3: the row-press verdict accepts a grown --raised layer and refuses a missing layer, a moved neighbour and a selected row (0.416625ms)
+  AssertionError [ERR_ASSERTION]: test/layout/neutral-fade.mjs is missing
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:207:68)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }
+
+test at test/neutral-fade.test.mjs:207:44
+✖ MSGR-27.6 AC1: the rest verdict accepts the two stops and refuses a flat bubble, a missing token and a moved theme (0.214958ms)
+  AssertionError [ERR_ASSERTION]: test/layout/neutral-fade.mjs is missing
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:207:68)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }
+
+test at test/neutral-fade.test.mjs:207:44
+✖ MSGR-27.6 AC4: the disabled verdict accepts a flat, inert button and refuses a faded or pressed one (0.129417ms)
+  AssertionError [ERR_ASSERTION]: test/layout/neutral-fade.mjs is missing
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:207:68)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }

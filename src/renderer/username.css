@@ -48,5 +48,5 @@
 .username-link { font-family: var(--font-mono); font-size: var(--username-link-font); overflow-wrap: anywhere; text-align: center; }
 .username-link-note { font-size: var(--username-label-font); text-align: center; }
 .username-copy { align-self: stretch; height: var(--size-control); border: 1px solid var(--color-on-accent); border-radius: var(--radius-2); background: none; color: var(--color-on-accent); font: inherit; font-weight: 600; }
-.username-reset { height: var(--size-control-lg); border: 0; border-radius: var(--radius-3); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; }
+.username-reset { height: var(--size-control-lg); border: 0; border-radius: var(--radius-3); background: var(--color-neutral-fade); color: var(--color-text); font: inherit; font-weight: 600; }
 .username-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

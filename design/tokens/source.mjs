@@ -68,8 +68,9 @@ export function canvasPalette(text, exportId = paletteExport) {
 }
 
 /** MSGR-27.16: the artboard's two-tone fades this artifact carries, read from their authored theme-root declaration
- *  (`--accent-fade:linear-gradient(135deg,var(--accent-1) 0%,var(--accent-2) 100%)`); each stop names a palette colour. */
-export const gradientNames = ['accent-fade', 'warn-fade'];
+ *  (`--accent-fade:linear-gradient(135deg,var(--accent-1) 0%,var(--accent-2) 100%)`); each stop names a palette colour.
+ *  MSGR-27.6: the secondary controls' `--neutral-fade` (neutral-1 to neutral-2) joins them; the recv fade stays out. */
+export const gradientNames = ['accent-fade', 'warn-fade', 'neutral-fade'];
 export function canvasGradients(text, exportId = paletteExport) {
   return Object.fromEntries(gradientNames.map((name) => {
     const at = text.split('\n').findIndex((line) => line.includes(`--${name}:linear-gradient(`));

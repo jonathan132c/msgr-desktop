@@ -130,9 +130,12 @@ test('MSGR-27.3 AC4: the press changes no control\'s size, padding, margin or fo
 
 test('MSGR-27.3 AC2: a no-fill control (rail icons, ghost and outlined buttons, an unselected chip) shows --raised while held; filled ones show their own fill', () => {
   assert.deepEqual(declsOf(ghost), { background: 'var(--color-raised)' });
-  for (const g of ['.rail-item:not([aria-current="page"])', '.chip:not([aria-pressed="true"], [aria-selected="true"])', '.multi-toggle:not([aria-pressed="true"])',
-    '.devices-button:not(.unlink-confirm)', '.onboarding-skip', '.link-new-code', '.msg-reply', '.msg-react', '.msg-delete', '.msg-actions']) assert.ok(ghostList.includes(g), g);
-  for (const g of ghostList) assert.ok(hostList.includes(/^[.#][\w-]+/.exec(g)[0]), `${g} is one of the pressed controls`);
+  for (const g of ['.rail-item:not([aria-current="page"])', '.onboarding-skip', '.link-new-code', '.msg-reply', '.msg-react', '.msg-delete', '.msg-actions',
+    '.chat-row:not([aria-selected="true"])', '.settings-nav-item:not([aria-current="true"])']) assert.ok(ghostList.includes(g), g);
+  // MSGR-27.6-DESKTOP: Multi, the unselected chip and the converted outlined buttons now rest on --color-neutral-fade, so their layer
+  // inherits it and they leave the no-fill subset (the reference's .pg::before background: inherit).
+  for (const g of ghostList) assert.doesNotMatch(g, /^\.(chip|multi-toggle|devices-button|stories-settings|composer-preview-generate)\b/, `${g} rests on the neutral fade`);
+  for (const g of ghostList) assert.ok(hostList.includes(/^(?:button)?[.#][\w-]+/.exec(g)[0]), `${g} is one of the pressed controls`);
   // --color-raised is a theme token: one value per mode block of the generated tokens.css (dark :root, OS-light, explicit light).
   assert.ok((tokensCss.match(/--color-raised: #[0-9A-F]{6};/g) ?? []).length >= 3);
   // Declared after the layer's `background: inherit` at equal (zero) specificity, so it wins for the subset.

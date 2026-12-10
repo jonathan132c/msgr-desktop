@@ -169,7 +169,7 @@ body[data-view="settings"] .link-layout { display: none; }
   padding: 0 var(--space-4); background: var(--color-accent-fade); color: var(--color-on-accent); font: inherit; font-weight: 600;
   display: flex; align-items: center; justify-content: center; gap: var(--space-2); cursor: pointer; }
 .button-icon { width: var(--size-control); height: var(--size-control); border: 0; border-radius: var(--ws-control-radius); padding: 0;
-  background: var(--color-surface); color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  background: var(--color-neutral-fade); color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .button-accent.button-icon { background: var(--color-accent-fade); color: var(--color-on-accent); padding: 0; }
 .list-search { display: flex; align-items: center; gap: var(--ws-gap); height: var(--size-control); margin: 0 var(--space-2);
   padding: 0 var(--space-3); border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-muted); }
@@ -181,7 +181,7 @@ body[data-view="settings"] .link-layout { display: none; }
   border: var(--ws-line) solid var(--color-line); font-family: var(--font-mono); font-size: var(--ws-time-size); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-2); }
 .chip { height: var(--size-control-sm); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line);
-  border-radius: var(--ws-chip-radius); background: none; color: var(--color-text); font: inherit; cursor: pointer;
+  border-radius: var(--ws-chip-radius); background: var(--color-neutral-fade); color: var(--color-text); font: inherit; cursor: pointer;
   max-width: var(--ws-chip-max); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip[aria-pressed="true"], .chip[aria-selected="true"] { border-color: var(--color-accent); background: var(--color-accent-fade); color: var(--color-on-accent); font-weight: 600; }
 /* MSGR-13.4-DESKTOP: the folder tabs are the reference pills above (All | user folders | Unread). The design of record has no
@@ -236,7 +236,7 @@ body[data-view="settings"] .link-layout { display: none; }
 .chat-row-mention { flex-shrink: 0; width: var(--ws-badge); height: var(--ws-badge); border-radius: var(--ws-badge); background: var(--color-accent-soft);
   color: var(--color-accent); font-size: var(--ws-time-size); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 .chat-requests { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-3);
-  background: var(--color-surface); color: var(--color-text); font-size: var(--ws-meta-size); font-weight: 600; }
+  background: var(--color-neutral-fade); color: var(--color-text); font-size: var(--ws-meta-size); font-weight: 600; }
 /* MSGR-13.6-DESKTOP message requests (no reference artboard, named gap): the summary row is the button that opens them (the
    phone's Main.dc.html row: surface, radius 16, full width); the list reuses the picker's surface panel (.picker) and each
    request the chat row's avatar + name with a 44 px accent Accept. No new value: every one below is an existing var().
@@ -260,7 +260,8 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .picker-title { margin: 0; font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking); text-transform: uppercase; color: var(--color-muted); }
 .picker-filter { height: var(--size-control); box-sizing: border-box; padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
   border-radius: var(--radius-2); background: var(--color-bg); color: var(--color-text); font: inherit; }
-.picker-list { display: flex; flex-direction: column; gap: var(--ws-gap-xs); max-height: var(--ws-picker-max); overflow-y: auto; }
+.picker-list { display: flex; flex-direction: column; gap: var(--ws-gap-xs); max-height: var(--ws-picker-max); overflow-y: auto;
+  padding: 1px; margin: -1px; /* MSGR-27.6: net-zero room for press.css's 1px row growth inside this scroll container */ }
 .picker-option { min-height: var(--size-control); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-2); background: transparent;
   color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
 .picker-option[aria-selected="true"] { background: var(--color-raised); }
@@ -307,7 +308,7 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .conversation-timer { display: flex; align-items: center; gap: var(--space-1); font-size: var(--ws-meta-size); color: var(--color-muted); }
 .conversation-actions { display: flex; gap: var(--space-2); }
 .pinned { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-3) var(--space-6) 0;
-  padding: 0; border: 0; border-radius: var(--radius-2); background: var(--color-surface); color: var(--color-text);
+  padding: 0; border: 0; border-radius: var(--radius-2); background: var(--color-neutral-fade); color: var(--color-text);
   font: inherit; text-align: left; }
 .pinned .icon { color: var(--color-accent); }
 .pinned-text { flex: 1; min-width: 0; }
@@ -343,7 +344,7 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .msg-system { align-self: center; font-size: var(--ws-meta-size); color: var(--color-muted); }
 .msg { display: flex; gap: var(--ws-gap); max-width: var(--ws-bubble-max); }
 .msg-bubble { padding: var(--space-3) var(--space-4); border-radius: var(--ws-tail-radius) var(--radius-5) var(--radius-5) var(--radius-5);
-  background: var(--color-raised); display: flex; flex-direction: column; gap: var(--space-1); }
+  background: var(--color-neutral-fade); display: flex; flex-direction: column; gap: var(--space-1); }
 .msg-author { order: -3; font-size: var(--ws-meta-size); font-weight: 600; color: var(--color-ink-blue); overflow-wrap: anywhere; }
 .msg-meta { align-self: flex-end; font-size: var(--ws-time-size); color: var(--color-muted); }
 .mention { color: var(--color-accent); font-weight: 600; }
@@ -410,7 +411,7 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .msg-actions:focus-visible { outline: var(--ws-focus-ring) solid var(--color-on-accent); outline-offset: var(--ws-focus-ring); }
 .column-preview .msg-actions { cursor: inherit; }
 .composer-cancel { flex-shrink: 0; height: var(--size-control-lg); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-3);
-  background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
+  background: var(--color-neutral-fade); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
 .composer-cancel:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .voice-record[hidden], .voice-record [hidden] { display: none; }
 .voice-record { flex-wrap: wrap; padding-bottom: 0; }
@@ -519,7 +520,7 @@ button:disabled { cursor: default; }
 /* MSGR-14.24-DESKTOP: no playback artboard in Desktop.dc.html. Reuse the file controls and shared tokens. */
 .msg-voice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .msg-voice-speed { min-width: var(--size-control); min-height: var(--size-control); padding: 0 var(--space-2);
-  border: var(--ws-line) solid currentColor; border-radius: var(--ws-control-radius); background: var(--color-surface); color: var(--color-text); font: inherit; }
+  border: var(--ws-line) solid currentColor; border-radius: var(--ws-control-radius); background: var(--color-neutral-fade); color: var(--color-text); font: inherit; }
 .msg-voice-speed:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .msg-voice-note { flex-basis: 100%; font-size: var(--ws-meta-size); }
 /* aria-disabled (never `disabled`, which would drop keyboard focus): muted and inert-looking, still focusable. */
@@ -530,6 +531,12 @@ button:disabled { cursor: default; }
    .button-icon:disabled). No new value, keyed off :disabled alone, so a script enabling a control lifts it. */
 .button-accent:disabled { background: var(--color-raised); color: var(--color-muted); }
 .button-icon:disabled { color: var(--color-muted); }
+/* MSGR-27.6-DESKTOP: a disabled control stays flat, never --color-neutral-fade: the --color-raised fill of .button-accent:disabled
+   above, in ONE rule for every neutral-fade control. The no-fill ghost icon buttons keep their own `background: none`. */
+.multi-toggle:disabled, .chip:disabled, .composer-preview-generate:disabled, .stories-settings:disabled, .devices-button:disabled,
+.username-reset:disabled, .settings-choice:disabled, .cp-action:disabled, .chat-requests:disabled, .chat-row-add:disabled,
+.stories-mine:disabled, .composer-cancel:disabled, .msg-voice-speed:disabled, .timer-option:disabled, .story-link-add:disabled, .button-icon:not(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back):disabled {
+  background: var(--color-raised); }
 /* MSGR-14.4-DESKTOP quoted replies (no reference artboard, named gap; every value an existing token or --ws- name). The quote
    block sits first in its bubble, in the DOM too (MSGR-11.89-DESKTOP: search.js puts it before the other parts, so screen
    readers and Tab reach it before the reply; its `order: -2` only keeps it above the file block's `order: -1`; MSGR-6.11-DESKTOP: a group
@@ -615,7 +622,7 @@ button:disabled { cursor: default; }
 .composer-preview { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-2) var(--space-6) 0;
   padding: 0 0 0 var(--space-4); border-left: var(--ws-active-line) solid var(--color-accent); border-radius: var(--radius-2); background: var(--color-surface); }
 .composer-preview-generate { flex-shrink: 0; min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line);
-  border-radius: var(--ws-control-radius); background: none; color: var(--color-text); font: inherit; font-size: var(--ws-meta-size); font-weight: 600; cursor: pointer; }
+  border-radius: var(--ws-control-radius); background: var(--color-neutral-fade); color: var(--color-text); font: inherit; font-size: var(--ws-meta-size); font-weight: 600; cursor: pointer; }
 .composer-preview-generate:disabled { color: var(--color-muted); cursor: default; }
 .composer-preview-generate:focus-visible, .composer-preview-remove:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .composer-preview-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ws-gap-xs); padding: var(--space-2) 0; font-size: var(--ws-meta-size); }
@@ -664,7 +671,7 @@ button:disabled { cursor: default; }
    others a muted number. Columns never shrink below --ws-column-min: when the window cannot fit them, the column strip
    scrolls sideways instead. In Multi the details become an overlay (as below 900 px), so they never take a column's width. */
 .multi-toggle { height: var(--size-control); padding: 0 var(--space-3); border: var(--ws-line) solid var(--color-line); border-radius: var(--ws-control-radius);
-  background: transparent; color: var(--color-text); font: inherit; font-weight: 600; font-size: var(--ws-preview-size);
+  background: var(--color-neutral-fade); color: var(--color-text); font: inherit; font-weight: 600; font-size: var(--ws-preview-size);
   display: flex; align-items: center; gap: var(--space-1); cursor: pointer; }
 .multi-toggle[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
 .multi-hint { margin: 0 var(--space-2); font-size: var(--ws-meta-size); color: var(--color-muted); line-height: 1.4; }
@@ -679,7 +686,7 @@ button:disabled { cursor: default; }
 .chat-row-add, .chat-row-slot { position: absolute; top: var(--ws-row-slot-inset); right: var(--ws-row-slot-inset); min-width: var(--ws-row-slot); height: var(--ws-row-slot);
   box-sizing: border-box; padding: 0 var(--space-2); border-radius: var(--ws-row-slot-radius); font-family: var(--font-mono); font-size: var(--ws-meta-size);
   font-weight: 500; display: flex; align-items: center; justify-content: center; }
-.chat-row-add { border: var(--ws-line) dashed var(--color-accent); background: var(--color-surface); color: var(--color-accent); cursor: pointer; pointer-events: auto; }
+.chat-row-add { border: var(--ws-line) dashed var(--color-accent); background: var(--color-neutral-fade); color: var(--color-accent); cursor: pointer; pointer-events: auto; }
 .chat-row-slot { background: var(--color-accent-fade); color: var(--color-on-accent); }
 .workspace[data-multi] .chat-row { padding-right: calc(var(--ws-row-slot) + 2 * var(--ws-row-slot-inset)); }
 .workspace[data-multi] .chat-row[data-open-slot]:not([aria-selected="true"]) { background: var(--color-surface-2); }
@@ -822,7 +829,7 @@ button:disabled { cursor: default; }
 .timer-menu { position: fixed; z-index: 3; margin: 0; }
 .timer-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--ws-timer-option-min), 1fr)); gap: var(--ws-timer-option-gap); }
 .timer-option { min-height: var(--ws-timer-option-height); padding: 0 var(--ws-chip-pad); border: var(--ws-line) solid var(--color-line); border-radius: var(--ws-timer-option-radius);
-  background: var(--color-surface); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+  background: var(--color-neutral-fade); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
 .timer-option[aria-checked="true"] { border: var(--ws-timer-checked-line) solid var(--color-accent); background: var(--color-accent-soft); font-weight: 600; }
 
 /* MSGR-16.1-DESKTOP Settings > Privacy (privacy.js), DesktopSettings.dc.html's Privacy section: two 18 px surface cards, each an
@@ -926,11 +933,11 @@ body[data-view="stories"] .stories:not([hidden]) { display: flex; flex: 1 1 auto
 .stories-head { display: flex; align-items: center; justify-content: space-between; height: var(--st-head-height); padding: 0 var(--st-head-pad); }
 .stories-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--st-title-size); letter-spacing: var(--st-title-tracking); }
 .stories-settings { width: var(--st-button); height: var(--st-button); box-sizing: border-box; padding: 0; border: var(--st-line) solid var(--color-line);
-  border-radius: var(--st-button-radius); background: none; color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  border-radius: var(--st-button-radius); background: var(--color-neutral-fade); color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .stories-settings .icon { width: var(--st-icon); height: var(--st-icon); }
 
 /* MSGR-23.20-DESKTOP: the card is a button (it opens New story, story-compose.js): the button's own border, font and colour reset. */
-.stories-mine { margin: var(--st-mine-margin); padding: var(--st-mine-pad); border-radius: var(--st-mine-radius); background: var(--color-surface);
+.stories-mine { margin: var(--st-mine-margin); padding: var(--st-mine-pad); border-radius: var(--st-mine-radius); background: var(--color-neutral-fade);
   display: flex; align-items: center; gap: var(--st-gap); border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .stories-mine-sub { font-size: var(--st-sub-size); color: var(--color-muted); line-height: var(--st-sub-leading); }
 
