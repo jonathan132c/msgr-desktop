@@ -75,6 +75,18 @@ test('MSGR-33.5: the relay\'s own 404 "no such group" (already disbanded) answer
   });
 });
 
+test('a confirmed relay deletion with an unavailable local wipe does not report completion', async () => {
+  await withGroup(async (g, ctx) => {
+    g.dialog.wipeDown = true;
+    assert.deepEqual(await g.call('groups.disband', { ref: ctx.ref }), word('unavailable'));
+    assert.equal(g.relay.groups.has(groupId), false);
+    assert.ok(g.group(groupId), 'local state remains until the wipe can run');
+    g.dialog.wipeDown = false;
+    assert.deepEqual(await g.call('groups.disband', { ref: ctx.ref }), word('gone'));
+    await assertWiped(g, ctx);
+  });
+});
+
 test('MSGR-33.5: an own-device send past its deadline counts as not reached, but the disband still answers disbanded and wipes', async () => {
   await withGroup(async (g, ctx) => {
     const hold = g.f.holdSendNow(), running = g.call('groups.disband', { ref: ctx.ref });

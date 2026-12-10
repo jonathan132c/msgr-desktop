@@ -140,6 +140,11 @@ export function createGroupDisbander(ports: GroupDisbanderPorts): GroupDisbander
     return false;
   }
 
+  async function wipeOnThisDevice(groupId: string, success: 'gone' | 'disbanded'): Promise<DisbandState> {
+    try { return await ports.wipe.wipe(groupId) === 'unavailable' ? 'unavailable' : success; }
+    catch { return 'unavailable'; }
+  }
+
   return Object.freeze({
     disband(ref: string): Promise<DisbandState> {
       if (!isRef(ref)) throw refused();
@@ -166,7 +171,7 @@ export function createGroupDisbander(ports: GroupDisbanderPorts): GroupDisbander
         const answer = await client.delete(group.groupId);
         if (answer.state === 'forbidden' || answer.state === 'offline') return answer.state;
         // The observer has already started THE wipe (detached); asking again joins it (single-flight), so `gone` is answered once it ran.
-        if (answer.state === 'missing') { try { await ports.wipe.wipe(group.groupId); } catch { /* journalled; finished on the next authenticated connect */ } return 'gone'; }
+        if (answer.state === 'missing') return wipeOnThisDevice(group.groupId, 'gone');
         // 204: the group is gone from the relay. Tell every device of the captured roster (1:1), then wipe this computer's copy.
         const timestamp = lane.stamp(), doc = encodeGroupDisband(group.groupId, timestamp), text = doc.toString('base64');
         try {
@@ -176,8 +181,7 @@ export function createGroupDisbander(ports: GroupDisbanderPorts): GroupDisbander
           }, () => false);
           if (own.length > 0) { try { await reachOwn(r, timestamp, doc, own); } catch { /* unreached own devices learn from the group route's 404 */ } }
         } finally { doc.fill(0); }
-        try { await ports.wipe.wipe(group.groupId); } catch { /* journalled by the wipe; finished on the next authenticated connect */ }
-        return 'disbanded';
+        return wipeOnThisDevice(group.groupId, 'disbanded');
       });
     },
     async settled(): Promise<void> { await queue.catch(() => undefined); },

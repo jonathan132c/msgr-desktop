@@ -60,6 +60,7 @@
   const levels = Object.freeze({ members: 'All members', admins: 'Only admins' });
   const permissionOrder = ['addMembers', 'sendMessages', 'editInfo', 'pinMessages'], refreshMs = 3000;
   let ref = '', stamp = '', busy = false, timerId = null, loads = 0, manage = false, shown = {};
+  let disbandRef = '';
 
   /**
    * The ONE writer of data-state. MSGR-11.235-DESKTOP nit 5: the Permissions title, its card and Leave group are offered only once the
@@ -147,6 +148,7 @@
     const row = selectedRow();
     const next = row && row.dataset.kind === 'group' ? row.dataset.ref ?? '' : '';
     if (next === ref) return false;
+    if (disbandRef !== '') closeDisband(false);
     ref = next; clear(); note('');
     if (ref === '') { schedule(); return true; }
     region.hidden = false; setState('loading'); list.setAttribute('aria-busy', 'true'); note(told.loading, false);
@@ -211,13 +213,17 @@
 
   // MSGR-33.5-DESKTOP: Disband group and its confirm (the same modal rules as Leave group's).
   const closeDisband = (restore) => {
+    disbandRef = '';
     disbandDialog.hidden = true; disbandDialog.dataset.state = 'closed';
     if (restore) disband.focus();
   };
   disband.addEventListener('click', (event) => {
     // A script-made click opens nothing; neither does one while the roster is not ready or this account does not manage it (the button is hidden then).
     if (event.isTrusted !== true || ref === '' || busy || region.dataset.state !== 'ready' || !manage) return;
-    disbandTitle.textContent = `Disband ${selectedRow()?.dataset.title || 'Unknown'}?`;
+    const row = selectedRow();
+    if (row?.dataset.ref !== ref) return;
+    disbandRef = ref;
+    disbandTitle.textContent = `Disband ${row.dataset.title || 'Unknown'}?`;
     disbandDialog.hidden = false; disbandDialog.dataset.state = 'open';
     disbandCancel.focus();
   });
@@ -228,8 +234,10 @@
   });
   disbandOk.addEventListener('click', async (event) => {
     if (event.isTrusted !== true) { closeDisband(true); return; } // only a trusted Disband disbands
+    const target = disbandRef;
     closeDisband(false);
-    const state = await run('groups.disband', { ref }, toldDisband, disbandDone);
+    if (target === '' || selectedRow()?.dataset.ref !== target || ref !== target) return;
+    const state = await run('groups.disband', { ref: target }, toldDisband, disbandDone);
     if (state !== undefined && disbandDone.has(state)) selectedRow()?.focus(); else disband.focus();
   });
   rows.addEventListener('click', () => follow());

@@ -73,7 +73,8 @@ function compose(f, relay, media, dialog) {
   // path's lane, the production own-device sessions and key-bundle fetch, delivery's sendNow, the initial sync's lane, THE wipe); only its
   // timer port is the scenario's own (`dialog.disbandTimers`: armed here, fired only by advanceDisband() once due).
   const disbandTimer = (fn, ms) => { const t = { at: f.h.clock.now + ms, ms, fn, cancelled: false }; dialog.disbandTimers.push(t); return () => { t.cancelled = true; }; };
-  const disbander = disbandSendModule.createGroupDisbander?.({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, wipe: f.groupWipe,
+  const wipe = { wipe: (id) => dialog.wipeDown ? Promise.resolve('unavailable') : f.groupWipe.wipe(id) };
+  const disbander = disbandSendModule.createGroupDisbander?.({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, wipe,
     exclusive: (work) => f.h.sync.exclusive(work), client: () => httpsGroups(f.h.http, auth, gone), lane: () => (dialog.laneDown ? null : f.messages.pinLane()),
     sessions: syncSessions, fetchBundle: httpsKeyBundle(f.h.http), send: (input) => f.messages.storyLane().send(input), timer: disbandTimer }) ?? null;
   const disbandHandlers = disbander && disbandBoundaryModule.groupDisbandBoundary ? disbandBoundaryModule.groupDisbandBoundary(() => disbander) : {};

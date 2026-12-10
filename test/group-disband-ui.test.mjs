@@ -27,6 +27,23 @@ const shown = (ui) => ({ disband: !ui.by('group-disband').hidden, leave: !ui.by(
   roster: ui.roster(), rules: ui.rules(), dialog: ui.by('group-disband-confirm').hidden });
 const focused = (ui) => ui.dom.document.activeElement?.id;
 
+test('switching chats while confirming never disbands the newly selected group', async () => {
+  const x = await groupsFixture();
+  try {
+    const ui = await opened(x);
+    const rows = await listed(x);
+    ui.click('group-disband');
+    assert.equal(ui.by('group-disband-title').textContent, 'Disband Book club?');
+    ui.setRows([...rows, { ref: 'a'.repeat(32), title: 'Another group', kind: 'group' }]);
+    ui.open('Another group');
+    ui.click('group-disband-ok');
+    await ui.idle('switched before confirmation');
+    assert.equal(ui.used('groups.disband').length, 0);
+    assert.equal(ui.by('group-disband-confirm').hidden, true);
+    assert.equal(x.relay.used('DELETE').length, 0);
+  } finally { await x.cleanup(); }
+});
+
 test('MSGR-33.5 AC1 (UI): an admin sees Disband group below Leave group, destructive, never as a second Leave', async () => {
   const x = await groupsFixture();
   try {
