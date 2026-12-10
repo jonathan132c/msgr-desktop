@@ -14,7 +14,7 @@ import { within } from './state.mjs';
 const entry = 'file:///app/dist/renderer/index.html';
 const read = (path) => readFile(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
-/** `members` (MSGR-15.4-DESKTOP, fixtures/groups/groups-members-ui.mjs) also loads the page-level #group-leave-confirm and runs the
+/** `members` (MSGR-15.4-DESKTOP, fixtures/groups/groups-members-ui.mjs; MSGR-33.5-DESKTOP: and #group-disband-confirm) also loads the page-level #group-leave-confirm and runs the
  *  production src/renderer/groups-members.js after groups.js, as index.html defers them. */
 export async function loadGroupsUi(handlers, { members = false } = {}) {
   // MSGR-30.3-DESKTOP: the authority-free verified badge (loaded before groups.js, as index.html defers it; '' on a pre-fix base).
@@ -24,6 +24,8 @@ export async function loadGroupsUi(handlers, { members = false } = {}) {
   dom.body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
   dom.body.appendChild(dom.parse(html, '<aside id="details"', 'aside'));
   if (members) dom.body.appendChild(dom.parse(html, '<div id="group-leave-confirm"', 'div'));
+  // MSGR-33.5-DESKTOP: the page-level disband confirm too, when the shipped page has it (a pre-fix base does not: the retained red run).
+  if (members && html.includes('<div id="group-disband-confirm"')) dom.body.appendChild(dom.parse(html, '<div id="group-disband-confirm"', 'div'));
   dom.body.appendChild(dom.parse(html, '<p id="group-live"', 'p')); // page level, outside #details
   dom.document.createElementNS = (_ns, tag) => dom.element(tag); // the check box's tick (an svg + path)
   for (const node of dom.all(dom.html)) {
@@ -60,6 +62,7 @@ export async function loadGroupsUi(handlers, { members = false } = {}) {
     }
   })(), name);
   const rowsNode = by('chat-rows');
+  rowsNode.dispatchEvent = (event) => dom.dispatch(rowsNode, event.type, { detail: event.detail });
   /** Lists `rows` [{ref, title, kind}] as chats.js renders them. */
   const setRows = (rows) => {
     rowsNode.textContent = '';

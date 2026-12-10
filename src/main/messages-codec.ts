@@ -221,6 +221,11 @@ export function encodeStory(timestamp: number, text: StoryText, opts: { caption?
   return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
 }
 
+export function encodeMediaStory(timestamp: number, file: AttachmentFile): Buffer {
+  if (!count(timestamp) || !/^(image|video)\//i.test(file.contentType) || file.viewOnce) throw new Error('story refused');
+  return pad(Buffer.from(JSON.stringify({ v: syncDocumentVersion, kind: storyKind, timestamp, attachment: encodeFileValue(file) }), 'utf8'));
+}
+
 /**
  * The padded canonical bytes of one outgoing text (MSGR-14.4-DESKTOP: optionally quoting one; MSGR-14.16-DESKTOP: optionally
  * carrying a link preview card); throws on an empty or oversized body, a bad timer, quote or card.

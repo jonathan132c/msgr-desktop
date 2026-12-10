@@ -57,6 +57,7 @@
 // group chat's details by its row ref: state words and display strings only, never an aci, group id or key (MSGR-15.3-DESKTOP).
 // groups.members, groups.setRole, groups.remove, groups.setPermission and groups.leave list a group's roster by opaque per-launch
 // member refs, change a role, a member or a permission (re-checked in main: admins only) and leave the group (MSGR-15.4-DESKTOP).
+// groups.disband disbands a group by its row ref (an admin only, re-checked in main from the stored roster; MSGR-33.5-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -65,10 +66,10 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'chats.layout', 'chats.setLayout',
   'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
   'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-  'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
+  'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.pickVideo', 'attachments.video', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
   'attachments.animation',
   'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit',
-  'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete', 'chats.pin', 'chats.delete',
+  'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete', 'chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband',
   'preview.generate', 'preview.cancel', 'preview.card',
   'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete',
   'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',
@@ -76,12 +77,12 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
   'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
   'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
-  'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post',
+  'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post', 'stories.postMedia', 'stories.ownMedia',
   'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-  'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave']);
+  'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   && channel !== 'voice.recordStart'
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

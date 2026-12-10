@@ -120,6 +120,8 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const attachmentsOwned = await owned('msgr-14-10-desktop.yaml');
   assert.deepEqual(attachmentsOwned, ['attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry'],
     'MSGR-14.10-DESKTOP owns the attachments');
+  const conversationVideoOwned = await owned('conversation-video-capabilities.yaml');
+  assert.deepEqual(conversationVideoOwned, ['attachments.pickVideo', 'attachments.video']);
   const thumbsOwned = await owned('msgr-14-20-desktop.yaml');
   assert.deepEqual(thumbsOwned, ['attachments.thumbnail'], 'MSGR-14.20-DESKTOP owns the protected image thumbnail');
   const viewerOwned = await owned('msgr-14-11-desktop.yaml');
@@ -139,7 +141,7 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const onboardingOwned = await owned('msgr-12-13-desktop.yaml');
   assert.deepEqual(onboardingOwned, ['onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete'], 'MSGR-12.13-DESKTOP owns onboarding');
   const actionsOwned = await owned('msgr-13-7-desktop.yaml');
-  assert.deepEqual(actionsOwned, ['chats.pin', 'chats.delete'], 'MSGR-13.7-DESKTOP owns the chat row menu\'s pin and local delete');
+  assert.deepEqual(actionsOwned, ['chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband'], 'MSGR-13.7-DESKTOP owns the chat row menu\'s pin and local delete');
   const previewOwned = await owned('msgr-14-16-desktop.yaml');
   assert.deepEqual(previewOwned, ['preview.generate', 'preview.cancel', 'preview.card'], 'MSGR-14.16-DESKTOP owns the private link previews');
   const reactionsOwned = await owned('msgr-14-5-desktop.yaml');
@@ -171,6 +173,8 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(storiesOwned, ['stories.status', 'stories.list', 'stories.setEnabled'], 'MSGR-23.4-DESKTOP owns the Stories list and its local switch');
   const storyPostOwned = await owned('msgr-23-20-desktop.yaml');
   assert.deepEqual(storyPostOwned, ['stories.post'], 'MSGR-23.20-DESKTOP owns posting a text story to My story');
+  const storyMediaOwned = await owned('story-media-capabilities.yaml');
+  assert.deepEqual(storyMediaOwned, ['stories.postMedia', 'stories.ownMedia']);
   const storyListsOwned = await owned('msgr-23-22-desktop.yaml');
   assert.deepEqual(storyListsOwned, ['stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList'], 'MSGR-23.22-DESKTOP owns the story custom lists');
   const privacyOwned = await owned('msgr-16-1-desktop.yaml');
@@ -185,10 +189,12 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(groupsOwned, ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit'], 'MSGR-15.3-DESKTOP owns creating a group and editing its info');
   const groupMembersOwned = await owned('msgr-15-4-desktop.yaml');
   assert.deepEqual(groupMembersOwned, ['groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave'], 'MSGR-15.4-DESKTOP owns members, roles, permissions and leave');
+  const groupDisbandOwned = await owned('msgr-33-5-desktop.yaml');
+  assert.deepEqual(groupDisbandOwned, ['groups.disband'], 'MSGR-33.5-DESKTOP owns disbanding a group');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
-    ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned, ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
+    ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned.slice(0, 4), ...conversationVideoOwned, ...attachmentsOwned.slice(4), ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned,
-    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...storyPostOwned, ...storyListsOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned, ...groupsOwned, ...groupMembersOwned], Object.keys(capabilities));
+    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...storyPostOwned, ...storyMediaOwned, ...storyListsOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned, ...groupsOwned, ...groupMembersOwned, ...groupDisbandOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

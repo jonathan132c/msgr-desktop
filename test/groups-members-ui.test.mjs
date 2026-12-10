@@ -26,7 +26,7 @@ async function opened(x) {
   await ui.idle('members shown');
   return ui;
 }
-const memberCalls = (ui) => ui.calls.filter((c) => ['groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave'].includes(c.channel));
+const memberCalls = (ui) => ui.calls.filter((c) => ['groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband'].includes(c.channel));
 
 test('MSGR-15.4 AC1 (UI): an admin sees the roster, role / remove controls and the permission rows; only a trusted click sends, ONE at a time, and the change is shown', async () => {
   const x = await groupsFixture();

@@ -12,6 +12,7 @@ import { attachmentRecordId, storedAttachmentId } from '../../../dist/main/attac
 import { readMessagesProgress } from '../../../dist/main/messages-progress.js';
 import { historyRecordId, manifestRecordId } from '../../../dist/main/search.js';
 import { readApplied } from '../../../dist/main/sync.js';
+import { events } from '../account-sync/phone.mjs';
 import { alice, bob, extraMemberAcis, groupId } from '../messages/harness.mjs';
 import { messageFrame, textDoc } from '../messages/peers.mjs';
 
@@ -131,6 +132,50 @@ export async function assertWiped(g, ctx) {
   assert.equal(readApplied(f.h.store()).conversations.some((c) => c.kind === 'group' && c.groupId === ctx.gid), false);
   assert.equal(f.h.chats.members().some((m) => m.groupId === ctx.gid || m.row.kind === 'group' && m.groupId === ctx.gid), false, 'the chat list no longer has the group');
   return after;
+}
+
+/**
+ * MSGR-33.5-DESKTOP: `device` (another account's, or one of this account's other devices) holds a session to this computer AND has
+ * answered it once, so what this computer seals to it next is libsignal's ordinary SignalMessage (envelope type `ciphertext`), never a
+ * PreKeySignalMessage (`prekey`: the form of the first message on a session its peer has not answered yet). A peer answers with a 1:1
+ * senderKeyDistribution for the group (the receive path stores it only for an active member, so nothing else is written); an own device
+ * first reads what this computer sent it, then answers with one account-state document over the production sync path.
+ */
+export async function twoWay(f, device) {
+  if (device.aci === f.h.ctx.aci) {
+    await f.h.reads(device);
+    await f.h.phoneSends([events.folderSync(f.h.clock.now + 1, [])], { sender: device });
+  } else {
+    if (!device.hasSession(f.me())) await pairWithoutOneTime(f, device);
+    await f.deliver([await f.frame(device, await device.distribution(groupId))]);
+  }
+}
+const uploads = new WeakMap();
+/**
+ * `device` installs a session to this computer from its published prekeys WITHOUT a one-time EC prekey (the signed prekey and the Kyber
+ * last-resort key only): a one-time prekey is consumed by the first PreKeySignalMessage that names it, so several devices pairing from the
+ * same upload (fixtures' pairWith always names the first) would leave every later one undecryptable, which a real relay (one key per
+ * fetch) never does.
+ */
+async function pairWithoutOneTime(f, device) {
+  const upload = uploads.get(f) ?? await f.h.publishPrekeys();
+  uploads.set(f, upload);
+  await device.installFromUpload(f.me(), { ...upload, oneTimePreKeys: [] }, f.h.ctx.registrationId);
+}
+
+/**
+ * MSGR-33.5-DESKTOP: everything a groupDisband must never touch, as plain comparable data: every non-group chat row's title, activity and
+ * transcript (so no 1:1 conversation was created or changed), the message requests, the chat-started record, the OS notifications and the
+ * pending in-window notification.
+ */
+export async function noDirectSideEffects(g) {
+  const f = g.f, status = await f.call('chats.status'), direct = [];
+  for (const m of f.h.chats.members()) {
+    if (m.row.kind === 'group') continue;
+    direct.push({ title: m.row.title, kind: m.row.kind, activity: f.h.chats.activity(m.id), ids: f.h.search.transcript(m.row.ref, null)?.messages.map((x) => x.id) ?? [] });
+  }
+  return { direct, requests: status.requests, started: JSON.stringify(f.h.store().get('session', 'chat-started') ?? null),
+    notifications: f.osNotifications.length, pending: (await f.call('notify.next')).found };
 }
 
 /** console.* and process stdout / stderr, recorded (and still forwarded); restore() resolves every chunk written meanwhile. */

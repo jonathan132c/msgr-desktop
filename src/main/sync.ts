@@ -1,3 +1,4 @@
+import { groupWasDisbanded } from './conversation-cutoff.js';
 import { maxBatchMessages, type DeliveredEnvelope, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { OwnDeviceSessions } from './link-native.js';
@@ -297,7 +298,11 @@ export function createInitialSync(ports: SyncPorts): InitialSync {
       if (!previous || compare(key, previous.applied) > 0) {
         // Snapshot updates can move a playing chat into requests or change its block/membership state. Notify before
         // progress writes or chunk cleanup can wait, including when a partially applied store write fails.
-        try { await store.put(syncNamespace, linkedStateRecordId, mergeSnapshot(previous, state, key)); }
+        const merged = mergeSnapshot(previous, state, key);
+        try { await store.put(syncNamespace, linkedStateRecordId, { ...merged,
+          groups: merged.groups.filter((g) => !groupWasDisbanded(store, g.groupId)),
+          conversations: merged.conversations.filter((c) => !c.groupId || !groupWasDisbanded(store, c.groupId)),
+        }); }
         finally { ports.changed?.(); }
         ports.snapshotApplied?.();
       }

@@ -243,8 +243,8 @@ export interface OwnDeviceSessions {
   hasSession(deviceId: number): Promise<boolean>;
   /** Installs a session from the server's bundle for one own device; a bundle under another identity key is refused untouched. */
   install(bundle: WireBundle): Promise<InstallResult>;
-  /** Encrypts padded plaintext for one own device: base64 CiphertextMessage bytes + the peer's registration id, or null. */
-  seal(deviceId: number, padded: Uint8Array): Promise<{ content: string; registrationId: number } | null>;
+  /** Encrypts padded plaintext for one own device: base64 CiphertextMessage bytes + the peer's registration id + its libsignal form (MSGR-33.5-DESKTOP: sync.ts / account-sync.ts ignore it), or null. */
+  seal(deviceId: number, padded: Uint8Array): Promise<{ content: string; registrationId: number; type: 'prekey' | 'ciphertext' } | null>;
   /** Decrypts one own-device envelope's content (a PreKeySignalMessage when it parses as one, else a SignalMessage). */
   open(deviceId: number, content: string): Promise<OpenResult>;
 }
@@ -396,7 +396,8 @@ export function ownDeviceSessions({ aci, deviceId, registrationId, identityKeyPa
       try {
         const message = await signalEncrypt(bytes(padded), address(peer), local, sessions, identity);
         const record = await sessions.getSession(address(peer));
-        return record ? { content: Buffer.from(message.serialize()).toString('base64'), registrationId: record.remoteRegistrationId() } : null;
+        const type: 'prekey' | 'ciphertext' = message.type() === CiphertextMessageType.PreKey ? 'prekey' : 'ciphertext'; // MSGR-33.5-DESKTOP: as PeerSessions.seal
+        return record ? { content: Buffer.from(message.serialize()).toString('base64'), registrationId: record.remoteRegistrationId(), type } : null;
       } catch { return null; }
     },
     async open(peer: number, content: string): Promise<OpenResult> {

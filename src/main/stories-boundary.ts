@@ -1,6 +1,7 @@
 import type { CapabilityHandlersFor } from './security.js';
 import type { Stories, StorySnapshot } from './stories.js';
 import type { StoryPoster } from './stories-post.js';
+import type { storyMedia } from './story-media.js';
 import { storyPostFailedNote } from './stories-security.js';
 
 /**
@@ -24,8 +25,9 @@ export const maxListedStories = 500;
 const refused = () => new Error('stories refused');
 const empty = Object.freeze({ schemaVersion: 1, found: false, ref: '', name: '', meta: '', section: '', group: false });
 
-export function storiesBoundary(service: () => Stories | null, poster: () => StoryPoster | null = () => null):
-  CapabilityHandlersFor<'stories.status' | 'stories.list' | 'stories.setEnabled' | 'stories.post'> {
+export function storiesBoundary(service: () => Stories | null, poster: () => StoryPoster | null = () => null,
+  media?: ReturnType<typeof storyMedia>, reveal: () => boolean = () => false):
+  CapabilityHandlersFor<'stories.status' | 'stories.list' | 'stories.setEnabled' | 'stories.post' | 'stories.postMedia' | 'stories.ownMedia'> {
   let snapshot: StorySnapshot | null = null, owner: Stories | null = null;
   return Object.freeze({
     'stories.status': () => {
@@ -46,6 +48,12 @@ export function storiesBoundary(service: () => Stories | null, poster: () => Sto
       snapshot = null; owner = null;
       return { schemaVersion: 1, done: s ? await s.setEnabled(on) : false };
     },
+    'stories.postMedia': async ({ ref, audience }) => {
+      const state = await poster()?.postMedia({ ref, audience }) ?? 'unavailable';
+      return { schemaVersion: 1, state, note: state === 'failed' ? storyPostFailedNote : '' };
+    },
+    'stories.ownMedia': async ({ index, includeMedia }) => media?.own(index, includeMedia, reveal) ??
+      { schemaVersion: 1, state: 'none', count: 0, revision: 0, mime: '', bytes: new Uint8Array() },
     'stories.post': async ({ text, background, font, link, audience }) => {
       const p = poster(), state = p ? await p.post({ text, background, font, link, audience }) : 'unavailable';
       return { schemaVersion: 1, state, note: state === 'failed' ? storyPostFailedNote : '' };

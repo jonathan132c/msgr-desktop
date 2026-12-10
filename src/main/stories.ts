@@ -58,11 +58,12 @@ export type StorySnapshot = Readonly<{ rows: readonly StoryRow[]; current(): boo
 /** messages.ts counts these as its refusals; null = stored, or a duplicate dropped. */
 export type StoryRefusal = 'blocked' | 'unknown-sender' | 'unsupported' | 'unavailable' | null;
 export type StoryTitles = Readonly<{ direct: ReadonlyMap<string, string>; groups: ReadonlyMap<string, string> }>;
-export type StoriesStore = Pick<DeviceStore, 'get' | 'put' | 'ids'>;
+export type StoriesStore = Pick<DeviceStore, 'get' | 'put' | 'ids'> & Partial<Pick<DeviceStore, 'deleteAttachment'>>;
 export interface StoriesPorts {
   /** The open device store while linked, else null. */
   store(): StoriesStore | null;
   now(): number;
+  ownAci?(): string | null;
   /** One-shot timer (main.ts: an unref'd setTimeout); returns its cancel. */
   timer(fn: () => void, ms: number): () => void;
   /** The names rows show (main.ts: syncedTitles over the same store); absent = syncedTitles. */
@@ -73,6 +74,7 @@ export interface StoriesPorts {
 export interface Stories {
   accept(senderAci: string, story: PeerStory, groupTag: string | null): Promise<StoryRefusal>;
   enabled(): boolean;
+  saveOwn(story: StoredStory, store: StoriesStore): Promise<boolean>;
   setEnabled(on: boolean): Promise<boolean>;
   /** The viewer's seam (MSGR-23.7-DESKTOP): marks one story viewed. */
   markViewed(authorAci: string, timestamp: number): Promise<boolean>;
@@ -214,6 +216,7 @@ export function createStories(ports: StoriesPorts): Stories {
   const purge = async (s: StoriesStore, list: readonly StoredStory[], changed: () => void) => {
     for (const e of list) {
       const media = storyMediaRef(e.authorAci, e.timestamp);
+      await s.deleteAttachment?.(media);
       for (const [ns, id] of [[attachmentNamespace, attachmentRecordId(media)], [thumbNamespace, thumbRecordId(media)]] as const) {
         if (s.get(ns, id) != null) await s.put(ns, id, null);
       }
@@ -264,7 +267,7 @@ export function createStories(ports: StoriesPorts): Stories {
     try { titles = ports.titles ? ports.titles(s) : syncedTitles(s); } catch { return null; }
     const rows = new Map<string, { key: string; name: string; group: boolean; count: number; newest: number; unviewed: boolean }>();
     for (const e of list) {
-      if (e.expiresAt <= now) continue; // an expired story never renders, swept or not
+      if (e.expiresAt <= now || e.authorAci === ports.ownAci?.()) continue;
       expiresAt = Math.min(expiresAt, e.expiresAt);
       const key = e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`, at = Math.min(e.timestamp, e.receivedAt);
       const row = rows.get(key) ?? { key, group: e.groupId !== null, count: 0, newest: 0, unviewed: false,
@@ -299,6 +302,19 @@ export function createStories(ports: StoriesPorts): Stories {
         await write(s, entry); changed();
       } finally { arm(); }
       return null;
+    }),
+    saveOwn: (story: StoredStory, s: StoriesStore) => serial(async () => {
+      if (ports.store() !== s || !on(s) || story.authorAci !== ports.ownAci?.()) return false;
+      const list = read(s);
+      if (!list || story.expiresAt <= ports.now()) return false;
+      const changed = change();
+      try {
+        if (list.length === maxStories && !list.some((item) => item.timestamp === story.timestamp && item.authorAci === story.authorAci)) {
+          await purge(s, [...list].sort((a, b) => a.expiresAt - b.expiresAt).slice(0, 1), changed);
+        }
+        await write(s, story); changed();
+        return true;
+      } finally { arm(); }
     }),
     enabled: () => { const s = ports.store(); return s ? on(s) : false; },
     setEnabled: (enabled: boolean) => serial(async () => {

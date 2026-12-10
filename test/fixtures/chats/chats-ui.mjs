@@ -252,11 +252,14 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     tree(element('div', 'folder-menu'), menuItem('folder-menu-edit', 'Edit'), menuItem('folder-menu-reorder', 'Reorder'), menuItem('folder-menu-delete', 'Delete')),
     // MSGR-13.7-DESKTOP: index.html's chat actions group (Pin, Mark as read, Open in new window, Delete) before Move to folder.
     tree(element('div', 'row-menu'), tree(element('div', 'row-menu-actions'), menuItem('row-menu-pin', 'Pin'), menuItem('row-menu-mute', 'Mute sounds until window closes'), menuItem('row-menu-read', 'Mark as read'),
-      menuItem('row-menu-window', 'Open in new window'), ...(withBlock ? [menuItem('row-menu-block', 'Block')] : []), menuItem('row-menu-delete', 'Delete (this device only)')),
+      menuItem('row-menu-window', 'Open in new window'), ...(withBlock ? [menuItem('row-menu-block', 'Block')] : []), menuItem('row-menu-delete', 'Delete for me'), menuItem('row-menu-disband', 'Disband')),
     element('p', 'row-menu-label'), element('div', 'row-menu-items'))] : [];
   if (folders) { byId.get('folder-menu')._hidden = true; byId.get('row-menu')._hidden = true; }
   // MSGR-20.3-DESKTOP: as in index.html, only sounds.js reveals the window-local sound mute action.
-  if (folders) byId.get('row-menu-mute')._hidden = true;
+  if (folders) {
+    byId.get('row-menu-mute')._hidden = true;
+    byId.get('row-menu-disband')._hidden = true;
+  }
   // MSGR-15.7-DESKTOP: index.html's row menu Block item starts hidden (folders.js shows it for a direct row).
   if (folders && withBlock) byId.get('row-menu-block')._hidden = true;
   const list = tree(element('aside', 'chat-list'), tree(element('div'), ...(multichat ? [multiToggle] : []), compose), picker, tree(element('label'), searchField),

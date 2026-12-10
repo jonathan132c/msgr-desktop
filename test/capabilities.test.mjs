@@ -39,7 +39,7 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-13.5-DESKTOP: the folder delete's Undo, kept beside the other chats.folder* channels.
       'chats.folderUndo',
       'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-      'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
+      'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.pickVideo', 'attachments.video', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
       // MSGR-14.12-DESKTOP: the inline GIF player's frames, right after the viewer's picture.
       'attachments.animation',
       'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl',
@@ -47,7 +47,7 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-12.13-DESKTOP: onboarding for a linked account without a username, newest last.
       'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete',
       // MSGR-13.7-DESKTOP: the chat row menu's Pin / Unpin and Delete (this device only), newest last.
-      'chats.pin', 'chats.delete',
+      'chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband',
       // MSGR-14.16-DESKTOP: the composer's Generate preview / Remove and a stored card's text, newest last.
       'preview.generate', 'preview.cancel', 'preview.card',
       // MSGR-14.5-DESKTOP: a reaction to one live message by opaque refs.
@@ -74,6 +74,8 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'stories.status', 'stories.list', 'stories.setEnabled',
       // MSGR-23.20-DESKTOP: posting a text story to My story, right after them.
       'stories.post',
+      'stories.postMedia',
+      'stories.ownMedia',
       // MSGR-23.22-DESKTOP: the custom lists a story can go to (list / row, candidates / row, save), right after it.
       'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList',
       // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.
@@ -85,7 +87,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-15.3-DESKTOP: create a group of picker contacts and a group chat's info / edit, newest last.
       'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
       // MSGR-15.4-DESKTOP: a group's roster rows, admin-only role / removal / permission changes and Leave, newest last.
-      'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave']);
+      'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave',
+      // MSGR-33.5-DESKTOP: an admin's Disband group, newest last.
+      'groups.disband']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

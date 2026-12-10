@@ -1,0 +1,537 @@
+# MSGR-33.5-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: fc9676b (git archive), overlaid with ONLY: test/group-disband-capability.test.mjs, test/group-disband-ui.test.mjs, test/group-disband-send.test.mjs, test/group-disband-failures.test.mjs, test/fixtures/groups/disband.mjs, test/fixtures/groups/state.mjs, test/fixtures/groups/relay.mjs, test/fixtures/groups/groups-ui.mjs, test/fixtures/groups/broken-candidate-msgr-33-5.mjs, test/fixtures/messages/harness.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap test/group-disband-capability.test.mjs test/group-disband-ui.test.mjs test/group-disband-send.test.mjs test/group-disband-failures.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/groups/prefix-red-msgr-33-5.mjs.
+# as expected: the registry gains groups.disband LAST is red (want red)
+# as expected: MSGR-33.5 AC1: a forged groups.disband by a member is red (want red)
+# as expected: an unlisted chat answers unavailable is red (want red)
+# as expected: response bounds: a handler answering a state off the closed list is red (want red)
+# as expected: MSGR-33.5 AC5 (static) is red (want red)
+# as expected: MSGR-33.5 AC1 (UI): an admin sees is red (want red)
+# as expected: MSGR-33.5 AC1 (UI): a member, and any roster is red (want red)
+# as expected: MSGR-33.5 AC2 (UI): Disband group opens is red (want red)
+# as expected: MSGR-33.5 AC2 (UI): the title is written is red (want red)
+# as expected: MSGR-33.5 AC4 (UI) is red (want red)
+# as expected: MSGR-33.5 (UI): a disband that succeeds is red (want red)
+# as expected: MSGR-33.5 AC3: one DELETE is red (want red)
+# as expected: MSGR-33.5 AC3: every other own device is red (want red)
+# as expected: MSGR-33.5 AC3: a member with two devices is red (want red)
+# as expected: MSGR-33.5 AC3: a pending member is red (want red)
+# as expected: MSGR-33.5 AC4: the relay answers 403 is red (want red)
+# as expected: MSGR-33.5 AC4: the relay is unreachable is red (want red)
+# as expected: MSGR-33.5 AC4: the request reached the relay is red (want red)
+# as expected: MSGR-33.5 AC4: a 5xx is red (want red)
+# as expected: MSGR-33.5 AC4: with the whole network down is red (want red)
+# as expected: MSGR-33.5: the relay's own 404 is red (want red)
+# as expected: MSGR-33.5: an own-device send past its deadline is red (want red)
+# as expected: MSGR-33.5: a stopped service answers unavailable is red (want red)
+# as expected: MSGR-33.5: a stop DURING a disband is red (want red)
+# as expected: MSGR-33.5: a 410 for an own device is red (want red)
+# as expected: MSGR-33.5: groups-ports delete maps is red (want red)
+# as expected: MSGR-33.5 AC5: nothing the disband touches logs is red (want red)
+# as expected: whole-call refusals: malformed or extra fields, a non-group chat is green (want green)
+TAP version 13
+# Subtest: the registry gains groups.disband LAST: an opaque ref in, a closed state word out; the preload, the record and main.ts compose it
+not ok 1 - the registry gains groups.disband LAST: an opaque ref in, a closed state word out; the preload, the record and main.ts compose it
+  ---
+  duration_ms: 0.87425
+  type: 'test'
+  location: '<base>/test/group-disband-capability.test.mjs:22:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'groups.leave'
+    - 'groups.disband'
+              ^
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'groups.disband'
+  actual: 'groups.leave'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-disband-capability.test.mjs:23:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.start (node:internal/test_runner/test:1262:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+  ...
+# Subtest: whole-call refusals: malformed or extra fields, a non-group chat, a group id and a foreign sender never reach the service or the relay
+ok 2 - whole-call refusals: malformed or extra fields, a non-group chat, a group id and a foreign sender never reach the service or the relay
+  ---
+  duration_ms: 2538.514208
+  type: 'test'
+  ...
+# Subtest: MSGR-33.5 AC1: a forged groups.disband by a member (and a pending member) answers forbidden in main with ZERO network calls and changes nothing
+not ok 3 - MSGR-33.5 AC1: a forged groups.disband by a member (and a pending member) answers forbidden in main with ZERO network calls and changes nothing
+  ---
+  duration_ms: 14774.02125
+  type: 'test'
+  location: '<base>/test/group-disband-capability.test.mjs:51:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    TestContext.<anonymous> (file://<base>/test/group-disband-capability.test.mjs:60:32)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: an unlisted chat answers unavailable with ZERO requests; an unlinked service answers unavailable; an admin's answer carries no aci, group id or key
+not ok 4 - an unlisted chat answers unavailable with ZERO requests; an unlinked service answers unavailable; an admin's answer carries no aci, group id or key
+  ---
+  duration_ms: 2138.80025
+  type: 'test'
+  location: '<base>/test/group-disband-capability.test.mjs:73:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    TestContext.<anonymous> (file://<base>/test/group-disband-capability.test.mjs:77:30)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: response bounds: a handler answering a state off the closed list, an extra field or another schema version is refused; the five words are accepted
+not ok 5 - response bounds: a handler answering a state off the closed list, an extra field or another schema version is refused; the five words are accepted
+  ---
+  duration_ms: 0.348083
+  type: 'test'
+  location: '<base>/test/group-disband-capability.test.mjs:89:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    call (file://<base>/test/group-disband-capability.test.mjs:90:27)
+    TestContext.<anonymous> (file://<base>/test/group-disband-capability.test.mjs:91:108)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC5 (static): the disband service, its boundary, the client's DELETE and the renderer part log nothing; THE privileged check precedes the DELETE; one renderer send site
+not ok 6 - MSGR-33.5 AC5 (static): the disband service, its boundary, the client's DELETE and the renderer part log nothing; THE privileged check precedes the DELETE; one renderer send site
+  ---
+  duration_ms: 8.262666
+  type: 'test'
+  location: '<base>/test/group-disband-capability.test.mjs:97:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/src/main/group-disband-send.ts'"
+  code: 'ENOENT'
+  ...
+# Subtest: MSGR-33.5 AC4: the relay answers 403 (while the stored roster says admin): forbidden, nothing sent, store unchanged
+not ok 7 - MSGR-33.5 AC4: the relay answers 403 (while the stored roster says admin): forbidden, nothing sent, store unchanged
+  ---
+  duration_ms: 16743.100042
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:43:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:30:30
+    async withGroup (file://<base>/test/group-disband-failures.test.mjs:21:9)
+    async refusedWith (file://<base>/test/group-disband-failures.test.mjs:25:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-33.5 AC4: the relay is unreachable and the request never left (down): offline, nothing sent, store unchanged
+not ok 8 - MSGR-33.5 AC4: the relay is unreachable and the request never left (down): offline, nothing sent, store unchanged
+  ---
+  duration_ms: 16091.380125
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:44:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:30:30
+    async withGroup (file://<base>/test/group-disband-failures.test.mjs:21:9)
+    async refusedWith (file://<base>/test/group-disband-failures.test.mjs:25:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC4: the request reached the relay and the answer was lost (lost): offline, nothing sent, store unchanged
+not ok 9 - MSGR-33.5 AC4: the request reached the relay and the answer was lost (lost): offline, nothing sent, store unchanged
+  ---
+  duration_ms: 11234.427458
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:45:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:30:30
+    async withGroup (file://<base>/test/group-disband-failures.test.mjs:21:9)
+    async refusedWith (file://<base>/test/group-disband-failures.test.mjs:25:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC4: a 5xx, the router's route-not-found 404 and a bare 404 are not a disband: offline each, nothing sent, store unchanged
+not ok 10 - MSGR-33.5 AC4: a 5xx, the router's route-not-found 404 and a bare 404 are not a disband: offline each, nothing sent, store unchanged
+  ---
+  duration_ms: 21103.887167
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:46:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:30:30
+    async withGroup (file://<base>/test/group-disband-failures.test.mjs:21:9)
+    async refusedWith (file://<base>/test/group-disband-failures.test.mjs:25:3)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-failures.test.mjs:47:58)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC4: with the whole network down the answer is offline and no request is even recorded; the group stays disbandable once the relay is back
+not ok 11 - MSGR-33.5 AC4: with the whole network down the answer is offline and no request is even recorded; the group stays disbandable once the relay is back
+  ---
+  duration_ms: 16997.290542
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:50:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:54:30
+    withGroup (file://<base>/test/group-disband-failures.test.mjs:21:15)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-failures.test.mjs:51:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5: the relay's own 404 "no such group" (already disbanded) answers gone: THE wipe runs through the group client's observer and no document is sent
+not ok 12 - MSGR-33.5: the relay's own 404 "no such group" (already disbanded) answers gone: THE wipe runs through the group client's observer and no document is sent
+  ---
+  duration_ms: 11745.493625
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:66:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:70:30
+    withGroup (file://<base>/test/group-disband-failures.test.mjs:21:15)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-failures.test.mjs:67:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5: an own-device send past its deadline counts as not reached, but the disband still answers disbanded and wipes
+not ok 13 - MSGR-33.5: an own-device send past its deadline counts as not reached, but the disband still answers disbanded and wipes
+  ---
+  duration_ms: 15051.354666
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:78:1'
+  failureType: 'unhandledRejection'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:80:49
+    withGroup (file://<base>/test/group-disband-failures.test.mjs:21:15)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-failures.test.mjs:79:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5: a stopped service answers unavailable with ZERO requests and changes nothing
+not ok 14 - MSGR-33.5: a stopped service answers unavailable with ZERO requests and changes nothing
+  ---
+  duration_ms: 8463.408208
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:94:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'stop')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    file://<base>/test/group-disband-failures.test.mjs:97:28
+    async withGroup (file://<base>/test/group-disband-failures.test.mjs:21:9)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-failures.test.mjs:95:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5: a stop DURING a disband lets it settle: it is neither dropped nor left running
+not ok 15 - MSGR-33.5: a stop DURING a disband lets it settle: it is neither dropped nor left running
+  ---
+  duration_ms: 7867.257041
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:105:1'
+  failureType: 'unhandledRejection'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:107:49
+    withGroup (file://<base>/test/group-disband-failures.test.mjs:21:15)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-failures.test.mjs:106:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5: a 410 for an own device re-linked with a new registration id refreshes its session and re-sends once
+not ok 16 - MSGR-33.5: a 410 for an own device re-linked with a new registration id refreshes its session and re-sends once
+  ---
+  duration_ms: 12910.976625
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:119:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:125:30
+    withGroup (file://<base>/test/group-disband-failures.test.mjs:21:15)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-failures.test.mjs:120:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5: groups-ports delete maps only a 204 to deleted, 403 to forbidden and the handler's 404 to missing (reported to the observer once, never awaited); everything else is offline
+not ok 17 - MSGR-33.5: groups-ports delete maps only a 204 to deleted, 403 to forbidden and the handler's 404 to missing (reported to the observer once, never awaited); everything else is offline
+  ---
+  duration_ms: 0.6445
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:133:1'
+  failureType: 'testCodeFailure'
+  error: 'httpsGroups(...).delete is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    run (file://<base>/test/group-disband-failures.test.mjs:137:143)
+    TestContext.<anonymous> (file://<base>/test/group-disband-failures.test.mjs:138:26)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC5: nothing the disband touches logs the group name, message text or keys (success, 403 and offline paths)
+not ok 18 - MSGR-33.5 AC5: nothing the disband touches logs the group name, message text or keys (success, 403 and offline paths)
+  ---
+  duration_ms: 7652.130459
+  type: 'test'
+  location: '<base>/test/group-disband-failures.test.mjs:160:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-failures.test.mjs:165:50
+    withGroup (file://<base>/test/group-disband-failures.test.mjs:21:15)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-failures.test.mjs:161:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC3: one DELETE, then one groupDisband 1:1 (type ciphertext, PUT /v1/messages/aci) to every device of every other roster member; the store holds nothing of the group
+not ok 19 - MSGR-33.5 AC3: one DELETE, then one groupDisband 1:1 (type ciphertext, PUT /v1/messages/aci) to every device of every other roster member; the store holds nothing of the group
+  ---
+  duration_ms: 17668.673
+  type: 'test'
+  location: '<base>/test/group-disband-send.test.mjs:41:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-send.test.mjs:45:28
+    async withDisband (file://<base>/test/group-disband-send.test.mjs:34:5)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-send.test.mjs:42:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-33.5 AC3: every other own device gets the document too (a second one learned from the relay 409) and the sending device never does
+not ok 20 - MSGR-33.5 AC3: every other own device gets the document too (a second one learned from the relay 409) and the sending device never does
+  ---
+  duration_ms: 18492.630375
+  type: 'test'
+  location: '<base>/test/group-disband-send.test.mjs:83:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-send.test.mjs:88:30
+    withDisband (file://<base>/test/group-disband-send.test.mjs:34:11)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-send.test.mjs:84:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC3: a member with two devices gets one groupDisband per device
+not ok 21 - MSGR-33.5 AC3: a member with two devices gets one groupDisband per device
+  ---
+  duration_ms: 21191.655333
+  type: 'test'
+  location: '<base>/test/group-disband-send.test.mjs:108:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    withDisband.aliceInGroup (file://<base>/test/group-disband-send.test.mjs:112:30)
+    withDisband (file://<base>/test/group-disband-send.test.mjs:34:11)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-send.test.mjs:109:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC3: a pending member of the stored roster is no recipient: no key fetch, no PUT
+not ok 22 - MSGR-33.5 AC3: a pending member of the stored roster is no recipient: no key fetch, no PUT
+  ---
+  duration_ms: 17097.711334
+  type: 'test'
+  location: '<base>/test/group-disband-send.test.mjs:124:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:552:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:83:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:109:95)
+    file://<base>/test/group-disband-send.test.mjs:132:30
+    async withDisband (file://<base>/test/group-disband-send.test.mjs:34:5)
+    async TestContext.<anonymous> (file://<base>/test/group-disband-send.test.mjs:125:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC1 (UI): an admin sees Disband group below Leave group, destructive, never as a second Leave
+not ok 23 - MSGR-33.5 AC1 (UI): an admin sees Disband group below Leave group, destructive, never as a second Leave
+  ---
+  duration_ms: 2679.459416
+  type: 'test'
+  location: '<base>/test/group-disband-ui.test.mjs:30:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'hidden')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-disband-ui.test.mjs:34:26)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-33.5 AC1 (UI): a member, and any roster not ready (loading, failed), never shows Disband group, and a trusted click on the hidden button is inert
+not ok 24 - MSGR-33.5 AC1 (UI): a member, and any roster not ready (loading, failed), never shows Disband group, and a trusted click on the hidden button is inert
+  ---
+  duration_ms: 3305.08075
+  type: 'test'
+  location: '<base>/test/group-disband-ui.test.mjs:44:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'hidden')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-disband-ui.test.mjs:49:84)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC2 (UI): Disband group opens the confirm with the group name, the fixed warning, Cancel focused and a destructive Disband; Cancel, Escape and an untrusted Disband send nothing and make no network call
+not ok 25 - MSGR-33.5 AC2 (UI): Disband group opens the confirm with the group name, the fixed warning, Cancel focused and a destructive Disband; Cancel, Escape and an untrusted Disband send nothing and make no network call
+  ---
+  duration_ms: 3065.408166
+  type: 'test'
+  location: '<base>/test/group-disband-ui.test.mjs:70:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'disabled')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    Object.click (file://<base>/test/fixtures/groups/groups-ui.mjs:72:118)
+    TestContext.<anonymous> (file://<base>/test/group-disband-ui.test.mjs:74:8)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC2 (UI): the title is written as text, so a group name is never markup, and a trusted Disband sends ONE groups.disband {ref} however often it is clicked
+not ok 26 - MSGR-33.5 AC2 (UI): the title is written as text, so a group name is never markup, and a trusted Disband sends ONE groups.disband {ref} however often it is clicked
+  ---
+  duration_ms: 3222.01675
+  type: 'test'
+  location: '<base>/test/group-disband-ui.test.mjs:105:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'disabled')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    Object.click (file://<base>/test/fixtures/groups/groups-ui.mjs:72:118)
+    TestContext.<anonymous> (file://<base>/test/group-disband-ui.test.mjs:110:8)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 AC4 (UI): a 403 says Only admins can disband this group; a network failure says Couldn't disband the group. Try again.; nothing else changes
+not ok 27 - MSGR-33.5 AC4 (UI): a 403 says Only admins can disband this group; a network failure says Couldn't disband the group. Try again.; nothing else changes
+  ---
+  duration_ms: 3516.061958
+  type: 'test'
+  location: '<base>/test/group-disband-ui.test.mjs:122:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'hidden')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    shown (file://<base>/test/group-disband-ui.test.mjs:26:58)
+    TestContext.<anonymous> (file://<base>/test/group-disband-ui.test.mjs:126:44)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.5 (UI): a disband that succeeds says so once and clears the group's panel (the main process wiped it); an already-disbanded group says it no longer exists
+not ok 28 - MSGR-33.5 (UI): a disband that succeeds says so once and clears the group's panel (the main process wiped it); an already-disbanded group says it no longer exists
+  ---
+  duration_ms: 2714.766458
+  type: 'test'
+  location: '<base>/test/group-disband-ui.test.mjs:143:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'disabled')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    Object.click (file://<base>/test/fixtures/groups/groups-ui.mjs:72:118)
+    TestContext.<anonymous> (file://<base>/test/group-disband-ui.test.mjs:149:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 1
+# fail 27
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 188591.7335

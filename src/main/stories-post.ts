@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
+import type { Attachments } from './attachments.js';
 import type { ChatMember } from './chats.js';
 import type { SendAnswer } from './delivery-codec.js';
 import type { StoryLane } from './messages-api.js';
-import { encodeStory, httpsUrl, maxStoryBodyLength, storyBackgrounds, storyFonts, type StoryText } from './messages-codec.js';
+import { encodeMediaStory, encodeStory, httpsUrl, maxStoryBodyLength, storyBackgrounds, storyFonts, type StoryText } from './messages-codec.js';
 import { settledWithin } from './messages-group.js';
-import { customListAudience, myStoryAudience, type StoriesStore } from './stories.js';
+import { customListAudience, myStoryAudience, storiesEnabled, type StoriesStore } from './stories.js';
 import { storyBackgroundNames, storyListRef } from './stories-security.js';
 import type { StoryLists } from './story-lists.js';
 
@@ -32,7 +33,7 @@ import type { StoryLists } from './story-lists.js';
  *     a duplicate (authorAci, timestamp)), so a retry never posts twice; other content, or the same content to another audience, is a
  *     new post with a new timestamp and replaces it. Posts run one at a time. The document bytes are zeroed after use. Nothing logs.
  *     The document, the lane seal, the 409/410 correction and the deadline are the same for every audience.
- * Named gaps: the posted story is not stored or listed here and is not synced to this account's other devices.
+ * Media posts retain a protected local copy and share the same audience rules.
  */
 export const maxStoryCorrections = 2;
 /** One story send's own deadline (as messages-api.ts typingSendDeadlineMs): past it the send counts as failed, the post moves on. */
@@ -57,8 +58,17 @@ export interface StoryPosterPorts {
   timer(fn: () => void, ms: number): () => void;
   /** MSGR-23.22-DESKTOP: the custom lists (story-lists.ts), or null. REQUIRED, so main.ts cannot forget it; an absent / null one answers `unavailable` for a list audience. */
   lists(): StoryLists | null;
+  media?: {
+    upload(ref: string): Promise<MediaUpload | null>;
+    save(store: StoriesStore, author: string, timestamp: number, upload: MediaUpload): Promise<boolean>;
+  };
 }
-export interface StoryPoster { post(input: StoryPostInput): Promise<StoryPostState> }
+type MediaUpload = NonNullable<Awaited<ReturnType<Attachments['storyUpload']>>>;
+export interface StoryPoster {
+  post(input: StoryPostInput): Promise<StoryPostState>;
+  postMedia(input: { ref: string; audience: string }): Promise<StoryPostState>;
+  clear(): Promise<void>;
+}
 
 /** The renderer's input as encodeStory will take it plus its audience ('my-story' or a list ref), or null (refused whole). */
 export function storyInput(input: unknown): { text: StoryText; link: string | null; audience: string } | null {
@@ -87,25 +97,37 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
     }
     return false;
   }
+  function audienceFor(store: StoriesStore, own: string, audienceRef: string): { audience: string[]; audienceKey: string } | 'refused' | 'unavailable' {
+    let audience: string[], audienceKey = 'my-story';
+    if (audienceRef === 'my-story') {
+      try { audience = myStoryAudience(store, own, () => ports.members()); } catch { return 'unavailable'; }
+    } else {
+      // A list ref: unknown / stale = refused, an unreadable record (or no lists service) = unavailable, never a silent `posted`.
+      const lists = ports.lists?.() ?? null;
+      if (!lists) return 'unavailable';
+      let list: ReturnType<StoryLists['resolve']>;
+      try { list = lists.resolve(audienceRef); } catch { return 'unavailable'; }
+      if (!list) return 'refused';
+      try { audience = customListAudience(store, own, () => ports.members(), list.members); } catch { return 'unavailable'; }
+      audienceKey = `list:${list.id}`;
+    }
+    return { audience, audienceKey };
+  }
+  let mediaPending: { store: StoriesStore; ref: string; audienceKey: string; timestamp: number; upload: MediaUpload; reached: Set<string> } | null = null;
+  function clearMedia() {
+    mediaPending?.upload.file.key.fill(0);
+    mediaPending?.upload.sealed.fill(0);
+    mediaPending = null;
+  }
   return Object.freeze({
     post: (input: StoryPostInput) => serial(async (): Promise<StoryPostState> => {
       const story = storyInput(input);
       if (!story) return 'refused';
       const store = ports.store(), own = ports.ownAci(), lane = ports.lane();
       if (!store || !own || !lane) return 'unavailable';
-      let audience: string[], audienceKey = 'my-story';
-      if (story.audience === 'my-story') {
-        try { audience = myStoryAudience(store, own, () => ports.members()); } catch { return 'unavailable'; }
-      } else {
-        // A list ref: unknown / stale = refused, an unreadable record (or no lists service) = unavailable, never a silent `posted`.
-        const lists = ports.lists?.() ?? null;
-        if (!lists) return 'unavailable';
-        let list: ReturnType<StoryLists['resolve']>;
-        try { list = lists.resolve(story.audience); } catch { return 'unavailable'; }
-        if (!list) return 'refused';
-        try { audience = customListAudience(store, own, () => ports.members(), list.members); } catch { return 'unavailable'; }
-        audienceKey = `list:${list.id}`;
-      }
+      const target = audienceFor(store, own, story.audience);
+      if (typeof target === 'string') return target;
+      const { audience, audienceKey } = target;
       const key = createHash('sha256').update(JSON.stringify([story.text.body, story.text.background, story.text.font, story.link, audienceKey])).digest('hex');
       if (pending?.store !== store || pending.key !== key) {
         const timestamp = Math.max(ports.now(), last + 1);
@@ -122,6 +144,34 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
       } finally { doc.fill(0); }
       if (audience.some((aci) => !post.reached.has(aci))) return 'failed';
       if (pending === post) pending = null;
+      return 'posted';
+    }),
+    clear: () => serial(async () => { pending = null; clearMedia(); }),
+    postMedia: ({ ref, audience: audienceRef }: { ref: string; audience: string }) => serial(async (): Promise<StoryPostState> => {
+      const store = ports.store(), own = ports.ownAci(), lane = ports.lane(), media = ports.media;
+      if (!store || !own || !lane || !media || !storiesEnabled(store)) return 'unavailable';
+      if (!/^[0-9a-f]{32}$/.test(ref)) return 'refused';
+      const target = audienceFor(store, own, audienceRef);
+      if (typeof target === 'string') return target;
+      if (mediaPending?.store !== store || mediaPending.ref !== ref) {
+        clearMedia();
+        const upload = await media.upload(ref);
+        if (!upload) return 'failed';
+        last = Math.max(ports.now(), last + 1);
+        mediaPending = { store, ref, audienceKey: target.audienceKey, timestamp: last, upload, reached: new Set() };
+      }
+      const item = mediaPending;
+      if (item.audienceKey !== target.audienceKey) return 'refused';
+      const document = encodeMediaStory(item.timestamp, item.upload.file);
+      try {
+        for (const aci of target.audience.filter((recipient) => !item.reached.has(recipient))) {
+          if (ports.store() !== store || !storiesEnabled(store)) { clearMedia(); return 'unavailable'; }
+          if (await reach(lane, aci, item.timestamp, document)) item.reached.add(aci);
+        }
+      } finally { document.fill(0); }
+      if (target.audience.some((aci) => !item.reached.has(aci))) return 'failed';
+      if (!(await media.save(store, own, item.timestamp, item.upload))) return 'failed';
+      clearMedia();
       return 'posted';
     }),
   });

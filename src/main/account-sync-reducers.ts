@@ -1,3 +1,4 @@
+import { directCutoff } from './conversation-cutoff.js';
 import { canonicalJson } from './sync-codec.js';
 import { backupStatusConsistent, familyOf, syncedLinkIdPattern, syncedLinkKeyPattern, syncedUsernamePattern, type BackupPlan, type BackupState, type DraftScope, type Folder,
   type LinkedEvent, type LinkedFamily } from './account-sync-codec.js';
@@ -171,6 +172,7 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     const content = e.content, { destinationAci, timestamp } = e, msg = messageKey(own, timestamp), key = `sent:${msg}`;
     if (state.versions[key] || deleted(state, msg)) return null;
     return { set: { [key]: [timestamp, destinationAci] }, drop: [], effect: async (ports) => {
+      if (timestamp <= (directCutoff(ports.store, destinationAci) ?? -1)) return;
       const conversation = directWith(appliedOrNull(ports.store), destinationAci);
       if (!conversation) return;
       const expiresAt = content.expireTimerSeconds ? timestamp + content.expireTimerSeconds * 1000 : null;
@@ -236,6 +238,7 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     if (e.kind !== 'sentSync' || e.content.kind !== 'timerUpdate') return null;
     const seconds = e.content.expireTimerSeconds, at = e.content.timestamp, destination = e.destinationAci;
     return lww(state, `timer:${destination}`, [at, String(seconds)], async (ports) => {
+      if (at <= (directCutoff(ports.store, destination) ?? -1)) return;
       await conversationField(destination, 'timerSeconds', seconds)(ports);
       const id = directWith(appliedOrNull(ports.store), destination)?.id ?? ports.drafts?.conversationFor('direct', destination) ?? null;
       if (id !== null) await ports.history?.recordMessageHistory([{ conversationId: id, id: systemTimerId(at, seconds), at, outgoing: false, text: '', expiresAt: null, system: seconds }]);
@@ -291,6 +294,7 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
   // MSGR-14.1-DESKTOP: a chat's draft is last-writer-wins per chat identity (draft:<scope>:<target>); the winning text lands in
   // the msgr-drafts/1 record of the chat it names, when this computer lists one (else it is only recorded, inventing nothing).
   draftSync: (state, e) => (e.kind !== 'draftSync' ? null : lww(state, draftKey(e.scope, e.target), [e.timestamp, e.text], async (ports) => {
+    if (e.scope === 'direct' && e.timestamp <= (directCutoff(ports.store, e.target) ?? -1)) return;
     const id = ports.drafts?.conversationFor(e.scope, e.target) ?? null;
     if (id !== null) await ports.drafts?.saveDraft(id, e.text, e.timestamp);
   })),

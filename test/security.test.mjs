@@ -47,12 +47,12 @@ test('the request filter fails closed on a malformed renderer root', () => {
     assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
   }
 });
-test('the renderer CSP admits only bundled scripts and media and the page loads exactly the reviewed scripts listed below, no inline script', async () => {
+test('the renderer CSP admits bundled scripts and local media only and the page loads exactly the reviewed scripts listed below, no inline script', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
-  // MSGR-20.3-DESKTOP: media-src 'self' (the bundled message sounds) and nothing wider.
-  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+  // Bundled sounds and in-memory video blobs are the only allowed media sources.
+  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'");
   // update.js (MSGR-16.17-DESKTOP), link.js (MSGR-12.6-DESKTOP), settings.js (MSGR-12.9-DESKTOP), footer.js
   // (MSGR-12.10-DESKTOP), delivery.js (MSGR-12.12-DESKTOP), sync.js (MSGR-12.7-DESKTOP), the authority-free workspace
   // UI state ui.js (MSGR-13.1-DESKTOP), the chat list chats.js (MSGR-13.2-DESKTOP), on-device search search.js
@@ -69,7 +69,7 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
     [['src="./update-offer.js" defer', ''], ['src="./emoji-only.js" defer', ''], ['src="./verified-badge.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       // MSGR-12.13-DESKTOP: onboarding.js right after sync.js (ui.js observes the #onboarding route it writes, whatever the order).
       ['src="./delivery.js" defer', ''], ['src="./sync.js" defer', ''], ['src="./onboarding.js" defer', ''], ['src="./chats.js" defer', ''], ['src="./ui.js" defer', ''],
-      ['src="./search.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],
+      ['src="./search.js" defer', ''], ['src="./conversation-video.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],
       ['src="./requests.js" defer', ''], ['src="./compose.js" defer', ''], ['src="./typing.js" defer', ''], ['src="./quote.js" defer', ''], ['src="./viewer.js" defer', ''],
       // MSGR-14.16-DESKTOP: the link preview script, last of the head scripts (after compose.js, whose data-sends it observes).
       ['src="./gif.js" defer', ''], ['src="./preview.js" defer', ''],
@@ -104,7 +104,7 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
       ['src="./settings-nav.js" defer', ''], ['src="./settings-sections.js" defer', ''],
       // MSGR-23.4-DESKTOP: the Stories list and the Privacy Stories switch, after the Settings list (it hands Story settings to it).
       // MSGR-23.20-DESKTOP: New story right after it (its openers are the Stories column's My story card and New story button).
-      ['src="./stories.js" defer', ''], ['src="./story-compose.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
+      ['src="./stories.js" defer', ''], ['src="./story-compose.js" defer', ''], ['src="./story-media.js" defer', ''], ['src="./licenses.js" defer', ''], ['src="./release-notes.js" defer', ''],
       ['src="./about.js" defer', ''],
       // MSGR-16.1-DESKTOP: the privacy script (Settings > Privacy), before the appearance script.
       ['src="./privacy.js" defer', ''],
@@ -121,7 +121,7 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'contact-profile.js', 'story-compose.js', 'press.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'contact-profile.js', 'story-compose.js', 'story-media.js', 'press.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

@@ -106,6 +106,7 @@ export interface Chats {
   rows(): readonly ChatRow[];
   /** The rows (same order) with their folder identity (MSGR-13.4-DESKTOP; main process only); [] when unlinked or unreadable. */
   members(): readonly ChatMember[];
+  directIds(peer: string): readonly string[];
   /** Current typing switch, listed direct peer and the shared block rule (blockDecides), without deriving rows; main process only, fail closed. */
   typingMayLeave(peerAci: string): boolean;
   /** MSGR-11.213-DESKTOP: the peers of `peerAcis` typingMayLeave admits, over ONE fresh read for all of them (main process only, fail closed). */
@@ -154,7 +155,7 @@ export interface Chats {
    * MSGR-13.7-DESKTOP: Delete (this device only): the local tombstone of `conversationId` at now (hidden until newer activity) and
    * its activity entry dropped, in one write. Throws on an off-schema record (never overwritten) or a closed store.
    */
-  removeLocal(conversationId: string): Promise<void>;
+  removeLocal(conversationId: string, through?: number): Promise<void>;
   /**
    * MSGR-33.14-DESKTOP (group-wipe.ts): a wiped group's conversation leaves no trace here: its activity, chat-removed and chat-started
    * entries are dropped (each only when present, so a re-run writes nothing) and NO tombstone is written. Throws on an off-schema record
@@ -400,6 +401,12 @@ export function createChats(ports: ChatsPorts): Chats {
     linked: () => ports.linked(),
     rows: () => Object.freeze(safe(rowsOf, [])),
     members: () => Object.freeze(safe(membersOf, [])),
+    directIds: (peer: string) => {
+      const v = view();
+      if (!v) return [];
+      return [...new Set([...(v.applied?.conversations ?? []).filter((c) => c.kind === 'direct' && c.recipientAci === peer).map((c) => c.id),
+        ...v.started.filter((c) => c.recipientAci === peer).map((c) => c.id)])];
+    },
     typingMayLeave,
     typingMayShow,
     typingMayLeaveGroup: (groupId: string) => typingMayShowGroups([groupId]).has(groupId),
@@ -469,14 +476,16 @@ export function createChats(ports: ChatsPorts): Chats {
         return a ? Object.freeze({ at: a.lastActivityAt, unreadCount: a.unreadCount, mentioned: a.mentioned }) : null;
       } catch { return null; }
     },
-    removeLocal: (id: string) => serial(async () => {
+    removeLocal: (id: string, through?: number) => serial(async () => {
       if (!conversationId(id)) throw new Error('remove refused');
       const store = ports.store();
       if (!store) throw new Error('device store closed');
       const removed = readList<Removed>(store, removedRecordId, removedFormat, 'removed', validRemoved, maxRemovedConversations);
       const activity = readList<ActivityEntry>(store, activityRecordId, activityFormat, 'activity', validActivity, maxActivityRecords);
       // Bounded: past the cap the oldest tombstone goes (a chat removed that long ago is the one least likely to be re-sent).
-      const next = [...removed.filter((r) => r.conversationId !== id), { conversationId: id, removedAt: ports.now() }].slice(-maxRemovedConversations);
+      if (through !== undefined && activity.some((a) => a.conversationId === id && a.lastActivityAt > through)) return;
+      const removedAt = Math.max(through ?? ports.now(), removed.find((r) => r.conversationId === id)?.removedAt ?? 0);
+      const next = [...removed.filter((r) => r.conversationId !== id), { conversationId: id, removedAt }].slice(-maxRemovedConversations);
       // The tombstone lands first: an interrupted delete still hides the chat; the activity entry (unread, time) goes next.
       await store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: next });
       if (activity.some((a) => a.conversationId === id)) await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: activity.filter((a) => a.conversationId !== id) });

@@ -1,4 +1,5 @@
 import { acceptedPeers, readAccountState, type AccountState } from './account-sync-reducers.js';
+import { directCutoff } from './conversation-cutoff.js';
 import type { ChatMember } from './chats.js';
 import { maxBatchMessages, type DeliveredEnvelope, type SendAnswer } from './delivery-codec.js';
 import type { MessageRefusal } from './messages-api.js';
@@ -18,6 +19,12 @@ export type AccountVersions = AccountState['versions'];
  * never treating "unknown" as "none deleted".
  */
 export const accountVersions = (r: Ready | null): AccountVersions | null => (r ? readAccountState(r.store).versions : null);
+
+/** Decrypt old mail to advance the ratchet, then keep it out of the disbanded chat. */
+export function disbandedMessage(r: Ready, peer: string, doc: ReturnType<typeof decodePeerDocument>, group: string | null): boolean {
+  return group === null && (doc?.kind === 'text' || doc?.kind === 'attachment')
+    && doc.timestamp <= (directCutoff(r.store, peer) ?? -1);
+}
 
 type Conversations = NonNullable<ReturnType<typeof readApplied>>['conversations'];
 /**

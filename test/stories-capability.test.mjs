@@ -19,7 +19,7 @@ const call = (handlers, channel, payload) => dispatchCapability(handlers, { send
 
 test('MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field', () => {
   // MSGR-23.20-DESKTOP: stories.post follows them (one more channel after the three); MSGR-23.22-DESKTOP: the five custom-list channels after that.
-  assert.deepEqual(Object.keys(capabilities).slice(-25, -22), ['stories.status', 'stories.list', 'stories.setEnabled']);
+  assert.deepEqual(Object.keys(capabilities).slice(-28, -25), ['stories.status', 'stories.list', 'stories.setEnabled']);
   assert.deepEqual(capabilities['stories.status'], { request: {}, response: { schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['stories.list'], { request: { index: 'number' },
     response: { schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' } });
@@ -214,14 +214,14 @@ test('MSGR-23.20 AC5: the boundary relays the poster\'s state; failed carries th
 test('MSGR-23.4: main.ts composes stories as the ONE store-backed service: handed to the message path, swept at launch before the link flow, served while linked, stopped at quit', async () => {
   const main = await read('src/main/main.ts');
   assert.match(main, /import \{ createStories \} from '\.\/stories\.js';/); assert.match(main, /import \{ storiesBoundary \} from '\.\/stories-boundary\.js';/);
-  assert.match(main, /const stories = createStories\(\{ store: \(\) => openStore, now: Date\.now, timer: \(fn, ms\) => \{ const t = setTimeout\(fn, ms\); t\.unref\(\);/);
+  assert.match(main, /const stories = createStories\(\{ store: \(\) => openStore, ownAci, now: Date\.now, timer: \(fn, ms\) => \{ const t = setTimeout\(fn, ms\); t\.unref\(\);/);
   assert.match(main, /const stories = createStories\([^\n]*members: \(\) => chats\.members\(\)/, 'local acceptance comes from the production chat list');
   const compose = main.slice(main.indexOf('export async function composeLink'), main.indexOf('// Unlinking (MSGR-12.9-DESKTOP)'));
   assert.ok(compose.indexOf('await stories.start()') > 0 && compose.indexOf('await stories.start()') < compose.indexOf('link = createLinkFlow('), 'swept before the link flow exists');
   const messages = main.slice(main.indexOf('function composeMessages'), main.indexOf('// Encrypted attachments'));
   assert.match(messages, /stories: \(\) => stories,/);
   // MSGR-23.20-DESKTOP: the boundary also takes the story poster, served under the same linked condition.
-  assert.match(main, /\.\.\.storiesBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? stories : null\), \(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? storyPoster : null\)\)/);
+  assert.match(main, /\.\.\.storiesBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? stories : null\), \(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? storyPoster : null\),\s*ownStoryMedia, \(\) => protection\.revealAllowed\(\)\)/);
   assert.match(main, /app\.on\('will-quit', \(\) => \{[^\n]*stories\.stop\(\);/);
   const unlink = main.slice(main.indexOf('closeStore: async'), main.indexOf('wipeState: (pending)'));
   assert.ok(unlink.indexOf('stories.stop()') < unlink.indexOf('openStore = null'), 'timer work is cancelled before unlink removes the store port');
