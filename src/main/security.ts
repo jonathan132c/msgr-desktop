@@ -35,7 +35,7 @@ export function mayVoiceMediaRequest(url: string, entry: string): boolean {
 
 /** Shared listing cap; kept here so response validation and sync-boundary need no runtime cycle. */
 export const maxListedConversations = 500;
-type FieldType = 'string' | 'number' | 'boolean' | 'conversationRows' | 'recordDevices' | 'memberRows';
+type FieldType = 'string' | 'number' | 'boolean' | 'conversationRows' | 'recordDevices' | 'memberRows' | 'mediaBytes';
 type FieldSpec = Readonly<Record<string, FieldType>>;
 type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 'noteToSelf'; onTop: boolean }>;
 /**
@@ -93,22 +93,14 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * served by messages-boundary.ts: the composer's send (an opaque row ref and the text in; a state and the opaque message ref
  * out) and the chat's draft read/write by the same row ref, each re-derived against the chats listed now and refused whole
  * on any doubt; the text leaves the main process only as libsignal ciphertext, and none carries an aci, conversation id or key.
- * attachments.begin, attachments.append, attachments.send, attachments.pick, attachments.save and attachments.retry
- * (MSGR-14.10-DESKTOP) are served by attachments-boundary.ts: a dropped/pasted file's declaration and its bytes as bounded
- * base64 chunks (sealed at once in the main process, the cap checked on the sealed size first), the upload + 1:1 send by
- * opaque staging and row refs, the main-process OS picker (no path crosses), the explicit Save through the main-process save
- * dialog (plaintext written only to the chosen path) and a failed download's re-fetch by opaque message ref; messages.list
- * rows gain kind / fileLabel / sizeLabel / attachmentState. None carries a path, URL, attachment id, aci or key.
+ * Attachment channels stage encrypted file sends and use opaque chat and message refs. The video picker is limited
+ * to videos. Playback passes only the verified video's bounded bytes after checking window protection and live history.
  * attachments.thumbnail (MSGR-14.20-DESKTOP, attachments-boundary.ts): an image message's thumbnail by its opaque message
  * ref, as a state, a size and raw RGBA bytes (standard base64) derived in the isolated media worker from the SANITIZED image
  * only; the window media protection (media-protection.ts) is consulted first, so while the window is hidden, the screen
  * locked or the computer unlinked the answer is `protected` with no pixels. Raw pixels, never a URL: the renderer paints
  * them with putImageData, so the CSP stays default-src 'none' with no img-src. No path, URL, id, key or metadata crosses.
- * attachments.image (MSGR-14.11-DESKTOP, attachments-boundary.ts): the image viewer's picture of a live image message by the
- * same opaque message ref and in the same shape (state, size, raw RGBA as standard base64), decoded on demand in the isolated
- * media worker from the SANITIZED image and bounded to a long edge of viewEdge (1600 px); the same window media protection,
- * unchanged, is consulted before and after the decode (`protected`, no pixels). Nothing is stored and no URL, path, id, key or
- * metadata crosses; download and decrypt failures stay the distinct `transport` / `decrypt` states.
+ * attachments.image returns the live, sanitized image's bounded RGBA after the same protection checks.
  * attachments.animation (MSGR-14.12-DESKTOP, attachments-boundary.ts, kept right after attachments.image): a live GIF message's
  * inline player frames by the same opaque message ref: a state, one frame size, the frame count, the play count (0 = loop
  * forever), the space-joined per-frame delays in ms and every frame's raw RGBA concatenated (standard base64), composited and
@@ -331,6 +323,9 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', ok: 'boolean' }) as FieldSpec }),
   'attachments.send': Object.freeze({ request: Object.freeze({ ref: 'string', chatRef: 'string', caption: 'string' }) as FieldSpec, response: attachmentSent }),
   'attachments.pick': Object.freeze({ request: Object.freeze({ chatRef: 'string', caption: 'string' }) as FieldSpec, response: attachmentSent }),
+  'attachments.pickVideo': Object.freeze({ request: Object.freeze({ chatRef: 'string' }) as FieldSpec, response: attachmentSent }),
+  'attachments.video': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
+    response: Object.freeze({ schemaVersion: 'number', state: 'string', mime: 'string', bytes: 'mediaBytes' }) as FieldSpec }),
   'attachments.save': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', saved: 'boolean' }) as FieldSpec }),
   'attachments.retry': Object.freeze({ request: Object.freeze({ messageRef: 'string' }) as FieldSpec,
@@ -489,6 +484,8 @@ export interface CapabilityContract extends GroupsContract, StoriesContract {
   'attachments.append': { request: { ref: string; bytes: string }; response: { schemaVersion: number; ok: boolean } };
   'attachments.send': { request: { ref: string; chatRef: string; caption: string }; response: AttachmentSent };
   'attachments.pick': { request: { chatRef: string; caption: string }; response: AttachmentSent };
+  'attachments.pickVideo': { request: { chatRef: string }; response: AttachmentSent };
+  'attachments.video': { request: { messageRef: string }; response: { schemaVersion: number; state: string; mime: string; bytes: Uint8Array } };
   'attachments.save': { request: { messageRef: string }; response: { schemaVersion: number; saved: boolean } };
   'attachments.retry': { request: { messageRef: string }; response: { schemaVersion: number; found: boolean; state: string } };
   'attachments.thumbnail': { request: { messageRef: string }; response: ImagePixels };
@@ -579,7 +576,8 @@ function exactRecord(value: unknown, spec: FieldSpec): value is Record<string, u
     const field = Object.getOwnPropertyDescriptor(value, f);
     return field !== undefined && 'value' in field && (spec[f] === 'conversationRows' ? conversationRows(field.value) : spec[f] === 'recordDevices'
       ? recordDevices(field.value, (row) => exactRecord(row, recordDevice)) : spec[f] === 'memberRows' // MSGR-15.4-DESKTOP: the group roster's rows
-        ? memberRows(field.value, (row) => exactRecord(row, memberRowSpec as FieldSpec)) : typeof field.value === spec[f]);
+        ? memberRows(field.value, (row) => exactRecord(row, memberRowSpec as FieldSpec)) : spec[f] === 'mediaBytes'
+          ? field.value instanceof Uint8Array && field.value.byteLength <= 100 * 1024 * 1024 : typeof field.value === spec[f]);
   });
 }
 /** Only dense, ordinary arrays of closed data rows. Never invoke a row/array accessor while validating. */

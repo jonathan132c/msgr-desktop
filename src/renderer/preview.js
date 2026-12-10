@@ -245,7 +245,7 @@
           if (!box || row.parentNode !== transcript || row.dataset.previewText === body) continue;
           row.dataset.previewText = body;
           cardOf(box)?.remove();
-          if (chat === '' || !httpsLink(body) || row.dataset.kind === 'attachment') continue;
+          if (chat === '' || !httpsLink(body) || ['attachment', 'video'].includes(row.dataset.kind)) continue;
           const a = await bridge.invoke('preview.card', { chatRef: chat, messageRef: String(row.dataset.messageRef ?? '') }).catch(() => null);
           transcript.dataset.cards = String(++cards);
           if (selectedRef() !== chat) { delete row.dataset.previewText; stale = load; again = true; break; }

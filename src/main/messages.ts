@@ -327,7 +327,7 @@ export function createMessages(ports: MessagePorts): Messages {
   }
 
   async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number, quote: string | null = null, viewOnce = false,
-    preview: StoredPreview | null = null, versions: AccountVersions | null = null) {
+    preview: StoredPreview | null = null, versions: AccountVersions | null = null, absoluteExpiry?: number) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
     const r = ready(), msg = messageKey(author, timestamp);
@@ -339,7 +339,7 @@ export function createMessages(ports: MessagePorts): Messages {
     // MSGR-14.7-DESKTOP: a message this account deleted (here or on the phone, even before it arrived) is never stored again.
     if (state?.[`delete:${msg}`] !== undefined) return;
     const fresh = await history.recordMessageHistory([{ conversationId, id: msg, at: timestamp, outgoing: false,
-      text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null, quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}) }]);
+      text: body.slice(0, maxSendLength), expiresAt: absoluteExpiry ?? (timer > 0 ? ports.now() + timer * 1000 : null), quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}) }]);
     if (fresh === 0) return;
     // MSGR-14.5-DESKTOP: this account's reaction to it, synced before it arrived (an out-of-order backlog), lands now.
     try { if (r && state) await replayOwnReaction(state, history, conversationId, msg, r.ctx.aci); } catch { /* fail closed: none */ }
@@ -411,17 +411,17 @@ export function createMessages(ports: MessagePorts): Messages {
         // Typing without a groupId, like a receipt, only outside a group envelope: the sender's 1:1 conversation.
         else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
         else if (doc?.kind === 'attachment' && verdict.conversation !== null && (doc.groupId ?? null) === verdict.group) {
-          // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
-          // MSGR-6.13-DESKTOP: a group document is applied only to the group its envelope names (verdict.group, authorized above); another group's, a missing id in a group envelope or a groupId in a 1:1 envelope falls through to `unsupported`.
-          // MSGR-11.112-DESKTOP: an unreadable account state throws here: `unavailable`, no pointer and no row (fails closed).
           const sink = ports.attachments?.() ?? null, versions = sink ? accountVersions(r) : null;
           if (!sink) refusal = 'unavailable';
           else if (versions?.[`delete:${messageKey(aci, doc.timestamp)}`] !== undefined) { /* MSGR-14.7-DESKTOP: deleted for this account: no pointer, no row */ }
-          // Only an accepted (or locally started) chat downloads unasked; a request's file waits for the user's Try again.
-          else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
-            // MSGR-14.4-DESKTOP: a view-once file marks its row view-once: never quotable, never resolved through a quote (the same state read).
-            await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer, null, doc.attachments.some((a) => a.viewOnce), null, versions); }
-          // MSGR-14.17-DESKTOP: an accepted attachment message ends the sender's typing as a text does (also when deleted for me: they sent it); never a refused one.
+          else {
+            const maxLifetime = Math.min(...doc.attachments.map((file) => file.expireAfterSendSeconds ?? Infinity));
+            const expiry = Number.isFinite(maxLifetime) ? Math.min(doc.timestamp, ports.now()) + Math.min(maxLifetime, doc.expireTimerSeconds ?? Infinity) * 1000 : undefined;
+            if (expiry === undefined || expiry > ports.now()) {
+              await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
+              await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer, null, doc.attachments.some((a) => a.viewOnce), null, versions, expiry);
+            }
+          }
           if (sink) ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
         } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
@@ -514,7 +514,7 @@ export function createMessages(ports: MessagePorts): Messages {
       return Object.freeze({ state, messageRef: messageRef(m.id, id) });
     },
     async sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number, groupId: string | null) => Buffer,
-      recorded: (messageRef: string) => Promise<void>, recording?: RecordingSend): Promise<SendResult> {
+      recorded: (messageRef: string) => Promise<void>, recording?: RecordingSend, expiryCap?: number): Promise<SendResult> {
       const m = member(rowRef);
       if (!m || typeof caption !== 'string' || caption.length > maxSendLength || typeof encode !== 'function') throw new Error('send refused');
       const r = ready(), history = ports.history(), chats = ports.chats();
@@ -523,7 +523,8 @@ export function createMessages(ports: MessagePorts): Messages {
       if (!r || !history || !chats || !live()) return unavailable;
       const to = attachmentDestination(r, m, recording !== undefined); // MSGR-6.13-DESKTOP: a group goes through the group lane (one batch); no own-device kind carries an attachment (named gap)
       if (!to) { counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' }); }
-      const timestamp = Math.max(ports.now(), lastSent + 1), timer = m.timerSeconds, id = messageKey(r.ctx.aci, timestamp), ref = messageRef(m.id, id);
+      const timestamp = Math.max(ports.now(), lastSent + 1), id = messageKey(r.ctx.aci, timestamp), ref = messageRef(m.id, id);
+      const timer = expiryCap === undefined ? m.timerSeconds : Math.min(m.timerSeconds || expiryCap, expiryCap);
       lastSent = timestamp;
       const groupId = 'groupId' in to ? to.groupId : null, activity = { at: timestamp, unreadCount: 0, mentioned: false };
       const row = { conversationId: m.id, id, at: timestamp, outgoing: true, text: caption, expiresAt: timer > 0 ? timestamp + timer * 1000 : null };

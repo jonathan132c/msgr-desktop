@@ -359,7 +359,7 @@ test('the markup holds the design\'s Multi toggle, hint and column strip; multic
   // The "+N" buttons sit beside the rows, outside the Chats listbox (no control nested in a row button).
   // MSGR-11.77-DESKTOP: the row menu shares the wrapper's cell, first (folders-ui.test.mjs pins it).
   assert.match(html, /<div class="chat-rows-wrap"><div id="row-menu" [^\n]*?<\/div><\/div><div id="chat-rows" class="chat-rows" role="listbox" aria-label="Chats"><\/div><div id="chat-row-adds" class="chat-row-adds" role="group" aria-label="Open in a new window" hidden><\/div><\/div>/);
-  assert.match(html, /<script src="\.\/search\.js" defer><\/script><script src="\.\/multichat\.js" defer><\/script>/);
+  assert.match(html, /<script src="\.\/search\.js" defer><\/script><script src="\.\/conversation-video\.js" defer><\/script><script src="\.\/multichat\.js" defer><\/script>/);
   const source = await read('src/renderer/multichat.js');
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   assert.deepEqual([...source.matchAll(/invoke\('([a-zA-Z.]+)'/g)].map((m) => m[1]), ['chats.setLayout', 'chats.layout'], 'only the two layout channels');

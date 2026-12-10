@@ -1,7 +1,7 @@
 import { createHash, randomBytes, type Hash } from 'node:crypto';
 import type { AttachmentDialogs, AttachmentRoutes, PickedFile, SignedTransfer } from './attachment-ports.js';
 import { attachmentMaxBytes, chunkPlaintextBytes, createChunkSealer, encodeAttachment, fitsCap, keyBytes, maxContentType, maxFileName, nonceBytes, openChunks, openedLength,
-  sealedDigest, sealedLength, yieldTurn, type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
+  sealedDigest, sealedLength, videoLifetimeSeconds, yieldTurn, type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
 import type { ChatMember } from './chats.js';
 import type { RecordingBatch } from './recording-publication.js';
 import type { DeviceStore } from './device-store.js';
@@ -86,7 +86,7 @@ export { maxImageBytes, thumbRecordId };
 export type BeginState = 'open' | 'too-large' | 'unavailable';
 export type AttachmentSendState = SendState | 'too-large' | 'failed' | 'incomplete' | 'cancelled' | ImageRefusal;
 export type AttachmentState = 'sent' | 'downloading' | 'ready' | 'transport' | 'decrypt';
-export type AttachmentRow = Readonly<{ fileLabel: string; sizeLabel: string; state: AttachmentState; voice?: boolean; durationMs?: number }>;
+export type AttachmentRow = Readonly<{ fileLabel: string; sizeLabel: string; state: AttachmentState; voice?: boolean; video?: boolean; durationMs?: number }>;
 /** Optional tails preserve older encrypted records. Unknown view-once status is never playable. */
 export type StoredFile = { attachmentId: string; contentType: string; key: string; nonce: string; digest: string; size: number; fileName: string | null; stored: boolean;
   duration?: number | null; viewOnce?: boolean };
@@ -149,7 +149,7 @@ export interface Attachments {
   /** Uploads a fully appended staged file and sends it to the listed chat `chatRef` (a direct chat or, MSGR-6.13-DESKTOP, a group); throws on an unknown ref. */
   send(ref: string, chatRef: string, caption: string): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
   /** The OS picker, then the same ingest and send (no path crosses to the renderer). */
-  pick(chatRef: string, caption: string): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
+  pick(chatRef: string, caption: string, video?: boolean): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
   /** Explicit Save of a ready attachment message: false when not ready or cancelled. */
   save(messageRef: string): Promise<boolean>;
   /** Re-fetches a failed download (a fresh download-url + ciphertext); the resulting state, or null for no such message. */
@@ -166,6 +166,7 @@ export interface Attachments {
   image(messageRef: string): Promise<ViewImage>;
   /** MSGR-14.12-DESKTOP: the inline player frames of a live GIF message, derived on demand (attachment-animation.ts); throws like thumbnail(). */
   animation(messageRef: string, requestRef: string): Promise<Animation>;
+  video(messageRef: string, reveal: () => boolean): Promise<{ mime: string; bytes: Buffer } | null>;
   /** Cancels one opaque animation request; allowed even while media is protected. */
   cancelAnimation(requestRef: string): void;
   /** Main-only handoff. Caller owns and zeroes the bytes; abort zeroes an in-flight opening immediately. */
@@ -397,6 +398,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
   };
 
   /** Holds the slot while its upload is in flight, and afterwards only when it `failed` (the one answer the renderer keeps a retry ref for). */
+  const videoStages = new Set<string>();
   async function sendStaged(ref: string, chatRef: string, caption: string, signal = aborts.signal, eligible: () => boolean = () => true,
     commit?: () => boolean) {
     const s = staged.get(ref);
@@ -444,6 +446,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       attachmentId = ticket.attachmentId;
     } catch { return answer(live() ? 'failed' : 'cancelled'); }
     if (!live()) return answer('cancelled');
+    const timedVideo = videoStages.has(ref);
     const file = { attachmentId, contentType: s.type, digest, key: s.key, nonce: s.nonce, size: s.size, viewOnce: false,
       fileName: s.name === '' ? null : s.name, width: null, height: null, duration: s.duration };
     const blob = storedAttachmentId(attachmentId);
@@ -452,7 +455,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
     if (batch) signal.addEventListener('abort', retire, { once: true });
     let committed = false;
     try {
-      return await messages.sendAttachment(chatRef, caption, (timestamp, timer, groupId) => encodeAttachment({ timestamp, attachments: [file],
+      return await messages.sendAttachment(chatRef, caption, (timestamp, timer, groupId) => encodeAttachment({ timestamp, attachments: [
+        timedVideo ? { ...file, expireAfterSendSeconds: timer } : file],
         body: caption === '' ? null : caption, expireTimerSeconds: timer > 0 ? timer : null, ...(groupId ? { groupId } : {}) }), async (messageRef) => {
         await store.putAttachment(blob, ciphertext, batch);
         if (commit && !live()) return;
@@ -461,7 +465,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         // MSGR-14.20-DESKTOP: the sender's thumbnail, decoded from the same sanitized bytes that were sealed.
         if (thumb) { await writeThumb(store, messageRef, thumb); moved(messageRef); }
         await write(store, messageRef, { format: attachmentFormat, outgoing: true, state: 'sent', files: [stored] }, batch);
-      }, batch && commit ? { batch, signal, eligible: live, published: () => { committed = true; commit(); } } : undefined);
+      }, batch && commit ? { batch, signal, eligible: live, published: () => { committed = true; commit(); } } : undefined, timedVideo ? videoLifetimeSeconds : undefined);
     } finally {
       if (!commit || committed || !live()) drop(ref);
       signal.removeEventListener('abort', retire);
@@ -531,20 +535,24 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         },
       };
     },
-    async pick(chatRef: string, caption: string) {
+    async pick(chatRef: string, caption: string, video = false) {
       if (!isRef(chatRef) || !ports.chats()?.members().some((m) => m.row.ref === chatRef)) throw new Error('attachment refused');
-      const path = await ports.dialogs.pick();
+      const path = await ports.dialogs.pick(video);
       const picked = path === null ? null : await ports.readPicked(path);
       if (!picked) return Object.freeze({ state: 'cancelled' as const, messageRef: '' });
+      if (video && !/^video\//i.test(picked.type)) return Object.freeze({ state: 'unsupported' as const, messageRef: '' });
       const opened = self.begin({ name: picked.name, type: picked.type, size: picked.size });
       if (opened.state !== 'open') return Object.freeze({ state: opened.state === 'too-large' ? 'too-large' as const : 'unavailable' as const, messageRef: '' });
       try { for await (const chunk of picked.chunks()) for (let at = 0; at < chunk.length; at += maxAppendBytes) self.append(opened.ref, chunk.subarray(at, at + maxAppendBytes)); } catch {
         drop(opened.ref); return Object.freeze({ state: 'incomplete' as const, messageRef: '' });
       }
       // The renderer holds no ref for a picker send, so a file that did not go is dropped (never an orphan holding a slot).
-      const r = await self.send(opened.ref, chatRef, caption);
-      if (r.state === 'failed' || r.state === 'unavailable') drop(opened.ref);
-      return r;
+      if (video) videoStages.add(opened.ref);
+      try {
+        const r = await self.send(opened.ref, chatRef, caption);
+        if (r.state === 'failed' || r.state === 'unavailable') drop(opened.ref);
+        return r;
+      } finally { videoStages.delete(opened.ref); }
     },
     async save(messageRef: string) {
       if (!isRef(messageRef)) throw new Error('attachment refused');
@@ -579,7 +587,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       try { record = store ? readRecord(store, messageRef) : null; } catch { return Object.freeze({ fileLabel: 'File', sizeLabel: '', state: 'decrypt' }); }
       const first = record?.files[0];
       return record && Object.freeze({ fileLabel: label(record), sizeLabel: sizeLabel(record.files.reduce((n, f) => n + f.size, 0)), state: shown(messageRef, record),
-        ...(first && record.files.length === 1 && playableVoice(record, first) ? { voice: true, durationMs: first.duration ?? 0 } : {}) });
+        ...(first && record.files.length === 1 && playableVoice(record, first) ? { voice: true, durationMs: first.duration ?? 0 } : {}),
+        ...(first && record.files.length === 1 && !first.viewOnce && /^video\//i.test(first.contentType) ? { video: true } : {}) });
     },
     thumbnail(messageRef: string): ThumbRecord | null {
       const store = ports.store();
@@ -587,6 +596,20 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       return readThumb(store, messageRef);
     },
     image: (messageRef: string) => viewer.view(messageRef),
+    video: (messageRef: string, reveal: () => boolean) => track((async () => {
+      const store = ports.store();
+      const live = () => !stopped && ports.store() === store && reveal() && ports.live(messageRef);
+      if (!store || !isRef(messageRef) || !live()) return null;
+      const r = readRecord(store, messageRef), file = r?.files[0];
+      if (!r || r.files.length !== 1 || !file?.stored || file.viewOnce || !/^video\//i.test(file.contentType)) return null;
+      const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
+      if (!sealed || !live() || !(await sealedDigest(sealed, aborts.signal)).equals(Buffer.from(file.digest, 'base64'))) return null;
+      if (!live()) return null;
+      const bytes = await openWhole(sealed, file, aborts.signal);
+      if (live()) return { mime: file.contentType, bytes };
+      bytes.fill(0);
+      return null;
+    })()),
     animation: (messageRef: string, requestRef: string) => track(animations.load(messageRef, requestRef)),
     cancelAnimation: (requestRef: string) => animations.cancel(requestRef),
     voice: (messageRef: string, signal: AbortSignal): Promise<VoiceFile> => track((async () => {

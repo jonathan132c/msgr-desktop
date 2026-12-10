@@ -207,7 +207,13 @@ export async function attachmentsFixture(options) {
   const links = { closed: false };
   const protection = createMediaProtection({ linked: () => !links.closed && h.context().state === 'ready-for-initial-sync' && h.store() !== null }, { hidden: false, locked: false });
   // The store the service gets: the real one, every attachment write recorded (namespace/id or the blob id + its length).
-  const spied = () => { const s = raw(); return s && Object.freeze({ get: (ns, id) => s.get(ns, id), getAttachment: async (id) => {
+  const wrappers = new WeakMap();
+  const spied = () => {
+    const s = raw();
+    if (!s) return null;
+    const current = wrappers.get(s);
+    if (current) return current;
+    const wrapped = Object.freeze({ get: (ns, id) => s.get(ns, id), getAttachment: async (id) => {
     reads.entries.push(id); reads.active++; reads.peak = Math.max(reads.peak, reads.active);
     try { await reads.beforeRead?.(id); return await s.getAttachment(id); } finally { reads.active--; }
   },
@@ -216,7 +222,10 @@ export async function attachmentsFixture(options) {
       writes.push({ kind: 'blob', id, size: bytes.length });
       if (writeHooks.blob) await writeHooks.blob();
       await s.putAttachment(id, bytes, batch);
-    }, prepareRecording: () => s.prepareRecording() }); };
+    }, prepareRecording: () => s.prepareRecording() });
+    wrappers.set(s, wrapped);
+    return wrapped;
+  };
   const attachments = createAttachments({ store: spied, auth: () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), chats: () => h.chats, live: (ref) => liveMessage(h.search, h.chats, ref),
     // MSGR-6.13-DESKTOP: attachmentRefused is forwarded (the pre-upload refusal), beside the wrapped sendAttachment.

@@ -39,7 +39,7 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-13.5-DESKTOP: the folder delete's Undo, kept beside the other chats.folder* channels.
       'chats.folderUndo',
       'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-      'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
+      'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.pickVideo', 'attachments.video', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
       // MSGR-14.12-DESKTOP: the inline GIF player's frames, right after the viewer's picture.
       'attachments.animation',
       'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl',

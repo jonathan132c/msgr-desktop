@@ -1,0 +1,7 @@
+component: Desktop conversation video
+exposedSurface:
+  capabilities:
+    - attachments.pickVideo
+    - attachments.video
+  registrationApi: false
+  recoveryKeyApi: false

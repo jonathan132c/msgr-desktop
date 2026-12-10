@@ -204,7 +204,7 @@ export interface Messages {
    * account is not an active member of, a blocked chat and a voice recording to a group are `unsupported`.
    */
   sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number, groupId: string | null) => Buffer,
-    recorded: (messageRef: string) => Promise<void>, recording?: RecordingSend): Promise<SendResult>;
+    recorded: (messageRef: string) => Promise<void>, recording?: RecordingSend, expiryCap?: number): Promise<SendResult>;
   /**
    * MSGR-6.13-DESKTOP: true ONLY when the listed chat `rowRef` is known not to take an attachment now (attachmentDestination:
    * Note to Self, a group this account left or is pending in, a blocked chat), so attachments.ts refuses BEFORE any upload. False
