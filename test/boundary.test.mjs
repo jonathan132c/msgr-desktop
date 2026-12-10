@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import * as boundaryModule from '../dist/main/native-boundary.js';
 import { aboutBoundary } from '../dist/main/about-boundary.js';
 import { backupsBoundary } from '../dist/main/backups-boundary.js';
@@ -280,13 +281,16 @@ test('the native boundary module exports only its capability handler table, hold
     && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
-test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
+test('the boundary tables and inline disband handlers cover the capability registry exactly once', async () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
     storiesHandlers, storyListsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers].map((table) => Object.keys(table));
-  const all = tables.flat();
+  const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
+  const disbandHandlers = Array.from(main.matchAll(/^\s+'([^']+)': (?:async )?\(\{ ref \}\) => .*conversationDisbands\./gm), (match) => match[1]);
+  assert.deepEqual(disbandHandlers, ['chats.disbandAllowed', 'chats.disband']);
+  const all = [...tables.flat(), ...disbandHandlers];
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());
   assert.equal(Object.isFrozen(diagnosticsHandlers), true);
