@@ -65,7 +65,7 @@ test('AC1 the row menu (right-click or Shift+F10) offers Pin or Unpin from the r
   } finally { await u.cleanup(); }
 });
 
-test('a confirmed direct disband removes that chat from the rendered list', async () => {
+test('a confirmed direct disband immediately closes the selected conversation and removes its row', async () => {
   const calls = [];
   const u = await actionsUi({ disbandSend: async (method, path, _auth, body) => {
     calls.push([method, path]);
@@ -76,6 +76,8 @@ test('a confirmed direct disband removes that chat from the rendered list', asyn
     })) };
   } });
   try {
+    u.view.row('Alice Liddell').click();
+    assert.equal(u.view.workspace.dataset.selected, 'true');
     u.openByKey('Alice Liddell');
     const action = u.item('row-menu-disband');
     await u.view.idle();
@@ -84,7 +86,9 @@ test('a confirmed direct disband removes that chat from the rendered list', asyn
     assert.deepEqual(calls, []);
     u.press(u.by('chat-delete-ok'));
     await u.view.until(() => u.confirm.dataset.answer === 'done', 'confirmed disband');
-    await u.poll(() => !u.titles().includes('Alice Liddell'), 'the disbanded chat no longer appears');
+    await u.view.until(() => !u.titles().includes('Alice Liddell') && u.view.workspace.dataset.selected === undefined,
+      'the disbanded row and selected conversation close before the next poll');
+    assert.equal(u.view.workspace.dataset.pane, 'list');
     assert.deepEqual(calls, [['POST', '/v1/conversation-disbands/direct'], ['DELETE', '/v1/conversation-disbands/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']]);
   } finally { await u.cleanup(); }
 });

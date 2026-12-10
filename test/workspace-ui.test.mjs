@@ -251,7 +251,7 @@ test('before a chat is selected the details are not rendered and the conversatio
   assert.match(css, /\.workspace:not\(\[data-selected\]\) \.details \{ display: none; \}/);
   assert.match(css, /\.workspace:not\(\[data-selected\]\) \.conversation > :not\(\.conversation-empty\) \{ display: none; \}/);
   assert.match(css, /\.workspace\[data-selected\] \.conversation-empty \{ display: none; \}/);
-  assert.match(html, /<p class="conversation-empty"[^>]*>Select a chat<\/p>/);
+  assert.match(html, /<p class="conversation-empty"[^>]*>Select or start a new conversation<\/p>/);
 });
 test('the theme toggle starts from the OS mode, then switches html[data-theme] and its own label', async () => {
   const dark = await loadWorkspaceUi({ osLight: false });
