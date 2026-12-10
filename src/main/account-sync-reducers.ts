@@ -300,7 +300,8 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
   })),
   // MSGR-15.2-DESKTOP: the identity key this account verified for a peer, last-writer-wins per peer (verify:<peerAci>, value the
   // key's base64), so duplicates, replays and an offline backlog converge once. safety-numbers.ts reads it: verified while it
-  // equals the peer's pinned key; "previously verified" (a later change holds sends) while it is set at all.
+  // equals the peer's pinned key; "previously verified" (a later change holds sends) while it is set at all. MSGR-30.3-DESKTOP:
+  // a later '' (verification turned off on an own device) wins the same way and reads as never verified.
   verifySync: (state, e) => (e.kind !== 'verifySync' ? null : lww(state, verifyKey(e.peerAci), [e.timestamp, e.identityKey])),
   // MSGR-13.7-DESKTOP: a chat's pinned state is last-writer-wins per chat identity (chatpin:<scope>:<target>, "1" / "0"; never the
   // message-scoped pin:<author>:<ts> keys above). chats.ts reads it as an overlay over the snapshot's `pinned` (conversationPins).

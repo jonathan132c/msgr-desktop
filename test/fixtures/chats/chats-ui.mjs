@@ -84,6 +84,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     withQuotes ? read('quote.js').catch(() => '') : '']);
   // MSGR-14.28-DESKTOP: the authority-free emoji-only rule search.js asks per text row, loaded before it as in index.html ('' before it).
   const emojiSource = search ? await read('emoji-only.js').catch(() => '') : '';
+  // MSGR-30.3-DESKTOP: the authority-free verified badge chats.js and the name hosts use, loaded before ui.js / chats.js as in index.html
+  // ('' on a pre-fix renderer, which has none: chats.js reads it through optional chaining).
+  const badgeSource = await read('verified-badge.js').catch(() => '');
   const viewerSource = withViewer ? await read('viewer.js').catch(() => '') : '';
   const safetySource = withSafety ? await read('safety.js').catch(() => '') : '';
   const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
@@ -580,6 +583,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   const context = vm.createContext({ window, document, MutationObserver, ResizeObserver, setTimeout, clearTimeout, FileReader, atob: globalThis.atob,
     Uint8ClampedArray: RendererRgba, getComputedStyle, CustomEvent, performance: { now: () => clock }, ...(intersection ? { IntersectionObserver } : {}) });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
+  if (badgeSource !== '') vm.runInContext(badgeSource, context);
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search && emojiSource !== '') vm.runInContext(emojiSource, context);
   if (search) vm.runInContext(searchSource, context);

@@ -11,6 +11,7 @@ import { storyComposeVerdict, storyListsVerdict } from './layout/story-compose.m
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
+import { verifiedBadgeAxVerdict, verifiedBadgeExpected, verifiedBadgeGroupVerdict, verifiedBadgeShots, verifiedBadgeVerdict } from './layout/verified-badge.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
 // Only the current layout digest's <digest16>/ directory counts: a report for any other sources is simply not read.
@@ -394,6 +395,32 @@ for (const { name, report } of reports) {
     const shots = await Promise.all(report.pressScreenshots.map((file) => readFile(new URL(file, reportsDir))));
     for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
     assert.ok(!shots[0].equals(shots[1]), 'the dark and light pressed-state screenshots are different frames');
+  });
+  // MSGR-30.3-DESKTOP AC1 / AC3 / AC4 / AC5, MEASURED in the production window in both themes and re-derived here from the retained
+  // numbers (never the pass flags): the badge's box and 5 px placement on the 44 px avatar, its zero reflow and its escape from the
+  // avatar's clip, its computed paint and captured pixels, the header and contact profile title badges at the name's line height and
+  // 6 px from it, a group header without one, and the real Chromium accessibility names; the two retained PNGs are the list rows.
+  test(`MSGR-30.3-DESKTOP ${name}: the verified badge measures 16 px, 5 px beyond a 44 px avatar's corner, in the artboard's paint, beside the names at 1lh; groups show none; both theme screenshots retained`, async () => {
+    const m = report.measurements.verifiedBadge;
+    for (const theme of ['dark', 'light']) {
+      const x = m?.[theme], verdict = verifiedBadgeVerdict(theme, x);
+      assert.ok(verdict.ok, `${theme}: ${JSON.stringify(verdict)}`);
+      assert.deepEqual([x.rows.mara.badge.w, x.rows.mara.badge.h, x.rows.mara.avatar.w, x.rows.mara.avatar.h], [16, 16, 44, 44], `${theme}: the badge on its avatar`);
+      assert.deepEqual([x.rows.mara.badge.right - x.rows.mara.avatar.right, x.rows.mara.badge.bottom - x.rows.mara.avatar.bottom], [5, 5], `${theme}: 5 px beyond the corner`);
+      assert.equal(x.rows.dad.badge, null, `${theme}: an unverified row wears none`);
+      assert.deepEqual(x.noReflow.marked, x.noReflow.unmarked, `${theme}: the badge takes no space`);
+      assert.deepEqual(x.paint.stops, verifiedBadgeExpected[theme].stops, `${theme}: the fade stops are accent-1 / accent-2`);
+      for (const part of [x.header, x.profile]) {
+        assert.equal(part.badge.h, part.name.h, `${theme}: as tall as the name's line`); assert.equal(Math.round(part.badge.x - part.name.right), 6, `${theme}: 6 px from the name`);
+      }
+    }
+    assert.ok(verifiedBadgeGroupVerdict(m), JSON.stringify(m?.group));
+    assert.ok(verifiedBadgeAxVerdict(m), JSON.stringify(m?.ax));
+    assert.deepEqual([m.ax.mara.name, m.ax.dad.ignored], ['Mara Okafor, verified', true]);
+    assert.deepEqual(report.verifiedBadgeScreenshots, verifiedBadgeShots(report.platform, report.arch));
+    const shots = await Promise.all(report.verifiedBadgeScreenshots.map((file) => readFile(new URL(file, reportsDir))));
+    for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.ok(!shots[0].equals(shots[1]), 'the dark and light verified-badge screenshots are different frames');
   });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));

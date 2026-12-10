@@ -56,7 +56,9 @@
     write(head.name, title); write(head.avatar, d.initials || ''); head.avatar.setAttribute('aria-label', title);
     head.avatar.dataset.profileRef = d.ref || '';
     head.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
-    head.verified.hidden = d.verified !== 'true';
+    // MSGR-30.3-DESKTOP: the row's data-verified (chats.js, from chats.list) shows the header badge for a DIRECT chat only, never a group;
+    // safety.js keeps the live say for a direct chat afterwards (it re-reads safety.status every few seconds).
+    head.verified.hidden = !(d.verified === 'true' && d.kind === 'direct');
     write(head.timer, d.timer || ''); head.timerLine.hidden = !d.timer;
     write(head.call, d.call || ''); head.call.hidden = !d.call;
     write(head.pinnedText, d.pinned || ''); write(head.pinnedCount, d.pinnedCount || ''); head.pinned.hidden = !d.pinned;

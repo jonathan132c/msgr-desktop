@@ -1,0 +1,78 @@
+// TEST BUILD ONLY (MSGR-30.3-DESKTOP): the badge's colours as the SHIPPED stylesheets resolve them, per theme context, with no
+// browser. tokens.css is read as the generated file it is (its dark :root block, the prefers-color-scheme light block and the
+// html[data-theme] override, in that cascade order) and verified-badge.css is read rule by rule; each var() is substituted from the
+// context's token map. The four contexts the ticket names: System with the OS dark, System with the OS light, explicit Light and
+// explicit Dark. An unknown token selector or media query fails loudly, so a new token block cannot be silently skipped.
+import { readFile } from 'node:fs/promises';
+
+const read = (path) => readFile(new URL(`../../../${path}`, import.meta.url), 'utf8');
+
+/** Rules of one stylesheet with their @media prelude; comments blanked. */
+function rulesOf(css) {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  const walk = (start, end, media) => {
+    let i = start;
+    for (;;) {
+      const open = text.indexOf('{', i);
+      if (open < 0 || open >= end) return;
+      let depth = 1, j = open + 1;
+      while (depth && j < end) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
+      const prelude = text.slice(i, open).trim(), body = text.slice(open + 1, j - 1);
+      if (/^@media\b/.test(prelude)) walk(open + 1, j - 1, prelude);
+      else out.push({ media, selectors: prelude.split(',').map((s) => s.trim()), decls: Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean)
+        .map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()])) });
+      i = j;
+    }
+  };
+  walk(0, text.length, null);
+  return out;
+}
+
+/** The token map a document sees: `os` is the OS scheme, `theme` the html[data-theme] value (undefined = System). */
+function tokenVars(tokensRules, os, theme) {
+  const matched = [];
+  tokensRules.forEach((rule, order) => {
+    if (rule.media && rule.media !== '@media (prefers-color-scheme: light)') throw new Error(`unknown token media ${rule.media}`);
+    if (rule.media && os !== 'light') return;
+    for (const selector of rule.selectors) {
+      const m = /^:root(?::not\(\[data-theme="(dark|light)"\]\)|\[data-theme="(dark|light)"\])?$/.exec(selector);
+      if (!m) throw new Error(`unknown token selector ${selector}`);
+      if (m[1] && theme === m[1]) continue;
+      if (m[2] && theme !== m[2]) continue;
+      matched.push({ spec: m[1] || m[2] ? 2 : 1, order, rule });
+    }
+  });
+  matched.sort((a, b) => a.spec - b.spec || a.order - b.order);
+  return Object.assign({}, ...matched.map((m) => m.rule.decls));
+}
+
+/** Substitutes var(--name) (and its fallbacks) through `vars`; an unresolved name throws. */
+function resolve(value, vars, seen = new Set()) {
+  return value.replace(/var\(\s*(--[a-z0-9-]+)\s*(?:,\s*([^)]*))?\)/gi, (_all, name, fallback) => {
+    if (Object.hasOwn(vars, name) && !seen.has(name)) return resolve(vars[name], vars, new Set([...seen, name]));
+    if (fallback !== undefined) return resolve(fallback, vars, seen);
+    throw new Error(`unresolved ${name}`);
+  });
+}
+
+export const contexts = Object.freeze([
+  { name: 'System (OS dark)', os: 'dark', theme: undefined, mode: 'dark' }, { name: 'System (OS light)', os: 'light', theme: undefined, mode: 'light' },
+  { name: 'explicit Light', os: 'dark', theme: 'light', mode: 'light' }, { name: 'explicit Dark', os: 'light', theme: 'dark', mode: 'dark' }]);
+
+/** What verified-badge.css paints in `context`: the gradient stops, the ring, the check and the named sizes, all resolved. */
+export async function badgeColours(context) {
+  const [tokens, badge] = await Promise.all([read('src/renderer/tokens.css'), read('src/renderer/verified-badge.css')]);
+  const rules = rulesOf(badge), vars = { ...tokenVars(rulesOf(tokens), context.os, context.theme) };
+  for (const rule of rules) if (rule.selectors.includes(':root')) Object.assign(vars, rule.decls);
+  const decl = (selector, prop) => {
+    const hits = rules.filter((r) => !r.media && r.selectors.includes(selector) && r.decls[prop] !== undefined);
+    if (hits.length === 0) throw new Error(`verified-badge.css: ${selector} declares no ${prop}`);
+    return resolve(hits.at(-1).decls[prop], vars);
+  };
+  return { stopFrom: decl('.verified-fade-from', 'stop-color'), stopTo: decl('.verified-fade-to', 'stop-color'),
+    sealFill: decl('.verified-seal', 'fill'), sealStroke: decl('.verified-seal', 'stroke'), sealWidth: decl('.verified-seal', 'stroke-width'), sealOrder: decl('.verified-seal', 'paint-order'),
+    checkFill: decl('.verified-check', 'fill'), checkStroke: decl('.verified-check', 'stroke'), checkWidth: decl('.verified-check', 'stroke-width'),
+    checkCap: decl('.verified-check', 'stroke-linecap'), checkJoin: decl('.verified-check', 'stroke-linejoin'),
+    avatarSize: vars['--vb-avatar-size'], avatarOffset: vars['--vb-avatar-offset'], nameGap: vars['--vb-name-gap'], nameSize: vars['--vb-name-size'] };
+}

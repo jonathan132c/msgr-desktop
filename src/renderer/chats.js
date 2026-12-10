@@ -5,7 +5,8 @@
 // [role="option"] rows ui.js selects (data-title/initials/tint/kind), as the design of record's list (Desktop.dc.html):
 // avatar, name, a time column ("Pinned" only for the pinned Note to Self, as iOS ChatRowPresenter.timeLabel; any other row
 // shows its time), a one-line preview ("Draft: ..." for a draft), an @ badge when the chat mentions you and the exact unread
-// count badge (iOS: no cap); the row label is iOS's `<name>[, <time>][, <n> unread]`; message requests are one summary row
+// count badge (iOS: no cap); the row label is iOS's `<name>[, <time>][, <n> unread]` (MSGR-30.3-DESKTOP: `<name>[, verified][, <time>]...`);
+// message requests are one summary row
 // (#chat-requests), never listed. Rows are kept by their opaque ref and only re-painted/re-ordered in place, so a newer chat
 // moving up never replaces the selected row element (ui.js keeps the selection and the open conversation as they were),
 // and a state a row no longer carries is hidden, never carried over. New message (#new-message, enabled once linked) opens
@@ -25,6 +26,9 @@
 // data-muted="true", announced by its msgr:muted event) never holds it. No live region: the list says nothing by itself.
 // MSGR-22.3-DESKTOP: a GROUP row holds it the same way, its text the main process's `composingPhrase` ("Ines is typing",
 // "Ines and Jonas are typing", "3 people are typing"), updated in place while shown, and its accessible name gains ", <phrase>".
+// MSGR-30.3-DESKTOP (DesktopContactInfo.dc.html): a DIRECT row whose chats.list `verified` is true (the contact's safety number is marked
+// verified, decided in the main process) wears the shared verified badge (verified-badge.js) at its avatar's bottom-right corner, sets
+// the row's data-verified and says ", verified" in its accessible name; a group or Note to Self row never does, even if the answer says so.
 // Signals: #chat-rows data-state once per poll answer, #picker data-state once per picker step; MSGR-22.5-DESKTOP #chat-rows
 // data-typing-changes once per applied poll whose typing rows changed, with one msgr:typing event.
 (() => {
@@ -104,7 +108,13 @@
     // As iOS ChatRowPresenter (MSGR-4.5-IOS): "Pinned" only for the pinned Note to Self; every other row (pinned or not)
     // shows its own time label. The badge is the exact unread count (no cap); the label is `<name>[, <time>][, <n> unread]`.
     const time = d.kind === 'noteToSelf' && r.onTop === true ? 'Pinned' : (typeof r.timeLabel === 'string' ? r.timeLabel : '');
+    // MSGR-30.3-DESKTOP: the verified badge on a DIRECT contact's avatar. chats.list decides (`verified`); the kind is re-checked here
+    // as defence in depth, so a group or Note to Self row never wears it. write() above rewrites the avatar's text (which drops its
+    // children when the initials change), so mark() runs after it on every paint and keeps exactly one badge or none.
+    const verified = r.verified === true && d.kind === 'direct';
+    d.verified = String(verified);
     p.avatar.className = d.tint ? `avatar tint-${d.tint}` : 'avatar'; write(p.avatar, d.initials);
+    window.msgrVerifiedBadge?.mark(p.avatar, verified, title);
     write(p.name, title); write(p.time, time);
     // MSGR-19.3-DESKTOP: what toasts.js's arrival scan compares per row (it reads only rows whose activity moved): the opaque
     // activity token (never the day-relative time label, which a new day changes with no message), unread and mention.
@@ -115,7 +125,7 @@
     p.badge.hidden = unread === 0; write(p.badge, unread === 0 ? '' : String(unread));
     // MSGR-22.5-DESKTOP: the typing phrase joins the label as ONE more phrase while .row-typing shows (MSGR-22.3-DESKTOP: direct
     // and group rows; a group row's phrase is its composingPhrase, "Ines is typing" / "Ines and Jonas are typing" / "3 people are typing").
-    p.label = [title, time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
+    p.label = [title, verified ? 'verified' : '', time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
     const group = d.kind === 'group' && typeof r.composingPhrase === 'string' && r.composingPhrase !== '';
     p.typing = r.composing === true && (d.kind === 'direct' || group);
     p.phrase = group ? r.composingPhrase : 'typing';

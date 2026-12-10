@@ -166,7 +166,9 @@ test('MSGR-12.13: a done route goes straight to the workspace and never shows #o
 });
 test('selecting a chat opens its conversation and renders the header from the row (name, avatar, verified, timer, call, pinned)', async () => {
   const ui = await loadWorkspaceUi();
-  const { label } = ui.addRow(tenants); const other = ui.addRow(mara);
+  // MSGR-30.3-DESKTOP AC4: the group row carries data-verified="true" here and its header still shows no badge (a group is never
+  // verified); a DIRECT verified row (Mara) does show it, and a row that does not carry the flag hides it again.
+  const { label } = ui.addRow(tenants); const other = ui.addRow({ ...mara, verified: 'true' }); const third = ui.addRow({ title: 'Dad', initials: 'DK', tint: 'blue', kind: 'direct' });
   label.click();
   assert.equal(ui.workspace.dataset.pane, 'conversation'); assert.equal(ui.workspace.dataset.selected, 'true');
   assert.equal(label.parentNode.getAttribute('aria-selected'), 'true');
@@ -174,7 +176,7 @@ test('selecting a chat opens its conversation and renders the header from the ro
   assert.equal(by('conversation-name').textContent, 'Tenants Union');
   assert.equal(by('conversation-avatar').textContent, 'TU'); assert.equal(by('conversation-avatar').getAttribute('aria-label'), 'Tenants Union');
   assert.equal(by('conversation-avatar').className, 'avatar tint-orange');
-  assert.equal(by('conversation-verified').hidden, false);
+  assert.equal(by('conversation-verified').hidden, true, 'MSGR-30.3 AC4: a group header never shows the verified badge, whatever its row says');
   assert.equal(by('conversation-timer').textContent, tenants.timer); assert.equal(by('conversation-timer-line').hidden, false);
   assert.equal(by('conversation-call').textContent, 'Join call · 12'); assert.equal(by('conversation-call').hidden, false);
   assert.equal(by('conversation-pinned-text').textContent, tenants.pinned); assert.equal(by('conversation-pinned-count').textContent, '1 of 3');
@@ -183,9 +185,20 @@ test('selecting a chat opens its conversation and renders the header from the ro
   other.row.click();
   assert.equal(label.parentNode.getAttribute('aria-selected'), 'false'); assert.equal(other.row.getAttribute('aria-selected'), 'true');
   assert.equal(by('conversation-name').textContent, 'Mara Okafor'); assert.equal(by('conversation-avatar').className, 'avatar tint-green');
-  assert.deepEqual([by('conversation-verified').hidden, by('conversation-timer-line').hidden, by('conversation-call').hidden, by('conversation-pinned').hidden],
-    [true, true, true, true], 'state a row does not carry is hidden, never carried over');
+  assert.equal(by('conversation-verified').hidden, false, 'MSGR-30.3 AC3: a direct verified row shows the header badge');
+  assert.deepEqual([by('conversation-timer-line').hidden, by('conversation-call').hidden, by('conversation-pinned').hidden],
+    [true, true, true], 'state a row does not carry is hidden, never carried over');
   assert.equal(by('details-title').textContent, 'Details');
+  third.row.click();
+  assert.equal(by('conversation-verified').hidden, true, 'a direct row that is not verified hides the badge again, never carried over');
+});
+test('MSGR-30.3 AC3 / AC4: the header badge follows the row\'s data-verified for a DIRECT chat only; a group row that says verified (or a row naming no kind) shows none', async () => {
+  const ui = await loadWorkspaceUi();
+  const group = ui.addRow(tenants), direct = ui.addRow({ ...mara, verified: 'true' }), plain = ui.addRow(mara), unkinded = ui.addRow({ title: 'Odd', initials: 'OD', tint: '', verified: 'true' });
+  const hidden = () => ui.by('conversation-verified').hidden;
+  const shows = [];
+  for (const { row } of [group, direct, plain, unkinded, direct]) { row.click(); shows.push(hidden()); }
+  assert.deepEqual(shows, [true, false, true, true, false], 'group: hidden, verified direct: shown, unverified direct: hidden, no kind: hidden, verified direct again: shown');
 });
 test('Back returns to the list without losing the selection, and re-entering shows the same conversation', async () => {
   const ui = await loadWorkspaceUi();

@@ -40,7 +40,8 @@ test('MSGR-15.3 AC1 (UI): New group creates ONE group of the picked contacts, on
     assert.deepEqual([ui.by('group-create-nomatch').hidden, ui.by('group-create-nomatch').textContent], [false, 'No one matches "zed"'], 'the artboard\'s empty search state');
     ui.type('group-create-filter', 'ali');
     assert.equal(ui.by('group-create-nomatch').hidden, true);
-    assert.deepEqual(people.map((p) => p.children[1].children.map((n) => [n.localName, n.children[0]?.getAttribute('d')])), [[['svg', 'M5 12.5l4.5 4.5L19 7.5']], [['svg', 'M5 12.5l4.5 4.5L19 7.5']]], 'each check box holds the artboard\'s tick');
+    // MSGR-30.3-DESKTOP: the row is [avatar, name, check box] now, so the check box is its third child.
+    assert.deepEqual(people.map((p) => p.children[2].children.map((n) => [n.localName, n.children[0]?.getAttribute('d')])), [[['svg', 'M5 12.5l4.5 4.5L19 7.5']], [['svg', 'M5 12.5l4.5 4.5L19 7.5']]], 'each check box holds the artboard\'s tick');
     ui.type('group-create-name', 'Tenants Union');
     assert.deepEqual([submit.disabled, submit.textContent], [false, 'Create group']);
     ui.click(submit, { untrusted: true });
@@ -200,7 +201,7 @@ test('MSGR-11.212 N2: New group asks every contact at once (the chats.js batch),
     const reached = gate(), real = x.handlers['chats.contact'];
     const ui = await loadGroupsUi({ ...x.handlers, 'chats.contact': async (req) => {
       reached.open();
-      return req.index === 0 ? { schemaVersion: 1, found: false, ref: '', name: '' } : real(req);
+      return req.index === 0 ? { schemaVersion: 1, found: false, ref: '', name: '', verified: false } : real(req);
     } });
     ui.click('group-new');
     await within(reached.promise, 'the first chats.contact reached main');

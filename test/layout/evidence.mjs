@@ -10,6 +10,7 @@ import { linkWidthChecks } from './link-width.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
 import { storyComposeChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
+import { verifiedBadgeChecks } from './verified-badge.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
@@ -30,8 +31,10 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-23.20-DESKTOP with New story opened, typed into and closed by real input in the Stories view (test/layout/story-compose.mjs);
 // MSGR-23.22-DESKTOP with a custom-list row and the New custom list dialog rendered by the production script from a controlled bridge and
 // measured by real input (the same file, probeStoryLists);
-// MSGR-6.11-DESKTOP with a group chat's incoming rows and their author line measured in both themes (text-size.mjs authorScan).
-export const ticket = 'MSGR-6.11-DESKTOP';
+// MSGR-6.11-DESKTOP with a group chat's incoming rows and their author line measured in both themes (text-size.mjs authorScan);
+// MSGR-30.3-DESKTOP with the verified badge on a verified direct row's avatar, in the header and in the contact profile's title
+// measured in both themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/verified-badge.mjs).
+export const ticket = 'MSGR-30.3-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -92,7 +95,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-27.3-DESKTOP: the shared press style, its keyboard half and the press measurement.
   'src/renderer/press.css', 'src/renderer/press.js', 'test/layout/press.mjs',
   // MSGR-23.20-DESKTOP: New story's script and theme file and the probe's measurement of it.
-  'src/renderer/story-compose.js', 'src/renderer/story-compose.css', 'test/layout/story-compose.mjs']);
+  'src/renderer/story-compose.js', 'src/renderer/story-compose.css', 'test/layout/story-compose.mjs',
+  // MSGR-30.3-DESKTOP: the verified badge component and theme file, and the probe's measurement of it.
+  'src/renderer/verified-badge.js', 'src/renderer/verified-badge.css', 'test/layout/verified-badge.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -157,7 +162,9 @@ export const fixtureRows = Object.freeze([
   { title: 'Tenants Union', initials: 'TU', tint: 'orange', kind: 'group', time: '13:40', preview: 'Ines: @Rowan can you bring the sign-in sheet?',
     verified: 'true', timer: '248 members · disappears after 4 weeks', call: 'Join call · 12', pinned: 'Pinned: General meeting, Thursday 7 pm, lobby', pinnedCount: '1 of 3',
     unread: '12', mention: true },
-  { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct', time: '14:06', preview: 'Call me when you’re free', unread: '1' },
+  // MSGR-30.3-DESKTOP: Mara is the verified DIRECT contact (the badge on her avatar and beside her name when opened); Tenants Union
+  // above stays verified-flagged, a GROUP, to prove a group never wears it.
+  { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct', time: '14:06', preview: 'Call me when you’re free', unread: '1', verified: 'true' },
   { title: 'Note to Self', initials: 'NS', tint: '', kind: 'direct', time: 'Pinned', preview: 'Boarding pass.pdf' },
   { title: 'Dad', initials: 'DK', tint: 'blue', kind: 'direct', time: '11:15', preview: 'Voice message · 0:42' },
   { title: 'Family', initials: 'FA', tint: 'purple', kind: 'group', time: 'Yesterday', preview: 'Sofia sent 6 photos' },
@@ -224,6 +231,7 @@ export const requiredChecks = Object.freeze([
   'MSGR-11.132: rows without Reply or React keep their height and first or second action slot',
   pressCheck,
   pressMotionCheck,
+  ...verifiedBadgeChecks,
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',

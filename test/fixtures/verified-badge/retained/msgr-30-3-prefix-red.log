@@ -1,0 +1,453 @@
+# MSGR-30.3-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: fc9676bbe04a120d6114684ac9b56d9352114560 (git archive), overlaid with ONLY these test files: test/verified-badge.test.mjs, test/verified-badge-ui.test.mjs, test/workspace-ui.test.mjs, test/fixtures/verified-badge/accname.mjs, test/fixtures/verified-badge/css.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/groups/groups-ui.mjs, test/fixtures/settings/dom.mjs, contracts/msgr-30-3-desktop.yaml, design/exports/DesktopContactInfo.dc.html; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-30.3 test/verified-badge.test.mjs test/verified-badge-ui.test.mjs test/workspace-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/verified-badge/prefix-red.mjs.
+✖ MSGR-30.3 AC1 / AC5 snapshot: a verified direct row wears the artboard's badge at its avatar and is named "verified"; an unverified row, a group and Note to Self wear none (1546.35225ms)
+✖ MSGR-30.3 AC2: Mark as verified here, a phone's verify, a superseding verify and a safety number change reach EVERY open window (list and Multi list) on its next poll, without a restart (1855.203375ms)
+✖ MSGR-30.3 AC3: the conversation header and the contact profile title show the badge next to a verified name and hide it again; the group header never does (1527.023542ms)
+✖ MSGR-30.3 AC4: with every member verified, a group row and Note to Self still show no badge and no "verified" name; a forged group answer changes nothing (2552.421084ms)
+✖ MSGR-30.3 AC5: a verified avatar's accessible name contains "verified", an unverified one has none, and the same avatar goes back to none after a safety number change (5556.887042ms)
+✖ MSGR-30.3 Add members: the picker's rows lead with an avatar and a verified contact wears the badge; the checkbox is named once (2101.134083ms)
+✖ MSGR-30.3 registry: chats.list and chats.contact gain exactly the REQUIRED boolean verified, and no aci, key or number field (0.747916ms)
+✖ MSGR-30.3 AC1 / AC2: verifiedPeers() is the ONE rule status() answers by, through a verify here, a superseding verify from another own device, the phone's verify, a safety number change and its Accept (1498.703833ms)
+✖ MSGR-30.3 AC4: a group row and Note to Self are never verified, even when the reader names EVERY aci (including this account's own) (1575.428916ms)
+✖ MSGR-30.3 AC2: chats.status's revision moves exactly once per verification change and not on an idle poll; a poll builds the chat list once and asks members() never (1698.39925ms)
+✖ MSGR-30.3 failure boundaries: an unready store, no peer layer or an unreadable account state verify nobody; one peer's off-schema change record unverifies only that peer (2594.139583ms)
+✖ MSGR-30.3 wiring: main.ts hands chatsBoundary the safety numbers (a dormant port would leave every badge off), and the harness mirrors it (2.215959ms)
+✖ MSGR-30.3 contract record: no new capability, exactly the two widened responses (1.84675ms)
+✖ MSGR-30.3 AC1 artboard: the component draws the artboard's seal, check, ring and gradient byte for byte, and the stylesheet's sizes are its numbers (2.968792ms)
+✖ MSGR-30.3 AC1 artboard: the shared component builds the badge once with a gradient whose stops follow the artboard, and its one global is frozen (1.231792ms)
+✖ MSGR-30.3 AC1: the badge colours resolve per theme from tokens.css: the accent fade seal, a background ring, an on-accent check (System dark / light, Light, Dark) (0.985375ms)
+✖ MSGR-30.3 AC3 source: the old checkmark appears nowhere under src/; both name hosts are empty in the markup and the one shared component is the only place the seal is drawn (12.979459ms)
+✖ MSGR-30.3 AC3 / AC4: the header badge follows the row's data-verified for a DIRECT chat only; a group row that says verified (or a row naming no kind) shows none (3.864416ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 0
+ℹ fail 18
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15349.96425
+
+✖ failing tests:
+
+test at test/verified-badge-ui.test.mjs:103:1
+✖ MSGR-30.3 AC1 / AC5 snapshot: a verified direct row wears the artboard's badge at its avatar and is named "verified"; an unverified row, a group and Note to Self wear none (1546.35225ms)
+  AssertionError [ERR_ASSERTION]: control: pinned but never verified shows nothing
+  + actual - expected
+  
+    {
+      badges: [],
+  +   flag: undefined,
+  -   flag: 'false',
+      hidden: 'true',
+      name: '',
+      role: null,
+      rowVerified: false
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge-ui.test.mjs:108:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { badges: [], flag: undefined, role: null, hidden: 'true', name: '', rowVerified: false },
+    expected: { badges: [], flag: 'false', role: null, hidden: 'true', name: '', rowVerified: false },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge-ui.test.mjs:123:1
+✖ MSGR-30.3 AC2: Mark as verified here, a phone's verify, a superseding verify and a safety number change reach EVERY open window (list and Multi list) on its next poll, without a restart (1855.203375ms)
+  AssertionError [ERR_ASSERTION]: the revision moved for the verification
+      at TestContext.<anonymous> (file://<base>/test/verified-badge-ui.test.mjs:135:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 961792873,
+    expected: 961792873,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge-ui.test.mjs:164:1
+✖ MSGR-30.3 AC3: the conversation header and the contact profile title show the badge next to a verified name and hide it again; the group header never does (1527.023542ms)
+  AssertionError [ERR_ASSERTION]: each host already holds ONE shared badge, shown only while verified
+  + actual - expected
+  
+    [
+  +   0,
+  +   0
+  -   1,
+  -   1
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge-ui.test.mjs:173:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, 0 ],
+    expected: [ 1, 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge-ui.test.mjs:191:1
+✖ MSGR-30.3 AC4: with every member verified, a group row and Note to Self still show no badge and no "verified" name; a forged group answer changes nothing (2552.421084ms)
+  TypeError [Error]: f.safety.verifiedPeers is not a function or its return value is not iterable
+      at TestContext.<anonymous> (file://<base>/test/verified-badge-ui.test.mjs:195:35)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/verified-badge-ui.test.mjs:211:1
+✖ MSGR-30.3 AC5: a verified avatar's accessible name contains "verified", an unverified one has none, and the same avatar goes back to none after a safety number change (5556.887042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'Alice Liddell, verified'
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge-ui.test.mjs:218:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'Alice Liddell, verified',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge-ui.test.mjs:226:1
+✖ MSGR-30.3 Add members: the picker's rows lead with an avatar and a verified contact wears the badge; the checkbox is named once (2101.134083ms)
+  AssertionError [ERR_ASSERTION]: the row is [avatar, name, check box]; the avatar's initials and tint are chats.js's answer
+  + actual - expected
+  
+    [
+      [
+  -     'avatar',
+        'group-person-name',
+        'group-check'
+      ],
+  +   'group-person-name',
+  +   'Alice Liddell'
+  -   'avatar group-person-avatar tint-blue',
+  -   'AL'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge-ui.test.mjs:237:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'group-person-name', 'group-check' ], 'group-person-name', 'Alice Liddell' ],
+    expected: [ [ 'avatar', 'group-person-name', 'group-check' ], 'avatar group-person-avatar tint-blue', 'AL' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge.test.mjs:57:1
+✖ MSGR-30.3 registry: chats.list and chats.contact gain exactly the REQUIRED boolean verified, and no aci, key or number field (0.747916ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'boolean'
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:58:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'boolean',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge.test.mjs:66:1
+✖ MSGR-30.3 AC1 / AC2: verifiedPeers() is the ONE rule status() answers by, through a verify here, a superseding verify from another own device, the phone's verify, a safety number change and its Accept (1498.703833ms)
+  TypeError [Error]: f.safety.verifiedPeers is not a function or its return value is not iterable
+      at peers (file://<base>/test/verified-badge.test.mjs:72:38)
+      at snapshot (file://<base>/test/verified-badge.test.mjs:73:81)
+      at async TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:74:22)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/verified-badge.test.mjs:98:1
+✖ MSGR-30.3 AC4: a group row and Note to Self are never verified, even when the reader names EVERY aci (including this account's own) (1575.428916ms)
+  AssertionError [ERR_ASSERTION]: ONE read per chats.status for the rows and the picker together
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:106:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge.test.mjs:122:1
+✖ MSGR-30.3 AC2: chats.status's revision moves exactly once per verification change and not on an idle poll; a poll builds the chat list once and asks members() never (1698.39925ms)
+  AssertionError [ERR_ASSERTION]: a verification change moves the revision
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:136:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1294495548,
+    expected: 1294495548,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge.test.mjs:146:1
+✖ MSGR-30.3 failure boundaries: an unready store, no peer layer or an unreadable account state verify nobody; one peer's off-schema change record unverifies only that peer (2594.139583ms)
+  TypeError [Error]: f.safety.verifiedPeers is not a function or its return value is not iterable
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:160:35)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/verified-badge.test.mjs:180:1
+✖ MSGR-30.3 wiring: main.ts hands chatsBoundary the safety numbers (a dormant port would leave every badge off), and the harness mirrors it (2.215959ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing, \(\) => safety\)/. Input:
+  
+  "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\n" +
+    "import { join } from 'node:path';\n" +
+    "import { performance } from 'node:perf_hooks';\n" +
+    "import { fileURLToPath, pathToFileURL } from 'node:url';\n" +
+    "import { aboutBoundary } from './about-boundary.js';\n" +
+    "import { backupsBoundary } from './backups-boundary.js';\n" +
+    "import { createAppearance, type AppearanceMode } from './appearance.js';\n" +
+    "import { appearanceBoundary } from './appearance-boundary.js';\n" +
+    "import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\n" +
+    "import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\n" +
+    "import { attachmentsBoundary } from './attachments-boundary.js';\n" +
+    "import { createChatActions } from './chat-actions.js';\n" +
+    "import { chatActionsBoundary } from './chat-actions-boundary.js';\n" +
+    "import { createChatFolders } from './chat-folders.js';\n" +
+    "import { chatFoldersBoundary } from './chat-folders-boundary.js';\n" +
+    "import { createChatLayout } from './chat-layout.js';\n" +
+    "import { chatLayoutBoundary } from './chat-layout-boundary.js';\n" +
+    "import { createChatRequests } from './chat-requests.js';\n" +
+    "import { chatRequestsBoundary } from './chat-requests-boundary.js';\n" +
+    "import { createChatReport } from './chat-report.js';\n" +
+    "import { chatReportBoundary } from './chat-report-boundary.js';\n" +
+    "import { createChatBlock } from './chat-block.js';\n" +
+    "import { chatBlockBoundary } from './chat-block-boundary.js';\n" +
+    "import { httpsChatBlocks } from './chat-block-ports.js';\n" +
+    "import { chatsBoundary } from './chats-boundary.js';\n" +
+    "import { createChats } from './chats.js';\n" +
+    "import { createDeliverySession } from './delivery.js';\n" +
+    "import { deliveryBoundary } from './delivery-boundary.js';\n" +
+    "import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\n" +
+    "import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\n" +
+    "import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\n" +
+    "import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\n" +
+    "import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\n" +
+    "import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\n" +
+    "import { createHistoryImport, type HistoryImport } from './history-import.js';\n" +
+    "import { idleBoundary } from './idle-boundary.js';\n" +
+    "import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\n" +
+    "import { linkBoundary } from './link-boundary.js';\n" +
+    "import { linksBoundary } from './links-boundary.js';\n" +
+    "import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\n" +
+    "import { linkPreviewBoundary } from './link-preview-boundary.js';\n" +
+    "import { previewFetcher } from './link-preview-ports.js';\n" +
+    "import { linkNative } from './link-native.js';\n" +
+    "import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\n" +
+    "import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\n" +
+    "import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\n" +
+    "import { createVoicePlayback } from './voice-playback.js';\n" +
+    "import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\n" +
+    "import { voiceProtection } from './voice-lifecycle.js';\n" +
+    "import { electronVoiceOutput } from './voice-media-electron.js';\n" +
+    "import { createVoiceRecorder } from './voice-record.js';\n" +
+    "import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';\n" +
+    "import { electronCapture, electronMicrophones } from './voice-record-electron.js';\n" +
+    "import { nativeBoundary } from './native-boundary.js';\n" +
+    "import { createMessages, type Messages } from './messages.js';\n" +
+    "import { messagesBoundary } from './messages-boundary.js';\n" +
+    "import { createMessageDeletes } from './message-delete.js';\n" +
+    "import { messageDeleteBoundary } from './message-delete-boundary.js';\n" +
+    "import { createOnboarding } from './onboarding.js';\n" +
+    "import { onboardingBoundary } from './onboarding-boundary.js';\n" +
+    "import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\n" +
+    "import { createTyping, typingIndicatorsOn } from './typing.js';\n" +
+    "import { typingBoundary } from './typing-boundary.js';\n" +
+    "import { createMailbox } from './outbox.js';\n" +
+    "import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\n" +
+    "import { createReceipts } from './receipts.js';\n" +
+    "import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\n" +
+    "import { createPrekeyWorker } from './prekey-ports.js';\n" +
+    "import { createSafetyNumbers } from './safety-numbers.js';\n" +
+    "import { safetyBoundary } from './safety-boundary.js';\n" +
+    "import { electronSecretStore } from './secret-store.js';\n" +
+    'import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n' +
+    "  windowPreferences, type CapabilityHandlers } from './security.js';\n" +
+    "import { createQuoteAuthors } from './quotes.js';\n" +
+    "import { reactionsBoundary } from './reactions-boundary.js';\n" +
+    "import { createReactionNotifier } from './reaction-notify.js';\n" +
+    "import { notifyBoundary } from './notify-boundary.js';\n" +
+    "import { createPins } from './pins.js';\n" +
+    "import { pinsBoundary } from './pins-boundary.js';\n" +
+    "import { createMessageSearch } from './search.js';\n" +
+    "import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\n" +
+    "import { createDisappearing } from './disappearing.js';\n" +
+    "import { disappearingBoundary } from './disappearing-boundary.js';\n" +
+    "import { createStories } from './stories.js';\n" +
+    "import { storiesBoundary } from './stories-boundary.js';\n" +
+    "import { createStoryPoster } from './stories-post.js';\n" +
+    "import { createPrivacy } from './privacy.js';\n" +
+    "import { privacyBoundary } from './privacy-boundary.js';\n" +
+    "import { searchBoundary } from './search-boundary.js';\n" +
+    "import { createAccountSync, type AccountSync } from './account-sync.js';\n" +
+    "import { createInitialSync, type InitialSync } from './sync.js';\n" +
+    "import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\n" +
+    "import { profileBoundary } from './profile-boundary.js';\n" +
+    "import { profileCodec } from './profile-codec.js';\n" +
+    "import { createProfileEdit, type ProfileEdit } from './profile-edit.js';\n" +
+    "import { profileEditBoundary } from './profile-edit-boundary.js';\n" +
+    "import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\n" +
+    "import { createGroups, type Groups } from './groups.js';\n" +
+    "import { groupsBoundary } from './groups-boundary.js';\n" +
+    "import { createGroupMembers } from './groups-members.js';\n" +
+    "import { createGroupWipe } from './group-wipe.js';\n" +
+    "import { createGroupDisband, type GroupDisband } from './group-disband.js';\n" +
+    "import { groupMembersBoundary } from './groups-members-boundary.js';\n" +
+    "import { groupsResponseLimit, httpsGroups } from './groups-ports.js';\n" +
+    "import { syncBoundary } from './sync-boundary.js';\n" +
+    "import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\n" +
+    "import { unlinkBoundary } from './unlink-boundary.js';\n" +
+    "import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\n" +
+    "import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\n" +
+    "import { updateBoundary } from './update-boundary.js';\n" +
+    "import { createUsernames } from './username.js';\n" +
+    "import { usernameBoundary } from './username-boundary.js';\n" +
+    "import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\n" +
+    "import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\n" +
+    "import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n" +
+    '\n' +
+    'app.enableSandbox();\n' +
+    '// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n' +
+    '// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n' +
+    "// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n" +
+    '// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n' +
+    "// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n" +
+    '// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n' +
+    '// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n' +
+    '// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n' +
+    '// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\n' +
+    "const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\n" +
+    'const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\n' +
+    'let diagnostics: Promise<PrivateDiagnostics> | null = null;\n' +
+    'const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n' +
+    '/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\n' +
+    'async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n' +
+    '  let cipher: DiagnosticsCipher, available = true;\n' +
+    '  try {\n' +
+    '    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n' +
+    '    migrateDiagnostics(profileDir, cipher);\n' +
+    '  } catch {\n' +
+    "    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n" +
+    '    cipher = { encrypt: refused, decrypt: refused }; available = false;\n' +
+    '  }\n' +
+    '  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n' +
+    '    extra: { appVersion: app.getVersion(), platform: process.'... 54415 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:182:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\nimport { join } from 'node:path';\nimport { performance } from 'node:perf_hooks';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\nimport { aboutBoundary } from './about-boundary.js';\nimport { backupsBoundary } from './backups-boundary.js';\nimport { createAppearance, type AppearanceMode } from './appearance.js';\nimport { appearanceBoundary } from './appearance-boundary.js';\nimport { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\nimport { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\nimport { attachmentsBoundary } from './attachments-boundary.js';\nimport { createChatActions } from './chat-actions.js';\nimport { chatActionsBoundary } from './chat-actions-boundary.js';\nimport { createChatFolders } from './chat-folders.js';\nimport { chatFoldersBoundary } from './chat-folders-boundary.js';\nimport { createChatLayout } from './chat-layout.js';\nimport { chatLayoutBoundary } from './chat-layout-boundary.js';\nimport { createChatRequests } from './chat-requests.js';\nimport { chatRequestsBoundary } from './chat-requests-boundary.js';\nimport { createChatReport } from './chat-report.js';\nimport { chatReportBoundary } from './chat-report-boundary.js';\nimport { createChatBlock } from './chat-block.js';\nimport { chatBlockBoundary } from './chat-block-boundary.js';\nimport { httpsChatBlocks } from './chat-block-ports.js';\nimport { chatsBoundary } from './chats-boundary.js';\nimport { createChats } from './chats.js';\nimport { createDeliverySession } from './delivery.js';\nimport { deliveryBoundary } from './delivery-boundary.js';\nimport { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\nimport { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\nimport { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\nimport { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\nimport { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\nimport { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\nimport { createHistoryImport, type HistoryImport } from './history-import.js';\nimport { idleBoundary } from './idle-boundary.js';\nimport { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\nimport { linkBoundary } from './link-boundary.js';\nimport { linksBoundary } from './links-boundary.js';\nimport { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\nimport { linkPreviewBoundary } from './link-preview-boundary.js';\nimport { previewFetcher } from './link-preview-ports.js';\nimport { linkNative } from './link-native.js';\nimport { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\nimport { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\nimport { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\nimport { createVoicePlayback } from './voice-playback.js';\nimport { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\nimport { voiceProtection } from './voice-lifecycle.js';\nimport { electronVoiceOutput } from './voice-media-electron.js';\nimport { createVoiceRecorder } from './voice-record.js';\nimport { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';\nimport { electronCapture, electronMicrophones } from './voice-record-electron.js';\nimport { nativeBoundary } from './native-boundary.js';\nimport { createMessages, type Messages } from './messages.js';\nimport { messagesBoundary } from './messages-boundary.js';\nimport { createMessageDeletes } from './message-delete.js';\nimport { messageDeleteBoundary } from './message-delete-boundary.js';\nimport { createOnboarding } from './onboarding.js';\nimport { onboardingBoundary } from './onboarding-boundary.js';\nimport { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\nimport { createTyping, typingIndicatorsOn } from './typing.js';\nimport { typingBoundary } from './typing-boundary.js';\nimport { createMailbox } from './outbox.js';\nimport { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\nimport { createReceipts } from './receipts.js';\nimport { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\nimport { createPrekeyWorker } from './prekey-ports.js';\nimport { createSafetyNumbers } from './safety-numbers.js';\nimport { safetyBoundary } from './safety-boundary.js';\nimport { electronSecretStore } from './secret-store.js';\nimport { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n  windowPreferences, type CapabilityHandlers } from './security.js';\nimport { createQuoteAuthors } from './quotes.js';\nimport { reactionsBoundary } from './reactions-boundary.js';\nimport { createReactionNotifier } from './reaction-notify.js';\nimport { notifyBoundary } from './notify-boundary.js';\nimport { createPins } from './pins.js';\nimport { pinsBoundary } from './pins-boundary.js';\nimport { createMessageSearch } from './search.js';\nimport { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\nimport { createDisappearing } from './disappearing.js';\nimport { disappearingBoundary } from './disappearing-boundary.js';\nimport { createStories } from './stories.js';\nimport { storiesBoundary } from './stories-boundary.js';\nimport { createStoryPoster } from './stories-post.js';\nimport { createPrivacy } from './privacy.js';\nimport { privacyBoundary } from './privacy-boundary.js';\nimport { searchBoundary } from './search-boundary.js';\nimport { createAccountSync, type AccountSync } from './account-sync.js';\nimport { createInitialSync, type InitialSync } from './sync.js';\nimport { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\nimport { profileBoundary } from './profile-boundary.js';\nimport { profileCodec } from './profile-codec.js';\nimport { createProfileEdit, type ProfileEdit } from './profile-edit.js';\nimport { profileEditBoundary } from './profile-edit-boundary.js';\nimport { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\nimport { createGroups, type Groups } from './groups.js';\nimport { groupsBoundary } from './groups-boundary.js';\nimport { createGroupMembers } from './groups-members.js';\nimport { createGroupWipe } from './group-wipe.js';\nimport { createGroupDisband, type GroupDisband } from './group-disband.js';\nimport { groupMembersBoundary } from './groups-members-boundary.js';\nimport { groupsResponseLimit, httpsGroups } from './groups-ports.js';\nimport { syncBoundary } from './sync-boundary.js';\nimport { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\nimport { unlinkBoundary } from './unlink-boundary.js';\nimport { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\nimport { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\nimport { updateBoundary } from './update-boundary.js';\nimport { createUsernames } from './username.js';\nimport { usernameBoundary } from './username-boundary.js';\nimport { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\nimport { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\nimport { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n\napp.enableSandbox();\n// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\nconst diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\nconst earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\nlet diagnostics: Promise<PrivateDiagnostics> | null = null;\nconst withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\nasync function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n  let cipher: DiagnosticsCipher, available = true;\n  try {\n    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n    migrateDiagnostics(profileDir, cipher);\n  } catch {\n    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n    cipher = { encrypt: refused, decrypt: refused }; available = false;\n  }\n  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n    extra: { appVersion: app.getVersion(), platform: process."... 54415 more characters,
+    expected: /chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing, \(\) => safety\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/verified-badge.test.mjs:188:1
+✖ MSGR-30.3 contract record: no new capability, exactly the two widened responses (1.84675ms)
+  AssertionError [ERR_ASSERTION]: chats.list.verified
+  + actual - expected
+  
+  + undefined
+  - 'boolean'
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:195:38)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'boolean',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge.test.mjs:214:1
+✖ MSGR-30.3 AC1 artboard: the component draws the artboard's seal, check, ring and gradient byte for byte, and the stylesheet's sizes are its numbers (2.968792ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/verified-badge.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/verified-badge.js' }
+
+test at test/verified-badge.test.mjs:245:1
+✖ MSGR-30.3 AC1 artboard: the shared component builds the badge once with a gradient whose stops follow the artboard, and its one global is frozen (1.231792ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/verified-badge.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/verified-badge.js' }
+
+test at test/verified-badge.test.mjs:260:1
+✖ MSGR-30.3 AC1: the badge colours resolve per theme from tokens.css: the accent fade seal, a background ring, an on-accent check (System dark / light, Light, Dark) (0.985375ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/verified-badge.css'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/verified-badge.css' }
+
+test at test/verified-badge.test.mjs:277:1
+✖ MSGR-30.3 AC3 source: the old checkmark appears nowhere under src/; both name hosts are empty in the markup and the one shared component is the only place the seal is drawn (12.979459ms)
+  AssertionError [ERR_ASSERTION]: the old check path
+  + actual - expected
+  
+  + [
+  +   'src/renderer/index.html'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:281:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'src/renderer/index.html' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-ui.test.mjs:195:1
+✖ MSGR-30.3 AC3 / AC4: the header badge follows the row's data-verified for a DIRECT chat only; a group row that says verified (or a row naming no kind) shows none (3.864416ms)
+  AssertionError [ERR_ASSERTION]: group: hidden, verified direct: shown, unverified direct: hidden, no kind: hidden, verified direct again: shown
+  + actual - expected
+  
+    [
+  -   true,
+      false,
+  +   false,
+      true,
+  -   true,
+      false,
+  +   false
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-ui.test.mjs:201:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ false, false, true, false, false ],
+    expected: [ true, false, true, true, false ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

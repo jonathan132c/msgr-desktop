@@ -254,7 +254,8 @@ function compose(h, state) {
   // MSGR-14.8-DESKTOP: pins composed as main.ts composes them (the listed chats, the message path's lane, the account sync's emit).
   const pins = createPins({ members: () => h.chats.members(), lane: () => messages.pinLane(), emit: (event) => h.account.emit(event) });
   // MSGR-22.5-DESKTOP: chats.list reads the typing service's rows, as main.ts composes it.
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing), ...messageDeleteBoundary(() => deletes),
+  // MSGR-30.3-DESKTOP: and the safety numbers' verifiedPeers() for each row's `verified`, the same `() => safety` main.ts passes.
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing, () => safety), ...messageDeleteBoundary(() => deletes),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now), ...(state.typing ? typingBoundary(() => typing) : {}),

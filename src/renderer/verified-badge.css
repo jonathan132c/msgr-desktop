@@ -1,0 +1,39 @@
+/* Verified badge (MSGR-30.3-DESKTOP): the badge's ONE theme file (verified-badge.js draws the geometry and holds no value of its own).
+   Every colour is a var() from tokens.css; the sizes below are the board's DesktopContactInfo.dc.html values (committed as
+   design/exports/DesktopContactInfo.dc.html), named once so a design-system token can replace them later.
+     list avatar  (line 46): svg 16 px, right and bottom -5 px of the 44 px avatar, overflow visible
+     header name  (line 58): 6 px between the name and the badge; the artboard draws 18 px beside its 17 px name, and the ticket asks
+                             for the name's line height (1lh), so the badge follows its text instead of a fixed size
+     paint        (lines 32 and 46): the seal is the accent fade (accent-1 to accent-2 at 135 degrees, the gradient verified-badge.js
+                             defines) ringed in the page background (stroke 3 of the 24-unit box, painted under the fill), the check
+                             is on-accent, stroke 2.4 with round caps and joins
+   Named gap: the story asks for a "clear blue badge", but the committed tokens are monochrome (MSGR-27.16), so the badge takes the
+   tokens and the artboard's blue values are not imported. */
+:root {
+  --vb-avatar-size: 16px;
+  --vb-avatar-offset: 5px;
+  --vb-name-size: 1lh;
+  --vb-name-gap: 6px;
+  --vb-ring: 3px;
+  --vb-check: 2.4px;
+}
+/* The gradient's host: kept in the layout (a gradient inside display:none draws nothing) but zero-sized. */
+.verified-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.verified-fade-from { stop-color: var(--color-accent-1); }
+.verified-fade-to { stop-color: var(--color-accent-2); }
+.verified-badge { overflow: visible; flex-shrink: 0; }
+.verified-seal { fill: url(#verified-fade); stroke: var(--color-bg); stroke-width: var(--vb-ring); paint-order: stroke; }
+.verified-check { fill: none; stroke: var(--color-on-accent); stroke-width: var(--vb-check); stroke-linecap: round; stroke-linejoin: round; }
+
+/* A list avatar wearing the badge: the badge sits outside the square's corner, so the avatar stops clipping (a profile picture is
+   clipped by workspace.css's overflow: hidden, so the picture rounds itself instead) and the badge paints above the picture. */
+.avatar[data-verified="true"] { position: relative; overflow: visible; }
+.avatar[data-verified="true"] > .profile-pixels { border-radius: inherit; }
+.avatar > [data-verified-badge] {
+  position: absolute; right: calc(-1 * var(--vb-avatar-offset)); bottom: calc(-1 * var(--vb-avatar-offset));
+  width: var(--vb-avatar-size); height: var(--vb-avatar-size); z-index: 1;
+}
+
+/* Beside a name (the conversation header and the contact profile's title): the badge is as tall as the name's line. */
+.verified > [data-verified-badge] { width: var(--vb-name-size); height: var(--vb-name-size); }
+.conversation-name, .details .cp-title { column-gap: var(--vb-name-gap); }

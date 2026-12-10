@@ -73,6 +73,17 @@
     path.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5'); svg.appendChild(path);
     return svg;
   };
+  // MSGR-30.3-DESKTOP: a person row's avatar (initials, ref tint) is chats.js's ONE rule, asked over its synchronous msgr:avatar
+  // event on #chat-requests as requests.js asks it (no global); without an answer the avatar is blank. The avatar is decorative
+  // (aria-hidden) until mark() names it for a verified contact.
+  const avatarOf = (ref, title) => {
+    const detail = { ref, title, initials: '', tint: '' }, entry = by('chat-requests');
+    if (entry) entry.dispatchEvent(new CustomEvent('msgr:avatar', { detail }));
+    const avatar = document.createElement('span');
+    avatar.className = detail.tint ? `avatar group-person-avatar tint-${detail.tint}` : 'avatar group-person-avatar';
+    avatar.textContent = detail.initials; avatar.setAttribute('aria-hidden', 'true');
+    return avatar;
+  };
   // MSGR-11.212-DESKTOP nits 2 + 4: the contacts are asked in ONE parallel batch (chats.js's model; a not-found answer drops only
   // its own row), while loading the list is aria-busy and the non-live note says so, and a failed load (chats.status or any
   // chats.contact rejected / null) is shown and said as a failure, never as the empty copy, which only a successful empty answer shows.
@@ -95,6 +106,13 @@
       const name = document.createElement('span'); name.className = 'group-person-name'; name.textContent = c.name || 'Unknown';
       const check = document.createElement('span'); check.className = 'group-check'; check.setAttribute('aria-hidden', 'true');
       check.appendChild(tick());
+      // MSGR-30.3-DESKTOP: the artboard's 40 px avatar leads the row, wearing the verified badge for a contact chats.contact says is
+      // verified (the shared component; an answer without `verified: true` shows none). The row's own name carries ", verified" once,
+      // so the checkbox is never named twice by its content.
+      const avatar = avatarOf(c.ref, name.textContent);
+      row.appendChild(avatar);
+      window.msgrVerifiedBadge?.mark(avatar, c.verified === true, name.textContent);
+      if (c.verified === true) row.setAttribute('aria-label', `${name.textContent}, verified`);
       row.appendChild(name); row.appendChild(check);
       list.appendChild(row);
     }

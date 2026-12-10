@@ -1,8 +1,9 @@
 /* The contact profile (MSGR-18.3-DESKTOP): #contact-profile in the details area, the header's avatar and name control, the
    Verify safety number screen's Back and the changed-identity warning's place in the conversation; the feature's ONE theme
    file. Every product value is a var() from tokens.css or a named --cp-* reference value below. Named gap: the design of
-   record is the claude.ai artifact JFYEPyG36XYffcSr2oavRU (Contact info), which this lane did not fetch, and design/exports
-   holds no desktop Contact info artboard, so the panel reuses the details column's vocabulary (the 16 px surface card with
+   record is the claude.ai artifact JFYEPyG36XYffcSr2oavRU (Contact info); MSGR-30.3-DESKTOP committed its DesktopContactInfo
+   artboard in design/exports for the verified badge only (verified-badge.css owns the badge beside the title's name, 6 px
+   away), the panel itself is not transcribed from it, so it reuses the details column's vocabulary (the 16 px surface card with
    44 px rows, .details-rows / .details-row) and the token sizes; --cp-avatar (two 44 px controls) is this file's own
    reference value until the artboard's is transcribed. */
 .contact-profile, .conversation-identity, .safety {

@@ -139,8 +139,11 @@ export interface Chats {
   /** MSGR-15.3-DESKTOP (main process only): the acis of the contacts offered NOW under `refs`, in order; null when any is not offered. */
   offeredAcis(refs: readonly string[]): readonly string[] | null;
   /** linked + rows + requests + contacts from ONE read of the store (what a status poll needs); MSGR-11.213-DESKTOP: also the
-   * members() list the rows were built from (main process only), so the poll's typing read builds no second list. */
-  overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; members: readonly ChatMember[]; requests: number; contacts: readonly PickerContact[] }>;
+   * members() list the rows were built from (main process only), so the poll's typing read builds no second list.
+   * MSGR-30.3-DESKTOP: also `contactAcis`, the picker contacts' acis (main process only; aligned with `contacts`, same read), so the
+   * verified badge is asked once for rows and picker contacts. */
+  overview(): Readonly<{ linked: boolean; rows: readonly ChatRow[]; members: readonly ChatMember[]; requests: number; contacts: readonly PickerContact[];
+    contactAcis: readonly string[] }>;
   /** Opens the conversation of the contact currently offered under `contactRef`: the existing thread or exactly one new
    * one; its row ref, or null (unknown ref, contact no longer offered, unreadable state). */
   start(contactRef: string): Promise<string | null>;
@@ -392,7 +395,8 @@ export function createChats(ports: ChatsPorts): Chats {
     if (!v.removed.some((r) => r.conversationId === id)) return;
     await v.store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: v.removed.filter((r) => r.conversationId !== id) });
   };
-  const namesOf = (v: View) => contactsOf(v).map((c) => Object.freeze({ ref: c.ref, name: c.name }));
+  const pickersOf = (cs: readonly Contact[]) => cs.map((c) => Object.freeze({ ref: c.ref, name: c.name }));
+  const namesOf = (v: View) => pickersOf(contactsOf(v));
   return Object.freeze({
     linked: () => ports.linked(),
     rows: () => Object.freeze(safe(rowsOf, [])),
@@ -426,11 +430,12 @@ export function createChats(ports: ChatsPorts): Chats {
     }, null),
     overview: () => {
       const linked = ports.linked();
-      const seen = linked ? safe<{ members: ChatMember[]; requests: number; contacts: PickerContact[] } | null>(
-        (v) => ({ members: membersOf(v), requests: requestsOf(v), contacts: namesOf(v) }), null) : null;
+      // MSGR-30.3-DESKTOP: contactAcis is the picker contacts' acis from the SAME contactsOf() read, aligned with `contacts`.
+      const seen = linked ? safe<{ members: ChatMember[]; requests: number; contacts: PickerContact[]; acis: string[] } | null>(
+        (v) => { const cs = contactsOf(v); return { members: membersOf(v), requests: requestsOf(v), contacts: pickersOf(cs), acis: cs.map((c) => c.aci) }; }, null) : null;
       const members = seen?.members ?? [];
       return Object.freeze({ linked, rows: Object.freeze(members.map((m) => m.row)), members: Object.freeze(members), requests: seen?.requests ?? 0,
-        contacts: Object.freeze(seen?.contacts ?? []) });
+        contacts: Object.freeze(seen?.contacts ?? []), contactAcis: Object.freeze(seen?.acis ?? []) });
     },
     start: (pick: string) => serial(async () => {
       if (!isRef(pick)) return null;

@@ -121,7 +121,9 @@ export type DraftSync = Readonly<{ v: 1; kind: 'draftSync'; timestamp: number; s
  * it converges this account's OTHER linked computers only. One document:
  *   verifySync {v, kind, timestamp, peerAci, identityKey}: this account marked the peer verified, naming the EXACT identity
  *   public key (standard base64 of its 33 serialized bytes) whose safety number was displayed. Last-writer-wins per peer
- *   (verify:<peerAci>); there is no un-verify in this ticket (named gap), so the document has no boolean.
+ *   (verify:<peerAci>). MSGR-30.3-DESKTOP: identityKey '' is Mark as verified turned OFF on another own device (the phone's
+ *   toggle): it supersedes the key like any later verifySync, so the peer is neither verified nor previously verified; still
+ *   no boolean. Desktop itself never emits '' (it has no un-verify control: no new IPC, a named gap).
  */
 export const verifyStateKinds = Object.freeze(['verifySync'] as const);
 export const verifyStateWire = Object.freeze({ v: 'v', 'verifySync.kind': 'kind', 'verifySync.timestamp': 'timestamp', 'verifySync.peerAci': 'peerAci',
@@ -292,9 +294,9 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
   acceptSync: (v) => head(v, 'acceptSync', ['peerAci']) && isLowerUuid(v.peerAci),
   draftSync: (v) => head(v, 'draftSync', ['scope', 'target', 'text']) && (draftScopes as readonly unknown[]).includes(v.scope) && str(v.text)
     && (v.scope === 'group' ? typeof v.target === 'string' && v.target.length > 0 && v.target.length <= 128 : isLowerUuid(v.target)),
-  // A Curve25519 identity key: 33 bytes, the 0x05 type byte first, in canonical standard base64.
+  // A Curve25519 identity key: 33 bytes, the 0x05 type byte first, in canonical standard base64; '' = verification turned off.
   verifySync: (v) => head(v, 'verifySync', ['peerAci', 'identityKey']) && isLowerUuid(v.peerAci) && typeof v.identityKey === 'string'
-    && strictBase64(v.identityKey, verifyKeyLength)?.[0] === 0x05,
+    && (v.identityKey === '' || strictBase64(v.identityKey, verifyKeyLength)?.[0] === 0x05),
   convPinSync: (v) => head(v, 'convPinSync', ['scope', 'target', 'pinned']) && (draftScopes as readonly unknown[]).includes(v.scope) && bool(v.pinned)
     && (v.scope === 'group' ? typeof v.target === 'string' && v.target.length > 0 && v.target.length <= 128 : isLowerUuid(v.target)),
   usernameSync: (v) => head(v, 'usernameSync', ['username']) && typeof v.username === 'string' && syncedUsernamePattern.test(v.username),
