@@ -1,0 +1,7 @@
+component: Desktop Story media
+exposedSurface:
+  capabilities:
+    - stories.postMedia
+    - stories.ownMedia
+  registrationApi: false
+  recoveryKeyApi: false

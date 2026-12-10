@@ -128,7 +128,8 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
       // MSGR-23.20-DESKTOP: New story's link field, inside the #story-compose dialog hidden in the markup (asserted below).
       'story-link-input',
       // MSGR-23.22-DESKTOP: New custom list's name field, inside the same hidden dialog; it holds a list's own name and leaves only through stories.createList.
-      'story-list-name']);
+      'story-list-name', 'story-media-file']);
+  assert.match(html, /<input id="story-media-file" type="file" accept="image\/\*,video\/\*" hidden>/);
   assert.match(html, /<section id="story-compose" class="story-compose"[^>]* hidden>/, 'the New story dialog is hidden in the markup');
   assert.match(html, /<section id="profile" class="devices settings-section profile-edit"[^>]* hidden>/, 'the profile section is hidden in the markup');
   assert.match(html, /<section id="username" class="devices username"[^>]* hidden>/, 'the username section is hidden in the markup');
