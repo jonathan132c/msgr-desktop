@@ -21,17 +21,21 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const record = parseYamlSubset(await read('contracts/msgr-13-7-desktop.yaml'));
 const refused = /capability refused/;
 
-test('the registry gains exactly chats.pin and chats.delete (followed only by MSGR-14.16-DESKTOP preview.*): a row ref (+ onTop) in, a done flag out, no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-65, -63), ['chats.pin', 'chats.delete']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*, then MSGR-16.12-DESKTOP about.* after them
+const rowActions = ['chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband'];
+
+test('row-action capabilities accept a row ref and return a done flag', () => {
+  assert.deepEqual(Object.keys(capabilities).slice(-67, -63), rowActions);
   assert.deepEqual(capabilities['chats.pin'], { request: { ref: 'string', onTop: 'boolean' }, response: { schemaVersion: 'number', done: 'boolean' } });
-  assert.deepEqual(capabilities['chats.delete'], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
+  for (const channel of rowActions.slice(1)) {
+    assert.deepEqual(capabilities[channel], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
+  }
   assert.deepEqual(Object.keys(boundaryModule), ['chatActionsBoundary']);
   assert.equal(Object.keys(capabilities).some((c) => /read|window|mark/i.test(c) && c.startsWith('chats.')), false, 'Mark as read and Open in new window add no channel');
 });
 
-test('the preload bridges both channels; main.ts composes the boundary into the one handler table', async () => {
+test('the preload bridges row-action channels and main.ts registers their handlers', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  for (const channel of ['chats.pin', 'chats.delete']) assert.match(preload, new RegExp(`'${channel.replace('.', '\\.')}'`));
+  for (const channel of rowActions) assert.match(preload, new RegExp(`'${channel.replace('.', '\\.')}'`));
   assert.match(main, /\.\.\.chatActionsBoundary\(\(\) => chatActions\)/);
   // Delete is given no sender: its only outward port is the pin's emit, which deleteLocal never calls.
   assert.doesNotMatch(await read('src/main/chat-actions.ts'), /enqueue|sendNow|httpsAuthed|kind: 'deleteSync'/);
@@ -56,9 +60,9 @@ test('whole-call refusals: missing, extra, mistyped or array fields and a foreig
   } finally { await f.cleanup(); }
 });
 
-test('the proposal exposes msgr-linked-conversation-pin-v1 and the two capabilities, naming its prerequisites and deferred observations', () => {
+test('the proposal exposes msgr-linked-conversation-pin-v1 and the row-action capabilities', () => {
   assert.equal(record.key, 'MSGR-13.7-DESKTOP');
-  assert.deepEqual(record.exposedSurface, { capabilities: ['chats.pin', 'chats.delete'], registrationApi: false, recoveryKeyApi: false });
+  assert.deepEqual(record.exposedSurface, { capabilities: rowActions, registrationApi: false, recoveryKeyApi: false });
   assert.deepEqual(record.exposes.map((e) => [e.name, e.type]), [['msgr-linked-conversation-pin-v1', 'mock']]);
   for (const fact of ['rows', 'accountSync', 'multiChat', 'phoneTranscription', 'designArtboard', 'deferredObservations']) assert.ok(record.prerequisites[fact], fact);
   assert.match(record.prerequisites.deferredObservations, /NOT passed/);

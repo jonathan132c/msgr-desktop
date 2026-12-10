@@ -139,7 +139,7 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const onboardingOwned = await owned('msgr-12-13-desktop.yaml');
   assert.deepEqual(onboardingOwned, ['onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete'], 'MSGR-12.13-DESKTOP owns onboarding');
   const actionsOwned = await owned('msgr-13-7-desktop.yaml');
-  assert.deepEqual(actionsOwned, ['chats.pin', 'chats.delete'], 'MSGR-13.7-DESKTOP owns the chat row menu\'s pin and local delete');
+  assert.deepEqual(actionsOwned, ['chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband'], 'MSGR-13.7-DESKTOP owns the chat row menu\'s pin and local delete');
   const previewOwned = await owned('msgr-14-16-desktop.yaml');
   assert.deepEqual(previewOwned, ['preview.generate', 'preview.cancel', 'preview.card'], 'MSGR-14.16-DESKTOP owns the private link previews');
   const reactionsOwned = await owned('msgr-14-5-desktop.yaml');

@@ -69,7 +69,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
   'attachments.animation',
   'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit',
-  'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete', 'chats.pin', 'chats.delete',
+  'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete', 'chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband',
   'preview.generate', 'preview.cancel', 'preview.card',
   'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete',
   'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',

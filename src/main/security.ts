@@ -362,6 +362,8 @@ export const capabilities = Object.freeze({
   'onboarding.complete': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: folderDone }),
   'chats.pin': Object.freeze({ request: Object.freeze({ ref: 'string', onTop: 'boolean' }) as FieldSpec, response: folderDone }),
   'chats.delete': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
+  'chats.disbandAllowed': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
+  'chats.disband': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
   'preview.generate': Object.freeze({ request: Object.freeze({ ref: 'string', text: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string', title: 'string', description: 'string' }) as FieldSpec }),
   'preview.cancel': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec, response: folderDone }),
@@ -509,6 +511,8 @@ export interface CapabilityContract extends GroupsContract, StoriesContract {
   'onboarding.complete': { request: Record<string, never>; response: FolderDone };
   'chats.pin': { request: { ref: string; onTop: boolean }; response: FolderDone };
   'chats.delete': { request: { ref: string }; response: FolderDone };
+  'chats.disbandAllowed': { request: { ref: string }; response: FolderDone };
+  'chats.disband': { request: { ref: string }; response: FolderDone };
   'preview.generate': { request: { ref: string; text: string }; response: { schemaVersion: number; state: string; title: string; description: string } };
   'preview.cancel': { request: { ref: string }; response: FolderDone };
   'preview.card': { request: { chatRef: string; messageRef: string }; response: { schemaVersion: number; state: string; title: string; description: string;
