@@ -47,12 +47,12 @@ test('the request filter fails closed on a malformed renderer root', () => {
     assert.equal(mayRequest('file:///app/dist/renderer/index.html', root), false, root);
   }
 });
-test('the renderer CSP admits only bundled scripts and media and the page loads exactly the reviewed scripts listed below, no inline script', async () => {
+test('the renderer CSP admits bundled scripts and local media only and the page loads exactly the reviewed scripts listed below, no inline script', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1];
-  // MSGR-20.3-DESKTOP: media-src 'self' (the bundled message sounds) and nothing wider.
-  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+  // Bundled sounds and in-memory video blobs are the only allowed media sources.
+  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'");
   // update.js (MSGR-16.17-DESKTOP), link.js (MSGR-12.6-DESKTOP), settings.js (MSGR-12.9-DESKTOP), footer.js
   // (MSGR-12.10-DESKTOP), delivery.js (MSGR-12.12-DESKTOP), sync.js (MSGR-12.7-DESKTOP), the authority-free workspace
   // UI state ui.js (MSGR-13.1-DESKTOP), the chat list chats.js (MSGR-13.2-DESKTOP), on-device search search.js
@@ -68,7 +68,7 @@ test('the renderer CSP admits only bundled scripts and media and the page loads 
     [['src="./update-offer.js" defer', ''], ['src="./emoji-only.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       // MSGR-12.13-DESKTOP: onboarding.js right after sync.js (ui.js observes the #onboarding route it writes, whatever the order).
       ['src="./delivery.js" defer', ''], ['src="./sync.js" defer', ''], ['src="./onboarding.js" defer', ''], ['src="./chats.js" defer', ''], ['src="./ui.js" defer', ''],
-      ['src="./search.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],
+      ['src="./search.js" defer', ''], ['src="./conversation-video.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],
       ['src="./requests.js" defer', ''], ['src="./compose.js" defer', ''], ['src="./typing.js" defer', ''], ['src="./quote.js" defer', ''], ['src="./viewer.js" defer', ''],
       // MSGR-14.16-DESKTOP: the link preview script, last of the head scripts (after compose.js, whose data-sends it observes).
       ['src="./gif.js" defer', ''], ['src="./preview.js" defer', ''],

@@ -99,7 +99,7 @@
   // a ready/sent image's block also shows its THUMBNAIL (see paintThumbs below), pixels the main process derived from the
   // sanitized image in its isolated worker.
   const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment" });
-  const isFile = (kind) => kind === 'attachment' || kind === 'voice';
+  const isFile = (kind) => kind === 'attachment' || kind === 'voice' || kind === 'video';
   const paintFile = (box, m) => {
     const state = str(m.attachmentState), [name, size, said, save, retry] = box.children;
     const voice = String(m.kind === 'voice'); if (box.dataset.voice !== voice) box.dataset.voice = voice;

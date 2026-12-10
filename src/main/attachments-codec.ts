@@ -44,7 +44,7 @@ export const documentWire = Object.freeze({ v: 'v', kind: 'kind', timestamp: 'ti
   groupId: 'groupId' } as const);
 
 export type AttachmentFile = Readonly<{ attachmentId: string; contentType: string; digest: Buffer; key: Buffer; nonce: Buffer; size: number; viewOnce: boolean;
-  fileName: string | null; width: number | null; height: number | null; duration: number | null }>;
+  fileName: string | null; width: number | null; height: number | null; duration: number | null; expireAfterSendSeconds?: number }>;
 /** `groupId` (MSGR-6.13-DESKTOP) is present only when the document names a group, and then always lowercase. */
 export type PeerAttachment = Readonly<{ kind: 'attachment'; timestamp: number; attachments: readonly AttachmentFile[]; body: string | null; expireTimerSeconds: number | null;
   groupId?: string }>;
@@ -53,6 +53,9 @@ export type UploadTicket = Readonly<{ attachmentId: string; uploadUrl: string; u
 const refused = () => new Error('attachment refused');
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+export const videoLifetimeSeconds = 86_400;
+const videoExpiry = (value: unknown, type: string, viewOnce: boolean): value is number =>
+  count(value) && value > 0 && value <= videoLifetimeSeconds && /^video\//i.test(type) && !viewOnce;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Standard padded base64 (RFC 4648 section 4), canonical, decoding to exactly `length` bytes; else null. */
 export function base64Bytes(v: unknown, length?: number): Buffer | null {
@@ -201,9 +204,11 @@ export function decodeFile(v: unknown): AttachmentFile | null {
   const opt = (x: unknown) => x === undefined || count(x);
   if (typeof v.attachmentId !== 'string' || !uuid.test(v.attachmentId) || typeof v.contentType !== 'string' || !digest || !key || !nonce || !count(v.size)
     || typeof v.viewOnce !== 'boolean' || !(v.fileName === undefined || typeof v.fileName === 'string') || !opt(v.width) || !opt(v.height) || !opt(v.duration)) return null;
+  const expiry = v.expireAfterSendSeconds;
+  if (expiry !== undefined && !videoExpiry(expiry, v.contentType, v.viewOnce)) return null;
   const n = (x: unknown) => (x === undefined ? null : x as number);
   return Object.freeze({ attachmentId: v.attachmentId.toLowerCase(), contentType: v.contentType, digest, key, nonce, size: v.size, viewOnce: v.viewOnce,
-    fileName: typeof v.fileName === 'string' ? v.fileName : null, width: n(v.width), height: n(v.height), duration: n(v.duration) });
+    fileName: typeof v.fileName === 'string' ? v.fileName : null, width: n(v.width), height: n(v.height), duration: n(v.duration), ...(expiry === undefined ? {} : { expireAfterSendSeconds: expiry }) });
 }
 /** One parsed v1 `attachment` document (any key order, unknown fields ignored), or null when it is Unsupported. */
 export function decodeAttachmentValue(value: Record<string, unknown>): PeerAttachment | null {
@@ -223,10 +228,12 @@ export function encodeFileValue(f: AttachmentFile): Record<string, unknown> {
   if (!uuid.test(f.attachmentId) || f.digest.length !== digestBytes || f.key.length !== keyBytes || f.nonce.length !== nonceBytes || !count(f.size)
     || typeof f.contentType !== 'string' || typeof f.viewOnce !== 'boolean'
     || !(f.fileName === null || typeof f.fileName === 'string')
-    || ![f.width, f.height, f.duration].every((v) => v === null || count(v))) throw refused();
+    || ![f.width, f.height, f.duration].every((v) => v === null || count(v))
+    || (f.expireAfterSendSeconds !== undefined && !videoExpiry(f.expireAfterSendSeconds, f.contentType, f.viewOnce))) throw refused();
   return { attachmentId: f.attachmentId.toLowerCase(), contentType: f.contentType, digest: f.digest.toString('base64'), key: f.key.toString('base64'),
     nonce: f.nonce.toString('base64'), size: f.size, viewOnce: f.viewOnce, ...(f.fileName !== null ? { fileName: f.fileName } : {}),
-    ...(f.width !== null ? { width: f.width } : {}), ...(f.height !== null ? { height: f.height } : {}), ...(f.duration !== null ? { duration: f.duration } : {}) };
+    ...(f.width !== null ? { width: f.width } : {}), ...(f.height !== null ? { height: f.height } : {}), ...(f.duration !== null ? { duration: f.duration } : {}),
+    ...(f.expireAfterSendSeconds === undefined ? {} : { expireAfterSendSeconds: f.expireAfterSendSeconds }) };
 }
 /**
  * The padded canonical bytes of one outgoing attachment document; throws on any field the reader would refuse.

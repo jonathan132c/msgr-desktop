@@ -69,7 +69,7 @@
 (() => {
   const by = (id) => document.getElementById(id);
   const composer = by('composer'), field = by('composer-field'), sendButton = by('composer-send'), rows = by('chat-rows'), note = by('composer-note');
-  const attachButton = by('composer-attach'), conversation = by('conversation'), transcript = by('transcript');
+  const attachButton = by('composer-attach'), videoButton = by('composer-video'), conversation = by('conversation'), transcript = by('transcript');
   if (!composer || !field || !sendButton || !rows) return;
   const say = (text) => { if (note) { note.hidden = text === ''; note.textContent = text; } };
   // MSGR-15.2-DESKTOP `held`: taken, but kept unsent until the changed safety number is accepted (Details).
@@ -128,6 +128,7 @@
   const update = () => {
     sendButton.disabled = editing !== null ? sending || field.value.trim() === '' : attaching || ref === '' || (field.value.trim() === '' && !retryable());
     if (attachButton) attachButton.disabled = ref === '' || attaching || editing !== null;
+    if (videoButton) videoButton.disabled = ref === '' || attaching || editing !== null;
   };
   // Repeated active reports for the same chat are coalesced: at most one per typingReportMs, the last change in a window
   // reported when it closes, so the main process's 5 s idle stop is still re-armed by continued typing (at most this late)
@@ -274,6 +275,12 @@
     if (chat === '' || editing !== null) return;
     for (const file of files) run(() => attach(chat, () => relay(file, chat)));
   };
+  videoButton?.addEventListener('click', (event) => {
+    const chat = ref;
+    if (event.isTrusted === true && chat !== '' && !videoButton.disabled) {
+      void attach(chat, () => bridge.invoke('attachments.pickVideo', { chatRef: chat }));
+    }
+  });
   if (attachButton) attachButton.addEventListener('click', () => { const chat = ref; if (chat !== '' && !attaching) void attach(chat, () => bridge.invoke('attachments.pick', { chatRef: chat, caption: '' })); });
   const hasFiles = (event) => Array.from(event.dataTransfer?.types ?? []).includes('Files');
   // A file dragged anywhere never navigates the window; one dropped on the open conversation is sent to it.

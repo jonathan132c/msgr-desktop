@@ -52,7 +52,8 @@ const noFrames = (state: string) => ({ schemaVersion: 1, state, width: 0, height
 
 export function attachmentsBoundary(attachments: () => Attachments, protection: () => Pick<MediaProtection, 'revealAllowed'>)
   : CapabilityHandlersFor<'attachments.begin' | 'attachments.append' | 'attachments.send' | 'attachments.pick' | 'attachments.save' | 'attachments.retry'
-    | 'attachments.thumbnail' | 'attachments.image' | 'attachments.animation'> {
+    | 'attachments.thumbnail' | 'attachments.image' | 'attachments.animation' | 'attachments.pickVideo' | 'attachments.video'> {
+  let openingVideo = false;
   return Object.freeze({
     'attachments.begin': ({ name, type, size }: { name: string; type: string; size: number }) => {
       const r = attachments().begin({ name, type, size });
@@ -71,6 +72,26 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
     'attachments.pick': async ({ chatRef, caption }: { chatRef: string; caption: string }) => {
       const r = await attachments().pick(chatRef, caption);
       return answer(r.state, r.messageRef);
+    },
+    'attachments.pickVideo': async ({ chatRef }: { chatRef: string }) => {
+      const r = await attachments().pick(chatRef, '', true);
+      return answer(r.state, r.messageRef);
+    },
+    'attachments.video': async ({ messageRef }: { messageRef: string }) => {
+      const unavailable = (state: string) => ({ schemaVersion: 1, state, mime: '', bytes: new Uint8Array() });
+      if (!/^[0-9a-f]{32}$/.test(messageRef)) throw refused();
+      const reveal = () => protection().revealAllowed();
+      if (!reveal()) return unavailable('protected');
+      if (openingVideo) return unavailable('busy');
+      openingVideo = true;
+      try {
+        const result = await attachments().video(messageRef, reveal);
+        if (!result) return unavailable(reveal() ? 'none' : 'protected');
+        try {
+          return reveal() ? { schemaVersion: 1, state: 'ready', mime: result.mime, bytes: Uint8Array.from(result.bytes) }
+            : unavailable('protected');
+        } finally { result.bytes.fill(0); }
+      } finally { openingVideo = false; }
     },
     'attachments.save': async ({ messageRef }: { messageRef: string }) => ({ schemaVersion: 1, saved: await attachments().save(messageRef) }),
     'attachments.retry': async ({ messageRef }: { messageRef: string }) => {
