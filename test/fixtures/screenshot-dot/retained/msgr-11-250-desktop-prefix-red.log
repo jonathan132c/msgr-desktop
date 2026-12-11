@@ -1,0 +1,223 @@
+# MSGR-11.250-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: bc27454 (git archive), overlaid with ONLY these test files: test/shots-dot.test.mjs, test/fixtures/profile/harness.mjs, test/fixtures/profile/flags.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap --test-name-pattern=MSGR-11.250 test/shots-dot.test.mjs   (exit 1)
+# Required red (each failed on an assertion): MSGR-11.250 N1 transport, MSGR-11.250 N1 avatar-download, MSGR-11.250 N1 name-decrypt, MSGR-11.250 N1 avatar-decrypt, MSGR-11.250 N1 decode, MSGR-11.250 N1 received-text. Controls N1-C* pass on the base by construction and are not required.
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/screenshot-dot/prefix-red-msgr-11-250.mjs.
+TAP version 13
+# Subtest: MSGR-11.250 N1 transport: a relay GET that fails asks once per window, and the window reopens on the monotonic clock and ends with a success
+not ok 1 - MSGR-11.250 N1 transport: a relay GET that fails asks once per window, and the window reopens on the monotonic clock and ends with a success
+  ---
+  duration_ms: 1843.650042
+  type: 'test'
+  location: '<base>/test/shots-dot.test.mjs:266:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    five received keys, one urgent GET
+    
+    5 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 5
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/shots-dot.test.mjs:272:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.250 N1 avatar-download: a signed avatar GET that fails asks (and downloads) once per window
+not ok 2 - MSGR-11.250 N1 avatar-download: a signed avatar GET that fails asks (and downloads) once per window
+  ---
+  duration_ms: 461.549
+  type: 'test'
+  location: '<base>/test/shots-dot.test.mjs:293:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    +   5,
+    +   5,
+    -   1,
+    -   1,
+        0
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: 1
+    2: 0
+  actual:
+    0: 5
+    1: 5
+    2: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/shots-dot.test.mjs:300:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.250 N1 name-decrypt: a name that will not open asks once per window and downloads no avatar
+not ok 3 - MSGR-11.250 N1 name-decrypt: a name that will not open asks once per window and downloads no avatar
+  ---
+  duration_ms: 572.69475
+  type: 'test'
+  location: '<base>/test/shots-dot.test.mjs:293:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    +   5,
+    -   1,
+        0,
+        0
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: 0
+    2: 0
+  actual:
+    0: 5
+    1: 0
+    2: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/shots-dot.test.mjs:300:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.250 N1 avatar-decrypt: an avatar sealed under another key downloads and opens once per window, with no decode
+not ok 4 - MSGR-11.250 N1 avatar-decrypt: an avatar sealed under another key downloads and opens once per window, with no decode
+  ---
+  duration_ms: 693.087834
+  type: 'test'
+  location: '<base>/test/shots-dot.test.mjs:293:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    +   5,
+    +   5,
+    -   1,
+    -   1,
+        0
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: 1
+    2: 0
+  actual:
+    0: 5
+    1: 5
+    2: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/shots-dot.test.mjs:300:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.250 N1 decode: a picture the decoder refuses downloads and decodes once per window
+not ok 5 - MSGR-11.250 N1 decode: a picture the decoder refuses downloads and decodes once per window
+  ---
+  duration_ms: 400.722625
+  type: 'test'
+  location: '<base>/test/shots-dot.test.mjs:293:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    +   5,
+    +   5,
+    +   5
+    -   1,
+    -   1,
+    -   1
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: 1
+    2: 1
+  actual:
+    0: 5
+    1: 5
+    2: 5
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/shots-dot.test.mjs:300:14)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.250 N1 received-text: three real received texts carrying the key, with the relay failing, cost one GET
+not ok 6 - MSGR-11.250 N1 received-text: three real received texts carrying the key, with the relay failing, cost one GET
+  ---
+  duration_ms: 1572.726333
+  type: 'test'
+  location: '<base>/test/shots-dot.test.mjs:317:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    three texts, one urgent GET
+    
+    3 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/shots-dot.test.mjs:328:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.250 N1-C1: a /2 record whose displayed key is unchanged asks nothing
+ok 7 - MSGR-11.250 N1-C1: a /2 record whose displayed key is unchanged asks nothing
+  ---
+  duration_ms: 996.031333
+  type: 'test'
+  ...
+# Subtest: MSGR-11.250 N1-C2: inside the window a NEW key on the legacy record still resolves at once and re-keys it
+ok 8 - MSGR-11.250 N1-C2: inside the window a NEW key on the legacy record still resolves at once and re-keys it
+  ---
+  duration_ms: 844.992542
+  type: 'test'
+  ...
+# Subtest: MSGR-11.250 N1-C3: inside the window the launch sweep still re-resolves the legacy record
+ok 9 - MSGR-11.250 N1-C3: inside the window the launch sweep still re-resolves the legacy record
+  ---
+  duration_ms: 577.144334
+  type: 'test'
+  ...
+# Subtest: MSGR-11.250 N1-C4: a failed first resolve of a record that never displayed the key is still retried by every message
+ok 10 - MSGR-11.250 N1-C4: a failed first resolve of a record that never displayed the key is still retried by every message
+  ---
+  duration_ms: 637.408375
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 4
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11849.525375
