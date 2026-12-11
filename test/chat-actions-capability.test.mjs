@@ -24,7 +24,7 @@ const refused = /capability refused/;
 const rowActions = ['chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband'];
 
 test('row-action capabilities accept a row ref and return a done flag', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-71, -67), rowActions);
+  assert.deepEqual(Object.keys(capabilities).slice(-77, -73), rowActions);
   assert.deepEqual(capabilities['chats.pin'], { request: { ref: 'string', onTop: 'boolean' }, response: { schemaVersion: 'number', done: 'boolean' } });
   for (const channel of rowActions.slice(1)) {
     assert.deepEqual(capabilities[channel], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });

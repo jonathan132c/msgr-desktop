@@ -18,6 +18,7 @@ import type { CapabilityHandlersFor } from './security.js';
  * A malformed or forged ref / memberRef, a non-group chat or a word off its list refuses whole (`capability refused`).
  * With no service (unlinked, wiping) everything answers unavailable / not found.
  */
+export { groupInviteBoundary } from './groups-invite-boundary.js'; // MSGR-15.5-DESKTOP: re-exported so main.ts's import line only widens
 type Channels = 'groups.members' | 'groups.setRole' | 'groups.remove' | 'groups.setPermission' | 'groups.leave';
 const none = Object.freeze({ schemaVersion: 1, found: false, count: 0, manage: false, levels: '', stamp: '', rows: Object.freeze([]) });
 

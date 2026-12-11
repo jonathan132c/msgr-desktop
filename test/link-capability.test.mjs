@@ -116,7 +116,9 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]),
     // MSGR-15.3-DESKTOP: New group's name / filter and a group's edit fields, workspace-only (shown once linked).
-    ['picker-filter', 'group-create-name', 'group-create-filter', 'search-field', 'chat-search-field', 'group-edit-name', 'group-edit-about', 'onboarding-name',
+    ['picker-filter', 'group-create-name', 'group-create-filter', 'search-field', 'chat-search-field', 'group-edit-name', 'group-edit-about',
+      // MSGR-15.5-DESKTOP: the admin-only invite link's readonly, selectable display field (no typed text), inside the details panel.
+      'group-invite-link', 'onboarding-name',
       // MSGR-15.1-DESKTOP: onboarding step 2's profile fields, inside the hidden #onboarding section (asserted below).
       'ob-profile-first', 'ob-profile-last', 'ob-profile-about', 'diagnostics-opt-in',
       // MSGR-20.6-DESKTOP: Settings > Sounds' Message sounds checkbox, outside the link screen; it cannot carry typed text.
@@ -124,11 +126,15 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
       // MSGR-16.4-DESKTOP: Settings > Username's field, in a section hidden unless a linked account has a username.
       'username-input',
       // MSGR-15.1-DESKTOP: Settings > Profile's fields, in a settings-only section hidden in the markup.
-      'profile-edit-first', 'profile-edit-last', 'profile-edit-about', 'story-media-file',
+      'profile-edit-first', 'profile-edit-last', 'profile-edit-about',
+      // MSGR-15.5-DESKTOP: Join with link's field, inside the page-level #group-join-dialog hidden in the markup; it leaves only through groups.join.
+      'group-join-link', 'story-media-file',
       // MSGR-23.20-DESKTOP: New story's link field, inside the #story-compose dialog hidden in the markup (asserted below).
       'story-link-input',
       // MSGR-23.22-DESKTOP: New custom list's name field, inside the same hidden dialog; it holds a list's own name and leaves only through stories.createList.
       'story-list-name']);
+  assert.match(html, /<div id="group-join-dialog" class="folder-confirm" role="dialog" aria-modal="true" aria-labelledby="group-join-title" hidden>/, 'the join dialog is hidden in the markup');
+  assert.match(html, /<input id="group-invite-link" class="group-field" type="text" readonly /, 'the invite link field is read-only');
   assert.match(html, /<input id="story-media-file" type="file" accept="image\/\*,video\/\*" hidden>/);
   assert.match(html, /<section id="story-compose" class="story-compose"[^>]* hidden>/, 'the New story dialog is hidden in the markup');
   assert.match(html, /<section id="profile" class="devices settings-section profile-edit"[^>]* hidden>/, 'the profile section is hidden in the markup');

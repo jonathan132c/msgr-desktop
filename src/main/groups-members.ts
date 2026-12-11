@@ -2,6 +2,8 @@ import { createHmac, randomBytes } from 'node:crypto';
 import type { Chats } from './chats.js';
 import { encodeMembersPatchBody, encodePermissionsPatchBody, maxGroupMembers, openGroupState, permissionKeys, permissionLevels,
   type GroupRecord, type Permission, type Permissions, type RosterMember } from './groups-codec.js';
+import { createGroupInvites, type GroupInvitePorts } from './groups-invite.js';
+import { createGroupJoins } from './groups-join.js';
 import type { GroupsClient } from './groups-ports.js';
 import { infoFormat, infoRecordId, readInfoRecord } from './groups.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
@@ -47,9 +49,21 @@ export type MemberAction = 'saved' | 'unchanged' | 'forbidden' | 'stale' | 'inva
 export type LeaveState = 'left' | 'admins' | 'stale' | 'offline' | 'unavailable';
 export type MemberRow = Readonly<{ name: string; role: RosterMember['role']; memberRef: string; mine: boolean }>;
 export type Roster = Readonly<{ count: number; manage: boolean; levels: string; stamp: string; rows: readonly MemberRow[] }>;
-type Ready = { store: SyncStore; aci: string };
+export type Ready = { store: SyncStore; aci: string };
 /** The listed group's stored record and the names of the very read that found it (MSGR-11.235-DESKTOP). */
-type Found = { group: SyncedGroup; names(acis: readonly string[]): ReadonlyMap<string, string> };
+export type Found = { group: SyncedGroup; names(acis: readonly string[]): ReadonlyMap<string, string> };
+/** MSGR-15.5-DESKTOP: the member service's internals the invite service builds on (see createGroupMembers' `kit`). */
+export type MemberKit = Readonly<{
+  act<T extends string>(ref: string, work: (r: Ready, found: Found) => Promise<T>): Promise<T | 'unavailable'>;
+  patchAt(r: Ready, group: SyncedGroup, body: string, change: (g: SyncedGroup) => SyncedGroup): Promise<{ state: MemberAction; revision?: number }>;
+  applyGroup(r: Ready, groupId: string, revision: number, change: (g: SyncedGroup) => SyncedGroup): Promise<boolean>;
+  refetch(r: Ready, client: GroupsClient, group: SyncedGroup): Promise<void>;
+  isAdmin(group: SyncedGroup, aci: string): boolean;
+  target(group: SyncedGroup, ref: string): RosterMember;
+  memberRef(groupId: string, aci: string): string;
+  ready(): Ready | null;
+  serial<T>(work: () => Promise<T>): Promise<T>;
+}>;
 
 export interface GroupMembersPorts {
   store(): SyncStore | null;
@@ -124,16 +138,17 @@ export function createGroupMembers(ports: GroupMembersPorts) {
       });
     } finally { key.fill(0); }
   };
-  /** PATCHes `body` at the stored revision and maps the answer; `change` is applied only after a 200. */
-  const patch = async (r: Ready, group: SyncedGroup, body: string, change: (g: SyncedGroup) => SyncedGroup): Promise<MemberAction> => {
+  /** PATCHes `body` at the stored revision and maps the answer (with the answered revision on a 200); `change` is applied only after a 200. */
+  const patchAt = async (r: Ready, group: SyncedGroup, body: string, change: (g: SyncedGroup) => SyncedGroup): Promise<{ state: MemberAction; revision?: number }> => {
     const client = ports.client();
-    if (!client) return 'offline';
+    if (!client) return { state: 'offline' };
     const answer = await client.patch(group.groupId, body);
-    if (answer.state === 'forbidden' || answer.state === 'offline' || answer.state === 'invalid') return answer.state;
-    if (answer.state === 'stale') { await refetch(r, client, group); return 'stale'; }
+    if (answer.state === 'forbidden' || answer.state === 'offline' || answer.state === 'invalid') return { state: answer.state };
+    if (answer.state === 'stale') { await refetch(r, client, group); return { state: 'stale' }; }
     if (await applyGroup(r, group.groupId, answer.revision, change)) await carryInfo(r, group.groupId, group.revision, answer.revision);
-    return 'saved';
+    return { state: 'saved', revision: answer.revision };
   };
+  const patch = async (r: Ready, group: SyncedGroup, body: string, change: (g: SyncedGroup) => SyncedGroup): Promise<MemberAction> => (await patchAt(r, group, body, change)).state;
   /** Runs `work` on the queue for the listed group under `ref`; a forged / malformed input rejects (refused whole). */
   const act = <T extends string>(ref: string, work: (r: Ready, found: Found) => Promise<T>): Promise<T | 'unavailable'> => serial(async () => {
     const r = ready();
@@ -178,6 +193,8 @@ export function createGroupMembers(ports: GroupMembersPorts) {
   }
 
   return Object.freeze({
+    /** MSGR-15.5-DESKTOP (main process only): the queue, the stored-roster checks and the PATCH / apply / re-GET steps groups-invite.ts shares, so there is ONE copy of each. */
+    kit: Object.freeze({ act, patchAt, applyGroup, refetch, isAdmin, target, memberRef, ready, serial }) as MemberKit,
     /** The listed group's whole roster, its names from the same ONE chat-state read as the group (rows left out while `known` is the current stamp); null when not listed or not a member here. */
     roster(ref: string, known: string): Roster | null {
       if (!isRef(ref) || (known !== '' && !/^[0-9a-f]{16}$/.test(known))) throw refused();
@@ -275,3 +292,12 @@ export function createGroupMembers(ports: GroupMembersPorts) {
   });
 }
 export type GroupMembers = ReturnType<typeof createGroupMembers>;
+
+/**
+ * MSGR-15.5-DESKTOP: the member service with the invite services built on its kit and the same relay client / queue (main.ts
+ * composes ONE statement; the lane is messages.ts pinLane(), `origin` the validated server origin a link names, '' unconfigured).
+ */
+export function createGroupServices(ports: GroupMembersPorts & Pick<GroupInvitePorts, 'lane' | 'origin'>) {
+  const members = createGroupMembers(ports);
+  return Object.freeze({ members, invites: createGroupInvites(members.kit, ports), joins: createGroupJoins(ports) });
+}

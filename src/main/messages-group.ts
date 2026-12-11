@@ -1,7 +1,7 @@
 import { maxBatchMessages, type SendAnswer } from './delivery-codec.js';
 import type { PeerSessions } from './link-native.js';
 import type { MessagePorts, MessageRefusal } from './messages-api.js';
-import type { PeerGroupDisband, PeerStory } from './messages-codec.js';
+import type { PeerGroupDisband, PeerGroupKey, PeerStory } from './messages-codec.js';
 import { device, type Progress } from './messages-progress.js';
 import { readApplied, type Ready } from './sync.js';
 
@@ -12,11 +12,15 @@ import { readApplied, type Ready } from './sync.js';
 /**
  * MSGR-33.14-DESKTOP: where a decrypted document that is not a message goes after authorize-before-decrypt: a story to stories.ts accept()
  * (MSGR-23.4-DESKTOP), a groupDisband to group-disband.ts received(). A refusal word, or null (kept or dropped silently); a missing port
- * or a rejection is `unavailable`. Writes no history, activity or receipt itself.
+ * or a rejection is `unavailable`. Writes no history, activity or receipt itself. MSGR-15.5-DESKTOP: a groupKey goes to the link joiner's
+ * journal (groups-join.ts keyOffered), only from a 1:1 envelope (inside a group envelope it is `unsupported`).
  */
-export async function handOffDocument(ports: Pick<MessagePorts, 'stories' | 'groupDisband'>, aci: string, doc: PeerStory | PeerGroupDisband, groupTag: string | null): Promise<MessageRefusal | null> {
+export async function handOffDocument(ports: Pick<MessagePorts, 'stories' | 'groupDisband' | 'groupJoins'>, aci: string, doc: PeerStory | PeerGroupDisband | PeerGroupKey,
+  groupTag: string | null): Promise<MessageRefusal | null> {
   try {
-    const result = doc.kind === 'story' ? await ports.stories?.()?.accept(aci, doc, groupTag) : await ports.groupDisband?.()?.received(aci, doc, groupTag);
+    if (doc.kind === 'groupKey' && groupTag !== null) return 'unsupported';
+    const result = doc.kind === 'story' ? await ports.stories?.()?.accept(aci, doc, groupTag) : doc.kind === 'groupKey' ? await ports.groupJoins?.()?.keyOffered(aci, doc)
+      : await ports.groupDisband?.()?.received(aci, doc, groupTag);
     return result === undefined ? 'unavailable' : result;
   } catch { return 'unavailable'; }
 }

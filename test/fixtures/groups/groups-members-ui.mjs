@@ -12,7 +12,8 @@ export async function loadMembersUi(handlers) {
   const roster = () => ui.by('group-members-list').children.map((li) => [li.children[0].textContent, li.children[1].textContent,
     li.children.slice(2).map((b) => b.textContent)]);
   /** The permission rows as shown: [permission, shown text, change button visible]. */
-  const rules = () => ui.by('group-rules').children.map((row) => {
+  // MSGR-15.5-DESKTOP: the Invite link row (group-invite.js's) shares the card but is no permission row.
+  const rules = () => ui.by('group-rules').children.filter((row) => row.dataset.permission !== undefined).map((row) => {
     const value = row.children.find((c) => c.className.includes('details-value')), change = row.children.find((c) => c.className.includes('group-rule-change'));
     return [row.dataset.permission, change.hidden ? value.textContent : change.textContent, !change.hidden];
   });

@@ -20,11 +20,11 @@ const entry = 'file:///app/dist/renderer/index.html';
 const word = (state) => ({ schemaVersion: 1, state });
 
 test('the registry gains groups.disband LAST: an opaque ref in, a closed state word out; the preload, the record and main.ts compose it', async () => {
-  assert.equal(Object.keys(capabilities).at(-1), 'groups.disband');
+  assert.equal(Object.keys(capabilities).at(-7), 'groups.disband'); // MSGR-15.5-DESKTOP's six invite channels follow it
   assert.deepEqual(capabilities['groups.disband'], { request: { ref: 'string' }, response: { schemaVersion: 'number', state: 'string' } });
   assert.deepEqual(Object.keys(boundaryModule), ['groupDisbandBoundary']);
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts'), record = await read('contracts/msgr-33-5-desktop.yaml');
-  assert.match(preload, /'groups\.setPermission', 'groups\.leave', 'groups\.disband'\]\);/, 'the frozen allow-list names it last');
+  assert.match(preload, /'groups\.setPermission', 'groups\.leave', 'groups\.disband',\n {2}'groups\.invite'/, 'the frozen allow-list names it right before MSGR-15.5-DESKTOP\'s invite channels');
   assert.equal(preload.match(/'groups\.disband'/g).length, 1);
   assert.match(record, /capabilities:\n\s+- groups\.disband\n/, 'the contract record owns exactly this channel');
   assert.match(main, /const groupDisbander = createGroupDisbander\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats, wipe: groupWipe,/);

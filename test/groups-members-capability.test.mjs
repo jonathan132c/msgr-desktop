@@ -17,19 +17,20 @@ const change = { schemaVersion: 'number', state: 'string' };
 const entry = 'file:///app/dist/renderer/index.html';
 
 test('the registry gains exactly the five member channels (MSGR-33.5-DESKTOP\'s groups.disband follows them): opaque refs and closed words in; display strings and words out', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-6), [...channels, 'groups.disband']);
+  assert.deepEqual(Object.keys(capabilities).slice(-12, -6), [...channels, 'groups.disband']); // MSGR-15.5-DESKTOP appended its six invite channels after them
   assert.deepEqual(capabilities['groups.members'], { request: { ref: 'string', stamp: 'string' }, response: { schemaVersion: 'number', found: 'boolean', count: 'number',
     manage: 'boolean', levels: 'string', stamp: 'string', rows: 'memberRows' } });
   assert.deepEqual(capabilities['groups.setRole'], { request: { ref: 'string', memberRef: 'string', role: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.remove'], { request: { ref: 'string', memberRef: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.setPermission'], { request: { ref: 'string', permission: 'string', level: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.leave'], { request: { ref: 'string' }, response: change });
-  assert.deepEqual(Object.keys(boundaryModule), ['groupMembersBoundary']);
+  assert.deepEqual(Object.keys(boundaryModule), ['groupInviteBoundary', 'groupMembersBoundary'], 'MSGR-15.5-DESKTOP re-exports its boundary here so main.ts\'s import line only widens');
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband'\]\);/);
-  assert.match(main, /createGroupMembers\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats,\n {2}client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\)\) : null\), exclusive: \(work\) => initialSync\.exclusive\(work\) \}\);/,
+  assert.match(preload, /'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband',\n {2}'groups\.invite', 'groups\.inviteSet', 'groups\.inviteApproval', 'groups\.approve', 'groups\.refuse', 'groups\.join'\]\);/);
+  // MSGR-15.5-DESKTOP: the member service is now built with the invite services by ONE statement (the same two lines, plus the lane and the origin).
+  assert.match(main, /createGroupServices\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats,\n {2}client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\)\) : null\), exclusive: \(work\) => initialSync\.exclusive\(work\), lane: \(\) => messages\.pinLane\(\), origin: deliveryOrigin \}\);/,
     'the device-authed relay client (none unconfigured) and the initial sync\'s lane for the applied state');
-  assert.match(main, /\.\.\.groupMembersBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groupMembers : null\)\),\n/);
+  assert.match(main, /\.\.\.groupMembersBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groupMembers : null\)\), \.\.\.groupInviteBoundary\(/);
   assert.match(main, /connected: \(\) => \{[^\n]*void groupMembers\.resume\(\);/, 'a journalled leave is settled on every authenticated (re)connect');
   assert.match(main, /await groupsStopped; await groupMembers\.settled\(\);/, 'drained before the wipe closes the store');
 });

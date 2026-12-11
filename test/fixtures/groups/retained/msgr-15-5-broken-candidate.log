@@ -1,0 +1,104 @@
+# MSGR-15.5-DESKTOP broken-candidate guard proofs: node --test --test-reporter=tap <suite> per candidate
+# Node 26.13.1 on darwin-arm64
+## approve-check / test/groups-invite.test.mjs: exit 1; red: MSGR-15.5 R-a: a forged approve / refuse / link change / approval switch by a member answers forbidden with ZERO requests
+ok 1 - MSGR-15.5 admin creates an invite link: ONE POST, the minted id stored sealed, the shown link is <origin>/g/<id>
+ok 2 - MSGR-15.5 reset replaces the link: a second POST, the stored and shown link change, the relay holds only the new one
+ok 3 - MSGR-15.5 disable forgets the link and the old one stops working: one mint whose id is discarded (the server has no revoke route)
+not ok 4 - MSGR-15.5 R-a: a forged approve / refuse / link change / approval switch by a member answers forbidden with ZERO requests
+ok 5 - MSGR-15.5 relay 403 changes nothing: an admin demoted on the relay is forbidden and stores no link, applies no roster and sends no key
+ok 6 - MSGR-15.5 offline mint stores nothing: an unreachable relay and a lost answer are `offline`
+ok 7 - MSGR-15.5 the handler's 404 "no such group" is `gone` and starts the wipe; a router 404 is only offline
+ok 8 - MSGR-15.5 the approval switch PATCHes {revision, inviteLinkApproval}; the same value again is unchanged with no request
+ok 9 - MSGR-15.5 approve admits the member and hands over the key once: one roster PATCH, one groupKey, the journal ends
+ok 10 - MSGR-15.5 approve hand-off resumes once: a down message lane keeps the journal, resume() sends the key once
+ok 11 - MSGR-15.5 replayed approve is unchanged: zero requests and no second key; a non-pending target is refused as unchanged / invalid
+ok 12 - MSGR-15.5 refuse drops the pending joiner without a key
+ok 13 - MSGR-15.5 a stale approve (the relay moved on) does ONE re-GET, answers stale and sends no key
+ok 14 - MSGR-15.5 groups.setRole on a pending row stays invalid with zero requests (15.4 behaviour unchanged)
+ok 15 - MSGR-15.5 the link record and journals are wiped with the group: no record names a wiped group
+# tests 15
+# pass 14
+# fail 1
+## join-verify / test/groups-join.test.mjs: exit 1; red: MSGR-15.5 a key before approval applies nothing: a record that still lists this account as pending, and a GET 403, keep the journal and expose no group
+ok 1 - MSGR-15.5 a link that is not this server's invite link answers invalid with zero requests
+ok 2 - MSGR-15.5 a reset link fails as expired and stores nothing
+ok 3 - MSGR-15.5 a disabled link fails as expired: the relay's 404 and a 410 both read expired, never joined
+ok 4 - MSGR-15.5 full and offline are their own answers and store nothing
+ok 5 - MSGR-15.5 a pending join exposes no group content: one journal entry, nothing in the linked state, the chat list or a group envelope
+not ok 6 - MSGR-15.5 a key before approval applies nothing: a record that still lists this account as pending, and a GET 403, keep the journal and expose no group
+ok 7 - MSGR-15.5 the approved key applies the group once: member role, an active sender and an authenticated state expose the chat
+ok 8 - MSGR-15.5 R-d: a key that does not open the group state is dropped, and so is one from a sender who is not an active member
+ok 9 - MSGR-15.5 R-e: under a pending join an unknown sender's text, typing and story are refused with only the guid recorded; without a join they are refused before decrypt
+# tests 9
+# pass 8
+# fail 1
+## join-404 / test/groups-join.test.mjs: exit 1; red: MSGR-15.5 a reset link fails as expired and stores nothing | MSGR-15.5 a disabled link fails as expired: the relay's 404 and a 410 both read expired, never joined
+ok 1 - MSGR-15.5 a link that is not this server's invite link answers invalid with zero requests
+not ok 2 - MSGR-15.5 a reset link fails as expired and stores nothing
+not ok 3 - MSGR-15.5 a disabled link fails as expired: the relay's 404 and a 410 both read expired, never joined
+ok 4 - MSGR-15.5 full and offline are their own answers and store nothing
+ok 5 - MSGR-15.5 a pending join exposes no group content: one journal entry, nothing in the linked state, the chat list or a group envelope
+ok 6 - MSGR-15.5 a key before approval applies nothing: a record that still lists this account as pending, and a GET 403, keep the journal and expose no group
+ok 7 - MSGR-15.5 the approved key applies the group once: member role, an active sender and an authenticated state expose the chat
+ok 8 - MSGR-15.5 R-d: a key that does not open the group state is dropped, and so is one from a sender who is not an active member
+ok 9 - MSGR-15.5 R-e: under a pending join an unknown sender's text, typing and story are refused with only the guid recorded; without a join they are refused before decrypt
+# tests 9
+# pass 7
+# fail 2
+## join-state / test/groups-join.test.mjs: exit 1; red: MSGR-15.5 the approved key applies the group once: member role, an active sender and an authenticated state expose the chat | MSGR-15.5 R-d: a key that does not open the group state is dropped, and so is one from a sender who is not an active member
+ok 1 - MSGR-15.5 a link that is not this server's invite link answers invalid with zero requests
+ok 2 - MSGR-15.5 a reset link fails as expired and stores nothing
+ok 3 - MSGR-15.5 a disabled link fails as expired: the relay's 404 and a 410 both read expired, never joined
+ok 4 - MSGR-15.5 full and offline are their own answers and store nothing
+ok 5 - MSGR-15.5 a pending join exposes no group content: one journal entry, nothing in the linked state, the chat list or a group envelope
+ok 6 - MSGR-15.5 a key before approval applies nothing: a record that still lists this account as pending, and a GET 403, keep the journal and expose no group
+not ok 7 - MSGR-15.5 the approved key applies the group once: member role, an active sender and an authenticated state expose the chat
+not ok 8 - MSGR-15.5 R-d: a key that does not open the group state is dropped, and so is one from a sender who is not an active member
+ok 9 - MSGR-15.5 R-e: under a pending join an unknown sender's text, typing and story are refused with only the guid recorded; without a join they are refused before decrypt
+# tests 9
+# pass 7
+# fail 2
+## apply-guard / test/groups-invite-convergence.test.mjs: exit 1; red: MSGR-15.5 a replayed groupKey applies the group once: the same envelope, the same key under a new guid, and a group the phone already synced
+ok 1 - MSGR-15.5 a second computer approving the same row answers stale: ONE re-GET, no second PATCH landing, no second key
+not ok 2 - MSGR-15.5 a replayed groupKey applies the group once: the same envelope, the same key under a new guid, and a group the phone already synced
+# tests 2
+# pass 1
+# fail 1
+## production (no candidate) / test/groups-invite.test.mjs: exit 0; red: none
+ok 1 - MSGR-15.5 admin creates an invite link: ONE POST, the minted id stored sealed, the shown link is <origin>/g/<id>
+ok 2 - MSGR-15.5 reset replaces the link: a second POST, the stored and shown link change, the relay holds only the new one
+ok 3 - MSGR-15.5 disable forgets the link and the old one stops working: one mint whose id is discarded (the server has no revoke route)
+ok 4 - MSGR-15.5 R-a: a forged approve / refuse / link change / approval switch by a member answers forbidden with ZERO requests
+ok 5 - MSGR-15.5 relay 403 changes nothing: an admin demoted on the relay is forbidden and stores no link, applies no roster and sends no key
+ok 6 - MSGR-15.5 offline mint stores nothing: an unreachable relay and a lost answer are `offline`
+ok 7 - MSGR-15.5 the handler's 404 "no such group" is `gone` and starts the wipe; a router 404 is only offline
+ok 8 - MSGR-15.5 the approval switch PATCHes {revision, inviteLinkApproval}; the same value again is unchanged with no request
+ok 9 - MSGR-15.5 approve admits the member and hands over the key once: one roster PATCH, one groupKey, the journal ends
+ok 10 - MSGR-15.5 approve hand-off resumes once: a down message lane keeps the journal, resume() sends the key once
+ok 11 - MSGR-15.5 replayed approve is unchanged: zero requests and no second key; a non-pending target is refused as unchanged / invalid
+ok 12 - MSGR-15.5 refuse drops the pending joiner without a key
+ok 13 - MSGR-15.5 a stale approve (the relay moved on) does ONE re-GET, answers stale and sends no key
+ok 14 - MSGR-15.5 groups.setRole on a pending row stays invalid with zero requests (15.4 behaviour unchanged)
+ok 15 - MSGR-15.5 the link record and journals are wiped with the group: no record names a wiped group
+# tests 15
+# pass 15
+# fail 0
+## production (no candidate) / test/groups-join.test.mjs: exit 0; red: none
+ok 1 - MSGR-15.5 a link that is not this server's invite link answers invalid with zero requests
+ok 2 - MSGR-15.5 a reset link fails as expired and stores nothing
+ok 3 - MSGR-15.5 a disabled link fails as expired: the relay's 404 and a 410 both read expired, never joined
+ok 4 - MSGR-15.5 full and offline are their own answers and store nothing
+ok 5 - MSGR-15.5 a pending join exposes no group content: one journal entry, nothing in the linked state, the chat list or a group envelope
+ok 6 - MSGR-15.5 a key before approval applies nothing: a record that still lists this account as pending, and a GET 403, keep the journal and expose no group
+ok 7 - MSGR-15.5 the approved key applies the group once: member role, an active sender and an authenticated state expose the chat
+ok 8 - MSGR-15.5 R-d: a key that does not open the group state is dropped, and so is one from a sender who is not an active member
+ok 9 - MSGR-15.5 R-e: under a pending join an unknown sender's text, typing and story are refused with only the guid recorded; without a join they are refused before decrypt
+# tests 9
+# pass 9
+# fail 0
+## production (no candidate) / test/groups-invite-convergence.test.mjs: exit 0; red: none
+ok 1 - MSGR-15.5 a second computer approving the same row answers stale: ONE re-GET, no second PATCH landing, no second key
+ok 2 - MSGR-15.5 a replayed groupKey applies the group once: the same envelope, the same key under a new guid, and a group the phone already synced
+# tests 2
+# pass 2
+# fail 0

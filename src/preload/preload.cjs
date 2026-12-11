@@ -58,6 +58,8 @@
 // groups.members, groups.setRole, groups.remove, groups.setPermission and groups.leave list a group's roster by opaque per-launch
 // member refs, change a role, a member or a permission (re-checked in main: admins only) and leave the group (MSGR-15.4-DESKTOP).
 // groups.disband disbands a group by its row ref (an admin only, re-checked in main from the stored roster; MSGR-33.5-DESKTOP).
+// groups.invite, groups.inviteSet, groups.inviteApproval, groups.approve and groups.refuse show and change a group's invite link,
+// admin approval and a pending joiner (admins only, re-checked in main), groups.join joins by a pasted link (MSGR-15.5-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -82,7 +84,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-  'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband']);
+  'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
+  'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   && channel !== 'voice.recordStart'
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

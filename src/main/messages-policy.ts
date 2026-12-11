@@ -95,9 +95,13 @@ export function correctDirectDevices(progress: Pick<Progress, 'devices' | 'refre
  * account's accept: key, as chats.ts derives it) or was started locally; a pending request's peer is authorized but never
  * trusted (fails closed on an unreadable state). MSGR-6.13-DESKTOP: a group's `trusted` is its own synced requestState 'accepted'
  * (a group this account created writes it, groups.ts), so a pending group request's file, like a 1:1 request's, waits for Try again.
+ * MSGR-15.5-DESKTOP: a 1:1 envelope from a sender with no chat and no shared active group stays `unknown-sender`, EXCEPT while this
+ * account has a link join awaiting its key (`joining`, groups-join.ts pending(): non-empty): it is then admitted as `joinOnly` (no
+ * conversation, never trusted) so messages.ts decrypts it for ONE purpose, a groupKey candidate the join verifies against the
+ * relay's record; any other document under joinOnly is refused there with only the guid recorded. The window closes when the journal empties.
  */
-export function authorizeEnvelope(r: Ready, e: DeliveredEnvelope, members: () => readonly ChatMember[]):
-  { conversation: string | null; group: string | null; timer: number; trusted: boolean } | MessageRefusal {
+export function authorizeEnvelope(r: Ready, e: DeliveredEnvelope, members: () => readonly ChatMember[], joining: readonly string[] = []):
+  { conversation: string | null; group: string | null; timer: number; trusted: boolean; joinOnly?: true } | MessageRefusal {
   if (e.sourceAci === null || e.sourceDeviceId === null || e.sourceAci === r.ctx.aci) return 'foreign-sender';
   let applied: ReturnType<typeof readApplied>, account: ReturnType<typeof readAccountState>;
   try { applied = readApplied(r.store); account = readAccountState(r.store); } catch { return 'unavailable'; }
@@ -114,7 +118,9 @@ export function authorizeEnvelope(r: Ready, e: DeliveredEnvelope, members: () =>
   const local = direct ? null : members().find((m) => m.row.kind === 'direct' && m.aci === aci) ?? null;
   const conversation = direct?.id ?? local?.id ?? null;
   // Without a chat, only an active member of a synced, unblocked group (its sender-key hand-off) is known.
-  if (conversation === null && !(applied?.groups ?? []).some((g) => activeIn(applied, g.groupId, aci))) return 'unknown-sender';
+  if (conversation === null && !(applied?.groups ?? []).some((g) => activeIn(applied, g.groupId, aci))) {
+    return joining.length > 0 ? { conversation: null, group: null, timer: 0, trusted: false, joinOnly: true } : 'unknown-sender';
+  }
   const trusted = direct ? direct.requestState === 'accepted' || acceptedPeers(r.store).has(aci) : local !== null;
   return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0, trusted };
 }

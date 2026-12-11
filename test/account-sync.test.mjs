@@ -349,7 +349,8 @@ test('AC1 the received hook is wired in the production composition root (main.ts
   // MSGR-14.3-DESKTOP: the same reconnect clears every shown typing indicator.
   // MSGR-12.8-DESKTOP: and resumes an accepted, unfinished history import (only its missing parts).
   // MSGR-15.3-DESKTOP: and finishes a retained group create (groups.ts resume: at most the same record's one POST).
-  assert.match(main, /connected: \(\) => \{ void accountSync\.resume\(\); void conversationDisbands\.sync\(\)\.then\(\(\) => messages\.resume\(\)\); void groups\.resume\(\); void groupMembers\.resume\(\); typing\.reset\(\); void historyImport\.resume\(\); void profiles\.refreshKnown\('reconnect'\); void groupDisband\.resume\(\); \}/, 'every authenticated (re)connect resumes retained changes and refreshes profiles (MSGR-33.14-DESKTOP: and re-asks a pending group disband)');
+  // MSGR-15.5-DESKTOP: and settles owed invite-approval key hand-offs and journalled link joins.
+  assert.match(main, /connected: \(\) => \{ void accountSync\.resume\(\); void conversationDisbands\.sync\(\)\.then\(\(\) => messages\.resume\(\)\); void groups\.resume\(\); void groupMembers\.resume\(\); void groupInvites\.resume\(\); void groupJoins\.resume\(\); typing\.reset\(\); void historyImport\.resume\(\); void profiles\.refreshKnown\('reconnect'\); void groupDisband\.resume\(\); \}/, 'every authenticated (re)connect resumes retained changes and refreshes profiles (MSGR-33.14-DESKTOP: and re-asks a pending group disband)');
   // MSGR-15.1-DESKTOP: the own-profile editor is drained (await editStopped) and recreated beside the resolver.
   assert.match(main, /await profileStopped; await editStopped;[\s\S]*?profiles = composeProfiles\(\); profileEdit = composeProfileEdit\(\); groups = composeGroups\(\); initialSync = composeSync\(\); accountSync = composeAccountSync\(\);\s+messages = composeMessages\(\);/, 'a wipe drains profile work and creates fresh services');
 });

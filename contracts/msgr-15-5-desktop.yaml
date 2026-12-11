@@ -1,0 +1,99 @@
+# Blackboard contract record for MSGR-15.5-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in src/main/security.ts in
+# agreement; test/groups-invite-capability.test.mjs pins the schema, the bounds and the wiring; test/groups-contract.test.mjs pins every
+# dependsOn / consumes fact to the production codec (src/main/groups-codec.ts) and, while the sibling checkout is present, to msgr-server's
+# routes.ts / group-store.ts (an absent sibling SKIPS those cases: unproven, never passed).
+key: MSGR-15.5-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, shapes in src/main/groups-security.ts,
+# handlers in src/main/groups-invite-boundary.ts). A group chat crosses only as the chat list's opaque row ref, a pending joiner only as the
+# opaque per-launch memberRef groups.members hands out.
+#   groups.invite {ref} -> {found, manage, enabled, approval, link}   (found false: everything empty; link is '' unless manage and enabled,
+#     else https://<host>/g/<32 lowercase hex>)
+#   groups.inviteSet {ref, action create | reset | disable} -> {state saved | forbidden | offline | gone | unavailable}
+#   groups.inviteApproval {ref, on} -> {state saved | unchanged | forbidden | stale | invalid | offline | unavailable}
+#   groups.approve {ref, memberRef} / groups.refuse {ref, memberRef} -> {state (as inviteApproval)}
+#   groups.join {link} -> {state joined | pending | expired | full | invalid | offline | unavailable}
+# No aci, group id, key, revision or link id as a field is accepted or returned (a link crosses only as the shown / pasted https string).
+exposedSurface:
+  capabilities:
+    - groups.invite
+    - groups.inviteSet
+    - groups.inviteApproval
+    - groups.approve
+    - groups.refuse
+    - groups.join
+  registrationApi: false
+  recoveryKeyApi: false
+
+# No published wire is added and no account-sync kind is proposed (live-phone convergence is the server record itself, as for 15.3 / 15.4).
+exposes: []
+
+dependsOn:
+- name: msgr-server-patch-group-request-v1
+  requires:
+    fields:
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+    wire:
+      revision:
+        name: revision
+        nullable: false
+        optional: false
+      members:
+        name: members
+        nullable: false
+        optional: true
+      inviteLinkApproval:
+        name: inviteLinkApproval
+        nullable: false
+        optional: true
+    roles:
+    - admin
+    - member
+    - pending
+- name: msgr-server-group-record-response-v1
+  requires:
+    fields:
+    - id
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+
+# The invite-link routes are NOT in msgr-server's published contracts/msgr-1-14-server.yaml (a named gap below): they are TRANSCRIBED from
+# src/groups/routes.ts (216-218, 534-609) and group-store.ts (mintInviteLink, join) into src/main/groups-codec.ts and src/main/groups-ports.ts.
+consumes:
+  mintInvite: 'POST /v1/groups/{id}/invite-link with no body (admins only): 200 {linkId} (INVITE_LINK_ID_BYTES 16 as 32 lowercase hex; minting REPLACES the stored hash, so the earlier id answers 404); 403 FORBIDDEN for a non-admin; the handler''s own 404 NOT_FOUND "no such group"'
+  join: 'POST /v1/groups/join/{linkId}: 200 {id, role admin | member | pending, revision} (pending exactly while the group''s inviteLinkApproval is on; an account already on the roster gets its current role and revision), 404 NOT_FOUND "no such invite link" for an unknown or replaced id, 409 GROUP_FULL (msgr-ios GroupInvitePreview also treats 410 as expired, so desktop does too)'
+  approvalBody: 'desktop writes {revision, inviteLinkApproval} for the switch and the full roster {revision, members [{aci, role}]} for Approve (pending -> member) and Refuse (the row removed); never stateCiphertext or permissions here'
+  groupKey: 'msgr-ios docs/content-schema.md groupKey document {groupId, key, kind, revision, v} (groups-codec.ts encodeGroupKeyDocument / decodeGroupKeyDocument, unchanged vector)'
+  linkForm: 'msgr-ios GroupInviteLinks: <MSGR_BASE_URL>/g/<linkId>, https only; desktop uses the validated server origin as that base'
+
+design:
+  authorization: 'groups.inviteSet / inviteApproval / approve / refuse re-derive this account''s role from the STORED roster in the main process and answer forbidden with ZERO network calls for a non-admin or a pending joiner, whatever the renderer sent (forged IPC included); the relay''s own 403 is the same distinct forbidden and changes nothing; hidden controls are no authority'
+  disable: 'Turn off link mints a replacement and DISCARDS its id (msgr-ios setInviteLink(enabled: false): the server has no revoke route), so the old link answers 404 (joiners see `expired`) while the replacement stays live on the server, unknown to anyone: never described as revoked'
+  pendingBeforeContent: 'a join writes ONE sealed inbox/group-join msgr-group-join/1 journal entry and NOTHING into profile/linked-state, the chat list or search: no conversation, roster, name or key, so no group content can be listed, opened, sent to or typed in while the join has no verified key'
+  keyVerification: 'a decrypted 1:1 groupKey (messages-group.ts handOffDocument) is journalled as a candidate, then ONE GET /v1/groups/{id}: it is applied only when the record shows this account as member | admin, the offering sender an ACTIVE member and the record''s sealed state authenticates under the offered key; a candidate failing either is dropped (a forged key), a GET 403 keeps the journal and applies nothing, the handler''s 404 drops the entry, an unanswered GET keeps everything for the next authenticated connect; applied once (a group already held is never rewritten)'
+  authorizeBeforeDecrypt: 'messages-policy.ts authorizeEnvelope admits a 1:1 envelope from a sender with no chat and no shared active group ONLY while a join journal is non-empty (joinOnly: no conversation, never trusted); under joinOnly messages.ts reads nothing but a groupKey and refuses every other document with only the guid recorded; the window closes when the journal empties'
+  approve: 'approve PATCHes the full roster pending -> member at the stored revision; after the 200 the roster is applied, ONE sealed inbox/group-approve journal entry is written BEFORE the hand-off, then ONE groupKey goes 1:1 through messages.ts pinLane() to the approved account and the entry is dropped (a down lane keeps it for resume() on every authenticated connect); a 409 re-GETs once and answers stale with no key sent; a replayed approve of an active member is unchanged with zero requests'
+  convergence: 'linked desktops, phones and members converge on the server record (roster, inviteLinkApproval, revision), which this account''s other desktops refresh through groups.info; NO account-sync kind is published or proposed. Another desktop approving the same row after this one answers 409 -> stale and sends no second key'
+  linkRecord: 'the minted link id is ONE sealed inbox/group-invite/<groupId> msgr-group-invite/1 record on the minting computer only, never in profile/linked-state, so a phone snapshot merge cannot fight it; wiped with the group (group-wipe.ts)'
+
+namedGaps:
+  noServerRevoke: 'the server has no revoke route: a disabled or reset link''s replacement stays live on the relay, unknown to anyone; only the old link''s 404 is observable'
+  linkShownHere: 'only the minting computer shows the link (the server never returns an id again); this account''s other desktops show the approval state and Create / Reset, and a Reset there revokes the first computer''s link'
+  approvalOffKey: 'with approval OFF a link joiner is a member at once but desktop hands a key only on its own Approve (the msgr-ios GroupManager.update parity), so such a joiner stays keyless until some member sends a groupKey; nothing is shown as joined content'
+  otherDevices: 'this account''s other desktops get no groupKey for a join started elsewhere (the MSGR-15.3 gap) and refuse it before decrypt'
+  refusedLooksPending: 'a refused joiner cannot be told apart from a still-pending one (both read GET 403), so its journal stays with no expiry'
+  approveCrash: 'a crash after the roster PATCH''s 200 and before the approval journal is written loses the hand-off, and the row is then an active member that cannot be approved again'
+  wireNotPublished: 'POST invite-link and POST join are not in msgr-server''s published contracts/msgr-1-14-server.yaml; the codec is pinned to routes.ts only while the sibling checkout is present'
+  designArtboard: 'the ONE artboard element is Desktop.dc.html''s details-card row "Invite link" / "Approval on"; the invite panel, Create / Reset / Turn off, the approval switch, Approve / Refuse, the confirm and Join with link have no artboard (they reuse groups.css, .details-row, .devices-button and .folder-confirm)'
+
+evidence:
+  local: 'npm run check runs test/groups-invite.test.mjs, test/groups-join.test.mjs, test/groups-invite-convergence.test.mjs, test/groups-invite-capability.test.mjs, test/groups-invite-ui.test.mjs and test/groups-contract.test.mjs over the production path with only msgr-server''s group routes faked; the pre-fix red run is retained as test/fixtures/groups/retained/msgr-15-5-prefix-red.log and the broken-candidate guard proofs as test/fixtures/groups/retained/msgr-15-5-broken-candidate.log'
+  incomplete: 'a live relay round trip, phone (MSGR-6.3-IOS) convergence, an Electron-measured layout and a real-OS screen-reader pass remain INCOMPLETE, never passed'

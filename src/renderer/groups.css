@@ -90,4 +90,13 @@
 .group-rule-change[hidden], .group-rule .details-value[hidden] { display: none; }
 .group-leave { min-height: var(--size-control); align-self: flex-start; }
 .group-members[aria-busy="true"] .group-member-action, .group-members[aria-busy="true"] .group-rule-change { cursor: progress; }
+/* MSGR-15.5-DESKTOP: the invite link panel (group-invite.js). Its row IS the details card's "Invite link" row (.details-row); the readonly
+   link field is .group-field, its buttons .devices-button, the confirm / join dialogs .folder-confirm: tokens.css values only, no new
+   literal. Named gap: no invite panel, join or approve artboard. */
+.group-invite { display: flex; flex-direction: column; gap: var(--gr-heading-gap); }
+.group-invite[hidden], .group-invite [hidden], #group-join-dialog[hidden], #group-invite-confirm[hidden] { display: none; }
+.group-invite .group-field { width: 100%; }
+.group-invite .details-row { min-height: var(--size-control); }
+#group-invite-approval { min-height: var(--size-control); }
+#group-join-dialog .group-field { width: 100%; }
 .group-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
