@@ -89,7 +89,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-15.4-DESKTOP: a group's roster rows, admin-only role / removal / permission changes and Leave, newest last.
       'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave',
       // MSGR-33.5-DESKTOP: an admin's Disband group, newest last.
-      'groups.disband']);
+      'groups.disband',
+      // MSGR-15.6-DESKTOP: Add members' people and Confirm, newest last.
+      'groups.addCandidates', 'groups.addMembers']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

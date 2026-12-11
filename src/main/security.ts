@@ -1,7 +1,7 @@
 import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
-import { groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js';
+import { addRows, addRowSpec, groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js';
 import { storiesRequestOk, storiesResponseOk, storyCapabilities, type StoriesContract } from './stories-security.js';
 
 export function windowPreferences() {
@@ -35,7 +35,7 @@ export function mayVoiceMediaRequest(url: string, entry: string): boolean {
 
 /** Shared listing cap; kept here so response validation and sync-boundary need no runtime cycle. */
 export const maxListedConversations = 500;
-type FieldType = 'string' | 'number' | 'boolean' | 'conversationRows' | 'recordDevices' | 'memberRows' | 'mediaBytes';
+type FieldType = 'string' | 'number' | 'boolean' | 'conversationRows' | 'recordDevices' | 'memberRows' | 'addRows' | 'mediaBytes';
 type FieldSpec = Readonly<Record<string, FieldType>>;
 type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 'noteToSelf'; onTop: boolean }>;
 /**
@@ -576,7 +576,7 @@ function exactRecord(value: unknown, spec: FieldSpec): value is Record<string, u
     const field = Object.getOwnPropertyDescriptor(value, f);
     return field !== undefined && 'value' in field && (spec[f] === 'conversationRows' ? conversationRows(field.value) : spec[f] === 'recordDevices'
       ? recordDevices(field.value, (row) => exactRecord(row, recordDevice)) : spec[f] === 'memberRows' // MSGR-15.4-DESKTOP: the group roster's rows
-        ? memberRows(field.value, (row) => exactRecord(row, memberRowSpec as FieldSpec)) : spec[f] === 'mediaBytes'
+        ? memberRows(field.value, (row) => exactRecord(row, memberRowSpec as FieldSpec)) : spec[f] === 'addRows' ? addRows(field.value, (row) => exactRecord(row, addRowSpec as FieldSpec)) : spec[f] === 'mediaBytes'
           ? field.value instanceof Uint8Array && field.value.byteLength <= 100 * 1024 * 1024 : typeof field.value === spec[f]);
   });
 }

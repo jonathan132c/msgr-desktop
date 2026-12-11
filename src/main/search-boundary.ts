@@ -148,7 +148,9 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
         const stateOf = new Map(own.map((m, i) => [m.messageRef, states[i] ?? 'sent']));
         built = { key, rows: Object.freeze(t.messages.map((m, i): MessageView => {
           // MSGR-14.9-DESKTOP: a timer-change system row: kind `system`, its sentence as the text, nothing to quote, edit or react to.
-          if (typeof m.system === 'number') return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: systemRowText(m.system), timeLabel: timeLabel(m.at, at), sequence: m.sequence, kind: 'system' });
+          // MSGR-15.6-DESKTOP: a notice row ("You added Mara") is the same kind, its stored sentence the text.
+          const sentence = typeof m.system === 'number' ? systemRowText(m.system) : typeof m.notice === 'string' ? m.notice : null;
+          if (sentence !== null) return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: sentence, timeLabel: timeLabel(m.at, at), sequence: m.sequence, kind: 'system' });
           const file = files?.row(m.messageRef) ?? null, receiptState = stateOf.get(m.messageRef) ?? 'sent';
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), sequence: m.sequence, outgoing: m.outgoing,
             state: m.outgoing ? (m.sending === true && receiptState === 'sent' ? 'sending' : receiptState) : '',

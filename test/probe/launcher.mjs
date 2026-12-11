@@ -407,13 +407,15 @@ async function linkProbe() {
   // and the MSGR-15.1-DESKTOP own-profile fields: onboarding step 2's (inside the hidden #onboarding) and Settings > Profile's (the
   // data-settings-only #profile section, hidden outside the settings view), and the MSGR-23.20-DESKTOP New story text area and
   // link field, inside the #story-compose dialog that stays hidden until a trusted click in the Stories column opens it (and,
-  // MSGR-23.22-DESKTOP, its New custom list name field in the same dialog).
+  // MSGR-23.22-DESKTOP, its New custom list name field in the same dialog), and the MSGR-15.6-DESKTOP Add members search field,
+  // inside the #group-add-dialog that stays hidden until a trusted click on a group's Add members opens it.
   const inputs = JSON.parse(await run(`JSON.stringify({ link: document.querySelector('.link-layout')?.querySelectorAll('input, textarea, select, [contenteditable], form').length ?? -1,
     page: [...document.querySelectorAll('input, textarea, select, [contenteditable], form')].map((e) => e.id + ':' + (e.type ?? e.tagName)),
     foldersHidden: document.getElementById('folders')?.hidden === true, onboardingHidden: document.getElementById('onboarding')?.hidden === true,
     usernameHidden: document.getElementById('username')?.hidden === true, profileHidden: document.getElementById('profile')?.hidden === true,
     recorderHidden: document.getElementById('voice-record')?.hidden === true && document.getElementById('voice-record-device')?.hidden === true,
     storyHidden: document.getElementById('story-compose')?.hidden === true,
+    groupAddHidden: document.getElementById('group-add-dialog')?.hidden === true,
     storyMediaHidden: document.getElementById('story-media-file')?.hidden === true &&
       document.getElementById('story-media-compose')?.open === false })`, 'input scan'));
   check('link screen has no text input of any kind',
@@ -423,9 +425,11 @@ async function linkProbe() {
       'chat-search-field:search', 'voice-record-device:select-one', 'composer-field:textarea', 'group-edit-name:text', 'group-edit-about:text', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
       'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',
       'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text',
+      // MSGR-15.6-DESKTOP: the Add members dialog's search field, inside its hidden dialog.
+      'group-add-filter:search',
       // MSGR-23.20-DESKTOP: New story's text area and link field, inside its closed (hidden) dialog.
       // MSGR-23.22-DESKTOP: and the New custom list dialog's name field, inside that same hidden dialog.
-      'story-media-file:file', 'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden && inputs.storyMediaHidden, inputs);
+      'story-media-file:file', 'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden && inputs.storyMediaHidden && inputs.groupAddHidden, inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();
