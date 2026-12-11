@@ -62,7 +62,9 @@ export function storyMedia(
         .sort(ownStoryOrder);
       const revision = stories().revision();
       if (!includeMedia) return answer('none', own.length, revision);
-      if (reading || !Number.isSafeInteger(index) || index < 0 || index >= own.length) return answer('none', own.length, revision);
+      // `none` is definitive (the renderer caches it until the revision moves); a busy or protection-dependent answer is `protected`.
+      if (!Number.isSafeInteger(index) || index < 0 || index >= own.length) return answer('none', own.length, revision);
+      if (reading) return answer('protected');
       const row = own[index]!;
       if (row.text && !row.attachment) {
         const background = storyBackgroundNames[(storyBackgrounds as readonly string[]).indexOf(row.text.background)];
@@ -77,8 +79,10 @@ export function storyMedia(
         const sealed = await s.getAttachment(storyMediaRef(author, row.timestamp));
         const canOpen = () => live() && row.expiresAt > now() &&
           (stories().stored() ?? []).some((item) => item.authorAci === author && item.timestamp === row.timestamp);
-        if (!sealed || sealed.length !== sealedLength(file.size) || !canOpen()) return answer('none', own.length, revision);
-        if (!(await sealedDigest(sealed)).equals(file.digest) || !canOpen()) return answer('none', own.length, revision);
+        if (!sealed || sealed.length !== sealedLength(file.size)) return answer('none', own.length, revision);
+        if (!canOpen()) return answer('protected');
+        if (!(await sealedDigest(sealed)).equals(file.digest)) return answer('none', own.length, revision);
+        if (!canOpen()) return answer('protected');
         const plain = openChunked(file.key, file.nonce, sealed);
         try {
           return canOpen() ? { ...answer('ready', own.length, revision), kind: 'media', mime: file.contentType, bytes: Uint8Array.from(plain) }

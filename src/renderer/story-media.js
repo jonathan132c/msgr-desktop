@@ -67,7 +67,8 @@
           show(thumbnail, latest, false);
           thumbnailRevision = latest.revision;
         } else if (latest?.state === 'none') {
-          // A definitive none is asked again only once the store revision moves; protected or a failed call stays transient.
+          // Only a definitive none (story-media.ts) is cached until the store revision moves; a busy main-process read or a
+          // protection change mid-read answers protected, which, like a failed call, stays transient and is asked again next poll.
           clear(thumbnail);
           thumbnailRevision = latest.revision;
         } else clearThumbnail();

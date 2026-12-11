@@ -170,6 +170,38 @@ test('MSGR-23.19 a missing own copy answers none with the count kept (a local re
   } finally { await r.cleanup(); }
 });
 
+/** The real (frozen) store's members with getAttachment wrapped by `around`; the same object every call, so own()'s store check holds. */
+const wrapStore = (real, around) => ({ ...real, getAttachment: (id) => around(() => real.getAttachment(id)) });
+
+test('MSGR-23.19 a preview asked while another media read is in flight answers protected (transient), never a cached none', async () => {
+  const r = await rig();
+  try {
+    assert.equal((await r.postMedia(plaintextOf(512))).state, 'posted');
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const store = wrapStore(r.store(), async (read) => { await gate; return read(); });
+    const own = storyMedia(() => store, r.ownAci, () => r.stories, () => r.a.h.clock.now);
+    const first = own.own(0, true, () => true);
+    const busy = await own.own(0, true, () => true);
+    assert.equal(busy.state, 'protected', 'busy is transient, so the renderer asks again on the next poll');
+    release();
+    const done = await within(first, 'the held read');
+    assert.deepEqual([done.state, done.kind], ['ready', 'media']);
+  } finally { await r.cleanup(); }
+});
+
+test('MSGR-23.19 protection turning on during a media read answers protected, never none', async () => {
+  const r = await rig();
+  try {
+    assert.equal((await r.postMedia(plaintextOf(512))).state, 'posted');
+    let shown = true;
+    const store = wrapStore(r.store(), async (read) => { const sealed = await read(); shown = false; return sealed; });
+    const own = storyMedia(() => store, r.ownAci, () => r.stories, () => r.a.h.clock.now);
+    const answer = await own.own(0, true, () => shown);
+    assert.deepEqual([answer.state, answer.bytes.byteLength], ['protected', 0]);
+  } finally { await r.cleanup(); }
+});
+
 test('MSGR-23.19 a text story answer reads the stories store once', async () => {
   const r = await rig();
   try {

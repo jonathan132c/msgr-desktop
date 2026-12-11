@@ -185,6 +185,22 @@ test('MSGR-23.19 a preview answered none is not re-requested while the store rev
   assert.equal(u.state.calls.filter((c) => c.payload.includeMedia).length, 2, 'a moved revision asks again');
 });
 
+test('MSGR-23.19 a preview answered protected (busy or mid-read protection) is asked again on the next poll at the same revision', async () => {
+  const u = await load({ stories: [text('busy')] });
+  const invoke = u.window.msgr.invoke;
+  let busy = true;
+  u.window.msgr = Object.freeze({ invoke: (channel, payload) => payload.includeMedia && busy
+    ? (u.state.calls.push({ channel, payload }), Promise.resolve({ schemaVersion: 1, state: 'protected', count: 0, revision: 0, mime: '', bytes: new Uint8Array(), kind: '', text: '', background: '', font: '' }))
+    : invoke(channel, payload) });
+  await u.poll();
+  assert.equal(u.by('story-own-thumbnail').children.length, 0, 'nothing shown while protected');
+  const asked = () => u.state.calls.filter((c) => c.payload.includeMedia).length, before = asked();
+  busy = false;
+  await u.poll();
+  assert.equal(asked(), before + 1, 'the same revision is asked again');
+  assert.equal(u.by('story-own-thumbnail').children[0]?.textContent, 'busy', 'the preview appears once the read is free');
+});
+
 test('MSGR-23.19 with no story a click on the image still reaches the composer opener', async () => {
   const u = await load();
   await u.poll();
