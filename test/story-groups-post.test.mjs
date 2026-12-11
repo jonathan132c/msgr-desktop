@@ -9,9 +9,12 @@ import assert from 'node:assert/strict';
 import { decodePeerDocument } from '../dist/main/messages-codec.js';
 import { pad } from '../dist/main/sync-codec.js';
 import { maxStoryCorrections, createStoryPoster, storySendDeadlineMs } from '../dist/main/stories-post.js';
+import * as messagesApi from '../dist/main/messages-api.js';
+import { readApplied } from '../dist/main/sync.js';
+import { within } from './fixtures/unlink/harness.mjs';
 import { extraMemberAcis } from './fixtures/messages/harness.mjs';
 import { peerDevice } from './fixtures/messages/peers.mjs';
-import { alice, bob, cara, groupId, groupPost, movingDay, pendingMember } from './fixtures/stories/post-harness.mjs';
+import { alice, bob, cara, groupId, groupPost, movingDay, pendingMember, tenantsUnion } from './fixtures/stories/post-harness.mjs';
 
 const failedNote = "Couldn't post. Check your connection.";
 const extras = extraMemberAcis(21);
@@ -158,4 +161,99 @@ test('MSGR-23.10 AC1: a photo / video story to a group is refused before any upl
     assert.equal(await t.poster.postMedia({ ref, audience: row.ref }), 'refused', 'and the poster refuses a group audience itself');
     assert.equal(t.f.h.requests.length, before, 'no request, no upload');
   } finally { await t.f.cleanup(); }
+});
+
+// MSGR-11.244-DESKTOP nit 1: a group story's seal waits at most firstFetchWaitMs for each GET /v1/keys download (a sender-key hand-off's
+// bundle, then a registration id), like the 1:1 story seal, so a stalled download frees the lane and fails the post instead of holding
+// both until it returns. The failure boundary is a DOWNLOAD STALL held at the relay edge (f.holdFetches), not a relay refusal (a 503
+// answers at once and never reaches the timer). The bounded wait is the injected timer, fired here by f.advance() once due (never stop()).
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+/** Runs event-loop turns (bounded) until `done()`; true when it became true. */
+const until = async (done, turns = 400) => { for (let i = 0; i < turns && !done(); i++) await turn(); return done(); };
+const keyGets = (f, aci) => f.h.requests.filter((r) => r.method === 'GET' && r.path === `/v1/keys/${aci}/1`).length;
+
+test('MSGR-11.244 N1: a group story whose hand-off download stalls fails within firstFetchWaitMs, frees the lane, and the retry takes the kept fetch', async () => {
+  const t = await groupPost({ extraMembers: 2 });
+  let hold = null, posting = Promise.resolve();
+  try {
+    const [row] = await t.groupRows(), at = t.f.h.clock.now, first = readApplied(t.f.h.store()).groups.find((g) => g.groupId === groupId).members
+      .filter((m) => m.role !== 'pending' && m.aci !== t.f.h.ctx.aci)[0].aci;
+    hold = t.f.holdFetches();
+    let answer = null;
+    posting = t.call('stories.post', { ...movingDay, audience: row.ref }).then((a) => { answer = a; });
+    await within(hold.entered, 'the group story seal reached GET /v1/keys', 20_000);
+    assert.equal(await until(() => t.f.fetchWaits().length > 0), true, 'the hand-off armed its bounded wait (firstFetchWaitMs) on the injected timer');
+    // -1 ms: the timer has not fired, so the post has not answered and a lane operation queued behind it still waits.
+    const laneOp = t.f.messages.storyLane().correctGroup(groupId, { kind: 'sent' }).then(() => 'resolved');
+    t.f.advance(messagesApi.firstFetchWaitMs - 1);
+    assert.equal(await Promise.race([laneOp, until(() => answer !== null, 50).then(() => 'pending')]), 'pending', '-1 ms: the lane is still held');
+    assert.equal(answer, null);
+    // The timer expires (not stop()): the post fails, the lane op resolves while the download still stalls, nothing was sent.
+    t.f.advance(1);
+    await within(posting, 'the post answered while the download still stalls', 20_000);
+    assert.deepEqual(answer, { schemaVersion: 1, state: 'failed', note: failedNote });
+    assert.equal(await within(laneOp, 'the lane was freed', 20_000), 'resolved');
+    assert.deepEqual(t.groupPuts(), [], 'no group PUT was sent');
+    const before = t.f.h.requests.length;
+    hold.release(); hold = null;
+    await within((async () => { while (t.f.h.requests.length === before) await turn(); })(), 'the stalled downloads finished', 20_000);
+    assert.equal((await within(t.call('stories.post', { ...movingDay, audience: row.ref }), 'the retry', 20_000)).state, 'posted');
+    await t.f.settled('retry settled');
+    assert.deepEqual(t.groupPuts().map((p) => [p.status, p.body.timestamp]), [[200, at]], 'the retry reuses the first attempt\'s timestamp');
+    assert.equal(keyGets(t.f, first), 1, 'the first-awaited member\'s bundle was requested once: the late fetch was kept for the retry');
+    assert.equal((await t.f.groupReads(t.f.device(first))).texts[0], expectedDoc(at));
+  } finally { hold?.release(); await within(posting, 'the first post settled', 20_000).catch(() => undefined); await t.f.cleanup(); }
+});
+
+test('MSGR-11.244 N1: a group story whose registration-id download stalls fails within firstFetchWaitMs and the retry posts', async () => {
+  const t = await groupPost({ extraMembers: 2 });
+  let hold = null, posting = Promise.resolve();
+  try {
+    const [row] = await t.groupRows();
+    assert.equal((await t.postTo(row.ref)).state, 'posted'); // every member now holds this device's sender key: no hand-off follows
+    // Bob's session is dropped (the deliberate re-pin of the SAME key: its sessions are tombstoned) while the sender key stays handed to him:
+    // his device then has no session to read a registration id from, so the next seal fetches his bundle for it, and only for it.
+    const layer = t.f.peerLayer();
+    assert.equal(await layer.repin(bob, layer.pinnedIdentity(bob), [1]), true);
+    assert.equal(await layer.registration(bob, 1), null, 'no session is held for Bob\'s device');
+    const bobGets = keyGets(t.f, bob);
+    t.f.h.clock.now += 1000;
+    hold = t.f.holdFetches();
+    let answer = null;
+    const body = { ...movingDay, text: 'Second story', audience: row.ref };
+    posting = t.call('stories.post', body).then((a) => { answer = a; });
+    await within(hold.entered, 'the second seal reached GET /v1/keys', 20_000);
+    assert.equal(await until(() => t.f.fetchWaits().length > 0), true, 'the registration-id fetch armed its bounded wait');
+    assert.equal(keyGets(t.f, bob), bobGets, 'the stalled GET has not reached the relay');
+    t.f.advance(messagesApi.firstFetchWaitMs - 1);
+    await until(() => answer !== null, 50);
+    assert.equal(answer, null, '-1 ms: still waiting');
+    t.f.advance(1);
+    await within(posting, 'the post answered while the download still stalls', 20_000);
+    assert.equal(answer.state, 'failed');
+    assert.equal(t.groupPuts().length, 1, 'only the first story was sent');
+    hold.release(); hold = null;
+    assert.equal((await within(t.call('stories.post', body), 'the retry', 20_000)).state, 'posted');
+    await t.f.settled('retry settled');
+    assert.deepEqual(t.groupPuts().map((p) => p.status), [200, 200]);
+  } finally { hold?.release(); await within(posting, 'the second post settled', 20_000).catch(() => undefined); await t.f.cleanup(); }
+});
+
+test('MSGR-11.244 N1 control: a group TEXT under the same download stall arms no bounded wait and is sent once the download returns', async () => {
+  const t = await groupPost({ extraMembers: 2 });
+  let hold = null, sending = Promise.resolve();
+  try {
+    const ref = await t.f.ref(tenantsUnion);
+    hold = t.f.holdFetches();
+    let answer = null;
+    sending = t.f.call('messages.send', { ref, text: 'a group text', quoteRef: '' }).then((a) => { answer = a; });
+    await within(hold.entered, 'the group text reached GET /v1/keys', 20_000);
+    assert.equal(await until(() => t.f.fetchWaits().length > 0, 100), false, 'a text is not bounded: no wait armed');
+    assert.equal(answer, null, 'still waiting on the download');
+    hold.release(); hold = null;
+    await within(sending, 'the text was sent after the download returned', 20_000);
+    await t.f.settled('text settled');
+    assert.equal(answer.state, 'queued');
+    assert.deepEqual(t.groupPuts().map((p) => p.status), [200]);
+  } finally { hold?.release(); await within(sending, 'the text settled', 20_000).catch(() => undefined); await t.f.cleanup(); }
 });

@@ -27,11 +27,25 @@ export async function windowed<T, R>(items: readonly T[], limit: number, fn: (it
   return out;
 }
 export type Applied = ReturnType<typeof readApplied>;
+type AppliedGroup = NonNullable<Applied>['groups'][number];
+type AppliedConversation = NonNullable<Applied>['conversations'][number];
+/** THE active-member rule (one definition, so activeIn and activeGroupIndex cannot drift): the group and its unblocked conversation exist and `aci` is a non-pending member. */
+const activeMember = (group: AppliedGroup | undefined, conv: AppliedConversation | undefined, aci: string): boolean =>
+  !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
 /** `aci` is an active (not pending) member of the synced group `groupId`, whose conversation is not blocked. */
-export const activeIn = (applied: Applied, groupId: string | null | undefined, aci: string): boolean => {
-  const group = applied?.groups.find((g) => g.groupId === groupId), conv = applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId);
-  return !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
-};
+export const activeIn = (applied: Applied, groupId: string | null | undefined, aci: string): boolean =>
+  activeMember(applied?.groups.find((g) => g.groupId === groupId), applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId), aci);
+/**
+ * MSGR-11.244-DESKTOP nit 2: activeIn / the group lookup for MANY groups over one applied state: the groups and the group conversations
+ * are indexed ONCE (first one wins, as Array.find does, so a duplicate id answers what activeIn answers), then each question is two map
+ * reads and the shared rule, not a scan of both arrays.
+ */
+export function activeGroupIndex(applied: NonNullable<Applied>): Readonly<{ group(groupId: string): AppliedGroup | undefined; active(groupId: string, aci: string): boolean }> {
+  const groups = new Map<string, AppliedGroup>(), conversations = new Map<string, AppliedConversation>();
+  for (const g of applied.groups) if (!groups.has(g.groupId)) groups.set(g.groupId, g);
+  for (const c of applied.conversations) if (c.kind === 'group' && typeof c.groupId === 'string' && !conversations.has(c.groupId)) conversations.set(c.groupId, c);
+  return Object.freeze({ group: (groupId: string) => groups.get(groupId), active: (groupId: string, aci: string) => activeMember(groups.get(groupId), conversations.get(groupId), aci) });
+}
 /**
  * MSGR-22.3-DESKTOP: the conversation a received typing naming `groupId` goes to: the synced group's own conversation, only when
  * the sender `aci` is an active member of that synced, unblocked group and, for a group envelope (`envelopeGroup`), the envelope

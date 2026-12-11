@@ -17,6 +17,11 @@
 // defect is in the test itself (fixtures/tokens/broken-candidate-msgr-11-240.mjs); nit 6 is a decline with nothing to reproduce.
 // MSGR-11.242-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-11.242` runs the custom-list UI suite carrying N1 (#story-list-note
 // is an alert) under the same receipt rule and retains retained/msgr-11-242-desktop-prefix-red.log.
+// MSGR-11.244-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-11.244` runs the three group-story suites carrying N1 (a group
+// story's bundle waits bounded by firstFetchWaitMs), N2 (the group listing's reads, resolve() stopping at its match) and N3 (the renderer's
+// row calls at most 8 at a time), under the same receipt rule, and retains retained/msgr-11-244-desktop-prefix-red.log. Left out of its
+// required list, and why: N1's group-TEXT control and the N2 equivalence controls (names, revision, cap, dedupe, blank titles, pending /
+// left / blocked) and N3's supersede check, which pass on the base by construction (they pin that nothing else changed).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -24,12 +29,14 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const [base, ticket = 'MSGR-23.4'] = process.argv.slice(2);
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.22', 'MSGR-23.10', 'MSGR-11.240', 'MSGR-11.242'].includes(ticket)) {
-  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.22 | MSGR-23.10 | MSGR-11.240 | MSGR-11.242]\n'); process.exit(2);
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.22', 'MSGR-23.10', 'MSGR-11.240', 'MSGR-11.242', 'MSGR-11.244'].includes(ticket)) {
+  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.22 | MSGR-23.10 | MSGR-11.240 | MSGR-11.242 | MSGR-11.244]\n'); process.exit(2);
 }
-const posting = ticket === 'MSGR-23.20', listed = ticket === 'MSGR-23.22', grouped = ticket === 'MSGR-23.10', nits = ticket === 'MSGR-11.240', listNit = ticket === 'MSGR-11.242';
-const custom = listed || grouped || nits || listNit;
-const suites = listNit
+const posting = ticket === 'MSGR-23.20', listed = ticket === 'MSGR-23.22', grouped = ticket === 'MSGR-23.10', nits = ticket === 'MSGR-11.240', listNit = ticket === 'MSGR-11.242', groupNits = ticket === 'MSGR-11.244';
+const custom = listed || grouped || nits || listNit || groupNits;
+const suites = groupNits
+  ? ['test/story-groups-post.test.mjs', 'test/story-groups.test.mjs', 'test/story-groups-ui.test.mjs']
+  : listNit
   ? ['test/story-lists-ui.test.mjs']
   : nits
   ? ['test/stories-post.test.mjs', 'test/story-compose-ui.test.mjs']
@@ -46,7 +53,7 @@ const overlay = [...suites, ...(custom ? [] : ['test/fixtures/stories/state.mjs'
   ...(posting || custom ? ['test/fixtures/stories/post-harness.mjs', 'test/fixtures/stories/story-compose-ui.mjs'] : []),
   ...(listed || listNit ? ['test/fixtures/stories/list-harness.mjs', 'test/fixtures/stories/story-lists-v1.json'] : [])];
 /** The acceptance tests that must FAIL on the base (each matched by the start of its name), from the ticket's testStrategy. */
-const required = listNit ? ['MSGR-11.242 N1'] : nits ? ['MSGR-11.240 N1', 'MSGR-11.240 N2', 'MSGR-11.240 N3', 'MSGR-11.240 N4'] : grouped ? [
+const required = groupNits ? ['MSGR-11.244 N1', 'MSGR-11.244 N2', 'MSGR-11.244 N3'] : listNit ? ['MSGR-11.242 N1'] : nits ? ['MSGR-11.240 N1', 'MSGR-11.240 N2', 'MSGR-11.240 N3', 'MSGR-11.240 N4'] : grouped ? [
   'MSGR-23.10 AC1: Tenants Union selected posts ONE group send carrying its groupId and no 1:1 story envelope',
   'MSGR-23.10 AC1: a relay refusal fails with the note and keeps no pending 1:1 story',
   'MSGR-23.10 AC1: the send deadline fails the group post',
@@ -68,7 +75,7 @@ const required = listNit ? ['MSGR-11.242 N1'] : nits ? ['MSGR-11.240 N1', 'MSGR-
   'MSGR-23.22 AC4: every off-schema variant fails closed',
   'MSGR-23.22 AC4: no log line carries a list name',
 ] : [];
-const receipt = listNit ? 'retained/msgr-11-242-desktop-prefix-red.log' : nits ?'retained/msgr-11-240-desktop-prefix-red.log' : grouped ?'retained/msgr-23-10-desktop-prefix-red.log' : listed ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
+const receipt = groupNits ? 'retained/msgr-11-244-desktop-prefix-red.log' : listNit ?'retained/msgr-11-242-desktop-prefix-red.log' : nits ?'retained/msgr-11-240-desktop-prefix-red.log' : grouped ?'retained/msgr-23-10-desktop-prefix-red.log' : listed ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });

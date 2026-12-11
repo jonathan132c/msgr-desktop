@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decodePeerDocument } from '../dist/main/messages-codec.js';
 import { storiesBoundary } from '../dist/main/stories-boundary.js';
+import { within } from './fixtures/settings/settings-ui.mjs';
 import { chatsOf, loadComposeUi } from './fixtures/stories/story-compose-ui.mjs';
 
 const boundaryModule = await import('../dist/main/story-groups-boundary.js').catch(() => ({}));
@@ -99,4 +100,85 @@ test('MSGR-23.10 AC2 (renderer): group text is written with textContent only and
   const ui2 = await opened({ handlers: controlled(stub(forged)) });
   assert.equal(ui2.listRows().length, 0, 'an off-shape group answer drops the group rows');
   assert.equal(chatsOf.length, 3);
+});
+
+// MSGR-11.244-DESKTOP nit 3: the row calls of a group / list answer go out at most rowWindow (8) at a time per channel, not one per row
+// all at once. Each row call is held one event-loop turn at the bridge (as a real IPC round trip is), so calls started together are seen
+// together: a peak of in-flight calls is deterministic, never a timing guess.
+const rowWindow = 8, turn = () => new Promise((resolve) => setImmediate(resolve));
+const missing = Object.freeze({ schemaVersion: 1, found: false, ref: '', name: '', meta: '' });
+const numbered = (n, make) => Array.from({ length: n }, (_, i) => make(String(i).padStart(2, '0')));
+const manyGroups = (n) => numbered(n, (k) => ({ ref: `group-${k.padStart(32, '0')}`, name: `Group ${k}`, meta: 'Group story · 23 members' }));
+const manyLists = (n) => numbered(n, (k) => ({ ref: k.padStart(32, '0'), name: `List ${k}`, meta: 'Custom list · 8 people' }));
+/** `base` with each named row channel wrapped: calls, peak in flight, an optional miss at one index, an optional gate that holds calls. */
+function tracked(base, channels) {
+  const stats = Object.fromEntries(channels.map((c) => [c, { inFlight: 0, peak: 0, calls: [] }])), control = { missAt: null, gate: null };
+  const table = { ...base };
+  for (const channel of channels) {
+    const inner = base[channel], s = stats[channel];
+    table[channel] = async (request) => {
+      s.calls.push(request.index); s.inFlight++; s.peak = Math.max(s.peak, s.inFlight);
+      try {
+        const gate = control.gate;
+        if (gate?.on) { gate.enter(); await gate.released; } else await turn();
+        return request.index === control.missAt ? { ...missing } : await inner(request);
+      } finally { s.inFlight--; }
+    };
+  }
+  return { handlers: Object.freeze(table), stats, control };
+}
+const groupsTable = (rows) => {
+  const service = stub(rows);
+  return Object.freeze({ ...storiesBoundary(() => null, () => null), ...boundaryModule.storyGroupsBoundary(() => service) });
+};
+const listsTable = (rows) => {
+  const service = listsOf(rows);
+  return Object.freeze({ ...storiesBoundary(() => null, () => null), ...listsBoundaryModule.storyListsBoundary(() => service) });
+};
+const names = (ui) => Array.from(ui.listRows()).map((r) => textIn(ui, r, 'story-audience-name'));
+
+test('MSGR-11.244 N3: 40 group rows are asked at most 8 at a time and render in index order', async () => {
+  const t = tracked(groupsTable(manyGroups(40)), ['stories.groupAudience']), s = t.stats['stories.groupAudience'];
+  const ui = await opened({ handlers: t.handlers });
+  assert.equal(s.calls.length, 40, 'every row was asked once');
+  assert.ok(s.peak > 1 && s.peak <= rowWindow, `peak in flight ${s.peak} is within the window of ${rowWindow} (and still concurrent)`);
+  assert.equal(ui.by('story-audience').dataset.groups, '40');
+  assert.deepEqual(names(ui), numbered(40, (k) => `Group ${k}`), 'index order, none dropped');
+});
+
+test('MSGR-11.244 N3: 40 custom-list rows are asked at most 8 at a time and render in index order', async () => {
+  const t = tracked(listsTable(manyLists(40)), ['stories.customList']), s = t.stats['stories.customList'];
+  const ui = await opened({ handlers: t.handlers });
+  assert.equal(s.calls.length, 40);
+  assert.ok(s.peak > 1 && s.peak <= rowWindow, `peak in flight ${s.peak} is within the window of ${rowWindow}`);
+  assert.equal(ui.by('story-audience').dataset.lists, '40');
+  assert.deepEqual(names(ui), numbered(40, (k) => `List ${k}`));
+});
+
+test('MSGR-11.244 N3: a miss at row 20 drops the whole group answer and no row past its window is asked', async () => {
+  const t = tracked(groupsTable(manyGroups(40)), ['stories.groupAudience']), s = t.stats['stories.groupAudience'];
+  t.control.missAt = 20;
+  const ui = await opened({ handlers: t.handlers });
+  assert.equal(ui.by('story-audience').dataset.groups, '0', 'never a partial list');
+  assert.equal(ui.listRows().length, 0);
+  assert.ok(s.peak <= rowWindow);
+  assert.ok(Math.max(...s.calls) < 24, `no call past the window holding the miss (asked up to ${Math.max(...s.calls)})`);
+  assert.ok(s.calls.includes(20));
+});
+
+test('MSGR-11.244 N3: closing and reopening while a window is in flight shows only the fresh answer', async () => {
+  const t = tracked(groupsTable(manyGroups(40)), ['stories.groupAudience']);
+  let enter, open;
+  const entered = new Promise((resolve) => { enter = resolve; }), released = new Promise((resolve) => { open = resolve; });
+  t.control.gate = { on: true, enter, released };
+  const ui = await loadComposeUi({ groups: true, handlers: t.handlers });
+  ui.click(ui.by('stories-mine'));
+  await within(entered, 'the first ask reached a row call');
+  ui.key('Escape'); assert.equal(ui.by('story-compose').hidden, true);
+  t.control.gate.on = false; // the reopened ask is not held; the first ask's calls still are
+  ui.click(ui.by('stories-mine'));
+  await within((async () => { while (ui.by('story-audience').dataset.groups !== '40') await turn(); })(), 'the fresh ask rendered its rows');
+  open(); await ui.idle('the stale ask settled');
+  assert.equal(ui.listRows().length, 40, 'the stale answer added nothing');
+  assert.deepEqual(names(ui), numbered(40, (k) => `Group ${k}`));
 });
