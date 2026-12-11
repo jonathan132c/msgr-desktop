@@ -10,6 +10,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ids, loadMultiTranscriptUi, loadTranscriptUi, multiTranscriptFixture, transcriptFixture } from './fixtures/transcript/transcript-ui.mjs';
 
+import { useTimeGaps } from './fixtures/chats/chats-ui.mjs';
+useTimeGaps(); // MSGR-34.3-DESKTOP: the production time-gaps.js (separators take no part in the arrival marks)
 const MARA = 'Mara Okafor', PRIYA = 'Priya Lal';
 
 test('MSGR-21.3 AC1 a taken send: the field is empty and the new own row exists with data-arrived in the same macrotask as the answer, with no tick', async () => {
@@ -84,7 +86,8 @@ for (const finished of [false, true]) test(`MSGR-21.3 AC1 a quoted send reconcil
     };
     view = await loadTranscriptUi({ call }, { composer: true, quotes: true });
     await view.open(MARA);
-    const original = view.t.children[0], chip = view.by('composer-quote'), field = view.by('composer-field');
+    // MSGR-34.3-DESKTOP: the first row of a chat has a time-gap separator above it, so the original is the first MESSAGE row.
+    const original = view.t.children.find((n) => n.className !== 'msg-separator'), chip = view.by('composer-quote'), field = view.by('composer-field');
     original.children.find((n) => n.className === 'msg-reply').click();
     await view.until(() => chip.dataset.quotes === '1', 'the original was quoted');
     field.value = 'Replying to the cabin question'; field.dispatch('input');

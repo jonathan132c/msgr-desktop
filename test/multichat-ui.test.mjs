@@ -13,8 +13,11 @@ import { chatRef } from '../dist/main/chats.js';
 import { T, hour, snapshot } from './fixtures/chats/state.mjs';
 import { loadMultichatUi, multichatFixture } from './fixtures/multichat/multichat-ui.mjs';
 
+import { useTimeGaps } from './fixtures/chats/chats-ui.mjs';
+useTimeGaps(); // MSGR-34.3-DESKTOP: the production time-gaps.js (a kept column keeps its separators)
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const MARA = 'Mara Okafor', SELF = 'Note to Self', JONAS = 'Jonas Reyes', PRIYA = 'Priya Lal', QUIET = 'Unknown';
+const rowsOf = (log) => log.children.filter((m) => m.className !== 'msg-separator'); // MSGR-34.3-DESKTOP: the message rows, without time-gap separators
 const titles = (s) => s.columns.map((c) => c.title);
 const activeOf = (s) => s.columns.filter((c) => c.real).map((c) => c.title);
 /** A UI over a seeded fixture, with its first list rendered and the launch restore settled. */
@@ -123,7 +126,9 @@ test('AC1: a click inside a column activates it, and the columns keep the transc
     assert.deepEqual([field.className, field.textContent, field.getAttribute('role'), field.getAttribute('aria-label')], ['composer-field', `Message ${MARA}`, 'textbox', `Message ${MARA}`]);
     assert.deepEqual([send.tagName, send.type, send.className, send.textContent, send.disabled], ['BUTTON', 'button', 'button-accent', 'Send', true]);
     assert.equal(preview.children[2].children.length, 3);
-    assert.deepEqual(preview.children[1].children.map((m) => m.dataset.messageRef), mara.messages.map((m) => m.ref));
+    // MSGR-34.3-DESKTOP: a kept column also keeps the time-gap separators placed above its rows; they carry no message ref.
+    assert.deepEqual(rowsOf(preview.children[1]).map((m) => m.dataset.messageRef), mara.messages.map((m) => m.ref));
+    assert.ok(preview.children[1].children.some((m) => m.className === 'msg-separator'), 'the first message of the chat has its separator');
     // A click anywhere inside it makes it active: the previous one loses the marker and keeps ITS transcript, and the
     // activated column shows the transcript it kept (the same nodes, moved back), with no messages.open / messages.list.
     // (messages.read, MSGR-14.2-DESKTOP, marks the activated chat read: it fetches nothing.)
@@ -137,7 +142,7 @@ test('AC1: a click inside a column activates it, and the columns keep the transc
     assert.equal(again.state, 'kept'); assert.deepEqual(again.messages.map((m) => m.ref), mara.messages.map((m) => m.ref));
     assert.ok(view.by('transcript').children.every((m, i) => m === keptNodes[i]), 'the kept nodes themselves');
     assert.equal(fetches(), fetched, 'nothing was refetched');
-    assert.deepEqual(view.column(PRIYA).children[1].children.map((m) => m.dataset.messageRef), priya.messages.map((m) => m.ref));
+    assert.deepEqual(rowsOf(view.column(PRIYA).children[1]).map((m) => m.dataset.messageRef), priya.messages.map((m) => m.ref));
     // A click inside the active column changes nothing.
     const before = JSON.stringify(view.show());
     view.by('transcript').click();
@@ -265,7 +270,7 @@ test('AC2: a 4-to-3 resize closes the rightmost non-active column only; the acti
     assert.deepEqual(titles(s), [MARA, JONAS, SELF]); assert.deepEqual(activeOf(s), [SELF]);
     assert.equal(view.by('conversation-name').textContent, header); assert.deepEqual(s.selected, [SELF]);
     assert.deepEqual(view.by('transcript').children.map((m) => m.dataset.messageRef), transcript, 'the active column was not reloaded');
-    assert.deepEqual(view.column(MARA).children[1].children.length, 3, 'a kept preview keeps its transcript');
+    assert.deepEqual(rowsOf(view.column(MARA).children[1]).length, 3, 'a kept preview keeps its transcript');
     // Priya's conversation is untouched: still listed with its draft, its history and its stored draft record.
     assert.equal(JSON.stringify(view.showRows().rows.map(({ selected, ...r }) => r)), rowsBefore);
     assert.equal(view.showRows().rows.find((r) => r.title === PRIYA).preview, 'Draft: I can cover Thursday if');

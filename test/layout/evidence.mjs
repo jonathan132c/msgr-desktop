@@ -14,6 +14,7 @@ import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story
 import { toastChecks } from './toasts.mjs';
 import { shotsDotChecks } from './shots-dot.mjs';
 import { verifiedBadgeChecks } from './verified-badge.mjs';
+import { timeGapsChecks } from './time-gaps.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
@@ -39,6 +40,8 @@ import { verifiedBadgeChecks } from './verified-badge.mjs';
 // measured in both themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/verified-badge.mjs).
 // MSGR-33.8-DESKTOP with the screenshot dot on a flagged direct row's 44 px avatar (and the header's and a member's), measured in both
 // themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/shots-dot.mjs).
+// MSGR-34.3-DESKTOP with the transcript's time gaps: the gaps between rows (12 px default and wide, 20 px above a separator) and the
+// separator's computed style, measured in both themes over rows placed by the production time-gaps.js (test/layout/time-gaps.mjs).
 // MSGR-23.19-DESKTOP with two text stories posted through New story by real input and the My story row's ring, plus badge, preview and
 // click targets measured before and after, from a controlled bridge (test/layout/my-story.mjs).
 export const ticket = 'MSGR-23.19-DESKTOP';
@@ -109,6 +112,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/verified-badge.js', 'src/renderer/verified-badge.css', 'test/layout/verified-badge.mjs',
   // MSGR-33.8-DESKTOP: the screenshot dot component and theme file, and the probe's measurement of it.
   'src/renderer/shots-dot.js', 'src/renderer/shots-dot.css', 'test/layout/shots-dot.mjs',
+  // MSGR-34.3-DESKTOP: the gap rule and its day formatter (the production module the probe feeds the page from), the placement script and
+  // theme file, and the probe's measurement of them.
+  'src/main/time-gaps.ts', 'src/main/calendar-days.ts', 'src/main/search-boundary.ts', 'src/renderer/time-gaps.js', 'src/renderer/time-gaps.css', 'test/layout/time-gaps.mjs',
   // MSGR-23.19-DESKTOP: the My story row's script and theme file and the probe's driven flow over them.
   'src/renderer/story-media.js', 'src/renderer/story-media.css', 'test/layout/my-story.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
@@ -252,6 +258,7 @@ export const requiredChecks = Object.freeze([
   disabledPressCheck,
   ...verifiedBadgeChecks,
   ...shotsDotChecks,
+  ...timeGapsChecks,
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',

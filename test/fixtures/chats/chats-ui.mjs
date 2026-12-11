@@ -69,13 +69,19 @@ import { contactProfileSection } from '../contact-profile/dom.mjs';
 const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size: bytes.length, bytes, start,
   slice: (a = 0, b = bytes.length) => fakeFile(name, type, bytes.subarray(a, Math.min(b, bytes.length)), start + a) });
 /** The modeled transcript layout (workspace.css .transcript: padding var(--space-6), gap var(--space-3)). */
-export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300 });
+/** MSGR-34.3-DESKTOP: `sepMargin` models time-gaps.css (`.transcript > .msg-separator:not(:first-child)`: the artboard's 8px above a
+ * non-first separator, on top of the default gap); a separator is otherwise one default-height box in this model. */
+export const transcriptLayout = Object.freeze({ pad: 24, gap: 12, client: 300, sepMargin: 8 });
+let timeGapsOn = false;
+/** MSGR-34.3-DESKTOP: this test file's harness runs the production time-gaps.js (see `gapsSource` in loadChatsUi); one call at the top of the file. */
+export const useTimeGaps = (on = true) => { timeGapsOn = on; };
+const sepMargin = (c, i) => (c.className === 'msg-separator' && i > 0 ? transcriptLayout.sepMargin : 0);
 
 export async function loadChatsUi(answer, { wide = true, stacked = false, search = false, multichat = false, max4 = false, folders = false, requests: withRequests = false,
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
   block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false,
-  profiles: withProfiles = false, intersection = false, contactProfile: withContact = false } = {}) {
+  profiles: withProfiles = false, intersection = false, contactProfile: withContact = false, timeGaps = timeGapsOn } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -84,6 +90,11 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     withQuotes ? read('quote.js').catch(() => '') : '']);
   // MSGR-14.28-DESKTOP: the authority-free emoji-only rule search.js asks per text row, loaded before it as in index.html ('' before it).
   const emojiSource = search ? await read('emoji-only.js').catch(() => '') : '';
+  // MSGR-34.3-DESKTOP: the time-gap separator placement. Real (loaded right after emoji-only.js, as in index.html) only for the suites that
+  // assert the transcript's structure and opted in with useTimeGaps() (time-gaps-ui, transcript-ui, multichat-ui, search-ui, message-motion-ui);
+  // every other suite pins behaviour that does not concern separators (menus, edits, viewers, receipts...) and positions rows by index, so it
+  // runs with the pass-through below (no separator is ever placed) and its own expectations stay as they were. '' on a pre-fix renderer.
+  const gapsSource = search && timeGaps ? await read('time-gaps.js').catch(() => '') : '';
   // MSGR-30.3-DESKTOP: the authority-free verified badge chats.js and the name hosts use, loaded before ui.js / chats.js as in index.html
   // ('' on a pre-fix renderer, which has none: chats.js reads it through optional chaining).
   const badgeSource = await read('verified-badge.js').catch(() => '');
@@ -143,7 +154,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       _hidden: false, _id: null, disabled: false, value: '', type: '', tabIndex: 0, title: '', height: 40, _client: null, _top: 0, style: {},
       get scroller() { return this._id === 'transcript' || this.className === 'transcript'; },
       get clientHeight() { return this._client ?? (this.scroller ? L.client : this.height); }, set clientHeight(v) { this._client = v; },
-      get contentHeight() { const k = this.children; return 2 * L.pad + k.reduce((s, c) => s + c.height, 0) + L.gap * Math.max(0, k.length - 1); },
+      get contentHeight() { const k = this.children; return 2 * L.pad + k.reduce((s, c, i) => s + c.height + sepMargin(c, i), 0) + L.gap * Math.max(0, k.length - 1); },
       get scrollHeight() { return this.scroller ? Math.max(this.clientHeight, this.contentHeight) : this.height; },
       get scrollTop() { const max = Math.max(0, this.scrollHeight - this.clientHeight); if (this._top > max) this._top = max; return this._top; },
       set scrollTop(v) { const before = this.scrollTop, max = Math.max(0, this.scrollHeight - this.clientHeight);
@@ -151,7 +162,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
         if (this._top !== before) queueMicrotask(() => { for (const fn of this.listeners.scroll ?? []) fn({ type: 'scroll', target: this }); notify(); }); },
       /** A child's top within this scroll container's content (padding, the short-content auto margin, heights and gaps). */
       offsetOf(child) { const k = this.children, i = k.indexOf(child); let y = L.pad + Math.max(0, this.clientHeight - this.contentHeight);
-        for (let j = 0; j < i; j++) y += k[j].height + L.gap; return y; },
+        for (let j = 0; j <= i; j++) y += (j < i ? k[j].height + L.gap : 0) + sepMargin(k[j], j); return y; },
       getBoundingClientRect() { const p = this.parentNode, h = this.scroller ? this.clientHeight : this.height;
         const top = !p ? 0 : p.scroller ? p.getBoundingClientRect().top + p.offsetOf(this) - p.scrollTop : p.getBoundingClientRect().top;
         return { top, bottom: top + h, height: h, left: 0, right: 0, width: 0 }; },
@@ -478,9 +489,11 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
       snippet: r.children[1].children[1].textContent, chatRef: r.dataset.chatRef, messageRef: r.dataset.messageRef, active: r.getAttribute('aria-selected') === 'true' })),
     note: searchNote.hidden ? null : searchNote.textContent });
   const showTranscript = () => ({ state: transcriptNode.dataset.state, target: transcriptNode.dataset.target ?? null,
-    messages: transcriptNode.children.map((m) => ({ ref: m.dataset.messageRef, own: m.className === 'msg-own', highlighted: m.dataset.highlighted === 'true',
+    // MSGR-34.3-DESKTOP: a time-gap separator is not a message: `messages` lists the message rows only, `separators` the separators.
+    messages: transcriptNode.children.filter((m) => m.className !== 'msg-separator').map((m) => ({ ref: m.dataset.messageRef, own: m.className === 'msg-own', highlighted: m.dataset.highlighted === 'true',
       // MSGR-14.9-DESKTOP: a timer-change system row is one line (div.msg-system > span text + span meta), no bubble.
-      text: m.dataset.kind === 'system' ? m.children[0].textContent : (m.className === 'msg-own' ? m : m.children[0]).children[0].textContent })) });
+      text: m.dataset.kind === 'system' ? m.children[0].textContent : (m.className === 'msg-own' ? m : m.children[0]).children[0].textContent })),
+    ...(!timeGaps ? {} : { separators: transcriptNode.children.filter((m) => m.className === 'msg-separator').map((m) => ({ for: m.dataset.separatorFor, label: m.textContent, role: m.getAttribute('role'), aria: m.getAttribute('aria-label') })) }) });
   const showChatSearch = () => ({ state: chatSearch.dataset.state, open: !chatSearch.hidden, count: byId.get('chat-search-count').textContent,
     expanded: toggleSearch.getAttribute('aria-expanded') });
   watch(results, signals.search, showResults); watch(transcriptNode, signals.transcript, showTranscript); watch(chatSearch, signals.chatSearch, showChatSearch);
@@ -590,6 +603,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   if (shotsSource !== '') vm.runInContext(shotsSource, context);
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search && emojiSource !== '') vm.runInContext(emojiSource, context);
+  if (search && gapsSource !== '') vm.runInContext(gapsSource, context); // MSGR-34.3-DESKTOP: loaded right after emoji-only.js, before search.js
+  else if (search && !timeGaps) vm.runInContext('Object.defineProperty(window, "msgrTimeGaps", { value: Object.freeze({ place: (nodes) => nodes }) })', context); // the pass-through (see above)
   if (search) vm.runInContext(searchSource, context);
   if (multichat) vm.runInContext(multiSource, context);
   if (folders && foldersSource !== '') vm.runInContext(foldersSource, context);

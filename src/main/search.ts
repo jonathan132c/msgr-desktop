@@ -132,7 +132,7 @@ const parse = (text: string): Locator => { const [at, n, s, slot] = text.split('
 const matches = (term: string, token: string) => token === term || (Array.from(term).length >= 2 && token.startsWith(term));
 const expired = (m: Stored, now: number) => m.expiresAt !== null && m.expiresAt <= now;
 /** A listed chat no message was recorded for yet: live and empty; revision 0 is below every derived one (they start at 1). */
-const emptyTranscript: Transcript = Object.freeze({ messages: Object.freeze([]), focus: -1, revision: '0', sequence: 0 });
+const emptyTranscript: Transcript = Object.freeze({ messages: Object.freeze([]), focus: -1, revision: '0', sequence: 0, before: null });
 
 /** missing -> []; off-schema -> throws (fail closed, never overwritten). */
 function readManifest(store: SearchStore): Conversation[] {
@@ -428,7 +428,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         const start = at < 0 ? Math.max(0, live.length - maxTranscript)
           : Math.max(0, Math.min(at - Math.floor(maxTranscript / 2), live.length - maxTranscript));
         const messages = live.slice(start, start + maxTranscript).map((m, i) => view(d, m, refs[start + i] as string));
-        const result: Transcript = Object.freeze({ messages: Object.freeze(messages), focus: at < 0 ? -1 : at - start, revision: String(d.revision), sequence: d.sequence });
+        const result: Transcript = Object.freeze({ messages: Object.freeze(messages), focus: at < 0 ? -1 : at - start, revision: String(d.revision), sequence: d.sequence,
+          before: start > 0 ? (live[start - 1] as { at: number }).at : null });
         framed = { revision: d.revision, sequence: d.sequence, focusRef, result };
         return result;
       } catch { return null; }
