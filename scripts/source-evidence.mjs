@@ -20,6 +20,7 @@ import * as probe from '../test/probe/evidence.mjs';
 import * as layout from '../test/layout/evidence.mjs';
 import * as voice from '../test/fixtures/voice-notes/evidence.mjs';
 import * as profile from '../test/fixtures/profile/evidence.mjs';
+import * as edit from '../test/fixtures/profile-edit/evidence.mjs';
 import * as transcript from '../test/fixtures/transcript/bench-evidence.mjs';
 import * as search from '../test/fixtures/search/bench-evidence.mjs';
 import * as messages from '../test/fixtures/messages/latency-evidence.mjs';
@@ -37,6 +38,7 @@ export async function evidenceSets() {
     ['voice recording', voice.retained, await voice.digest(voice.recordingSources),
       [['voice:evidence', 'recording-cases.json'], ['voice:record-ui-evidence', `record-ui-${host}.json`]]],
     ['profile', profile.retained, await profile.digest(), [['profile:evidence', 'cases.json'], ['profile:ui-evidence', `ui-${host}.json`]]],
+    ['profile edit', edit.retained, await edit.digest(), [['profile:edit-evidence', 'evidence.json']]],
     ['transcript bench', transcript.retainedDir, await transcript.benchDigest(), [['bench:transcript', transcript.reportName(process.platform, process.arch)]]],
     ['search bench', search.retainedDir, await search.benchDigest(), [['bench:search', search.reportName(process.platform, process.arch)]]],
     ['messages latency', messages.retainedDir, await messages.latencyDigest(), [['messages:evidence', messages.reportName(process.platform, process.arch)]]],
