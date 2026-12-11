@@ -1,0 +1,134 @@
+# MSGR-11.240-DESKTOP pre-fix red run.
+# Base: 092f6fa (git archive); overlaid tests only: test/stories-post.test.mjs, test/story-compose-ui.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs.
+# Command: node --test test/stories-post.test.mjs test/story-compose-ui.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 4 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-11.240 N1
+#   MSGR-11.240 N2
+#   MSGR-11.240 N3
+#   MSGR-11.240 N4
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✔ MSGR-23.20 AC1: exactly the three accepted acis' devices receive ONE story document each, type story, byte-identical to the expected vector shape (360.530416ms)
+✔ MSGR-23.20 AC1: My story's audience is exactly the set a received direct story is admitted from (stories.ts acceptedDirect, one rule both ways) (263.810333ms)
+✔ MSGR-23.20 AC5: a 409 device mismatch is corrected as for messages and every current device of that recipient receives the story (347.90825ms)
+✔ MSGR-23.20 AC5: a 410 stale device is re-sealed under a fresh session and re-sent (402.772417ms)
+✔ MSGR-23.20 AC5: a relay refusal answers failed with the note; the identical retry, once accepted, posts with the SAME timestamp to the unreached recipient only (380.825208ms)
+✔ MSGR-23.20 AC5: offline (no socket, sendNow answers null) is failed too, with no request at the relay; reconnected, the retry posts (374.100917ms)
+✔ MSGR-23.20: a recipient whose session bundle download stalls fails within firstFetchWaitMs (the lane freed), and the retry takes that same fetch (359.271166ms)
+✔ MSGR-23.20 AC7: no log line carries the story body, a name, an aci or a key, across success, refusal, 409 and offline (412.1705ms)
+✔ MSGR-23.20: the poster refuses a malformed input whole (nothing sealed), answers unavailable without a store, lane or aci, and posts to an empty audience with no request (0.441541ms)
+✔ MSGR-23.20: each swatch word the renderer sends becomes the producer's wire hex in the document (Moss #3E6B14 ... Rose #A8325E) (0.329583ms)
+✔ MSGR-23.20: a stalled send fails on its own deadline (storySendDeadlineMs, the injected timer), and recipients are reached at once, not one after another (0.233417ms)
+✔ MSGR-23.20: one link rule: the dispatcher bound and the poster both use messages-codec.ts httpsUrl (https, at most 2048 UTF-8 bytes) (0.692291ms)
+✔ MSGR-23.20: a recipient that keeps answering 409 is corrected at most twice, then fails; the document bytes are zeroed after the post (0.244292ms)
+✖ MSGR-11.240 N1: a stalled recipient never holds back a later one (a freed slot takes the next recipient at once, at most storyConcurrency in flight) (5001.76275ms)
+✖ MSGR-11.240 N2: a late story bundle fetch that settles with no bundle is dropped, so the retry downloads afresh (339.450291ms)
+✔ MSGR-23.20 AC6: the My story card and the 44 px New story button beside Story settings open the dialog on a trusted click only; the subtitle and Send to / footer copy (7.877292ms)
+✖ MSGR-23.20 AC2: Font style clicked three times goes body, mono, display (2.604375ms)
+✖ MSGR-11.240 N3: editing the story after a failed post clears the "Couldn't post" note (3.793666ms)
+✖ MSGR-11.240 N4: Font style names the selected font to assistive tech, in step with the canvas, and resets on reopen (1.407917ms)
+✔ MSGR-23.20 AC2: Ocean chosen with the arrow keys colours the canvas #1F5F8B and the posted document says background "#1F5F8B" (1.678209ms)
+✔ MSGR-23.20 AC3: the empty text area shows "Type something" and is capped at 700 characters; a non-https link says "Use an https link" with no chip; an https link shows the chip (1.528042ms)
+✔ MSGR-23.20 AC4: Post is disabled while the text is blank, and Ctrl+Enter then posts nothing (1.183208ms)
+✔ MSGR-23.20 AC4: with typed text a trusted Ctrl+Enter posts once, a trusted Cmd+Enter posts once, a script-made one never (2.470625ms)
+✔ MSGR-23.20 AC4: typed text then Escape, or Cancel, asks "Discard this story?" with Discard and Keep editing, posting nothing; Keep editing keeps the text (3.6455ms)
+✔ MSGR-23.20 AC4: Tab never leaves the dialog: the last control wraps to the first and back, in the compose dialog and in the discard confirm (1.1735ms)
+✔ MSGR-23.20 AC4: after a click on the scrim or the panel background left focus on the page body, Tab still lands inside the dialog and Escape still closes it (1.025375ms)
+✔ MSGR-23.20 AC3: a refused link is announced (the note is an alert, the field aria-invalid) and the mark clears once a link is added (2.169625ms)
+✔ MSGR-23.20 AC6: the canvas keeps its text clear of the tool row and the link chip (the text area's block margin past both, the canvas padding as designed) (0.378083ms)
+✔ MSGR-23.20 AC4: closing returns focus to the opener: Discard and Escape with no content, from the My story card and from New story (3.132375ms)
+✔ MSGR-23.20 AC5: a refused post keeps the dialog open with the text intact and shows the note; the accepted retry closes it and returns focus (1.18425ms)
+✔ MSGR-23.20 AC7: story-compose.js holds no filesystem, network or storage authority; its only bridge call is stories.post; without the bridge nothing throws (1.344292ms)
+✔ MSGR-23.20 AC6: the theme file names the artboard's values once, colours and fonts from tokens.css (accent fills the fade), the story hexes as wire values (0.948625ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 27
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9073.039416
+
+✖ failing tests:
+
+test at test/stories-post.test.mjs:263:1
+✖ MSGR-11.240 N1: a stalled recipient never holds back a later one (a freed slot takes the next recipient at once, at most storyConcurrency in flight) (5001.76275ms)
+  Error: timed out: the ninth recipient was sent to while the first still stalls
+      at Timeout._onTimeout (file://<base>/test/stories-post.test.mjs:283:100)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/stories-post.test.mjs:301:1
+✖ MSGR-11.240 N2: a late story bundle fetch that settles with no bundle is dropped, so the retry downloads afresh (339.450291ms)
+  AssertionError [ERR_ASSERTION]: the refused late fetch is not reused: the retry downloads afresh
+  
+  'failed' !== 'posted'
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:330:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'failed',
+    expected: 'posted',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-compose-ui.test.mjs:45:1
+✖ MSGR-23.20 AC2: Font style clicked three times goes body, mono, display (2.604375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Font style'
+  - 'Font style: Display'
+               ^
+  
+      at TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:52:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Font style',
+    expected: 'Font style: Display',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-compose-ui.test.mjs:55:1
+✖ MSGR-11.240 N3: editing the story after a failed post clears the "Couldn't post" note (3.793666ms)
+  AssertionError [ERR_ASSERTION]: the edit clears the note
+  + actual - expected
+  
+  + "Couldn't post. Check your connection."
+  - ''
+  
+      at TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:60:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "Couldn't post. Check your connection.",
+    expected: '',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-compose-ui.test.mjs:64:1
+✖ MSGR-11.240 N4: Font style names the selected font to assistive tech, in step with the canvas, and resets on reopen (1.407917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Font style'
+  - 'Font style: Display'
+               ^
+  
+      at TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:67:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Font style',
+    expected: 'Font style: Display',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

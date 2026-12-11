@@ -91,9 +91,9 @@ export function createMessages(ports: MessagePorts): Messages {
     const hold = gate ? await gate.held(aci) : false;
     if (hold) return none('identity', hold === 'offline' ? 'held-offline' : 'held');
     for (const d of await needInstall(peers, before, aci)) {
-      // MSGR-11.79-DESKTOP: a send's first attempt waits at most firstFetchWaitMs, then answers `waiting` (retained) and frees the lane (MSGR-23.20: a story's late fetch is kept for its next seal).
+      // MSGR-11.79-DESKTOP: a send's first attempt waits at most firstFetchWaitMs, then answers `waiting` (retained) and frees the lane (MSGR-23.20: a story's late fetch is kept for its next seal; MSGR-11.240-DESKTOP nit 2: dropped once it settles with no bundle).
       const fetching = fetchOnce(r, bundles, aci, d), bundle = first ? await settledWithin(fetching, firstFetchWaitMs, ports.timer, 'late' as const) : await fetching;
-      if (bundle === 'late') { if (storyItems.has(item)) lateBundles.set(`${aci}.${d}`, fetching); else whenFetched(item, `${aci}.${d}`, fetching); return none('network', 'offline'); }
+      if (bundle === 'late') { if (storyItems.has(item)) { const key = `${aci}.${d}`; lateBundles.set(key, fetching); void fetching.then((b) => { if ((!b || stopped) && lateBundles.get(key) === fetching) lateBundles.delete(key); }); } else whenFetched(item, `${aci}.${d}`, fetching); return none('network', 'offline'); }
       if (!bundle) return none('network', 'offline');
       const installed = await peers.install(aci, bundle);
       if (installed === 'foreign-identity' && gate && await gate.changed(aci, bundle.identityKey)) return none('identity', 'held');
