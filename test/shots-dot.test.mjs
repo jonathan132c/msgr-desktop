@@ -8,7 +8,8 @@ import { readFile } from 'node:fs/promises';
 import { chatsBoundary } from '../dist/main/chats-boundary.js';
 import { dispatchCapability } from '../dist/main/security.js';
 import { alice, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
-import { avatarUrl, peerKey, profileFixture, profilePath, wire, within } from './fixtures/profile/harness.mjs';
+import { profileCodec } from '../dist/main/profile-codec.js';
+import { avatarUrl, jpeg, peerKey, profileFixture, profilePath, wire, within } from './fixtures/profile/harness.mjs';
 import { flagsFalseVector, flagsTrueVector, sealFlags } from './fixtures/profile/flags.mjs';
 
 const keyText = peerKey.toString('base64'), peerName = 'Fresh synthetic peer', entrypoint = 'file:///app/index.html';
@@ -242,6 +243,138 @@ test('MSGR-33.8 AC5: no console call in the flag\'s source, and the contract rec
   }
   assert.match(record, /^ {2}registrationApi: false$/m);
   assert.match(record, /^ {2}recoveryKeyApi: false$/m);
+});
+
+// MSGR-11.250-DESKTOP (nit from the MSGR-33.8-DESKTOP review): a legacy msgr-profile/1 record whose displayed key already equals the
+// received one is re-resolved at most once per reconnectInterval (60 s, the injected monotonic clock), whatever the outcome, so a relay
+// whose answer never opens no longer costs an urgent GET (and avatar download + decode) per received message. Pre-fix red run:
+// fixtures/screenshot-dot/prefix-red-msgr-11-250.mjs.
+const legacyFor = (over = {}) => ({ format: 'msgr-profile/1', key: keyText, learned: true, displayKey: keyText, updatedAt: 'v1', name: peerName,
+  about: 'Synthetic about', avatar: null, ...over });
+const seedLegacy = (m, over) => m.h.store().put('inbox', `profile/${alice}`, legacyFor(over));
+const avatarTransfers = (f) => f.requests.filter((call) => call.url === avatarUrl).length;
+const failing = () => ({ status: 500, bytes: Buffer.from('{}') });
+const askWindow = 60_000;
+/** n received keys for alice, each drained as its own resolve, so enqueue's pending-job dedupe cannot hide a repeated ask. */
+async function learnTimes(f, n) {
+  for (let i = 0; i < n; i++) {
+    await f.profiles.learned(alice, keyText);
+    await within(f.profiles.refreshOwn(), 'queued profile jobs drained');
+  }
+}
+
+test('MSGR-11.250 N1 transport: a relay GET that fails asks once per window, and the window reopens on the monotonic clock and ends with a success', async () => {
+  const m = await messagesFixture(), f = profileFixture(m.h), path = profilePath(alice);
+  try {
+    await seedLegacy(m);
+    f.responses.set(path, failing);
+    await learnTimes(f, 5);
+    assert.equal(gets(f, path), 1, 'five received keys, one urgent GET');
+    assert.equal(recordOf(m, alice).format, 'msgr-profile/1', 'the early exit kept the legacy record');
+    f.clock.now += askWindow - 1;
+    await learnTimes(f, 2);
+    assert.equal(gets(f, path), 1, 'inside the window nothing is asked');
+    f.clock.now += 1;
+    await learnTimes(f, 3);
+    assert.equal(gets(f, path), 2, 'a full window later one more ask');
+    f.responses.set(path, wire(peerName, { version: 'v1', flags: flagsTrueVector }));
+    f.clock.now += askWindow;
+    await learnTimes(f, 3);
+    assert.equal(gets(f, path), 3);
+    assert.deepEqual([recordOf(m, alice).format, f.profiles.display(alice).shots], ['msgr-profile/2', true], 'the retry that succeeds is /2 with the flag');
+    f.clock.now += 5 * askWindow;
+    await learnTimes(f, 3);
+    assert.equal(gets(f, path), 3, 'a /2 record asks nothing, whatever the clock');
+  } finally { await f.cleanup(); await m.cleanup(); }
+});
+
+/** One failure class on a legacy record with no stored avatar: five received keys cost one GET, the counted transfers and decodes, and keep the record /1. */
+function failureCase(title, { setup, prepare, transfers, decodes }) {
+  test(`MSGR-11.250 N1 ${title}`, async () => {
+    const m = await messagesFixture(), f = profileFixture(m.h, prepare ? { prepare } : {}), path = profilePath(alice);
+    try {
+      await seedLegacy(m);
+      f.responses.set(path, wire(peerName, { version: 'v1' }));
+      setup(f);
+      await learnTimes(f, 5);
+      assert.deepEqual([gets(f, path), avatarTransfers(f), f.decodeCalls()], [1, transfers, decodes]);
+      assert.equal(recordOf(m, alice).format, 'msgr-profile/1', 'the early exit kept the legacy record');
+      f.clock.now += askWindow;
+      await learnTimes(f, 2);
+      assert.equal(gets(f, path), 2, 'one more ask after the window');
+    } finally { await f.cleanup(); await m.cleanup(); }
+  });
+}
+failureCase('avatar-download: a signed avatar GET that fails asks (and downloads) once per window', {
+  setup: (f) => { f.relay.avatar = failing; }, transfers: 1, decodes: 0 });
+failureCase('name-decrypt: a name that will not open asks once per window and downloads no avatar', {
+  setup: (f) => f.responses.set(profilePath(alice), wire(peerName, { key: wrongKey, version: 'v1' })), transfers: 0, decodes: 0 });
+failureCase('avatar-decrypt: an avatar sealed under another key downloads and opens once per window, with no decode', {
+  setup: (f) => { f.relay.avatar = () => ({ bytes: profileCodec.sealAvatar(wrongKey, jpeg) }); }, transfers: 1, decodes: 0 });
+failureCase('decode: a picture the decoder refuses downloads and decodes once per window', {
+  setup: () => {}, prepare: () => ({ ok: false }), transfers: 1, decodes: 1 });
+
+test('MSGR-11.250 N1 received-text: three real received texts carrying the key, with the relay failing, cost one GET', async () => {
+  const m = await messagesFixture(), f = profileFixture(m.h), path = profilePath(alice);
+  try {
+    await seedLegacy(m);
+    f.responses.set(path, failing);
+    const sender = m.device(alice);
+    await m.pairWith(sender);
+    for (let i = 0; i < 3; i++) {
+      await m.deliver([await m.frame(sender, { v: 1, kind: 'text', timestamp: m.h.clock.now + i, body: `MSGR-11.250 text ${i}`, profileKey: keyText })]);
+      await within(f.profiles.refreshOwn(), 'queued profile jobs drained');
+    }
+    assert.equal(gets(f, path), 1, 'three texts, one urgent GET');
+    assert.equal(recordOf(m, alice).format, 'msgr-profile/1');
+  } finally { await f.cleanup(); await m.cleanup(); }
+});
+
+test('MSGR-11.250 N1-C1: a /2 record whose displayed key is unchanged asks nothing', async () => {
+  const m = await messagesFixture(), f = profileFixture(m.h), path = profilePath(alice);
+  try {
+    await resolveAlice(f, wire(peerName, { version: 'v1' }));
+    const before = gets(f, path);
+    await learnTimes(f, 3);
+    assert.equal(gets(f, path), before);
+  } finally { await f.cleanup(); await m.cleanup(); }
+});
+
+test('MSGR-11.250 N1-C2: inside the window a NEW key on the legacy record still resolves at once and re-keys it', async () => {
+  const m = await messagesFixture(), f = profileFixture(m.h), path = profilePath(alice), fresh = Buffer.alloc(32, 0x22);
+  try {
+    await seedLegacy(m);
+    f.responses.set(path, failing);
+    await learnTimes(f, 2);
+    const before = gets(f, path);
+    f.responses.set(path, wire('Second peer name', { key: fresh, avatar: false }));
+    await f.profiles.learned(alice, fresh.toString('base64'));
+    await within(f.profiles.refreshOwn(), 'queued profile jobs drained');
+    assert.equal(gets(f, path), before + 1);
+    assert.deepEqual([recordOf(m, alice).key, recordOf(m, alice).format], [fresh.toString('base64'), 'msgr-profile/2']);
+  } finally { await f.cleanup(); await m.cleanup(); }
+});
+
+test('MSGR-11.250 N1-C3: inside the window the launch sweep still re-resolves the legacy record', async () => {
+  const m = await messagesFixture(), f = profileFixture(m.h), path = profilePath(alice);
+  try {
+    await seedLegacy(m);
+    f.responses.set(path, failing);
+    await learnTimes(f, 3);
+    const before = gets(f, path);
+    await f.profiles.refreshKnown('launch');
+    assert.equal(gets(f, path), before + 1, 'refreshKnown is not throttled by the received-key window');
+  } finally { await f.cleanup(); await m.cleanup(); }
+});
+
+test('MSGR-11.250 N1-C4: a failed first resolve of a record that never displayed the key is still retried by every message', async () => {
+  const m = await messagesFixture(), f = profileFixture(m.h), path = profilePath(alice);
+  try {
+    await seedLegacy(m, { displayKey: null, updatedAt: null, name: '', about: '' });
+    f.responses.set(path, failing);
+    await learnTimes(f, 3);
+    assert.equal(gets(f, path), 3, 'unthrottled: nothing was ever displayed for this key');
+  } finally { await f.cleanup(); await m.cleanup(); }
 });
 
 test('MSGR-33.8 R10 / R11: the size-gated files stay within their limits and the field name passes the capability rule', async () => {
