@@ -19,6 +19,10 @@
 //     longer add or another group is selected, and a Confirm on a closed dialog sends nothing; the guarantee is the main process's
 //     re-check of the stored roster, this is only the courtesy. A lost permission (this event or an allowed:false answer) is also SHOWN
 //     in #group-members-note, and focus moves to #group-add when still shown, else to the Members heading.
+//   - MSGR-11.247-DESKTOP: the tablist follows the ARIA tabs pattern (roving tabindex, arrows / Home / End), the subtitle counts members as
+//     groups.info does (a pending member excluded), and the dialog's accessible name is "Add members to <group>" (aria-label set at open,
+//     aria-labelledby removed). index.html is deliberately NOT edited: the dialog is hidden until open() runs, and index.html is a digest
+//     source of six retained evidence sets, so a markup edit would force six Electron producer reruns for an attribute swap.
 // Every answer is said once in #group-live. Signals: #group-add-dialog data-state (open | closed | done) / data-tab (recent | contacts) /
 // data-selected (count) / data-answer; the rows' aria-checked / aria-disabled.
 (() => {
@@ -127,9 +131,11 @@
     footnote.hidden = tab !== 'contacts';
     dialog.dataset.tab = tab;
     tabRecent.setAttribute('aria-selected', String(tab === 'recent')); tabContacts.setAttribute('aria-selected', String(tab === 'contacts'));
+    tabRecent.setAttribute('tabindex', tab === 'recent' ? '0' : '-1'); tabContacts.setAttribute('tabindex', tab === 'contacts' ? '0' : '-1'); // roving tabindex
   };
   const showPicking = () => { picking.hidden = false; done.hidden = true; dialog.dataset.state = 'open'; };
-  const memberLabel = () => { const n = roster.children.length; return n === 1 ? '1 member' : `${n} members`; };
+  // The group's member count as groups.info says it (groups.ts: a pending member is not counted); groups-members.js stamps each row's role.
+  const memberLabel = () => { const n = Array.from(roster.children).filter((li) => li.dataset.role !== 'pending').length; return n === 1 ? '1 member' : `${n} members`; };
   const selectedRow = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true') ?? null;
 
   /** ONE groups.addCandidates for `dialogRef`; false when the dialog is no longer the one that asked. */
@@ -154,8 +160,9 @@
   };
   const open = (ref) => {
     dialogRef = ref; setPeople([]); query = ''; tab = 'recent'; selected.clear(); filter.value = ''; show(''); delete dialog.dataset.answer;
-    const row = selectedRow();
-    subtitle.textContent = `${row?.dataset.title || 'Unknown'} · ${memberLabel()}`;
+    const title = selectedRow()?.dataset.title || 'Unknown';
+    subtitle.textContent = `${title} · ${memberLabel()}`;
+    dialog.setAttribute('aria-label', `Add members to ${title}`); dialog.removeAttribute('aria-labelledby'); // aria-labelledby would win over the group-naming label
     showPicking(); dialog.hidden = false; render(); paint();
     filter.focus();
     return load();
@@ -176,6 +183,13 @@
   const switchTab = (next) => { tab = next; render(); paint(); };
   tabRecent.addEventListener('click', () => switchTab('recent'));
   tabContacts.addEventListener('click', () => switchTab('contacts'));
+  // ARIA tabs pattern (MSGR-11.247-DESKTOP nit 4): arrows (wrapping) / Home / End move to a tab and select it at once (a switch is a cheap local
+  // redraw of the same answer, the selection persists); only the selected tab is in the Tab order (render()'s roving tabindex).
+  tabRecent.parentNode.addEventListener('keydown', (event) => {
+    const next = event.key === 'ArrowLeft' || event.key === 'ArrowRight' ? (tab === 'recent' ? 'contacts' : 'recent') : event.key === 'Home' ? 'recent' : event.key === 'End' ? 'contacts' : null;
+    if (next === null) return;
+    event.preventDefault(); switchTab(next); (next === 'recent' ? tabRecent : tabContacts).focus();
+  });
   filter.addEventListener('input', () => { if (filter.value === query) return; query = filter.value; render(); }); // an unchanged query rebuilds nothing
   list.addEventListener('click', (event) => {
     let row = event.target;
@@ -205,7 +219,7 @@
     const walk = (node) => {
       for (const c of Array.from(node.children)) {
         if (c.hidden) continue;
-        if ((c.tagName === 'BUTTON' || c.tagName === 'INPUT') && !c.disabled) out.push(c);
+        if ((c.tagName === 'BUTTON' || c.tagName === 'INPUT') && !c.disabled && c.getAttribute('tabindex') !== '-1') out.push(c);
         walk(c);
       }
     };

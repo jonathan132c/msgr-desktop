@@ -131,6 +131,7 @@
   --gr-add-button-size: 0.875rem;
   --gr-add-done-icon: 64px;
   --gr-add-done-radius: 22px;
+  --gr-add-done-gap: 14px; /* MSGR-11.247-DESKTOP nit 5: the done panel's own gap (DesktopAddMembers.dc.html:110) */
 }
 .group-members-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--gr-add-control); }
 .group-add { height: var(--gr-add-button-height); padding: 0 var(--space-3) 0 10px; border: 0; border-radius: var(--gr-add-button-radius); background: var(--color-accent-soft);
@@ -190,7 +191,7 @@
 .group-add-confirm { height: var(--gr-add-control); padding: 0 var(--space-5); border: 0; border-radius: var(--gr-add-control-radius); font-weight: 600; }
 .group-add-note { padding: 0 var(--gr-add-padding) var(--space-4); }
 .group-add-dialog[aria-busy="true"] .group-add-confirm { cursor: progress; }
-.group-add-done { padding: 40px 32px 32px; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; }
+.group-add-done { padding: 40px 32px 32px; display: flex; flex-direction: column; align-items: center; gap: var(--gr-add-done-gap); text-align: center; }
 .group-add-done-icon { width: var(--gr-add-done-icon); height: var(--gr-add-done-icon); border-radius: var(--gr-add-done-radius); background: var(--color-accent-soft); color: var(--color-accent);
   display: flex; align-items: center; justify-content: center; }
 .group-add-done-copy { margin: 0; color: var(--color-muted); line-height: 1.45; }

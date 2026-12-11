@@ -25,13 +25,15 @@ import { isLowerUuid, unpad } from './sync-codec.js';
  * again, with the removed messages, before the history is purged (search.purgeConversation's beforeWrite); the entry leaves only once
  * every step finished. resume() (main.ts: every authenticated reconnect, through group-disband.ts) finishes an interrupted wipe from
  * it. An off-schema journal makes wipe() answer `unavailable` and is never overwritten. Wipes are single-flight per group.
- * Order: (A, on the sync queue) journal, the synced group + conversations (and with them the group key), the group's small records,
- * the message progress's group state; (A2, off the queue) sender keys; (B) every conversation's history; (C, on the queue) the
+ * Order: (A, on the sync queue) journal, the synced group + conversations (and with them the group key), the group's small records
+ * (group-info, and the group-create / group-leave / group-add journals when they name it; MSGR-11.247-DESKTOP nit 1: the literal id
+ * 'group-add', since groups-add.ts imports chats and sync), the message progress's group state; (A2, off the queue) sender keys; (B) every conversation's history; (C, on the queue) the
  * account-state keys of ids no other chat holds live; (D) attachment files no other live pointer names, then their pointers and thumbnails; (E) draft and unsent sends; (F) chat activity, stories, notifications; (G) the entry.
  * Named residuals: delivered ciphertext envelopes in the mailbox stay until their bounded rotation (undecryptable once the keys go);
  * a search manifest slot keeps the conversation's id with 0 segments (numbering is append-only); sealed 1:1 hand-offs already queued in
  * the outbox may still flush (harmless without the group); the legacy protocol/sender-keys map of an earlier build is never rewritten,
- * its entries are only tombstoned in the per-record layout, so nothing reads them.
+ * its entries are only tombstoned in the per-record layout, so nothing reads them; an add() that read the group before the wipe may
+ * write its group-add journal again afterwards, which resume() ends with one GET (404: end, add nothing).
  */
 export const wipeNamespace = 'inbox', wipeRecordId = 'group-wipe', wipeFormat = 'msgr-group-wipe/1';
 /** Bounds: groups journalled at once, conversations one group may name, and (maxPurgeMessages, as chat-actions) messages per group; resume() runs at most resumeConcurrency wipes at a time. */
@@ -113,7 +115,7 @@ export function createGroupWipe(ports: GroupWipePorts): GroupWipe {
     }
     const forget = async (id: string) => { if (held(store.get('inbox', id))) await store.put('inbox', id, null); };
     await forget(`group-info/${gid}`);
-    for (const id of ['group-create', 'group-leave']) { const v = store.get('inbox', id); if (isObject(v) && v.groupId === gid) await forget(id); }
+    for (const id of ['group-create', 'group-leave', 'group-add']) { const v = store.get('inbox', id); if (isObject(v) && v.groupId === gid) await forget(id); }
     const progress = readMessagesProgress(store), outbound = progress.outbound.filter((o) => !(isGroupItem(o) ? o.groupId === gid : handsOff(o.doc, gid)));
     const changed = outbound.length !== progress.outbound.length || Object.hasOwn(progress.absent, gid) || Object.hasOwn(progress.distributed, gid);
     if (changed) { progress.outbound = outbound; delete progress.absent[gid]; delete progress.distributed[gid]; await writeMessagesProgress(store, progress); }

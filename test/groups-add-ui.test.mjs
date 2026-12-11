@@ -15,10 +15,11 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const notAllowed = 'Only admins can add members now';
 
 /** The fixture, the page over it, the group listed and opened, the dialog open on Recent chats. */
-async function opened({ dora = true, role = null } = {}) {
+async function opened({ dora = true, role = null, pending = false } = {}) {
   const x = await groupsFixture();
   if (role) await x.bookClubRole(role);
   if (dora) await addDora(x);
+  if (pending) await setStored(x, (g) => ({ members: [...g.members, { aci: '77777777-7777-4777-8777-777777777777', role: 'pending' }] }));
   const ui = await loadAddUi(x.handlers);
   await ui.openGroup(GROUP, await x.ref(GROUP));
   await x.settled('group opened'); // the details panel's own relay read (groups.info's refresh) has landed
@@ -254,6 +255,69 @@ test('MSGR-15.6 AC2 (UI): an answer saying allowed false closes the dialog with 
     assert.ok(ui.said.includes(notAllowed));
     assert.deepEqual([ui.by('group-members-note').hidden, ui.by('group-members-note').textContent], [false, notAllowed], 'shown, not only said');
     assert.ok([ui.addButton(), ui.by('group-members-title')].includes(ui.focused()), 'focus on a visible target');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.247 control: with no pending member the subtitle still reads "Book club · 2 members"', async () => {
+  const { x, ui } = await opened();
+  try {
+    await openDialog(ui);
+    assert.equal(ui.by('group-add-subtitle').textContent, 'Book club · 2 members');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.247 N3: the subtitle counts members as groups.info does, a pending member excluded', async () => {
+  const { x, ui } = await opened({ pending: true });
+  try {
+    assert.equal(ui.by('group-members-list').children.length, 3, 'the roster lists the pending member too');
+    await openDialog(ui);
+    const info = await x.call('groups.info', { ref: await x.ref(GROUP) });
+    assert.equal(info.membersLabel, '2 members', 'groups.info does not count the pending member');
+    assert.equal(ui.by('group-add-subtitle').textContent, `${GROUP} · ${info.membersLabel}`, 'the subtitle agrees with groups.info');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.247 N4: the tablist follows the ARIA tabs pattern: roving tabindex, arrows wrap, Home / End, the selection persists, Tab skips the unselected tab', async () => {
+  const { x, ui } = await opened();
+  try {
+    await openDialog(ui);
+    const recent = ui.by('group-add-tab-recent'), contacts = ui.by('group-add-tab-contacts');
+    const tabindex = () => [recent.getAttribute('tabindex'), contacts.getAttribute('tabindex')];
+    assert.deepEqual(tabindex(), ['0', '-1'], 'only the selected tab is in the Tab order');
+    ui.click(ui.row('Alice Liddell').node);
+    const first = ui.key(recent, 'ArrowRight');
+    assert.deepEqual([ui.dialog.dataset.tab, contacts.getAttribute('aria-selected'), recent.getAttribute('aria-selected'), ui.focused() === contacts, tabindex()], ['contacts', 'true', 'false', true, ['-1', '0']]);
+    assert.equal(first.defaultPrevented, true, 'a handled key is prevented');
+    assert.equal(ui.row('Alice Liddell', 'In your contacts').checked, 'true', 'the pick survived');
+    ui.key(contacts, 'ArrowRight');
+    assert.deepEqual([ui.dialog.dataset.tab, ui.focused() === recent, tabindex()], ['recent', true, ['0', '-1']], 'wraps to the first tab');
+    ui.key(recent, 'ArrowLeft');
+    assert.deepEqual([ui.dialog.dataset.tab, ui.focused() === contacts], ['contacts', true], 'wraps backwards');
+    assert.equal(ui.key(contacts, 'Home').defaultPrevented, true);
+    assert.deepEqual([ui.dialog.dataset.tab, ui.focused() === recent], ['recent', true], 'Home');
+    assert.equal(ui.key(recent, 'End').defaultPrevented, true);
+    assert.deepEqual([ui.dialog.dataset.tab, ui.focused() === contacts, tabindex()], ['contacts', true, ['-1', '0']], 'End');
+    assert.equal(ui.key(contacts, 'ArrowDown').defaultPrevented, false);
+    assert.equal(ui.dialog.dataset.tab, 'contacts', 'other keys leave the tab alone');
+    // Tab never lands on the unselected tab.
+    ui.key(contacts, 'Home');
+    assert.deepEqual(tabindex(), ['0', '-1']);
+    ui.by('group-add-filter').focus();
+    const visited = new Set();
+    for (let i = 0; i < 40; i++) { ui.key(ui.dialog, 'Tab'); visited.add(ui.focused()); }
+    assert.ok(visited.has(recent) && !visited.has(contacts), 'Tab reaches the selected tab and skips the other');
+    for (const id of ['group-add-close', 'group-add-confirm', 'group-add-filter']) assert.ok(visited.has(ui.by(id)), `${id} stays reachable`);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.247 N6: the dialog\'s accessible name names the group ("Add members to <group>") with no aria-labelledby left to override it, on every open', async () => {
+  const { x, ui } = await opened();
+  try {
+    await openDialog(ui);
+    assert.deepEqual([ui.dialog.getAttribute('aria-label'), ui.dialog.getAttribute('aria-labelledby')], [`Add members to ${GROUP}`, null]);
+    ui.click('group-add-cancel');
+    await openDialog(ui);
+    assert.deepEqual([ui.dialog.getAttribute('aria-label'), ui.dialog.getAttribute('aria-labelledby')], [`Add members to ${GROUP}`, null], 'a reopen keeps it');
   } finally { await x.cleanup(); }
 });
 

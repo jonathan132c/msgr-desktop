@@ -1,0 +1,407 @@
+# MSGR-11.247-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 9b8e9c4c62720488b16f3a785e9971b9bd1bcc88 (git archive), overlaid with ONLY: test/groups-add.test.mjs, test/groups-add-ui.test.mjs, test/groups-add-contract.test.mjs, test/fixtures/groups/add-helpers.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap test/groups-add.test.mjs test/groups-add-ui.test.mjs test/groups-add-contract.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/groups/prefix-red-msgr-11-247.mjs.
+# as expected: MSGR-11.247 N1: is red (want red)
+# as expected: MSGR-11.247 N2: is red (want red)
+# as expected: MSGR-11.247 N2 cap: is red (want red)
+# as expected: MSGR-11.247 N3: is red (want red)
+# as expected: MSGR-11.247 N4: is red (want red)
+# as expected: MSGR-11.247 N5: is red (want red)
+# as expected: MSGR-11.247 N6: is red (want red)
+# as expected: MSGR-11.247 control: a group-add journal naming ANOTHER group is green (want green)
+# as expected: MSGR-11.247 control: the block decisions is green (want green)
+# as expected: MSGR-11.247 control: with no pending member is green (want green)
+# as expected: MSGR-15.6 AC1: tab switches is green (want green)
+# as expected: MSGR-15.6 AC1 (UI): focus is trapped is green (want green)
+# as expected: MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeV) is green (want green)
+TAP version 13
+# Subtest: the proposal exposes only the two add channels and no wire or account-sync kind; its PATCH facts are the codec's
+ok 1 - the proposal exposes only the two add channels and no wire or account-sync kind; its PATCH facts are the codec's
+  ---
+  duration_ms: 1.102458
+  type: 'test'
+  ...
+# Subtest: the add body is the WHOLE roster in stored order plus each new aci as member at the stored revision; an admin, a pending or a repeated aci refuses
+ok 2 - the add body is the WHOLE roster in stored order plus each new aci as member at the stored revision; an admin, a pending or a repeated aci refuses
+  ---
+  duration_ms: 0.798875
+  type: 'test'
+  ...
+# Subtest: msgr-server's patch still gates adding an aci on addMembers, refuses a pending add, and answers an invalid change 400 (sibling checkout)
+ok 3 - msgr-server's patch still gates adding an aci on addMembers, refuses a pending add, and answers an invalid change 400 (sibling checkout) # SKIP msgr-server sibling checkout absent: skipped, not passed
+  ---
+  duration_ms: 0.051541
+  type: 'test'
+  ...
+# Subtest: msgr-ios's Add members copy is the notice's: "You added Mara", "Mara and Jonas", "Mara, Jonas and Dad", blank = Unknown (sibling checkout)
+ok 4 - msgr-ios's Add members copy is the notice's: "You added Mara", "Mara and Jonas", "Mara, Jonas and Dad", blank = Unknown (sibling checkout) # SKIP msgr-ios sibling checkout absent: skipped, not passed
+  ---
+  duration_ms: 0.044
+  type: 'test'
+  ...
+# Subtest: MSGR-11.247 N5: the done panel's gap is the export's own 14px, named once as --gr-add-done-gap (declared value, not measured geometry)
+not ok 5 - MSGR-11.247 N5: the done panel's gap is the export's own 14px, named once as --gr-add-done-gap (declared value, not measured geometry)
+  ---
+  duration_ms: 2.367
+  type: 'test'
+  location: '<base>/test/groups-add-contract.test.mjs:64:1'
+  failureType: 'testCodeFailure'
+  error: '--gr-add-done-gap is named'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: ~
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-add-contract.test.mjs:67:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: groups.css's (and groups-add.css's scrim / shadow) --gr-add-* named values ARE DesktopAddMembers.dc.html's literals (the dialog, rows, chips, tabs and controls)
+ok 6 - groups.css's (and groups-add.css's scrim / shadow) --gr-add-* named values ARE DesktopAddMembers.dc.html's literals (the dialog, rows, chips, tabs and controls)
+  ---
+  duration_ms: 3.410791
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1: tab switches preserve one selected set; Confirm sends ONE groups.addMembers with each person once; the done panel quotes the system row
+ok 7 - MSGR-15.6 AC1: tab switches preserve one selected set; Confirm sends ONE groups.addMembers with each person once; the done panel quotes the system row
+  ---
+  duration_ms: 610.163959
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1 (UI): an existing member's row is disabled and checked, its click changes nothing; search filters locally; a chip's Remove unticks
+ok 8 - MSGR-15.6 AC1 (UI): an existing member's row is disabled and checked, its click changes nothing; search filters locally; a chip's Remove unticks
+  ---
+  duration_ms: 308.642375
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 (UI): Add members marks the avatar of a person who allows screenshots on both tabs and on the selected chip, and nobody else
+ok 9 - MSGR-33.8 (UI): Add members marks the avatar of a person who allows screenshots on both tabs and on the selected chip, and nobody else
+  ---
+  duration_ms: 330.13075
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1 (UI): Cancel, Close and Escape send nothing, clear the selection and return focus to Add members; an untrusted Confirm only closes
+ok 10 - MSGR-15.6 AC1 (UI): Cancel, Close and Escape send nothing, clear the selection and return focus to Add members; an untrusted Confirm only closes
+  ---
+  duration_ms: 305.933125
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1 (UI): focus is trapped inside the dialog and Escape works from any control
+ok 11 - MSGR-15.6 AC1 (UI): focus is trapped inside the dialog and Escape works from any control
+  ---
+  duration_ms: 315.241
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1 (UI) failures: offline, forbidden and stale are said once and SHOWN in \#group-add-note, the picks stay, nothing is added
+ok 12 - MSGR-15.6 AC1 (UI) failures: offline, forbidden and stale are said once and SHOWN in \#group-add-note, the picks stay, nothing is added
+  ---
+  duration_ms: 407.135417
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC2 (UI): Add members is hidden without add permission (loading, failed, a member under admins-only, a non-group chat); a hidden or untrusted click opens nothing
+ok 13 - MSGR-15.6 AC2 (UI): Add members is hidden without add permission (loading, failed, a member under admins-only, a non-group chat); a hidden or untrusted click opens nothing
+  ---
+  duration_ms: 673.676542
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC2 (UI): a revocation while the dialog is open closes it, says so and a later Confirm sends no groups.addMembers; so does a switch to another chat
+ok 14 - MSGR-15.6 AC2 (UI): a revocation while the dialog is open closes it, says so and a later Confirm sends no groups.addMembers; so does a switch to another chat
+  ---
+  duration_ms: 411.3045
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC2 (UI): an answer saying allowed false closes the dialog with the not-allowed message and shows no names
+ok 15 - MSGR-15.6 AC2 (UI): an answer saying allowed false closes the dialog with the not-allowed message and shows no names
+  ---
+  duration_ms: 418.547875
+  type: 'test'
+  ...
+# Subtest: MSGR-11.247 control: with no pending member the subtitle still reads "Book club · 2 members"
+ok 16 - MSGR-11.247 control: with no pending member the subtitle still reads "Book club · 2 members"
+  ---
+  duration_ms: 319.142958
+  type: 'test'
+  ...
+# Subtest: MSGR-11.247 N3: the subtitle counts members as groups.info does, a pending member excluded
+not ok 17 - MSGR-11.247 N3: the subtitle counts members as groups.info does, a pending member excluded
+  ---
+  duration_ms: 329.768833
+  type: 'test'
+  location: '<base>/test/groups-add-ui.test.mjs:269:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the subtitle agrees with groups.info
+    + actual - expected
+    
+    + 'Book club · 3 members'
+    - 'Book club · 2 members'
+                   ^
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'Book club · 2 members'
+  actual: 'Book club · 3 members'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-add-ui.test.mjs:276:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.247 N4: the tablist follows the ARIA tabs pattern: roving tabindex, arrows wrap, Home / End, the selection persists, Tab skips the unselected tab
+not ok 18 - MSGR-11.247 N4: the tablist follows the ARIA tabs pattern: roving tabindex, arrows wrap, Home / End, the selection persists, Tab skips the unselected tab
+  ---
+  duration_ms: 305.454292
+  type: 'test'
+  location: '<base>/test/groups-add-ui.test.mjs:280:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    only the selected tab is in the Tab order
+    + actual - expected
+    
+      [
+    +   null,
+    +   null
+    -   '0',
+    -   '-1'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: '0'
+    1: '-1'
+  actual:
+    0: ~
+    1: ~
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-add-ui.test.mjs:286:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.247 N6: the dialog's accessible name names the group ("Add members to <group>") with no aria-labelledby left to override it, on every open
+not ok 19 - MSGR-11.247 N6: the dialog's accessible name names the group ("Add members to <group>") with no aria-labelledby left to override it, on every open
+  ---
+  duration_ms: 299.539208
+  type: 'test'
+  location: '<base>/test/groups-add-ui.test.mjs:313:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    -   'Add members to Book club',
+        null,
+    +   'group-add-title'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'Add members to Book club'
+    1: ~
+  actual:
+    0: ~
+    1: 'group-add-title'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-add-ui.test.mjs:317:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: the shipped markup, script order and styles: the dialog is an aria-modal dialog with a tablist, group rows and live-free note; the CSP is unchanged
+ok 20 - the shipped markup, script order and styles: the dialog is an aria-modal dialog with a tablist, group rows and live-free note; the CSP is unchanged
+  ---
+  duration_ms: 1.021792
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 text rules: first names joined as the phone says them; recency on the injected local clock, weeks Monday to Sunday
+ok 21 - MSGR-15.6 text rules: first names joined as the phone says them; recency on the injected local clock, weeks Monday to Sunday
+  ---
+  duration_ms: 2.924667
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1: the dialog's people: recent chats newest first, contacts, an existing member disabled, ONE opaque ref per person across both tabs, no aci
+ok 22 - MSGR-15.6 AC1: the dialog's people: recent chats newest first, contacts, an existing member disabled, ONE opaque ref per person across both tabs, no aci
+  ---
+  duration_ms: 337.787958
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1: Confirm PATCHes the roster plus each new member once, as member, at the stored revision; the key goes only to them; the journal ends
+ok 23 - MSGR-15.6 AC1: Confirm PATCHes the roster plus each new member once, as member, at the stored revision; the key goes only to them; the journal ends
+  ---
+  duration_ms: 548.784375
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1: ONE "You added ..." system row, never indexed, quoted, edited, reacted to or unread; a resume or replay writes no second
+ok 24 - MSGR-15.6 AC1: ONE "You added ..." system row, never indexed, quoted, edited, reacted to or unread; a resume or replay writes no second
+  ---
+  duration_ms: 523.693417
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1: existing members are disabled and never re-added; an unknown, duplicate, own or now-blocked ref refuses the call whole before any request
+ok 25 - MSGR-15.6 AC1: existing members are disabled and never re-added; an unknown, duplicate, own or now-blocked ref refuses the call whole before any request
+  ---
+  duration_ms: 306.679583
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1 failures are distinct: 403 forbidden, 400 invalid, 409 stale (one authenticated re-GET) apply nothing, write no row and send no key
+ok 26 - MSGR-15.6 AC1 failures are distinct: 403 forbidden, 400 invalid, 409 stale (one authenticated re-GET) apply nothing, write no row and send no key
+  ---
+  duration_ms: 995.615792
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1 offline: a lost answer keeps the journal; resume() applies a committed add once (one row, one key) and a refused one adds nothing
+ok 27 - MSGR-15.6 AC1 offline: a lost answer keeps the journal; resume() applies a committed add once (one row, one key) and a refused one adds nothing
+  ---
+  duration_ms: 842.658083
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): long names keep the "You added ..." row within the history bound; the key reaches every added person and the journal ends
+ok 28 - MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): long names keep the "You added ..." row within the history bound; the key reaches every added person and the journal ends
+  ---
+  duration_ms: 340.215958
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): a history write that fails never blocks the key hand-off or the journal; the next add goes through
+ok 29 - MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): a history write that fails never blocks the key hand-off or the journal; the next add goes through
+  ---
+  duration_ms: 531.673833
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeV): the dialog's people cost a constant number of linked-state reads however many people there are
+ok 30 - MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeV): the dialog's people cost a constant number of linked-state reads however many people there are
+  ---
+  duration_ms: 574.207167
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6: a journal that cannot be settled holds a new add (`unavailable`, no second PATCH); an off-schema journal fails closed and is never overwritten
+ok 31 - MSGR-15.6: a journal that cannot be settled holds a new add (`unavailable`, no second PATCH); an off-schema journal fails closed and is never overwritten
+  ---
+  duration_ms: 305.643417
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC1: a message lane that is down answers unavailable before any request; a roster past the cap is invalid with no request
+ok 32 - MSGR-15.6 AC1: a message lane that is down answers unavailable before any request; a roster past the cap is invalid with no request
+  ---
+  duration_ms: 166.119708
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC2: `add` follows role x addMembers level (admin, member at `members`, member at `admins`, pending); an unlisted chat is not found
+ok 33 - MSGR-15.6 AC2: `add` follows role x addMembers level (admin, member at `members`, member at `admins`, pending); an unlisted chat is not found
+  ---
+  duration_ms: 226.62475
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only (and a pending member) answers forbidden with ZERO network calls; candidates answer allowed false with no names
+ok 34 - MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only (and a pending member) answers forbidden with ZERO network calls; candidates answer allowed false with no names
+  ---
+  duration_ms: 214.869375
+  type: 'test'
+  ...
+# Subtest: MSGR-15.6 AC2: a revocation stored after the dialog opened refuses Confirm with zero requests; a server-side one answers 403 / 409 and adds nobody
+ok 35 - MSGR-15.6 AC2: a revocation stored after the dialog opened refuses Confirm with zero requests; a server-side one answers 403 / 409 and adds nobody
+  ---
+  duration_ms: 249.272417
+  type: 'test'
+  ...
+# Subtest: MSGR-11.247 N1: the disband wipe clears a group-add journal naming the disbanded group, and resume() asks the relay nothing after it
+not ok 36 - MSGR-11.247 N1: the disband wipe clears a group-add journal naming the disbanded group, and resume() asks the relay nothing after it
+  ---
+  duration_ms: 1772.855792
+  type: 'test'
+  location: '<base>/test/groups-add.test.mjs:359:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the journal naming the wiped group is gone
+    + actual - expected
+    
+    + {
+    +   added: [
+    +     '11111111-1111-4111-8111-111111111111'
+    +   ],
+    +   format: 'msgr-group-add/1',
+    +   groupId: '44444444-4444-4444-8444-444444444444',
+    +   revision: 3
+    + }
+    - null
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual:
+    format: 'msgr-group-add/1'
+    groupId: '44444444-4444-4444-8444-444444444444'
+    revision: 3
+    added:
+      0: '11111111-1111-4111-8111-111111111111'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-add.test.mjs:367:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.247 control: a group-add journal naming ANOTHER group survives the disbanded group's wipe
+ok 37 - MSGR-11.247 control: a group-add journal naming ANOTHER group survives the disbanded group's wipe
+  ---
+  duration_ms: 201.406
+  type: 'test'
+  ...
+# Subtest: MSGR-11.247 N2: the block check is linear in the conversations, not people x conversations
+not ok 38 - MSGR-11.247 N2: the block check is linear in the conversations, not people x conversations
+  ---
+  duration_ms: 197.984209
+  type: 'test'
+  location: '<base>/test/groups-add.test.mjs:386:1'
+  failureType: 'testCodeFailure'
+  error: '3696 conversation reads for 44 conversations and 40 people'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-add.test.mjs:394:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.247 N2 cap: the cap comes before the work, so only the people the dialog offers are asked about (the shots read)
+not ok 39 - MSGR-11.247 N2 cap: the cap comes before the work, so only the people the dialog offers are asked about (the shots read)
+  ---
+  duration_ms: 426.441125
+  type: 'test'
+  location: '<base>/test/groups-add.test.mjs:398:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    asked about exactly the people offered, nobody the cap dropped
+    
+    1007 !== 1001
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1001
+  actual: 1007
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-add.test.mjs:411:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.247 control: the block decisions are the shared rule's (the account state's key decides when it exists, else the conversation flag)
+ok 40 - MSGR-11.247 control: the block decisions are the shared rule's (the account state's key decides when it exists, else the conversation flag)
+  ---
+  duration_ms: 229.687708
+  type: 'test'
+  ...
+1..40
+# tests 40
+# suites 0
+# pass 31
+# fail 7
+# cancelled 0
+# skipped 2
+# todo 0
+# duration_ms 9754.911
