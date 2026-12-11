@@ -62,7 +62,7 @@ export * from './search-api.js';
 export const maxPreviewUrl = 2048, maxPreviewTitle = 200, maxPreviewDescription = 300;
 
 type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; editedAt?: number;
-  reactions?: SlotReactions; system?: number; sending?: true };
+  reactions?: SlotReactions; system?: number; notice?: string; sending?: true };
 type Sequenced = Stored & { sequence: number };
 type Tombstone = { id: string };
 type Slot = Stored | Tombstone;
@@ -77,6 +77,8 @@ const ident = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 const refused = () => new Error('search state refused');
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const isLive = (m: Slot): m is Stored => 'text' in m;
+/** MSGR-15.6-DESKTOP: a system row (a timer change or a `notice`) is never quoted, edited, reacted to or counted unread. */
+const isSystem = (m: Stored) => m.system !== undefined || m.notice !== undefined;
 // MSGR-14.4-DESKTOP: a message may carry `quote` (the quoted id) and then `viewOnce` (true only), in that order, after the
 // five base keys; MSGR-14.6-DESKTOP: an edited message carries a trailing editedAt (the edit's own timestamp), after those.
 // MSGR-14.16-DESKTOP: then an optional `preview` card (before editedAt; an edit drops it, so both never meet in practice).
@@ -85,8 +87,10 @@ const isLive = (m: Slot): m is Stored => 'text' in m;
 // MSGR-14.9-DESKTOP: a timer-change system row is exactly the five base keys + `system` (no other optional key ever joins it).
 const storedShapes = [[], ['quote'], ['viewOnce'], ['quote', 'viewOnce']].flatMap((tail) => [tail, [...tail, 'preview']])
   .flatMap((tail) => [tail, [...tail, 'editedAt']]).flatMap((tail) => [tail, [...tail, 'reactions']])
-  .flatMap((tail) => [tail, [...tail, 'sending']]).concat([['system']])
+  .flatMap((tail) => [tail, [...tail, 'sending']]).concat([['system'], ['notice']])
   .map((tail) => ['id', 'at', 'outgoing', 'text', 'expiresAt', ...tail]);
+/** MSGR-15.6-DESKTOP: a `notice` system row's sentence ("You added Mara"): 1..maxNotice characters. */
+const maxNotice = 4096, noticeOk = (v: unknown): v is string => typeof v === 'string' && v.length >= 1 && v.length <= maxNotice;
 const bounded = (v: unknown, max: number) => v === null || (typeof v === 'string' && v.length > 0 && v.length <= max);
 export const validPreview = (v: unknown): v is StoredPreview => isObject(v) && keysAre(v, ['url', 'title', 'description']) && typeof v.url === 'string'
   && v.url.length > 0 && v.url.length <= maxPreviewUrl && bounded(v.title, maxPreviewTitle) && bounded(v.description, maxPreviewDescription);
@@ -95,6 +99,7 @@ const validStored = (v: unknown): v is Stored => isObject(v) && storedShapes.som
   && (v.preview === undefined || validPreview(v.preview)) && (v.reactions === undefined || validReactions(v.reactions))
   && (v.sending === undefined || (v.sending === true && v.outgoing === true))
   && (v.system === undefined || (time(v.system) && v.text === '' && v.expiresAt === null))
+  && (v.notice === undefined || (noticeOk(v.notice) && v.text === '' && v.expiresAt === null && v.outgoing === false))
   && ident(v.id) && time(v.at)
   && typeof v.outgoing === 'boolean' && typeof v.text === 'string' && v.text.length <= maxTextLength && (v.expiresAt === null || time(v.expiresAt));
 const validSlot = (v: unknown): v is Slot => validStored(v) || (isObject(v) && keysAre(v, ['id']) && ident(v.id));
@@ -161,7 +166,9 @@ const validInput = (m: unknown): m is MessageInput => isObject(m) && ident(m.con
   && typeof m.text === 'string' && m.text.length <= maxTextLength && (m.expiresAt === null || time(m.expiresAt)) && (m.quote === undefined || m.quote === null || ident(m.quote))
   && (m.viewOnce === undefined || typeof m.viewOnce === 'boolean') && (m.preview === undefined || m.preview === null || validPreview(m.preview))
   && (m.sending === undefined || (m.sending === true && m.outgoing === true))
-  && (m.system === undefined || m.system === null || (time(m.system) && m.text === '' && m.expiresAt === null && !m.quote && m.viewOnce !== true && !m.preview && !m.sending));
+  && (m.system === undefined || m.system === null || (time(m.system) && m.text === '' && m.expiresAt === null && !m.quote && m.viewOnce !== true && !m.preview && !m.sending))
+  && (m.notice === undefined || m.notice === null || (noticeOk(m.notice) && m.text === '' && m.expiresAt === null && !m.outgoing && !m.quote && m.viewOnce !== true
+    && !m.preview && !m.sending && (m.system === undefined || m.system === null)));
 
 /** Transcript revisions are numbered across every search instance of the process (a relink composes a new one), so a
  * revision a renderer or boundary saw is never reused for other messages. */
@@ -361,7 +368,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     }
     return Object.freeze({ messageRef: ref, id: m.id, at: m.at, sequence: m.sequence, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote,
       expiresAt: m.expiresAt,
-      quotable: m.viewOnce !== true && m.system === undefined, preview: m.preview ?? null, reactions: m.reactions ?? null, system: m.system ?? null,
+      quotable: m.viewOnce !== true && !isSystem(m), preview: m.preview ?? null, reactions: m.reactions ?? null, system: m.system ?? null, notice: m.notice ?? null,
       ...(m.sending === true ? { sending: true as const } : {}) });
   };
 
@@ -431,7 +438,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         const d = isRef(focusRef) ? derive(ref) : null;
         if (d === null || d === 'empty') return null;
         const i = d.byRef.get(focusRef), m = i === undefined ? undefined : d.live[i];
-        return m && m.viewOnce !== true && m.system === undefined ? view(d, m, focusRef) : null;
+        return m && m.viewOnce !== true && !isSystem(m) ? view(d, m, focusRef) : null;
       } catch { return null; }
     },
     liveToken: (ref: string) => {
@@ -466,7 +473,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
           const s = c.segments - 1, slot = last.messages.length;
           last.messages.push({ id: m.id, at: m.at, outgoing: m.outgoing, text: m.text, expiresAt: m.expiresAt, ...(m.quote ? { quote: m.quote } : {}),
             ...(m.viewOnce === true ? { viewOnce: true as const } : {}), ...(m.preview ? { preview: { url: m.preview.url, title: m.preview.title, description: m.preview.description } } : {}),
-            ...(typeof m.system === 'number' ? { system: m.system } : {}), ...(m.sending === true ? { sending: true as const } : {}) });
+            ...(typeof m.system === 'number' ? { system: m.system } : {}), ...(typeof m.notice === 'string' ? { notice: m.notice } : {}), ...(m.sending === true ? { sending: true as const } : {}) });
           segments.set(historyRecordId(n, s), last);
           const loc = locator(m.at, n, s, slot);
           for (const token of tokenize(m.text)) change(changes, token).add.push(loc);
@@ -512,7 +519,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         if (m === undefined) continue;
         // A tombstoned, expired, other-direction or not-newer target changes nothing (a replayed or older edit converges). A first
         // walk still completes, so the refused id (and every other) is remembered rather than walked to again on each call.
-        if (!isLive(m) || expired(m, now) || m.system !== undefined || m.outgoing !== outgoing || m.text === text
+        if (!isLive(m) || expired(m, now) || isSystem(m) || m.outgoing !== outgoing || m.text === text
           || (m.editedAt !== undefined && !(editedAt > m.editedAt
           || (editedAt === m.editedAt && Buffer.compare(Buffer.from(text, 'utf8'), Buffer.from(m.text, 'utf8')) > 0)))) {
           if (known) return false;
@@ -545,7 +552,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         const segment = readSegment(store, n, s, c.id), slot = segment.messages.findIndex((m) => m.id === id), m = segment.messages[slot];
         if (m === undefined) continue;
         // A tombstoned (deleted / pruned) or expired message never gains a reaction: refused, nothing written (no prune write either).
-        if (!isLive(m) || expired(m, ports.now()) || m.system !== undefined) return 'refused' as const;
+        if (!isLive(m) || expired(m, ports.now()) || isSystem(m)) return 'refused' as const;
         const reactions = nextReactions(m.reactions, reactor, emoji ?? '', at);
         if (typeof reactions === 'string') return reactions;
         const { reactions: _old, sending, ...rest } = m;
@@ -621,7 +628,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         for (let s = 0; s < c.segments; s++) for (const m of readSegment(store, n, s, c.id).messages) if (isLive(m)) all.push(m);
         if (!all.some((m) => expired(m, now))) continue;
         targets.push({ n, c });
-        const ranks = new Map(all.filter((m) => !m.outgoing && m.system === undefined)
+        const ranks = new Map(all.filter((m) => !m.outgoing && !isSystem(m))
           .sort((a, b) => b.at - a.at || byText(b.id, a.id)).map((m, i) => [m.id, i]));
         for (const m of all) {
           if (out.length === limit) break;

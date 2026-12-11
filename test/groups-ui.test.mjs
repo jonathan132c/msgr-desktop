@@ -173,14 +173,16 @@ test('MSGR-15.3: #group-live is outside #details (hidden with no chat selected o
 test('MSGR-15.3: groups.css is the feature\'s ONE theme file with DesktopAddMembers.dc.html\'s reference values, and the markup loads it', async () => {
   const [css, html, artboard] = await Promise.all([read('src/renderer/groups.css'), read('src/renderer/index.html'), read('design/exports/DesktopAddMembers.dc.html')]);
   assert.match(html, /<link rel="stylesheet" href="\.\/groups\.css">/);
-  assert.match(html, /<script src="\.\/groups\.js" defer><\/script>(<script src="\.\/groups-members\.js" defer><\/script>)?<\/body>/, 'MSGR-15.4-DESKTOP\'s groups-members.js follows it');
+  assert.match(html, /<script src="\.\/groups\.js" defer><\/script>(<script src="\.\/groups-members\.js" defer><\/script>(<script src="\.\/groups-add\.js" defer><\/script>)?)?<\/body>/, 'MSGR-15.4-DESKTOP\'s groups-members.js follows it (MSGR-15.6-DESKTOP\'s groups-add.js last)');
   for (const [name, value] of [['--gr-row-height', '56px'], ['--gr-row-radius', 'var(--radius-2)'], ['--gr-check', '22px'], ['--gr-check-radius', '7px'],
     ['--gr-check-border', '2px'], ['--gr-field-height', 'var(--size-control)'], ['--gr-field-radius', 'var(--radius-2)']]) assert.match(css, new RegExp(`${name}: ${value.replace(/[()]/g, '\\$&')};`), name);
   // The values are the artboard's own: 56 px rows at 14 px radius, a 22 px box at 7 px radius with a 2 px border, a 44 px / 14 px field.
   for (const fact of ['min-height: 56px', 'border-radius: 14px', 'width: 22px; height: 22px', 'border-radius: 7px', 'height: 44px']) assert.ok(artboard.includes(fact), fact);
   assert.match(css, /\.group-create\[hidden\], \.group-info\[hidden\], \.group-edit\[hidden\] \{ display: none; \}/);
   assert.match(css, /\.group-person\[aria-checked="true"\] \{ background: var\(--color-accent-soft\); \}/, 'the picked row is the artboard\'s accent-soft');
-  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'no colour outside tokens.css');
+  // MSGR-15.6-DESKTOP: the one exception is DesktopAddMembers.dc.html's own scrim and dialog shadow (tokens.css has no scrim token), named once
+  // as --gr-add-scrim / --gr-add-shadow and pinned against the export by test/groups-add-contract.test.mjs.
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--gr-add-(scrim|shadow): [^;]+;/g, ''), /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'no colour outside tokens.css');
   // The edit fields sit in .details, which paints --color-bg: a borderless --color-bg field would be invisible until focused.
   const field = /\n\.group-field \{([^}]*)\}/.exec(css)?.[1] ?? '';
   assert.match(field, /border: var\(--ws-line\) solid var\(--color-line\);/, '.group-field has .picker-filter\'s line border');

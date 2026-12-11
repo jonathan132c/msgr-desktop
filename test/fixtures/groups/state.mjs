@@ -45,7 +45,11 @@ const breaks = process.env.MSGR_GROUPS_BREAK ?? '';
 const { createGroups } = breaks === 'edit-check' ? await brokenModule(breaks) : await import('../../../dist/main/groups.js');
 // MSGR-15.4-DESKTOP: MSGR_GROUPS_BREAK=member-check loads fixtures/groups/broken-candidate-msgr-15-4.mjs's candidate (the stored-roster
 // admin re-check removed) instead of the production member service, for the retained guard proof only.
-const { createGroupMembers } = breaks === 'member-check' ? await brokenMembersModule() : await import('../../../dist/main/groups-members.js');
+// MSGR-15.6-DESKTOP: MSGR_GROUPS_ADD_BREAK=add-check | add-members | add-reread composes the member service over fixtures/groups/broken-candidate-msgr-15-6.mjs's
+// add service (one guarantee removed) instead, for the retained guard proof only. The module loads only when asked (it does not exist-check the base's add service).
+const addBreak = process.env.MSGR_GROUPS_ADD_BREAK ?? '';
+const { createGroupMembers } = breaks === 'member-check' ? await brokenMembersModule()
+  : addBreak ? await (await import('./broken-candidate-msgr-15-6.mjs')).brokenAddMembersModule(addBreak) : await import('../../../dist/main/groups-members.js');
 
 /** Bounded, named wait. */
 export async function within(promise, name, ms = 60_000) {
@@ -68,7 +72,9 @@ function compose(f, relay, media, dialog) {
     read: readPicked, attachments: () => attachmentRoutes(f.h.http), transfer: relay.transfer, now: () => f.h.clock.now, timer });
   // MSGR-15.4-DESKTOP: the member service exactly as main.ts composes it (same relay client, the initial sync's lane).
   const members = createGroupMembers({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth, gone),
-    exclusive: (work) => f.h.sync.exclusive(work) });
+    exclusive: (work) => f.h.sync.exclusive(work),
+    // MSGR-15.6-DESKTOP: Add members' ports as main.ts composes them (the message path's lane, the search history, the clock); absent on a pre-fix base's createGroupMembers (ignored).
+    lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), history: () => f.h.search, now: () => f.h.clock.now, timer });
   // MSGR-33.5-DESKTOP: the disband service exactly as main.ts composes it (the same relay client with the wipe's observer, the message
   // path's lane, the production own-device sessions and key-bundle fetch, delivery's sendNow, the initial sync's lane, THE wipe); only its
   // timer port is the scenario's own (`dialog.disbandTimers`: armed here, fired only by advanceDisband() once due).

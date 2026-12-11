@@ -1,0 +1,70 @@
+# MSGR-15.6-DESKTOP broken-candidate guard proofs: node --test --test-reporter=tap <suite>
+# Node 26.13.1 on darwin-arm64
+## test/groups-add-capability.test.mjs add-check: exit 1; red: MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only / a pending member answers forbidden with ZERO network calls
+ok 1 - registry gains groups.addCandidates and groups.addMembers right after groups.disband; the preload equals the registry; the record and main.ts compose them
+ok 2 - whole-call refusals: malformed, forged or extra fields, a non-group chat, a duplicate, an aci and a foreign sender never reach the service or the relay
+not ok 3 - MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only / a pending member answers forbidden with ZERO network calls
+ok 4 - response bounds: rows off the closed words, an aci-shaped ref, a wrong count, a filled not-found / not-allowed answer or a notice outside `added` is refused
+ok 5 - MSGR-15.6 AC2: no answer carries an aci, a group id or a key; an unlinked service answers not found / unavailable with an empty notice
+ok 6 - the add service and its boundary log nothing; THE privileged check precedes every request; groups-add.js is the only renderer caller
+# tests 6
+# pass 5
+# fail 1
+## test/groups-add.test.mjs add-members: exit 1; red: MSGR-15.6 AC1: Confirm PATCHes the roster plus each new member once, as member, at the stored revision; the key goes only to them; the journal ends | MSGR-15.6 AC1: existing members are disabled and never re-added; an unknown, duplicate, own or now-blocked ref refuses the call whole before any request
+ok 1 - MSGR-15.6 text rules: first names joined as the phone says them; recency on the injected local clock, weeks Monday to Sunday
+ok 2 - MSGR-15.6 AC1: the dialog's people: recent chats newest first, contacts, an existing member disabled, ONE opaque ref per person across both tabs, no aci
+not ok 3 - MSGR-15.6 AC1: Confirm PATCHes the roster plus each new member once, as member, at the stored revision; the key goes only to them; the journal ends
+ok 4 - MSGR-15.6 AC1: ONE "You added ..." system row, never indexed, quoted, edited, reacted to or unread; a resume or replay writes no second
+not ok 5 - MSGR-15.6 AC1: existing members are disabled and never re-added; an unknown, duplicate, own or now-blocked ref refuses the call whole before any request
+ok 6 - MSGR-15.6 AC1 failures are distinct: 403 forbidden, 400 invalid, 409 stale (one authenticated re-GET) apply nothing, write no row and send no key
+ok 7 - MSGR-15.6 AC1 offline: a lost answer keeps the journal; resume() applies a committed add once (one row, one key) and a refused one adds nothing
+ok 8 - MSGR-15.6: a journal that cannot be settled holds a new add (`unavailable`, no second PATCH); an off-schema journal fails closed and is never overwritten
+ok 9 - MSGR-15.6 AC1: a message lane that is down answers unavailable before any request; a roster past the cap is invalid with no request
+ok 10 - MSGR-15.6 AC2: `add` follows role x addMembers level (admin, member at `members`, member at `admins`, pending); an unlisted chat is not found
+ok 11 - MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only (and a pending member) answers forbidden with ZERO network calls; candidates answer allowed false with no names
+ok 12 - MSGR-15.6 AC2: a revocation stored after the dialog opened refuses Confirm with zero requests; a server-side one answers 403 / 409 and adds nobody
+# tests 12
+# pass 10
+# fail 2
+## test/groups-add.test.mjs add-reread: exit 1; red: MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only (and a pending member) answers forbidden with ZERO network calls; candidates answer allowed false with no names | MSGR-15.6 AC2: a revocation stored after the dialog opened refuses Confirm with zero requests; a server-side one answers 403 / 409 and adds nobody
+ok 1 - MSGR-15.6 text rules: first names joined as the phone says them; recency on the injected local clock, weeks Monday to Sunday
+ok 2 - MSGR-15.6 AC1: the dialog's people: recent chats newest first, contacts, an existing member disabled, ONE opaque ref per person across both tabs, no aci
+ok 3 - MSGR-15.6 AC1: Confirm PATCHes the roster plus each new member once, as member, at the stored revision; the key goes only to them; the journal ends
+ok 4 - MSGR-15.6 AC1: ONE "You added ..." system row, never indexed, quoted, edited, reacted to or unread; a resume or replay writes no second
+ok 5 - MSGR-15.6 AC1: existing members are disabled and never re-added; an unknown, duplicate, own or now-blocked ref refuses the call whole before any request
+ok 6 - MSGR-15.6 AC1 failures are distinct: 403 forbidden, 400 invalid, 409 stale (one authenticated re-GET) apply nothing, write no row and send no key
+ok 7 - MSGR-15.6 AC1 offline: a lost answer keeps the journal; resume() applies a committed add once (one row, one key) and a refused one adds nothing
+ok 8 - MSGR-15.6: a journal that cannot be settled holds a new add (`unavailable`, no second PATCH); an off-schema journal fails closed and is never overwritten
+ok 9 - MSGR-15.6 AC1: a message lane that is down answers unavailable before any request; a roster past the cap is invalid with no request
+ok 10 - MSGR-15.6 AC2: `add` follows role x addMembers level (admin, member at `members`, member at `admins`, pending); an unlisted chat is not found
+not ok 11 - MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only (and a pending member) answers forbidden with ZERO network calls; candidates answer allowed false with no names
+not ok 12 - MSGR-15.6 AC2: a revocation stored after the dialog opened refuses Confirm with zero requests; a server-side one answers 403 / 409 and adds nobody
+# tests 12
+# pass 10
+# fail 2
+## test/groups-add.test.mjs production (no candidate): exit 0; red: none
+ok 1 - MSGR-15.6 text rules: first names joined as the phone says them; recency on the injected local clock, weeks Monday to Sunday
+ok 2 - MSGR-15.6 AC1: the dialog's people: recent chats newest first, contacts, an existing member disabled, ONE opaque ref per person across both tabs, no aci
+ok 3 - MSGR-15.6 AC1: Confirm PATCHes the roster plus each new member once, as member, at the stored revision; the key goes only to them; the journal ends
+ok 4 - MSGR-15.6 AC1: ONE "You added ..." system row, never indexed, quoted, edited, reacted to or unread; a resume or replay writes no second
+ok 5 - MSGR-15.6 AC1: existing members are disabled and never re-added; an unknown, duplicate, own or now-blocked ref refuses the call whole before any request
+ok 6 - MSGR-15.6 AC1 failures are distinct: 403 forbidden, 400 invalid, 409 stale (one authenticated re-GET) apply nothing, write no row and send no key
+ok 7 - MSGR-15.6 AC1 offline: a lost answer keeps the journal; resume() applies a committed add once (one row, one key) and a refused one adds nothing
+ok 8 - MSGR-15.6: a journal that cannot be settled holds a new add (`unavailable`, no second PATCH); an off-schema journal fails closed and is never overwritten
+ok 9 - MSGR-15.6 AC1: a message lane that is down answers unavailable before any request; a roster past the cap is invalid with no request
+ok 10 - MSGR-15.6 AC2: `add` follows role x addMembers level (admin, member at `members`, member at `admins`, pending); an unlisted chat is not found
+ok 11 - MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only (and a pending member) answers forbidden with ZERO network calls; candidates answer allowed false with no names
+ok 12 - MSGR-15.6 AC2: a revocation stored after the dialog opened refuses Confirm with zero requests; a server-side one answers 403 / 409 and adds nobody
+# tests 12
+# pass 12
+# fail 0
+## test/groups-add-capability.test.mjs production (no candidate): exit 0; red: none
+ok 1 - registry gains groups.addCandidates and groups.addMembers right after groups.disband; the preload equals the registry; the record and main.ts compose them
+ok 2 - whole-call refusals: malformed, forged or extra fields, a non-group chat, a duplicate, an aci and a foreign sender never reach the service or the relay
+ok 3 - MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only / a pending member answers forbidden with ZERO network calls
+ok 4 - response bounds: rows off the closed words, an aci-shaped ref, a wrong count, a filled not-found / not-allowed answer or a notice outside `added` is refused
+ok 5 - MSGR-15.6 AC2: no answer carries an aci, a group id or a key; an unlinked service answers not found / unavailable with an empty notice
+ok 6 - the add service and its boundary log nothing; THE privileged check precedes every request; groups-add.js is the only renderer caller
+# tests 6
+# pass 6
+# fail 0

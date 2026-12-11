@@ -24,7 +24,9 @@ export type StoredPreview = Readonly<{ url: string; title: string | null; descri
 /** MSGR-14.9-DESKTOP: `system` (optional) marks a timer-change system row: the chat's new timer in seconds (0 = off). Such a
  * slot carries no text (never indexed, never searched), never expires, and is never quoted, edited or reacted to. */
 export type MessageInput = Readonly<{ conversationId: string; id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string | null;
-  viewOnce?: boolean; preview?: StoredPreview | null; system?: number | null; sending?: true }>;
+  viewOnce?: boolean; preview?: StoredPreview | null; system?: number | null; sending?: true;
+  /** MSGR-15.6-DESKTOP: a notice system row ("You added Mara"): text '', never indexed, incoming, never expires, never quoted, edited or reacted to. */
+  notice?: string | null }>;
 /** MSGR-14.9-DESKTOP: one message the sweep removed. `incomingRank` is its position among the chat's incoming (non-system)
  * stored messages, newest first (0 = newest), read before the sweep wrote anything; null for an outgoing one. */
 export type PrunedMessage = Readonly<{ conversationId: string; messageRef: string; incomingRank: number | null }>;
@@ -52,7 +54,9 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
   /** MSGR-14.5-DESKTOP: per reactor aci [at, emoji] ('' = removed), or null: MAIN PROCESS ONLY (search-boundary.ts summarizes). */
   reactions: SlotReactions | null;
   /** MSGR-14.9-DESKTOP: a timer-change system row's new timer in seconds, else null. */
-  system: number | null }>;
+  system: number | null;
+  /** MSGR-15.6-DESKTOP: a notice system row's sentence, else null. */
+  notice: string | null }>;
 /** `sequence` is the whole chat's append frontier, including slots outside the window and tombstones. `focus` is the
  * index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
  * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed). */

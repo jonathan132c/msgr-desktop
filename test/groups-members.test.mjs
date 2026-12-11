@@ -145,7 +145,7 @@ test('MSGR-15.4 AC2: Leave PATCHes the roster without this account, then sends s
     assert.equal(x.group(bookClub).revision, revision + 1);
     assert.equal(x.f.h.store().get('inbox', leaveRecordId), null, 'the journal ends');
     const members = await x.call('groups.members', { ref, stamp: '' }), info = await x.call('groups.info', { ref });
-    assert.deepEqual(members, { schemaVersion: 1, found: false, count: 0, manage: false, levels: '', stamp: '', rows: [] });
+    assert.deepEqual(members, { schemaVersion: 1, found: false, count: 0, manage: false, add: false, levels: '', stamp: '', rows: [] });
     assert.deepEqual([info.role, info.membersLabel, info.canEdit], ['none', '0 members', false]);
     await x.settled('info read');
     // The stop: the same send now answers unsupported before anything is written, fetched or sealed.
