@@ -1,6 +1,6 @@
 {
   "schema": "msgr-profile-cases/1",
-  "sourceDigest": "b0fd75c879c311311d50952d9243b061e92bf1f6efb8a4ad8f1c33f24b2f81a8",
+  "sourceDigest": "50bb67f6f0e2f4dcc2250cee294d5df0b1de3586d91452a26b476407c96b436a",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "groups": {
@@ -13,7 +13,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "d99c5283d5ad1ea9b2a94a06a063d60ff68ea24dbaec2615f804d0daa1683516",
+      "tapDigest": "9a0a6ae7438d655cb4a51fa96fb05dcbc0adfbdd3c8f314a7bcbb71ef68c9aa3",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -43,7 +43,7 @@
         "test/profile-codec.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "701d674ad6407cb8fbd38c2c4ba820e17e7dd227de111f47059a8e441c4b20b1",
+      "tapDigest": "95b96d4879ca8de88581ec379cfcf9063a0ab96b97765a2bd4f96e979a8e868d",
       "cases": [
         "iOS vectors pin profile field keys, padded names and about, and the raw avatar seal",
         "native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces",
@@ -62,7 +62,7 @@
         "test/profile-ui.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "e44debe73ec502ab59caae9df90440866bd0c51a619b4ebe8cc47e9fd9d874fd",
+      "tapDigest": "7f170f6b07e97a3ba94dc19db818dad337a40c825fac50d8ca9d68e44279661e",
       "cases": [
         "profile, username, phone label and Unknown match across list, header, details and active members",
         "the details portrait sits beside the title block, which takes the free space before Close",
@@ -80,7 +80,7 @@
         "test/media-isolation.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "9e94aa752d37e294d68c22601365d13676e3064988323dff4bbc4929dd421224",
+      "tapDigest": "b1312d9f5f5d7f0177d741cf72f79028d4d6801ab44a25a8ae42257c45fa084e",
       "cases": [
         "the production fork options give the worker its own service name, no stdio and ONLY the marker environment (never {}, fresh per fork)",
         "a worker process forked with that environment inherits no environment variable (not the test runner's)",
@@ -145,7 +145,7 @@
         "test/lint-coverage.test.mjs"
       ],
       "exitCode": 0,
-      "tapDigest": "976b6ac2f7e47f5e809682155231fb2fa3b7120f0ecb97b36c938a8bbb858542",
+      "tapDigest": "2dce17a96051db1d0c66a36084fedf2cd6043c5117c3d3fc84b23bb341673d22",
       "cases": [
         "AC3: the proposal exposes nothing and depends on exactly msgr-linked-account-state-v1, as a structured {name, requires: {fields, wire}} map",
         "AC3: every field/wire fact is the production decoder's exported name, nullability, optionality and exact enum spelling",
@@ -219,6 +219,7 @@
         "the request boundary is its own table: three handlers, frozen, revision moves only when what the list shows changes",
         "the registry gains exactly chats.status, chats.list, chats.contact and chats.start: typed, no aci, hash, number or key field",
         "AC1 production UI: the rows show pinned first then newest, with the Pinned label, unread and @ badges, the draft preview and Note to Self",
+        "MSGR-34.4 AC3 the production chat list shows Mon and Dec 3",
         "AC1 newest changes reorder the list but preserve the selected conversation (same row, still selected, header untouched)",
         "AC1 row states match iOS ChatRowPresenter: \"Pinned\" only for the pinned Note to Self, the exact unread count, the iOS label",
         "AC1 a state a row no longer carries is hidden, never carried over (badge, mention, draft)",
@@ -241,7 +242,9 @@
         "AC2 no network: listing contacts, filtering and starting send no request and queue no message",
         "chats.* refuse malformed payloads and foreign senders, and nothing secret or identifying crosses IPC",
         "unlinked (or before the store opens) the list is empty and nothing can be started",
-        "time labels: today as 24 h time, Yesterday, a weekday within the week, else day and month",
+        "MSGR-34.4 AC1 timeLabel cutoffs: today HH:MM, Yesterday, short weekday",
+        "MSGR-34.4 AC1 timeLabel 7+ days reads \"Mon D\", and \", YYYY\" outside the current year",
+        "MSGR-34.4 AC3 the chats boundary hands the chat list \"Mon\" and \"Dec 3\" at the pinned now",
         "the chats modules log nothing and reach no diagnostics, network or key-adjacent seam",
         "MSGR-11.104 eligibility parity: accepted, accept-key presence, local starts, duplicate direct peers, the shared block rule and non-direct exclusions",
         "MSGR-11.104 tombstone parity: equal/older activity stays hidden; newer activity reopens; local starts retain their start time",
