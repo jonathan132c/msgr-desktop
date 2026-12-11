@@ -12,6 +12,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { IdentityKeyPair } from '@signalapp/libsignal-client';
 import { chatsBoundary } from '../dist/main/chats-boundary.js';
+import { accountNamespace, accountStateRecordId } from '../dist/main/account-sync-reducers.js';
 import { changeRecordId, createSafetyNumbers } from '../dist/main/safety-numbers.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { alice, bob, entrypoint, messagesFixture } from './fixtures/messages/harness.mjs';
@@ -289,4 +290,90 @@ test('MSGR-30.3 AC3 source: the old checkmark appears nowhere under src/; both n
   assert.deepEqual(files.filter((f) => /circle cx="12" cy="12" r="9"/.test(text[f]) && /class="verified"/.test(text[f])), [], 'no circle left inside a .verified host');
   // Both name hosts are filled by the component at load, and nothing else draws a badge.
   assert.deepEqual(hits('data-verified-badge'), ['src/renderer/verified-badge.css', 'src/renderer/verified-badge.js']);
+});
+
+// ---- MSGR-11.243-DESKTOP: the review nits of MSGR-30.3 (safety-numbers.ts verifiedPeers, chats-boundary.ts derive, groups.js avatar). ----
+// Pre-fix red run: test/fixtures/verified-badge/prefix-red.mjs <base> MSGR-11.243 (retained/msgr-11-243-prefix-red.log).
+/** A plain object over the (frozen) store: every method forwarded bound, `hook(name, args)` called first (it may throw). */
+const around = (store, hook) => Object.fromEntries(Object.entries(store).map(([name, member]) => [name, typeof member === 'function' ? (...args) => { hook(name, args); return member.apply(store, args); } : member]));
+const isAccountRead = (store, name, args) => args[0] === accountNamespace && args[1] === accountStateRecordId && (name === 'recordToken' || (name === 'get' && typeof store.recordToken !== 'function'));
+/** A store whose ONE account-state record is observed: every recordToken() (readAccountState's per-call read; get() when the store has none) on it is counted. */
+const watched = (store, seen) => around(store, (name, args) => { if (isAccountRead(store, name, args)) seen.reads++; });
+const verifyBoth = async (f) => {
+  f.h.clock.now += 1000;
+  await f.h.phoneSends([{ v: 1, kind: 'verifySync', timestamp: f.h.clock.now, peerAci: alice, identityKey: pinnedOf(f, alice) },
+    { v: 1, kind: 'verifySync', timestamp: f.h.clock.now, peerAci: bob, identityKey: pinnedOf(f, bob) }]);
+  await f.settled('both verified');
+};
+
+test('MSGR-11.243 N1 (nit 1): the peer layer is built only once a candidate has a verify:<aci> key; an idle poll builds none, and a null or throwing layer still verifies nobody', async () => {
+  const { f } = await pinnedAlice();
+  try {
+    let peerCalls = 0;
+    const counted = createSafetyNumbers(safetyPorts(f, { peers: () => { peerCalls++; return f.peerLayer(); } }));
+    assert.deepEqual([...counted.verifiedPeers([alice, bob])], [], 'nobody verified');
+    assert.equal(peerCalls, 0, 'no verify key, so no PeerSessions is built for the poll');
+    // Positive control: the counter is live, and a verified peer is answered with ONE layer.
+    f.h.clock.now += 1000;
+    await f.h.phoneSends([{ v: 1, kind: 'verifySync', timestamp: f.h.clock.now, peerAci: alice, identityKey: pinnedOf(f, alice) }]); await f.settled('phone verified');
+    assert.deepEqual([...counted.verifiedPeers([alice, bob])], [alice]);
+    assert.equal(peerCalls, 1, 'exactly one peers() call for the poll');
+    // Fail-closed controls, unchanged: a layer that is null or throws verifies nobody although a candidate has a verify key.
+    for (const peers of [() => null, () => { throw new Error('peer layer down'); }]) {
+      assert.deepEqual([...createSafetyNumbers(safetyPorts(f, { peers })).verifiedPeers([alice, bob])], []);
+    }
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.243 N2 (nit 2): verifiedPeers() reads the account state ONCE per call however many peers are verified, and status() still reads verify:<aci> lazily', async () => {
+  const f = await messagesFixture({ safety: true });
+  try {
+    const aliceRef = await f.ref(ALICE);
+    await f.call('messages.send', { ref: aliceRef, text: 'quartz-reads-alice', quoteRef: '' }); await f.settled('Alice pinned');
+    await f.call('messages.send', { ref: await f.ref('Book club'), text: 'quartz-reads-group', quoteRef: '' }); await f.settled('Bob pinned by the group hand-off');
+    for (const n of [1, 2]) await f.reads(f.device(alice, n));
+    await verifyBoth(f);
+    const seen = { reads: 0 };
+    const ready = () => { const r = safetyPorts(f).ready(); return r && { ctx: r.ctx, store: watched(r.store, seen) }; };
+    const counted = createSafetyNumbers(safetyPorts(f, { ready }));
+    assert.deepEqual([...counted.verifiedPeers([alice, bob])].sort(), [alice, bob].sort(), 'both answered');
+    assert.ok(seen.reads >= 1, 'positive control: the account-state read is observed');
+    assert.equal(seen.reads, 1, 'ONE account-state read for both candidates');
+    assert.equal((await f.call('safety.status', { ref: aliceRef })).state, 'verified', 'safety.status is the same rule');
+    // No behavior change: with a change open, status() answers 'changed' without ever reading the (here unreadable) account state.
+    await f.h.store().put('inbox', changeRecordId(alice), { format: 'msgr-identity-change/1', candidate: '', at: f.h.clock.now });
+    const unreadableStore = (store) => around(store, (name, args) => { if (isAccountRead(store, name, args) || name === 'recordToken') throw new Error('account state unreadable'); });
+    const unreadable = createSafetyNumbers(safetyPorts(f, { ready: () => { const r = safetyPorts(f).ready(); return r && { ctx: r.ctx, store: unreadableStore(r.store) }; } }));
+    assert.equal(unreadable.status(aliceRef).state, 'changed', 'the verify key is read only when no change is open');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.243 N3 (nit 3): a direct row that is also a picker contact is asked about ONCE: the verifiedPeers() list has no duplicate, and the answers are unchanged', async () => {
+  const { f } = await pinnedAlice();
+  try {
+    const asked = [];
+    const reader = { verifiedPeers: (acis) => { asked.push([...acis]); return new Set([alice]); } };
+    const handlers = chatsBoundary(() => f.h.chats, () => f.h.clock.now, () => 0, () => null, () => reader);
+    const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
+    const rows = await rowsOf(f, call);
+    assert.equal(asked.length, 1, 'ONE read per chats.status');
+    const list = asked[0];
+    assert.equal(list.filter((aci) => aci === alice).length, 1, 'Alice (a direct row AND a picker contact) appears once');
+    assert.equal(new Set(list).size, list.length, 'no aci twice');
+    assert.ok(list.includes(bob) && !list.includes(f.h.ctx.aci), 'a contact-only peer is asked; this account\'s own aci never');
+    // Controls: the answers are what they were.
+    assert.equal(rowFor(rows, ALICE).verified, true, 'Alice\'s row');
+    assert.deepEqual((await contactsOf(f, call)).map((c) => [c.name, c.verified]).sort(), [['', false], [ALICE, true]], 'Alice\'s picker contact');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.243 N4 (nit 4 declined): the Add members avatar tint keeps chats.js\'s answer for c.ref, and the call site says why a shared tint key was not added', async () => {
+  const lines = (await read('src/renderer/groups.js')).split('\n');
+  const at = lines.findIndex((line) => line.trim() === 'const avatar = avatarOf(c.ref, name.textContent);');
+  assert.ok(at > 0, 'the avatarOf(c.ref, ...) call is still the picker row\'s avatar');
+  const above = [];
+  for (let i = at - 1; i >= 0 && lines[i].trim().startsWith('//'); i--) above.unshift(lines[i].trim());
+  const note = above.join(' ');
+  assert.match(note, /MSGR-11\.243-DESKTOP nit 4 declined/, 'the decline is a comment directly above the call');
+  assert.match(note, /no aci/); assert.match(note, /per-launch contact ref/);
 });
