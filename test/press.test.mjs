@@ -9,6 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { loadPress } from './fixtures/press/press-ui.mjs';
+import { nestedRules, topSplit } from './fixtures/tokens/css-cascade.mjs';
+import { cornerRead, edgeBand, neutralFadeImages, pressCaseVerdict, readAt } from './layout/press.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -18,53 +20,8 @@ const tokensCss = await read('src/renderer/tokens.css');
 const html = await read('src/renderer/index.html');
 const pressSource = await read('src/renderer/press.js').catch(() => '');
 
-// ---- A small CSS reader that also expands nested rules (& = the parent's selector list); comments blanked. ----
-const topSplit = (text, sep) => {
-  const parts = []; let depth = 0, start = 0, quote = '';
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quote) { if (c === quote && text[i - 1] !== '\\') quote = ''; continue; }
-    if (c === '"' || c === "'") quote = c;
-    else if (c === '(' || c === '[') depth++;
-    else if (c === ')' || c === ']') depth--;
-    else if (c === sep && depth === 0) { parts.push(text.slice(start, i)); start = i + 1; }
-  }
-  parts.push(text.slice(start));
-  return parts.map((p) => p.trim()).filter(Boolean);
-};
-function rules(css, file) {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')), out = [];
-  const walk = (start, end, ctx) => {
-    const decls = []; let buf = '', paren = 0, quote = '';
-    const decl = (d) => { const colon = d.indexOf(':'); if (colon > 0) decls.push({ prop: d.slice(0, colon).trim(), value: d.slice(colon + 1).trim() }); };
-    for (let i = start; i < end; i++) {
-      const c = text[i];
-      if (quote) { buf += c; if (c === quote && text[i - 1] !== '\\') quote = ''; continue; }
-      if (c === '"' || c === "'") { quote = c; buf += c; continue; }
-      if (c === '(' || c === '[') paren++; else if (c === ')' || c === ']') paren--;
-      if (c === ';' && paren === 0) { decl(buf); buf = ''; continue; }
-      if (c === '{' && paren === 0) {
-        const prelude = buf.trim(); buf = '';
-        let depth = 1, j = i + 1, q = '';
-        for (; depth && j < end; j++) { const d = text[j]; if (q) { if (d === q) q = ''; } else if (d === '"' || d === "'") q = d; else if (d === '{') depth++; else if (d === '}') depth--; }
-        if (/^@(media|supports)\b/.test(prelude)) walk(i + 1, j - 1, { ...ctx, media: prelude });
-        else if (prelude.startsWith('@keyframes')) walk(i + 1, j - 1, { ...ctx, keyframes: prelude.slice(10).trim(), selectors: null });
-        else {
-          const own = topSplit(prelude, ',');
-          const selectors = ctx.selectors ? own.flatMap((s) => ctx.selectors.map((p) => (s.includes('&') ? s.split('&').join(p) : `${p} ${s}`))) : own;
-          walk(i + 1, j - 1, { ...ctx, selectors, prelude: ctx.selectors ? prelude : null, line: text.slice(0, i).split('\n').length });
-        }
-        i = j - 1; continue;
-      }
-      buf += c;
-    }
-    decl(buf);
-    if (ctx.selectors && decls.length) out.push({ file, line: ctx.line, media: ctx.media ?? null, nested: ctx.prelude, selectors: ctx.selectors, decls });
-  };
-  walk(0, text.length, {});
-  return out;
-}
-const all = Object.entries(sheets).flatMap(([file, css]) => rules(css, file));
+// ---- The shared CSS reader (fixtures/tokens/css-cascade.mjs nestedRules: nested rules expanded, & = the parent's selector list). ----
+const all = Object.entries(sheets).flatMap(([file, css]) => nestedRules(css, file));
 const press = all.filter((r) => r.file === 'press.css');
 // Read tolerantly, so a tree without the definition (the pre-fix base) fails each test on its own instead of the whole file.
 const declsOf = (rule) => Object.fromEntries((rule?.decls ?? []).map((d) => [d.prop, d.value]));
@@ -194,6 +151,27 @@ test('MSGR-27.3 AC2: under prefers-reduced-motion the press has no transition, w
   assert.deepEqual(declsOf(byNested('&:where(.chip)', '@media (prefers-reduced-motion: reduce)')), { transition: 'none' }, 'nor the chip ring');
   assert.equal(held.media, null, 'the held state applies in every motion setting');
   assert.equal(ghost.media, null);
+});
+
+test('MSGR-27.6: the measured press band stays >= 12 on every edge of every case; a borderless neutral-fade control\'s top / left edges are read at their corners', () => {
+  // ONE threshold, no exception: the band moves >= 12 levels and the pixels beyond it at most 3.
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    assert.ok(edgeBand({ side, band: 12, beyond: 3 }), `${side}: 12 / 3 passes`);
+    assert.ok(!edgeBand({ side, band: 11, beyond: 0 }), `${side}: 11 levels is no visible band`);
+    assert.ok(!edgeBand({ side, band: 6, beyond: 0 }), `${side}: the pale midpoint's 6 levels fail`);
+    assert.ok(!edgeBand({ side, band: 40, beyond: 4 }), `${side}: the pixels beyond stay unchanged`);
+  }
+  const rest = (theme, border = [0, 0, 0, 0], radii = [15, 15, 15, 15]) => ({ border, radii, image: neutralFadeImages[theme] });
+  // The icon (borderless, on the fade): top and left are read at the corner, right and bottom at their midpoints, in both themes.
+  for (const theme of ['dark', 'light']) {
+    assert.ok(cornerRead(rest(theme)));
+    assert.deepEqual(['top', 'right', 'bottom', 'left'].map((side) => readAt(rest(theme), side)), ['corner', 'mid', 'mid', 'corner']);
+  }
+  // Every other control keeps four midpoints: a bordered one (ghost, chip), one off the fade (accent, rail), square corners.
+  assert.ok(!cornerRead(rest('light', [1, 1, 1, 1])) && !cornerRead({ ...rest('light'), image: 'none' }) && !cornerRead(rest('light', [0, 0, 0, 0], [0, 0, 0, 0])));
+  assert.ok(!cornerRead(null) && ['top', 'left'].every((side) => readAt(rest('light', [1, 1, 1, 1]), side) === 'mid'));
+  // pressCaseVerdict requires each reading's `at` to be readAt's, so a pale edge read at its midpoint (or unlabelled) is refused.
+  assert.match(pressCaseVerdict.toString(), /edgeBand\(p\) && p\.at === readAt\(c\.before, p\.side\)/);
 });
 
 const RAW_HEX = /#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})\b/;

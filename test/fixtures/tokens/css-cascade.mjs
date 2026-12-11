@@ -2,7 +2,8 @@
 // its pre-fix red run (prefix-red-msgr-27-6.mjs overlays this file next to the test) share it. It reads the PRODUCTION src/renderer
 // stylesheets: the generated tokens.css (dark :root, the prefers-color-scheme light block, the [data-theme] overrides, the mode-fixed
 // copies) and every component sheet, and resolves a declaration through the custom properties to a concrete value in each System /
-// Light / Dark context. No computed-style harness: the measured renderings are test/layout's (npm run layout).
+// Light / Dark context. No computed-style harness: the measured renderings are test/layout's (npm run layout). The ONE copy of the
+// CSS reader: test/accent-fade.test.mjs and test/press.test.mjs (nestedRules, nested rules expanded) import it too.
 import { readFile, readdir } from 'node:fs/promises';
 
 export const topSplit = (text, sep) => {
@@ -53,8 +54,43 @@ export function rules(css, file) {
 export const declsOf = (rule) => Object.fromEntries(rule.decls.map((d) => [d.prop, d.value]));
 export const norm = (s) => s.replace(/\s+/g, ' ').replace(/\s*([(),])\s*/g, '$1').trim();
 
-/** Substitute var() references (with fallbacks) through `vars`; an unresolvable one throws. */
-export function resolve(value, vars, seen = new Set()) {
+/** press.css's reader (test/press.test.mjs): rules with nested ones EXPANDED (& = the parent's selector list), each with its
+ * @media context, the nested prelude it came from and its line; comments blanked. */
+export function nestedRules(css, file) {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')), out = [];
+  const walk = (start, end, ctx) => {
+    const decls = []; let buf = '', paren = 0, quote = '';
+    const decl = (d) => { const colon = d.indexOf(':'); if (colon > 0) decls.push({ prop: d.slice(0, colon).trim(), value: d.slice(colon + 1).trim() }); };
+    for (let i = start; i < end; i++) {
+      const c = text[i];
+      if (quote) { buf += c; if (c === quote && text[i - 1] !== '\\') quote = ''; continue; }
+      if (c === '"' || c === "'") { quote = c; buf += c; continue; }
+      if (c === '(' || c === '[') paren++; else if (c === ')' || c === ']') paren--;
+      if (c === ';' && paren === 0) { decl(buf); buf = ''; continue; }
+      if (c === '{' && paren === 0) {
+        const prelude = buf.trim(); buf = '';
+        let depth = 1, j = i + 1, q = '';
+        for (; depth && j < end; j++) { const d = text[j]; if (q) { if (d === q) q = ''; } else if (d === '"' || d === "'") q = d; else if (d === '{') depth++; else if (d === '}') depth--; }
+        if (/^@(media|supports)\b/.test(prelude)) walk(i + 1, j - 1, { ...ctx, media: prelude });
+        else if (prelude.startsWith('@keyframes')) walk(i + 1, j - 1, { ...ctx, keyframes: prelude.slice(10).trim(), selectors: null });
+        else {
+          const own = topSplit(prelude, ',');
+          const selectors = ctx.selectors ? own.flatMap((s) => ctx.selectors.map((p) => (s.includes('&') ? s.split('&').join(p) : `${p} ${s}`))) : own;
+          walk(i + 1, j - 1, { ...ctx, selectors, prelude: ctx.selectors ? prelude : null, line: text.slice(0, i).split('\n').length });
+        }
+        i = j - 1; continue;
+      }
+      buf += c;
+    }
+    decl(buf);
+    if (ctx.selectors && decls.length) out.push({ file, line: ctx.line, media: ctx.media ?? null, nested: ctx.prelude, selectors: ctx.selectors, decls });
+  };
+  walk(0, text.length, {});
+  return out;
+}
+
+/** Substitute var() references (with fallbacks) through `vars`; names `keep` matches stay as written; an unresolvable one throws. */
+export function resolve(value, vars, keep = () => false, seen = new Set()) {
   let out = '', i = 0;
   for (;;) {
     const at = value.indexOf('var(', i);
@@ -66,8 +102,9 @@ export function resolve(value, vars, seen = new Set()) {
     }
     const [name, ...fallback] = topSplit(value.slice(at + 4, close), ',');
     let sub;
-    if (Object.hasOwn(vars, name) && !seen.has(name)) sub = resolve(vars[name], vars, new Set([...seen, name]));
-    else if (fallback.length) sub = resolve(fallback.join(','), vars, seen);
+    if (keep(name)) sub = value.slice(at, close + 1);
+    else if (Object.hasOwn(vars, name) && !seen.has(name)) sub = resolve(vars[name], vars, keep, new Set([...seen, name]));
+    else if (fallback.length) sub = resolve(fallback.join(','), vars, keep, seen);
     else throw new Error(`unresolved ${name}`);
     out += value.slice(i, at) + sub; i = close + 1;
   }

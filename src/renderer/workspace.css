@@ -532,8 +532,9 @@ button:disabled { cursor: default; }
 .button-accent:disabled { background: var(--color-raised); color: var(--color-muted); }
 .button-icon:disabled { color: var(--color-muted); }
 /* MSGR-27.6-DESKTOP: a disabled control stays flat, never --color-neutral-fade: the --color-raised fill of .button-accent:disabled
-   above, in ONE rule for every neutral-fade control. The no-fill ghost icon buttons keep their own `background: none`. */
-.multi-toggle:disabled, .chip:disabled, .composer-preview-generate:disabled, .stories-settings:disabled, .devices-button:disabled,
+   above, in ONE rule for every neutral-fade control. The no-fill ghost icon buttons keep their own `background: none`, and a disabled destructive confirm
+   (.unlink-confirm) keeps link.css's warn fade under its on-warn label. */
+.multi-toggle:disabled, .chip:disabled, .composer-preview-generate:disabled, .stories-settings:disabled, .devices-button:not(.unlink-confirm):disabled,
 .username-reset:disabled, .settings-choice:disabled, .cp-action:disabled, .chat-requests:disabled, .chat-row-add:disabled,
 .stories-mine:disabled, .composer-cancel:disabled, .msg-voice-speed:disabled, .timer-option:disabled, .story-link-add:disabled, .button-icon:not(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back):disabled {
   background: var(--color-raised); }

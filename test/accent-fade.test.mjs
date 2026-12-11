@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { contrastRatio } from '../design/tokens/validate.mjs';
+import { declsOf, norm, resolve, rules } from './fixtures/tokens/css-cascade.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -18,51 +19,9 @@ const artifact = JSON.parse(await read('design/tokens/msgr-tokens.json'));
 const sheetNames = (await readdir(new URL('src/renderer/', root))).filter((f) => f.endsWith('.css') && f !== 'tokens.css').sort();
 const sheets = Object.fromEntries(await Promise.all(sheetNames.map(async (f) => [f, await read(`src/renderer/${f}`)])));
 
-// ---- A small CSS reader: rules with their @media / @keyframes context; comments blanked so line numbers hold. ----
-const topSplit = (text, sep) => {
-  const parts = []; let depth = 0, start = 0, quote = '';
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quote) { if (c === quote && text[i - 1] !== '\\') quote = ''; continue; }
-    if (c === '"' || c === "'") quote = c;
-    else if (c === '(' || c === '[') depth++;
-    else if (c === ')' || c === ']') depth--;
-    else if (c === sep && depth === 0) { parts.push(text.slice(start, i)); start = i + 1; }
-  }
-  parts.push(text.slice(start));
-  return parts.map((p) => p.trim()).filter(Boolean);
-};
-function rules(css, file) {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
-  const out = [];
-  const walk = (start, end, context) => {
-    let i = start;
-    for (;;) {
-      const open = text.indexOf('{', i);
-      if (open < 0 || open >= end) return;
-      const prelude = text.slice(i, open).trim();
-      let depth = 1, j = open + 1;
-      while (depth && j < end) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
-      const body = text.slice(open + 1, j - 1);
-      if (/^@(media|supports)\b/.test(prelude)) walk(open + 1, j - 1, { ...context, media: prelude });
-      else if (prelude.startsWith('@keyframes')) walk(open + 1, j - 1, { ...context, keyframes: prelude.slice(10).trim() });
-      else {
-        const decls = topSplit(body, ';').map((d) => {
-          const colon = d.indexOf(':');
-          const raw = d.slice(colon + 1).trim();
-          return { prop: d.slice(0, colon).trim(), value: raw.replace(/\s*!important$/, ''), important: /!important$/.test(raw) };
-        });
-        out.push({ file, line: text.slice(0, open).split('\n').length, context, selectors: topSplit(prelude, ','), decls });
-      }
-      i = j;
-    }
-  };
-  walk(0, text.length, {});
-  return out;
-}
+// ---- The shared CSS reader (fixtures/tokens/css-cascade.mjs): rules with their @media / @keyframes context. ----
 const tokenRules = rules(tokensCss, 'tokens.css');
 const componentRules = Object.entries(sheets).flatMap(([file, css]) => rules(css, file));
-const declsOf = (rule) => Object.fromEntries(rule.decls.map((d) => [d.prop, d.value]));
 
 // Every :root custom property the component stylesheets name (--ws-*, --link-*, --settings-*, ...): theme-independent.
 const componentRoot = Object.assign({}, ...componentRules.filter((r) => !r.context.media && !r.context.keyframes && r.selectors.join() === ':root').map(declsOf));
@@ -91,27 +50,6 @@ for (const os of ['dark', 'light']) for (const theme of [undefined, 'dark', 'lig
   contexts.push({ name: `${theme ? `explicit ${theme}` : 'System'} (OS ${os})`, mode: theme ?? os, vars: tokenVars(os, theme) });
 }
 
-// Substitute var() references (with fallbacks) through `vars`; names `keep` matches stay as written.
-function resolve(value, vars, keep = () => false, seen = new Set()) {
-  let out = '', i = 0;
-  for (;;) {
-    const at = value.indexOf('var(', i);
-    if (at < 0) return out + value.slice(i);
-    let depth = 0, close = at + 3;
-    for (; close < value.length; close++) {
-      if (value[close] === '(') depth++;
-      else if (value[close] === ')' && --depth === 0) break;
-    }
-    const [name, ...fallback] = topSplit(value.slice(at + 4, close), ',');
-    let sub;
-    if (keep(name)) sub = value.slice(at, close + 1);
-    else if (Object.hasOwn(vars, name) && !seen.has(name)) sub = resolve(vars[name], vars, keep, new Set([...seen, name]));
-    else if (fallback.length) sub = resolve(fallback.join(','), vars, keep, seen);
-    else throw new Error(`unresolved ${name}`);
-    out += value.slice(i, at) + sub; i = close + 1;
-  }
-}
-const norm = (s) => s.replace(/\s+/g, ' ').replace(/\s*([(),])\s*/g, '$1').trim();
 
 // The LAST declaration of `prop` among the plain (no @media / @keyframes) rules naming exactly `selector`, in `file`.
 function declared(file, selector, prop) {

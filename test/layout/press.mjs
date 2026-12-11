@@ -53,20 +53,25 @@ export function pressCaseVerdict(theme, c) {
     && during.layer.duration.split(', ').slice(0, 2).every((d) => d === spring.duration)
     && (during.layer.timing.match(/cubic-bezier\([^)]*\)|[a-z-]+/g) ?? []).slice(0, 2).every((t) => t === spring.curve)
     && (c.name !== 'accent' || (before.image === want.image && before.ink === want.ink))
-    && (c.input !== 'mouse' || (c.pixels?.length === 4 && c.pixels.every((p) => edgeBand(theme, c, p))));
+    && (c.input !== 'mouse' || (c.pixels?.length === 4 && c.pixels.every((p) => edgeBand(p) && p.at === readAt(c.before, p.side))));
 }
 /** --neutral-fade as Chromium computes it (tokens.css: dark #283036 / #191F22, light #FBFCF9 / #E3E7DF; 135deg, 0% / 100%). */
 export const neutralFadeImages = Object.freeze({
   dark: 'linear-gradient(135deg, rgb(40, 48, 54) 0%, rgb(25, 31, 34) 100%)',
   light: 'linear-gradient(135deg, rgb(251, 252, 249) 0%, rgb(227, 231, 223) 100%)' });
-/** The 4-edge pixel test of one edge: the 1px band paints (>= 12 apart from before) and the next pixels do not. A BORDERLESS control resting
- * on the neutral fade is the one exception: its light stop (neutral-1, light #FBFCF9) is within a few levels of the page (#F7F8F4), so the
- * band along its top / left edges (where the 135deg fade is lightest) cannot differ by 12 from the page; there the band must still beat
- * the pixels beyond it by 3, and its exact geometry (inset, radii) is read from the layer's computed style in the same verdict. */
-function edgeBand(theme, c, p) {
-  const paleEdge = (p.side === 'top' || p.side === 'left') && c.fill === 'own' && c.before.border.every((b) => b === 0) && c.before.image === neutralFadeImages[theme];
-  return p.beyond <= 3 && (paleEdge ? p.band - p.beyond >= 3 : p.band >= 12);
-}
+/** The 4-edge pixel test of one edge, the same for every case, edge and theme: the 1px band paints (>= 12 apart from before) and
+ * the next pixels do not. */
+export const edgeBand = (p) => p.beyond <= 3 && p.band >= 12;
+/** Where an edge is read (MSGR-27.6-DESKTOP). A BORDERLESS control resting on the 135deg neutral fade (the MSGR-27.3 `icon` case,
+ * #details-toggle) is lightest along its top and left edges: in the light theme the fade's light stop (neutral-1 #FBFCF9) sits a
+ * few levels from the page (#F7F8F4), so their midpoints cannot show a painted band as 12 levels. Those two edges are read where
+ * the fade is half way instead, on the 45deg normal of the corner each edge runs into (top: top-right, left: bottom-left), at the
+ * same 0.5 px / 2.5 px outside: the grown layer's arc there is the rest arc's centre with radius + 1, so the 1px band is exactly
+ * as wide as on a straight edge. The threshold is NOT lowered: every edge of every case keeps band >= 12. */
+export const cornerRead = (before) => Boolean(before && Object.values(neutralFadeImages).includes(before.image)
+  && before.border?.every((b) => b === 0) && before.radii?.[1] >= 4 && before.radii?.[3] >= 4);
+/** The read point the verdict requires of one edge, so a probe that fell back to the midpoint is refused, not judged. */
+export const readAt = (before, side) => (cornerRead(before) && (side === 'top' || side === 'left') ? 'corner' : 'mid');
 export function pressVerdict(theme, m) {
   return Boolean(m && m.theme === theme && m.cases?.length === pressCases.length * pressInputs.length
     && pressCases.every((k) => pressInputs.every((input) => m.cases.some((c) => c.name === k.name && c.input === input && c.fill === k.fill)))
@@ -113,11 +118,19 @@ export function makePresser({ win, run, until, reportsDir }) {
     throw new Error(`timed out waiting for: ${name}`);
   };
   const diff = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
-  // Each edge's midpoint: the pixel 0.5 px outside (inside the 1px band) and 2.5 px outside (beyond it), before vs held.
-  const edges = (r) => [['top', r[0] + r[2] / 2, r[1], 0, -1], ['right', r[0] + r[2], r[1] + r[3] / 2, 1, 0], ['bottom', r[0] + r[2] / 2, r[1] + r[3], 0, 1], ['left', r[0], r[1] + r[3] / 2, -1, 0]];
-  const pixels = (r, a, b) => edges(r).map(([side, ex, ey, dx, dy]) => {
+  // Each edge's midpoint: the pixel 0.5 px outside (inside the 1px band) and 2.5 px outside (beyond it), before vs held. With
+  // `before` a cornerRead control, its top / left edges are read on their corner's 45deg normal instead (readAt, MSGR-27.6).
+  const s = Math.SQRT1_2;
+  const edges = (r, before) => {
+    const mid = [['top', r[0] + r[2] / 2, r[1], 0, -1], ['right', r[0] + r[2], r[1] + r[3] / 2, 1, 0], ['bottom', r[0] + r[2] / 2, r[1] + r[3], 0, 1], ['left', r[0], r[1] + r[3] / 2, -1, 0]];
+    if (!cornerRead(before)) return mid.map((e) => [...e, 'mid']);
+    const tr = before.radii[1], bl = before.radii[3];
+    return [['top', r[0] + r[2] - tr + tr * s, r[1] + tr - tr * s, s, -s, 'corner'], [...mid[1], 'mid'], [...mid[2], 'mid'],
+      ['left', r[0] + bl - bl * s, r[1] + r[3] - bl + bl * s, -s, s, 'corner']];
+  };
+  const pixels = (r, a, b, before = null) => edges(r, before).map(([side, ex, ey, dx, dy, at]) => {
     const [bx, by] = [ex + dx * 0.5, ey + dy * 0.5], [fx, fy] = [ex + dx * 2.5, ey + dy * 2.5];
-    return { side, band: diff(a.at(bx, by), b.at(bx, by)), beyond: diff(a.at(fx, fy), b.at(fx, fy)) }; });
+    return { side, at, band: diff(a.at(bx, by), b.at(bx, by)), beyond: diff(a.at(fx, fy), b.at(fx, fy)) }; });
   const held = (selector, input) => `(() => { const el = document.querySelector(${JSON.stringify(selector)});
     return ${input === 'mouse' ? "el.matches(':active')" : "el.getAttribute('data-pressed') === 'true'"}; })()`;
   // A bounded wait on the effect's own signal, answered in the renderer: true once `done` holds, false after 3 s.
@@ -147,7 +160,7 @@ export function makePresser({ win, run, until, reportsDir }) {
       // Reduced motion reads the first held frame (no transition to wait for); otherwise the spring must have settled.
       let ok = await waitFor(firstFrame ? held(k.selector, input) : `${held(k.selector, input)} && ${settled(k.selector, '1')}`, `${name}: held${firstFrame ? '' : ' and settled'}`);
       if (ok) c.during = await run(measure(k.selector, k.up ?? 0),`${name}: during`);
-      if (ok && shotBefore) c.pixels = pixels(r, shotBefore, await capture(r));
+      if (ok && shotBefore) c.pixels = pixels(r, shotBefore, await capture(r), c.before);
       if (ok && shotFile) await writeFile(new URL(shotFile, reportsDir), (await wc.capturePage()).toPNG());
       ok = ok && await run(held(k.selector, input), `${name}: still held after the readings`);
       if (input === 'mouse') wc.sendInputEvent({ type: 'mouseUp', ...point, button: 'left', clickCount: 1 });

@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contrastRatio } from '../design/tokens/validate.mjs';
-import { loadCascade, norm, topSplit } from './fixtures/tokens/css-cascade.mjs';
+import { loadCascade, norm, resolve, topSplit } from './fixtures/tokens/css-cascade.mjs';
 import { accentFadeExpected } from './layout/accent-fade.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -171,12 +171,14 @@ test('MSGR-27.6 task 3 / 4: the rows keep their rest fills, and each is a <butto
   assert.match(sheets['settings.css'], /\.settings-nav \{ position: static;[^}]*margin: 0 0 var\(--space-4\);/, 'the stacked (< 940 px) column resets the inset');
 });
 
-// A disabled neutral-fade control stays flat: its :disabled rule resolves to a non-gradient fill in all six contexts.
+// A disabled neutral-fade control stays flat: its :disabled rule resolves to a non-gradient fill in all six contexts. A destructive
+// confirm (.devices-button.unlink-confirm) is not a neutral-fade control: it keeps link.css's warn fade, so the rule excludes it.
+const disabledSelector = (host) => (host === '.devices-button' ? '.devices-button:not(.unlink-confirm):disabled' : `${host}:disabled`);
 const hosts = ['.multi-toggle', '.chip', '.composer-preview-generate', '.stories-settings', '.devices-button', '.username-reset', '.settings-choice',
   '.cp-action', '.chat-requests', '.chat-row-add', '.stories-mine', '.composer-cancel', '.msg-voice-speed', '.timer-option', '.story-link-add', '.button-icon'];
 function disabledFills(c) {
   return hosts.map((host) => {
-    const hit = c.componentRules.filter((r) => r.file === 'workspace.css' && !r.context.media && r.selectors.some((s) => (host === '.button-icon' ? s.startsWith('.button-icon:not(') && s.endsWith(':disabled') : s === `${host}:disabled`)))
+    const hit = c.componentRules.filter((r) => r.file === 'workspace.css' && !r.context.media && r.selectors.some((s) => (host === '.button-icon' ? s.startsWith('.button-icon:not(') && s.endsWith(':disabled') : s === disabledSelector(host))))
       .flatMap((r) => r.decls.filter((d) => d.prop === 'background')).at(-1);
     return [host, hit ? norm(hit.value) : null];
   });
@@ -190,6 +192,16 @@ test('MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --rais
   assert.match(declared('workspace.css', '.button-accent:disabled', 'background').value, /var\(--color-raised\)/);
   // press.css still never presses a disabled control (the layer needs :not(:disabled)), and press.js skips it.
   assert.match(pressCss, /&:is\(:active, \[data-pressed="true"\]\):not\(:disabled\)::after/);
+});
+test('MSGR-27.6 AC4: a disabled destructive confirm (.unlink-confirm: Unlink, Leave, Disband, Delete, Report, Block, Discard) keeps its warn fade under on-warn text', () => {
+  // No component rule that can reach a disabled .devices-button.unlink-confirm sets its background, so link.css's .unlink-confirm wins.
+  const reaches = (s) => /:disabled\b/.test(s) && /\.(devices-button|unlink-confirm)\b/.test(s) && !s.includes(':not(.unlink-confirm)');
+  const overriding = componentRules.filter((r) => !r.context.media && r.selectors.some(reaches) && r.decls.some((d) => /^background/.test(d.prop)));
+  assert.deepEqual(overriding.map((r) => [r.file, r.line, r.selectors.filter(reaches)]), [], 'no :disabled fill reaches .unlink-confirm');
+  for (const ctx of contexts) {
+    assert.equal(computed('link.css', '.unlink-confirm', 'background', ctx), norm(resolve('var(--color-warn-fade)', ctx.vars)), `${ctx.name}: warn fade`);
+    assert.equal(computed('link.css', '.unlink-confirm', 'color', ctx), norm(resolve('var(--color-on-warn)', ctx.vars)), `${ctx.name}: on-warn text`);
+  }
 });
 test('MSGR-27.6 AC4 broken candidate: with the :disabled rule removed a neutral-fade control would keep the fade, and the guard sees it', async () => {
   const mutated = sheets['workspace.css'].replace(/\.multi-toggle:disabled, [\s\S]*?background: var\(--color-raised\); \}\n/, '');

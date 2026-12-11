@@ -20,7 +20,8 @@
    equal padding and negative margin in their own theme file (net zero: no box moves). Nothing here is a capability: the renderer gains no IPC, storage or
    network authority. */
 :root {
-  --ps-grow: 1px;                               /* reference .pg:active::before { inset: -1px } and calc(var(--pr) + 1px) */  --ps-press-time: 200ms;                       /* reference transition: inset .2s, border-radius .2s */
+  --ps-grow: 1px;                               /* reference .pg:active::before { inset: -1px } and calc(var(--pr) + 1px) */
+  --ps-press-time: 200ms;                       /* reference transition: inset .2s, border-radius .2s */
   --ps-press-ease: cubic-bezier(.2,.9,.3,1.25); /* reference: the same curve, its 1.25 the slight overshoot */
   --ps-fade-time: 120ms;                        /* reference transition: opacity .12s */
 }
