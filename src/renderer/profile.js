@@ -104,6 +104,7 @@
     const row = el('div', 'details-row profile-member'), avatar = el('span', 'avatar avatar-sm'), name = el('span', '');
     avatar.setAttribute('aria-hidden', 'true'); avatar.textContent = initials(answer.name); name.textContent = answer.name;
     dot(avatar, answer, answer.name, 'hidden');
+    if (avatar.dataset.shots === 'true') name.setAttribute('aria-hidden', 'true'); // the dotted avatar already names the member once
     row.append(avatar, name);
     return { row, avatar, answer, key: `${ref}:${answer.revision}:${index}` };
   }

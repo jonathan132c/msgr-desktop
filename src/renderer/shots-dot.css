@@ -9,8 +9,8 @@
 }
 /* An avatar wearing the dot: the dot sits on the square's corner, so the avatar stops clipping (a profile picture is clipped by
    workspace.css's overflow: hidden, so the picture rounds itself instead) and the dot paints above the picture. */
-.avatar[data-shots="true"], .cp-avatar[data-shots="true"] { position: relative; overflow: visible; }
-.avatar[data-shots="true"] > .profile-pixels, .cp-avatar[data-shots="true"] > .profile-pixels { border-radius: inherit; }
+.avatar[data-shots="true"], .cp-avatar[data-shots="true"], .rail-profile[data-shots="true"], #details-avatar[data-shots="true"] { position: relative; overflow: visible; }
+.avatar[data-shots="true"] > .profile-pixels, .cp-avatar[data-shots="true"] > .profile-pixels, .rail-profile[data-shots="true"] > .profile-pixels, #details-avatar[data-shots="true"] > .profile-pixels { border-radius: inherit; }
 [data-shots-dot] {
   position: absolute; top: 0; left: 0; z-index: 1; box-sizing: border-box;
   width: max(var(--sd-min), var(--sd-share)); height: max(var(--sd-min), var(--sd-share));

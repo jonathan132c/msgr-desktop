@@ -16,7 +16,7 @@ import { alice, groupId, messagesFixture } from './fixtures/messages/harness.mjs
 import { peerKey, profileFixture, profilePath, wire, within } from './fixtures/profile/harness.mjs';
 import { flagsFalseVector, flagsTrueVector, sealFlags } from './fixtures/profile/flags.mjs';
 import { accessibleName, excluded } from './fixtures/verified-badge/accname.mjs';
-import { contexts, shotsDotStyle } from './fixtures/verified-badge/css.mjs';
+import { cascadedOn, contexts, shotsDotStyle } from './fixtures/verified-badge/css.mjs';
 import { second } from './fixtures/sounds/sounds-ui.mjs';
 
 const keyText = peerKey.toString('base64'), peerName = 'Fresh synthetic peer', memberName = 'Roster synthetic peer';
@@ -79,6 +79,23 @@ test('MSGR-33.8 AC3 (shipped CSS): top-left, max(8px, 25%), the warn colour and 
   assert.equal((await shotsDotStyle(contexts[1])).warn, '#C81E28');
 });
 
+test('MSGR-33.8 AC3 (shipped CSS cascade): every host wearing the dot stops clipping, the rail tile and the details avatar included', async () => {
+  const el = (tag, id, classes, attrs = {}, ancestors = []) => ({ tag, id, classes, attrs, ancestors });
+  const rail = el('nav', 'rail', ['rail']), details = el('aside', 'details', ['details']), head = el('div', null, ['details-head']);
+  const hosts = {
+    'chat row avatar': el('span', null, ['avatar'], { 'data-profile-ref': 'r', 'data-shots': 'true' }, [el('div', null, ['chat-row'])]),
+    'group member avatar': el('span', null, ['avatar'], { 'data-shots': 'true' }, [details, el('li', null, ['profile-member'])]),
+    'rail own-profile tile': el('span', 'rail-profile', ['rail-item', 'rail-profile'], { 'data-shots': 'true' }, [rail]),
+    'details avatar': el('span', 'details-avatar', ['avatar'], { 'data-profile-ref': 'r', 'data-shots': 'true' }, [details, head]),
+  };
+  for (const [name, host] of Object.entries(hosts)) {
+    const won = await cascadedOn(host, 'overflow');
+    assert.equal(won?.value, 'visible', `${name}: overflow is won by ${won?.selector}`);
+    const off = await cascadedOn({ ...host, attrs: { ...host.attrs, 'data-shots': 'false' } }, 'overflow');
+    assert.notEqual(off?.value, 'visible', `${name}: control, without the dot the host still clips (${off?.selector})`);
+  }
+});
+
 for (const [name, flags] of [['the false vector', flagsFalseVector], ['no flagsCiphertext at all', undefined],
   ['a tampered ciphertext (a decrypt failure)', flagsTrueVector.replace(/^./, 'B').replace(/.$/, 'A')], ['a flag sealed under another key', sealFlags(Buffer.alloc(32, 0x66), true)]]) {
   test(`MSGR-33.8 AC3 negative: ${name} draws no dot and the name and avatar still render`, async () => {
@@ -129,10 +146,14 @@ test('MSGR-33.8 AC4 group details: a member whose flag is true wears the dot, th
     const member = profileMember(w.ui, peerName).children[0];
     await w.ui.until(() => dotsOf(member).length === 1, 'the member avatar shows the dot');
     assert.equal(accessibleName(dotsOf(member)[0]), 'Allows screenshots');
+    assert.equal(profileMember(w.ui, peerName).children[1].getAttribute('aria-hidden'), 'true', 'the name is announced once, by the dotted avatar');
     assert.deepEqual(dotsOf(w.ui.by('details-avatar')), [], 'the group portrait');
     const others = w.ui.by('details-members').children.filter((row) => row.children[1].textContent !== peerName);
     assert.ok(others.length > 0, 'control: other members are listed');
-    for (const row of others) assert.deepEqual(dotsOf(row.children[0]), [], row.children[1].textContent);
+    for (const row of others) {
+      assert.deepEqual(dotsOf(row.children[0]), [], row.children[1].textContent);
+      assert.equal(row.children[1].getAttribute('aria-hidden'), null, 'a member without the dot keeps its name span');
+    }
   } finally { await w.cleanup(); }
 });
 

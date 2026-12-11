@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "57e8de74f98f38574dc28caf8c10bce6c66e793d7cf83b4723606cfc8d94f091",
-  "startedAt": "2026-12-11T11:57:39.208Z",
+  "sourceDigest": "a8e586846ee48e2494f922669f2d829808da6aba7c01bf0a7ff52540b32ca4cb",
+  "startedAt": "2026-12-11T14:52:58.076Z",
   "result": "pass",
   "checks": [
     {
@@ -6503,25 +6503,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 }
               ],
@@ -7231,25 +7231,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 675,
+                  "band": 684,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 675,
+                  "band": 684,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 675,
+                  "band": 684,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 675,
+                  "band": 684,
                   "beyond": 0
                 }
               ],
@@ -10876,25 +10876,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 80,
+                  "band": 97,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 80,
+                  "band": 97,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 80,
+                  "band": 97,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 80,
+                  "band": 97,
                   "beyond": 0
                 }
               ],
@@ -32955,25 +32955,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               }
             ],
@@ -33683,25 +33683,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 675,
+                "band": 684,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 675,
+                "band": 684,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 675,
+                "band": 684,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 675,
+                "band": 684,
                 "beyond": 0
               }
             ],
@@ -37328,25 +37328,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 80,
+                "band": 97,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 80,
+                "band": 97,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 80,
+                "band": 97,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 80,
+                "band": 97,
                 "beyond": 0
               }
             ],

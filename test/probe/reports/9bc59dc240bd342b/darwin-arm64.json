@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "884b389c6724e8a28bba83f4a9fcd1d63bafbbc2e14639037324f94e2d27d309",
-  "startedAt": "2026-12-11T13:56:02.397Z",
+  "sourceDigest": "9bc59dc240bd342b29db63c85f7e6da4138b99331b88ac54964310bfe9828f5a",
+  "startedAt": "2026-12-11T14:52:18.584Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -468,7 +468,7 @@
       "name": "store: userData and crash-path scan finds no fixture plaintext or key material",
       "pass": true,
       "observed": {
-        "userDataFiles": 59,
+        "userDataFiles": 60,
         "storeFiles": 6,
         "crashDumpFiles": 0,
         "hits": 0
@@ -1037,6 +1037,6 @@
       }
     }
   ],
-  "finishedAt": "2026-12-11T13:56:18.253Z",
+  "finishedAt": "2026-12-11T14:52:45.643Z",
   "result": "pass"
 }
