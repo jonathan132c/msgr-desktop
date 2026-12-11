@@ -145,6 +145,7 @@ design:
 evidence:
   local: npm run check runs test/profile-edit.test.mjs, test/profile-edit-capability.test.mjs and
     test/profile-edit-ui.test.mjs over the production path with only the OS dialog and the node:https exchange
-    faked; retained under test/fixtures/profile-edit/retained/
+    faked; retained under test/fixtures/profile-edit/retained/<digest16>/ (digest-keyed by
+    test/fixtures/profile-edit/evidence.mjs, MSGR-11.234-DESKTOP)
   incomplete: a real OS file dialog on a native host, a real presigned object-store endpoint, live relay
     publication and phone / linked-device interop on the shared record remain INCOMPLETE, never passed
