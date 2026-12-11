@@ -9,7 +9,7 @@ import type { LinkedDeviceContext } from './identity-adapter.js';
 import { blockDecides } from './messages-policy.js';
 import type { PinLane } from './pins.js';
 import type { MessageSearch } from './search.js';
-import { isLowerUuid, type SyncedGroup } from './sync-codec.js';
+import { isLowerUuid, type SyncedConversation, type SyncedGroup } from './sync-codec.js';
 import { readApplied, type SyncStore } from './sync.js';
 
 /**
@@ -41,6 +41,9 @@ import { readApplied, type SyncStore } from './sync.js';
  *     key handed over, the journal ended; a record without them (or 404, or the handler's own not-a-member 403) ends it adding
  *     nothing; unanswered or any other 403 keeps it. An add finding a pending journal settles it first and is `unavailable` when it
  *     cannot. An off-schema journal fails closed and is never overwritten.
+ * MSGR-11.247-DESKTOP nit 2: derive() checks the block rule in O(1) per person (the flagged direct conversations indexed by peer once per
+ * derive, blockDecides unchanged) and stops each tab at maxAddRows, so the work is linear in the conversations and bounded by the rows
+ * offered. Nit 1: group-wipe.ts's wipe also clears this journal when it names the wiped group.
  * Named residual: a crash after the key was queued but before the journal ended re-sends the key once on resume (harmless).
  * Nothing logs; group keys are zeroed after use.
  */
@@ -127,15 +130,29 @@ export function createGroupAdder(ports: GroupAddPorts) {
     if (m.kind !== 'group' || !m.groupId) throw refused();
     return m.group ? { group: m.group, names: m.names } : null;
   };
-  /** The shared block rule over ONE read of the account state and the linked state; an unreadable state blocks everyone (fail closed). */
+  /**
+   * The shared block rule over ONE read of the account state and the linked state; an unreadable state blocks everyone (fail closed).
+   * MSGR-11.247-DESKTOP nit 2: blockDecides reads only the direct conversations naming the asked aci, so each peer's flagged ones are
+   * grouped once per derive and every check is O(1) with the very same answer (not O(conversations) per person).
+   */
   const blockReader = (r: Ready): ((aci: string) => boolean) => {
     try {
-      const versions = readAccountState(r.store).versions, conversations = readApplied(r.store)?.conversations ?? [];
-      return (aci) => { try { return blockDecides(versions, conversations, aci); } catch { return true; } };
+      const versions = readAccountState(r.store).versions, flagged = new Map<string, SyncedConversation[]>();
+      for (const c of readApplied(r.store)?.conversations ?? []) {
+        if (c.kind !== 'direct' || !c.blocked || c.recipientAci === undefined) continue;
+        const peers = flagged.get(c.recipientAci);
+        if (peers) peers.push(c); else flagged.set(c.recipientAci, [c]);
+      }
+      return (aci) => { try { return blockDecides(versions, flagged.get(aci) ?? [], aci); } catch { return true; } };
     } catch { return () => true; }
   };
   type Person = { ref: string; aci: string; name: string };
-  /** The people the dialog offers NOW (one entry per person): the recent direct chats, newest first, then the offered contacts. */
+  /**
+   * The people the dialog offers NOW (one entry per person): the recent direct chats, newest first, then the offered contacts.
+   * MSGR-11.247-DESKTOP nit 2: each tab stops at maxAddRows, the rows candidates() offers, so nobody past the cap is checked,
+   * ref'd, asked about (the shots read) or accepted by add(): a ref for a person ranked past it on BOTH tabs was never handed out
+   * and is now refused whole like any no-longer-offered ref.
+   */
   function derive(r: Ready, group: SyncedGroup) {
     const recent: (Person & { at: number | null })[] = [], contacts: Person[] = [], seen = new Set<string>();
     const refOf = (aci: string) => personRef(group.groupId, aci);
@@ -143,6 +160,7 @@ export function createGroupAdder(ports: GroupAddPorts) {
     const direct = ports.chats().members().filter((m) => m.row.kind === 'direct' && m.aci !== null && m.aci !== r.aci)
       .sort((a, b) => (b.row.lastActivityAt ?? -1) - (a.row.lastActivityAt ?? -1));
     for (const m of direct) {
+      if (recent.length >= maxAddRows) break;
       const aci = m.aci as string;
       if (seen.has(aci) || blocked(aci)) continue;
       seen.add(aci);
@@ -151,12 +169,13 @@ export function createGroupAdder(ports: GroupAddPorts) {
     const offered = ports.chats().contacts(), acis = ports.chats().offeredAcis(offered.map((c) => c.ref));
     if (acis) {
       const done = new Set<string>();
-      offered.forEach((c, i) => {
+      for (const [i, c] of offered.entries()) {
+        if (contacts.length >= maxAddRows) break;
         const aci = acis[i] as string;
-        if (aci === r.aci || done.has(aci) || blocked(aci)) return;
+        if (aci === r.aci || done.has(aci) || blocked(aci)) continue;
         done.add(aci);
         contacts.push({ ref: refOf(aci), aci, name: clamp(c.name) });
-      });
+      }
     }
     const byRef = new Map<string, string>();
     for (const p of [...recent, ...contacts]) byRef.set(p.ref, p.aci);

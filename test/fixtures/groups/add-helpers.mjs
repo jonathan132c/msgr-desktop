@@ -36,6 +36,16 @@ export function countLinkedReads(x) {
   };
   return counter;
 }
+/** MSGR-11.247-DESKTOP: counts the numeric index reads of the linked state's `conversations` array the member service makes (a Proxy behind its store port). */
+export function countConversationReads(x) {
+  const counter = { n: 0 };
+  x.dialog.storeView = (s) => Object.freeze(Object.create(s, { get: { value: (ns, id) => {
+    const v = s.get(ns, id);
+    if (ns !== 'profile' || id !== 'linked-state' || !v) return v;
+    return { ...v, conversations: new Proxy(v.conversations, { get: (target, key, receiver) => { if (typeof key === 'string' && /^\d+$/.test(key)) counter.n++; return Reflect.get(target, key, receiver); } }) };
+  } } }));
+  return counter;
+}
 /** Rewrites the stored Book club (members / permissions) in the applied state. */
 export async function setStored(x, change) {
   const store = x.f.h.store(), a = readApplied(store);

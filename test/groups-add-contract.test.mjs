@@ -61,6 +61,15 @@ test('msgr-ios\'s Add members copy is the notice\'s: "You added Mara", "Mara and
   assert.equal(addedRowText(['Mara', 'Jonas', 'Dad']), 'You added Mara, Jonas and Dad');
 });
 
+test('MSGR-11.247 N5: the done panel\'s gap is the export\'s own 14px, named once as --gr-add-done-gap (declared value, not measured geometry)', async () => {
+  const css = (await read('src/renderer/groups.css')) + (await read('src/renderer/groups-add.css')), art = await read('design/exports/DesktopAddMembers.dc.html');
+  const named = /--gr-add-done-gap: ([^;]+);/.exec(css);
+  assert.ok(named, '--gr-add-done-gap is named');
+  assert.equal(named[1], '14px');
+  assert.ok(art.replace(/\s+/g, '').includes(`padding:40px32px32px32px;display:flex;flex-direction:column;align-items:center;gap:${named[1]}`), 'the artboard says 14px for the done panel');
+  assert.match(css, /\.group-add-done \{[^}]*gap: var\(--gr-add-done-gap\)/);
+});
+
 test('groups.css\'s (and groups-add.css\'s scrim / shadow) --gr-add-* named values ARE DesktopAddMembers.dc.html\'s literals (the dialog, rows, chips, tabs and controls)', async () => {
   const css = (await read('src/renderer/groups.css')) + (await read('src/renderer/groups-add.css')), art = await read('design/exports/DesktopAddMembers.dc.html'), board = await read('design/exports/Desktop.dc.html');
   const named = (name) => { const m = new RegExp(`--gr-add-${name}: ([^;]+);`).exec(css); assert.ok(m, `--gr-add-${name}`); return m[1]; };
