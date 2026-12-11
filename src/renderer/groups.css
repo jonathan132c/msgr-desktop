@@ -37,7 +37,8 @@
   border-radius: var(--gr-field-radius); background: var(--color-surface); color: var(--color-text); font: inherit;
 }
 .group-field:focus-visible, .group-person:focus-visible { outline: var(--gr-focus) solid var(--color-accent); outline-offset: var(--gr-focus); }
-.group-people { display: flex; flex-direction: column; max-height: var(--ws-picker-max); overflow-y: auto; }
+.group-people { display: flex; flex-direction: column; max-height: var(--ws-picker-max); overflow-y: auto;
+  padding: 1px; margin: -1px; /* MSGR-27.6: net-zero room for press.css's 1px row growth inside this scroll container */ }
 .group-person {
   flex-shrink: 0; min-height: var(--gr-row-height); padding: 0 var(--space-3); border: 0; border-radius: var(--gr-row-radius); background: transparent;
   color: var(--color-text); font: inherit; text-align: left; display: flex; align-items: center; gap: var(--space-3);
