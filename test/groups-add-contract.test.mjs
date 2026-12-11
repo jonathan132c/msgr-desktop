@@ -61,8 +61,8 @@ test('msgr-ios\'s Add members copy is the notice\'s: "You added Mara", "Mara and
   assert.equal(addedRowText(['Mara', 'Jonas', 'Dad']), 'You added Mara, Jonas and Dad');
 });
 
-test('groups.css\'s --gr-add-* named values ARE DesktopAddMembers.dc.html\'s literals (the dialog, rows, chips, tabs and controls)', async () => {
-  const css = await read('src/renderer/groups.css'), art = await read('design/exports/DesktopAddMembers.dc.html'), board = await read('design/exports/Desktop.dc.html');
+test('groups.css\'s (and groups-add.css\'s scrim / shadow) --gr-add-* named values ARE DesktopAddMembers.dc.html\'s literals (the dialog, rows, chips, tabs and controls)', async () => {
+  const css = (await read('src/renderer/groups.css')) + (await read('src/renderer/groups-add.css')), art = await read('design/exports/DesktopAddMembers.dc.html'), board = await read('design/exports/Desktop.dc.html');
   const named = (name) => { const m = new RegExp(`--gr-add-${name}: ([^;]+);`).exec(css); assert.ok(m, `--gr-add-${name}`); return m[1]; };
   const strip = (s) => s.replace(/\s+/g, '');
   const has = (source, text, what) => assert.ok(strip(source).includes(strip(text)), `${what}: ${text}`);

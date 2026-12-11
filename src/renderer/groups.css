@@ -97,10 +97,9 @@
    design/exports/DesktopAddMembers.dc.html's dialog. The --gr-add-* values below are that artboard's literals, named once here (a
    static test pins them against the export); colours are tokens.css vars (the artboard's own --bg / --surface / --raised / --muted /
    --accent / --accent-soft / --surface-2 / tint pairs). The list's height reuses workspace.css --ws-picker-max (440 px, the same
-   artboard). Named gap: no measured-geometry proof of the dialog (DOM state is tested, not layout). */
+   artboard). The artboard's scrim and shadow colours, --gr-add-scrim / --gr-add-shadow, are in groups-add.css, so no colour literal
+   sits here. Named gap: no measured-geometry proof of the dialog (DOM state is tested, not layout). */
 :root {
-  --gr-add-scrim: rgba(5, 7, 8, 0.75);
-  --gr-add-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
   --gr-add-z: 5;
   --gr-add-max-width: 760px;
   --gr-add-radius: 28px;
@@ -148,7 +147,7 @@
 .group-add-titles { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .group-add-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--gr-add-title-size); letter-spacing: var(--gr-add-title-tracking); }
 .group-add-subtitle { font-size: var(--gr-add-subtitle-size); color: var(--color-muted); }
-.group-add-close { width: var(--gr-add-control); height: var(--gr-add-control); border: 0; border-radius: var(--gr-add-control-radius); background: var(--color-raised); color: var(--color-text);
+.group-add-close { width: var(--gr-add-control); height: var(--gr-add-control); border: 0; border-radius: var(--gr-add-control-radius); background: var(--color-neutral-fade); color: var(--color-text);
   display: flex; align-items: center; justify-content: center; padding: 0; }
 .group-add-tools { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: 0 var(--gr-add-padding) var(--space-3); }
 .group-add-search { flex: 1 1 260px; }
@@ -187,7 +186,7 @@
 .group-add-history { margin-top: auto; font-size: var(--gr-add-line-size); }
 .group-add-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: var(--space-4) var(--gr-add-padding); border-top: 1px solid var(--color-raised); }
 .group-add-foot-copy { flex: 1 1 200px; font-size: var(--gr-add-line-size); color: var(--color-muted); }
-.group-add-cancel { height: var(--gr-add-control); padding: 0 18px; border: 0; border-radius: var(--gr-add-control-radius); background: var(--color-raised); color: var(--color-text); font-weight: 600; }
+.group-add-cancel { height: var(--gr-add-control); padding: 0 18px; border: 0; border-radius: var(--gr-add-control-radius); background: var(--color-neutral-fade); color: var(--color-text); font-weight: 600; }
 .group-add-confirm { height: var(--gr-add-control); padding: 0 var(--space-5); border: 0; border-radius: var(--gr-add-control-radius); font-weight: 600; }
 .group-add-note { padding: 0 var(--gr-add-padding) var(--space-4); }
 .group-add-dialog[aria-busy="true"] .group-add-confirm { cursor: progress; }
