@@ -60,6 +60,23 @@ export const contexts = Object.freeze([
   { name: 'System (OS dark)', os: 'dark', theme: undefined, mode: 'dark' }, { name: 'System (OS light)', os: 'light', theme: undefined, mode: 'light' },
   { name: 'explicit Light', os: 'dark', theme: 'light', mode: 'light' }, { name: 'explicit Dark', os: 'light', theme: 'dark', mode: 'dark' }]);
 
+/** MSGR-33.8-DESKTOP: what shots-dot.css paints for `[data-shots-dot]` in `context`, every var() resolved through the shipped tokens. */
+export async function shotsDotStyle(context) {
+  const [tokens, dot] = await Promise.all([read('src/renderer/tokens.css'), read('src/renderer/shots-dot.css')]);
+  const rules = rulesOf(dot), vars = { ...tokenVars(rulesOf(tokens), context.os, context.theme) };
+  for (const rule of rules) if (rule.selectors.includes(':root')) Object.assign(vars, rule.decls);
+  const decl = (selector, prop) => {
+    const hits = rules.filter((r) => !r.media && r.selectors.includes(selector) && r.decls[prop] !== undefined);
+    if (hits.length === 0) throw new Error(`shots-dot.css: ${selector} declares no ${prop}`);
+    return resolve(hits.at(-1).decls[prop], vars);
+  };
+  const dotRule = '[data-shots-dot]';
+  return { position: decl(dotRule, 'position'), top: decl(dotRule, 'top'), left: decl(dotRule, 'left'), width: decl(dotRule, 'width'), height: decl(dotRule, 'height'),
+    radius: decl(dotRule, 'border-radius'), background: decl(dotRule, 'background'), ring: decl(dotRule, 'box-shadow'), layer: decl(dotRule, 'z-index'),
+    host: { position: decl('.avatar[data-shots="true"]', 'position'), overflow: decl('.avatar[data-shots="true"]', 'overflow') },
+    min: vars['--sd-min'], share: vars['--sd-share'], page: vars['--color-bg'], warn: vars['--color-warn'] };
+}
+
 /** What verified-badge.css paints in `context`: the gradient stops, the ring, the check and the named sizes, all resolved. */
 export async function badgeColours(context) {
   const [tokens, badge] = await Promise.all([read('src/renderer/tokens.css'), read('src/renderer/verified-badge.css')]);

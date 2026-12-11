@@ -2,7 +2,10 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:cr
 
 const buckets = { name: 128, about: 512 } as const;
 type TextField = keyof typeof buckets;
-type Field = TextField | 'avatar';
+type Field = TextField | 'avatar' | 'flags';
+/** MSGR-33.8-DESKTOP: the flags field is one 32-byte bucket holding {"screenshotsAllowed": boolean}, zero padded. */
+const flagsBucket = 32;
+const flagsTrue = Buffer.from('{"screenshotsAllowed":true}'), flagsFalse = Buffer.from('{"screenshotsAllowed":false}');
 const version = 1, nonceBytes = 12, tagBytes = 16, overhead = 1 + nonceBytes + tagBytes;
 export const avatarMaxSealedBytes = 1_048_576;
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -74,6 +77,25 @@ export function createProfileCodec(nonce = () => randomBytes(nonceBytes)) {
         return decoded;
       } catch { throw new ProfileCipherError(); }
       finally { padded.fill(0); }
+    },
+    /**
+     * MSGR-33.8-DESKTOP: the phone's "allow screenshots" flag, read only (desktop never writes it). Fail closed: any
+     * decrypt, padding, UTF-8 or JSON-shape doubt is null (no flag); only the exact two documents read true / false.
+     */
+    openFlags(key: Uint8Array, value: unknown): boolean | null {
+      const sealed = canonicalBase64(value, flagsBucket + overhead);
+      if (!sealed) return null;
+      let padded: Buffer | undefined;
+      try {
+        padded = open(key, 'flags', sealed);
+        if (padded.length !== flagsBucket) return null;
+        let end = padded.length;
+        while (end > 0 && padded[end - 1] === 0) end--;
+        const body = padded.subarray(0, end);
+        utf8.decode(body);
+        return body.equals(flagsTrue) ? true : body.equals(flagsFalse) ? false : null;
+      } catch { return null; }
+      finally { padded?.fill(0); }
     },
     sealAvatar(key: Uint8Array, bytes: Uint8Array): Buffer {
       if (!bytes.length || bytes.length + overhead > avatarMaxSealedBytes) throw new ProfileCipherError();

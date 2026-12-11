@@ -37,9 +37,9 @@ test('the registry gains exactly chats.status, chats.list, chats.contact and cha
     contacts: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['chats.list'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string',
     kind: 'string', onTop: 'boolean', timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string', activity: 'number', composing: 'boolean',
-    composingPhrase: 'string', verified: 'boolean' } }, 'MSGR-22.3-DESKTOP: the REQUIRED group typing phrase (no "pin" in its name); MSGR-30.3-DESKTOP: the REQUIRED verified flag');
+    composingPhrase: 'string', verified: 'boolean', allowsShots: 'boolean' } }, 'MSGR-22.3-DESKTOP: the REQUIRED group typing phrase (no "pin" in its name); MSGR-30.3-DESKTOP: the REQUIRED verified flag; MSGR-33.8-DESKTOP: the REQUIRED allowsShots flag');
   assert.deepEqual(capabilities['chats.contact'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string',
-    verified: 'boolean' } }, 'MSGR-30.3-DESKTOP: the REQUIRED verified flag of a picker contact');
+    verified: 'boolean', allowsShots: 'boolean' } }, 'MSGR-30.3-DESKTOP: the REQUIRED verified flag of a picker contact; MSGR-33.8-DESKTOP: its allowsShots');
   assert.deepEqual(capabilities['chats.start'], { request: { ref: 'string' }, response: { schemaVersion: 'number', started: 'boolean', ref: 'string' } });
   for (const channel of ['chats.status', 'chats.list', 'chats.contact', 'chats.start']) {
     for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {

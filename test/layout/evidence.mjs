@@ -11,6 +11,7 @@ import { pressCheck, pressMotionCheck } from './press.mjs';
 import { disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
 import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
+import { shotsDotChecks } from './shots-dot.mjs';
 import { verifiedBadgeChecks } from './verified-badge.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
@@ -35,7 +36,9 @@ import { verifiedBadgeChecks } from './verified-badge.mjs';
 // MSGR-6.11-DESKTOP with a group chat's incoming rows and their author line measured in both themes (text-size.mjs authorScan);
 // MSGR-30.3-DESKTOP with the verified badge on a verified direct row's avatar, in the header and in the contact profile's title
 // measured in both themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/verified-badge.mjs).
-export const ticket = 'MSGR-30.3-DESKTOP';
+// MSGR-33.8-DESKTOP with the screenshot dot on a flagged direct row's 44 px avatar (and the header's and a member's), measured in both
+// themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/shots-dot.mjs).
+export const ticket = 'MSGR-33.8-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -100,7 +103,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-23.20-DESKTOP: New story's script and theme file and the probe's measurement of it.
   'src/renderer/story-compose.js', 'src/renderer/story-compose.css', 'test/layout/story-compose.mjs',
   // MSGR-30.3-DESKTOP: the verified badge component and theme file, and the probe's measurement of it.
-  'src/renderer/verified-badge.js', 'src/renderer/verified-badge.css', 'test/layout/verified-badge.mjs']);
+  'src/renderer/verified-badge.js', 'src/renderer/verified-badge.css', 'test/layout/verified-badge.mjs',
+  // MSGR-33.8-DESKTOP: the screenshot dot component and theme file, and the probe's measurement of it.
+  'src/renderer/shots-dot.js', 'src/renderer/shots-dot.css', 'test/layout/shots-dot.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -170,8 +175,9 @@ export const fixtureRows = Object.freeze([
   { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct', time: '14:06', preview: 'Call me when you’re free', unread: '1', verified: 'true' },
   { title: 'Note to Self', initials: 'NS', tint: '', kind: 'direct', time: 'Pinned', preview: 'Boarding pass.pdf' },
   { title: 'Dad', initials: 'DK', tint: 'blue', kind: 'direct', time: '11:15', preview: 'Voice message · 0:42' },
-  { title: 'Family', initials: 'FA', tint: 'purple', kind: 'group', time: 'Yesterday', preview: 'Sofia sent 6 photos' },
-  { title: 'Jonas Reyes', initials: 'JR', tint: '', kind: 'direct', time: 'Yesterday', preview: 'Missed voice call' },
+  // MSGR-33.8-DESKTOP: Jonas Reyes is the flagged DIRECT contact (the dot on his avatar); Family, a GROUP, is flagged too, to prove a group never wears it.
+  { title: 'Family', initials: 'FA', tint: 'purple', kind: 'group', time: 'Yesterday', preview: 'Sofia sent 6 photos', shots: 'true' },
+  { title: 'Jonas Reyes', initials: 'JR', tint: '', kind: 'direct', time: 'Yesterday', preview: 'Missed voice call', shots: 'true' },
   { title: 'Priya Lal', initials: 'PL', tint: '', kind: 'direct', time: 'Mon', preview: 'Draft: I can cover Thursday if' }]);
 /** Controlled transcript and details content from the same artboard. */
 export const fixtureTranscript = Object.freeze({ system: 'Ines Vidal added Priya Lal',
@@ -239,6 +245,7 @@ export const requiredChecks = Object.freeze([
   rowPressCheck,
   disabledPressCheck,
   ...verifiedBadgeChecks,
+  ...shotsDotChecks,
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',

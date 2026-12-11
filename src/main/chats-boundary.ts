@@ -49,24 +49,31 @@ const preview = (text: string) => {
   return line.length > maxPreview ? `${line.slice(0, maxPreview - 1)}…` : line;
 };
 type ListView = CapabilityContract['chats.list']['response'];
-const view = (r: ChatRow, now: number, activity: number, phrase: string | undefined, verified: boolean): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title,
+const view = (r: ChatRow, now: number, activity: number, phrase: string | undefined, verified: boolean, allowsShots: boolean): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title,
   kind: r.kind, onTop: r.pinned, timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: preview(r.draft), activity,
-  composing: phrase !== undefined, composingPhrase: phrase ?? '', verified });
+  composing: phrase !== undefined, composingPhrase: phrase ?? '', verified, allowsShots });
 const missing: ListView = Object.freeze({ schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '', unreadCount: 0,
-  mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false });
+  mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false, allowsShots: false });
 /** MSGR-22.5-DESKTOP: the typing service's chat-list read (MSGR-22.3-DESKTOP: typing.ts rowViews(), ref -> group phrase or ''). */
 export type ChatsTyping = Readonly<{ rowViews(members?: readonly ChatMember[]): ReadonlyMap<string, string> }>;
 /** MSGR-30.3-DESKTOP: safety-numbers.ts verifiedPeers() (main process only): the subset of the asked acis whose safety number is marked verified now. */
 export type ChatsVerified = Readonly<{ verifiedPeers(acis: readonly string[]): ReadonlySet<string> }>;
+/**
+ * MSGR-33.8-DESKTOP: profile.ts allowsShots() (main process only): the subset of the asked acis whose stored profile carries the "allow
+ * screenshots" flag. derive() asks ONCE, for the same deduped acis as verifiedPeers(); only a DIRECT row's peer or a picker contact can
+ * show it (a group, Note to Self, a missing row, a reader that throws or answers anything but a Set show nobody). Digested into the revision.
+ */
+export type ChatsShots = Readonly<{ allowsShots(acis: readonly string[]): ReadonlySet<string> }>;
 /** 32-bit FNV-1a: a change detector over what the rows show, not a secret. */
 const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0; return h; };
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
 
-type SnapshotContact = PickerContact & Readonly<{ verified: boolean }>;
+type SnapshotContact = PickerContact & Readonly<{ verified: boolean; allowsShots: boolean }>;
 type Snapshot = { linked: boolean; rows: readonly ListView[]; requests: number; contacts: readonly SnapshotContact[]; revision: number };
 
 export function chatsBoundary(chats: () => Chats, now: () => number, profileRevision: () => number = () => 0,
-  typing: () => ChatsTyping | null = () => null, verified: () => ChatsVerified | null = () => null): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
+  typing: () => ChatsTyping | null = () => null, verified: () => ChatsVerified | null = () => null,
+  shots: () => ChatsShots | null = () => null): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
   let snapshot: Snapshot | null = null, tokens = 0;
   // MSGR-19.3-DESKTOP: a row's `activity` is an opaque per-launch token, never a time: it takes the next number whenever
   // the row's latest activity time moves (rows that moved together numbered oldest first), so the renderer can see which
@@ -100,8 +107,16 @@ export function chatsBoundary(chats: () => Chats, now: () => number, profileRevi
       const answer = verified()?.verifiedPeers([...new Set([...listed.flatMap((_, i) => directAci(i) ?? []), ...contactAcis])]);
       if (answer instanceof Set) verifiedAcis = answer;
     } catch { /* nobody verified */ }
-    const rows = listed.map((r, i) => { const aci = directAci(i); return view(r, at, activity[i] ?? 0, typingViews.get(r.ref), aci !== null && verifiedAcis.has(aci)); }), requests = o.requests;
-    const contacts = o.contacts.slice(0, maxPickerContacts).map((c, i): SnapshotContact => Object.freeze({ ...c, verified: verifiedAcis.has(contactAcis[i] ?? '') }));
+    // MSGR-33.8-DESKTOP: ONE allowsShots() read over the same deduped acis; a reader that throws or answers anything but a Set shows nobody.
+    let shotsAcis: ReadonlySet<string> = new Set();
+    try {
+      const answer = shots()?.allowsShots([...new Set([...listed.flatMap((_, i) => directAci(i) ?? []), ...contactAcis])]);
+      if (answer instanceof Set) shotsAcis = answer;
+    } catch { /* nobody shows the dot */ }
+    const rows = listed.map((r, i) => { const aci = directAci(i);
+      return view(r, at, activity[i] ?? 0, typingViews.get(r.ref), aci !== null && verifiedAcis.has(aci), aci !== null && shotsAcis.has(aci)); }), requests = o.requests;
+    const contacts = o.contacts.slice(0, maxPickerContacts).map((c, i): SnapshotContact =>
+      Object.freeze({ ...c, verified: verifiedAcis.has(contactAcis[i] ?? ''), allowsShots: shotsAcis.has(contactAcis[i] ?? '') }));
     // MSGR-19.3-DESKTOP: rows carry the activity token, so a message that leaves a row looking the same (the same minute, an
     // unread count read back to where it was) still moves the revision once.
     snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts, profileRevision()])) };
@@ -123,8 +138,8 @@ export function chatsBoundary(chats: () => Chats, now: () => number, profileRevi
     'chats.list': ({ index }: { index: number }) => (inRange(index, maxListedChats) ? current().rows[index] : undefined) ?? missing,
     'chats.contact': ({ index }: { index: number }) => {
       const contact = inRange(index, maxPickerContacts) ? current().contacts[index] : undefined;
-      return contact ? { schemaVersion: 1, found: true, ref: contact.ref, name: contact.name, verified: contact.verified }
-        : { schemaVersion: 1, found: false, ref: '', name: '', verified: false };
+      return contact ? { schemaVersion: 1, found: true, ref: contact.ref, name: contact.name, verified: contact.verified, allowsShots: contact.allowsShots }
+        : { schemaVersion: 1, found: false, ref: '', name: '', verified: false, allowsShots: false };
     },
     'chats.start': async ({ ref }: { ref: string }) => {
       const row = await chats().start(ref);

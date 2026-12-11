@@ -15,6 +15,8 @@ import type { DeviceAuth } from './unlink.js';
  *     uploadUrl, uploadHeaders: {content-length}}; the answer is re-derived WHOLE (exactly those keys, an avatarKey of the
  *     server's avatars/<this aci>/<22 base64url> form, an https URL, exactly the signed content-length the request named) or
  *     refused (`offline`). The presigned PUT itself is attachment-ports.ts signedTransfer.put (exactly the signed headers).
+ *   - MSGR-33.8-DESKTOP: the body NEVER carries the phone-owned screenshots-flag field (MSGR-33.2-SERVER: an omitted one keeps
+ *     the stored value, so a desktop save never resets the phone's setting); desktop only reads it (profile.ts), never writes it.
  * Ciphertexts, the avatarKey and the signed URL never leave the main process except in these requests; nothing is logged.
  */
 type Authed = (method: 'GET' | 'DELETE' | 'PUT' | 'POST', path: string, auth: DeviceAuth, body?: string) => Promise<{ status: number; body: Uint8Array }>;

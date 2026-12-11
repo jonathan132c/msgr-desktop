@@ -177,6 +177,8 @@
       node.setAttribute('aria-label', many ? `Window ${i + 1}: ${title}` : 'Conversation');
       if (p === null) return;
       write(p.name, title); write(p.avatar, d.initials || ''); p.avatar.className = tints.includes(d.tint) ? `avatar tint-${d.tint}` : 'avatar';
+      // MSGR-33.8-DESKTOP: the preview header's avatar wears the dot the row (chats.js) says its direct person allows.
+      window.msgrShotsDot?.mark(p.avatar, d.allowsShots === 'true' && d.kind === 'direct', title, 'hidden');
       write(p.num, String(i + 1)); p.num.title = `Window ${i + 1}`; p.num.hidden = !many; p.close.hidden = !many;
       p.close.setAttribute('aria-label', `Close window ${i + 1}`); write(p.field, `Message ${title}`); p.field.setAttribute('aria-label', `Message ${title}`);
     });

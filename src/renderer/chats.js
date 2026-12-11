@@ -115,6 +115,12 @@
     d.verified = String(verified);
     p.avatar.className = d.tint ? `avatar tint-${d.tint}` : 'avatar'; write(p.avatar, d.initials);
     window.msgrVerifiedBadge?.mark(p.avatar, verified, title);
+    // MSGR-33.8-DESKTOP: the screenshot dot on a DIRECT person's avatar (top-left), after the badge it defers to. chats.list decides
+    // (`allowsShots`); the kind is re-checked here, so a group or Note to Self row never wears it. The row is role=option (its
+    // children are presentational), so "allows screenshots" also joins the row's label below.
+    const shots = r.allowsShots === true && d.kind === 'direct';
+    d.allowsShots = String(shots);
+    window.msgrShotsDot?.mark(p.avatar, shots, title, 'hidden');
     write(p.name, title); write(p.time, time);
     // MSGR-19.3-DESKTOP: what toasts.js's arrival scan compares per row (it reads only rows whose activity moved): the opaque
     // activity token (never the day-relative time label, which a new day changes with no message), unread and mention.
@@ -125,7 +131,7 @@
     p.badge.hidden = unread === 0; write(p.badge, unread === 0 ? '' : String(unread));
     // MSGR-22.5-DESKTOP: the typing phrase joins the label as ONE more phrase while .row-typing shows (MSGR-22.3-DESKTOP: direct
     // and group rows; a group row's phrase is its composingPhrase, "Ines is typing" / "Ines and Jonas are typing" / "3 people are typing").
-    p.label = [title, verified ? 'verified' : '', time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
+    p.label = [title, verified ? 'verified' : '', shots ? 'allows screenshots' : '', time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
     const group = d.kind === 'group' && typeof r.composingPhrase === 'string' && r.composingPhrase !== '';
     p.typing = r.composing === true && (d.kind === 'direct' || group);
     p.phrase = group ? r.composingPhrase : 'typing';

@@ -58,8 +58,9 @@ const reregister = (f) => {
 test('MSGR-30.3 registry: chats.list and chats.contact gain exactly the REQUIRED boolean verified, and no aci, key or number field', () => {
   assert.equal(capabilities['chats.list'].response.verified, 'boolean');
   assert.equal(capabilities['chats.contact'].response.verified, 'boolean');
-  assert.deepEqual(Object.keys(capabilities['chats.contact'].response), ['schemaVersion', 'found', 'ref', 'name', 'verified']);
-  assert.deepEqual(Object.keys(capabilities['chats.list'].response).slice(-3), ['composing', 'composingPhrase', 'verified']);
+  // MSGR-33.8-DESKTOP appends the REQUIRED boolean allowsShots after verified on both.
+  assert.deepEqual(Object.keys(capabilities['chats.contact'].response), ['schemaVersion', 'found', 'ref', 'name', 'verified', 'allowsShots']);
+  assert.deepEqual(Object.keys(capabilities['chats.list'].response).slice(-4), ['composing', 'composingPhrase', 'verified', 'allowsShots']);
   assert.deepEqual(Object.keys(capabilities['chats.status'].response), ['schemaVersion', 'linked', 'rows', 'requests', 'contacts', 'revision'], 'chats.status is unchanged');
   for (const channel of ['chats.list', 'chats.contact']) for (const field of Object.keys(capabilities[channel].response)) assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key/i, `${channel}.${field}`);
 });
@@ -180,7 +181,7 @@ test('MSGR-30.3 failure boundaries: an unready store, no peer layer or an unread
 
 test('MSGR-30.3 wiring: main.ts hands chatsBoundary the safety numbers (a dormant port would leave every badge off), and the harness mirrors it', async () => {
   const main = await read('src/main/main.ts'), harness = await read('test/fixtures/messages/harness.mjs');
-  assert.match(main, /chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing, \(\) => safety\)/);
+  assert.match(main, /chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing, \(\) => safety, \(\) => profiles\)/);
   assert.match(harness, /chatsBoundary\(\(\) => h\.chats, \(\) => h\.clock\.now, \(\) => 0, \(\) => typing, \(\) => safety\)/);
   assert.match(await read('src/renderer/index.html'), /<script src="\.\/verified-badge\.js" defer><\/script>/);
   assert.match(await read('src/renderer/index.html'), /<link rel="stylesheet" href="\.\/verified-badge\.css">/);

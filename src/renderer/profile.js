@@ -15,6 +15,10 @@
   let generation = 0, revision = -1, selected = '', rosterRevision = -1, pending = false;
   const el = (tag, cls) => { const node = document.createElement(tag); node.className = cls; return node; };
   const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  // MSGR-33.8-DESKTOP: the screenshot dot (shots-dot.js) from profiles.view's `allowsShots`, re-applied after anything that rewrote the
+  // avatar's text. Chat-row avatars are chats.js's (its chats.list answer); this script marks the header, details portrait, members,
+  // the rail tile and the message-request rows. `rest` is how the avatar looks with no dot ('img' named, or 'hidden' decorative).
+  const dot = (node, answer, label, rest) => window.msgrShotsDot?.mark(node, answer?.found === true && answer.allowsShots === true, label, rest);
   const showName = (text) => { write(detailsName, text); detailsName.hidden = !text; };
   const initials = (name) => name.trim().split(/\s+/u).slice(0, 2).map((word) => [...word][0] ?? '').join('').toUpperCase();
   function clear(node) {
@@ -50,7 +54,7 @@
   }
   function clearDetails() {
     clear(portrait);
-    portrait.hidden = true; about.hidden = true; write(portrait, ''); write(about, '');
+    portrait.hidden = true; about.hidden = true; write(portrait, ''); write(about, ''); dot(portrait, null, '', 'hidden');
     for (const row of [...members.children]) clear(row.firstElementChild);
     roster.hidden = true; members.replaceChildren(); members.removeAttribute('aria-busy'); rosterRevision = -1;
   }
@@ -93,11 +97,13 @@
       paint(portrait, answer, `${ref}:${answer.revision}`);
       write(about, answer.about); about.hidden = !answer.about;
     }
+    dot(portrait, answer, name, 'hidden');
   }
   function memberRow(answer, ref, index) {
     if (!answer.found) return null;
     const row = el('div', 'details-row profile-member'), avatar = el('span', 'avatar avatar-sm'), name = el('span', '');
     avatar.setAttribute('aria-hidden', 'true'); avatar.textContent = initials(answer.name); name.textContent = answer.name;
+    dot(avatar, answer, answer.name, 'hidden');
     row.append(avatar, name);
     return { row, avatar, answer, key: `${ref}:${answer.revision}:${index}` };
   }
@@ -109,6 +115,7 @@
     const current = chats.find((item) => item.ref === ref);
     if (selected !== ref) {
       cancelRefresh(); selected = ref; clear(header); clearDetails(); showName(current?.row.dataset.title || '');
+      dot(header, null, current?.row.dataset.title || 'Unknown', 'img'); // the previous chat's dot never outlives the switch
     }
     const allowed = new Set([...items.map((item) => item.node), header, portrait, rail,
       ...[...members.children].map((row) => row.firstElementChild)]);
@@ -117,7 +124,7 @@
     else if (portrait.hidden) showDetails(null, ref, current.row);
     if (pending) return;
     const first = current ?? items[0];
-    if (!first) { clear(rail); write(rail, ''); rail.setAttribute('aria-label', 'Your profile'); return; }
+    if (!first) { clear(rail); write(rail, ''); rail.setAttribute('aria-label', 'Your profile'); dot(rail, null, 'Your profile', 'img'); return; }
     pending = true;
     const started = generation, valid = () => visible() && generation === started
       && (header.dataset.profileRef || '') === ref && (first.row.parentNode === rows || (requests && !requests.hidden && first.row.parentNode === requestRows));
@@ -126,31 +133,35 @@
       if (!valid()) return;
       if (!answer || answer.state === 'protected') { withdrawPixels(); return; }
       revision = answer.revision;
-      const show = (node, result, target) => {
+      const show = (node, result, target, rest) => {
         if (result.found) paint(node, result, `${target}:${result.revision}`);
         else clear(node);
+        if (rest) dot(node, result, result.name, rest);
       };
-      show(first.node, answer, first.ref);
+      const restOf = (item) => (requests && item.row.parentNode === requestRows ? 'hidden' : undefined);
+      show(first.node, answer, first.ref, restOf(first));
       if (current) {
         const name = answer.found ? answer.name : current.row.dataset.title || 'Unknown';
         write(by('conversation-name'), name);
         header.setAttribute('aria-label', name);
         show(header, answer, ref);
+        dot(header, answer, name, 'img');
         if (!answer.found) clearDetails();
         else showDetails(answer, ref, current.row);
       }
       const own = chats.find((item) => item.row.dataset.kind === 'noteToSelf');
       // MSGR-11.204-DESKTOP nit 11: without a listed Note to Self row the tile stays blank (index.html names the gap).
-      if (!own) { clear(rail); write(rail, ''); }
+      if (!own) { clear(rail); write(rail, ''); dot(rail, null, 'Your profile', 'img'); }
       const jobs = items.filter((item) => item !== first && paintings.get(item.node)?.key !== `${item.ref}:${revision}`)
         .map((item) => ({ ref: item.ref, render: (result) => {
-          if (item.row.parentNode === rows || (requests && !requests.hidden && item.row.parentNode === requestRows)) show(item.node, result, item.ref);
+          if (item.row.parentNode === rows || (requests && !requests.hidden && item.row.parentNode === requestRows)) show(item.node, result, item.ref, restOf(item));
         } }));
       const railKey = own && `${own.ref}:${revision}`;
       const paintRail = (result) => {
         const name = result.found ? result.name : '';
         if (rail.textContent !== initials(name)) { clear(rail); write(rail, initials(name)); }
         rail.setAttribute('aria-label', name || 'Your profile'); show(rail, result, own.ref);
+        dot(rail, result, name || 'Your profile', 'img');
       };
       // The rail tile is the account's own profile: Note to Self's index 0, never its "Note to Self" row label.
       if (own && paintings.get(rail)?.key !== railKey) jobs.push({ ref: own.ref, index: 0, render: paintRail });
