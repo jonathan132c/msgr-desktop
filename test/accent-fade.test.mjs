@@ -168,7 +168,8 @@ test('MSGR-27.16 AC6 named gaps: the Stories viewer (MSGR-23.7) is not built, so
 // hexes read from messages-codec.ts, so a variable re-pointed at the accent or a raw colour is no longer exempt by its name.
 const wireHexes = ((await read('src/main/messages-codec.ts')).split('\n').find((line) => line.startsWith('export const storyBackgrounds = ')) ?? '').match(/#[0-9A-F]{6}\b/g) ?? [];
 assert.equal(wireHexes.length, 6, 'the six story background wire hexes are read from messages-codec.ts');
-const storyWire = (file, raw, value) => file === 'story-compose.css' && /^var\(--sc-bg-(?:moss|ocean|plum|clay|ink|rose)\)$/.test(raw.trim()) && wireHexes.includes(norm(value).toUpperCase());
+// MSGR-23.19-DESKTOP: story-media.css paints the same six words on the My story preview tile / viewer stage through those variables.
+const storyWire = (file, raw, value) => (file === 'story-compose.css' || file === 'story-media.css') && /^var\(--sc-bg-(?:moss|ocean|plum|clay|ink|rose)\)$/.test(raw.trim()) && wireHexes.includes(norm(value).toUpperCase());
 
 // Fill properties of an accent SURFACE. Text, icons (stroke), rings, borders, outlines and box-shadows are not fills.
 const FILL = ['background', 'background-color', 'background-image', 'fill', 'accent-color'];

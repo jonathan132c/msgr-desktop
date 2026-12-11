@@ -135,6 +135,8 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css',
   // MSGR-23.20-DESKTOP: the story poster main.ts composes at launch, the stories channel shapes, and New story's script and theme file.
   'src/main/stories-post.ts', 'src/main/stories-security.ts', 'src/renderer/story-compose.js', 'src/renderer/story-compose.css',
+  // MSGR-23.19-DESKTOP: the My story row's own-story store / answer, its script and its ring / plus / preview styles.
+  'src/main/story-media.ts', 'src/renderer/story-media.js', 'src/renderer/story-media.css',
   // MSGR-23.22-DESKTOP: the custom-list service main.ts composes at launch (the sealed list record) and its typed boundary.
   'src/main/story-lists.ts', 'src/main/story-lists-boundary.ts',
   // MSGR-23.10-DESKTOP: the group-audience service and boundary main.ts composes at launch, and the story lane messages.ts hands out.

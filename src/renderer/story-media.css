@@ -29,3 +29,64 @@
   object-fit: cover;
 }
 #stories-photos, .story-media-actions button, #story-media-file { font: inherit; }
+
+/* MSGR-23.19-DESKTOP: the My story row's profile image. Plus badge: design/msgr/Stories.dc.html line 34 (24 px box, 9 px radius, accent
+   fill (the accent FADE, as every accent fill since MSGR-27.16), on-accent ink, 3 px border in the card's colour, 12 px icon at stroke 3), mirrored to the bottom-LEFT as the ticket says. */
+:root { --own-add-size: 24px; --own-add-radius: 9px; --own-add-border: 3px; --own-add-offset: -4px; --own-add-icon: 12px; --own-add-stroke: 3px; --own-tile-size: 0.5rem; }
+.story-own-add {
+  position: absolute;
+  left: var(--own-add-offset);
+  bottom: var(--own-add-offset);
+  width: var(--own-add-size);
+  height: var(--own-add-size);
+  box-sizing: border-box;
+  border: var(--own-add-border) solid var(--color-neutral-1);
+  border-radius: var(--own-add-radius);
+  background: var(--color-accent-fade);
+  color: var(--color-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.story-own-add .icon { width: var(--own-add-icon); height: var(--own-add-icon); fill: none; stroke: currentColor; stroke-width: var(--own-add-stroke); }
+/* Active: the DesktopStories.dc.html New ring (the existing --st-ring-new token), no plus. */
+.stories-mine[data-own-story="active"] .story-ring-mine { border: var(--st-ring-new) solid var(--color-accent); }
+.stories-mine[data-own-story="active"] .story-own-add { display: none; }
+/* A text story's preview tile: its background word and font, with story-compose.css's six backgrounds. */
+#story-own-thumbnail .story-own-tile {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  overflow: hidden;
+  text-align: center;
+  font-size: var(--own-tile-size);
+  line-height: 1.1;
+  font-family: var(--font-display);
+  color: var(--sc-ink);
+  background: var(--sc-bg-moss);
+}
+#story-own-thumbnail .story-own-tile[data-background="ocean"] { background: var(--sc-bg-ocean); }
+#story-own-thumbnail .story-own-tile[data-background="plum"] { background: var(--sc-bg-plum); }
+#story-own-thumbnail .story-own-tile[data-background="clay"] { background: var(--sc-bg-clay); }
+#story-own-thumbnail .story-own-tile[data-background="ink"] { background: var(--sc-bg-ink); }
+#story-own-thumbnail .story-own-tile[data-background="rose"] { background: var(--sc-bg-rose); }
+#story-own-thumbnail .story-own-tile[data-font="body"] { font-family: var(--font-body); }
+#story-own-thumbnail .story-own-tile[data-font="mono"] { font-family: var(--font-mono); }
+/* The viewer's stage shows a text story as a full tile in the composer's story typography (story-compose.css --sc-text-*); the tile grows
+   past its min-height for a long body (up to 700 characters), and a long word wraps.
+   Named gaps (hasDesign false, no artboard draws the preview or the own viewer): the preview tile's 0.5rem (8 px) text and 2 px padding,
+   and the viewer tile's 12rem min-height, are layout-derived values with no design or token source. */
+#story-own-stage .story-own-tile { min-height: 12rem; display: flex; align-items: center; justify-content: center; padding: var(--space-4); box-sizing: border-box; text-align: center;
+  font-family: var(--font-display); font-size: var(--sc-text-size); font-weight: var(--sc-text-weight); line-height: var(--sc-text-leading);
+  overflow-wrap: anywhere; color: var(--sc-ink); background: var(--sc-bg-moss); }
+#story-own-stage .story-own-tile[data-background="ocean"] { background: var(--sc-bg-ocean); }
+#story-own-stage .story-own-tile[data-background="plum"] { background: var(--sc-bg-plum); }
+#story-own-stage .story-own-tile[data-background="clay"] { background: var(--sc-bg-clay); }
+#story-own-stage .story-own-tile[data-background="ink"] { background: var(--sc-bg-ink); }
+#story-own-stage .story-own-tile[data-background="rose"] { background: var(--sc-bg-rose); }
+#story-own-stage .story-own-tile[data-font="body"] { font-family: var(--font-body); }
+#story-own-stage .story-own-tile[data-font="mono"] { font-family: var(--font-mono); }
