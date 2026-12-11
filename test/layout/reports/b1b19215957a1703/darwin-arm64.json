@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "a2616955ffa7960cfbd23b9e0466ec73055d0dd19df4d38a99b6ea441b39c29e",
-  "startedAt": "2026-12-10T22:40:18.178Z",
+  "sourceDigest": "b1b19215957a17035166184c31734acb09ecc22adfd89ccd83fda2a7b8df08ce",
+  "startedAt": "2026-12-11T00:02:21.027Z",
   "result": "pass",
   "checks": [
     {
@@ -2804,6 +2804,40 @@
           "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
         },
         "rowCount": 1,
+        "groupCount": 1,
+        "groupRow": {
+          "box": {
+            "x": 461,
+            "y": 699,
+            "w": 358,
+            "h": 49,
+            "right": 819,
+            "bottom": 748,
+            "shown": true
+          },
+          "line": "1px",
+          "lineStyle": "solid",
+          "lineColor": "rgb(42, 51, 56)",
+          "title": {
+            "size": "15px",
+            "weight": "600"
+          },
+          "sub": {
+            "size": "12px",
+            "color": "rgb(155, 167, 166)"
+          },
+          "radio": {
+            "w": 20,
+            "h": 20,
+            "border": "2px"
+          },
+          "name": "Tenants Union",
+          "meta": "Group story · 23 members",
+          "checked": "false",
+          "dotImage": "none",
+          "afterList": true,
+          "top": true
+        },
         "row": {
           "box": {
             "x": 461,
@@ -2838,11 +2872,11 @@
         "newRow": {
           "box": {
             "x": 461,
-            "y": 699,
+            "y": 748,
             "w": 358,
             "h": 48,
             "right": 819,
-            "bottom": 747,
+            "bottom": 796,
             "shown": true
           },
           "line": "1px",
@@ -2853,6 +2887,13 @@
         "selected": {
           "checked": "true",
           "mine": "false",
+          "radioBorder": "rgb(242, 244, 241)",
+          "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
+        },
+        "groupSelected": {
+          "checked": "true",
+          "mine": "false",
+          "listChecked": "false",
           "radioBorder": "rgb(242, 244, 241)",
           "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
         },
@@ -2936,6 +2977,40 @@
           "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
         },
         "rowCount": 1,
+        "groupCount": 1,
+        "groupRow": {
+          "box": {
+            "x": 461,
+            "y": 699,
+            "w": 358,
+            "h": 49,
+            "right": 819,
+            "bottom": 748,
+            "shown": true
+          },
+          "line": "1px",
+          "lineStyle": "solid",
+          "lineColor": "rgb(42, 51, 56)",
+          "title": {
+            "size": "15px",
+            "weight": "600"
+          },
+          "sub": {
+            "size": "12px",
+            "color": "rgb(155, 167, 166)"
+          },
+          "radio": {
+            "w": 20,
+            "h": 20,
+            "border": "2px"
+          },
+          "name": "Tenants Union",
+          "meta": "Group story · 23 members",
+          "checked": "false",
+          "dotImage": "none",
+          "afterList": true,
+          "top": true
+        },
         "row": {
           "box": {
             "x": 461,
@@ -2970,11 +3045,11 @@
         "newRow": {
           "box": {
             "x": 461,
-            "y": 699,
+            "y": 748,
             "w": 358,
             "h": 48,
             "right": 819,
-            "bottom": 747,
+            "bottom": 796,
             "shown": true
           },
           "line": "1px",
@@ -2985,6 +3060,13 @@
         "selected": {
           "checked": "true",
           "mine": "false",
+          "radioBorder": "rgb(242, 244, 241)",
+          "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
+        },
+        "groupSelected": {
+          "checked": "true",
+          "mine": "false",
+          "listChecked": "false",
           "radioBorder": "rgb(242, 244, 241)",
           "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
         },
@@ -3068,6 +3150,40 @@
           "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
         },
         "rowCount": 1,
+        "groupCount": 1,
+        "groupRow": {
+          "box": {
+            "x": 461,
+            "y": 699,
+            "w": 358,
+            "h": 49,
+            "right": 819,
+            "bottom": 748,
+            "shown": true
+          },
+          "line": "1px",
+          "lineStyle": "solid",
+          "lineColor": "rgb(42, 51, 56)",
+          "title": {
+            "size": "15px",
+            "weight": "600"
+          },
+          "sub": {
+            "size": "12px",
+            "color": "rgb(155, 167, 166)"
+          },
+          "radio": {
+            "w": 20,
+            "h": 20,
+            "border": "2px"
+          },
+          "name": "Tenants Union",
+          "meta": "Group story · 23 members",
+          "checked": "false",
+          "dotImage": "none",
+          "afterList": true,
+          "top": true
+        },
         "row": {
           "box": {
             "x": 461,
@@ -3102,11 +3218,11 @@
         "newRow": {
           "box": {
             "x": 461,
-            "y": 699,
+            "y": 748,
             "w": 358,
             "h": 48,
             "right": 819,
-            "bottom": 747,
+            "bottom": 796,
             "shown": true
           },
           "line": "1px",
@@ -3117,6 +3233,186 @@
         "selected": {
           "checked": "true",
           "mine": "false",
+          "radioBorder": "rgb(242, 244, 241)",
+          "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
+        },
+        "groupSelected": {
+          "checked": "true",
+          "mine": "false",
+          "listChecked": "false",
+          "radioBorder": "rgb(242, 244, 241)",
+          "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
+        },
+        "dialog": {
+          "rows": [
+            {
+              "box": {
+                "x": 466,
+                "y": 360,
+                "w": 348,
+                "h": 56,
+                "right": 814,
+                "bottom": 416,
+                "shown": true
+              },
+              "radius": "14px",
+              "checked": "true",
+              "check": {
+                "w": 22,
+                "h": 22,
+                "radius": "7px",
+                "border": "2px",
+                "borderColor": "rgb(242, 244, 241)",
+                "image": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
+              }
+            },
+            {
+              "box": {
+                "x": 466,
+                "y": 416,
+                "w": 348,
+                "h": 56,
+                "right": 814,
+                "bottom": 472,
+                "shown": true
+              },
+              "radius": "14px",
+              "checked": "false",
+              "check": {
+                "w": 22,
+                "h": 22,
+                "radius": "7px",
+                "border": "2px",
+                "borderColor": "rgb(74, 86, 91)",
+                "image": "none"
+              }
+            }
+          ],
+          "names": [
+            "Alice Liddell",
+            "Erin Vale"
+          ],
+          "field": {
+            "x": 466,
+            "y": 304,
+            "w": 348,
+            "h": 44,
+            "right": 814,
+            "bottom": 348,
+            "shown": true
+          },
+          "typed": "Weekend crew",
+          "saveEnabled": true,
+          "listMax": "440px"
+        },
+        "dialogOpened": true,
+        "listClosedByEscape": true,
+        "focusOnNew": true,
+        "storyClosedByEscape": true
+      }
+    },
+    {
+      "name": "MSGR-23.10: the Tenants Union row follows the custom list, is at least 48 px with a 1 px solid line top border, a 15 px 600 title, a 12 px muted sub and a 20 px radio with a 2 px border; a real click selects it (accent border, accent-fade dot) and deselects the others",
+      "pass": true,
+      "observed": {
+        "colors": {
+          "line": "rgb(42, 51, 56)",
+          "muted": "rgb(155, 167, 166)",
+          "accent": "rgb(242, 244, 241)",
+          "lineStrong": "rgb(74, 86, 91)",
+          "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
+        },
+        "rowCount": 1,
+        "groupCount": 1,
+        "groupRow": {
+          "box": {
+            "x": 461,
+            "y": 699,
+            "w": 358,
+            "h": 49,
+            "right": 819,
+            "bottom": 748,
+            "shown": true
+          },
+          "line": "1px",
+          "lineStyle": "solid",
+          "lineColor": "rgb(42, 51, 56)",
+          "title": {
+            "size": "15px",
+            "weight": "600"
+          },
+          "sub": {
+            "size": "12px",
+            "color": "rgb(155, 167, 166)"
+          },
+          "radio": {
+            "w": 20,
+            "h": 20,
+            "border": "2px"
+          },
+          "name": "Tenants Union",
+          "meta": "Group story · 23 members",
+          "checked": "false",
+          "dotImage": "none",
+          "afterList": true,
+          "top": true
+        },
+        "row": {
+          "box": {
+            "x": 461,
+            "y": 650,
+            "w": 358,
+            "h": 49,
+            "right": 819,
+            "bottom": 699,
+            "shown": true
+          },
+          "line": "1px",
+          "lineStyle": "solid",
+          "lineColor": "rgb(42, 51, 56)",
+          "title": {
+            "size": "15px",
+            "weight": "600"
+          },
+          "sub": {
+            "size": "12px",
+            "color": "rgb(155, 167, 166)"
+          },
+          "radio": {
+            "w": 20,
+            "h": 20,
+            "border": "2px"
+          },
+          "name": "Close friends",
+          "meta": "Custom list · 2 people",
+          "checked": "false",
+          "dotImage": "none"
+        },
+        "newRow": {
+          "box": {
+            "x": 461,
+            "y": 748,
+            "w": 358,
+            "h": 48,
+            "right": 819,
+            "bottom": 796,
+            "shown": true
+          },
+          "line": "1px",
+          "lineStyle": "solid",
+          "lineColor": "rgb(42, 51, 56)",
+          "text": "New custom list"
+        },
+        "selected": {
+          "checked": "true",
+          "mine": "false",
+          "radioBorder": "rgb(242, 244, 241)",
+          "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
+        },
+        "groupSelected": {
+          "checked": "true",
+          "mine": "false",
+          "listChecked": "false",
           "radioBorder": "rgb(242, 244, 241)",
           "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
         },
@@ -3866,7 +4162,7 @@
               "name": "rail",
               "fill": "raised",
               "input": "mouse",
-              "attempt": 2,
+              "attempt": 1,
               "before": {
                 "rect": [
                   11.5,
@@ -4205,7 +4501,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(155, 167, 166)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -4293,7 +4589,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(155, 167, 166)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -4381,7 +4677,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(155, 167, 166)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -4475,7 +4771,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(155, 167, 166)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -4563,7 +4859,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(155, 167, 166)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -4651,7 +4947,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(155, 167, 166)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -4965,7 +5261,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   1,
                   1,
@@ -5035,7 +5331,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   1,
                   1,
@@ -5105,7 +5401,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   1,
                   1,
@@ -5181,7 +5477,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   1,
                   1,
@@ -5251,7 +5547,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   1,
                   1,
@@ -5321,7 +5617,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   1,
                   1,
@@ -5635,7 +5931,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -5705,7 +6001,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -5775,7 +6071,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -5851,7 +6147,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -5921,7 +6217,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -5991,7 +6287,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -6194,22 +6490,22 @@
               "pixels": [
                 {
                   "side": "top",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 },
                 {
                   "side": "right",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 },
                 {
                   "side": "left",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 }
               ],
@@ -6329,7 +6625,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -6405,7 +6701,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -6481,7 +6777,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -6563,7 +6859,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -6639,7 +6935,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -6715,7 +7011,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -6918,22 +7214,22 @@
               "pixels": [
                 {
                   "side": "top",
-                  "band": 683,
+                  "band": 672,
                   "beyond": 0
                 },
                 {
                   "side": "right",
-                  "band": 683,
+                  "band": 672,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
-                  "band": 683,
+                  "band": 672,
                   "beyond": 0
                 },
                 {
                   "side": "left",
-                  "band": 683,
+                  "band": 672,
                   "beyond": 0
                 }
               ],
@@ -7053,7 +7349,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -7129,7 +7425,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -7205,7 +7501,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -7287,7 +7583,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -7363,7 +7659,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -7439,7 +7735,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(15, 19, 21)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   1,
                   1,
@@ -7777,7 +8073,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -7853,7 +8149,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -7929,7 +8225,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -8011,7 +8307,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -8087,7 +8383,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -8163,7 +8459,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -8554,7 +8850,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -8642,7 +8938,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -8730,7 +9026,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -8824,7 +9120,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -8912,7 +9208,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -9000,7 +9296,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -9314,7 +9610,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -9384,7 +9680,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -9454,7 +9750,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -9530,7 +9826,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -9600,7 +9896,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -9670,7 +9966,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -9984,7 +10280,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -10054,7 +10350,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -10124,7 +10420,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -10200,7 +10496,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -10270,7 +10566,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -10340,7 +10636,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -10678,7 +10974,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -10754,7 +11050,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -10830,7 +11126,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -10912,7 +11208,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -10988,7 +11284,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11064,7 +11360,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11402,7 +11698,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11478,7 +11774,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11554,7 +11850,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11636,7 +11932,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11712,7 +12008,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11788,7 +12084,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -12126,7 +12422,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -12202,7 +12498,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -12278,7 +12574,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -12360,7 +12656,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -12436,7 +12732,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -12512,7 +12808,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -15400,7 +15696,7 @@
               "name": "pinned",
               "fill": "raised",
               "input": "enter",
-              "attempt": 2,
+              "attempt": 1,
               "before": {
                 "rect": [
                   416,
@@ -29091,6 +29387,40 @@
         "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
       },
       "rowCount": 1,
+      "groupCount": 1,
+      "groupRow": {
+        "box": {
+          "x": 461,
+          "y": 699,
+          "w": 358,
+          "h": 49,
+          "right": 819,
+          "bottom": 748,
+          "shown": true
+        },
+        "line": "1px",
+        "lineStyle": "solid",
+        "lineColor": "rgb(42, 51, 56)",
+        "title": {
+          "size": "15px",
+          "weight": "600"
+        },
+        "sub": {
+          "size": "12px",
+          "color": "rgb(155, 167, 166)"
+        },
+        "radio": {
+          "w": 20,
+          "h": 20,
+          "border": "2px"
+        },
+        "name": "Tenants Union",
+        "meta": "Group story · 23 members",
+        "checked": "false",
+        "dotImage": "none",
+        "afterList": true,
+        "top": true
+      },
       "row": {
         "box": {
           "x": 461,
@@ -29125,11 +29455,11 @@
       "newRow": {
         "box": {
           "x": 461,
-          "y": 699,
+          "y": 748,
           "w": 358,
           "h": 48,
           "right": 819,
-          "bottom": 747,
+          "bottom": 796,
           "shown": true
         },
         "line": "1px",
@@ -29140,6 +29470,13 @@
       "selected": {
         "checked": "true",
         "mine": "false",
+        "radioBorder": "rgb(242, 244, 241)",
+        "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
+      },
+      "groupSelected": {
+        "checked": "true",
+        "mine": "false",
+        "listChecked": "false",
         "radioBorder": "rgb(242, 244, 241)",
         "dotImage": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
       },
@@ -29732,7 +30069,7 @@
             "name": "rail",
             "fill": "raised",
             "input": "mouse",
-            "attempt": 2,
+            "attempt": 1,
             "before": {
               "rect": [
                 11.5,
@@ -30071,7 +30408,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(155, 167, 166)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -30159,7 +30496,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(155, 167, 166)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -30247,7 +30584,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(155, 167, 166)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -30341,7 +30678,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(155, 167, 166)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -30429,7 +30766,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(155, 167, 166)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -30517,7 +30854,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(155, 167, 166)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -30831,7 +31168,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 1,
                 1,
@@ -30901,7 +31238,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 1,
                 1,
@@ -30971,7 +31308,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 1,
                 1,
@@ -31047,7 +31384,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 1,
                 1,
@@ -31117,7 +31454,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 1,
                 1,
@@ -31187,7 +31524,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 1,
                 1,
@@ -31501,7 +31838,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -31571,7 +31908,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -31641,7 +31978,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -31717,7 +32054,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -31787,7 +32124,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -31857,7 +32194,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -32060,22 +32397,22 @@
             "pixels": [
               {
                 "side": "top",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               },
               {
                 "side": "right",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               },
               {
                 "side": "bottom",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               },
               {
                 "side": "left",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               }
             ],
@@ -32195,7 +32532,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -32271,7 +32608,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -32347,7 +32684,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -32429,7 +32766,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -32505,7 +32842,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -32581,7 +32918,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -32784,22 +33121,22 @@
             "pixels": [
               {
                 "side": "top",
-                "band": 683,
+                "band": 672,
                 "beyond": 0
               },
               {
                 "side": "right",
-                "band": 683,
+                "band": 672,
                 "beyond": 0
               },
               {
                 "side": "bottom",
-                "band": 683,
+                "band": 672,
                 "beyond": 0
               },
               {
                 "side": "left",
-                "band": 683,
+                "band": 672,
                 "beyond": 0
               }
             ],
@@ -32919,7 +33256,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -32995,7 +33332,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -33071,7 +33408,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -33153,7 +33490,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -33229,7 +33566,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -33305,7 +33642,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(15, 19, 21)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 1,
                 1,
@@ -33643,7 +33980,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -33719,7 +34056,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -33795,7 +34132,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -33877,7 +34214,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -33953,7 +34290,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -34029,7 +34366,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -34420,7 +34757,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -34508,7 +34845,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -34596,7 +34933,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -34690,7 +35027,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -34778,7 +35115,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -34866,7 +35203,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -35180,7 +35517,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -35250,7 +35587,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -35320,7 +35657,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -35396,7 +35733,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -35466,7 +35803,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -35536,7 +35873,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -35850,7 +36187,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -35920,7 +36257,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -35990,7 +36327,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -36066,7 +36403,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -36136,7 +36473,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -36206,7 +36543,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -36544,7 +36881,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -36620,7 +36957,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -36696,7 +37033,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -36778,7 +37115,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -36854,7 +37191,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -36930,7 +37267,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -37268,7 +37605,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -37344,7 +37681,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -37420,7 +37757,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -37502,7 +37839,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -37578,7 +37915,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -37654,7 +37991,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -37992,7 +38329,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -38068,7 +38405,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -38144,7 +38481,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -38226,7 +38563,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -38302,7 +38639,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -38378,7 +38715,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -40981,7 +41318,7 @@
             "name": "pinned",
             "fill": "raised",
             "input": "enter",
-            "attempt": 2,
+            "attempt": 1,
             "before": {
               "rect": [
                 416,
