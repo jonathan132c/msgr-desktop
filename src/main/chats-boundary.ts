@@ -1,5 +1,6 @@
 import type { Chats, ChatMember, ChatRow, PickerContact } from './chats.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
+import { calendarBucket } from './calendar-days.js';
 
 /**
  * The chat list capabilities (MSGR-13.2-DESKTOP), reached only through dispatchCapability(). They return no aci, number,
@@ -32,16 +33,15 @@ export const maxListedChats = 500, maxPickerContacts = 1000;
 const maxPreview = 80;
 const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const two = (n: number) => String(n).padStart(2, '0');
-const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-/** Local time: "HH:MM" today (or ahead of us), "Yesterday", a weekday within the week, else "D Mon" (+ year if not this year). */
+/** Local time: "HH:MM" today (or ahead of us), "Yesterday", a weekday within the week, else "Mon D" (+ ", YYYY" if not this year).
+ * MSGR-34.4-DESKTOP: the cutoffs are calendar-days.ts calendarBucket(), their one owner. */
 export function timeLabel(at: number | null, now: number): string {
   if (at === null) return '';
-  const d = new Date(at), today = new Date(now);
-  const daysAgo = Math.round((midnight(today) - midnight(d)) / 86_400_000);
-  if (daysAgo <= 0) return `${two(d.getHours())}:${two(d.getMinutes())}`;
-  if (daysAgo === 1) return 'Yesterday';
-  if (daysAgo < 7) return days[d.getDay()] ?? '';
-  return `${d.getDate()} ${months[d.getMonth()] ?? ''}${d.getFullYear() === today.getFullYear() ? '' : ` ${d.getFullYear()}`}`;
+  const d = new Date(at), { bucket, otherYear } = calendarBucket(at, now);
+  if (bucket === 'today') return `${two(d.getHours())}:${two(d.getMinutes())}`;
+  if (bucket === 'yesterday') return 'Yesterday';
+  if (bucket === 'days2to6') return days[d.getDay()] ?? '';
+  return `${months[d.getMonth()] ?? ''} ${d.getDate()}${otherYear ? `, ${d.getFullYear()}` : ''}`;
 }
 /** The draft's first non-empty line, whitespace collapsed, at most maxPreview characters. */
 const preview = (text: string) => {

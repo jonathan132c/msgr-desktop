@@ -307,7 +307,7 @@ test('steady cost: a relative time label that changes (a new local day) shows on
     f.clock.now += 5 * 86_400_000;
     await view.poll();
     assert.notEqual(label(), was, 'the label moved with the day');
-    assert.match(label(), /^\d+ [A-Z][a-z]{2}$/);
+    assert.match(label(), /^[A-Z][a-z]{2} \d{1,2}$/, 'a 7+ day label is "Mon D" (MSGR-34.4-DESKTOP)');
   } finally { await f.cleanup(); }
 });
 

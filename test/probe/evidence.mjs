@@ -48,7 +48,7 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-13.1-DESKTOP: the workspace's renderer UI-state script (no authority) and its theme file, loaded by the entrypoint.
   'src/renderer/ui.js', 'src/renderer/workspace.css',
   // MSGR-13.2-DESKTOP: the chat list module and boundary main.ts composes at launch, and the chat list / New message script.
-  'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/renderer/chats.js',
+  'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/main/calendar-days.ts', 'src/renderer/chats.js',
   'src/main/profile.ts', 'src/main/profile-codec.ts', 'src/main/profile-boundary.ts', 'src/renderer/profile.js',
   // MSGR-13.3-DESKTOP: the on-device search module and boundary main.ts composes at launch, and the search script.
   'src/main/search.ts', 'src/main/search-api.ts', 'src/main/search-boundary.ts', 'src/renderer/search.js',

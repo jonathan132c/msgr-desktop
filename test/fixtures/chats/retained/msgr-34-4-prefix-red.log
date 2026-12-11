@@ -1,0 +1,134 @@
+# MSGR-34.4-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: f91e087 (git archive), overlaid with ONLY these test files: test/chats.test.mjs, test/chats-capability.test.mjs, test/calendar-days.test.mjs; built with the base sources.
+# Expected RED: the 7+ days date-form test, the AC3 boundary test, the AC3 production chat-list test, the logs-nothing scan (no calendar-days.ts at the base)
+# and calendar-days.test.mjs at load (ERR_MODULE_NOT_FOUND: a red by absence). Expected GREEN: the cutoffs control test and every other existing test.
+# Command: node --test test/chats.test.mjs test/chats-capability.test.mjs test/calendar-days.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/chats/prefix-red-msgr-34-4.mjs.
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/calendar-days.js' imported from <base>/test/calendar-days.test.mjs
+Did you mean to import "../../dist/main/calendar-days.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/calendar-days.js'
+}
+
+Node.js v26.13.1
+✖ test/calendar-days.test.mjs (240.190875ms)
+✔ the registry gains exactly chats.status, chats.list, chats.contact and chats.start: typed, no aci, hash, number or key field (3.275584ms)
+✔ AC1 production UI: the rows show pinned first then newest, with the Pinned label, unread and @ badges, the draft preview and Note to Self (716.603708ms)
+✖ MSGR-34.4 AC3 the production chat list shows Mon and Dec 3 (500.737084ms)
+✔ AC1 newest changes reorder the list but preserve the selected conversation (same row, still selected, header untouched) (785.754208ms)
+✔ AC1 row states match iOS ChatRowPresenter: "Pinned" only for the pinned Note to Self, the exact unread count, the iOS label (850.960042ms)
+✔ AC1 a state a row no longer carries is hidden, never carried over (badge, mention, draft) (5655.861334ms)
+✔ AC2 New message opens a keyboard-operable picker: arrows move, typing filters locally, Enter starts a NEW conversation and selects it (617.308792ms)
+✔ AC2 starting a contact that already has a thread selects that thread (no duplicate); Escape closes and returns focus (534.468583ms)
+✔ AC2 a pointer user can close the picker: the Close button, or New message again; both return focus to New message (379.958208ms)
+✔ AC2 the picker says why it is empty or did not start: loading, unavailable (not "no contact"), refused (367.677792ms)
+✔ unlinked, New message stays disabled and the picker cannot open; a failed bridge leaves the list as it was (421.835958ms)
+✔ the markup holds the picker, the request row and chats.js; the script adds no global, network or HTML sink and calls only chats.* (5.037666ms)
+✔ AC1 ordering: pinned first, then newest by last activity (never-active last, stable id tie-break); requests counted, never listed (765.627583ms)
+✔ MSGR-19.3-DESKTOP activity token: moves only with a row's latest activity (never with a new day), numbered in activity order, no time (665.644875ms)
+✔ AC1 every named row state through the production dispatcher: pinned, unread, mention, draft, Note to Self, time (633.943875ms)
+✔ AC1 a newer activity reorders the list and changes the revision; the writer keeps the later time and refuses malformed input (648.858917ms)
+✔ AC1 an off-schema local record fails closed (no rows, no start) and is never overwritten (590.064208ms)
+✔ AC2 the picker lists already-synced contacts by display name and an opaque per-launch ref only: no aci, number or hash; pending/blocked excluded (5408.088041ms)
+✔ AC2 a pick names the contact, not a list position: the contact list changing under an open picker never starts someone else (925.881875ms)
+✔ one status poll derives the list once; the rows and contacts it counts are read from that snapshot, not re-derived per index (439.899083ms)
+✔ AC2 starting a contact that already has a conversation returns that row and creates nothing (348.9545ms)
+✔ AC2 starting a new contact creates exactly one accepted direct conversation, idempotent across repeats and concurrent calls (533.489042ms)
+✔ AC2 no network: listing contacts, filtering and starting send no request and queue no message (301.908917ms)
+✔ chats.* refuse malformed payloads and foreign senders, and nothing secret or identifying crosses IPC (383.917958ms)
+✔ unlinked (or before the store opens) the list is empty and nothing can be started (278.887375ms)
+✔ MSGR-34.4 AC1 timeLabel cutoffs: today HH:MM, Yesterday, short weekday (0.296125ms)
+✖ MSGR-34.4 AC1 timeLabel 7+ days reads "Mon D", and ", YYYY" outside the current year (1.259666ms)
+✖ MSGR-34.4 AC3 the chats boundary hands the chat list "Mon" and "Dec 3" at the pinned now (269.212375ms)
+✖ the chats modules log nothing and reach no diagnostics, network or key-adjacent seam (1.792333ms)
+✔ MSGR-11.104 eligibility parity: accepted, accept-key presence, local starts, duplicate direct peers, the shared block rule and non-direct exclusions (260.40925ms)
+✔ MSGR-11.104 tombstone parity: equal/older activity stays hidden; newer activity reopens; local starts retain their start time (265.523625ms)
+✔ MSGR-11.104 read budget: small and larger valid state reads each eligibility record once and never derives drafts (301.012ms)
+✔ MSGR-11.104 fail closed: missing snapshot, invalid records, oversize lists, throwing reads, unlinked and closed stores (211.091375ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 29
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13977.325917
+
+✖ failing tests:
+
+test at test/calendar-days.test.mjs:1:1
+✖ test/calendar-days.test.mjs (240.190875ms)
+  'test failed'
+
+test at test/chats-capability.test.mjs:83:1
+✖ MSGR-34.4 AC3 the production chat list shows Mon and Dec 3 (500.737084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '3 Dec' !== 'Dec 3'
+  
+      at TestContext.<anonymous> (file://<base>/test/chats-capability.test.mjs:91:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '3 Dec',
+    expected: 'Dec 3',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chats.test.mjs:321:1
+✖ MSGR-34.4 AC1 timeLabel 7+ days reads "Mon D", and ", YYYY" outside the current year (1.259666ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '3 Dec' !== 'Dec 3'
+  
+      at TestContext.<anonymous> (file://<base>/test/chats.test.mjs:322:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '3 Dec',
+    expected: 'Dec 3',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chats.test.mjs:331:1
+✖ MSGR-34.4 AC3 the chats boundary hands the chat list "Mon" and "Dec 3" at the pinned now (269.212375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '3 Dec' !== 'Dec 3'
+  
+      at TestContext.<anonymous> (file://<base>/test/chats.test.mjs:339:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '3 Dec',
+    expected: 'Dec 3',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chats.test.mjs:343:1
+✖ the chats modules log nothing and reach no diagnostics, network or key-adjacent seam (1.792333ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/main/calendar-days.ts'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/main/calendar-days.ts' }
