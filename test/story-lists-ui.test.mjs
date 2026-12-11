@@ -204,7 +204,7 @@ test('MSGR-23.22 AC2: a failed save (unavailable, or a rejected call) says "Coul
   const ui = await opened([], { handlers: controlled(service) });
   await openList(ui);
   const [a, b] = ui.people(), save = ui.by('story-list-save'), note = ui.by('story-list-note');
-  assert.equal(note.textContent, ''); assert.equal(note.getAttribute('aria-live'), null, 'a non-live note');
+  assert.equal(note.textContent, ''); assert.equal(note.getAttribute('role'), 'alert', 'the failure line is an alert, as #story-link-note');
   ui.typeName('Close friends'); ui.click(a); ui.click(b);
   for (const next of ['unavailable', 'throw']) {
     mode = next; ui.click(save); await ui.idle(`save ${next}`);
@@ -216,6 +216,25 @@ test('MSGR-23.22 AC2: a failed save (unavailable, or a rejected call) says "Coul
   assert.equal(ui.by('story-list-new').dataset.saves, '2'); assert.equal(creates, 2, 'each attempt was one createList');
   mode = 'saved'; ui.click(save); await ui.idle('saved at last');
   assert.equal(ui.by('story-list-new').hidden, true); assert.equal(note.textContent, '');
+});
+
+test('MSGR-11.242 N1: #story-list-note is an alert, so "Couldn\'t save the list." is announced; Save stays described by it', async () => {
+  let mode = 'unavailable'; const seen = [];
+  const ui = await opened([], { handlers: controlled(stub({ create: async () => { seen.push(ui.by('story-list-note').textContent); if (mode === 'throw') throw new Error('story list refused'); return { state: 'unavailable', ref: '' }; } })) });
+  await openList(ui);
+  const note = ui.by('story-list-note'), save = ui.by('story-list-save'), [a] = ui.people();
+  assert.equal(note.getAttribute('role'), 'alert'); assert.equal(note.getAttribute('aria-live'), null, 'the implicit assertive politeness, no override');
+  assert.equal(save.getAttribute('aria-describedby'), 'story-list-note'); assert.equal(note.textContent, '', 'empty when the dialog opens');
+  ui.typeName('Close friends'); ui.click(a);
+  for (const next of ['unavailable', 'throw']) {
+    mode = next; ui.click(save); await ui.idle(`save ${next}`);
+    assert.equal(ui.by('story-list-note'), note, 'the same node'); assert.equal(note.textContent, "Couldn't save the list.", next);
+  }
+  assert.deepEqual(seen, ['', ''], 'each attempt clears the alert first, so every failure is a fresh insertion');
+  assert.deepEqual(ui.dom.all(ui.by('story-list-new')).filter((n) => n.getAttribute?.('role') === 'alert'), [note], 'the one alert in the dialog');
+  assert.equal(ui.by('story-link-note').getAttribute('role'), 'alert');
+  const compose = ui.by('story-compose-note');
+  assert.deepEqual(['role', 'aria-live', 'aria-atomic'].map((n) => compose.getAttribute(n)), ['status', 'polite', 'true']);
 });
 
 test('MSGR-23.22 AC1 (renderer): a refused post to a list fetches the lists again and drops the stale row', async () => {

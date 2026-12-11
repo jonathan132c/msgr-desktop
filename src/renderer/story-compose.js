@@ -29,7 +29,8 @@
 //     (role=checkbox, data-ref) per accepted direct conversation (stories.listCandidates / stories.listCandidate; "No chats to add
 //     yet." when none). Save is enabled for a non-blank name with at least one row checked and sends ONE stories.createList {name
 //     trimmed, refs the checked refs space-joined}: `saved` closes, fetches the lists again and selects and focuses the new row;
-//     anything else (a rejection included) says "Couldn't save the list." and keeps the input. Cancel or Escape sends nothing and
+//     anything else (a rejection included) says "Couldn't save the list." (#story-list-note is an alert, MSGR-11.242-DESKTOP) and
+//     keeps the input. Cancel or Escape sends nothing and
 //     returns focus to New custom list. Ctrl/Cmd+Enter posts nothing while it is open. Signals: #story-list-new data-state closed |
 //     open | saving | failed and data-saves (answers received).
 //   - Post is disabled while the text is blank; a trusted Ctrl/Cmd+Enter posts too. One post at a time (aria-busy). `posted`
