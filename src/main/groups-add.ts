@@ -31,7 +31,7 @@ import { readApplied, type SyncStore } from './sync.js';
  *     whole); a ref already on the roster answers `stale` with no request; a roster past maxGroupMembers is `invalid`. ONE sealed
  *     journal inbox/group-add {format, groupId, revision, added} is written BEFORE the PATCH of the whole roster plus each added aci
  *     as a member. 200: applied at the answered revision (the added exactly once, the avatar carried), then ONE history row
- *     "You added <first names>" (a `notice` slot, deterministic id system-added:<groupId>:<revision>, never indexed, quoted, edited,
+ *     "You added <first names>" (bounded: addedRowText; best effort, never holding the key or the journal) (a `notice` slot, deterministic id system-added:<groupId>:<revision>, never indexed, quoted, edited,
  *     reacted to or counted unread), then the groupKey 1:1 to ONLY the added people (group-key-handoff.ts, as Create does), then the
  *     journal ends. 403 `forbidden` / 400 `invalid` apply nothing; 409 ONE re-GET applied only when its sealed state authenticates
  *     under the held key (`stale`); no answer `offline` with the journal kept.
@@ -87,11 +87,13 @@ export function mayAdd(group: Pick<SyncedGroup, 'members' | 'permissions'>, aci:
   const role = group.members.find((m) => m.aci === aci)?.role;
   return role === 'admin' || (role === 'member' && group.permissions.addMembers === 'members');
 }
-/** msgr-ios GroupMemberNames.firstName: the first word, "Unknown" when blank. */
-const firstName = (name: string | undefined) => (name ?? '').trim().split(/\s+/)[0] || 'Unknown';
-/** "You added Mara", "You added Mara and Jonas", "You added Mara, Jonas and Dad" (msgr-ios AddMembersPresenter.systemRow). */
+/** msgr-ios GroupMemberNames.firstName: the first word (at most 64 characters), "Unknown" when blank. */
+const firstName = (name: string | undefined) => ((name ?? '').trim().split(/\s+/)[0] || 'Unknown').slice(0, 64);
+/** "You added Mara", "You added Mara and Jonas", "You added Mara, Jonas and Dad" (msgr-ios AddMembersPresenter.systemRow); four or more
+ *  read "You added Mara, Jonas and N others", so the sentence stays far below search.ts's 4096-character notice bound. */
 export function addedRowText(names: readonly (string | undefined)[]): string {
   const first = names.map(firstName);
+  if (first.length > 3) return `You added ${first[0]}, ${first[1]} and ${first.length - 2} others`;
   return `You added ${first.length <= 2 ? first.join(' and ') : `${first.slice(0, -1).join(', ')} and ${first[first.length - 1]}`}`;
 }
 /** msgr-ios AddMembersPresenter.recency on the injected clock (weeks run Monday to Sunday, local time). */
@@ -122,20 +124,24 @@ export function createGroupAdder(ports: GroupAddPorts) {
     if (m.kind !== 'group' || !m.groupId) throw refused();
     return m.group ? { group: m.group, names: m.names } : null;
   };
-  const blocked = (r: Ready, aci: string) => {
-    try { return blockDecides(readAccountState(r.store).versions, readApplied(r.store)?.conversations ?? [], aci); } catch { return true; }
+  /** The shared block rule over ONE read of the account state and the linked state; an unreadable state blocks everyone (fail closed). */
+  const blockReader = (r: Ready): ((aci: string) => boolean) => {
+    try {
+      const versions = readAccountState(r.store).versions, conversations = readApplied(r.store)?.conversations ?? [];
+      return (aci) => { try { return blockDecides(versions, conversations, aci); } catch { return true; } };
+    } catch { return () => true; }
   };
   type Person = { ref: string; aci: string; name: string };
   /** The people the dialog offers NOW (one entry per person): the recent direct chats, newest first, then the offered contacts. */
   function derive(r: Ready, group: SyncedGroup) {
     const recent: (Person & { at: number | null })[] = [], contacts: Person[] = [], seen = new Set<string>();
     const refOf = (aci: string) => personRef(group.groupId, aci);
-    const clamp = (name: string) => (name.trim() === '' ? 'Unknown' : name.slice(0, 1024));
+    const clamp = (name: string) => (name.trim() === '' ? 'Unknown' : name.slice(0, 1024)), blocked = blockReader(r);
     const direct = ports.chats().members().filter((m) => m.row.kind === 'direct' && m.aci !== null && m.aci !== r.aci)
       .sort((a, b) => (b.row.lastActivityAt ?? -1) - (a.row.lastActivityAt ?? -1));
     for (const m of direct) {
       const aci = m.aci as string;
-      if (seen.has(aci) || blocked(r, aci)) continue;
+      if (seen.has(aci) || blocked(aci)) continue;
       seen.add(aci);
       recent.push({ ref: refOf(aci), aci, name: clamp(m.row.title), at: m.row.lastActivityAt });
     }
@@ -144,7 +150,7 @@ export function createGroupAdder(ports: GroupAddPorts) {
       const done = new Set<string>();
       offered.forEach((c, i) => {
         const aci = acis[i] as string;
-        if (aci === r.aci || done.has(aci) || blocked(r, aci)) return;
+        if (aci === r.aci || done.has(aci) || blocked(aci)) return;
         done.add(aci);
         contacts.push({ ref: refOf(aci), aci, name: clamp(c.name) });
       });
@@ -183,20 +189,26 @@ export function createGroupAdder(ports: GroupAddPorts) {
       return true;
     } finally { key.fill(0); }
   };
-  /** After the roster holds the added people: the one deterministic history row, then the groupKey to ONLY them. True once the key left. */
+  /** The "You added ..." sentence from ONE names() answer for every added aci. */
+  const noticeOf = (added: readonly string[], names: (acis: readonly string[]) => ReadonlyMap<string, string>) => {
+    const named = names(added);
+    return addedRowText(added.map((aci) => named.get(aci)));
+  };
+  /** After the roster holds the added people: the one deterministic history row, then the groupKey to ONLY them. True once the key left.
+   *  The row is best effort: a history write that fails never holds the key hand-off or the journal's end (the retry's id is the same). */
   async function finish(r: Ready, record: AddRecord, revision: number): Promise<boolean> {
     const held = readApplied(r.store)?.groups.find((g) => g.groupId === record.groupId);
     if (!held) return true; // the group is gone from this computer: nothing to show or hand over
     const history = ports.history(), chat = ports.chats().members().find((m) => m.groupId === record.groupId);
     if (history && chat) {
-      const names = ports.chats().memberNames(record.added);
-      await history.recordMessageHistory([{ conversationId: chat.id, id: `system-added:${record.groupId}:${record.revision + 1}`, at: ports.now(), outgoing: false,
-        text: '', expiresAt: null, notice: addedRowText(record.added.map((aci) => names.get(aci))) }]);
+      try {
+        await history.recordMessageHistory([{ conversationId: chat.id, id: `system-added:${record.groupId}:${record.revision + 1}`, at: ports.now(), outgoing: false,
+          text: '', expiresAt: null, notice: noticeOf(record.added, (acis) => ports.chats().memberNames(acis)) }]);
+      } catch { /* no row; the key and the journal still go on */ }
     }
     const key = Buffer.from(held.key, 'base64');
     try { return await handOffGroupKey(ports, record.groupId, key, revision, record.added); } finally { key.fill(0); }
   }
-  const noticeOf = (record: AddRecord, found: Found) => addedRowText(record.added.map((aci) => found.names([aci]).get(aci)));
   /** Settles a journalled add against the relay record (ONE GET); true when the journal ended, false when it must stay. */
   async function settle(r: Ready, client: GroupsClient, record: AddRecord): Promise<boolean> {
     const fresh = await client.get(record.groupId);
@@ -268,7 +280,7 @@ export function createGroupAdder(ports: GroupAddPorts) {
               members: [...g.members, ...added.filter((aci) => !g.members.some((m) => m.aci === aci)).map((aci) => ({ aci, role: 'member' as const }))] }));
             await carryInfo(r, group.groupId, group.revision, patched.revision);
             if (await finish(r, record, patched.revision)) await r.store.put('inbox', addRecordId, null);
-            return answer('added', noticeOf(record, found));
+            return answer('added', noticeOf(record.added, found.names));
           }
           if (patched.state === 'stale') {
             const fresh = await client.get(group.groupId);

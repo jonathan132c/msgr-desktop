@@ -160,6 +160,8 @@
 .group-add-list { max-height: var(--ws-picker-max); }
 .group-add-person { min-height: var(--gr-add-row-min); }
 .group-add-person[aria-disabled="true"] { opacity: var(--gr-add-member-opacity); }
+/* An existing member's row is checked but never picked: no picked background (the export's rowBg is accent-soft only for a pick). */
+.group-person.group-add-person[aria-disabled="true"] { background: transparent; }
 .group-add-person[aria-disabled="true"] .group-check { border-color: var(--color-accent); background: var(--color-accent-fade); }
 .group-add-person[aria-disabled="true"] .group-check svg { display: block; }
 .group-add-tile, .group-add-chip-tile { display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 600; background: var(--color-raised); color: var(--color-text); }

@@ -17,6 +17,25 @@ export async function addDora(x, at = null) {
     conversations: [...a.conversations, { id: 'conv-dora', kind: 'direct', recipientAci: dora, title: 'Dora Vance', blocked: false, pinned: false, requestState: 'accepted', timerSeconds: 0 }] });
   if (at !== null) await x.f.h.chats.recordConversationActivity('conv-dora', { at, unreadCount: 0, mentioned: false });
 }
+/** `titles.length` more accepted direct contacts (a contact and a chat each) the relay knows accounts for; answers their acis in order. */
+export async function addPeople(x, titles) {
+  const acis = titles.map((_, i) => `66666666-6666-4666-8666-${String(i + 1).padStart(12, '0')}`);
+  x.relay.accounts.push(...acis);
+  const store = x.f.h.store(), a = readApplied(store);
+  await store.put('profile', 'linked-state', { ...a, contacts: [...a.contacts, ...acis.map((aci, i) => ({ aci, numberHashes: [], username: `p${i}.11` }))],
+    conversations: [...a.conversations, ...acis.map((aci, i) => ({ id: `conv-p${i}`, kind: 'direct', recipientAci: aci, title: titles[i], blocked: false, pinned: false,
+      requestState: 'accepted', timerSeconds: 0 }))] });
+  return acis;
+}
+/** Counts the linked-state reads the member service (groups-add.ts included) makes through its own store port. */
+export function countLinkedReads(x) {
+  const counter = { n: 0 }, views = new WeakMap();
+  x.dialog.storeView = (s) => {
+    if (!views.has(s)) views.set(s, Object.freeze(Object.create(s, { get: { value: (ns, id) => { if (ns === 'profile' && id === 'linked-state') counter.n++; return s.get(ns, id); } } })));
+    return views.get(s);
+  };
+  return counter;
+}
 /** Rewrites the stored Book club (members / permissions) in the applied state. */
 export async function setStored(x, change) {
   const store = x.f.h.store(), a = readApplied(store);

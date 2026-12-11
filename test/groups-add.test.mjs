@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readApplied } from '../dist/main/sync.js';
 import { alice, bob, bookClub, groupsFixture } from './fixtures/groups/state.mjs';
-import { GROUP, add, addDora, candidates, chatOf, dora, keysFor, laneLog, local, noticeRows, pick, setStored, word } from './fixtures/groups/add-helpers.mjs';
+import { GROUP, add, addDora, addPeople, candidates, chatOf, countLinkedReads, dora, keysFor, laneLog, local, noticeRows, pick, setStored, word } from './fixtures/groups/add-helpers.mjs';
 
 // Loaded dynamically so the pre-fix base (no groups-add module) still loads this file and each test goes red on its own (fixtures/groups/prefix-red-msgr-15-6.mjs).
 const { addRecordId, addedRowText, mayAdd, readAddRecord, recency } = await import('../dist/main/groups-add.js').catch(() => ({}));
@@ -21,6 +21,10 @@ test('MSGR-15.6 text rules: first names joined as the phone says them; recency o
   assert.equal(addedRowText(['Mara Okafor', 'Jonas Reyes']), 'You added Mara and Jonas');
   assert.equal(addedRowText(['Mara', 'Jonas', 'Dad']), 'You added Mara, Jonas and Dad');
   assert.equal(addedRowText(['', undefined, '  ']), 'You added Unknown, Unknown and Unknown', 'a blank or missing name reads Unknown');
+  // Review round 1 (PRRT_kwDOVVY93c7CtGeS): bounded whatever the count or the length of a first word.
+  assert.equal(addedRowText(['Mara', 'Jonas', 'Dad', 'Ines']), 'You added Mara, Jonas and 2 others');
+  assert.equal(addedRowText(['x'.repeat(5000)]), `You added ${'x'.repeat(64)}`, 'a first name is clamped');
+  assert.ok(addedRowText(Array.from({ length: 999 }, () => 'y'.repeat(1024))).length <= 200, 'never near the history notice bound');
   const now = new Date(2027, 0, 15, 8, 15).getTime(); // a Friday
   const at = (d, h = 12) => new Date(2027, 0, d, h).getTime();
   assert.deepEqual([recency(at(15, 1), now), recency(at(14, 23), now), recency(at(11), now), recency(at(10, 23), now), recency(at(4), now), recency(at(3), now), recency(null, now)],
@@ -191,6 +195,52 @@ test('MSGR-15.6 AC1 offline: a lost answer keeps the journal; resume() applies a
     await y.members.resume(); await y.settled('refused resume');
     assert.deepEqual([y.group(bookClub), noticeRows(y).length, items.length, readAddRecord(y.f.h.store())], [before, 0, 0, null], 'the record never listed her: the journal ends, nothing is added');
   } finally { await y.cleanup(); }
+});
+
+test('MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): long names keep the "You added ..." row within the history bound; the key reaches every added person and the journal ends', async () => {
+  const x = await groupsFixture();
+  try {
+    const titles = ['A', 'B', 'C', 'D', 'E'].map((c) => c.repeat(1000)), acis = await addPeople(x, titles);
+    const items = laneLog(x), ref = await x.ref(GROUP), answer = await candidates(x, ref);
+    const expected = `You added ${'A'.repeat(64)}, ${'B'.repeat(64)} and 3 others`;
+    assert.deepEqual(await add(x, ref, ...titles.map((t) => pick(answer, 'recent', t))), word('added', expected));
+    await x.settled('long names');
+    assert.deepEqual(noticeRows(x).map((n) => n.notice), [expected], 'ONE bounded row');
+    assert.deepEqual(items.map((i) => i.peerAci), acis, 'the key is handed to every added person');
+    assert.equal(readAddRecord(x.f.h.store()), null, 'the journal ended');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): a history write that fails never blocks the key hand-off or the journal; the next add goes through', async () => {
+  const x = await groupsFixture();
+  try {
+    await addDora(x);
+    const items = laneLog(x), ref = await x.ref(GROUP), answer = await candidates(x, ref);
+    x.dialog.history = { recordMessageHistory: async () => { throw new Error('history refused'); } };
+    assert.deepEqual(await add(x, ref, pick(answer, 'recent', 'Alice Liddell')), word('added', 'You added Alice'));
+    await x.settled('history refused');
+    assert.deepEqual([items.map((i) => i.peerAci), readAddRecord(x.f.h.store()), noticeRows(x).length], [[alice], null, 0], 'key handed over, journal ended, no row');
+    x.dialog.history = null;
+    assert.deepEqual(await add(x, ref, pick(answer, 'recent', 'Dora Vance')), word('added', 'You added Dora'), 'not held by a stuck journal');
+    await x.settled('next add');
+    assert.deepEqual(items.map((i) => i.peerAci), [alice, dora]);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeV): the dialog\'s people cost a constant number of linked-state reads however many people there are', async () => {
+  const reads = async (n) => {
+    const x = await groupsFixture();
+    try {
+      await addPeople(x, Array.from({ length: n }, (_, i) => `Person ${i}`));
+      const ref = await x.ref(GROUP), counter = countLinkedReads(x);
+      const answer = await candidates(x, ref);
+      assert.equal(answer.rows.filter((r) => r.tab === 'recent' && r.name.startsWith('Person ')).length, n, `${n}: every person offered`);
+      return counter.n;
+    } finally { await x.cleanup(); }
+  };
+  const few = await reads(2), many = await reads(40);
+  assert.ok(few > 0, 'the counter sees the reads');
+  assert.equal(many, few, `40 people read the linked state as often as 2 (${many} vs ${few})`);
 });
 
 test('MSGR-15.6: a journal that cannot be settled holds a new add (`unavailable`, no second PATCH); an off-schema journal fails closed and is never overwritten', async () => {

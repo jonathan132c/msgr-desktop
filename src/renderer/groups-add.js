@@ -17,7 +17,8 @@
 //     list; any other answer is said and SHOWN in #group-add-note and keeps the picks (stale also re-reads the people).
 //   - Revocation: groups-members.js's `msgr:group-members` {ref, add} (its 3 s read) closes an open dialog when this account may no
 //     longer add or another group is selected, and a Confirm on a closed dialog sends nothing; the guarantee is the main process's
-//     re-check of the stored roster, this is only the courtesy.
+//     re-check of the stored roster, this is only the courtesy. A lost permission (this event or an allowed:false answer) is also SHOWN
+//     in #group-members-note, and focus moves to #group-add when still shown, else to the Members heading.
 // Every answer is said once in #group-live. Signals: #group-add-dialog data-state (open | closed | done) / data-tab (recent | contacts) /
 // data-selected (count) / data-answer; the rows' aria-checked / aria-disabled.
 (() => {
@@ -28,9 +29,10 @@
   const hint = by('group-add-hint'), cancel = by('group-add-cancel'), confirm = by('group-add-confirm'), closer = by('group-add-close');
   const note = by('group-add-note'), subtitle = by('group-add-subtitle'), picking = by('group-add-picking'), done = by('group-add-done');
   const doneTitle = by('group-add-done-title'), doneCopy = by('group-add-done-copy'), more = by('group-add-more'), back = by('group-add-back');
-  const rows = by('chat-rows'), roster = by('group-members-list');
+  const rows = by('chat-rows'), roster = by('group-members-list'), memberNote = by('group-members-note'), membersTitle = by('group-members-title');
   if (!bridge || !live || !region || !addButton || !dialog || !list || !filter || !noMatch || !footnote || !tabRecent || !tabContacts || !count || !chips
-    || !hint || !cancel || !confirm || !closer || !note || !subtitle || !picking || !done || !doneTitle || !doneCopy || !more || !back || !rows || !roster) return;
+    || !hint || !cancel || !confirm || !closer || !note || !subtitle || !picking || !done || !doneTitle || !doneCopy || !more || !back || !rows || !roster
+    || !memberNote || !membersTitle) return;
   const svgNs = 'http://www.w3.org/2000/svg';
   const say = (text) => { live.textContent = ''; live.textContent = text; };
   const show = (text) => { note.textContent = text; note.hidden = text === ''; if (text === '') delete note.dataset.warn; else note.dataset.warn = 'true'; };
@@ -58,7 +60,17 @@
     t.className = className; t.dataset.tint = String(tint(name)); t.textContent = initials(name); t.setAttribute('aria-hidden', 'true');
     return t;
   };
-  const byRef = (ref) => people.find((p) => p.ref === ref) ?? null;
+  // One Map from person ref to person per answer, so a click or a tab switch never scans the whole list per pick.
+  let index = new Map();
+  const setPeople = (next) => { people = next; index = new Map(next.map((p) => [p.ref, p])); };
+  const byRef = (ref) => index.get(ref) ?? null;
+  /** Lost add permission: close, and say it where a sighted user sees it (#group-members-note), focus on a visible, stable target. */
+  const revoked = () => {
+    shut(false); say(told.forbidden); dialog.dataset.answer = 'forbidden';
+    memberNote.textContent = told.forbidden; memberNote.hidden = false; memberNote.dataset.warn = 'true';
+    if (!addButton.hidden) { addButton.focus(); return; }
+    membersTitle.setAttribute('tabindex', '-1'); membersTitle.focus();
+  };
 
   /** The Confirm label and the Selected pane, from the one selection. */
   const paint = () => {
@@ -122,21 +134,21 @@
     const answer = await bridge.invoke('groups.addCandidates', { ref: to }).catch(() => null);
     if (gen !== generation) return false;
     busy = false; list.removeAttribute('aria-busy'); dialog.removeAttribute('aria-busy');
-    if (answer && answer.found === true && answer.allowed === false) { shut(false); say(told.forbidden); dialog.dataset.answer = 'forbidden'; return false; }
-    if (!answer || answer.found !== true) { people = []; show(told.loadFailed); say(told.loadFailed); dialog.dataset.answer = 'failed'; render(); paint(); return false; }
-    people = answer.rows.map((r) => ({ ref: r.ref, name: r.name, line: r.line, tab: r.tab, member: r.member === true }));
+    if (answer && answer.found === true && answer.allowed === false) { revoked(); return false; }
+    if (!answer || answer.found !== true) { setPeople([]); show(told.loadFailed); say(told.loadFailed); dialog.dataset.answer = 'failed'; render(); paint(); return false; }
+    setPeople(answer.rows.map((r) => ({ ref: r.ref, name: r.name, line: r.line, tab: r.tab, member: r.member === true })));
     for (const ref of [...selected]) { const p = byRef(ref); if (!p || p.member) selected.delete(ref); }
     show(''); render(); paint();
     return true;
   };
   const shut = (restore) => {
-    generation++; busy = false; dialogRef = ''; people = []; query = ''; tab = 'recent'; selected.clear();
+    generation++; busy = false; dialogRef = ''; setPeople([]); query = ''; tab = 'recent'; selected.clear();
     dialog.hidden = true; dialog.dataset.state = 'closed'; dialog.removeAttribute('aria-busy');
     list.textContent = ''; chips.textContent = ''; filter.value = ''; show(''); dialog.dataset.selected = '0'; dialog.dataset.tab = 'recent';
     if (restore) addButton.focus();
   };
   const open = (ref) => {
-    dialogRef = ref; people = []; query = ''; tab = 'recent'; selected.clear(); filter.value = ''; show(''); delete dialog.dataset.answer;
+    dialogRef = ref; setPeople([]); query = ''; tab = 'recent'; selected.clear(); filter.value = ''; show(''); delete dialog.dataset.answer;
     const row = selectedRow();
     subtitle.textContent = `${row?.dataset.title || 'Unknown'} · ${memberLabel()}`;
     showPicking(); dialog.hidden = false; render(); paint();
@@ -153,15 +165,13 @@
   region.addEventListener('msgr:group-members', (event) => {
     known = { ref: String(event.detail?.ref ?? ''), add: event.detail?.add === true };
     if (dialog.dataset.state !== 'closed' && (!known.add || known.ref !== dialogRef)) {
-      const lost = !known.add && known.ref === dialogRef;
-      shut(false);
-      if (lost) { say(told.forbidden); dialog.dataset.answer = 'forbidden'; }
+      if (!known.add && known.ref === dialogRef) revoked(); else shut(false);
     }
   });
   const switchTab = (next) => { tab = next; render(); paint(); };
   tabRecent.addEventListener('click', () => switchTab('recent'));
   tabContacts.addEventListener('click', () => switchTab('contacts'));
-  filter.addEventListener('input', () => { query = filter.value; render(); });
+  filter.addEventListener('input', () => { if (filter.value === query) return; query = filter.value; render(); }); // an unchanged query rebuilds nothing
   list.addEventListener('click', (event) => {
     let row = event.target;
     while (row && row !== list && row.dataset?.ref === undefined) row = row.parentNode;

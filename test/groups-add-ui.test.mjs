@@ -205,6 +205,9 @@ test('MSGR-15.6 AC2 (UI): a revocation while the dialog is open closes it, says 
     ui.tick(); await ui.idle('poll');
     assert.deepEqual([ui.state(), ui.dialog.hidden, ui.dialog.dataset.answer], ['closed', true, 'forbidden'], 'closed by the poll');
     assert.ok(ui.said.includes(notAllowed), 'and said');
+    // Review round 1: SHOWN outside the hidden dialog, and focus lands on a visible, stable target (the add button is hidden now).
+    assert.deepEqual([ui.by('group-members-note').hidden, ui.by('group-members-note').textContent], [false, notAllowed], 'shown in the members note');
+    assert.equal(ui.focused(), ui.by('group-members-title'), 'focus on the Members heading, not dropped');
     ui.click('group-add-confirm'); await ui.idle('late confirm');
     assert.equal(ui.used('groups.addMembers').length, 0, 'a Confirm after the revocation sends nothing');
     assert.equal(x.relay.used('PATCH').length, 0);
@@ -228,6 +231,8 @@ test('MSGR-15.6 AC2 (UI): an answer saying allowed false closes the dialog with 
     await openDialog(ui);
     assert.deepEqual([ui.state(), ui.dialog.dataset.answer, ui.rows().length], ['closed', 'forbidden', 0]);
     assert.ok(ui.said.includes(notAllowed));
+    assert.deepEqual([ui.by('group-members-note').hidden, ui.by('group-members-note').textContent], [false, notAllowed], 'shown, not only said');
+    assert.ok([ui.addButton(), ui.by('group-members-title')].includes(ui.focused()), 'focus on a visible target');
   } finally { await x.cleanup(); }
 });
 
@@ -243,5 +248,7 @@ test('the shipped markup, script order and styles: the dialog is an aria-modal d
   assert.match(html, /http-equiv="Content-Security-Policy"[^>]*script-src 'self'/);
   assert.doesNotMatch(html.slice(html.indexOf('<script src="./groups-add.js"')), /<script src="https?:/);
   for (const rule of ['.group-add[hidden]', '.group-add-dialog[hidden]', '.group-add-person[aria-disabled="true"]']) assert.ok(css.includes(rule), rule);
+  // Review round 1: a member's row (checked AND disabled) never takes the picked background; the selector outranks .group-person[aria-checked="true"].
+  assert.match(css, /\.group-person\.group-add-person\[aria-disabled="true"\] \{ background: transparent; \}/);
   assert.match(css, /\.group-add-tab\[aria-selected="true"\] \{ background: var\(--color-raised\)/);
 });
