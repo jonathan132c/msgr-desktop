@@ -95,7 +95,9 @@ export function chatsBoundary(chats: () => Chats, now: () => number, profileRevi
     const contactAcis = o.contactAcis.slice(0, maxPickerContacts);
     let verifiedAcis: ReadonlySet<string> = new Set();
     try {
-      const answer = verified()?.verifiedPeers([...listed.flatMap((_, i) => directAci(i) ?? []), ...contactAcis]);
+      // MSGR-11.243-DESKTOP nit 3: a peer who is a direct row AND a picker contact is asked once (the answer is a Set, so rows, contacts
+      // and the revision are unchanged), so each peer is evaluated once per poll.
+      const answer = verified()?.verifiedPeers([...new Set([...listed.flatMap((_, i) => directAci(i) ?? []), ...contactAcis])]);
       if (answer instanceof Set) verifiedAcis = answer;
     } catch { /* nobody verified */ }
     const rows = listed.map((r, i) => { const aci = directAci(i); return view(r, at, activity[i] ?? 0, typingViews.get(r.ref), aci !== null && verifiedAcis.has(aci)); }), requests = o.requests;

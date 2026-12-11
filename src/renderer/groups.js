@@ -109,6 +109,10 @@
       // MSGR-30.3-DESKTOP: the artboard's 40 px avatar leads the row, wearing the verified badge for a contact chats.contact says is
       // verified (the shared component; an answer without `verified: true` shows none). The row's own name carries ", verified" once,
       // so the checkbox is never named twice by its content.
+      // MSGR-11.243-DESKTOP nit 4 declined: the tint here is chats.js's answer for c.ref, so it can differ from the same person's chat-list
+      // row. The only key the contact and the row share is the peer's aci, which never crosses IPC (no aci in any answer): c.ref is a
+      // per-launch contact ref (an HMAC of the aci), a row's ref is its conversation's, and a contact may have no row; display names
+      // are not unique. A shared tint key would widen chats.contact / chats.list and their contract, beyond this nit list.
       const avatar = avatarOf(c.ref, name.textContent);
       row.appendChild(avatar);
       window.msgrVerifiedBadge?.mark(avatar, c.verified === true, name.textContent);
