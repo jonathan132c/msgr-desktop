@@ -147,6 +147,8 @@ export function createProfiles(ports: ProfilePorts) {
   const urgentJobs = new Set<string>();
   // MSGR-11.204-DESKTOP nit 7: each contact's last settled resolve (monotonic time and the key it used), for snapshot sweeps.
   const fresh = new Map<string, { at: number; key: string }>();
+  // MSGR-11.250-DESKTOP: when learned() last asked to upgrade each contact's legacy /1 record (monotonic time and the key it asked for).
+  const legacyAsked = new Map<string, { at: number; key: string }>();
   const names = new Map<string, { token: symbol; name: string }>();
   const shotsSeen = new Map<string, { token: symbol; shots: boolean }>();
   let nameStore: SyncStore | null = null;
@@ -334,7 +336,21 @@ export function createProfiles(ports: ProfilePorts) {
       const { needed, changed } = await write(async () => {
         if (!current(r)) return none;
         const previous = readRecord(r.store, aci);
-        if (previous?.learned && previous.key === key) return { needed: previous.legacy || previous.displayKey !== key, changed: false };
+        if (previous?.learned && previous.key === key) {
+          // A key no resolve has displayed yet: every message retries it (a failed first resolve is never throttled).
+          if (previous.displayKey !== key) return { needed: true, changed: false };
+          if (!previous.legacy) return none;
+          // MSGR-11.250-DESKTOP (nit from the MSGR-33.8-DESKTOP review): only the /1 -> /2 upgrade is owed here, and `legacy` clears
+          // only on resolveProfile's final write, so any early exit (transport, decrypt, decode) leaves the record legacy and every
+          // received text would start a fresh urgent GET (plus, with no stored avatar, an avatar download and decode). One ask per
+          // (contact, key) per reconnectInterval on the monotonic clock instead. The window is stamped when the ask is made, not
+          // when it ends, so it bounds every early exit alike. Declined: a permanent latch after a decrypt / decode outcome, since
+          // the relay's record can change; refreshKnown (launch, reconnect, snapshot) still re-resolves as before.
+          const asked = legacyAsked.get(aci), now = ports.monotonic();
+          if (asked?.key === key && now - asked.at < reconnectInterval) return none;
+          legacyAsked.set(aci, { at: now, key });
+          return { needed: true, changed: false };
+        }
         // A pre-/2 record rewritten here keeps a placeholder updatedAt, so the next resolve never takes the `unchanged` shortcut.
         const base = stored(previous ?? empty(key, true));
         await r.store.put('inbox', recordId(aci), { ...base, key, learned: true, updatedAt: previous?.legacy && base.updatedAt ? 'legacy' : base.updatedAt });
@@ -387,7 +403,7 @@ export function createProfiles(ports: ProfilePorts) {
       names.clear(); shotsSeen.clear(); nameStore = null;
       for (const job of jobs.values()) if (job !== active) job.resolve('stopped');
       await running;
-      jobs.clear(); urgentJobs.clear(); fresh.clear();
+      jobs.clear(); urgentJobs.clear(); fresh.clear(); legacyAsked.clear();
       await writes;
     },
   });
