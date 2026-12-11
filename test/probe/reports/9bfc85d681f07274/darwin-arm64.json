@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "dcb2976ef11643d2ed244652a45b68bace13a18b5d799b0cf320c8a51bb63602",
-  "startedAt": "2026-12-11T21:52:12.296Z",
+  "sourceDigest": "9bfc85d681f072743886d96daa41727e16412a101b4095f3328690fac5f98e1b",
+  "startedAt": "2026-12-11T22:22:59.096Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -217,7 +217,7 @@
           "diagnostics-consent.json",
           "diagnostics-key.bin"
         ],
-        "scanned": 54,
+        "scanned": 53,
         "leaks": []
       }
     },
@@ -243,7 +243,7 @@
           "diagnostics-consent.json",
           "diagnostics-key.bin"
         ],
-        "scanned": 56,
+        "scanned": 54,
         "leaks": [],
         "record": [
           {
@@ -468,7 +468,7 @@
       "name": "store: userData and crash-path scan finds no fixture plaintext or key material",
       "pass": true,
       "observed": {
-        "userDataFiles": 62,
+        "userDataFiles": 59,
         "storeFiles": 6,
         "crashDumpFiles": 0,
         "hits": 0
@@ -915,7 +915,7 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "4617bb8f35d020efe5a404105bc0d8ccafd189d2ae133d306ba26e4680b124b0"
+            "sha256": "04a60151240ad0e97e0a85b9758534cfc501a8fae74ffe1d41af8a13051890ca"
           },
           {
             "file": "darwin-arm64-preview-loading.png",
@@ -1037,6 +1037,6 @@
       }
     }
   ],
-  "finishedAt": "2026-12-11T21:52:42.059Z",
+  "finishedAt": "2026-12-11T22:23:10.281Z",
   "result": "pass"
 }
