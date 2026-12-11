@@ -73,6 +73,12 @@ test('MSGR-11.161 N1 the launch digest covers message-send-state.ts, which messa
   assert.match(messages, /from '\.\/message-send-state\.js'/, 'messages.ts imports the send-state module');
   assert.ok(launchSources.includes('src/main/message-send-state.ts'), 'src/main/message-send-state.ts is digested');
 });
+// MSGR-34.4-DESKTOP N1: chats-boundary.ts imports calendar-days.ts at launch, so an edit to it must stale the retained report.
+test('MSGR-34.4 N1 the launch digest covers calendar-days.ts, which chats-boundary.ts imports at launch', async () => {
+  const boundary = await readFile(new URL('src/main/chats-boundary.ts', repoRoot), 'utf8');
+  assert.match(boundary, /from '\.\/calendar-days\.js'/, 'chats-boundary.ts imports the calendar module');
+  assert.ok(launchSources.includes('src/main/calendar-days.ts'), 'src/main/calendar-days.ts is digested');
+});
 // Per-OS floors: a floor without a retained report is INCOMPLETE evidence, reported as a todo, never as passed.
 for (const { floor, reports: wanted } of osFloors) {
   const present = wanted.filter((name) => names.includes(name));

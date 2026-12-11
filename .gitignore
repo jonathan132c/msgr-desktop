@@ -12,6 +12,8 @@ coverage/
 .prefix-red-cross-chat-*
 # prefix-red-msgr-6-13.mjs / broken-candidate-msgr-6-13.mjs scratch dirs (same reason)
 .prefix-red-msgr-6-13/
+# prefix-red-msgr-34-4.mjs scratch dir (same reason)
+.prefix-red-msgr-34-4/
 .broken-candidate-msgr-6-13/
 # python bytecode the gate's .claude/hooks helpers leave behind
 __pycache__/

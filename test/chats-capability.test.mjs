@@ -79,6 +79,19 @@ test('AC1 production UI: the rows show pinned first then newest, with the Pinned
   } finally { await f.cleanup(); }
 });
 
+// MSGR-34.4-DESKTOP AC3: the production renderer shows the boundary's label verbatim (text in the time cell, no layout claim).
+test('MSGR-34.4 AC3 the production chat list shows Mon and Dec 3', async () => {
+  const f = await chatsFixture();
+  try {
+    f.clock.now = Date.UTC(2026, 11, 10, 15, 0);
+    await f.chats.recordConversationActivity('conv-mara', { at: Date.UTC(2026, 11, 7, 14, 2), unreadCount: 0, mentioned: false });
+    await f.chats.recordConversationActivity('conv-jonas', { at: Date.UTC(2026, 11, 3, 14, 2), unreadCount: 0, mentioned: false });
+    const shown = await (await ui(f)).rendered(1);
+    assert.equal(shown.rows.find((r) => r.title === 'Mara Okafor').time, 'Mon');
+    assert.equal(shown.rows.find((r) => r.title === 'Jonas Reyes').time, 'Dec 3');
+  } finally { await f.cleanup(); }
+});
+
 test('AC1 newest changes reorder the list but preserve the selected conversation (same row, still selected, header untouched)', async () => {
   const f = await chatsFixture();
   try {
