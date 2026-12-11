@@ -70,6 +70,23 @@ test('MSGR-33.8 R2 / R3: an msgr-profile/1 record still reads (no flag), is re-r
   } finally { await f.cleanup(); await m.cleanup(); }
 });
 
+test('MSGR-33.8 review nit: a legacy /1 record whose updatedAt is unchanged keeps its stored avatar (no transfer, no decode) and only re-reads the flag', async () => {
+  const m = await messagesFixture(), f = profileFixture(m.h), path = profilePath(alice);
+  try {
+    await resolveAlice(f, wire(peerName, { version: 'v1' }));
+    const stored = recordOf(m, alice), transfers = () => f.requests.filter((call) => call.url === avatarUrl).length, before = transfers();
+    assert.ok(stored.avatar !== null, 'the fixture profile has an avatar');
+    const { shots: _shots, ...legacy } = stored;
+    await m.h.store().put('inbox', `profile/${alice}`, { ...legacy, format: 'msgr-profile/1' });
+    f.responses.set(path, wire(peerName, { version: 'v1', flags: flagsTrueVector }));
+    await f.profiles.refreshKnown('launch');
+    await within(f.profiles.refreshOwn(), 'queued profile jobs drained');
+    assert.equal(transfers(), before, 'the first launch after upgrade fetches no avatar again');
+    const now = recordOf(m, alice);
+    assert.deepEqual([now.format, now.shots, now.avatar], ['msgr-profile/2', true, stored.avatar], 'the flag is picked up, the stored avatar kept');
+  } finally { await f.cleanup(); await m.cleanup(); }
+});
+
 test('MSGR-33.8 R4: an unreadable flag is no dot and never a decrypt outcome; an unreadable name keeps today\'s decrypt and leaves the record', async () => {
   const m = await messagesFixture(), { f, key, aci, put } = ownProfile(m);
   try {
@@ -220,7 +237,7 @@ test('MSGR-33.8 AC5: no console call in the flag\'s source, and the contract rec
   }
   const record = await read('contracts/msgr-33-8-desktop.yaml');
   assert.match(record, /^key: MSGR-33\.8-DESKTOP$/m);
-  for (const entry of ['profiles.view.allowsShots', 'chats.list.allowsShots', 'chats.contact.allowsShots', 'flagsCiphertext', 'msgr-profile-v1/flags', 'msgr-profile/2', 'neverWrites']) {
+  for (const entry of ['profiles.view.allowsShots', 'chats.list.allowsShots', 'chats.contact.allowsShots', 'groups.addCandidates.rows.allowsShots', 'flagsCiphertext', 'msgr-profile-v1/flags', 'msgr-profile/2', 'neverWrites']) {
     assert.ok(record.includes(entry), entry);
   }
   assert.match(record, /^ {2}registrationApi: false$/m);

@@ -55,9 +55,11 @@
     path.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5'); svg.appendChild(path);
     return svg;
   };
-  const tile = (name, className) => {
+  // MSGR-33.8-DESKTOP: a person who allows screenshots wears shots-dot.js's dot (main's `allowsShots`, as groups.js:121 marks it).
+  const tile = (p, className) => {
     const t = document.createElement('span');
-    t.className = className; t.dataset.tint = String(tint(name)); t.textContent = initials(name); t.setAttribute('aria-hidden', 'true');
+    t.className = className; t.dataset.tint = String(tint(p.name)); t.textContent = initials(p.name); t.setAttribute('aria-hidden', 'true');
+    window.msgrShotsDot?.mark(t, p.allowsShots === true, p.name, 'hidden');
     return t;
   };
   // One Map from person ref to person per answer, so a click or a tab switch never scans the whole list per pick.
@@ -88,7 +90,9 @@
       const remove = document.createElement('button');
       remove.type = 'button'; remove.className = 'group-add-remove'; remove.dataset.ref = ref; remove.setAttribute('aria-label', `Remove ${first(p.name)}`);
       remove.appendChild(removeIcon());
-      chip.appendChild(tile(p.name, 'group-add-chip-tile')); chip.appendChild(name); chip.appendChild(remove);
+      const avatar = tile(p, 'group-add-chip-tile');
+      if (avatar.dataset.shots === 'true') name.setAttribute('aria-hidden', 'true'); // the dotted tile already names the person once (profile.js memberRow)
+      chip.appendChild(avatar); chip.appendChild(name); chip.appendChild(remove);
       chips.appendChild(chip);
     }
   };
@@ -115,7 +119,8 @@
       const line = document.createElement('span'); line.className = 'group-add-line'; line.textContent = p.line;
       text.appendChild(name); text.appendChild(line);
       const check = document.createElement('span'); check.className = 'group-check'; check.setAttribute('aria-hidden', 'true'); check.appendChild(tick());
-      row.appendChild(tile(p.name, 'group-add-tile')); row.appendChild(text); row.appendChild(check);
+      if (p.allowsShots === true) row.setAttribute('aria-label', `${p.name}, ${p.line}, allows screenshots`);
+      row.appendChild(tile(p, 'group-add-tile')); row.appendChild(text); row.appendChild(check);
       list.appendChild(row); shown++;
     }
     noMatch.hidden = !(shown === 0 && people.some((x) => x.tab === tab) && q !== ''); noMatch.textContent = noMatch.hidden ? '' : `No one matches "${query.trim()}"`;
@@ -136,7 +141,7 @@
     busy = false; list.removeAttribute('aria-busy'); dialog.removeAttribute('aria-busy');
     if (answer && answer.found === true && answer.allowed === false) { revoked(); return false; }
     if (!answer || answer.found !== true) { setPeople([]); show(told.loadFailed); say(told.loadFailed); dialog.dataset.answer = 'failed'; render(); paint(); return false; }
-    setPeople(answer.rows.map((r) => ({ ref: r.ref, name: r.name, line: r.line, tab: r.tab, member: r.member === true })));
+    setPeople(answer.rows.map((r) => ({ ref: r.ref, name: r.name, line: r.line, tab: r.tab, member: r.member === true, allowsShots: r.allowsShots === true })));
     for (const ref of [...selected]) { const p = byRef(ref); if (!p || p.member) selected.delete(ref); }
     show(''); render(); paint();
     return true;

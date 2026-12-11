@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "9bc59dc240bd342b29db63c85f7e6da4138b99331b88ac54964310bfe9828f5a",
-  "startedAt": "2026-12-11T14:52:18.584Z",
+  "sourceDigest": "1a40b64664aadd80ef14b817db995cdbb1c4b4b42511f36028af261c2560ab95",
+  "startedAt": "2026-12-11T15:48:04.079Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -468,7 +468,7 @@
       "name": "store: userData and crash-path scan finds no fixture plaintext or key material",
       "pass": true,
       "observed": {
-        "userDataFiles": 60,
+        "userDataFiles": 59,
         "storeFiles": 6,
         "crashDumpFiles": 0,
         "hits": 0
@@ -915,7 +915,7 @@
         "screenshots": [
           {
             "file": "darwin-arm64-preview-offer.png",
-            "sha256": "90f2207da3825e44ec6b42ad5b521462e36dc5097175d8fe3a30519019ac41a0"
+            "sha256": "cda4b35a8c7d5671a862c7983455cb0cb4e8d45d834f52cbee11db93137dbdf1"
           },
           {
             "file": "darwin-arm64-preview-loading.png",
@@ -1037,6 +1037,6 @@
       }
     }
   ],
-  "finishedAt": "2026-12-11T14:52:45.643Z",
+  "finishedAt": "2026-12-11T15:48:21.733Z",
   "result": "pass"
 }

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "a8e586846ee48e2494f922669f2d829808da6aba7c01bf0a7ff52540b32ca4cb",
-  "startedAt": "2026-12-11T14:52:58.076Z",
+  "sourceDigest": "aa44efbfc0ad71f7f26fde0f9e69e381bb0d124f5cc40e0bf6f85db2c649a85d",
+  "startedAt": "2026-12-11T15:48:25.076Z",
   "result": "pass",
   "checks": [
     {
@@ -6503,25 +6503,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 98,
+                  "band": 95,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 98,
+                  "band": 95,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 98,
+                  "band": 95,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 98,
+                  "band": 95,
                   "beyond": 0
                 }
               ],
@@ -7231,25 +7231,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 684,
+                  "band": 672,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 684,
+                  "band": 672,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 684,
+                  "band": 672,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 684,
+                  "band": 672,
                   "beyond": 0
                 }
               ],
@@ -32955,25 +32955,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 98,
+                "band": 95,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 98,
+                "band": 95,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 98,
+                "band": 95,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 98,
+                "band": 95,
                 "beyond": 0
               }
             ],
@@ -33683,25 +33683,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 684,
+                "band": 672,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 684,
+                "band": 672,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 684,
+                "band": 672,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 684,
+                "band": 672,
                 "beyond": 0
               }
             ],

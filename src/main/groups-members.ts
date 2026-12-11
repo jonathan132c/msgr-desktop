@@ -70,6 +70,8 @@ export interface GroupMembersPorts {
   history?(): Pick<MessageSearch, 'recordMessageHistory'> | null;
   now?(): number;
   timer?(fn: () => void, ms: number): () => void;
+  /** MSGR-33.8-DESKTOP: forwarded to groups-add.ts (the Add members rows' allowsShots); absent = nobody. */
+  shots?(): { allowsShots(acis: readonly string[]): ReadonlySet<string> } | null;
 }
 
 const refused = () => new Error('group refused');
@@ -95,7 +97,7 @@ export function createGroupMembers(ports: GroupMembersPorts) {
   // MSGR-15.6-DESKTOP: Add members, composed here so main.ts needs no new service (its candidates / Confirm / journal are groups-add.ts's).
   const adder = createGroupAdder({ store: () => ports.store(), context: () => ports.context(), chats: () => ports.chats(), client: () => ports.client(),
     exclusive: (work) => ports.exclusive(work), lane: () => ports.lane?.() ?? null, history: () => ports.history?.() ?? null, now: () => (ports.now ?? Date.now)(),
-    ...(ports.timer ? { timer: ports.timer } : {}) });
+    shots: () => ports.shots?.() ?? null, ...(ports.timer ? { timer: ports.timer } : {}) });
   const memberRef = (groupId: string, aci: string) => mac('member', groupId, aci).slice(0, 32);
   function ready(): Ready | null {
     const store = ports.store(), ctx = ports.context();

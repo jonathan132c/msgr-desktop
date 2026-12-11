@@ -77,6 +77,8 @@ function compose(f, relay, media, dialog) {
     context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth, gone),
     exclusive: (work) => f.h.sync.exclusive(work),
     // MSGR-15.6-DESKTOP: Add members' ports as main.ts composes them (the message path's lane, the search history, the clock); absent on a pre-fix base's createGroupMembers (ignored).
+    // MSGR-33.8-DESKTOP: `dialog.shots` (when set) is the profile flag reader main.ts passes as `() => profiles` (absent = nobody).
+    shots: () => dialog.shots ?? null,
     lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), history: () => dialog.history ?? f.h.search, now: () => f.h.clock.now, timer });
   // MSGR-33.5-DESKTOP: the disband service exactly as main.ts composes it (the same relay client with the wipe's observer, the message
   // path's lane, the production own-device sessions and key-bundle fetch, delivery's sendNow, the initial sync's lane, THE wipe); only its
@@ -110,7 +112,7 @@ export async function groupsFixture(options) {
     exits.push(once(cp, 'exit'));
     return utilityChannel({ postMessage: (m) => cp.send(m), on: (name, listener) => cp.on(name, listener), kill: () => cp.kill() });
   });
-  const dialog = { next: null, opened: 0, laneDown: false, lane: null, history: null, storeView: null, timers: [], disbandTimers: [] };
+  const dialog = { next: null, opened: 0, laneDown: false, lane: null, history: null, storeView: null, shots: null, timers: [], disbandTimers: [] };
   const state = { f, ...compose(f, relay, media, dialog) };
   const x = {
     get f() { return state.f; }, get groups() { return state.groups; }, get members() { return state.members; }, get handlers() { return state.handlers; },

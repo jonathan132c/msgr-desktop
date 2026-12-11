@@ -94,6 +94,13 @@ test('MSGR-33.8 AC3 (shipped CSS cascade): every host wearing the dot stops clip
     const off = await cascadedOn({ ...host, attrs: { ...host.attrs, 'data-shots': 'false' } }, 'overflow');
     assert.notEqual(off?.value, 'visible', `${name}: control, without the dot the host still clips (${off?.selector})`);
   }
+  // The Add members tiles (groups-add.js) never clip; the dot needs them to be its positioned anchor while it shows.
+  const dialog = el('div', 'group-add-dialog', ['group-add']);
+  for (const cls of ['group-add-tile', 'group-add-chip-tile']) {
+    const host = el('span', null, [cls], { 'data-shots': 'true' }, [dialog]);
+    assert.equal((await cascadedOn(host, 'position'))?.value, 'relative', `${cls}: the dot's anchor`);
+    assert.notEqual((await cascadedOn({ ...host, attrs: { 'data-shots': 'false' } }, 'position'))?.value, 'relative', `${cls}: control, no dot no anchor`);
+  }
 });
 
 for (const [name, flags] of [['the false vector', flagsFalseVector], ['no flagsCiphertext at all', undefined],

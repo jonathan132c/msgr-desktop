@@ -6,7 +6,7 @@
 key: MSGR-33.8-DESKTOP
 
 # No new capability channel, preload surface or wire write. The capability change is one REQUIRED boolean on three existing
-# responses:
+# responses (and one Add members row field):
 #   profiles.view {ref, index} -> {..., allowsShots: boolean}: the person the answer names (a direct chat's peer at index -1, a
 #     group member at index n, the account itself at index 0 of Note to Self, the rail tile) has the phone's "allow screenshots"
 #     flag on and readable now; false for a group row, Note to Self as listed (index -1), found: false (the dispatcher refuses a
@@ -14,6 +14,8 @@ key: MSGR-33.8-DESKTOP
 #   chats.list {index} -> {..., allowsShots: boolean}: the same flag for a listed DIRECT row's peer; false for a group, Note to Self
 #     and a missing row.
 #   chats.contact {index} -> {..., allowsShots: boolean}: the same flag for a picker contact; false for a missing one.
+#   groups.addCandidates {ref} -> {..., rows [{..., allowsShots: boolean}]}: the same flag for each person the Add members dialog
+#     (MSGR-15.6) offers, on both tabs (groups-add.ts: ONE allowsShots() read per call; a throw or a non-Set answer marks nobody).
 # chats.status's revision (and profiles.view's) moves exactly once per flag change: the flag is a field of the msgr-profile/2
 # record, so a changed flag is a changed profile (profiles.revision()), and the rows digest it. One allowsShots() read per poll
 # (chats-boundary.ts, the optional sixth port), cached under each record's token, so a poll over unchanged records re-validates
@@ -24,6 +26,7 @@ exposedSurface:
     - profiles.view.allowsShots
     - chats.list.allowsShots
     - chats.contact.allowsShots
+    - groups.addCandidates.rows.allowsShots
   registrationApi: false
   recoveryKeyApi: false
 
@@ -39,7 +42,7 @@ consumes:
 localState:
   stored: 'the contact profile record becomes msgr-profile/2 = the msgr-profile/1 keys plus shots: boolean; a stored /1 record still reads (shots false), is re-resolved once so a stored flag is picked up, and every write is /2'
   failureModel: 'the flag is its own read after name and about: absent, unreadable, tampered or false is no dot and never a decrypt outcome; a name or about that will not open keeps today''s decrypt and leaves the record (flag included); a GET transport failure keeps the stored flag'
-  renderer: 'no new authority: shots-dot.js is a classic deferred script with no bridge, storage or network access and one frozen global (window.msgrShotsDot); the node is built with DOM APIs only (no inline style, CSP unchanged); chats.js, profile.js, contact-profile.js, groups.js and multichat.js read the new field as they read the others'
+  renderer: 'no new authority: shots-dot.js is a classic deferred script with no bridge, storage or network access and one frozen global (window.msgrShotsDot); the node is built with DOM APIs only (no inline style, CSP unchanged); chats.js, profile.js, contact-profile.js, groups.js, groups-add.js and multichat.js read the new field as they read the others'
   noLog: 'nothing in profile-codec.ts, profile.ts, profile-boundary.ts, chats-boundary.ts or shots-dot.js logs'
 
 prerequisites:

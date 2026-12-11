@@ -192,6 +192,9 @@ export function createProfiles(ports: ProfilePorts) {
     if (!current(r)) return 'stopped';
     // A pre-/2 record is re-resolved once, so a flag the relay already holds is picked up.
     if (previous && !previous.legacy && previous.displayKey === key && previous.updatedAt === wire.updatedAt) return settled(aci, key, 'unchanged');
+    // ...but an unchanged legacy record keeps its stored avatar: only the flag needs reading (no transfer, no decode).
+    const keep = previous?.legacy === true && previous.displayKey === key && previous.updatedAt === wire.updatedAt && wire.avatarUrl !== null
+      && previous.avatar !== null;
     const rawKey = Buffer.from(key, 'base64');
     let jpeg: Buffer | null = null, name: string, about: string, shots = false;
     try {
@@ -199,7 +202,7 @@ export function createProfiles(ports: ProfilePorts) {
       about = profileCodec.openText(rawKey, 'about', wire.about);
       // MSGR-33.8-DESKTOP: the flag is its own read: absent, unreadable or false is no dot, and never a 'decrypt' outcome.
       try { shots = wire.flags !== null && profileCodec.openFlags(rawKey, wire.flags) === true; } catch { shots = false; }
-      if (wire.avatarUrl) {
+      if (wire.avatarUrl && !keep) {
         let sealed: Buffer;
         try { sealed = await ports.transfer.get(wire.avatarUrl, avatarMaxSealedBytes, AbortSignal.any([stop.signal, AbortSignal.timeout(avatarDeadlineMs)])); }
         catch { return 'transport'; }
@@ -208,7 +211,7 @@ export function createProfiles(ports: ProfilePorts) {
       }
     } catch { return 'decrypt'; }
     finally { rawKey.fill(0); }
-    let avatar: StoredAvatar | null = null;
+    let avatar: StoredAvatar | null = keep ? previous?.avatar ?? null : null;
     if (jpeg) {
       try {
         const result = await ports.media.prepare(jpeg);
