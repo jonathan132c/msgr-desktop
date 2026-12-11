@@ -32,7 +32,7 @@ const groupPath = /^\/v1\/groups\/([0-9a-f-]{36})$/;
 
 /** Chains the relay onto the message fixture `f` (its h.hooks.route and rosters); `own` is this account's aci. */
 export function groupRelay(f, { own, accounts }) {
-  const relay = { groups: new Map(), calls: [], uploads: [], mode: { create: 'ok', patch: 'ok' }, held: [] }, waiters = [];
+  const relay = { groups: new Map(), calls: [], uploads: [], mode: { create: 'ok', patch: 'ok' }, held: [], accounts }, waiters = [];
   const answer = (method, path, body) => {
     if (method === 'POST' && path === '/v1/groups') {
       relay.calls.push({ method, path, body: JSON.parse(body) });
@@ -100,6 +100,13 @@ export function groupRelay(f, { own, accounts }) {
         for (const [aci, was] of g.members.map((x) => [x.aci, x.role])) {
           if (!next.has(aci) && aci !== own && role !== 'admin') return json(403, error('FORBIDDEN'));
           if (next.has(aci) && next.get(aci) !== was && role !== 'admin') return json(403, error('FORBIDDEN'));
+        }
+        // MSGR-15.6-DESKTOP: group-store.ts patch: ADDING an aci needs permissions.addMembers (admins always, a member only at level `members`,
+        // a pending member never -> 403) and an account the server knows (400 VALIDATION_FAILED); `relay.accounts` is mutable for a test's extra people.
+        for (const aci of next.keys()) {
+          if (g.members.some((x) => x.aci === aci)) continue;
+          if (role !== 'admin' && !(role === 'member' && g.permissions.addMembers === 'members')) return json(403, error('FORBIDDEN'));
+          if (!relay.accounts.includes(aci)) return json(400, error('VALIDATION_FAILED'));
         }
         const roles = [...next.values()];
         if (roles.some((r) => r !== 'pending') && !roles.includes('admin')) return json(400, error('VALIDATION_FAILED'));

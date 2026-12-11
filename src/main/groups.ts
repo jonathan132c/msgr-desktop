@@ -3,15 +3,14 @@ import type { AttachmentRoutes, PickedFile, SignedTransfer } from './attachment-
 import { maxImageBytes } from './attachment-thumbs.js';
 import { chatRef, type Chats } from './chats.js';
 import { timerLabel } from './disappearing.js';
-import { defaultPermissions, encodeCreateBody, encodeGroupKeyDocument, encodePatchBody, groupAvatarLength, groupKeyBytes, maxGroupMembers,
+import { handOffDeadlineMs, handOffGroupKey } from './group-key-handoff.js';
+import { defaultPermissions, encodeCreateBody, encodePatchBody, groupAvatarLength, groupKeyBytes, maxGroupMembers,
   maxGroupText, openGroupState, sealGroupAvatar, sealGroupState, type GroupRecord, type GroupState } from './groups-codec.js';
 import type { GroupsClient } from './groups-ports.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
 import type { MediaDecoder } from './media-decoder.js';
-import { bundleConcurrency } from './messages-api.js';
-import { settledWithin, windowed } from './messages-group.js';
 import type { PinLane } from './pins.js';
-import { isLowerUuid, pad, strictBase64, type SyncedGroup } from './sync-codec.js';
+import { isLowerUuid, strictBase64, type SyncedGroup } from './sync-codec.js';
 import { readApplied, type SyncStore } from './sync.js';
 
 /**
@@ -53,8 +52,8 @@ export const infoFormat = 'msgr-group-info/1';
 export type CreateState = 'created' | 'pending' | 'offline' | 'unconfirmed' | 'refused' | 'unavailable';
 /** How long a group's relay record read for the details panel stands before info() reads it again (member convergence). */
 export const refreshEveryMs = 30_000;
-/** The ONE bound on how long Create (or resume()) waits for the lane to take a new group's keys, whatever the group's size. */
-export const handOffDeadlineMs = 5_000;
+/** The ONE bound on how long Create (or resume()) waits for the lane to take a new group's keys (group-key-handoff.ts owns it). */
+export { handOffDeadlineMs };
 export type EditState = 'saved' | 'forbidden' | 'stale' | 'offline' | 'refused' | 'picture' | 'upload' | 'unavailable';
 export type PickState = 'picked' | 'none' | 'refused' | 'unsupported' | 'failed' | 'unavailable';
 export type PictureChoice = 'keep' | 'new' | 'remove';
@@ -84,9 +83,6 @@ export interface GroupsPorts {
   /** Arms `fn` after `ms` (the hand-off deadline); returns its cancel. Defaults to an unref'd setTimeout. */
   timer?(fn: () => void, ms: number): () => void;
 }
-
-/** The production hand-off timer: unref'd, so a pending deadline never holds the process open. */
-const unrefTimer = (fn: () => void, ms: number) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); };
 
 const refused = () => new Error('group refused');
 const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
@@ -183,32 +179,9 @@ export function createGroups(ports: GroupsPorts) {
     await writeInfo(r, group.groupId, record.revision, state.avatarAttachmentId);
     return true;
   };
-  /** The groupKey document 1:1 to each member over the message path's lane (sealed per device there; retained offline); false
-   *  when the lane is down, so nothing was handed over and the caller keeps the hand-off owed. The members are queued
-   *  bundleConcurrency at a time, each a first attempt (a stalled bundle download holds its queue call at most firstFetchWaitMs,
-   *  the key retained and leaving once that fetch lands), and the caller waits for all of it at most handOffDeadlineMs on the
-   *  injected timer, whatever the group's size (the lane runs one call at a time, so N members can take N x firstFetchWaitMs).
-   *  Past the deadline the queueing goes on in the background, nothing queued twice, under its own key copy zeroed once it
-   *  settled (each document zeroed after its own call). Residual: a quit before the lane took a late member's key loses it.
-   *  MSGR-11.212-DESKTOP nit 1, declined: `doc.toString('base64')` puts the padded key document in an immutable JS string no code
-   *  can wipe. It is the lane's own contract: messages.ts pinLane's queue() takes the document as a base64 string and keeps it in
-   *  the sealed (encrypted-at-rest) progress record for the offline re-send (messages-progress.ts Retained.doc), so the only real
-   *  fix is a Buffer-typed lane contract across messages-api.ts / messages-progress.ts / outbox.ts, a cross-module change outside a
-   *  nit ticket; a shorter-lived string would still be unwipeable. The zeroing claim covers the Buffers this module owns (key,
-   *  held, doc), zeroed on every path. The same holds for CreateRecord's base64 key / stateCiphertext, which the sealed
-   *  idempotency record must keep durably by design. */
-  const handOff = async (groupId: string, key: Buffer, revision: number, members: readonly string[]) => {
-    const lane = ports.lane(), r = lane?.ready() ?? null;
-    if (!lane || !r) return false;
-    const held = Buffer.from(key);
-    const work = windowed(members, bundleConcurrency, async (aci) => {
-      const doc = pad(encodeGroupKeyDocument(groupId, held, revision));
-      try { await lane.queue(r, { peerAci: aci, timestamp: lane.stamp(), doc: doc.toString('base64') }, true); } catch { /* retained by the lane or refused */ } finally { doc.fill(0); }
-      return true;
-    }, () => false).finally(() => held.fill(0));
-    await settledWithin(work, handOffDeadlineMs, ports.timer ?? unrefTimer, 'late' as const);
-    return true;
-  };
+  /** The groupKey document 1:1 to each member over the message path's lane: group-key-handoff.ts (MSGR-15.6-DESKTOP moved it there
+   *  unchanged, with its MSGR-11.212-DESKTOP nit-1 note, so Add members hands the key to only the newly added people the same way). */
+  const handOff = (groupId: string, key: Buffer, revision: number, members: readonly string[]) => handOffGroupKey(ports, groupId, key, revision, members);
 
   async function finish(r: Ready, record: CreateRecord): Promise<CreateState> {
     let done = record;

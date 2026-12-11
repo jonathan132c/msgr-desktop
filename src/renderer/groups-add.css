@@ -1,0 +1,8 @@
+/* MSGR-15.6-DESKTOP: the Add members dialog's two colour literals, design/exports/DesktopAddMembers.dc.html's own scrim and dialog
+   shadow (tokens.css has no scrim or shadow token). They live here, apart from groups.css, so groups.css keeps its "no colour outside
+   tokens.css" guard whole (test/groups-ui.test.mjs), as story-compose.css holds its own --sc-scrim. groups.css uses them only through
+   var(--gr-add-scrim) / var(--gr-add-shadow); test/groups-add-contract.test.mjs pins both against the export byte for byte. */
+:root {
+  --gr-add-scrim: rgba(5, 7, 8, 0.75);
+  --gr-add-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
