@@ -1,0 +1,83 @@
+# MSGR-11.243-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: aa5baee2de90da174139dfa0d2b335cebb469a9d (git archive), overlaid with ONLY these test files: test/verified-badge.test.mjs, test/fixtures/verified-badge/accname.mjs, test/fixtures/verified-badge/css.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/groups/groups-ui.mjs, test/fixtures/settings/dom.mjs, contracts/msgr-30-3-desktop.yaml, design/exports/DesktopContactInfo.dc.html; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11.243 test/verified-badge.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/verified-badge/prefix-red.mjs.
+✖ MSGR-11.243 N1 (nit 1): the peer layer is built only once a candidate has a verify:<aci> key; an idle poll builds none, and a null or throwing layer still verifies nobody (3310.36325ms)
+✖ MSGR-11.243 N2 (nit 2): verifiedPeers() reads the account state ONCE per call however many peers are verified, and status() still reads verify:<aci> lazily (3745.700417ms)
+✖ MSGR-11.243 N3 (nit 3): a direct row that is also a picker contact is asked about ONCE: the verifiedPeers() list has no duplicate, and the answers are unchanged (3501.247958ms)
+✖ MSGR-11.243 N4 (nit 4 declined): the Add members avatar tint keeps chats.js's answer for c.ref, and the call site says why a shared tint key was not added (0.661625ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13024.954791
+
+✖ failing tests:
+
+test at test/verified-badge.test.mjs:309:1
+✖ MSGR-11.243 N1 (nit 1): the peer layer is built only once a candidate has a verify:<aci> key; an idle poll builds none, and a null or throwing layer still verifies nobody (3310.36325ms)
+  AssertionError [ERR_ASSERTION]: no verify key, so no PeerSessions is built for the poll
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:315:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge.test.mjs:328:1
+✖ MSGR-11.243 N2 (nit 2): verifiedPeers() reads the account state ONCE per call however many peers are verified, and status() still reads verify:<aci> lazily (3745.700417ms)
+  AssertionError [ERR_ASSERTION]: ONE account-state read for both candidates
+  
+  3 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:341:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge.test.mjs:351:1
+✖ MSGR-11.243 N3 (nit 3): a direct row that is also a picker contact is asked about ONCE: the verifiedPeers() list has no duplicate, and the answers are unchanged (3501.247958ms)
+  AssertionError [ERR_ASSERTION]: Alice (a direct row AND a picker contact) appears once
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:361:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/verified-badge.test.mjs:370:1
+✖ MSGR-11.243 N4 (nit 4 declined): the Add members avatar tint keeps chats.js's answer for c.ref, and the call site says why a shared tint key was not added (0.661625ms)
+  AssertionError [ERR_ASSERTION]: the decline is a comment directly above the call
+      at TestContext.<anonymous> (file://<base>/test/verified-badge.test.mjs:377:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '// MSGR-30.3-DESKTOP: the artboard\'s 40 px avatar leads the row, wearing the verified badge for a contact chats.contact says is // verified (the shared component; an answer without `verified: true` shows none). The row\'s own name carries ", verified" once, // so the checkbox is never named twice by its content.',
+    expected: /MSGR-11\.243-DESKTOP nit 4 declined/,
+    operator: 'match',
+    diff: 'simple'
+  }
