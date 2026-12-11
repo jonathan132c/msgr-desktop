@@ -66,7 +66,7 @@ export function storyMedia(
       const row = own[index]!;
       if (row.text && !row.attachment) {
         const background = storyBackgroundNames[(storyBackgrounds as readonly string[]).indexOf(row.text.background)];
-        if (!background || !(stories().stored() ?? []).some((item) => item.authorAci === author && item.timestamp === row.timestamp)) return answer('none', own.length, revision);
+        if (!background) return answer('none', own.length, revision);
         return live() ? { ...answer('ready', own.length, revision), kind: 'text', text: row.text.body, background, font: row.text.font } : answer('protected');
       }
       const file = decodeFile(row.attachment);

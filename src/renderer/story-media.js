@@ -66,6 +66,10 @@
         if (latest?.state === 'ready') {
           show(thumbnail, latest, false);
           thumbnailRevision = latest.revision;
+        } else if (latest?.state === 'none') {
+          // A definitive none is asked again only once the store revision moves; protected or a failed call stays transient.
+          clear(thumbnail);
+          thumbnailRevision = latest.revision;
         } else clearThumbnail();
       }
       latest?.bytes?.fill(0);
@@ -147,11 +151,12 @@
     previous.disabled = index === 0;
     next.disabled = index + 1 >= count;
   };
-  // MSGR-23.19-DESKTOP: with a story, a click on the profile image opens the viewer on the first story in recipient order; a click anywhere
-  // else on the row falls through to story-compose.js's opener (New story).
+  // MSGR-23.19-DESKTOP: with a story, a click on the profile image, or a keyboard / assistive-technology activation of the row (detail 0:
+  // Enter / Space), opens the viewer on the first story in recipient order; a pointer click anywhere else on the row falls through to
+  // story-compose.js's opener (New story), which the header's #stories-compose button also opens.
   mine.addEventListener('click', (event) => {
     if (!event.isTrusted || !count) return;
-    if (!event.target.closest?.('.story-avatar')) return;
+    if (event.detail !== 0 && !event.target.closest?.('.story-avatar')) return;
     event.stopImmediatePropagation();
     viewer.showModal();
     void showOwn(0);

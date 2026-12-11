@@ -170,6 +170,19 @@ test('MSGR-23.19 a missing own copy answers none with the count kept (a local re
   } finally { await r.cleanup(); }
 });
 
+test('MSGR-23.19 a text story answer reads the stories store once', async () => {
+  const r = await rig();
+  try {
+    await r.call('stories.post', text('read once'));
+    let reads = 0;
+    const counted = { ...r.stories, stored: () => { reads++; return r.stories.stored(); } };
+    const own = storyMedia(r.store, r.ownAci, () => counted, () => r.a.h.clock.now);
+    const answer = await own.own(0, true, () => true);
+    assert.deepEqual([answer.state, answer.kind, answer.text], ['ready', 'text', 'read once']);
+    assert.equal(reads, 1, 'one stored() pass per includeMedia answer');
+  } finally { await r.cleanup(); }
+});
+
 test('MSGR-23.19 protected while the screen is locked, text stories included', async () => {
   const r = await rig();
   try {

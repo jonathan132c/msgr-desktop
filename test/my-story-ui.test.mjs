@@ -60,8 +60,9 @@ async function load({ stories = [], lateBridge = false } = {}) {
   const poll = async () => { await idle('the load refresh'); for (const fn of timers.splice(0)) fn(); await idle('the row refresh'); };
   const opened = [];
   mine.addEventListener('click', () => opened.push('compose'));
-  const press = (node, { isTrusted = true } = {}) => {
-    const event = { type: 'click', target: node, isTrusted, stopped: false, stopImmediatePropagation() { this.stopped = true; } };
+  // detail is the click count: 1 for a pointer click, 0 for a keyboard (Enter / Space) or assistive-technology activation.
+  const press = (node, { isTrusted = true, detail = 1 } = {}) => {
+    const event = { type: 'click', target: node, isTrusted, detail, stopped: false, stopImmediatePropagation() { this.stopped = true; } };
     for (let at = node; at; at = at.parentNode) for (const fn of at.listeners.click ?? []) { if (event.stopped) return event; fn(event); }
     return event;
   };
@@ -142,10 +143,46 @@ test('MSGR-23.19 AC4 a click outside the image opens the composer, never the vie
   assert.deepEqual(u.opened, ['compose']);
   assert.equal(u.viewer.open, false);
   u.press(u.mine);
-  assert.deepEqual(u.opened, ['compose', 'compose'], 'the row itself (padding, a keyboard activation) also opens the composer');
+  assert.deepEqual(u.opened, ['compose', 'compose'], 'a pointer click on the row itself (padding) also opens the composer');
   assert.equal(u.viewer.open, false);
   u.press(u.avatar, { isTrusted: false });
+  u.press(u.mine, { isTrusted: false, detail: 0 });
   assert.equal(u.viewer.open, false, 'a script-made click opens nothing');
+});
+
+test('MSGR-23.19 AC3 a keyboard or assistive-technology activation of the row (detail 0) opens the viewer', async () => {
+  const u = await load({ stories: [text('first posted'), text('second posted')] });
+  await u.poll();
+  const event = u.press(u.mine, { detail: 0 });
+  await u.idle('the viewer\'s first story by keyboard');
+  assert.equal(event.stopped, true, 'the New story opener is not reached');
+  assert.deepEqual(u.opened, []);
+  assert.equal(u.viewer.open, true);
+  assert.equal(u.by('story-own-stage').children[0]?.textContent, 'first posted');
+});
+
+test('MSGR-23.19 with no story a keyboard activation still opens the composer', async () => {
+  const u = await load();
+  await u.poll();
+  const event = u.press(u.mine, { detail: 0 });
+  assert.equal(event.stopped, false);
+  assert.deepEqual(u.opened, ['compose']);
+  assert.equal(u.viewer.open, false);
+});
+
+test('MSGR-23.19 a preview answered none is not re-requested while the store revision stays the same', async () => {
+  const u = await load({ stories: [text('unreadable')] });
+  const invoke = u.window.msgr.invoke;
+  u.window.msgr = Object.freeze({ invoke: (channel, payload) => payload.includeMedia
+    ? (u.state.calls.push({ channel, payload }), Promise.resolve({ schemaVersion: 1, state: 'none', count: u.state.stories.length, revision: u.state.stories.length, mime: '', bytes: new Uint8Array(), kind: '', text: '', background: '', font: '' }))
+    : invoke(channel, payload) });
+  await u.poll();
+  await u.poll();
+  await u.poll();
+  assert.equal(u.state.calls.filter((c) => c.payload.includeMedia).length, 1, 'one preview request for revision 1');
+  u.state.stories = [text('unreadable'), text('new')];
+  await u.poll();
+  assert.equal(u.state.calls.filter((c) => c.payload.includeMedia).length, 2, 'a moved revision asks again');
 });
 
 test('MSGR-23.19 with no story a click on the image still reaches the composer opener', async () => {

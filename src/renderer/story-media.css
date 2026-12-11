@@ -76,9 +76,13 @@
 #story-own-thumbnail .story-own-tile[data-background="rose"] { background: var(--sc-bg-rose); }
 #story-own-thumbnail .story-own-tile[data-font="body"] { font-family: var(--font-body); }
 #story-own-thumbnail .story-own-tile[data-font="mono"] { font-family: var(--font-mono); }
-/* The viewer's stage shows a text story as a full tile. */
+/* The viewer's stage shows a text story as a full tile in the composer's story typography (story-compose.css --sc-text-*); the tile grows
+   past its min-height for a long body (up to 700 characters), and a long word wraps.
+   Named gaps (hasDesign false, no artboard draws the preview or the own viewer): the preview tile's 0.5rem (8 px) text and 2 px padding,
+   and the viewer tile's 12rem min-height, are layout-derived values with no design or token source. */
 #story-own-stage .story-own-tile { min-height: 12rem; display: flex; align-items: center; justify-content: center; padding: var(--space-4); box-sizing: border-box; text-align: center;
-  font-family: var(--font-display); color: var(--sc-ink); background: var(--sc-bg-moss); }
+  font-family: var(--font-display); font-size: var(--sc-text-size); font-weight: var(--sc-text-weight); line-height: var(--sc-text-leading);
+  overflow-wrap: anywhere; color: var(--sc-ink); background: var(--sc-bg-moss); }
 #story-own-stage .story-own-tile[data-background="ocean"] { background: var(--sc-bg-ocean); }
 #story-own-stage .story-own-tile[data-background="plum"] { background: var(--sc-bg-plum); }
 #story-own-stage .story-own-tile[data-background="clay"] { background: var(--sc-bg-clay); }
