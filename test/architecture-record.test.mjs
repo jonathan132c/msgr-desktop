@@ -193,12 +193,14 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(groupMembersOwned, ['groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave'], 'MSGR-15.4-DESKTOP owns members, roles, permissions and leave');
   const groupDisbandOwned = await owned('msgr-33-5-desktop.yaml');
   assert.deepEqual(groupDisbandOwned, ['groups.disband'], 'MSGR-33.5-DESKTOP owns disbanding a group');
+  const groupAddOwned = await owned('msgr-15-6-desktop.yaml');
+  assert.deepEqual(groupAddOwned, ['groups.addCandidates', 'groups.addMembers'], 'MSGR-15.6-DESKTOP owns Add members (and widens groups.members, owned by 15.4, with `add`)');
   const groupInviteOwned = await owned('msgr-15-5-desktop.yaml');
   assert.deepEqual(groupInviteOwned, ['groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join'], 'MSGR-15.5-DESKTOP owns invite links, approval and joining by link');
   assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
     ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned.slice(0, 4), ...conversationVideoOwned, ...attachmentsOwned.slice(4), ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
     ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned,
-    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...storyPostOwned, ...storyMediaOwned, ...storyListsOwned, ...storyGroupsOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned, ...groupsOwned, ...groupMembersOwned, ...groupDisbandOwned, ...groupInviteOwned], Object.keys(capabilities));
+    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...storyPostOwned, ...storyMediaOwned, ...storyListsOwned, ...storyGroupsOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned, ...groupsOwned, ...groupMembersOwned, ...groupDisbandOwned, ...groupAddOwned, ...groupInviteOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

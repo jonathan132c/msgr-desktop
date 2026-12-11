@@ -101,3 +101,106 @@
 #group-invite-approval { min-height: var(--size-control); }
 #group-join-dialog .group-field { width: 100%; }
 .group-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* MSGR-15.6-DESKTOP: Add members. #group-add is the board's Desktop.dc.html "Add members" button (40 px tall, 14 px radius, accent-soft
+   fill, accent ink, 14 px 600, a 16 px person-plus icon 6 px before the label) in the Members heading row (min 44 px); #group-add-dialog is
+   design/exports/DesktopAddMembers.dc.html's dialog. The --gr-add-* values below are that artboard's literals, named once here (a
+   static test pins them against the export); colours are tokens.css vars (the artboard's own --bg / --surface / --raised / --muted /
+   --accent / --accent-soft / --surface-2 / tint pairs). The list's height reuses workspace.css --ws-picker-max (440 px, the same
+   artboard). The artboard's scrim and shadow colours, --gr-add-scrim / --gr-add-shadow, are in groups-add.css, so no colour literal
+   sits here. Named gap: no measured-geometry proof of the dialog (DOM state is tested, not layout). */
+:root {
+  --gr-add-z: 5;
+  --gr-add-max-width: 760px;
+  --gr-add-radius: 28px;
+  --gr-add-padding: 24px;
+  --gr-add-title-size: 1.625rem; /* type sizes are the artboard's px at the 16 px rem base, so they follow the OS text size (MSGR-16.5-DESKTOP) */
+  --gr-add-title-tracking: -0.3px;
+  --gr-add-subtitle-size: 0.875rem;
+  --gr-add-row-min: 56px;
+  --gr-add-tile: 40px;
+  --gr-add-tile-radius: 13px;
+  --gr-add-tile-size: 0.875rem;
+  --gr-add-check: 22px;
+  --gr-add-check-radius: 7px;
+  --gr-add-chip-tile: 32px;
+  --gr-add-chip-radius: 11px;
+  --gr-add-chip-size: 0.75rem;
+  --gr-add-remove: 36px;
+  --gr-add-remove-radius: 12px;
+  --gr-add-tablist-pad: 4px;
+  --gr-add-tablist-radius: 14px;
+  --gr-add-tab-height: 36px;
+  --gr-add-tab-radius: 10px;
+  --gr-add-control: 44px;
+  --gr-add-control-radius: 14px;
+  --gr-add-member-opacity: 0.55;
+  --gr-add-line-size: 0.8125rem;
+  --gr-add-button-height: 40px;
+  --gr-add-button-radius: 14px;
+  --gr-add-button-size: 0.875rem;
+  --gr-add-done-icon: 64px;
+  --gr-add-done-radius: 22px;
+}
+.group-members-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--gr-add-control); }
+.group-add { height: var(--gr-add-button-height); padding: 0 var(--space-3) 0 10px; border: 0; border-radius: var(--gr-add-button-radius); background: var(--color-accent-soft);
+  color: var(--color-accent); font: inherit; font-size: var(--gr-add-button-size); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.group-add[hidden], .group-add-dialog[hidden], .group-add-picking[hidden], .group-add-done[hidden], .group-add-empty[hidden], .group-add-footnote[hidden], .group-add-hint[hidden] { display: none; }
+.group-add:focus-visible, .group-add-close:focus-visible, .group-add-tab:focus-visible, .group-add-remove:focus-visible, .group-add-confirm:focus-visible, .group-add-cancel:focus-visible,
+.group-add-person:focus-visible, .group-add-done .devices-button:focus-visible, .group-add-done .button-accent:focus-visible { outline: var(--gr-focus, var(--ws-focus-ring)) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.group-add-dialog { position: fixed; inset: 0; z-index: var(--gr-add-z); background: var(--gr-add-scrim); display: flex; align-items: center; justify-content: center;
+  padding: var(--gr-add-padding) var(--space-4); box-sizing: border-box; }
+.group-add-panel { width: 100%; max-width: var(--gr-add-max-width); max-height: 100%; box-sizing: border-box; border-radius: var(--gr-add-radius); background: var(--color-surface);
+  box-shadow: var(--gr-add-shadow); display: flex; flex-direction: column; overflow: hidden; color: var(--color-text); }
+.group-add-picking { display: flex; flex-direction: column; min-height: 0; }
+.group-add-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--gr-add-padding) var(--gr-add-padding) var(--space-3); }
+.group-add-titles { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.group-add-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--gr-add-title-size); letter-spacing: var(--gr-add-title-tracking); }
+.group-add-subtitle { font-size: var(--gr-add-subtitle-size); color: var(--color-muted); }
+.group-add-close { width: var(--gr-add-control); height: var(--gr-add-control); border: 0; border-radius: var(--gr-add-control-radius); background: var(--color-neutral-fade); color: var(--color-text);
+  display: flex; align-items: center; justify-content: center; padding: 0; }
+.group-add-tools { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: 0 var(--gr-add-padding) var(--space-3); }
+.group-add-search { flex: 1 1 260px; }
+.group-add-tabs { flex: 0 1 300px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); padding: var(--gr-add-tablist-pad);
+  border-radius: var(--gr-add-tablist-radius); background: var(--color-bg); }
+.group-add-tab { height: var(--gr-add-tab-height); border: 0; border-radius: var(--gr-add-tab-radius); background: transparent; color: var(--color-muted); font: inherit; font-weight: 600; }
+.group-add-tab[aria-selected="true"] { background: var(--color-raised); color: var(--color-text); }
+.group-add-body { display: flex; flex-wrap: wrap; border-top: 1px solid var(--color-raised); min-height: 0; }
+.group-add-people { flex: 999 1 380px; min-width: 0; padding: var(--space-2) var(--space-3); box-sizing: border-box; display: flex; flex-direction: column; }
+.group-add-list { max-height: var(--ws-picker-max); }
+.group-add-person { min-height: var(--gr-add-row-min); }
+.group-add-person[aria-disabled="true"] { opacity: var(--gr-add-member-opacity); }
+/* An existing member's row is checked but never picked: no picked background (the export's rowBg is accent-soft only for a pick). */
+.group-person.group-add-person[aria-disabled="true"] { background: transparent; }
+.group-add-person[aria-disabled="true"] .group-check { border-color: var(--color-accent); background: var(--color-accent-fade); }
+.group-add-person[aria-disabled="true"] .group-check svg { display: block; }
+.group-add-tile, .group-add-chip-tile { display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 600; background: var(--color-raised); color: var(--color-text); }
+.group-add-tile { width: var(--gr-add-tile); height: var(--gr-add-tile); border-radius: var(--gr-add-tile-radius); font-size: var(--gr-add-tile-size); }
+.group-add-chip-tile { width: var(--gr-add-chip-tile); height: var(--gr-add-chip-tile); border-radius: var(--gr-add-chip-radius); font-size: var(--gr-add-chip-size); }
+.group-add-tile[data-tint="0"], .group-add-chip-tile[data-tint="0"] { background: var(--color-tint-green); color: var(--color-accent); }
+.group-add-tile[data-tint="1"], .group-add-chip-tile[data-tint="1"] { background: var(--color-tint-blue); color: var(--color-ink-blue); }
+.group-add-tile[data-tint="2"], .group-add-chip-tile[data-tint="2"] { background: var(--color-tint-purple); color: var(--color-ink-purple); }
+.group-add-tile[data-tint="3"], .group-add-chip-tile[data-tint="3"] { background: var(--color-tint-orange); color: var(--color-warn); }
+.group-add-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.group-add-line { font-size: var(--gr-add-line-size); color: var(--color-muted); }
+.group-add-empty { margin: var(--gr-add-padding) var(--space-3); color: var(--color-muted); text-align: center; overflow-wrap: anywhere; }
+.group-add-footnote { margin: var(--space-2) var(--space-3) var(--space-3); font-size: var(--gr-add-line-size); color: var(--color-muted); line-height: 1.45; }
+.group-add-selected { flex: 1 1 240px; min-width: 0; box-sizing: border-box; padding: var(--space-4) var(--space-5); border-left: 1px solid var(--color-raised); background: var(--color-surface-2);
+  display: flex; flex-direction: column; gap: 10px; }
+.group-add-chips { display: flex; flex-direction: column; gap: 10px; }
+.group-add-chip { display: flex; align-items: center; gap: 10px; }
+.group-add-chip-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.group-add-remove { width: var(--gr-add-remove); height: var(--gr-add-remove); border: 0; border-radius: var(--gr-add-remove-radius); background: none; color: var(--color-muted);
+  display: flex; align-items: center; justify-content: center; padding: 0; }
+.group-add-hint, .group-add-history { margin: 0; font-size: var(--gr-add-subtitle-size); color: var(--color-muted); line-height: 1.4; }
+.group-add-history { margin-top: auto; font-size: var(--gr-add-line-size); }
+.group-add-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: var(--space-4) var(--gr-add-padding); border-top: 1px solid var(--color-raised); }
+.group-add-foot-copy { flex: 1 1 200px; font-size: var(--gr-add-line-size); color: var(--color-muted); }
+.group-add-cancel { height: var(--gr-add-control); padding: 0 18px; border: 0; border-radius: var(--gr-add-control-radius); background: var(--color-neutral-fade); color: var(--color-text); font-weight: 600; }
+.group-add-confirm { height: var(--gr-add-control); padding: 0 var(--space-5); border: 0; border-radius: var(--gr-add-control-radius); font-weight: 600; }
+.group-add-note { padding: 0 var(--gr-add-padding) var(--space-4); }
+.group-add-dialog[aria-busy="true"] .group-add-confirm { cursor: progress; }
+.group-add-done { padding: 40px 32px 32px; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; }
+.group-add-done-icon { width: var(--gr-add-done-icon); height: var(--gr-add-done-icon); border-radius: var(--gr-add-done-radius); background: var(--color-accent-soft); color: var(--color-accent);
+  display: flex; align-items: center; justify-content: center; }
+.group-add-done-copy { margin: 0; color: var(--color-muted); line-height: 1.45; }
+.group-add-done-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: var(--space-2); }

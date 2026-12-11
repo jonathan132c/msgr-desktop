@@ -101,7 +101,9 @@ const exceptions = {
   'workspace.css .folder-confirm-panel': 'confirm panel', 'workspace.css .folder-undo': 'Undo toast card', 'workspace.css .msg-reaction': 'reaction count tag (a span, not a control)',
   'workspace.css .privacy-card': 'settings card container', 'workspace.css :where(.story-initials)': 'avatar tile',
   'workspace.css .msg-thumb': 'image placeholder behind a thumbnail',
-  'contact-profile.css .cp-block': 'destructive label (--color-warn): its 4.5:1 on the fade is not part of the ticket, left flat (named gap)',
+  'groups.css .group-add-panel': 'Add members dialog panel', 'groups.css .group-add-tile': 'avatar tile', 'groups.css .group-add-chip-tile': 'avatar tile',
+  'groups.css .group-add-selected': 'Add members Selected pane container (its chips are not controls; their Remove buttons are ghost)',
+  'contact-profile.css .cp-block':'destructive label (--color-warn): its 4.5:1 on the fade is not part of the ticket, left flat (named gap)',
 };
 const isNamed = (key) => Object.hasOwn(exceptions, key) || patterns.some(([re]) => re.test(key));
 test('MSGR-27.6 task 2: every remaining surface / surface-2 / raised fill is a named exception, and every converted control rests on the fade', () => {

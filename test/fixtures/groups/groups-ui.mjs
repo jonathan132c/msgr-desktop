@@ -16,11 +16,11 @@ const read = (path) => readFile(new URL(`../../../${path}`, import.meta.url), 'u
 
 /** `members` (MSGR-15.4-DESKTOP, fixtures/groups/groups-members-ui.mjs; MSGR-33.5-DESKTOP: and #group-disband-confirm) also loads the page-level #group-leave-confirm and runs the
  *  production src/renderer/groups-members.js after groups.js, as index.html defers them. */
-export async function loadGroupsUi(handlers, { members = false, invite = false } = {}) {
+export async function loadGroupsUi(handlers, { members = false, invite = false, add = false } = {}) {
   // MSGR-30.3-DESKTOP: the authority-free verified badge (loaded before groups.js, as index.html defers it; '' on a pre-fix base).
-  const [html, script, membersScript, badgeScript, inviteScript] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/groups.js'),
+  const [html, script, membersScript, badgeScript, inviteScript, addScript] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/groups.js'),
     members ? read('src/renderer/groups-members.js') : null, read('src/renderer/verified-badge.js').catch(() => ''),
-    invite ? read('src/renderer/group-invite.js') : null]);
+    invite ? read('src/renderer/group-invite.js') : null, add ? read('src/renderer/groups-add.js') : null]);
   const dom = createDom();
   dom.body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
   dom.body.appendChild(dom.parse(html, '<aside id="details"', 'aside'));
@@ -29,6 +29,8 @@ export async function loadGroupsUi(handlers, { members = false, invite = false }
   if (members && html.includes('<div id="group-disband-confirm"')) dom.body.appendChild(dom.parse(html, '<div id="group-disband-confirm"', 'div'));
   // MSGR-15.5-DESKTOP: group-invite.js's page-level Reset / Turn off confirm and Join with link dialog, when asked for.
   if (invite) { dom.body.appendChild(dom.parse(html, '<div id="group-invite-confirm"', 'div')); dom.body.appendChild(dom.parse(html, '<div id="group-join-dialog"', 'div')); }
+  // MSGR-15.6-DESKTOP: the page-level Add members dialog (groups-add.js), loaded after groups-members.js as index.html defers them.
+  if (add) dom.body.appendChild(dom.parse(html, '<section id="group-add-dialog"', 'section'));
   dom.body.appendChild(dom.parse(html, '<p id="group-live"', 'p')); // page level, outside #details
   dom.document.createElementNS = (_ns, tag) => dom.element(tag); // the check box's tick (an svg + path)
   for (const node of dom.all(dom.html)) {
@@ -77,9 +79,13 @@ export async function loadGroupsUi(handlers, { members = false, invite = false }
     for (const row of rowsNode.children) { const hit = row.dataset.title === title; row.setAttribute('aria-selected', String(hit)); if (hit) target = row; }
     dom.dispatch(target, 'click');
   };
+  // MSGR-15.6-DESKTOP: groups-members.js tells groups-add.js what its read says through a CustomEvent on #group-members.
+  const regionNode = by('group-members');
+  if (regionNode) regionNode.dispatchEvent = (event) => dom.dispatch(regionNode, event.type, { detail: event.detail });
   if (badgeScript !== '') vm.runInContext(badgeScript, context, { filename: 'verified-badge.js' });
   vm.runInContext(script, context, { filename: 'groups.js' });
   if (membersScript) vm.runInContext(membersScript, context, { filename: 'groups-members.js' });
+  if (addScript) vm.runInContext(addScript, context, { filename: 'groups-add.js' });
   if (inviteScript) vm.runInContext(inviteScript, context, { filename: 'group-invite.js' });
   const type = (id, value) => { const field = by(id); field.value = value; dom.dispatch(field, 'input'); };
   const click = (node, { untrusted = false } = {}) => { const n = typeof node === 'string' ? by(node) : node; if (!n.disabled) dom.dispatch(n, 'click', { isTrusted: !untrusted }); };

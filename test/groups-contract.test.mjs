@@ -5,11 +5,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { capabilities } from '../dist/main/security.js';
 import { createGroupFields, decodeGroupState, defaultPermissions, encodeCreateBody, encodeGroupKeyDocument, encodeGroupState, encodeMembersPatchBody, encodePatchBody, encodePermissionsPatchBody,
   groupRecordFields, groupStateFields, groupStateOptional, maxGroupMembers, maxStateCiphertextBytes, openGroupState, patchGroupFields, permissionKeys,
   permissionLevels, createMemberRoles, rosterMemberRoles, sealGroupState, stateNonceBytes, stateTagBytes } from '../dist/main/groups-codec.js';
 import { decodeGroupKeyDocument, decodeInviteLinkAnswer, decodeJoinAnswer, decodeNoSuchLink, encodeApprovalPatchBody, inviteLinkIdBytes, inviteLinkIdHexLength, inviteLinkPath, joinPath } from '../dist/main/groups-codec.js';
+import { capabilities } from '../dist/main/security.js';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -87,7 +87,8 @@ const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-2
 
 test('MSGR-15.4: the proposal exposes only the five member channels and no wire or account-sync kind; its PATCH facts are the codec\'s', () => {
   assert.equal(members.key, 'MSGR-15.4-DESKTOP');
-  assert.deepEqual(members.exposedSurface, { capabilities: Object.keys(capabilities).slice(-12, -7), registrationApi: false, recoveryKeyApi: false });
+  assert.deepEqual(members.exposedSurface, { capabilities: ['groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave'], registrationApi: false, recoveryKeyApi: false });
+  assert.deepEqual(Object.keys(capabilities).slice(-14, -9), members.exposedSurface.capabilities, 'then groups.disband, MSGR-15.6-DESKTOP\'s two and MSGR-15.5-DESKTOP\'s six');
   assert.deepEqual(members.exposes, []);
   assert.deepEqual(members.dependsOn.map((d) => d.name), ['msgr-server-patch-group-request-v1', 'msgr-server-group-record-response-v1']);
   const [patch, get] = members.dependsOn;

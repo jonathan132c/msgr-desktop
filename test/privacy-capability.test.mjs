@@ -11,10 +11,10 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('MSGR-16.1 the registry gains exactly privacy.status and privacy.set, newest last: closed names and values in, four settings and synced out', () => {
   // MSGR-19.6-DESKTOP appended notify.next after them.
-  assert.deepEqual(Object.keys(capabilities).slice(-23), ['privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
+  assert.deepEqual(Object.keys(capabilities).slice(-25), ['privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
     'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
     'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-    'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
+    'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband', 'groups.addCandidates', 'groups.addMembers',
     'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join']);
   assert.deepEqual(capabilities['privacy.status'], { request: {}, response: { schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean',
     numberVisibility: 'string', findByNumber: 'string' } });

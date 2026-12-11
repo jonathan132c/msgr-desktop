@@ -13,16 +13,21 @@ export const groupCapabilities = Object.freeze({
   'groups.pickPicture': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.edit': Object.freeze({ request: Object.freeze({ ref: s, name: s, about: s, picture: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   // MSGR-15.4-DESKTOP (groups-members-boundary.ts): the roster rows, admin-only role / removal / permission changes and Leave.
+  // MSGR-15.6-DESKTOP: `add` (this account may add members now) widens the answer, REQUIRED like every field.
   'groups.members': Object.freeze({ request: Object.freeze({ ref: s, stamp: s }),
-    response: Object.freeze({ schemaVersion: n, found: b, count: n, manage: b, levels: s, stamp: s, rows: 'memberRows' }) }),
+    response: Object.freeze({ schemaVersion: n, found: b, count: n, manage: b, add: b, levels: s, stamp: s, rows: 'memberRows' }) }),
   'groups.setRole': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s, role: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.remove': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.setPermission': Object.freeze({ request: Object.freeze({ ref: s, permission: s, level: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.leave': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   // MSGR-33.5-DESKTOP (group-disband-boundary.ts): an admin disbands the group; LAST in the registry, as every later piece appends.
   'groups.disband': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
+  // MSGR-15.6-DESKTOP (groups-members-boundary.ts): Add members' people (opaque per-launch person refs) and Confirm; appended after groups.disband.
+  'groups.addCandidates': Object.freeze({ request: Object.freeze({ ref: s }),
+    response: Object.freeze({ schemaVersion: n, found: b, allowed: b, count: n, rows: 'addRows' }) }),
+  'groups.addMembers': Object.freeze({ request: Object.freeze({ ref: s, refs: s }), response: Object.freeze({ schemaVersion: n, state: s, notice: s }) }),
   // MSGR-15.5-DESKTOP (groups-invite-boundary.ts): the invite link row, create / reset / disable, the approval switch, Approve / Refuse
-  // of a pending joiner and Join with link; appended after groups.disband so they land last in the registry.
+  // of a pending joiner and Join with link; appended after groups.addMembers so they land last in the registry.
   'groups.invite': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, found: b, manage: b, enabled: b, approval: b, link: s }) }),
   'groups.inviteSet': Object.freeze({ request: Object.freeze({ ref: s, action: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.inviteApproval': Object.freeze({ request: Object.freeze({ ref: s, on: b }), response: Object.freeze({ schemaVersion: n, state: s }) }),
@@ -46,19 +51,41 @@ export function memberRows(value: unknown, exactRow: (row: unknown) => boolean):
   }
   return true;
 }
+type AddRowView = Readonly<{ ref: string; name: string; line: string; tab: string; member: boolean }>;
+/** One groups.addCandidates row's exact fields (security.ts's closed-record check reads it for every row). */
+export const addRowSpec = Object.freeze({ ref: s, name: s, line: s, tab: s, member: b });
+/** MSGR-15.6-DESKTOP: the closed line words of an Add members row (groups-add.ts: msgr-ios AddMembersPresenter's). */
+const addLines = ['Messaged today', 'Messaged yesterday', 'Messaged this week', 'Messaged last week', 'Messaged a while ago', 'In your contacts', 'Already in this group'];
+export const maxAddRowsAnswered = 2000;
+/** Only a dense, ordinary array of at most 2,000 closed rows: a 32-hex person ref, a bounded non-empty name, a closed tab and line word
+ *  (the member flag exactly when the line says Already in this group). Never invokes an accessor. */
+export function addRows(value: unknown, exactRow: (row: unknown) => boolean): boolean {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length > maxAddRowsAnswered
+    || Reflect.ownKeys(value).length !== value.length + 1) return false;
+  for (let i = 0; i < value.length; i++) {
+    const field = Object.getOwnPropertyDescriptor(value, String(i));
+    if (!field || !('value' in field) || !exactRow(field.value)) return false;
+    const row = field.value as Record<string, unknown>;
+    if (!ref(row.ref) || !bounded(row.name) || row.name === '' || !['recent', 'contacts'].includes(row.tab as string) || !addLines.includes(row.line as string)
+      || row.member !== (row.line === 'Already in this group')) return false;
+  }
+  return true;
+}
 export interface GroupsContract {
   'groups.create': { request: { refs: string; name: string }; response: { schemaVersion: number; created: boolean; state: string; ref: string } };
   'groups.info': { request: { ref: string }; response: { schemaVersion: number; found: boolean; name: string; about: string; picture: string; membersLabel: string;
     role: string; canEdit: boolean; timerLabel: string } };
   'groups.pickPicture': { request: Record<string, never>; response: { schemaVersion: number; state: string } };
   'groups.edit': { request: { ref: string; name: string; about: string; picture: string }; response: { schemaVersion: number; state: string } };
-  'groups.members': { request: { ref: string; stamp: string }; response: { schemaVersion: number; found: boolean; count: number; manage: boolean; levels: string;
-    stamp: string; rows: readonly MemberRowView[] } };
+  'groups.members': { request: { ref: string; stamp: string }; response: { schemaVersion: number; found: boolean; count: number; manage: boolean; add: boolean;
+    levels: string; stamp: string; rows: readonly MemberRowView[] } };
   'groups.setRole': { request: { ref: string; memberRef: string; role: string }; response: GroupChange };
   'groups.remove': { request: { ref: string; memberRef: string }; response: GroupChange };
   'groups.setPermission': { request: { ref: string; permission: string; level: string }; response: GroupChange };
   'groups.leave': { request: { ref: string }; response: GroupChange };
   'groups.disband': { request: { ref: string }; response: GroupChange };
+  'groups.addCandidates': { request: { ref: string }; response: { schemaVersion: number; found: boolean; allowed: boolean; count: number; rows: readonly AddRowView[] } };
+  'groups.addMembers': { request: { ref: string; refs: string }; response: { schemaVersion: number; state: string; notice: string } };
   'groups.invite': { request: { ref: string }; response: { schemaVersion: number; found: boolean; manage: boolean; enabled: boolean; approval: boolean; link: string } };
   'groups.inviteSet': { request: { ref: string; action: string }; response: GroupChange };
   'groups.inviteApproval': { request: { ref: string; on: boolean }; response: GroupChange };
@@ -75,6 +102,7 @@ export const groupStates: Readonly<Record<string, readonly string[]>> = Object.f
   'groups.setRole': memberChange, 'groups.remove': memberChange, 'groups.setPermission': memberChange,
   'groups.leave': ['left', 'admins', 'stale', 'offline', 'unavailable'],
   'groups.disband': ['disbanded', 'forbidden', 'offline', 'gone', 'unavailable'],
+  'groups.addMembers': ['added', 'forbidden', 'stale', 'invalid', 'offline', 'unavailable'],
   'groups.inviteSet': ['saved', 'forbidden', 'offline', 'gone', 'unavailable'],
   'groups.inviteApproval': memberChange, 'groups.approve': memberChange, 'groups.refuse': memberChange,
   'groups.join': ['joined', 'pending', 'expired', 'full', 'invalid', 'offline', 'unavailable'] });
@@ -96,7 +124,11 @@ export function groupRequestOk(channel: string, payload: Record<string, unknown>
   if (channel === 'groups.setRole') return ref(payload.ref) && ref(payload.memberRef) && ['admin', 'member'].includes(payload.role as string);
   if (channel === 'groups.remove') return ref(payload.ref) && ref(payload.memberRef);
   if (channel === 'groups.setPermission') return ref(payload.ref) && permissionWords.includes(payload.permission as string) && levelWords.includes(payload.level as string);
-  if (channel === 'groups.leave' || channel === 'groups.disband' || channel === 'groups.invite') return ref(payload.ref);
+  if (channel === 'groups.leave' || channel === 'groups.disband' || channel === 'groups.addCandidates' || channel === 'groups.invite') return ref(payload.ref);
+  if (channel === 'groups.addMembers') {
+    const refs = typeof payload.refs === 'string' ? payload.refs.split(' ') : [];
+    return ref(payload.ref) && refs.length >= 1 && refs.length < 1000 && refs.every(ref) && new Set(refs).size === refs.length;
+  }
   if (channel === 'groups.inviteSet') return ref(payload.ref) && ['create', 'reset', 'disable'].includes(payload.action as string);
   if (channel === 'groups.inviteApproval') return ref(payload.ref) && typeof payload.on === 'boolean';
   if (channel === 'groups.approve' || channel === 'groups.refuse') return ref(payload.ref) && ref(payload.memberRef);
@@ -118,10 +150,17 @@ export function groupResponseOk(channel: string, value: Record<string, unknown>)
   // while the asked stamp is current (unchanged), with at most one row this account's; nothing at all while not found.
   if (channel === 'groups.members') {
     const count = value.count as number, rows = value.rows as readonly Record<string, unknown>[];
+    // MSGR-15.6-DESKTOP: `add` is false while not found, and an admin (manage) may always add.
     return value.found === true
       ? Number.isSafeInteger(count) && count >= 1 && count <= 1000 && levelsOk(value.levels) && stampOk(value.stamp)
-        && (rows.length === 0 || rows.length === count) && rows.filter((r) => r.mine === true).length <= 1
-      : count === 0 && rows.length === 0 && value.manage === false && value.levels === '' && value.stamp === '';
+        && (rows.length === 0 || rows.length === count) && rows.filter((r) => r.mine === true).length <= 1 && (value.manage !== true || value.add === true)
+      : count === 0 && rows.length === 0 && value.manage === false && value.add === false && value.levels === '' && value.stamp === '';
+  }
+  // MSGR-15.6-DESKTOP: not found or not allowed answers are wholly empty; an allowed one counts exactly its rows.
+  if (channel === 'groups.addCandidates') {
+    const count = value.count as number, rows = value.rows as readonly unknown[];
+    return value.found === true && value.allowed === true ? count === rows.length : value.found === true ? value.allowed === false && count === 0 && rows.length === 0
+      : value.allowed === false && count === 0 && rows.length === 0;
   }
   // MSGR-15.5-DESKTOP: a found:false invite answer is wholly empty; `link` is '' unless this account manages the group AND a link is
   // enabled (an enabled link only for an admin); a shown link is always this server's shape.
@@ -130,5 +169,7 @@ export function groupResponseOk(channel: string, value: Record<string, unknown>)
     return (value.enabled !== true || value.manage === true) && (value.link === '' || (value.manage === true && value.enabled === true && shownLink(value.link)));
   }
   if (!groupStates[channel]?.includes(value.state as string)) return false;
+  // The notice is the "You added ..." sentence on `added` and nothing else.
+  if (channel === 'groups.addMembers') return value.state === 'added' ? typeof value.notice === 'string' && value.notice.startsWith('You added ') && bounded(value.notice) : value.notice === '';
   return channel !== 'groups.create' || (value.created === (value.state === 'created') && (value.state === 'created' ? ref(value.ref) : value.ref === ''));
 }

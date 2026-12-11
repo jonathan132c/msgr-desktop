@@ -116,6 +116,7 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]),
     // MSGR-15.3-DESKTOP: New group's name / filter and a group's edit fields, workspace-only (shown once linked).
+    // MSGR-15.6-DESKTOP: Add members' name filter ('group-add-filter', below, in the page-level dialog hidden in the markup) filters already-offered names locally.
     ['picker-filter', 'group-create-name', 'group-create-filter', 'search-field', 'chat-search-field', 'group-edit-name', 'group-edit-about',
       // MSGR-15.5-DESKTOP: the admin-only invite link's readonly, selectable display field (no typed text), inside the details panel.
       'group-invite-link', 'onboarding-name',
@@ -128,7 +129,7 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
       // MSGR-15.1-DESKTOP: Settings > Profile's fields, in a settings-only section hidden in the markup.
       'profile-edit-first', 'profile-edit-last', 'profile-edit-about',
       // MSGR-15.5-DESKTOP: Join with link's field, inside the page-level #group-join-dialog hidden in the markup; it leaves only through groups.join.
-      'group-join-link', 'story-media-file',
+      'group-join-link', 'group-add-filter', 'story-media-file',
       // MSGR-23.20-DESKTOP: New story's link field, inside the #story-compose dialog hidden in the markup (asserted below).
       'story-link-input',
       // MSGR-23.22-DESKTOP: New custom list's name field, inside the same hidden dialog; it holds a list's own name and leaves only through stories.createList.

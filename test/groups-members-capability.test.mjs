@@ -17,19 +17,20 @@ const change = { schemaVersion: 'number', state: 'string' };
 const entry = 'file:///app/dist/renderer/index.html';
 
 test('the registry gains exactly the five member channels (MSGR-33.5-DESKTOP\'s groups.disband follows them): opaque refs and closed words in; display strings and words out', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-12, -6), [...channels, 'groups.disband']); // MSGR-15.5-DESKTOP appended its six invite channels after them
+  assert.deepEqual(Object.keys(capabilities).slice(-14, -6), [...channels, 'groups.disband', 'groups.addCandidates', 'groups.addMembers']); // MSGR-15.5-DESKTOP appended its six invite channels after them
+  // MSGR-15.6-DESKTOP widens the answer with the REQUIRED boolean `add` (this account may add members now).
   assert.deepEqual(capabilities['groups.members'], { request: { ref: 'string', stamp: 'string' }, response: { schemaVersion: 'number', found: 'boolean', count: 'number',
-    manage: 'boolean', levels: 'string', stamp: 'string', rows: 'memberRows' } });
+    manage: 'boolean', add: 'boolean', levels: 'string', stamp: 'string', rows: 'memberRows' } });
   assert.deepEqual(capabilities['groups.setRole'], { request: { ref: 'string', memberRef: 'string', role: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.remove'], { request: { ref: 'string', memberRef: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.setPermission'], { request: { ref: 'string', permission: 'string', level: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.leave'], { request: { ref: 'string' }, response: change });
   assert.deepEqual(Object.keys(boundaryModule), ['groupInviteBoundary', 'groupMembersBoundary'], 'MSGR-15.5-DESKTOP re-exports its boundary here so main.ts\'s import line only widens');
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband',\n {2}'groups\.invite', 'groups\.inviteSet', 'groups\.inviteApproval', 'groups\.approve', 'groups\.refuse', 'groups\.join'\]\);/);
+  assert.match(preload, /'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband',\n {2}'groups\.addCandidates', 'groups\.addMembers',\n {2}'groups\.invite', 'groups\.inviteSet', 'groups\.inviteApproval', 'groups\.approve', 'groups\.refuse', 'groups\.join'\]\);/);
   // MSGR-15.5-DESKTOP: the member service is now built with the invite services by ONE statement (the same two lines, plus the lane and the origin).
-  assert.match(main, /createGroupServices\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats,\n {2}client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\)\) : null\), exclusive: \(work\) => initialSync\.exclusive\(work\), lane: \(\) => messages\.pinLane\(\), origin: deliveryOrigin \}\);/,
-    'the device-authed relay client (none unconfigured) and the initial sync\'s lane for the applied state');
+  assert.match(main, /createGroupServices\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats,\n {2}client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\)\) : null\), exclusive: \(work\) => initialSync\.exclusive\(work\), lane: \(\) => messages\.pinLane\(\), history: \(\) => search, now: \(\) => Date\.now\(\), origin: deliveryOrigin \}\);/,
+    'the device-authed relay client (none unconfigured) and the initial sync\'s lane for the applied state; MSGR-15.6: and Add members\' key-hand-off lane, search history and clock');
   assert.match(main, /\.\.\.groupMembersBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groupMembers : null\)\), \.\.\.groupInviteBoundary\(/);
   assert.match(main, /connected: \(\) => \{[^\n]*void groupMembers\.resume\(\);/, 'a journalled leave is settled on every authenticated (re)connect');
   assert.match(main, /await groupsStopped; await groupMembers\.settled\(\);/, 'drained before the wipe closes the store');
@@ -79,10 +80,10 @@ test('MSGR-15.4 AC1: a forged setRole / remove / setPermission by a member answe
 
 test('response bounds: a handler answering a role off the list, an aci-shaped ref, malformed levels, a partial or open row array or a filled not-found answer is refused', async () => {
   const row = (patch) => ({ name: 'Ines', role: 'member', memberRef: 'a'.repeat(32), mine: false, ...patch });
-  const ok = { schemaVersion: 1, found: true, count: 2, manage: true, levels: 'members members admins admins', stamp: 'b'.repeat(16),
+  const ok = { schemaVersion: 1, found: true, count: 2, manage: true, add: true, levels: 'members members admins admins', stamp: 'b'.repeat(16),
     rows: [row({ name: 'You', role: 'admin', memberRef: 'd'.repeat(32), mine: true }), row({})] };
   const unchanged = { ...ok, rows: [] };
-  const empty = { schemaVersion: 1, found: false, count: 0, manage: false, levels: '', stamp: '', rows: [] };
+  const empty = { schemaVersion: 1, found: false, count: 0, manage: false, add: false, levels: '', stamp: '', rows: [] };
   const read = (reply, channel = 'groups.members', payload = { ref: 'c'.repeat(32), stamp: '' }) =>
     dispatchCapability({ [channel]: () => reply }, { senderUrl: entry, entrypoint: entry, channel, payload });
   assert.deepEqual(await read(ok), ok); assert.deepEqual(await read(unchanged), unchanged); assert.deepEqual(await read(empty), empty);
@@ -91,7 +92,12 @@ test('response bounds: a handler answering a role off the list, an aci-shaped re
     { rows: [row({ aci: bob }), row({})] }, { rows: [row({ mine: true }), row({ mine: true })] }, { rows: 'Ines member' }]) {
     await assert.rejects(read({ ...ok, ...bad }), refused, JSON.stringify(bad));
   }
-  for (const bad of [{ count: 1 }, { manage: true }, { stamp: 'b'.repeat(16) }, { rows: [row({})] }]) await assert.rejects(read({ ...empty, ...bad }), refused, `not found ${JSON.stringify(bad)}`);
+  for (const bad of [{ count: 1 }, { manage: true }, { add: true }, { stamp: 'b'.repeat(16) }, { rows: [row({})] }]) await assert.rejects(read({ ...empty, ...bad }), refused, `not found ${JSON.stringify(bad)}`);
+  // MSGR-15.6-DESKTOP: `add` is required, a boolean, and an admin (manage) may always add.
+  const { add: _add, ...withoutAdd } = ok;
+  for (const bad of [withoutAdd, { ...ok, add: 'yes' }, { ...ok, manage: true, add: false }]) await assert.rejects(read(bad), refused, `add ${JSON.stringify(bad.add)}`);
+  assert.deepEqual(await read({ ...ok, manage: false, add: false }), { ...ok, manage: false, add: false });
+  assert.deepEqual(await read({ ...ok, manage: false, add: true }), { ...ok, manage: false, add: true });
   for (const [channel, state] of [['groups.setRole', 'promoted'], ['groups.remove', 'left'], ['groups.leave', 'saved'], ['groups.setPermission', 'admins']]) {
     await assert.rejects(read({ schemaVersion: 1, state }, channel, channel === 'groups.leave' ? { ref: 'c'.repeat(32) } : channel === 'groups.setPermission'
       ? { ref: 'c'.repeat(32), permission: 'editInfo', level: 'admins' } : channel === 'groups.remove' ? { ref: 'c'.repeat(32), memberRef: 'a'.repeat(32) }

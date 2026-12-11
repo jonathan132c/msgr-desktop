@@ -348,10 +348,10 @@ function composeGroups(): Groups {
     transfer: signedTransfer(), now: Date.now });
 }
 let groups = composeGroups();
-// MSGR-15.4-DESKTOP: roles / removal / permissions / leave; reads the open store each call, so it outlives a wipe (settled in closeStore).
+// MSGR-15.4-DESKTOP: roles / removal / permissions / leave (MSGR-15.6-DESKTOP: and Add members, over the lane / search); reads the open store each call, so it outlives a wipe (settled in closeStore).
 const groupsSend = observingCompat(httpsAuthed(deliveryOrigin, 20_000, groupsResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice));
 const { members: groupMembers, invites: groupInvites, joins: groupJoins } = createGroupServices({ store: () => openStore, context: () => link.context(), chats: () => chats,
-  client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id)) : null), exclusive: (work) => initialSync.exclusive(work), lane: () => messages.pinLane(), origin: deliveryOrigin });
+  client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id)) : null), exclusive: (work) => initialSync.exclusive(work), lane: () => messages.pinLane(), history: () => search, now: () => Date.now(), origin: deliveryOrigin });
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),

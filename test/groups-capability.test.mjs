@@ -18,7 +18,7 @@ const channels = ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.
 const GID = '6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f';
 
 test('the registry gains exactly the four group channels, newest last: opaque refs and text in; state words and display strings out', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-16, -12), channels, 'MSGR-15.4-DESKTOP\'s five member channels follow them');
+  assert.deepEqual(Object.keys(capabilities).slice(-18, -14), channels, 'MSGR-15.4-DESKTOP\'s five member channels follow them (then groups.disband, MSGR-15.6-DESKTOP\'s two and MSGR-15.5-DESKTOP\'s six)');
   assert.deepEqual(capabilities['groups.create'], { request: { refs: 'string', name: 'string' }, response: { schemaVersion: 'number', created: 'boolean', state: 'string', ref: 'string' } });
   assert.deepEqual(capabilities['groups.info'], { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', name: 'string', about: 'string',
     picture: 'string', membersLabel: 'string', role: 'string', canEdit: 'boolean', timerLabel: 'string' } });
@@ -155,7 +155,12 @@ test('no answer carries an aci, a group id, a key or a revision; an unlinked ser
 test('the service and its boundary log nothing; the key leaves only as the 1:1 groupKey over the message lane; groups.js is the only renderer caller', async () => {
   const service = await read('src/main/groups.ts'), ports = await read('src/main/groups-ports.ts'), boundary = await read('src/main/groups-boundary.ts'), codec = await read('src/main/groups-codec.ts');
   for (const source of [service, ports, boundary, codec]) assert.doesNotMatch(source, /console\.|enqueue\(|sendNow/);
-  assert.equal([...service.matchAll(/lane\.queue\(/g)].length, 1, 'one hand-off site');
+  // MSGR-15.6-DESKTOP moved the hand-off unchanged into group-key-handoff.ts (groups.ts and groups-add.ts both call handOffGroupKey): still ONE queue site.
+  const handoff = await read('src/main/group-key-handoff.ts'), adder = await read('src/main/groups-add.ts');
+  assert.equal([...handoff.matchAll(/lane\.queue\(/g)].length, 1, 'one hand-off site');
+  assert.equal([...service.matchAll(/lane\.queue\(/g)].length + [...adder.matchAll(/lane\.queue\(/g)].length, 0, 'the services only call it');
+  assert.equal([...service.matchAll(/handOffGroupKey\(/g)].length + [...adder.matchAll(/handOffGroupKey\(/g)].length, 2, 'Create and Add members');
+  assert.doesNotMatch(handoff, /console\.|enqueue\(|sendNow/);
   assert.match(service, /if \(!editRights\(group, r\.aci\)\.canEdit\) return 'forbidden';\n {4}if \(picture === 'new'/, 'the privileged check comes before anything else that could reach the network');
   const ui = await read('src/renderer/groups.js');
   assert.equal([...ui.matchAll(/invoke\('groups\.(create|edit)'/g)].length, 2, 'one send site each');

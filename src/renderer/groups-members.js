@@ -28,6 +28,9 @@
 //   - MSGR-15.5-DESKTOP: a `pending` row (a link joiner waiting for an admin) shows "Approve: <name>" / "Refuse: <name>" only while
 //     `manage`, on a trusted click and ONE call at a time like the other row actions (groups.approve / groups.refuse; the main
 //     process re-checks the role against the stored roster). The invite link row / panel and Join with link are group-invite.js's.
+//   - MSGR-15.6-DESKTOP: Add members (#group-add, in the roster's header) is shown only while the roster is ready AND groups.members says
+//     `add` (data-add on #group-members); every read (and a clear) also dispatches `msgr:group-members` {ref, add} on #group-members, so
+//     groups-add.js closes an open dialog the moment this account may no longer add. The dialog itself is groups-add.js.
 // Every answer is said once in #group-live (page level, groups.js's region) and a failure is also SHOWN in the non-live
 // #group-members-note (data-warn) until the next answer or chat switch. Signals: #group-members data-state (loading | ready | failed | none) /
 // data-manage / data-loads / data-answer; #group-leave-confirm and #group-disband-confirm data-state (open | closed).
@@ -37,9 +40,9 @@
   const memberNote = by('group-members-note'), leave = by('group-leave'), dialog = by('group-leave-confirm'), cancel = by('group-leave-cancel');
   const ok = by('group-leave-ok'), rows = by('chat-rows'), rulesTitle = by('group-rules-title');
   const disband = by('group-disband'), disbandDialog = by('group-disband-confirm'), disbandTitle = by('group-disband-title');
-  const disbandCancel = by('group-disband-cancel'), disbandOk = by('group-disband-ok');
+  const disbandCancel = by('group-disband-cancel'), disbandOk = by('group-disband-ok'), addButton = by('group-add');
   if (!bridge || !live || !region || !list || !rules || !rulesTitle || !memberNote || !leave || !dialog || !cancel || !ok || !rows
-    || !disband || !disbandDialog || !disbandTitle || !disbandCancel || !disbandOk) return;
+    || !disband || !disbandDialog || !disbandTitle || !disbandCancel || !disbandOk || !addButton) return;
   const say = (text) => { live.textContent = ''; live.textContent = text; };
   const note = (text, warn = text !== '') => {
     memberNote.textContent = text; memberNote.hidden = text === '';
@@ -65,20 +68,24 @@
   const roles = Object.freeze({ admin: 'Admin', member: 'Member', pending: 'Waiting for approval' });
   const levels = Object.freeze({ members: 'All members', admins: 'Only admins' });
   const permissionOrder = ['addMembers', 'sendMessages', 'editInfo', 'pinMessages'], refreshMs = 3000;
-  let ref = '', stamp = '', busy = false, timerId = null, loads = 0, manage = false, shown = {};
+  let ref = '', stamp = '', busy = false, timerId = null, loads = 0, manage = false, shown = {}, add = false;
   let disbandRef = '';
 
   /**
    * The ONE writer of data-state. MSGR-11.235-DESKTOP nit 5: the Permissions title, its card and Leave group are offered only once the
    * roster is ready (the shipped `.workspace [hidden]` rule takes them out of layout), so loading or failed never shows a blank card.
    * MSGR-33.5-DESKTOP: Disband group needs a ready roster AND `manage`, so a member (or a roster not read yet) never sees it.
+   * MSGR-15.6-DESKTOP: Add members needs a ready roster AND `add` (groups.members' answer, the stored roster's addMembers rule).
    */
   const setState = (s) => {
     region.dataset.state = s;
     const ready = s === 'ready';
     rulesTitle.hidden = !ready; rules.hidden = !ready; leave.hidden = !ready; disband.hidden = !(ready && manage);
+    addButton.hidden = !(ready && add); region.dataset.add = String(ready && add);
   };
-  const clear = () => { region.hidden = true; setState('none'); list.textContent = ''; stamp = ''; manage = false; shown = {}; };
+  /** Tells groups-add.js (the open Add members dialog) what this read now says: the group and whether this account may still add. */
+  const announce = () => region.dispatchEvent(new CustomEvent('msgr:group-members', { detail: { ref, add } }));
+  const clear = () => { region.hidden = true; add = false; setState('none'); list.textContent = ''; stamp = ''; manage = false; shown = {}; announce(); };
   const hasClass = (node, name) => String(node?.className ?? '').split(' ').includes(name);
   const child = (node, name) => Array.from(node.children).find((c) => hasClass(c, name)) ?? null;
   /** The nearest ancestor-or-self of `node` carrying class `name`, below `stop`. */
@@ -135,11 +142,11 @@
     if (to !== ref) return;
     if (answer && answer.found !== true) clear();
     else if (answer) {
-      manage = answer.manage === true; region.dataset.manage = String(manage);
+      manage = answer.manage === true; region.dataset.manage = String(manage); add = answer.add === true;
       applyRules(answer.levels);
       if (answer.rows.length > 0) { render(answer.rows); stamp = answer.stamp; }
       if (region.dataset.state !== 'ready') note('');
-      region.hidden = false; setState('ready'); list.removeAttribute('aria-busy');
+      region.hidden = false; setState('ready'); list.removeAttribute('aria-busy'); announce();
     } else if (stamp === '') {
       // Nothing shown yet and the read failed: say so (and try again on the next poll); a shown roster is kept as it is.
       region.hidden = false; setState('failed'); list.removeAttribute('aria-busy'); note(told.loadFailed);
