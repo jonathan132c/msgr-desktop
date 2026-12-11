@@ -363,7 +363,7 @@ test('the composer is the workspace\'s one multi-line field (MSGR-14.1-DESKTOP; 
     '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">',
     // MSGR-15.5-DESKTOP: Join with link's invite link field (group-invite.js; labelled by its <label for>, leaves only through
     // groups.join to the main process, which parses it strictly before any request).
-    '<input id="group-join-link" class="group-field" type="text" maxlength="512" autocomplete="off" spellcheck="false">',
+    '<input id="group-join-link" class="group-field" type="text" maxlength="512" autocomplete="off" spellcheck="false" aria-describedby="group-join-note">',
     '<input id="story-media-file" type="file" accept="image/*,video/*" hidden>',
     // MSGR-23.20-DESKTOP: New story's link field (story-compose.js; https only, leaves only through stories.post to the main process).
     '<input id="story-link-input" class="story-link-input" type="url" placeholder="Paste an https link" aria-label="Link address" aria-describedby="story-link-note">',

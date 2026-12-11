@@ -1,6 +1,6 @@
 import type { Chats } from './chats.js';
 import { encodeApprovalPatchBody, encodeGroupKeyDocument, encodeMembersPatchBody } from './groups-codec.js';
-import { readApprovals, readInviteRecord, writeApprovals, writeInviteRecord, type ApproveEntry } from './groups-invite-records.js';
+import { maxJournalEntries, readApprovals, readInviteRecord, writeApprovals, writeInviteRecord, type ApproveEntry } from './groups-invite-records.js';
 import type { GroupsClient } from './groups-ports.js';
 import type { MemberAction, MemberKit } from './groups-members.js';
 import type { PinLane } from './pins.js';
@@ -26,7 +26,8 @@ import { readApplied } from './sync.js';
  *     roster with that row pending -> member; after the 200 it is applied, ONE sealed approval journal is written BEFORE the
  *     hand-off, then ONE groupKey document goes 1:1 through messages.ts pinLane() (the same durable seal as groups.ts handOff) and
  *     the journal is dropped; a down lane keeps the journal and resume() (every authenticated reconnect) hands the key over once.
- *     A 409 re-GETs once and answers `stale` with NO key sent; refuse PATCHes the roster minus that row and sends no key.
+ *     A 409 re-GETs once and answers `stale` with NO key sent; refuse PATCHes the roster minus that row and sends no key. With
+ *     maxJournalEntries hand-offs already owed, approve answers `unavailable` before the PATCH (nothing written).
  * Off-schema records fail closed and are never overwritten; group keys are zeroed after use. Nothing logs.
  * Residual (named in the contract): a crash after the PATCH's 200 and before the journal write loses the hand-off, and the row is
  * then an active member, so the admin cannot approve it again.
@@ -114,6 +115,8 @@ export function createGroupInvites(kit: MemberKit, ports: GroupInvitePorts) {
         const m = pendingTarget(group, memberRef, 'unchanged');
         if (typeof m === 'string') return m;
         const owed = readApprovals(r.store); // off-schema: throws before the PATCH
+        // A full journal (its reader refuses more than maxJournalEntries) refuses BEFORE the PATCH, so nothing is admitted without its owed key.
+        if (owed.length >= maxJournalEntries && !owed.some((e) => e.groupId === group.groupId && e.aci === m.aci)) return 'unavailable';
         const members = group.members.map((x) => (x.aci === m.aci ? { aci: x.aci, role: 'member' as const } : x));
         const done = await kit.patchAt(r, group, encodeMembersPatchBody(group.revision, members), (g) => ({ ...g, members }));
         if (done.state !== 'saved' || done.revision === undefined) return done.state;

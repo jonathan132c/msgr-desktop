@@ -97,7 +97,7 @@ function compose(f, relay, media, dialog) {
   const invites = invitesModule.createGroupInvites?.(members.kit, { chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth, gone),
     lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), origin: inviteOrigin }) ?? null;
   const joins = joinsModule.createGroupJoins?.({ store: () => f.h.store(), context: () => f.h.context(), client: () => httpsGroups(f.h.http, auth, gone),
-    exclusive: (work) => f.h.sync.exclusive(work), origin: inviteOrigin }) ?? null;
+    exclusive: (work) => f.h.sync.exclusive(work), origin: inviteOrigin, now: () => f.h.clock.now }) ?? null;
   if (joins) f.joinsHolder.current = joins;
   if (invites && joins) f.h.hooks.connected.push(() => { void invites.resume(); void joins.resume(); });
   const inviteHandlers = invites && inviteBoundaryModule.groupInviteBoundary ? inviteBoundaryModule.groupInviteBoundary(() => invites, () => joins) : {};

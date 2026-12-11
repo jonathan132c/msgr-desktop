@@ -9,8 +9,9 @@ import type { SyncStore } from './sync.js';
  *     server never returns it again); null after Disable. Only the minting computer holds it (a named gap).
  *   - inbox/group-approve msgr-group-approve/1 {format, pending: [{groupId, aci, revision}]}: an admin's approved joiner whose
  *     groupKey is still owed (written after the 200, BEFORE the hand-off, dropped once the lane took it).
- *   - inbox/group-join msgr-group-join/1 {format, pending: [{groupId, role, revision, candidates: [{aci, key}]}]}: a joiner's
- *     join, and up to maxCandidates keys offered for it that are not yet verified (never applied until the relay record proves them).
+ *   - inbox/group-join msgr-group-join/1 {format, pending: [{groupId, role, revision, at, candidates: [{aci, key}]}]}: a joiner's
+ *     join (journalled at `at`, ms on the injected clock), and up to maxCandidates keys offered for it, at most one per offering aci,
+ *     that are not yet verified (never applied until the relay record proves them).
  * Every reader fails closed: an off-schema record throws and is never overwritten. Pure over the store; nothing logs.
  */
 export const inviteFormat = 'msgr-group-invite/1', approveRecordId = 'group-approve', approveFormat = 'msgr-group-approve/1';
@@ -21,7 +22,7 @@ type Store = Pick<SyncStore, 'get' | 'put'>;
 export type ApproveEntry = Readonly<{ groupId: string; aci: string; revision: number }>;
 export type JoinRole = 'admin' | 'member' | 'pending';
 export type Candidate = Readonly<{ aci: string; key: string }>;
-export type JoinEntry = Readonly<{ groupId: string; role: JoinRole; revision: number; candidates: readonly Candidate[] }>;
+export type JoinEntry = Readonly<{ groupId: string; role: JoinRole; revision: number; at: number; candidates: readonly Candidate[] }>;
 
 const unreadable = () => new Error('group state unreadable');
 const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -62,10 +63,11 @@ const candidateOf = (c: unknown): Candidate | null => {
 };
 /** The joins awaiting a verified key; throws when off-schema. */
 export const readJoins = (store: Pick<Store, 'get'>): JoinEntry[] => readList(store, joinRecordId, joinFormat, (e) => {
-  if (!object(e) || !keys(e, ['groupId', 'role', 'revision', 'candidates']) || !isLowerUuid(e.groupId) || !['admin', 'member', 'pending'].includes(e.role as string)
-    || !revisionOk(e.revision) || !Array.isArray(e.candidates) || e.candidates.length > maxCandidates) return null;
+  if (!object(e) || !keys(e, ['groupId', 'role', 'revision', 'at', 'candidates']) || !isLowerUuid(e.groupId) || !['admin', 'member', 'pending'].includes(e.role as string)
+    || !revisionOk(e.revision) || !Number.isSafeInteger(e.at) || Number(e.at) < 0 || !Array.isArray(e.candidates) || e.candidates.length > maxCandidates) return null;
   const candidates = e.candidates.map(candidateOf);
-  return candidates.some((c) => c === null) ? null : Object.freeze({ groupId: e.groupId, role: e.role as JoinRole, revision: e.revision, candidates: Object.freeze(candidates as Candidate[]) });
+  return candidates.some((c) => c === null) ? null
+    : Object.freeze({ groupId: e.groupId, role: e.role as JoinRole, revision: e.revision, at: e.at as number, candidates: Object.freeze(candidates as Candidate[]) });
 });
 export const writeJoins = (store: Store, pending: readonly JoinEntry[]) =>
   store.put('inbox', joinRecordId, pending.length === 0 ? null : { format: joinFormat, pending });

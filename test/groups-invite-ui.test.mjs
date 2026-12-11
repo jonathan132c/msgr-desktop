@@ -1,7 +1,7 @@
 // MSGR-15.5-DESKTOP (renderer): the invite link row and panel, Approve / Refuse and Join with link through the PRODUCTION group-invite.js and
 // groups-members.js (beside groups.js) over the shipped index.html markup (fixtures/groups/invite-ui.mjs), every bridge call answered by the
 // production dispatcher over the production group, member and invite services (fixtures/groups/state.mjs). Admin controls shown only for an
-// admin, trusted-only sends, ONE call in flight, the Reset / Turn off confirm (Cancel / Escape / an untrusted OK send nothing and return
+// admin, trusted-only sends, ONE call in flight, the Create / Reset / Turn off confirm (Cancel / Escape / an untrusted OK send nothing and return
 // focus), the Join dialog's said and shown states, nothing asked while hidden. The node DOM does no layout: element presence, text, attributes
 // and focus are asserted; layout is not claimed (the Electron runtime is not part of this lane's proof; named gap in the contract).
 // The ONE artboard element is Desktop.dc.html's details-card row "Invite link" / "Approval on"; everything else is a named gap.
@@ -26,16 +26,22 @@ async function opened(x) {
 const sent = (ui) => ui.calls.filter((c) => ['groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join'].includes(c.channel));
 const focused = (ui) => ui.dom.document.activeElement?.id;
 
-test('MSGR-15.5 UI: an admin sees the Invite link row and the panel; Create is trusted-only, ONE call, and shows the minted link beside Reset and Turn off', async () => {
+test('MSGR-15.5 UI: an admin sees the Invite link row and the panel; Create confirms first, is trusted-only, ONE call, and shows the minted link beside Reset and Turn off', async () => {
   const x = await groupsFixture();
   try {
-    const ui = await opened(x), approval = x.group(bookClub).inviteLinkApproval;
-    assert.equal(ui.row(), 'Off', 'no link on this computer: the row says Off');
+    const ui = await opened(x), approval = x.group(bookClub).inviteLinkApproval, dialog = ui.by('group-invite-confirm');
+    assert.equal(ui.row(), 'No link here', 'no link on this computer (another may hold a live one): never "Off"');
     assert.deepEqual(ui.panel(), { hidden: false, link: '', create: true, reset: false, disable: false, approval: String(approval) });
     ui.click('group-invite-create', { untrusted: true });
-    assert.equal(sent(ui).length, 0, 'a script-made click sends nothing');
-    ui.click('group-invite-create'); ui.click('group-invite-create');
+    assert.deepEqual([dialog.hidden, sent(ui).length], [true, 0], 'a script-made click opens and sends nothing');
+    ui.click('group-invite-create');
+    assert.deepEqual([dialog.hidden, focused(ui), ui.by('group-invite-confirm-title').textContent, sent(ui).length], [false, 'group-invite-confirm-cancel', 'Create an invite link?', 0],
+      'Create may revoke a link another computer made: it confirms first, as Reset does');
+    ui.click('group-invite-confirm-cancel');
+    assert.deepEqual([dialog.hidden, focused(ui), sent(ui).length], [true, 'group-invite-create', 0], 'Cancel sends nothing and returns focus');
+    ui.click('group-invite-create'); ui.click('group-invite-confirm-ok'); ui.click('group-invite-create');
     await ui.idle('created');
+    assert.equal(dialog.hidden, true, 'no second confirm while the first call is in flight');
     assert.deepEqual(sent(ui).map((c) => [c.channel, c.payload.action]), [['groups.inviteSet', 'create']], 'ONE call while the first is in flight');
     const [linkId] = [...x.relay.invites.keys()];
     assert.deepEqual(ui.panel(), { hidden: false, link: `${inviteOrigin}/g/${linkId}`, create: false, reset: true, disable: true, approval: String(approval) });
@@ -60,7 +66,7 @@ test('MSGR-15.5 UI: Reset link confirms first (Cancel focused, Tab inside); Canc
   const x = await groupsFixture();
   try {
     const ui = await opened(x), dialog = ui.by('group-invite-confirm');
-    ui.click('group-invite-create'); await ui.idle('created');
+    ui.click('group-invite-create'); ui.click('group-invite-confirm-ok'); await ui.idle('created');
     const first = [...x.relay.invites.keys()][0];
     ui.click('group-invite-reset', { untrusted: true });
     assert.deepEqual([dialog.hidden, sent(ui).length], [true, 1], 'an untrusted Reset opens nothing');
@@ -79,7 +85,7 @@ test('MSGR-15.5 UI: Reset link confirms first (Cancel focused, Tab inside); Canc
     assert.equal(x.relay.invites.has(first), false, 'the relay replaced the link');
     assert.equal(ui.said.at(-1), 'Invite link reset. The old link no longer works.');
     ui.click('group-invite-disable'); ui.click('group-invite-confirm-ok'); await ui.idle('disabled');
-    assert.deepEqual([ui.panel().link, ui.panel().create, ui.row()], ['', true, 'Off'], 'Turn off forgets the link; the row says Off');
+    assert.deepEqual([ui.panel().link, ui.panel().create, ui.row()], ['', true, 'No link here'], 'Turn off forgets the link; the row says No link here');
     assert.equal(ui.said.at(-1), 'Invite link turned off.');
   } finally { await x.cleanup(); }
 });
@@ -134,8 +140,14 @@ test('MSGR-15.5 UI: Join with link opens a labelled dialog; only a trusted Join 
     ui.click('group-join-ok', { untrusted: true }); assert.equal(sent(ui).length, 0);
     ui.click('group-join-ok'); await ui.idle('invalid');
     assert.deepEqual([ui.said.at(-1), note.textContent, note.hidden, dialog.hidden], ['That isn’t a group invite link', 'That isn’t a group invite link', false, false], 'invalid stays open');
+    const field = ui.by('group-join-link');
+    assert.deepEqual([field.getAttribute('aria-invalid'), field.getAttribute('aria-describedby'), focused(ui)], ['true', 'group-join-note', 'group-join-link'],
+      'the refocused field is marked invalid and described by the note');
     x.relay.invites.delete(invite.linkId);
-    ui.type('group-join-link', invite.link); ui.click('group-join-ok'); await ui.idle('expired');
+    ui.type('group-join-link', invite.link);
+    assert.equal(field.getAttribute('aria-invalid'), null, 'typing clears aria-invalid');
+    ui.click('group-join-ok'); await ui.idle('expired');
+    assert.equal(field.getAttribute('aria-invalid'), 'true');
     assert.equal(note.textContent, 'This invite has expired');
     x.relay.invites.set(invite.linkId, invite.gid); x.relay.maxMembers = 2;
     ui.click('group-join-ok'); await ui.idle('full'); assert.equal(note.textContent, 'This group is full');
@@ -144,6 +156,7 @@ test('MSGR-15.5 UI: Join with link opens a labelled dialog; only a trusted Join 
     x.relay.mode.join = 'ok';
     ui.click('group-join-ok'); await ui.idle('pending');
     assert.deepEqual([ui.said.at(-1), dialog.hidden, focused(ui)], ['Waiting for an admin to approve', true, 'group-join'], 'pending is said and closes the dialog');
+    assert.equal(field.getAttribute('aria-invalid'), null, 'success clears aria-invalid');
     assert.deepEqual(sent(ui).map((c) => Object.keys(c.payload)), Array(5).fill(['link']), 'every send is {link} only');
     ui.click('group-join'); ui.key('group-join-dialog', 'Escape');
     assert.deepEqual([dialog.hidden, sent(ui).length], [true, 5], 'Escape sends nothing');

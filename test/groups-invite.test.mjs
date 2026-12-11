@@ -10,7 +10,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeGroupKeyDocument } from '../dist/main/groups-codec.js';
-import { approveRecordId, inviteRecordId } from '../dist/main/groups-invite-records.js';
+import { randomUUID } from 'node:crypto';
+import { approveRecordId, inviteRecordId, maxJournalEntries } from '../dist/main/groups-invite-records.js';
 import { alice, bookClub, bookClubKey, groupsFixture, inviteOrigin } from './fixtures/groups/state.mjs';
 
 const refused = /refused/;
@@ -211,6 +212,20 @@ test('MSGR-15.5 a stale approve (the relay moved on) does ONE re-GET, answers st
     assert.equal(g.relay.used('GET', `/v1/groups/${bookClub}`).length, 1, 'ONE re-GET');
     assert.deepEqual(await keysTo(g, alice), [], 'no key');
     assert.equal(store(g).get('inbox', approveRecordId) ?? null, null);
+  });
+});
+
+test('MSGR-15.5 a full approval journal refuses approve before the PATCH: unavailable, nothing written, the wipe still reads it', async () => {
+  await withGroup(async (g, ref) => {
+    await g.addPending(alice);
+    const pending = await rowOf(g, ref, 'pending'), owed = Array.from({ length: maxJournalEntries }, () => ({ groupId: randomUUID(), aci: randomUUID(), revision: 1 }));
+    await store(g).put('inbox', approveRecordId, { format: 'msgr-group-approve/1', pending: owed });
+    assert.equal((await g.call('groups.approve', { ref, memberRef: pending.memberRef })).state, 'unavailable');
+    assert.deepEqual(g.relay.used('PATCH'), [], 'no PATCH');
+    assert.equal(store(g).get('inbox', approveRecordId).pending.length, maxJournalEntries, 'nothing written');
+    assert.equal(g.group(bookClub).members.find((m) => m.aci === alice).role, 'pending');
+    await g.f.groupWipe.wipe(bookClub); await g.settled('wiped');
+    assert.equal(store(g).get('inbox', approveRecordId).pending.length, maxJournalEntries, 'the journal is still readable, so the wipe went through');
   });
 });
 

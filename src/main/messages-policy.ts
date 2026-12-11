@@ -98,7 +98,8 @@ export function correctDirectDevices(progress: Pick<Progress, 'devices' | 'refre
  * MSGR-15.5-DESKTOP: a 1:1 envelope from a sender with no chat and no shared active group stays `unknown-sender`, EXCEPT while this
  * account has a link join awaiting its key (`joining`, groups-join.ts pending(): non-empty): it is then admitted as `joinOnly` (no
  * conversation, never trusted) so messages.ts decrypts it for ONE purpose, a groupKey candidate the join verifies against the
- * relay's record; any other document under joinOnly is refused there with only the guid recorded. The window closes when the journal empties.
+ * relay's record; any other document under joinOnly is refused there with only the guid recorded. The window closes when the journal
+ * empties or, at the latest, once every journalled join is older than groups-join.ts joinTtlMs (24 h).
  */
 export function authorizeEnvelope(r: Ready, e: DeliveredEnvelope, members: () => readonly ChatMember[], joining: readonly string[] = []):
   { conversation: string | null; group: string | null; timer: number; trusted: boolean; joinOnly?: true } | MessageRefusal {

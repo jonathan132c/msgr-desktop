@@ -4,15 +4,16 @@
 // and Refuse of a pending row are groups-members.js's). A group chat crosses as its opaque row ref; the main process re-checks the
 // role against the stored roster for every change (a forged call by a non-admin answers forbidden with no request). Text is written
 // with textContent; the link is shown in a readonly field the user can select (no clipboard authority here).
-//   - #group-invite-row (the Desktop.dc.html details card's "Invite link" / "Approval on" row; "Approval off" or "Off" in the same
-//     place) for the selected GROUP chat, re-read every pollMs while the page is visible (nothing asked while document.hidden, one
-//     read at once on becoming visible) and after every answer. The admin-only #group-invite panel (hidden unless `manage`) shows
-//     the link the main process minted on THIS computer, Create link (no link here) / Reset link / Turn off link, and the Admin
-//     approval switch (role=switch, aria-checked). Reset and Turn off open the modal #group-invite-confirm first (Cancel focused,
-//     Tab kept inside; Cancel, Escape and an untrusted OK send nothing); every other action acts only on a trusted click, ONE call
-//     at a time.
+//   - #group-invite-row (the Desktop.dc.html details card's "Invite link" / "Approval on" row; "Approval off" or, for an admin with
+//     no link on THIS computer, "No link here" (another computer may hold a live one) in the same place) for the selected GROUP chat,
+//     re-read every pollMs while the page is visible (nothing asked while document.hidden, one read at once on becoming visible) and
+//     after every answer. The admin-only #group-invite panel (hidden unless `manage`) shows the link the main process minted on THIS
+//     computer, Create link (no link here) / Reset link / Turn off link, and the Admin approval switch (role=switch, aria-checked).
+//     Create, Reset and Turn off open the modal #group-invite-confirm first (Cancel focused, Tab kept inside; Cancel, Escape and an
+//     untrusted OK send nothing); every other action acts only on a trusted click, ONE call at a time.
 //   - #group-join (beside New group) opens #group-join-dialog: a labelled link field, Cancel and Join; only a trusted Join sends ONE
-//     groups.join. The answer is said once in #group-live and shown in #group-join-note (pending closes the dialog).
+//     groups.join. The answer is said once in #group-live and shown in #group-join-note (pending closes the dialog); a failure sets
+//     the field's aria-invalid (its aria-describedby is the note), cleared on input and on success.
 // Every answer is said once in #group-live (page level) and a failure also SHOWN in the non-live #group-invite-note until the next
 // answer or chat switch. Signals: #group-invite data-state (none | ready), #group-invite-value data-polls.
 (() => {
@@ -41,7 +42,8 @@
   const selected = () => { const r = Array.from(rows.children).find((x) => x.getAttribute('aria-selected') === 'true'); return r && r.dataset.kind === 'group' ? r.dataset.ref ?? '' : ''; };
   const paint = (a) => {
     current = a;
-    const word = !a.found ? '' : a.manage && !a.enabled ? 'Off' : a.approval ? 'Approval on' : 'Approval off';
+    // An admin with no link on THIS computer cannot know whether another computer holds a live one: never "Off".
+    const word = !a.found ? '' : a.manage && !a.enabled ? 'No link here' : a.approval ? 'Approval on' : 'Approval off';
     valueNode.textContent = word;
     const showPanel = a.found && a.manage;
     panel.hidden = !showPanel; panel.dataset.state = showPanel ? 'ready' : 'none';
@@ -82,26 +84,31 @@
     await load();
     return state;
   };
-  create.addEventListener('click', (event) => { if (event.isTrusted === true) void run('groups.inviteSet', { ref, action: 'create' }, toldSet, 'Invite link created.'); });
   approval.addEventListener('click', (event) => {
     if (event.isTrusted !== true || busy) return;
     const on = approval.getAttribute('aria-checked') !== 'true';
     void run('groups.inviteApproval', { ref, on }, toldSet, on ? 'Admin approval is on.' : 'Admin approval is off.');
   });
 
-  // Reset link / Turn off link and their one confirm (modal rules as groups-members.js's Leave group).
+  // Create link (a link made on another computer stops working), Reset link and Turn off link share one confirm (modal rules as
+  // groups-members.js's Leave group).
+  const buttonOf = (action) => (action === 'disable' ? disable : action === 'create' ? create : reset);
+  const confirmText = Object.freeze({
+    create: ['Create an invite link?', 'If another of your computers made a link for this group, that link stops working.'],
+    reset: ['Reset the invite link?', 'The current link stops working and a new one is shown here.'],
+    disable: ['Turn off the invite link?', 'The current link stops working, and no new link is shown until you create one.'] });
   const closeConfirm = (restore) => {
-    const back = pendingAction === 'disable' ? disable : reset;
+    const back = buttonOf(pendingAction);
     pendingAction = ''; confirm.hidden = true; confirm.dataset.state = 'closed';
     if (restore) (back.hidden ? approval : back).focus();
   };
   const openConfirm = (action) => (event) => {
     if (event.isTrusted !== true || busy || ref === '' || !current.manage) return;
     pendingAction = action;
-    confirmTitle.textContent = action === 'reset' ? 'Reset the invite link?' : 'Turn off the invite link?';
-    confirmCopy.textContent = action === 'reset' ? 'The current link stops working and a new one is shown here.' : 'The current link stops working, and no new link is shown until you create one.';
+    [confirmTitle.textContent, confirmCopy.textContent] = confirmText[action];
     confirm.hidden = false; confirm.dataset.state = 'open'; confirmCancel.focus();
   };
+  create.addEventListener('click', openConfirm('create'));
   reset.addEventListener('click', openConfirm('reset'));
   disable.addEventListener('click', openConfirm('disable'));
   confirmCancel.addEventListener('click', () => closeConfirm(true));
@@ -113,16 +120,17 @@
     const action = pendingAction;
     if (event.isTrusted !== true || action === '') { closeConfirm(true); return; } // only a trusted confirm acts
     closeConfirm(false);
-    const done = action === 'reset' ? 'Invite link reset. The old link no longer works.' : 'Invite link turned off.';
+    const done = action === 'create' ? 'Invite link created.' : action === 'reset' ? 'Invite link reset. The old link no longer works.' : 'Invite link turned off.';
     const state = await run('groups.inviteSet', { ref, action }, toldSet, done);
-    (state === 'saved' && action === 'disable' ? create : state === 'saved' ? reset : action === 'disable' ? disable : reset).focus();
+    const next = state !== 'saved' ? buttonOf(action) : action === 'disable' ? create : reset;
+    (next.hidden ? approval : next).focus();
   });
 
   // Join with link and its dialog.
   const closeJoin = (restore) => { joinDialog.hidden = true; joinDialog.dataset.state = 'closed'; if (restore) joinButton.focus(); };
   joinButton.addEventListener('click', (event) => {
     if (event.isTrusted !== true) return;
-    joinLink.value = ''; show(joinNote, '');
+    joinLink.value = ''; show(joinNote, ''); joinLink.removeAttribute('aria-invalid');
     joinDialog.hidden = false; joinDialog.dataset.state = 'open'; joinLink.focus();
   });
   joinCancel.addEventListener('click', () => closeJoin(true));
@@ -141,8 +149,11 @@
     busy = false;
     const state = r && Object.hasOwn(toldJoin, r.state) ? r.state : 'failed';
     say(toldJoin[state]); joinDialog.dataset.answer = state;
-    if (state === 'pending' || state === 'joined') { show(joinNote, ''); closeJoin(true); rows.dispatchEvent(new CustomEvent('msgr:chats-refresh')); } else { show(joinNote, toldJoin[state]); joinLink.focus(); }
+    if (state === 'pending' || state === 'joined') {
+      show(joinNote, ''); joinLink.removeAttribute('aria-invalid'); closeJoin(true); rows.dispatchEvent(new CustomEvent('msgr:chats-refresh'));
+    } else { show(joinNote, toldJoin[state]); joinLink.setAttribute('aria-invalid', 'true'); joinLink.focus(); } // the note is the field's description
   });
+  joinLink.addEventListener('input', () => joinLink.removeAttribute('aria-invalid'));
   rows.addEventListener('click', () => follow());
   rows.addEventListener('keydown', () => follow());
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ref !== '') void load(); });
