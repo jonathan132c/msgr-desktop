@@ -308,19 +308,42 @@ test('unlinked (or before the store opens) the list is empty and nothing can be 
   } finally { await f.cleanup(); }
 });
 
-test('time labels: today as 24 h time, Yesterday, a weekday within the week, else day and month', () => {
-  assert.equal(timeLabel(null, T), '');
-  assert.equal(timeLabel(T - hour, T), '07:15');
-  assert.equal(timeLabel(T + hour, T), '09:15', 'a clock ahead of ours still reads as a time today');
-  assert.equal(timeLabel(T - 9 * hour, T), 'Yesterday', 'yesterday by calendar day, not by 24 hours');
-  assert.equal(timeLabel(T - 3 * day, T), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(T - 3 * day).getUTCDay()]);
-  const old = new Date(T - 30 * day);
-  assert.equal(timeLabel(T - 30 * day, T), `${old.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][old.getUTCMonth()]}`
-    + (old.getUTCFullYear() === new Date(T).getUTCFullYear() ? '' : ` ${old.getUTCFullYear()}`));
+// MSGR-34.4-DESKTOP: a pinned "now" (Thursday 2026-12-10 15:00 UTC) so every cutoff is a fixed date, not an offset from T.
+const labelNow = Date.UTC(2026, 11, 10, 15, 0);
+
+test('MSGR-34.4 AC1 timeLabel cutoffs: today HH:MM, Yesterday, short weekday', () => {
+  assert.equal(timeLabel(null, labelNow), '');
+  assert.equal(timeLabel(Date.UTC(2026, 11, 10, 14, 2), labelNow), '14:02');
+  assert.equal(timeLabel(labelNow + hour, labelNow), '16:00', 'a clock ahead of ours still reads as a time today');
+  assert.equal(timeLabel(Date.UTC(2026, 11, 9, 23, 30), labelNow), 'Yesterday', 'yesterday by calendar day, not by 24 hours');
+  assert.equal(timeLabel(Date.UTC(2026, 11, 7, 14, 2), labelNow), 'Mon');
+  assert.equal(timeLabel(Date.UTC(2026, 11, 4, 14, 2), labelNow), 'Fri');
+});
+
+test('MSGR-34.4 AC1 timeLabel 7+ days reads "Mon D", and ", YYYY" outside the current year', () => {
+  assert.equal(timeLabel(Date.UTC(2026, 11, 3, 14, 2), labelNow), 'Dec 3');
+  assert.equal(timeLabel(Date.UTC(2025, 11, 6, 14, 2), labelNow), 'Dec 6, 2025');
+  assert.equal(timeLabel(labelNow - 30 * day, labelNow), 'Nov 10');
+  assert.equal(timeLabel(Date.UTC(2026, 0, 2, 9, 0), labelNow), 'Jan 2');
+  for (const at of [Date.UTC(2026, 11, 3, 14, 2), Date.UTC(2025, 11, 6, 14, 2), labelNow - 30 * day]) {
+    assert.doesNotMatch(timeLabel(at, labelNow), /^\d+ [A-Z][a-z]{2}/, 'the old "D Mon" form is gone');
+  }
+});
+
+test('MSGR-34.4 AC3 the chats boundary hands the chat list "Mon" and "Dec 3" at the pinned now', async () => {
+  const f = await chatsFixture();
+  try {
+    f.clock.now = labelNow;
+    await f.chats.recordConversationActivity('conv-mara', { at: Date.UTC(2026, 11, 7, 14, 2), unreadCount: 0, mentioned: false });
+    await f.chats.recordConversationActivity('conv-jonas', { at: Date.UTC(2026, 11, 3, 14, 2), unreadCount: 0, mentioned: false });
+    const { rows } = await listAll(f);
+    assert.equal(rows.find((r) => r.title === 'Mara Okafor').timeLabel, 'Mon');
+    assert.equal(rows.find((r) => r.title === 'Jonas Reyes').timeLabel, 'Dec 3');
+  } finally { await f.cleanup(); }
 });
 
 test('the chats modules log nothing and reach no diagnostics, network or key-adjacent seam', async () => {
-  for (const file of ['chats.ts', 'chats-boundary.ts']) {
+  for (const file of ['chats.ts', 'chats-boundary.ts', 'calendar-days.ts']) {
     const source = await readFile(new URL(`../src/main/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /console\.|createDiagnosticLog|diagnostics|native-boundary|link-native|electron/, file);
   }

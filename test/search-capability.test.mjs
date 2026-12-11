@@ -165,7 +165,7 @@ test('nothing identifying crosses IPC: every response string is a 32-hex ref, a 
     // number is admitted for the `revision` field ONLY, never as any other field's value.
     const admitted = (key, s) => s === '' || s === 'text' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s)
       || (key === 'revision' && /^\d+\.\d+(\.\d+)?$/.test(s)) || /^(sent|delivered|read)$/.test(s) // MSGR-15.18-DESKTOP: + the profile revision once profiles moved
-      || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+ [A-Z][a-z]{2})$/.test(s);
+      || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|[A-Z][a-z]{2} \d{1,2}(, \d{4})?)$/.test(s);
     assert.ok(fields.some(([key]) => key === 'revision'), 'a messages.open revision was checked');
     for (const [key, s] of fields) assert.ok(admitted(key, s), `${key}: ${s}`);
     // MSGR-11.76-DESKTOP control: the same dotted number forged into any other response field is refused.
