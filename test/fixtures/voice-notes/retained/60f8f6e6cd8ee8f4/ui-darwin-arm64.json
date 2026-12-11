@@ -65,8 +65,8 @@
       "pass": true,
       "measured": {
         "rate": 1,
-        "wallMs": 602.6854999999998,
-        "mediaMs": 571
+        "wallMs": 612.8881250000004,
+        "mediaMs": 576
       }
     },
     {
@@ -74,8 +74,8 @@
       "pass": true,
       "measured": {
         "rate": 1.5,
-        "wallMs": 601.2250839999999,
-        "mediaMs": 904
+        "wallMs": 634.539084,
+        "mediaMs": 951
       }
     },
     {
@@ -83,8 +83,8 @@
       "pass": true,
       "measured": {
         "rate": 2,
-        "wallMs": 603.427917,
-        "mediaMs": 1216
+        "wallMs": 626.9330419999997,
+        "mediaMs": 1258
       }
     },
     {
@@ -172,7 +172,7 @@
   "phoneReceived": "incomplete: controlled producer",
   "host": "darwin-arm64",
   "electron": "45.0.0",
-  "sourceDigest": "d8596abcc7c3376d7deed793664c617d79a0b69259b0a6d4d7884b779a292ef1",
+  "sourceDigest": "60f8f6e6cd8ee8f477213c987b8ac8461265b3c9f665799b67e014874b6f6b76",
   "fixture": {
     "sha256": "4624a3e24aae7ba066bfb7cb577c928e52be8a52259b9b5726853a868052e275",
     "bytes": 75906,
@@ -181,18 +181,18 @@
   "outputTiming": [
     {
       "rate": 1,
-      "wallMs": 602.6854999999998,
-      "mediaMs": 571
+      "wallMs": 612.8881250000004,
+      "mediaMs": 576
     },
     {
       "rate": 1.5,
-      "wallMs": 601.2250839999999,
-      "mediaMs": 904
+      "wallMs": 634.539084,
+      "mediaMs": 951
     },
     {
       "rate": 2,
-      "wallMs": 603.427917,
-      "mediaMs": 1216
+      "wallMs": 626.9330419999997,
+      "mediaMs": 1258
     }
   ],
   "geometry": [

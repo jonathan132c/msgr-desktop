@@ -408,7 +408,7 @@
       "values": [
         {
           "id": "sent-play",
-          "width": 56.2890625,
+          "width": 69.4453125,
           "height": 44,
           "minimum": 44,
           "visible": true
@@ -437,7 +437,7 @@
       ]
     }
   ],
-  "sourceDigest": "45fae68b96a8a0931a19ab745a3b72537beefb345f1631334ed36a62a3a34092",
+  "sourceDigest": "ef44b47af5a8d99225a0b720f0038f1214a5cf42e6fe292853b2f9e7446a328c",
   "encoderSupport": [
     {
       "sampleRate": 24000,
