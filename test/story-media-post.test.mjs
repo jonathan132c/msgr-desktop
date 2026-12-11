@@ -36,6 +36,7 @@ test('six media stories reach the accepted audience and their protected local co
     assert.equal(displayed.count, 6);
     assert.equal(displayed.state, 'ready');
     assert.equal(displayed.mime, 'video/mp4');
+    assert.equal(displayed.kind, 'media');
     assert.deepEqual(Buffer.from(displayed.bytes), plain);
     a.protection.screenLocked(true);
     assert.equal((await call('stories.ownMedia', { index: 0, includeMedia: true })).state, 'protected');

@@ -36,6 +36,9 @@ import type { StoryLists } from './story-lists.js';
  *     new post with a new timestamp and replaces it. Posts run one at a time. The document bytes are zeroed after use. Nothing logs.
  *     The document, the lane seal, the 409/410 correction and the deadline are the same for every audience.
  * Media posts retain a protected local copy and share the same audience rules, except a group (below).
+ * MSGR-23.19-DESKTOP: a TEXT post to My story or a list is kept as an own story too, once every recipient is reached (the optional
+ * `media.saveText`, story-media.ts; a group story is not kept, as a group media story is not posted). The relay already delivered,
+ * so a copy that cannot be kept (false or a throw) stays `posted`.
  * MSGR-23.10-DESKTOP: the audience may also be a 'group-' + 32-hex ref, resolved by the REQUIRED `groups` port (story-groups.ts resolve:
  * unknown / stale / no longer offered = `refused`, a throw / null port = `unavailable`). A group is ONE recipient: the document names
  * the group (encodeStory groupId, last key), storyLane sealGroup seals it ONCE (sender-key hand-offs 1:1, one groupSeal), ONE group
@@ -71,6 +74,8 @@ export interface StoryPosterPorts {
   media?: {
     upload(ref: string): Promise<MediaUpload | null>;
     save(store: StoriesStore, author: string, timestamp: number, upload: MediaUpload): Promise<boolean>;
+    /** MSGR-23.19-DESKTOP: keeps a posted text story as an own story (story-media.ts saveText); false = not kept. Optional like `media`. */
+    saveText?(store: StoriesStore, author: string, timestamp: number, text: StoryText, link: string | null): Promise<boolean>;
   };
 }
 type MediaUpload = NonNullable<Awaited<ReturnType<Attachments['storyUpload']>>>;
@@ -169,6 +174,8 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
       } finally { doc.fill(0); }
       if (audience.some((aci) => !post.reached.has(aci))) return 'failed';
       if (pending === post) pending = null;
+      // MSGR-23.19-DESKTOP: the relay already delivered, so a copy that cannot be kept never turns `posted` into `failed`. A group story is not kept (as postMedia).
+      if (!groupId) { try { await ports.media?.saveText?.(store, own, post.timestamp, story.text, story.link); } catch { /* kept nowhere, still posted */ } }
       return 'posted';
     }),
     clear: () => serial(async () => { pending = null; clearMedia(); }),
