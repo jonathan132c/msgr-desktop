@@ -83,7 +83,7 @@ test('MSGR-27.6 AC2: primary and muted text meet 4.5:1 against both stops of the
 // The inventory sweep (task 2): every plain rule filling a surface / surface-2 / raised background is either converted to the fade
 // (so it no longer appears) or named here with the reason it keeps its fill.
 const patterns = [
-  [/:disabled$/, 'a disabled control stays flat (AC4): --raised, never the fade'],
+  [/:disabled$|\[aria-disabled="true"\]$/, 'a disabled control stays flat (AC4): --raised, never the fade'],
   [/(:hover|:focus)$|\[aria-(selected|current|pressed)="true"\]|\[data-open-slot\]/, 'a state fill of a row or ghost action (selected / current / pressed / hover), not a resting control'],
 ];
 const exceptions = {
@@ -173,7 +173,9 @@ test('MSGR-27.6 task 3 / 4: the rows keep their rest fills, and each is a <butto
 
 // A disabled neutral-fade control stays flat: its :disabled rule resolves to a non-gradient fill in all six contexts. A destructive
 // confirm (.devices-button.unlink-confirm) is not a neutral-fade control: it keeps link.css's warn fade, so the rule excludes it.
-const disabledSelector = (host) => (host === '.devices-button' ? '.devices-button:not(.unlink-confirm):disabled' : `${host}:disabled`);
+// The speed <select> is never `disabled` (voice.js sets only aria-disabled, so it keeps keyboard focus): its state is the attribute.
+const disabledSelector = (host) => (host === '.devices-button' ? '.devices-button:not(.unlink-confirm):disabled'
+  : host === '.msg-voice-speed' ? '.msg-voice-speed[aria-disabled="true"]' : `${host}:disabled`);
 const hosts = ['.multi-toggle', '.chip', '.composer-preview-generate', '.stories-settings', '.devices-button', '.username-reset', '.settings-choice',
   '.cp-action', '.chat-requests', '.chat-row-add', '.stories-mine', '.composer-cancel', '.msg-voice-speed', '.timer-option', '.story-link-add', '.button-icon'];
 function disabledFills(c) {
@@ -183,8 +185,11 @@ function disabledFills(c) {
     return [host, hit ? norm(hit.value) : null];
   });
 }
-test('MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --raised fill, never the fade, in every context; the ghost icon buttons keep background: none', () => {
-  for (const [host, fill] of disabledFills(cascade)) assert.equal(fill, 'var(--color-raised)', `${host}:disabled`);
+test('MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --raised fill, never the fade, in every context; the ghost icon buttons keep background: none', async () => {
+  for (const [host, fill] of disabledFills(cascade)) assert.equal(fill, 'var(--color-raised)', disabledSelector(host));
+  // The state the speed control actually reaches is the one the flat rule names (voice.js never sets `disabled` on it).
+  assert.match(await read('src/renderer/voice.js'), /c\.speed\.setAttribute\('aria-disabled', fixed\)/);
+  assert.doesNotMatch(await read('src/renderer/voice.js'), /speed\.disabled\s*=/);
   for (const ctx of contexts) assert.doesNotMatch(norm(ctx.vars['--color-raised']), /gradient/);
   const rule = componentRules.find((r) => r.file === 'workspace.css' && r.selectors.some((s) => s.startsWith('.button-icon:not(')));
   const notList = rule?.selectors.find((s) => s.startsWith('.button-icon:not('));

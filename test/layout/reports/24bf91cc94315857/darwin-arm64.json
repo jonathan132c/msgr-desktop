@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "46d0f16f74c6b0d880f6577971a10b554a04186e8292318f2770280bfa2dd89b",
-  "startedAt": "2026-12-11T03:16:24.455Z",
+  "sourceDigest": "24bf91cc94315857fec5cc4b58bf81fddd4e74b491eb6f334915f32e6d17e3d7",
+  "startedAt": "2026-12-11T04:46:44.324Z",
   "result": "pass",
   "checks": [
     {
@@ -11604,25 +11604,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 671,
+                  "band": 670,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 671,
+                  "band": 670,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 671,
+                  "band": 670,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 671,
+                  "band": 670,
                   "beyond": 0
                 }
               ],
@@ -37599,25 +37599,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 671,
+                "band": 670,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 671,
+                "band": 670,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 671,
+                "band": 670,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 671,
+                "band": 670,
                 "beyond": 0
               }
             ],
