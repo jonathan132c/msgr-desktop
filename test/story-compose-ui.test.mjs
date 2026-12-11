@@ -48,7 +48,35 @@ test('MSGR-23.20 AC2: Font style clicked three times goes body, mono, display', 
   for (const want of ['body', 'mono', 'display']) { ui.click(ui.by('story-font')); assert.equal(ui.by('story-canvas').dataset.font, want); }
   ui.click(ui.by('story-font'), { untrusted: true });
   assert.equal(ui.by('story-canvas').dataset.font, 'display', 'a script-made click changes nothing');
-  assert.equal(ui.by('story-font').getAttribute('aria-label'), 'Font style'); assert.equal(ui.by('story-font').textContent, 'Aa');
+  // MSGR-11.240-DESKTOP nit 4: the accessible name now also names the selected font (was the bare 'Font style').
+  assert.equal(ui.by('story-font').getAttribute('aria-label'), 'Font style: Display'); assert.equal(ui.by('story-font').textContent, 'Aa');
+});
+
+test('MSGR-11.240 N3: editing the story after a failed post clears the "Couldn\'t post" note', async () => {
+  const ui = await opened('stories-compose', { answers: ['retry'] });
+  ui.type('Moving day is Sunday.'); ui.click(ui.by('story-post')); await ui.idle('refused');
+  assert.equal(ui.by('story-compose').dataset.state, 'failed'); assert.equal(ui.by('story-compose-note').textContent, note, 'control: the failed post shows the note');
+  ui.type('Moving day is Sunday. Edited');
+  assert.equal(ui.by('story-compose-note').textContent, '', 'the edit clears the note'); assert.equal(ui.by('story-compose').dataset.state, 'open');
+  assert.equal(ui.by('story-text').value, 'Moving day is Sunday. Edited', 'the text is kept');
+});
+
+test('MSGR-11.240 N4: Font style names the selected font to assistive tech, in step with the canvas, and resets on reopen', async () => {
+  const ui = await opened();
+  const label = () => ui.by('story-font').getAttribute('aria-label');
+  assert.equal(label(), 'Font style: Display');
+  for (const [word, font] of [['Body', 'body'], ['Mono', 'mono'], ['Display', 'display']]) {
+    ui.click(ui.by('story-font'));
+    assert.equal(label(), `Font style: ${word}`); assert.equal(ui.by('story-canvas').dataset.font, font);
+  }
+  ui.click(ui.by('story-font'), { untrusted: true });
+  assert.equal(label(), 'Font style: Display', 'a script-made click changes neither the label'); assert.equal(ui.by('story-canvas').dataset.font, 'display', '...nor the font');
+  ui.click(ui.by('story-font')); assert.equal(label(), 'Font style: Body');
+  ui.key('Escape'); assert.equal(ui.by('story-compose').hidden, true);
+  ui.click(ui.by('stories-mine')); assert.equal(ui.by('story-compose').hidden, false);
+  assert.equal(label(), 'Font style: Display', 'reopening resets the label with the font'); assert.equal(ui.by('story-canvas').dataset.font, 'display');
+  assert.equal(ui.by('story-font').textContent, 'Aa', 'the visible text stays Aa');
+  assert.match(await read('src/renderer/index.html'), /id="story-font"[^>]*aria-label="Font style: Display"/, 'the markup matches the default before the script runs');
 });
 
 test('MSGR-23.20 AC2: Ocean chosen with the arrow keys colours the canvas #1F5F8B and the posted document says background "#1F5F8B"', async () => {

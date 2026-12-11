@@ -226,7 +226,11 @@ test('MSGR-27.16 AC6 named gaps: the Stories viewer (MSGR-23.7) is not built, so
 // MSGR-23.20-DESKTOP named exception: the six story background colours are WIRE strings of the published content schema (the
 // document carries the hex; messages-codec.ts storyBackgrounds), painted as given on New story's canvas and swatches, never an
 // app colour: story-compose.css declares them once (--sc-bg-*) and only those fills may resolve to them.
-const storyWire = (file, value) => file === 'story-compose.css' && /^var\(--sc-bg-(?:moss|ocean|plum|clay|ink|rose)\)$/.test(value.trim());
+// MSGR-11.240-DESKTOP nit 5: the exemption resolves FIRST: a --sc-bg-* fill is exempt only when its resolved value is one of the six wire
+// hexes read from messages-codec.ts, so a variable re-pointed at the accent or a raw colour is no longer exempt by its name.
+const wireHexes = ((await read('src/main/messages-codec.ts')).split('\n').find((line) => line.startsWith('export const storyBackgrounds = ')) ?? '').match(/#[0-9A-F]{6}\b/g) ?? [];
+assert.equal(wireHexes.length, 6, 'the six story background wire hexes are read from messages-codec.ts');
+const storyWire = (file, raw, value) => file === 'story-compose.css' && /^var\(--sc-bg-(?:moss|ocean|plum|clay|ink|rose)\)$/.test(raw.trim()) && wireHexes.includes(norm(value).toUpperCase());
 
 // Fill properties of an accent SURFACE. Text, icons (stroke), rings, borders, outlines and box-shadows are not fills.
 const FILL = ['background', 'background-color', 'background-image', 'fill', 'accent-color'];
@@ -237,16 +241,31 @@ const exceptions = [
   ['onboarding.css', '.onboarding-tick[data-on="true"]', '.onboarding-tick'],
   ['workspace.css', '.row-typing .typing-dot', '.typing-dot']
 ];
-test('MSGR-27.16 AC4: every remaining flat-accent or raw-hex fill in a component stylesheet is a listed 4 px-or-less progress bar / timer', () => {
+/** Every fill of `rules` still a flat accent or a raw hex once resolved through `root` (MSGR-11.240 nit 5: resolved BEFORE the story-wire exemption). */
+function remainingFills(rules, root) {
   const remaining = [];
-  for (const rule of componentRules) {
+  for (const rule of rules) {
     for (const d of rule.decls) {
-      if (!FILL.includes(d.prop) || storyWire(rule.file, d.value)) continue;
-      const value = resolve(d.value, componentRoot, keepColour);
+      if (!FILL.includes(d.prop)) continue;
+      const value = resolve(d.value, root, keepColour);
+      if (storyWire(rule.file, d.value, value)) continue;
       RAW_HEX.lastIndex = 0;
       if (flatAccent.test(value) || RAW_HEX.test(value)) remaining.push([rule.file, rule.context.keyframes ? `@keyframes ${rule.context.keyframes} ${rule.selectors.join(', ')}` : rule.selectors.join(', '), d.prop, d.value]);
     }
   }
+  return remaining;
+}
+test('MSGR-11.240 N5: the story-background exemption holds only for fills that resolve to a wire hex', () => {
+  const moss = (value) => remainingFills(componentRules, { ...componentRoot, '--sc-bg-moss': value }).filter(([file]) => file === 'story-compose.css').map(([, selector]) => selector);
+  // The two rules that paint Moss: the canvas's default fill and the Moss canvas / swatch pair.
+  const mossRules = ['.story-canvas', '.story-canvas[data-background="moss"], .story-swatch[data-swatch="moss"]'];
+  assert.deepEqual(moss(componentRoot['--sc-bg-moss']), [], 'control: the real wire hex is exempt');
+  assert.deepEqual(moss('var(--color-accent)'), mossRules, 'a --sc-bg-moss re-pointed at the flat accent is reported');
+  assert.deepEqual(moss('#00FF00'), mossRules, 'a --sc-bg-moss re-pointed at a raw colour is reported');
+  assert.deepEqual(remainingFills(componentRules, componentRoot).map(([file, selector]) => [file, selector]), exceptions.map(([file, selector]) => [file, selector]), 'the real stylesheets list exactly the two exceptions');
+});
+test('MSGR-27.16 AC4: every remaining flat-accent or raw-hex fill in a component stylesheet is a listed 4 px-or-less progress bar / timer', () => {
+  const remaining = remainingFills(componentRules, componentRoot);
   assert.deepEqual(remaining.map(([file, selector]) => [file, selector]), exceptions.map(([file, selector]) => [file, selector]), JSON.stringify(remaining));
   for (const [file, , tall] of exceptions) {
     for (const ctx of contexts) {
