@@ -17,6 +17,10 @@ import type { Ready } from './sync.js';
  *     groupEncrypt-ed ONCE into the group batch, each item tagged `story`. deliverGroup hands the batch back through `storyOut`
  *     instead of the outbox, so nothing is enqueued, counted or retained. Refused (null) when not ready, when the group is not one this
  *     account may send to (a synced, unblocked group it is an active member of) or when a seal fails or a safety-number hold applies.
+ *     MSGR-11.244-DESKTOP nit 1: like the 1:1 seal (first = true) the group seal waits at most firstFetchWaitMs (the injected timer) for each
+ *     GET /v1/keys download, so a stalled one frees the lane and answers null ('unreached': the post fails and its retry reuses the
+ *     timestamp): a hand-off's late fetch is kept for the retry, a registration id's late fetch is dropped. deliverGroup derives the
+ *     bound from storyItems, so a group TEXT, attachment or typing item keeps its unbounded, retained fetches.
  *   - correctGroup(groupId, answer): a group send's 409/410 applied to the group's device sets, only for the synced active members.
  * Named residual: `doc` crosses deliverGroup as a base64 string, which cannot be zeroed (as MSGR-11.212 for groupKey and group typing);
  * the Buffers on either side are zeroed by their owners.
@@ -51,7 +55,7 @@ export function createStoryLane(i: StoryLaneInternals): StoryLane {
       const r = i.ready();
       if (!r || typeof groupId !== 'string' || !Number.isSafeInteger(timestamp) || timestamp < 0 || !sendableGroup(r, groupId)) return null;
       const item: RetainedGroup = { groupId, timestamp, doc: doc.toString('base64') };
-      i.storyItems.add(item);
+      i.storyItems.add(item); // MSGR-11.244-DESKTOP nit 1: a story item is what makes deliverGroup bound its bundle waits by firstFetchWaitMs
       const delivered = await i.deliverGroup(r, item), messages = i.storyOut.get(item);
       i.storyOut.delete(item);
       return delivered && messages && messages.length > 0 ? Object.freeze({ messages }) : null;

@@ -37,6 +37,7 @@ export function createMessages(ports: MessagePorts): Messages {
   const sent = new Map<string, Outbound>();
   // MSGR-14.3-DESKTOP: typing items: sent through sendNow (never the outbox), re-sent at once after a 409/410 like a text (bounded), never retained.
   const transient = new WeakSet<Outbound>(), storyItems = new WeakSet<Outbound>(), storyOut = new WeakMap<Outbound, GroupOutgoingMessage[]>(); // MSGR-23.20-DESKTOP: storyLane() items, tagged `story`; MSGR-23.10: a group story's sealed batch is handed back through storyOut
+  const storyHandoffs = new WeakSet<Outbound>(); // MSGR-11.244-DESKTOP nit 1: a group story's sender-key hand-offs: bounded like a story, never tagged `story` (their documents stay senderKeyDistribution)
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const lane = <T>(work: () => Promise<T>): Promise<T> => (stopped ? Promise.reject(new Error('messages stopped')) : track(ports.exclusive(work)));
   const ready = (): Ready | null => {
@@ -91,9 +92,9 @@ export function createMessages(ports: MessagePorts): Messages {
     const hold = gate ? await gate.held(aci) : false;
     if (hold) return none('identity', hold === 'offline' ? 'held-offline' : 'held');
     for (const d of await needInstall(peers, before, aci)) {
-      // MSGR-11.79-DESKTOP: a send's first attempt waits at most firstFetchWaitMs, then answers `waiting` (retained) and frees the lane (MSGR-23.20: a story's late fetch is kept for its next seal; MSGR-11.240-DESKTOP nit 2: dropped once it settles with no bundle).
+      // MSGR-11.79-DESKTOP: a send's first attempt waits at most firstFetchWaitMs, then answers `waiting` (retained) and frees the lane (MSGR-23.20: a story's late fetch is kept for its next seal, MSGR-11.244-DESKTOP nit 1: a group story's hand-offs too; MSGR-11.240-DESKTOP nit 2: dropped once it settles with no bundle).
       const fetching = fetchOnce(r, bundles, aci, d), bundle = first ? await settledWithin(fetching, firstFetchWaitMs, ports.timer, 'late' as const) : await fetching;
-      if (bundle === 'late') { if (storyItems.has(item)) { const key = `${aci}.${d}`; lateBundles.set(key, fetching); void fetching.then((b) => { if ((!b || stopped) && lateBundles.get(key) === fetching) lateBundles.delete(key); }); } else whenFetched(item, `${aci}.${d}`, fetching); return none('network', 'offline'); }
+      if (bundle === 'late') { if (storyItems.has(item) || storyHandoffs.has(item)) { const key = `${aci}.${d}`; lateBundles.set(key, fetching); void fetching.then((b) => { if ((!b || stopped) && lateBundles.get(key) === fetching) lateBundles.delete(key); }); } else whenFetched(item, `${aci}.${d}`, fetching); return none('network', 'offline'); }
       if (!bundle) return none('network', 'offline');
       const installed = await peers.install(aci, bundle);
       if (installed === 'foreign-identity' && gate && await gate.changed(aci, bundle.identityKey)) return none('identity', 'held');
@@ -178,7 +179,7 @@ export function createMessages(ports: MessagePorts): Messages {
   async function deliverGroup(r: Ready, item: RetainedGroup): Promise<boolean> {
     const peers = ports.peers(r);
     if (!peers) return fail('session-failed');
-    const own = r.ctx.aci, groupId = item.groupId, before = readMessagesProgress(r.store), roster = rosterOf(r, before, groupId);
+    const bounded = storyItems.has(item), own = r.ctx.aci, groupId = item.groupId, before = readMessagesProgress(r.store), roster = rosterOf(r, before, groupId);
     // MSGR-22.3-DESKTOP: a group typing item (send or 409/410 re-send) re-checks switch, listed group and own membership NOW (MSGR-14.18 rule).
     const typingOff = () => { const off = transient.has(item) && (!sendableGroup(r, groupId) || ports.chats()?.typingMayLeaveGroup?.(groupId) !== true); if (off) failure = 'other'; return off; };
     if (typingOff()) return false;
@@ -207,7 +208,8 @@ export function createMessages(ports: MessagePorts): Messages {
       handed += mine;
       const doc = encodeDistribution(groupId, skdm as string), handoff: Retained = { peerAci: aci, timestamp: item.timestamp, doc: doc.toString('base64') };
       doc.fill(0);
-      if (!(await deliver(r, handoff, bundles))) return false;
+      if (bounded) storyHandoffs.add(handoff); // MSGR-11.244-DESKTOP nit 1: a group story's hand-off waits at most firstFetchWaitMs for its bundle (the late fetch is kept for the retry)
+      if (!(await deliver(r, handoff, bundles, bounded))) return false;
       const p = readMessagesProgress(r.store), reached = devicesOf(p, aci).map((d) => `${aci}.${d}`);
       p.distributed[groupId] = [...new Set([...(p.distributed[groupId] ?? []), ...reached])].sort();
       await save(r, p);
@@ -225,7 +227,8 @@ export function createMessages(ports: MessagePorts): Messages {
     }
     // Devices without a held session: their registration ids from bundles fetched bundleConcurrency at a time, not one round trip each.
     const missing = targets.filter((t) => t.registrationId === null);
-    const fetched = await windowed(missing, bundleConcurrency, (t) => ports.fetchBundle(r.ctx.deviceAuth(), t.aci, t.d).catch(() => null), (b) => !b);
+    // MSGR-11.244-DESKTOP nit 1: a group story's registration-id download waits at most firstFetchWaitMs too; a late one reads as a miss (dropped: it feeds nothing later).
+    const fetched = await windowed(missing, bundleConcurrency, (t) => { const b = ports.fetchBundle(r.ctx.deviceAuth(), t.aci, t.d).catch(() => null); return bounded ? settledWithin(b, firstFetchWaitMs, ports.timer, null) : b; }, (b) => !b);
     if (fetched.length < missing.length || fetched.some((b) => !b)) return fail('network', 'offline');
     missing.forEach((t, i) => { t.registrationId = (fetched[i] as WireBundle).registrationId; });
     const messages: GroupOutgoingMessage[] = targets.map((t) => ({ destinationAci: t.aci, destinationDeviceId: t.d, destinationRegistrationId: t.registrationId as number, type: transient.has(item) ? 'typing' : storyItems.has(item) ? 'story' : 'ciphertext', content }));
