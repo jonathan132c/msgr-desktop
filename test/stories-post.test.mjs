@@ -258,3 +258,79 @@ test('MSGR-23.20: a recipient that keeps answering 409 is corrected at most twic
   assert.ok(rec.seals[0].held.every((b) => b === 0), 'the encoded document is zeroed once the post settled');
   assert.equal(JSON.parse(rec.seals[0].doc.toString('utf8').replace(/\0+$/, '')).text.body, movingDay.text);
 });
+
+// MSGR-11.240-DESKTOP nit 1: recipients are reached through a sliding pool, so one stalled recipient never holds back a later one.
+test('MSGR-11.240 N1: a stalled recipient never holds back a later one (a freed slot takes the next recipient at once, at most storyConcurrency in flight)', async () => {
+  const acis = Array.from({ length: 9 }, (_, i) => `00000000-0000-4000-8000-00000000000${i + 1}`);
+  const store = { get: () => undefined, ids: () => [], put: async () => {} };
+  const members = acis.map((aci) => ({ aci, row: { kind: 'direct', ref: aci }, id: `c-${aci}` }));
+  let stalled = true, inFlight = 0, peak = 0, ninthSent;
+  const ninth = new Promise((resolve) => { ninthSent = resolve; });
+  const sends = [], timers = [];
+  const lane = Object.freeze({
+    seal: async () => ({ messages: [{ destinationDeviceId: 1, destinationRegistrationId: 1, type: 'story', content: 'AA==' }], devices: [1] }),
+    correct: async () => false,
+    send: (input) => {
+      sends.push(input);
+      if (input.destinationAci === acis[8]) ninthSent();
+      inFlight++; peak = Math.max(peak, inFlight);
+      if (input.destinationAci === acis[0] && stalled) return new Promise(() => {}); // a socket that never answers
+      return Promise.resolve({ kind: 'sent' }).finally(() => { inFlight--; });
+    },
+  });
+  const timer = (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return () => { t.cancelled = true; }; };
+  const poster = postModule.createStoryPoster(ports(lane, { store, audience: members, timer }));
+  const bounded = (p, name) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error(`timed out: ${name}`)), 5000).unref())]);
+  const posting = poster.post(movingDay);
+  // The ninth recipient is sent to while the first one's deadline timer is armed and NOT fired: only a freed slot can have taken it.
+  await bounded(ninth, 'the ninth recipient was sent to while the first still stalls');
+  assert.equal(timers[0].ms, postModule.storySendDeadlineMs, 'the first recipient\'s own deadline is armed');
+  assert.equal(timers[0].cancelled, false, '...and has not fired nor been cancelled: the first recipient is still stalled');
+  assert.ok(peak <= postModule.storyConcurrency, `at most ${postModule.storyConcurrency} in flight (peak ${peak})`);
+  assert.deepEqual(sends.map((s) => s.destinationAci), acis, 'start order is the audience order');
+  timers[0].fn(); // the stall ends by the send deadline's expiry, never by an explicit stop
+  assert.equal(await bounded(posting, 'the post settles once the first deadline expired'), 'failed');
+  const before = sends.length;
+  stalled = false;
+  assert.equal(await bounded(poster.post(movingDay), 'the retry'), 'posted');
+  assert.deepEqual(sends.slice(before).map((s) => s.destinationAci), [acis[0]], 'the retry reaches the unreached recipient only');
+  assert.equal(sends[before].timestamp, sends[0].timestamp, 'with the same timestamp');
+});
+
+// MSGR-11.240-DESKTOP nit 2: a story's late bundle fetch is kept for the retry's seal only while it can still bring a bundle.
+test('MSGR-11.240 N2: a late story bundle fetch that settles with no bundle is dropped, so the retry downloads afresh', async () => {
+  const { f, poster } = await postFixture();
+  let hold = null;
+  try {
+    const route = f.h.hooks.route, refused = new Set([erin, fay]), refusals = [];
+    f.h.hooks.route = (method, path, body) => {
+      const aci = method === 'GET' ? [...refused].find((a) => path === `/v1/keys/${a}/1`) : undefined;
+      if (aci === undefined) return route(method, path, body);
+      refusals.push(aci);
+      return { status: 503, body: new Uint8Array(Buffer.from(JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'UNAVAILABLE', requestId: 'req-1' } }))) };
+    };
+    hold = f.holdFetches();
+    let answer = null;
+    const posting = poster.post(movingDay).then((state) => { answer = state; });
+    await within(hold.entered, 'a story seal reached GET /v1/keys', 20_000);
+    // The post fails by the first-fetch wait's TIMER expiry (not a stop): fire each wait as it is armed until it answers.
+    await within((async () => {
+      while (answer === null) {
+        if (f.fetchWaits().length > 0) f.advance(messagesApi.firstFetchWaitMs);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    })(), 'the post answered while the downloads still stall', 20_000);
+    await posting;
+    assert.equal(answer, 'failed');
+    hold.release(); hold = null;
+    // Both held downloads now reach the relay edge and are refused (the late fetches settle with no bundle).
+    await within((async () => { while (new Set(refusals).size < 2) await new Promise((resolve) => setImmediate(resolve)); })(), 'both held downloads were refused', 20_000);
+    for (let turn = 0; turn < 3; turn++) await new Promise((resolve) => setImmediate(resolve)); // the refusals' answers reach the late fetches' settle handlers
+    refused.clear();
+    assert.equal(await within(poster.post(movingDay), 'the retry', 20_000), 'posted', 'the refused late fetch is not reused: the retry downloads afresh');
+    for (const aci of [erin, fay]) {
+      assert.equal(f.h.requests.filter((r) => r.method === 'GET' && r.path === `/v1/keys/${aci}/1`).length, 2, `${aci}: the refused download, then a fresh one`);
+      assert.equal((await f.reads(f.device(aci))).length, 1, `${aci} reads the story once`);
+    }
+  } finally { hold?.release(); await f.cleanup(); }
+});

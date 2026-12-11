@@ -1,0 +1,126 @@
+# MSGR-11.240-DESKTOP nit 5 broken-candidate run (fix-cause rubric: the signal the guard must produce).
+# Candidate: 092f6fa (git archive) with the NEW test/accent-fade.test.mjs and the resolve-first exemption's value check removed (the pre-fix by-name predicate); sources only, nothing built.
+# Receipt rule: written only because 'MSGR-11.240 N5' failed AND all 9 'MSGR-27.16' tests passed on it.
+# Command: node --test --test-reporter=tap test/accent-fade.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/tokens/broken-candidate-msgr-11-240.mjs.
+TAP version 13
+# Subtest: MSGR-27.16 AC5: under System resolving to each theme and under explicit Light / Dark the accent tokens are the listed values
+ok 1 - MSGR-27.16 AC5: under System resolving to each theme and under explicit Light / Dark the accent tokens are the listed values
+  ---
+  duration_ms: 0.938792
+  type: 'test'
+  ...
+# Subtest: MSGR-27.16 AC1: the New message button, a sent bubble and an unread badge take the accent fade with on-accent text, both themes
+ok 2 - MSGR-27.16 AC1: the New message button, a sent bubble and an unread badge take the accent fade with on-accent text, both themes
+  ---
+  duration_ms: 12.898208
+  type: 'test'
+  ...
+# Subtest: MSGR-27.16 AC5: sent-bubble meta is on-accent-muted; links, icons, rings, the active rail item and focus outlines stay the flat accent
+ok 3 - MSGR-27.16 AC5: sent-bubble meta is on-accent-muted; links, icons, rings, the active rail item and focus outlines stay the flat accent
+  ---
+  duration_ms: 8.043583
+  type: 'test'
+  ...
+# Subtest: MSGR-27.16 AC6: the on switch, checked checkbox, selected folder chip, multi-chat slot badges and every other accent fill take the fade
+ok 4 - MSGR-27.16 AC6: the on switch, checked checkbox, selected folder chip, multi-chat slot badges and every other accent fill take the fade
+  ---
+  duration_ms: 100.20725
+  type: 'test'
+  ...
+# Subtest: MSGR-27.16 AC6: a progress bar or timer 4 px tall or less keeps the flat accent
+ok 5 - MSGR-27.16 AC6: a progress bar or timer 4 px tall or less keeps the flat accent
+  ---
+  duration_ms: 54.155708
+  type: 'test'
+  ...
+# Subtest: MSGR-27.16 AC6 named gaps: the Stories viewer (MSGR-23.7) is not built, so it has no accent control yet; MSGR-23.20-DESKTOP's selected radio dot takes the fade
+ok 6 - MSGR-27.16 AC6 named gaps: the Stories viewer (MSGR-23.7) is not built, so it has no accent control yet; MSGR-23.20-DESKTOP's selected radio dot takes the fade
+  ---
+  duration_ms: 36.604042
+  type: 'test'
+  ...
+# Subtest: MSGR-11.240 N5: the story-background exemption holds only for fills that resolve to a wire hex
+not ok 7 - MSGR-11.240 N5: the story-background exemption holds only for fills that resolve to a wire hex
+  ---
+  duration_ms: 1.737042
+  type: 'test'
+  location: '<candidate>/test/accent-fade.test.mjs:258:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    a --sc-bg-moss re-pointed at the flat accent is reported
+    + actual - expected
+    
+    + []
+    - [
+    -   '.story-canvas',
+    -   '.story-canvas[data-background="moss"], .story-swatch[data-swatch="moss"]'
+    - ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: '.story-canvas'
+    1: '.story-canvas[data-background="moss"], .story-swatch[data-swatch="moss"]'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<candidate>/test/accent-fade.test.mjs:263:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-27.16 AC4: every remaining flat-accent or raw-hex fill in a component stylesheet is a listed 4 px-or-less progress bar / timer
+ok 8 - MSGR-27.16 AC4: every remaining flat-accent or raw-hex fill in a component stylesheet is a listed 4 px-or-less progress bar / timer
+  ---
+  duration_ms: 56.058875
+  type: 'test'
+  ...
+# Subtest: MSGR-27.16 AC3: no green accent value remains under src/ or design/tokens/, and src/ has no raw colour hex outside tokens.css
+ok 9 - MSGR-27.16 AC3: no green accent value remains under src/ or design/tokens/, and src/ has no raw colour hex outside tokens.css
+  ---
+  duration_ms: 447.800625
+  type: 'test'
+  ...
+# Subtest: MSGR-27.16 AC2: from the committed token values, on-accent >= 12:1 and on-accent-muted >= 4.5:1 on both fade stops, accent >= 4.5:1 on the background
+ok 10 - MSGR-27.16 AC2: from the committed token values, on-accent >= 12:1 and on-accent-muted >= 4.5:1 on both fade stops, accent >= 4.5:1 on the background
+  ---
+  duration_ms: 0.541834
+  type: 'test'
+  ...
+# Subtest: MSGR-11.226 N1: the unchecked diagnostics checkbox frame has >= 3:1 non-text contrast on the page and on a surface, every context
+ok 11 - MSGR-11.226 N1: the unchecked diagnostics checkbox frame has >= 3:1 non-text contrast on the page and on a surface, every context
+  ---
+  duration_ms: 2.331083
+  type: 'test'
+  ...
+# Subtest: MSGR-11.226 N1: the New group picker's unchecked check box frame has the same >= 3:1 non-text contrast, every context
+ok 12 - MSGR-11.226 N1: the New group picker's unchecked check box frame has the same >= 3:1 non-text contrast, every context
+  ---
+  duration_ms: 1.268334
+  type: 'test'
+  ...
+# Subtest: MSGR-11.226 N2: send-in starts from a same-shape gradient in the surface colour, so its fill cross-fades into the accent fade
+ok 13 - MSGR-11.226 N2: send-in starts from a same-shape gradient in the surface colour, so its fill cross-fades into the accent fade
+  ---
+  duration_ms: 0.231833
+  type: 'test'
+  ...
+# Subtest: MSGR-11.226 N3: the repo notes no longer say the warn fade is not imported, while tokens.css and link.css import and use it
+ok 14 - MSGR-11.226 N3: the repo notes no longer say the warn fade is not imported, while tokens.css and link.css import and use it
+  ---
+  duration_ms: 3.356291
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 13
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1228.376375

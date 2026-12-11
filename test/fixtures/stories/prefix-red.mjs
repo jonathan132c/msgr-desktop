@@ -11,6 +11,10 @@
 // story-groups / story-groups-ui / story-groups-contract) over their fixtures and retains retained/msgr-23-10-desktop-prefix-red.log under
 // the same receipt rule. Left out of its required list, and why: the no-log guard (it passes on the base by construction, nothing logs, and
 // proves itself with an in-test positive control) and the measured layout of the group row (it needs the post-fix renderer in Electron).
+// MSGR-11.240-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-11.240` runs the two suites carrying N1 (sliding pool), N2 (a late
+// null bundle dropped), N3 (the note cleared by an edit) and N4 (Font style's accessible name), under the same receipt rule, and retains
+// retained/msgr-11-240-desktop-prefix-red.log. N5 (accent-fade's exemption) is proven by its own broken-candidate producer, because its
+// defect is in the test itself (fixtures/tokens/broken-candidate-msgr-11-240.mjs); nit 6 is a decline with nothing to reproduce.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -18,11 +22,13 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const [base, ticket = 'MSGR-23.4'] = process.argv.slice(2);
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.22', 'MSGR-23.10'].includes(ticket)) {
-  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.22 | MSGR-23.10]\n'); process.exit(2);
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.22', 'MSGR-23.10', 'MSGR-11.240'].includes(ticket)) {
+  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.22 | MSGR-23.10 | MSGR-11.240]\n'); process.exit(2);
 }
-const posting = ticket === 'MSGR-23.20', listed = ticket === 'MSGR-23.22', grouped = ticket === 'MSGR-23.10', custom = listed || grouped;
-const suites = listed
+const posting = ticket === 'MSGR-23.20', listed = ticket === 'MSGR-23.22', grouped = ticket === 'MSGR-23.10', nits = ticket === 'MSGR-11.240', custom = listed || grouped || nits;
+const suites = nits
+  ? ['test/stories-post.test.mjs', 'test/story-compose-ui.test.mjs']
+  : listed
   ? ['test/story-lists-post.test.mjs', 'test/story-lists.test.mjs', 'test/story-lists-ui.test.mjs', 'test/story-lists-contract.test.mjs']
   : grouped
     ? ['test/story-groups-post.test.mjs', 'test/story-groups.test.mjs', 'test/story-groups-ui.test.mjs', 'test/story-groups-contract.test.mjs']
@@ -35,7 +41,7 @@ const overlay = [...suites, ...(custom ? [] : ['test/fixtures/stories/state.mjs'
   ...(posting || custom ? ['test/fixtures/stories/post-harness.mjs', 'test/fixtures/stories/story-compose-ui.mjs'] : []),
   ...(listed ? ['test/fixtures/stories/list-harness.mjs', 'test/fixtures/stories/story-lists-v1.json'] : [])];
 /** The acceptance tests that must FAIL on the base (each matched by the start of its name), from the ticket's testStrategy. */
-const required = grouped ? [
+const required = nits ? ['MSGR-11.240 N1', 'MSGR-11.240 N2', 'MSGR-11.240 N3', 'MSGR-11.240 N4'] : grouped ? [
   'MSGR-23.10 AC1: Tenants Union selected posts ONE group send carrying its groupId and no 1:1 story envelope',
   'MSGR-23.10 AC1: a relay refusal fails with the note and keeps no pending 1:1 story',
   'MSGR-23.10 AC1: the send deadline fails the group post',
@@ -57,7 +63,7 @@ const required = grouped ? [
   'MSGR-23.22 AC4: every off-schema variant fails closed',
   'MSGR-23.22 AC4: no log line carries a list name',
 ] : [];
-const receipt = grouped ? 'retained/msgr-23-10-desktop-prefix-red.log' : listed ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
+const receipt = nits ? 'retained/msgr-11-240-desktop-prefix-red.log' : grouped ?'retained/msgr-23-10-desktop-prefix-red.log' : listed ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });

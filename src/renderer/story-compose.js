@@ -10,7 +10,9 @@
 //     this story?" (#story-discard, focus on Keep editing; Keep editing returns to the text, its text intact). Tab and
 //     Shift+Tab wrap inside whichever dialog is on top (discard confirm, then the New custom list dialog, then the story), also once
 //     a press on the scrim or the panel background left focus on <body> (the keys are read on <body> while the dialog is open).
-//   - Font style cycles display -> body -> mono -> display (#story-canvas data-font); the Background colour radio group moves its
+//   - Font style cycles display -> body -> mono -> display (#story-canvas data-font); the button's accessible name carries the selected
+//     font ("Font style: Display | Body | Mono", MSGR-11.240-DESKTOP nit 4; the artboard names no font words, so they are the producer's
+//     font set capitalised, a named gap), its visible text stays "Aa"; the Background colour radio group moves its
 //     selection by click or the arrow keys (wrapping; Home / End), roving tabindex, #story-canvas data-background = the swatch's
 //     word (moss ... rose), the word stories.post carries (the main process writes the wire hex; story-compose.css paints it).
 //     Moss and display are the defaults. Add link opens an inline field: an https URL of at most 2048 UTF-8 bytes becomes the
@@ -31,7 +33,8 @@
 //     returns focus to New custom list. Ctrl/Cmd+Enter posts nothing while it is open. Signals: #story-list-new data-state closed |
 //     open | saving | failed and data-saves (answers received).
 //   - Post is disabled while the text is blank; a trusted Ctrl/Cmd+Enter posts too. One post at a time (aria-busy). `posted`
-//     closes the dialog; any other answer keeps it open with its content and shows the main process's note.
+//     closes the dialog; any other answer keeps it open with its content and shows the main process's note; editing the text after a
+//     failure clears the note (MSGR-11.240-DESKTOP nit 3).
 // Signals: #story-compose data-state closed | open | posting | failed and data-posts (answers received).
 (() => {
   const by = (id) => document.getElementById(id);
@@ -47,6 +50,9 @@
   if (!scrim || !text || !canvas || !post || !discard || !group || !mine || !radios || !listsBox || !newList || !dialog || !nameField || !people || !empty
     || !listNote || !listCancel || !listSave) return;
   const bridge = () => window.msgr ?? null, fonts = ['display', 'body', 'mono'], swatches = Array.from(group.children);
+  // MSGR-11.240-DESKTOP nit 4: the font words are the producer's font set (messages-codec.ts storyFonts) capitalised: the artboard names none.
+  const fontNames = { display: 'Display', body: 'Body', mono: 'Mono' };
+  const setFont = (font) => { canvas.dataset.font = font; fontButton.setAttribute('aria-label', `Font style: ${fontNames[font]}`); };
   let opener = null, link = '', posting = false, posts = 0;
   let listsAsk = 0, candidatesAsk = 0, candidates = [], listSaving = false, saves = 0;
 
@@ -77,7 +83,7 @@
     empty.hidden = true; dialog.removeAttribute('aria-busy'); dialog.hidden = true; setListState('closed'); refreshSave();
   };
   const reset = () => {
-    text.value = ''; canvas.dataset.font = fonts[0]; select(0); showLink(''); closeForm(); linkInput.value = '';
+    text.value = ''; setFont(fonts[0]); select(0); showLink(''); closeForm(); linkInput.value = '';
     linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); note.textContent = ''; discard.hidden = true; refresh();
     listsAsk++; listsBox.textContent = ''; radios.dataset.lists = '0'; radios.dataset.groups = '0'; chooseRow(mine); resetList();
   };
@@ -201,10 +207,10 @@
     .filter((node) => node && shown(node) && !node.disabled);
 
   for (const button of openers) button.addEventListener('click', (event) => { if (event.isTrusted) open(button); });
-  text.addEventListener('input', () => { refresh(); if (scrim.dataset.state === 'failed') setState('open'); });
+  text.addEventListener('input', () => { refresh(); if (scrim.dataset.state === 'failed') { setState('open'); note.textContent = ''; } });
   fontButton.addEventListener('click', (event) => {
     if (!event.isTrusted) return;
-    canvas.dataset.font = fonts[(fonts.indexOf(canvas.dataset.font) + 1) % fonts.length];
+    setFont(fonts[(fonts.indexOf(canvas.dataset.font) + 1) % fonts.length]);
   });
   linkButton.addEventListener('click', (event) => {
     if (!event.isTrusted) return;
