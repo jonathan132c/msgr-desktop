@@ -11,6 +11,8 @@ import { messageRef } from '../dist/main/search.js';
 import { searchFixture } from './fixtures/search/state.mjs';
 import { loadSearchUi } from './fixtures/search/search-ui.mjs';
 
+import { useTimeGaps } from './fixtures/chats/chats-ui.mjs';
+useTimeGaps(); // MSGR-34.3-DESKTOP: the production time-gaps.js (a result opens its message by ref among the separators)
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 /** Exactly one transcript message is highlighted and it is the one scrolled to and recorded as the target. */
 const navigatedTo = (view, shown, ref) => {

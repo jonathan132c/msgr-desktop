@@ -66,7 +66,8 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
     // MSGR-11.67-DESKTOP: update-offer.js, the authority-free offer rules update.js and delivery.js share, before both.
     // MSGR-14.28-DESKTOP: emoji-only.js, the authority-free emoji-only rule search.js asks, right after it (before search.js).
     // MSGR-30.3-DESKTOP: verified-badge.js, the authority-free verified badge chats.js, groups.js and the name hosts use, right after it.
-    [['src="./update-offer.js" defer', ''], ['src="./emoji-only.js" defer', ''], ['src="./verified-badge.js" defer', ''],
+    // MSGR-34.3-DESKTOP: time-gaps.js, the authority-free separator placement search.js asks, right after emoji-only.js (before search.js).
+    [['src="./update-offer.js" defer', ''], ['src="./emoji-only.js" defer', ''], ['src="./time-gaps.js" defer', ''], ['src="./verified-badge.js" defer', ''],
       // MSGR-33.8-DESKTOP: shots-dot.js, the authority-free screenshot dot, right after the badge it defers to (before chats.js).
       ['src="./shots-dot.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       // MSGR-12.13-DESKTOP: onboarding.js right after sync.js (ui.js observes the #onboarding route it writes, whatever the order).

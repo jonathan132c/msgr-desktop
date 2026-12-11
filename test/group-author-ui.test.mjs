@@ -186,7 +186,8 @@ test('MSGR-6.11 AC3 a group preview column re-derives with ITS chat\'s kind: its
 
 // ---- controlled rows: the production dispatcher over schema-complete answers (a group file row has no production receive path yet) ----
 const full = Object.freeze({ schemaVersion: 1, found: true, messageRef: '', text: '', timeLabel: '09:00', sequence: 0, outgoing: false, state: '', kind: 'text', fileLabel: '', sizeLabel: '',
-  attachmentState: '', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '', sender: BOB, quotable: true, reactions: '', reactable: false });
+  attachmentState: '', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '', sender: BOB, quotable: true, reactions: '', reactable: false,
+  gapAbove: 'default', dayLabel: '' }); // MSGR-34.3-DESKTOP: the two REQUIRED time-gap fields (this suite's controlled rows draw no separator)
 const rowRef = (n) => String(n).padStart(32, '0');
 const row = (n, over = {}) => ({ ...full, messageRef: rowRef(n), sequence: n, text: `line ${n}`, ...over });
 const file = (n, state, over = {}) => row(n, { kind: 'attachment', fileLabel: `photo${n}.jpg`, sizeLabel: '1 KB', attachmentState: state, text: '', quotable: false, ...over });

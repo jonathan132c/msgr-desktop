@@ -48,9 +48,11 @@ function helpers(view) {
   const max = (log = t) => log.scrollHeight - log.clientHeight;
   /** What the transcript SHOWS: its position, the bottom gap, the pill, the newest ref. */
   const geometry = (log = t) => ({ top: log.scrollTop, max: max(log), atNewest: max(log) - log.scrollTop === 0, pill: jump.hidden ? null : jump.textContent,
-    newest: log.children.at(-1)?.dataset.messageRef ?? null, count: log.children.length });
+    // MSGR-34.3-DESKTOP: `count` is the message rows only (a time-gap separator is not a message; its height is in `max`).
+    newest: log.children.at(-1)?.dataset.messageRef ?? null, count: log.children.filter((n) => n.className !== 'msg-separator').length });
   /** The first message whose bottom edge is below the top edge, and its offset. */
-  const anchorOf = (log = t) => { const n = log.children.find((m) => offset(m.dataset.messageRef, log) + m.height > 0); return { ref: n.dataset.messageRef, at: offset(n.dataset.messageRef, log) }; };
+  /* MSGR-34.3-DESKTOP: a time-gap separator is never the anchor. */
+  const anchorOf = (log = t) => { const n = log.children.find((m) => m.className !== 'msg-separator' && offset(m.dataset.messageRef, log) + m.height > 0); return { ref: n.dataset.messageRef, at: offset(n.dataset.messageRef, log) }; };
   /** A user scroll (wheel/drag) to `top`; resolves once transcript.js measured it (its scroll event ran). */
   const scrollTo = async (top, log = t) => {
     const writes = view.scrollWrites.length; log.scrollTop = top;
