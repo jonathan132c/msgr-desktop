@@ -87,6 +87,9 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // MSGR-30.3-DESKTOP: the authority-free verified badge chats.js and the name hosts use, loaded before ui.js / chats.js as in index.html
   // ('' on a pre-fix renderer, which has none: chats.js reads it through optional chaining).
   const badgeSource = await read('verified-badge.js').catch(() => '');
+  // MSGR-33.8-DESKTOP: the authority-free screenshot dot, loaded right after the badge (read with `.catch(() => '')` so a pre-fix
+  // renderer, which has none, fails on the assertions and not on a load error).
+  const shotsSource = await read('shots-dot.js').catch(() => '');
   const viewerSource = withViewer ? await read('viewer.js').catch(() => '') : '';
   const safetySource = withSafety ? await read('safety.js').catch(() => '') : '';
   const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
@@ -584,6 +587,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     Uint8ClampedArray: RendererRgba, getComputedStyle, CustomEvent, performance: { now: () => clock }, ...(intersection ? { IntersectionObserver } : {}) });
   // multichat.js runs after search.js, as in index.html, so its row-click listener follows ui.js's and search.js's; then transcript.js.
   if (badgeSource !== '') vm.runInContext(badgeSource, context);
+  if (shotsSource !== '') vm.runInContext(shotsSource, context);
   vm.runInContext(uiSource, context); vm.runInContext(chatsSource, context);
   if (search && emojiSource !== '') vm.runInContext(emojiSource, context);
   if (search) vm.runInContext(searchSource, context);

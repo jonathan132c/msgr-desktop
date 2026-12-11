@@ -17,10 +17,10 @@ export async function contactProfileFixture() {
   const d = await disappearingFixture({ safety: true });
   try {
     const f = d.f, server = blockServer(f.h), block = blockService(f.h);
-    const profile = { found: true, name: 'Alice Liddell', sharedName: 'Alice Liddell', username: 'alice.42' };
+    const profile = { found: true, name: 'Alice Liddell', sharedName: 'Alice Liddell', username: 'alice.42', allowsShots: false };
     const profiles = { 'profiles.view': () => (profile.found
-      ? { schemaVersion: 1, found: true, name: profile.name, about: '', members: 0, sharedName: profile.sharedName, username: profile.username, state: 'none', width: 0, height: 0, rgba: '', revision: 1 }
-      : { schemaVersion: 1, found: false, name: '', about: '', members: 0, sharedName: '', username: '', state: 'none', width: 0, height: 0, rgba: '', revision: 1 }) };
+      ? { schemaVersion: 1, found: true, name: profile.name, about: '', members: 0, sharedName: profile.sharedName, username: profile.username, allowsShots: profile.allowsShots, state: 'none', width: 0, height: 0, rgba: '', revision: 1 }
+      : { schemaVersion: 1, found: false, name: '', about: '', members: 0, sharedName: '', username: '', allowsShots: false, state: 'none', width: 0, height: 0, rgba: '', revision: 1 }) };
     const handlers = Object.freeze({ ...d.handlers, ...chatBlockBoundary(() => block), ...profiles });
     const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
     const settled = async (name) => { await block.settled(); await f.settled(name); };

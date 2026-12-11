@@ -477,6 +477,8 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       '<script src="./press.js" defer>', '<script src="./preview.js" defer>',
       // MSGR-16.1-DESKTOP: the Settings > Privacy script; MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2 and Settings > Profile), sorted before profile.js.
       '<script src="./privacy.js" defer>', '<script src="./profile-edit.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      // MSGR-33.8-DESKTOP: the authority-free screenshot dot component (sorted between settings.js and sounds-settings.js).
+      '<script src="./shots-dot.js" defer>',
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
       '<script src="./sounds-settings.js" defer>', '<script src="./sounds.js" defer>',
       // MSGR-23.4-DESKTOP: the Stories list and its Settings > Privacy switch.

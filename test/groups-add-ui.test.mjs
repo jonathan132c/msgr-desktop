@@ -90,6 +90,27 @@ test('MSGR-15.6 AC1 (UI): an existing member\'s row is disabled and checked, its
   } finally { await x.cleanup(); }
 });
 
+test('MSGR-33.8 (UI): Add members marks the avatar of a person who allows screenshots on both tabs and on the selected chip, and nobody else', async () => {
+  const { x, ui } = await opened();
+  try {
+    x.dialog.shots = { allowsShots: () => new Set([dora]) };
+    await openDialog(ui);
+    const dots = (tile) => tile.children.filter((c) => c.getAttribute('data-shots-dot') !== null).length;
+    const marked = () => ui.rows().map((r) => [r.name, r.node.children[0].dataset.shots, dots(r.node.children[0])]);
+    assert.deepEqual(marked(), [['Alice Liddell', 'false', 0], ['Dora Vance', 'true', 1]], 'Recent chats: only Dora wears the dot');
+    const doraRow = ui.row('Dora Vance');
+    assert.equal(doraRow.node.getAttribute('aria-label'), 'Dora Vance, Messaged a while ago, allows screenshots', 'the row says it');
+    assert.equal(ui.row('Alice Liddell').node.getAttribute('aria-label'), null, 'an unmarked row keeps its content name');
+    ui.click(doraRow.node);
+    const chipTile = ui.by('group-add-chips').children[0].children[0];
+    assert.deepEqual([chipTile.className, chipTile.dataset.shots, dots(chipTile)], ['group-add-chip-tile', 'true', 1], 'the selected chip wears it too');
+    assert.deepEqual([chipTile.getAttribute('aria-label'), ui.by('group-add-chips').children[0].children[1].getAttribute('aria-hidden')], ['Dora Vance', 'true'], 'the chip names Dora once');
+    ui.click('group-add-tab-contacts');
+    for (const r of ui.rows()) assert.equal(r.node.children[0].dataset.shots, String(r.name === 'Dora Vance'), `Contacts: ${r.name}`);
+    assert.ok(ui.rows().some((r) => r.name === 'Dora Vance'), 'Dora is listed on Contacts');
+  } finally { await x.cleanup(); }
+});
+
 test('MSGR-15.6 AC1 (UI): Cancel, Close and Escape send nothing, clear the selection and return focus to Add members; an untrusted Confirm only closes', async () => {
   const { x, ui } = await opened();
   try {

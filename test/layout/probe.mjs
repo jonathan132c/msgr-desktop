@@ -21,6 +21,7 @@ import { probePress } from './press.mjs';
 import { probeNeutralFade } from './neutral-fade.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
+import { probeShotsDot } from './shots-dot.mjs';
 import { probeVerifiedBadge } from './verified-badge.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
@@ -148,6 +149,8 @@ async function probe(win) {
       // verified DIRECT row wears the badge, every other row (a group that says verified, Note to Self) is marked decorative.
       const avatar = el('span', r.tint ? 'avatar tint-' + r.tint : 'avatar', r.initials);
       avatar.setAttribute('aria-hidden', 'true'); window.msgrVerifiedBadge.mark(avatar, r.verified === 'true' && r.kind === 'direct', r.title);
+      // MSGR-33.8-DESKTOP: then the screenshot dot's, after the badge it defers to: a flagged DIRECT row only (a group that says it allows screenshots wears none).
+      window.msgrShotsDot.mark(avatar, r.shots === 'true' && r.kind === 'direct', r.title, 'hidden');
       row.append(avatar, text); list.append(row);
     }
     const log = document.getElementById('transcript');
@@ -370,6 +373,8 @@ async function probe(win) {
   await probeNeutralFade({ win, run, until, check, report, reportsDir: await evidenceDir });
   // MSGR-30.3-DESKTOP: the verified badge on a list avatar and beside the header / contact profile name, measured in both themes.
   await probeVerifiedBadge({ win, run, until, check, report, reportsDir: await evidenceDir });
+  // MSGR-33.8-DESKTOP: the screenshot dot on a flagged direct row's avatar, the header's and a member's, measured in both themes.
+  await probeShotsDot({ win, run, until, check, report, reportsDir: await evidenceDir });
   await shot(1280);
 
   // 800: the details slide-over. Crossing below 900 px re-applies the default (closed), so it never starts out covering.

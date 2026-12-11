@@ -24,7 +24,8 @@ import { readApplied, type SyncStore } from './sync.js';
  *     last week | a while ago" on the injected clock; Contacts = the picker contacts offered now ("In your contacts"). A person on the
  *     stored roster (any role, pending included) is `member`, "Already in this group". Each PERSON has ONE opaque per-launch ref
  *     (HMAC-SHA256 of groupId + aci under an in-memory key), the SAME on both tabs, so the dialog's one selection survives a tab
- *     switch; only the ref and display strings cross, never an aci.
+ *     switch; only the ref and display strings cross, never an aci. MSGR-33.8-DESKTOP: each row also carries `allowsShots` (the optional
+ *     shots port's ONE read per call; a throw or a non-Set answer marks nobody).
  *   - add(ref, refs): THE privileged check comes first, from the STORED roster at Confirm time (never the dialog's snapshot): a
  *     caller who may not add answers `forbidden` with ZERO network calls and nothing written, forged IPC included. Every relayed
  *     ref is then re-derived against the candidates computed NOW (an unknown, now-blocked or no-longer-offered ref refuses the call
@@ -45,7 +46,7 @@ import { readApplied, type SyncStore } from './sync.js';
  */
 export const addRecordId = 'group-add', addFormat = 'msgr-group-add/1';
 export type AddState = 'added' | 'forbidden' | 'stale' | 'invalid' | 'offline' | 'unavailable';
-export type AddRow = Readonly<{ ref: string; name: string; line: string; tab: 'recent' | 'contacts'; member: boolean }>;
+export type AddRow = Readonly<{ ref: string; name: string; line: string; tab: 'recent' | 'contacts'; member: boolean; allowsShots: boolean }>;
 export type AddCandidates = Readonly<{ found: boolean; allowed: boolean; rows: readonly AddRow[] }>;
 export type AddAnswer = Readonly<{ state: AddState; notice: string }>;
 type AddRecord = Readonly<{ format: typeof addFormat; groupId: string; revision: number; added: readonly string[] }>;
@@ -65,6 +66,8 @@ export interface GroupAddPorts {
   history(): Pick<MessageSearch, 'recordMessageHistory'> | null;
   now(): number;
   timer?(fn: () => void, ms: number): () => void;
+  /** MSGR-33.8-DESKTOP: profile.ts allowsShots() (main.ts `() => profiles`); absent, throwing or not answering a Set = nobody. */
+  shots?(): { allowsShots(acis: readonly string[]): ReadonlySet<string> } | null;
 }
 
 export const maxAddRows = 1000, alreadyMember = 'Already in this group', inContacts = 'In your contacts';
@@ -237,11 +240,17 @@ export function createGroupAdder(ports: GroupAddPorts) {
       if (!mayAdd(group, r.aci)) return Object.freeze({ found: true, allowed: false, rows: Object.freeze([]) });
       const roster = new Set(group.members.map((m) => m.aci)), now = ports.now();
       const { recent, contacts } = derive(r, group);
+      // MSGR-33.8-DESKTOP: ONE allowsShots() read over the deduped people (chats-boundary.ts's rule); only a Set answer marks anyone.
+      let shots: ReadonlySet<string> = new Set();
+      try {
+        const answer = ports.shots?.()?.allowsShots([...new Set([...recent, ...contacts].map((p) => p.aci))]);
+        if (answer instanceof Set) shots = answer;
+      } catch { /* nobody shows the dot */ }
       const rows: AddRow[] = [
         ...recent.slice(0, maxAddRows).map((p) => ({ ref: p.ref, name: p.name, tab: 'recent' as const, member: roster.has(p.aci),
-          line: roster.has(p.aci) ? alreadyMember : recency(p.at, now) })),
+          line: roster.has(p.aci) ? alreadyMember : recency(p.at, now), allowsShots: shots.has(p.aci) })),
         ...contacts.slice(0, maxAddRows).map((p) => ({ ref: p.ref, name: p.name, tab: 'contacts' as const, member: roster.has(p.aci),
-          line: roster.has(p.aci) ? alreadyMember : inContacts })),
+          line: roster.has(p.aci) ? alreadyMember : inContacts, allowsShots: shots.has(p.aci) })),
       ].map((row) => Object.freeze(row));
       return Object.freeze({ found: true, allowed: true, rows: Object.freeze(rows) });
     },

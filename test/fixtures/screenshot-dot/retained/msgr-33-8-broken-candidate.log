@@ -1,0 +1,14 @@
+# MSGR-33.8-DESKTOP broken-candidate guard proof (AC2): node --test --test-reporter=tap --test-name-pattern=MSGR-33.8 test/profile-edit.test.mjs
+# Node 26.13.1 on darwin-arm64
+## candidate (the PUT body carries flagsCiphertext): exit 1; red: MSGR-33.8 AC2: a profile edit saved on desktop sends a PUT /v1/profile body with no flagsCiphertext key, for every picture choice, and the phone's flag survives it | MSGR-33.8 AC2 (read side): after a desktop save the own profile still opens to the phone's flag
+not ok 1 - MSGR-33.8 AC2: a profile edit saved on desktop sends a PUT /v1/profile body with no flagsCiphertext key, for every picture choice, and the phone's flag survives it
+not ok 2 - MSGR-33.8 AC2 (read side): after a desktop save the own profile still opens to the phone's flag
+# tests 2
+# pass 0
+# fail 2
+## production (no candidate): exit 0; red: none
+ok 1 - MSGR-33.8 AC2: a profile edit saved on desktop sends a PUT /v1/profile body with no flagsCiphertext key, for every picture choice, and the phone's flag survives it
+ok 2 - MSGR-33.8 AC2 (read side): after a desktop save the own profile still opens to the phone's flag
+# tests 2
+# pass 2
+# fail 0

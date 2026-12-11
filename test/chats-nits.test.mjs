@@ -29,8 +29,8 @@ test('MSGR-11.71 N1: after an unlink, chats.list / chats.contact answer found: f
     // The production link port reads not linked once an unlink or wipe reset the link (main.ts: link.context().state).
     f.link.linked = false;
     assert.deepEqual(await f.call('chats.list', { index: 0 }), { schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '',
-      unreadCount: 0, mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false }, 'no stale row after the unlink');
-    assert.deepEqual(await f.call('chats.contact', { index: 0 }), { schemaVersion: 1, found: false, ref: '', name: '', verified: false }, 'no stale picker contact');
+      unreadCount: 0, mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false, allowsShots: false }, 'no stale row after the unlink');
+    assert.deepEqual(await f.call('chats.contact', { index: 0 }), { schemaVersion: 1, found: false, ref: '', name: '', verified: false, allowsShots: false }, 'no stale picker contact');
     // Relinked, the next status derives a fresh snapshot that lists again (the stale-snapshot guard refuses only a dead one).
     f.link.linked = true;
     assert.equal((await f.call('chats.status')).linked, true);

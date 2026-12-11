@@ -18,9 +18,10 @@ const read = (path) => readFile(new URL(`../../../${path}`, import.meta.url), 'u
  *  production src/renderer/groups-members.js after groups.js, as index.html defers them. */
 export async function loadGroupsUi(handlers, { members = false, add = false } = {}) {
   // MSGR-30.3-DESKTOP: the authority-free verified badge (loaded before groups.js, as index.html defers it; '' on a pre-fix base).
-  const [html, script, membersScript, badgeScript, addScript] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/groups.js'),
+  // MSGR-33.8-DESKTOP: the authority-free screenshot dot, right after it ('' on a pre-fix base: the assertions fail, not the load).
+  const [html, script, membersScript, badgeScript, addScript, shotsScript] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/groups.js'),
     members ? read('src/renderer/groups-members.js') : null, read('src/renderer/verified-badge.js').catch(() => ''),
-    add ? read('src/renderer/groups-add.js') : null]);
+    add ? read('src/renderer/groups-add.js') : null, read('src/renderer/shots-dot.js').catch(() => '')]);
   const dom = createDom();
   dom.body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
   dom.body.appendChild(dom.parse(html, '<aside id="details"', 'aside'));
@@ -81,6 +82,7 @@ export async function loadGroupsUi(handlers, { members = false, add = false } = 
   const regionNode = by('group-members');
   if (regionNode) regionNode.dispatchEvent = (event) => dom.dispatch(regionNode, event.type, { detail: event.detail });
   if (badgeScript !== '') vm.runInContext(badgeScript, context, { filename: 'verified-badge.js' });
+  if (shotsScript !== '') vm.runInContext(shotsScript, context, { filename: 'shots-dot.js' });
   vm.runInContext(script, context, { filename: 'groups.js' });
   if (membersScript) vm.runInContext(membersScript, context, { filename: 'groups-members.js' });
   if (addScript) vm.runInContext(addScript, context, { filename: 'groups-add.js' });

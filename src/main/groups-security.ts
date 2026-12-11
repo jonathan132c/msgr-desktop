@@ -43,9 +43,9 @@ export function memberRows(value: unknown, exactRow: (row: unknown) => boolean):
   }
   return true;
 }
-type AddRowView = Readonly<{ ref: string; name: string; line: string; tab: string; member: boolean }>;
-/** One groups.addCandidates row's exact fields (security.ts's closed-record check reads it for every row). */
-export const addRowSpec = Object.freeze({ ref: s, name: s, line: s, tab: s, member: b });
+type AddRowView = Readonly<{ ref: string; name: string; line: string; tab: string; member: boolean; allowsShots: boolean }>;
+/** One groups.addCandidates row's exact fields (security.ts's closed-record check reads it for every row; MSGR-33.8-DESKTOP: allowsShots). */
+export const addRowSpec = Object.freeze({ ref: s, name: s, line: s, tab: s, member: b, allowsShots: b });
 /** MSGR-15.6-DESKTOP: the closed line words of an Add members row (groups-add.ts: msgr-ios AddMembersPresenter's). */
 const addLines = ['Messaged today', 'Messaged yesterday', 'Messaged this week', 'Messaged last week', 'Messaged a while ago', 'In your contacts', 'Already in this group'];
 export const maxAddRowsAnswered = 2000;

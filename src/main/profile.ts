@@ -9,15 +9,19 @@ import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, typ
 import { isLowerUuid } from './sync-codec.js';
 import type { DeviceAuth } from './unlink.js';
 
-const format = 'msgr-profile/1';
+// MSGR-33.8-DESKTOP: /2 adds `shots` (the contact's "allow screenshots" flag). A stored /1 record still reads (shots false,
+// `legacy`), is re-resolved once so a stored flag is picked up, and every write is /2.
+const format = 'msgr-profile/2', legacyFormat = 'msgr-profile/1';
 const recordId = (aci: string) => `profile/${aci}`;
 const reconnectInterval = 60_000;
 const avatarDeadlineMs = 20_000;
 export const profileResponseLimit = 16_384;
-export type ProfileDisplay = Readonly<{ name: string; about: string; avatar: MediaThumb | null }>;
+const flagsLimit = 4096;
+export type ProfileDisplay = Readonly<{ name: string; about: string; avatar: MediaThumb | null; shots: boolean }>;
 type StoredAvatar = Readonly<{ width: number; height: number; rgba: string }>;
 type Record = Readonly<{ format: typeof format; key: string; learned: boolean; displayKey: string | null; updatedAt: string | null;
-  name: string; about: string; avatar: StoredAvatar | null }>;
+  name: string; about: string; avatar: StoredAvatar | null; shots: boolean }>;
+type Loaded = Record & Readonly<{ legacy: boolean }>;
 type Ready = { store: SyncStore; ctx: Extract<LinkedDeviceContext, { state: 'ready-for-initial-sync' }> };
 export type ProfileOutcome = 'updated' | 'unchanged' | 'unavailable' | 'transport' | 'decrypt' | 'decode' | 'stopped';
 type Resolve = (outcome: ProfileOutcome) => void;
@@ -98,33 +102,44 @@ const version = (v: unknown): v is string => typeof v === 'string' && v.length >
 const displayText = (v: unknown, max: number): v is string => typeof v === 'string' && Buffer.byteLength(v) <= max
   && !v.includes('\0') && Buffer.from(v).toString() === v;
 
-function readRecord(store: SyncStore, aci: string): Record | null {
+const recordKeys = ['format', 'key', 'learned', 'displayKey', 'updatedAt', 'name', 'about', 'avatar'];
+/** The persisted shape of a loaded record (never the in-memory `legacy` marker). */
+const stored = (r: Record): Record => ({ format, key: r.key, learned: r.learned, displayKey: r.displayKey, updatedAt: r.updatedAt,
+  name: r.name, about: r.about, avatar: r.avatar, shots: r.shots });
+
+function readRecord(store: SyncStore, aci: string): Loaded | null {
   const raw = store.get('inbox', recordId(aci));
   if (raw === undefined) return null;
-  if (object(raw) && closed(raw, ['format', 'key', 'learned', 'displayKey', 'updatedAt', 'name', 'about', 'avatar'])
-    && raw.format === format && profileKey(raw.key) && typeof raw.learned === 'boolean'
+  const current = object(raw) && raw.format === format && closed(raw, [...recordKeys, 'shots']) && typeof raw.shots === 'boolean';
+  if (object(raw) && (current || (raw.format === legacyFormat && closed(raw, recordKeys)))
+    && profileKey(raw.key) && typeof raw.learned === 'boolean'
     && displayText(raw.name, 128) && displayText(raw.about, 512)
     && (raw.updatedAt === null ? raw.displayKey === null && raw.name === '' && raw.about === '' && raw.avatar === null
       : version(raw.updatedAt) && profileKey(raw.displayKey) && raw.name !== '')
     && (raw.avatar === null || (object(raw.avatar) && closed(raw.avatar, ['width', 'height', 'rgba'])
       && edge(raw.avatar.width) && edge(raw.avatar.height) && canonicalBase64(raw.avatar.rgba, raw.avatar.width * raw.avatar.height * 4)))) {
-    return raw as Record;
+    return { ...(raw as Omit<Record, 'shots'>), format, shots: current ? raw.shots === true : false, legacy: !current };
   }
   throw new Error('profile unavailable');
 }
 
 function relayProfile(bytes: Uint8Array) {
   const raw: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  // MSGR-33.8-DESKTOP (MSGR-33.2-SERVER): flagsCiphertext is optional opaque base64 (omitted when nothing is stored); present,
+  // it must be a bounded string, anything else refuses the answer whole, as avatarUrl does.
   if (!object(raw) || !closed(raw, ['nameCiphertext', 'aboutCiphertext', 'identityKey', 'updatedAt',
-    ...(object(raw) && Object.hasOwn(raw, 'avatarUrl') ? ['avatarUrl'] : [])])
+    ...(Object.hasOwn(raw, 'avatarUrl') ? ['avatarUrl'] : []), ...(Object.hasOwn(raw, 'flagsCiphertext') ? ['flagsCiphertext'] : [])])
     || typeof raw.nameCiphertext !== 'string' || typeof raw.aboutCiphertext !== 'string' || typeof raw.identityKey !== 'string'
-    || !version(raw.updatedAt) || (raw.avatarUrl != null && !signedUrl(raw.avatarUrl))) throw new Error('profile unavailable');
+    || !version(raw.updatedAt) || (raw.avatarUrl != null && !signedUrl(raw.avatarUrl))
+    || (Object.hasOwn(raw, 'flagsCiphertext') && (typeof raw.flagsCiphertext !== 'string' || raw.flagsCiphertext.length > flagsLimit))) {
+    throw new Error('profile unavailable');
+  }
   return { name: raw.nameCiphertext, about: raw.aboutCiphertext, updatedAt: raw.updatedAt,
-    avatarUrl: typeof raw.avatarUrl === 'string' ? raw.avatarUrl : null };
+    avatarUrl: typeof raw.avatarUrl === 'string' ? raw.avatarUrl : null, flags: typeof raw.flagsCiphertext === 'string' ? raw.flagsCiphertext : null };
 }
 
 const empty = (key: string, learned: boolean): Record =>
-  ({ format, key, learned, displayKey: null, updatedAt: null, name: '', about: '', avatar: null });
+  ({ format, key, learned, displayKey: null, updatedAt: null, name: '', about: '', avatar: null, shots: false });
 
 export function createProfiles(ports: ProfilePorts) {
   const stop = new AbortController(), jobs = new Map<string, Job>();
@@ -133,6 +148,7 @@ export function createProfiles(ports: ProfilePorts) {
   // MSGR-11.204-DESKTOP nit 7: each contact's last settled resolve (monotonic time and the key it used), for snapshot sweeps.
   const fresh = new Map<string, { at: number; key: string }>();
   const names = new Map<string, { token: symbol; name: string }>();
+  const shotsSeen = new Map<string, { token: symbol; shots: boolean }>();
   let nameStore: SyncStore | null = null;
   let revision = 0, lastReconnect = -Infinity, lastOwnSync = -Infinity, running: Promise<void> | null = null, active: Job | null = null;
   let writes = Promise.resolve();
@@ -174,13 +190,19 @@ export function createProfiles(ports: ProfilePorts) {
       wire = relayProfile(answer.body);
     } catch { return 'transport'; }
     if (!current(r)) return 'stopped';
-    if (previous?.displayKey === key && previous.updatedAt === wire.updatedAt) return settled(aci, key, 'unchanged');
+    // A pre-/2 record is re-resolved once, so a flag the relay already holds is picked up.
+    if (previous && !previous.legacy && previous.displayKey === key && previous.updatedAt === wire.updatedAt) return settled(aci, key, 'unchanged');
+    // ...but an unchanged legacy record keeps its stored avatar: only the flag needs reading (no transfer, no decode).
+    const keep = previous?.legacy === true && previous.displayKey === key && previous.updatedAt === wire.updatedAt && wire.avatarUrl !== null
+      && previous.avatar !== null;
     const rawKey = Buffer.from(key, 'base64');
-    let jpeg: Buffer | null = null, name: string, about: string;
+    let jpeg: Buffer | null = null, name: string, about: string, shots = false;
     try {
       name = profileCodec.openText(rawKey, 'name', wire.name);
       about = profileCodec.openText(rawKey, 'about', wire.about);
-      if (wire.avatarUrl) {
+      // MSGR-33.8-DESKTOP: the flag is its own read: absent, unreadable or false is no dot, and never a 'decrypt' outcome.
+      try { shots = wire.flags !== null && profileCodec.openFlags(rawKey, wire.flags) === true; } catch { shots = false; }
+      if (wire.avatarUrl && !keep) {
         let sealed: Buffer;
         try { sealed = await ports.transfer.get(wire.avatarUrl, avatarMaxSealedBytes, AbortSignal.any([stop.signal, AbortSignal.timeout(avatarDeadlineMs)])); }
         catch { return 'transport'; }
@@ -189,7 +211,7 @@ export function createProfiles(ports: ProfilePorts) {
       }
     } catch { return 'decrypt'; }
     finally { rawKey.fill(0); }
-    let avatar: StoredAvatar | null = null;
+    let avatar: StoredAvatar | null = keep ? previous?.avatar ?? null : null;
     if (jpeg) {
       try {
         const result = await ports.media.prepare(jpeg);
@@ -207,9 +229,10 @@ export function createProfiles(ports: ProfilePorts) {
         if (active) active.repeat = true;
         return 'unchanged';
       }
-      const changed = latest?.name !== name || latest.about !== about || JSON.stringify(latest.avatar) !== JSON.stringify(avatar);
+      const changed = latest?.name !== name || latest.about !== about || JSON.stringify(latest.avatar) !== JSON.stringify(avatar)
+        || latest.shots !== shots;
       await r.store.put('inbox', recordId(aci), { format, key, learned: latest?.learned ?? false, displayKey: key,
-        updatedAt: wire.updatedAt, name, about, avatar });
+        updatedAt: wire.updatedAt, name, about, avatar, shots } satisfies Record);
       if (!current(r)) return 'stopped';
       if (changed) revision++;
       return settled(aci, key, changed ? 'updated' : 'unchanged');
@@ -257,7 +280,7 @@ export function createProfiles(ports: ProfilePorts) {
       try {
         const store = ports.store();
         if (stop.signal.aborted || !store || !isLowerUuid(aci)) return undefined;
-        if (store !== nameStore) { names.clear(); nameStore = store; }
+        if (store !== nameStore) { names.clear(); shotsSeen.clear(); nameStore = store; }
         const id = recordId(aci), cached = names.get(aci);
         if (cached && cached.token === store.recordToken?.('inbox', id)) return cached.name;
         names.delete(aci);
@@ -273,8 +296,35 @@ export function createProfiles(ports: ProfilePorts) {
         const r = ready(), saved = r && isLowerUuid(aci) ? readRecord(r.store, aci) : null;
         if (!saved?.name) return null;
         const avatar = saved.avatar && { ...saved.avatar, rgba: Buffer.from(saved.avatar.rgba, 'base64') };
-        return { name: saved.name, about: saved.about, avatar };
+        return { name: saved.name, about: saved.about, avatar, shots: saved.shots };
       } catch { return null; }
+    },
+    /**
+     * MSGR-33.8-DESKTOP: the subset of the asked acis whose stored profile says "allow screenshots" (the chat list's dot).
+     * Each aci is fail closed on its own (a malformed id or unreadable record is simply absent), and a record read once is
+     * remembered under its record token, so a poll over unchanged records re-validates none. Nothing logs.
+     */
+    allowsShots(acis: readonly string[]): ReadonlySet<string> {
+      const allowed = new Set<string>();
+      try {
+        const r = ready();
+        if (!r) return allowed;
+        if (r.store !== nameStore) { names.clear(); shotsSeen.clear(); nameStore = r.store; }
+        for (const aci of acis) {
+          try {
+            if (!isLowerUuid(aci)) continue;
+            const token = r.store.recordToken?.('inbox', recordId(aci)), cached = shotsSeen.get(aci);
+            let shots: boolean;
+            if (cached && token !== undefined && cached.token === token) shots = cached.shots;
+            else {
+              shots = readRecord(r.store, aci)?.shots === true;
+              if (token !== undefined) shotsSeen.set(aci, { token, shots }); else shotsSeen.delete(aci);
+            }
+            if (shots) allowed.add(aci);
+          } catch { shotsSeen.delete(aci); }
+        }
+      } catch { allowed.clear(); }
+      return allowed;
     },
     async learned(aci: string, supplied: string): Promise<void> {
       const r = ready(), key = profileKey(supplied);
@@ -284,9 +334,11 @@ export function createProfiles(ports: ProfilePorts) {
       const { needed, changed } = await write(async () => {
         if (!current(r)) return none;
         const previous = readRecord(r.store, aci);
-        if (previous?.learned && previous.key === key) return { needed: previous.displayKey !== key, changed: false };
-        await r.store.put('inbox', recordId(aci), { ...(previous ?? empty(key, true)), key, learned: true });
-        return { needed: previous?.key !== key || previous?.displayKey !== key, changed: previous?.key !== key };
+        if (previous?.learned && previous.key === key) return { needed: previous.legacy || previous.displayKey !== key, changed: false };
+        // A pre-/2 record rewritten here keeps a placeholder updatedAt, so the next resolve never takes the `unchanged` shortcut.
+        const base = stored(previous ?? empty(key, true));
+        await r.store.put('inbox', recordId(aci), { ...base, key, learned: true, updatedAt: previous?.legacy && base.updatedAt ? 'legacy' : base.updatedAt });
+        return { needed: previous?.legacy === true || previous?.key !== key || previous?.displayKey !== key, changed: previous?.key !== key };
       }).catch(() => none);
       if (needed && current(r)) void enqueue(aci, true, changed);
     },
@@ -332,7 +384,7 @@ export function createProfiles(ports: ProfilePorts) {
     },
     async stop(): Promise<void> {
       stop.abort();
-      names.clear(); nameStore = null;
+      names.clear(); shotsSeen.clear(); nameStore = null;
       for (const job of jobs.values()) if (job !== active) job.resolve('stopped');
       await running;
       jobs.clear(); urgentJobs.clear(); fresh.clear();

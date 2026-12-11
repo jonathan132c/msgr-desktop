@@ -116,7 +116,12 @@
       const avatar = avatarOf(c.ref, name.textContent);
       row.appendChild(avatar);
       window.msgrVerifiedBadge?.mark(avatar, c.verified === true, name.textContent);
-      if (c.verified === true) row.setAttribute('aria-label', `${name.textContent}, verified`);
+      // MSGR-33.8-DESKTOP: the screenshot dot on a contact chats.contact says allows screenshots (after the badge it defers to).
+      // The checkbox is named once too (its dot-bearing avatar is a named group), so the row's own label carries both facts.
+      window.msgrShotsDot?.mark(avatar, c.allowsShots === true, name.textContent, 'hidden');
+      if (c.verified === true || c.allowsShots === true) {
+        row.setAttribute('aria-label', [name.textContent, c.verified === true ? 'verified' : '', c.allowsShots === true ? 'allows screenshots' : ''].filter((s) => s !== '').join(', '));
+      }
       row.appendChild(name); row.appendChild(check);
       list.appendChild(row);
     }

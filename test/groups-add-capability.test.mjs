@@ -71,12 +71,19 @@ test('MSGR-15.6 AC2: a forged groups.addMembers by a member under admins-only / 
 });
 
 test('response bounds: rows off the closed words, an aci-shaped ref, a wrong count, a filled not-found / not-allowed answer or a notice outside `added` is refused', async () => {
-  const row = (patch) => ({ ref: 'a'.repeat(32), name: 'Mara Okafor', line: 'Messaged today', tab: 'recent', member: false, ...patch });
+  const row = (patch) => ({ ref: 'a'.repeat(32), name: 'Mara Okafor', line: 'Messaged today', tab: 'recent', member: false, allowsShots: false, ...patch });
   const ok = { schemaVersion: 1, found: true, allowed: true, count: 2, rows: [row({}), row({ ref: 'b'.repeat(32), tab: 'contacts', line: 'In your contacts' })] };
   const none = { schemaVersion: 1, found: false, allowed: false, count: 0, rows: [] }, denied = { ...none, found: true };
   const call = (reply, channel = 'groups.addCandidates', payload = { ref: 'c'.repeat(32) }) =>
     dispatchCapability({ [channel]: () => reply }, { senderUrl: entry, entrypoint: entry, channel, payload });
-  for (const good of [ok, none, denied, { ...ok, count: 1, rows: [row({ member: true, line: 'Already in this group' })] }]) assert.deepEqual(await call(good), good);
+  for (const good of [ok, none, denied, { ...ok, count: 1, rows: [row({ member: true, line: 'Already in this group' })] }, { ...ok, rows: [row({ allowsShots: true }), row({ ref: 'b'.repeat(32) })] }]) {
+    assert.deepEqual(await call(good), good);
+  }
+  // MSGR-33.8-DESKTOP: every row carries the REQUIRED boolean allowsShots (a row without it, or with a non-boolean, refuses the answer whole).
+  const { allowsShots: _dropped, ...bare } = row({});
+  for (const bad of [{ rows: [bare, row({})] }, { rows: [row({ allowsShots: 'true' }), row({})] }, { rows: [row({ allowsShots: 1 }), row({})] }]) {
+    await assert.rejects(call({ ...ok, ...bad }), refused, `MSGR-33.8 ${JSON.stringify(bad).slice(0, 100)}`);
+  }
   for (const bad of [{ count: 1 }, { count: 3 }, { rows: [row({ ref: alice })] }, { rows: [row({ name: '' }), row({})] }, { rows: [row({ tab: 'groups' }), row({})] },
     { rows: [row({ line: 'Messaged never' }), row({})] }, { rows: [row({ member: true }), row({})] }, { rows: [row({ line: 'Already in this group' }), row({})] },
     { rows: [row({ aci: alice }), row({})] }, { rows: 'Mara' }, { rows: Array.from({ length: 2001 }, () => row({})), count: 2001 }, { allowed: 'yes' }]) {
@@ -103,6 +110,27 @@ test('MSGR-15.6 AC2: no answer carries an aci, a group id or a key; an unlinked 
     const none = boundaryModule.groupMembersBoundary(() => null);
     assert.deepEqual(await none['groups.addCandidates']({ ref: 'a'.repeat(32) }), { schemaVersion: 1, found: false, allowed: false, count: 0, rows: [] });
     assert.deepEqual(await none['groups.addMembers']({ ref: 'a'.repeat(32), refs: 'b'.repeat(32) }), word('unavailable'));
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-33.8: every Add members row carries allowsShots from ONE profile read over the deduped people; a missing, throwing or non-Set reader shows nobody', async () => {
+  const x = await groupsFixture();
+  try {
+    await addDora(x);
+    const ref = await x.ref(GROUP), asked = [];
+    x.dialog.shots = { allowsShots: (acis) => { asked.push([...acis]); return new Set([dora]); } };
+    const answer = await candidates(x, ref);
+    assert.ok(answer.rows.length >= 3 && answer.rows.some((r) => r.tab === 'contacts'), 'both tabs are listed');
+    for (const r of answer.rows) assert.equal(r.allowsShots, r.name === 'Dora Vance', `${r.tab} ${r.name}`);
+    assert.ok(answer.rows.filter((r) => r.name === 'Dora Vance').length >= 2, 'Dora is marked on both tabs');
+    assert.equal(asked.length, 1, 'ONE read per candidates() call');
+    assert.equal(new Set(asked[0]).size, asked[0].length, 'the acis asked are deduped');
+    for (const reader of [null, { allowsShots: () => { throw new Error('profile store down'); } }, { allowsShots: () => [dora] }, { allowsShots: () => new Map([[dora, true]]) }]) {
+      x.dialog.shots = reader;
+      const rows = (await candidates(x, ref)).rows;
+      assert.ok(rows.length >= 3 && rows.every((r) => r.allowsShots === false), `nobody shows the dot: ${reader === null ? 'absent' : String(reader.allowsShots)}`);
+    }
+    for (const r of x.responses) assert.ok(!r.includes(dora), 'no aci crosses');
   } finally { await x.cleanup(); }
 });
 

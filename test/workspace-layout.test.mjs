@@ -13,6 +13,7 @@ import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout
 import { disabledCaseVerdict, disabledVerdict, neutralFadeExpected, neutralFadeShots, neutralFadeVerdict, rowPressCaseVerdict, rowPressCases, rowPressShots, rowPressVerdict,
   settingsRowPressShots } from './layout/neutral-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
+import { shotsDotAxVerdict, shotsDotExpected, shotsDotShots, shotsDotVerdict } from './layout/shots-dot.mjs';
 import { verifiedBadgeAxVerdict, verifiedBadgeExpected, verifiedBadgeGroupVerdict, verifiedBadgeShots, verifiedBadgeVerdict } from './layout/verified-badge.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
@@ -468,6 +469,30 @@ for (const { name, report } of reports) {
     const shots = await Promise.all(report.verifiedBadgeScreenshots.map((file) => readFile(new URL(file, reportsDir))));
     for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
     assert.ok(!shots[0].equals(shots[1]), 'the dark and light verified-badge screenshots are different frames');
+  });
+  // MSGR-33.8-DESKTOP AC3 / AC4, MEASURED in the production window in both themes and re-derived here from the retained numbers (never the
+  // pass flags): the dot's box on the 44 px list avatar (max(8 px, 25 %) = 11 px at its top-left), its zero reflow and its escape from the
+  // avatar's clip, its computed paint (--color-warn, a 2 px --color-bg ring) and captured pixels, the same corner dot on the header's and
+  // a member's avatar, none on an unflagged row or a flagged group, and the real Chromium accessibility names; the two PNGs are the window.
+  test(`MSGR-33.8-DESKTOP ${name}: the screenshot dot measures 11 px at the top-left of a 44 px avatar in the warn colour, ringed in the page background; header and member wear it; groups show none; both theme screenshots retained`, async () => {
+    const m = report.measurements.shotsDot;
+    for (const theme of ['dark', 'light']) {
+      const x = m?.[theme], verdict = shotsDotVerdict(theme, x);
+      assert.ok(verdict.ok, `${theme}: ${JSON.stringify(verdict)}`);
+      const { jonas } = x.rows;
+      assert.deepEqual([jonas.avatar.w, jonas.avatar.h, jonas.dot.box.w, jonas.dot.box.h], [44, 44, 11, 11], `${theme}: the dot on its avatar`);
+      assert.deepEqual([jonas.dot.box.x - jonas.avatar.x, jonas.dot.box.y - jonas.avatar.y], [0, 0], `${theme}: at the top-left corner`);
+      assert.equal(x.rows.dad.dot.count + x.rows.family.dot.count, 0, `${theme}: an unflagged row and a flagged group wear none`);
+      assert.deepEqual(x.noReflow.marked, x.noReflow.unmarked, `${theme}: the dot takes no space`);
+      assert.equal(x.paint.background, shotsDotExpected[theme].dot, `${theme}: the dot is the resolved --color-warn`);
+      assert.ok(x.paint.ring.includes(shotsDotExpected[theme].ring), `${theme}: the ring is the resolved --color-bg`);
+    }
+    assert.ok(shotsDotAxVerdict(m), JSON.stringify(m?.ax));
+    assert.deepEqual([m.ax.header.name, m.ax.member.name, m.ax.dad.ignored], ['Allows screenshots', 'Allows screenshots', true]);
+    assert.deepEqual(report.shotsDotScreenshots, shotsDotShots(report.platform, report.arch));
+    const shots = await Promise.all(report.shotsDotScreenshots.map((file) => readFile(new URL(file, reportsDir))));
+    for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.ok(!shots[0].equals(shots[1]), 'the dark and light shots-dot screenshots are different frames');
   });
   test(`${name}: one retained PNG screenshot per measured width`, async () => {
     assert.deepEqual(report.screenshots, widths.map((w) => shotName(report.platform, report.arch, w)));

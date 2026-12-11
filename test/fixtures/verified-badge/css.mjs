@@ -60,6 +60,63 @@ export const contexts = Object.freeze([
   { name: 'System (OS dark)', os: 'dark', theme: undefined, mode: 'dark' }, { name: 'System (OS light)', os: 'light', theme: undefined, mode: 'light' },
   { name: 'explicit Light', os: 'dark', theme: 'light', mode: 'light' }, { name: 'explicit Dark', os: 'light', theme: 'dark', mode: 'dark' }]);
 
+/** MSGR-33.8-DESKTOP: what shots-dot.css paints for `[data-shots-dot]` in `context`, every var() resolved through the shipped tokens. */
+export async function shotsDotStyle(context) {
+  const [tokens, dot] = await Promise.all([read('src/renderer/tokens.css'), read('src/renderer/shots-dot.css')]);
+  const rules = rulesOf(dot), vars = { ...tokenVars(rulesOf(tokens), context.os, context.theme) };
+  for (const rule of rules) if (rule.selectors.includes(':root')) Object.assign(vars, rule.decls);
+  const decl = (selector, prop) => {
+    const hits = rules.filter((r) => !r.media && r.selectors.includes(selector) && r.decls[prop] !== undefined);
+    if (hits.length === 0) throw new Error(`shots-dot.css: ${selector} declares no ${prop}`);
+    return resolve(hits.at(-1).decls[prop], vars);
+  };
+  const dotRule = '[data-shots-dot]';
+  return { position: decl(dotRule, 'position'), top: decl(dotRule, 'top'), left: decl(dotRule, 'left'), width: decl(dotRule, 'width'), height: decl(dotRule, 'height'),
+    radius: decl(dotRule, 'border-radius'), background: decl(dotRule, 'background'), ring: decl(dotRule, 'box-shadow'), layer: decl(dotRule, 'z-index'),
+    host: { position: decl('.avatar[data-shots="true"]', 'position'), overflow: decl('.avatar[data-shots="true"]', 'overflow') },
+    min: vars['--sd-min'], share: vars['--sd-share'], page: vars['--color-bg'], warn: vars['--color-warn'] };
+}
+
+/** One compound selector (`#id.class[attr="v"]`, an optional tag) parsed; null when it holds anything else (a pseudo-class, `*`). */
+function compoundOf(text) {
+  const parts = { tag: null, ids: [], classes: [], attrs: [] };
+  const re = /^([a-z][a-z0-9-]*)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/gy;
+  let i = 0;
+  for (let m; i < text.length && (re.lastIndex = i, m = re.exec(text)); i = re.lastIndex) {
+    if (m[1]) parts.tag = m[1]; else if (m[2]) parts.ids.push(m[2]); else if (m[3]) parts.classes.push(m[3]); else parts.attrs.push([m[4], m[5]]);
+  }
+  return i === text.length && text.length > 0 ? parts : null;
+}
+const matches = (c, el) => (c.tag === null || c.tag === el.tag) && c.ids.every((id) => el.id === id) && c.classes.every((k) => el.classes.includes(k))
+  && c.attrs.every(([name, value]) => Object.hasOwn(el.attrs, name) && (value === undefined || el.attrs[name] === value));
+
+/**
+ * MSGR-33.8-DESKTOP: the cascaded value of `prop` on `host` ({tag, id, classes, attrs, ancestors: [same shape]}) over the shipped
+ * stylesheets in index.html's load order (workspace.css, verified-badge.css, shots-dot.css): the matching non-media rules ranked by
+ * (id, class/attr, tag) specificity, then by source order. Descendant / child selectors match their last compound on the host and
+ * every earlier compound on some ancestor; a selector with a pseudo-class or another combinator is skipped (no static state).
+ */
+export async function cascadedOn(host, prop) {
+  const sheets = await Promise.all(['workspace.css', 'verified-badge.css', 'shots-dot.css'].map((name) => read(`src/renderer/${name}`)));
+  let order = 0, best = null;
+  for (const rule of sheets.flatMap(rulesOf)) {
+    order++;
+    if (rule.media || rule.decls[prop] === undefined) continue;
+    for (const selector of rule.selectors) {
+      if (selector.startsWith('@') || /[:+~*]/.test(selector)) continue;
+      const compounds = selector.replace(/\s*>\s*/g, ' ').split(/\s+/).map(compoundOf);
+      if (compounds.some((c) => c === null)) continue;
+      const last = compounds.at(-1);
+      if (!matches(last, host) || !compounds.slice(0, -1).every((c) => host.ancestors.some((a) => matches(c, a)))) continue;
+      const spec = compounds.reduce((s, c) => [s[0] + c.ids.length, s[1] + c.classes.length + c.attrs.length, s[2] + (c.tag ? 1 : 0)], [0, 0, 0]);
+      const rank = [...spec, order];
+      const k = best === null ? -1 : rank.findIndex((v, n) => v !== best.rank[n]);
+      if (best === null || (k >= 0 && rank[k] > best.rank[k])) best = { rank, value: rule.decls[prop], selector };
+    }
+  }
+  return best;
+}
+
 /** What verified-badge.css paints in `context`: the gradient stops, the ring, the check and the named sizes, all resolved. */
 export async function badgeColours(context) {
   const [tokens, badge] = await Promise.all([read('src/renderer/tokens.css'), read('src/renderer/verified-badge.css')]);

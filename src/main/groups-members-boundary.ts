@@ -16,7 +16,7 @@ import type { CapabilityHandlersFor } from './security.js';
  *     permission, level} -> {state saved | unchanged | forbidden | stale | invalid | offline | unavailable}: re-checked against
  *     the STORED roster in groups-members.ts before any network call (a non-admin's forged call answers forbidden);
  *   - groups.leave {ref} -> {state left | admins | stale | offline | unavailable};
- *   - MSGR-15.6-DESKTOP groups.addCandidates {ref} -> {found, allowed, count, rows [{ref, name, line, tab recent | contacts, member}]}:
+ *   - MSGR-15.6-DESKTOP groups.addCandidates {ref} -> {found, allowed, count, rows [{ref, name, line, tab recent | contacts, member, allowsShots}]}:
  *     the Add members dialog's people by opaque per-launch person refs (one per person, the same on both tabs); `allowed` false and no
  *     rows while this account may not add; groups.addMembers {ref, refs} (refs space-joined person refs) -> {state added | forbidden
  *     | stale | invalid | offline | unavailable, notice}: groups-add.ts re-checks the STORED roster FIRST (a forged call from a caller who
