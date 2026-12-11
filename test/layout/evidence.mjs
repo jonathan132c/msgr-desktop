@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
+import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
 import { disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
 import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
@@ -38,7 +39,9 @@ import { verifiedBadgeChecks } from './verified-badge.mjs';
 // measured in both themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/verified-badge.mjs).
 // MSGR-33.8-DESKTOP with the screenshot dot on a flagged direct row's 44 px avatar (and the header's and a member's), measured in both
 // themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/shots-dot.mjs).
-export const ticket = 'MSGR-33.8-DESKTOP';
+// MSGR-23.19-DESKTOP with two text stories posted through New story by real input and the My story row's ring, plus badge, preview and
+// click targets measured before and after, from a controlled bridge (test/layout/my-story.mjs).
+export const ticket = 'MSGR-23.19-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -105,7 +108,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-30.3-DESKTOP: the verified badge component and theme file, and the probe's measurement of it.
   'src/renderer/verified-badge.js', 'src/renderer/verified-badge.css', 'test/layout/verified-badge.mjs',
   // MSGR-33.8-DESKTOP: the screenshot dot component and theme file, and the probe's measurement of it.
-  'src/renderer/shots-dot.js', 'src/renderer/shots-dot.css', 'test/layout/shots-dot.mjs']);
+  'src/renderer/shots-dot.js', 'src/renderer/shots-dot.css', 'test/layout/shots-dot.mjs',
+  // MSGR-23.19-DESKTOP: the My story row's script and theme file and the probe's driven flow over them.
+  'src/renderer/story-media.js', 'src/renderer/story-media.css', 'test/layout/my-story.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -233,6 +238,7 @@ export const requiredChecks = Object.freeze([
   ...storyComposeChecks,
   ...storyListsChecks,
   ...storyGroupsChecks,
+  ...myStoryChecks,
   'the theme toggle switches the shared tokens to light and back',
   accentFadeCheck,
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',

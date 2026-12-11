@@ -8,6 +8,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { authorVerdict, layoutDigest, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
 import { storyComposeVerdict, storyGroupsVerdict, storyListsVerdict } from './layout/story-compose.mjs';
+import { myStoryVerdict } from './layout/my-story.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 import { disabledCaseVerdict, disabledVerdict, neutralFadeExpected, neutralFadeShots, neutralFadeVerdict, rowPressCaseVerdict, rowPressCases, rowPressShots, rowPressVerdict,
@@ -97,6 +98,18 @@ for (const { name, report } of reports) {
     assert.deepEqual([g.radio.w, g.radio.h, g.radio.border], [20, 20, '2px']);
     assert.deepEqual([g.name, g.meta, m.groupCount, g.afterList], ['Tenants Union', 'Group story · 23 members', 1, true]);
     assert.deepEqual([m.groupSelected.radioBorder === m.colors.accent, m.groupSelected.dotImage === m.colors.fade, m.groupSelected.mine, m.groupSelected.listChecked], [true, true, 'false', 'false']);
+  });
+  // MSGR-23.19-DESKTOP AC1-AC4: the driven post-then-row flow, re-derived from the retained measurement (never the pass flags alone).
+  test(`MSGR-23.19 ${name}: before a post the row has the dashed ring and the bottom-left plus; two posts make it active with the newest preview; the image opens the first story, the rest of the row New story`, () => {
+    const m = report.measurements.myStory;
+    assert.ok(m, 'the report drove the My story flow');
+    assert.deepEqual(myStoryVerdict(m), [true, true, true, true]);
+    assert.deepEqual([m.none.state, m.none.ring.width, m.none.ring.style, m.none.plus.box.w, m.none.plus.box.h, m.none.thumbnail], ['none', '2px', 'dashed', 24, 24, 0]);
+    assert.ok(Math.abs(m.none.plus.box.x - (m.none.avatar.x - 4)) <= 1 && Math.abs(m.none.plus.box.bottom - (m.none.avatar.bottom + 4)) <= 1, 'the plus sits at the image\'s bottom-left');
+    assert.deepEqual(m.posts.map((p) => p.audience), ['my-story', 'my-story'], 'two posts through New story');
+    assert.deepEqual([m.active.state, m.active.ring.style, m.active.ring.color === m.colors.accent, m.active.plus.shown, m.active.tile.text], ['active', 'solid', true, false, 'Second story']);
+    assert.deepEqual([m.viewer.hitAvatar, m.viewer.first, m.viewer.second, m.viewer.composeOpened], [true, 'First story', 'Second story', false]);
+    assert.deepEqual([m.outside.hitAvatar, m.outside.composeOpen, m.outside.viewerOpen], [false, true, false]);
   });
   // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
   test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {
