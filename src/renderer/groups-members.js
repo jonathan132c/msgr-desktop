@@ -25,6 +25,9 @@
 //     copy: a 403 "Only admins can disband this group", a network failure "Couldn't disband the group. Try again.") is said and shown
 //     like the others'. After disbanded / gone the re-read finds nothing (the main process wiped the group), so the region clears
 //     and ui.js closes the chat when its row leaves; otherwise the roster stays exactly as shown and focus returns to Disband group.
+//   - MSGR-15.5-DESKTOP: a `pending` row (a link joiner waiting for an admin) shows "Approve: <name>" / "Refuse: <name>" only while
+//     `manage`, on a trusted click and ONE call at a time like the other row actions (groups.approve / groups.refuse; the main
+//     process re-checks the role against the stored roster). The invite link row / panel and Join with link are group-invite.js's.
 //   - MSGR-15.6-DESKTOP: Add members (#group-add, in the roster's header) is shown only while the roster is ready AND groups.members says
 //     `add` (data-add on #group-members); every read (and a clear) also dispatches `msgr:group-members` {ref, add} on #group-members, so
 //     groups-add.js closes an open dialog the moment this account may no longer add. The dialog itself is groups-add.js.
@@ -54,6 +57,9 @@
     loading: 'Loading members…', loadFailed: 'Couldn’t load the members. Trying again…',
     admins: 'Make someone else an admin before you leave. A group with members needs at least one admin.' });
   const succeeded = new Set(['saved', 'unchanged', 'left']);
+  // MSGR-15.5-DESKTOP: Approve / Refuse's answers (renderer copy; named gap: no approve / refuse artboard); the other words are `told`'s.
+  const toldJoin = Object.freeze({ ...told, saved: 'Done.', unchanged: 'That person was already handled.', invalid: 'That person can’t be changed.',
+    stale: 'Someone changed this group first. The latest members are shown; try again.' });
   // MSGR-33.5-DESKTOP: groups.disband's words, the ticket's strings byte for byte (ASCII apostrophes); success copy and `gone` are renderer copy (named gap: no artboard).
   const toldDisband = Object.freeze({
     disbanded: 'You disbanded the group.', forbidden: 'Only admins can disband this group', offline: "Couldn't disband the group. Try again.",
@@ -89,6 +95,7 @@
     const words = String(value).split(' ');
     shown = Object.fromEntries(permissionOrder.map((k, i) => [k, words[i]]));
     for (const row of Array.from(rules.children)) {
+      if (!row.dataset.permission) continue; // MSGR-15.5-DESKTOP: the Invite link row is group-invite.js's
       const level = shown[row.dataset.permission], text = levels[level] ?? '', label = row.children[0]?.textContent ?? '';
       const value = child(row, 'details-value'), change = child(row, 'group-rule-change');
       if (value) { value.textContent = text; value.hidden = manage; }
@@ -114,9 +121,15 @@
       li.appendChild(name); li.appendChild(role);
       if (manage && !a.mine) {
         // MSGR-11.235-DESKTOP nit 4 (WCAG 2.5.3 Label in Name): the visible text leads the accessible name, the member follows.
-        if (a.role === 'admin') li.appendChild(button('member', 'Remove as admin', `Remove as admin: ${a.name}`));
-        else if (a.role === 'member') li.appendChild(button('admin', 'Make admin', `Make admin: ${a.name}`));
-        li.appendChild(button('remove', 'Remove', `Remove ${a.name} from the group`));
+        if (a.role === 'pending') {
+          // MSGR-15.5-DESKTOP: a link joiner waiting for approval is approved or refused (never made admin or "removed"); label-in-name as above.
+          li.appendChild(button('approve', 'Approve', `Approve: ${a.name}`));
+          li.appendChild(button('refuse', 'Refuse', `Refuse: ${a.name}`));
+        } else {
+          if (a.role === 'admin') li.appendChild(button('member', 'Remove as admin', `Remove as admin: ${a.name}`));
+          else if (a.role === 'member') li.appendChild(button('admin', 'Make admin', `Make admin: ${a.name}`));
+          li.appendChild(button('remove', 'Remove', `Remove ${a.name} from the group`));
+        }
       }
       list.appendChild(li);
     }
@@ -185,6 +198,7 @@
     if (!b || !li || event.isTrusted !== true || busy) return;
     const memberRef = li.dataset.ref;
     if (b.dataset.action === 'remove') await run('groups.remove', { ref, memberRef });
+    else if (b.dataset.action === 'approve' || b.dataset.action === 'refuse') await run(`groups.${b.dataset.action}`, { ref, memberRef }, toldJoin);
     else await run('groups.setRole', { ref, memberRef, role: b.dataset.action });
     refocus(li, memberRef);
   });

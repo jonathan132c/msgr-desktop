@@ -199,3 +199,56 @@ export function encodeGroupKeyDocument(groupId: string, key: Uint8Array, revisio
   if (!isLowerUuid(groupId) || key.length !== groupKeyBytes || !count(revision)) throw new Error('group key refused');
   return Buffer.from(canonicalJson({ v: 1, kind: 'groupKey', groupId, key: Buffer.from(key).toString('base64'), revision }), 'utf8');
 }
+
+/**
+ * MSGR-15.5-DESKTOP: invite links, TRANSCRIBED from msgr-server src/groups/routes.ts (216-218, 534-609) and group-store.ts
+ * (INVITE_LINK_ID_BYTES, mintInviteLink, join): POST /v1/groups/:id/invite-link (no body, admins only) -> 200 {linkId} (16 random
+ * bytes as 32 lowercase hex; minting REPLACES the stored hash, so the earlier id answers 404); POST /v1/groups/join/:linkId ->
+ * 200 {id, role admin|member|pending, revision} (pending exactly while inviteLinkApproval), 404 NOT_FOUND "no such invite link"
+ * for an unknown or replaced id, 409 GROUP_FULL. Neither route is in contracts/msgr-1-14-server.yaml (a named gap): this file and
+ * test/groups-contract.test.mjs (while the sibling checkout is present) are the only pins.
+ */
+export const inviteLinkIdBytes = 16, inviteLinkIdHexLength = 32;
+export const inviteLinkPath = (groupId: string) => `${groupPath(groupId)}/invite-link`;
+export const joinPath = (linkId: string) => `${groupsPath}/join/${linkId}`;
+export const isInviteLinkId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
+export type JoinedGroup = Readonly<{ id: string; role: (typeof rosterMemberRoles)[number]; revision: number }>;
+/** POST invite-link 200 {linkId}: exactly that field, 32 lowercase hex, else null. */
+export function decodeInviteLinkAnswer(body: Uint8Array): string | null {
+  const v = parse(body);
+  return isObject(v) && exactly(v, ['linkId']) && isInviteLinkId(v.linkId) ? v.linkId : null;
+}
+/** POST join 200 {id, role, revision}: exactly those fields, a lowercase uuid, a known role, a positive revision, else null. */
+export function decodeJoinAnswer(body: Uint8Array): JoinedGroup | null {
+  const v = parse(body);
+  if (!isObject(v) || !exactly(v, ['id', 'role', 'revision']) || !isLowerUuid(v.id) || !(rosterMemberRoles as readonly unknown[]).includes(v.role) || !revisionOk(v.revision)) return null;
+  return Object.freeze({ id: v.id, role: v.role as JoinedGroup['role'], revision: v.revision });
+}
+/** The handler's own 404 for an unknown or replaced link (routes.ts join: NOT_FOUND "no such invite link"); nothing else is an expired link. */
+export function decodeNoSuchLink(body: Uint8Array): boolean {
+  const v = parse(body);
+  return isObject(v) && exactly(v, ['error']) && isObject(v.error) && exactly(v.error, ['code', 'message', 'requestId'])
+    && v.error.code === 'NOT_FOUND' && v.error.message === 'no such invite link' && typeof v.error.requestId === 'string';
+}
+/** The PATCH body changing only inviteLinkApproval at `revision` (admins only; group-store.ts patch). */
+export function encodeApprovalPatchBody(revision: number, on: boolean): string {
+  if (!revisionOk(revision) || typeof on !== 'boolean') throw new Error('group patch refused');
+  return JSON.stringify({ revision, inviteLinkApproval: on });
+}
+/**
+ * The groupKey document read from an already parsed value (msgr-ios content-schema.md, the exact inverse of encodeGroupKeyDocument):
+ * exactly {v 1, kind groupKey, groupId, key (32 bytes, canonical base64), revision}; anything off-shape is null. `key` stays base64.
+ */
+export function groupKeyOfValue(v: unknown): Readonly<{ groupId: string; key: string; revision: number }> | null {
+  if (!isObject(v) || !exactly(v, ['v', 'kind', 'groupId', 'key', 'revision']) || v.v !== 1 || v.kind !== 'groupKey' || !isLowerUuid(v.groupId) || !count(v.revision)) return null;
+  const key = typeof v.key === 'string' ? strictBase64(v.key) : null;
+  if (!key || key.length !== groupKeyBytes) return null;
+  const canonical = Buffer.from(key).toString('base64');
+  key.fill(0);
+  return canonical === v.key ? Object.freeze({ groupId: v.groupId, key: canonical, revision: v.revision }) : null;
+}
+/** encodeGroupKeyDocument's inverse over its canonical (unpadded) bytes: the group id, the 32-byte key and the revision, else null. */
+export function decodeGroupKeyDocument(bytes: Uint8Array): Readonly<{ groupId: string; key: Buffer; revision: number }> | null {
+  const doc = groupKeyOfValue(parse(bytes));
+  return doc ? Object.freeze({ groupId: doc.groupId, key: Buffer.from(doc.key, 'base64'), revision: doc.revision }) : null;
+}

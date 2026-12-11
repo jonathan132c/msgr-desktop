@@ -1,4 +1,5 @@
-import { decodeCreateAnswer, decodeGroupRecord, decodeNoSuchGroup, decodeNotMember, decodeRevision, groupPath, groupsPath, type GroupRecord } from './groups-codec.js';
+import { decodeCreateAnswer, decodeGroupRecord, decodeInviteLinkAnswer, decodeJoinAnswer, decodeNoSuchGroup, decodeNoSuchLink, decodeNotMember, decodeRevision, groupPath,
+  groupsPath, inviteLinkPath, isInviteLinkId, joinPath, type GroupRecord, type JoinedGroup } from './groups-codec.js';
 import type { DeviceAuth } from './unlink.js';
 import { wasUnsent } from './unlink-ports.js';
 
@@ -34,11 +35,24 @@ export type GetAnswer = Readonly<{ state: 'found'; record: GroupRecord } | { sta
 export type PatchAnswer = Readonly<{ state: 'saved'; revision: number } | { state: 'stale'; revision: number } | { state: 'forbidden' } | { state: 'invalid' } | { state: 'offline' }>;
 /** MSGR-33.5-DESKTOP: DELETE /v1/groups/:id (an admin's disband): 204 `deleted`, 403 `forbidden`, the handler's own 404 `missing`, anything else `offline`. */
 export type DeleteAnswer = Readonly<{ state: 'deleted' } | { state: 'forbidden' } | { state: 'missing' } | { state: 'offline' }>;
+/**
+ * MSGR-15.5-DESKTOP: POST /v1/groups/:id/invite-link (no body, admins only): 200 {linkId} -> minted; 403 -> forbidden; the handler's
+ * own 404 "no such group" -> missing (reported to the wipe observer); everything else -> offline (nothing is known to have changed).
+ */
+export type MintAnswer = Readonly<{ state: 'minted'; linkId: string } | { state: 'forbidden' } | { state: 'missing' } | { state: 'offline' }>;
+/**
+ * MSGR-15.5-DESKTOP: POST /v1/groups/join/:linkId: 200 {id, role, revision} -> joined; the handler's own 404 "no such invite link" or
+ * a 410 (msgr-ios GroupInvitePreview) -> expired; 409 GROUP_FULL -> full; EVERYTHING else (no credentials, a lost answer, 5xx, a
+ * router or bare 404, an off-shape 200) -> offline, so no caller treats an unproven answer as a join or an expiry.
+ */
+export type JoinAnswer = Readonly<{ state: 'joined' } & JoinedGroup | { state: 'expired' } | { state: 'full' } | { state: 'offline' }>;
 export interface GroupsClient {
   create(body: string): Promise<CreateAnswer>;
   get(groupId: string): Promise<GetAnswer>;
   patch(groupId: string, body: string): Promise<PatchAnswer>;
   delete(groupId: string): Promise<DeleteAnswer>;
+  mintInvite(groupId: string): Promise<MintAnswer>;
+  join(linkId: string): Promise<JoinAnswer>;
 }
 const lowerUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const offline = Object.freeze({ state: 'offline' as const }), unconfirmed = Object.freeze({ state: 'unconfirmed' as const });
@@ -100,6 +114,24 @@ export function httpsGroups(send: Authed, auth: () => DeviceAuth | null, gone: (
       if (answer.status === 403) return Object.freeze({ state: 'forbidden' });
       // Only the handler's own 404 "no such group" is a disband already done (reported to the wipe like any group route's); a bare or router 404 is not.
       return noSuchGroup(groupId, answer) ? Object.freeze({ state: 'missing' }) : offline;
+    },
+    mintInvite: async (groupId: string): Promise<MintAnswer> => {
+      if (!lowerUuid.test(groupId)) return offline;
+      const answer = await call('POST', inviteLinkPath(groupId));
+      if (!answer) return offline;
+      if (answer.status === 403) return Object.freeze({ state: 'forbidden' });
+      if (answer.status === 404) return noSuchGroup(groupId, answer) ? Object.freeze({ state: 'missing' }) : offline;
+      const linkId = answer.status === 200 ? decodeInviteLinkAnswer(answer.body) : null;
+      return linkId ? Object.freeze({ state: 'minted', linkId }) : offline;
+    },
+    join: async (linkId: string): Promise<JoinAnswer> => {
+      if (!isInviteLinkId(linkId)) return offline;
+      const answer = await call('POST', joinPath(linkId));
+      if (!answer) return offline;
+      if (answer.status === 410 || (answer.status === 404 && decodeNoSuchLink(answer.body))) return Object.freeze({ state: 'expired' });
+      if (answer.status === 409) return Object.freeze({ state: 'full' });
+      const joined = answer.status === 200 ? decodeJoinAnswer(answer.body) : null;
+      return joined ? Object.freeze({ state: 'joined', ...joined }) : offline;
     },
   });
 }

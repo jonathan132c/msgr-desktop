@@ -23,7 +23,7 @@
 //     else, the handler's own 404 for an unknown id; `mode.delete` models the unreachable / lost / forbidden / 5xx / non-handler 404 cases.
 //   - POST /v1/attachments/upload-url: a fresh attachment id (mode.attachmentId: a hostile relay repeating one) and a signed https URL for exactly the requested content-length.
 // Every request reaches this edge through the harness's recorded http (h.requests); `calls` lists this relay's own.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { unsentError } from '../../../dist/main/unlink-ports.js';
 
 const json = (status, value) => ({ status, body: new Uint8Array(Buffer.from(JSON.stringify(value))) });
@@ -32,7 +32,7 @@ const groupPath = /^\/v1\/groups\/([0-9a-f-]{36})$/;
 
 /** Chains the relay onto the message fixture `f` (its h.hooks.route and rosters); `own` is this account's aci. */
 export function groupRelay(f, { own, accounts }) {
-  const relay = { groups: new Map(), calls: [], uploads: [], mode: { create: 'ok', patch: 'ok' }, held: [], accounts }, waiters = [];
+  const relay = { groups: new Map(), calls: [], uploads: [], mode: { create: 'ok', patch: 'ok' }, held: [], invites: new Map(), maxMembers: 1000, accounts }, waiters = [];
   const answer = (method, path, body) => {
     if (method === 'POST' && path === '/v1/groups') {
       relay.calls.push({ method, path, body: JSON.parse(body) });
@@ -49,6 +49,43 @@ export function groupRelay(f, { own, accounts }) {
       const reply = json(200, { id, revision: 1 });
       if (relay.mode.create !== 'hold') return reply;
       return new Promise((resolve) => { relay.held.push(() => resolve(reply)); for (const w of waiters.splice(0)) w(); });
+    }
+    // MSGR-15.5-DESKTOP: POST /v1/groups/:id/invite-link and POST /v1/groups/join/:linkId, transcribed from msgr-server src/groups/routes.ts
+    // (534-609) and group-store.ts (mintInviteLink, join): minting is admins-only (403 otherwise; the handler's own 404 for an unknown
+    // group) and REPLACES the group's stored link (the earlier id answers 404 "no such invite link"); a join answers 200 {id, role,
+    // revision} (an account already on the roster gets its current role and revision unchanged; a new one is `pending` exactly while
+    // inviteLinkApproval, else `member`, and the revision bumps), 404 for an unknown or replaced id, 409 GROUP_FULL at `relay.maxMembers`
+    // (1000). `mode.invite` / `mode.join`: 'down' (never sent), 'lost' (a plain transport error, nothing changed), 'error' (500, nothing
+    // changed), 'forbidden' (403 whoever asks: mint only), 'route-404' (the router's route-not-found envelope), 'gone' (410: join only).
+    const mint = /^\/v1\/groups\/([0-9a-f-]{36})\/invite-link$/.exec(path), join = /^\/v1\/groups\/join\/([0-9a-f]{32})$/.exec(path);
+    if (method === 'POST' && (mint || join)) {
+      relay.calls.push({ method, path, body: null });
+      const mode = (mint ? relay.mode.invite : relay.mode.join) ?? 'ok';
+      if (mode === 'down') return Promise.reject(unsentError('request failed'));
+      if (mode === 'lost') return Promise.reject(new Error('request failed'));
+      if (mode === 'error') return json(500, error('INTERNAL'));
+      if (mode === 'route-404') return json(404, { error: { code: 'NOT_FOUND', message: `route ${method} ${path} not found`, requestId: 'req-1' } });
+      if (mint) {
+        const g = relay.groups.get(mint[1]);
+        if (!g) return json(404, { error: { code: 'NOT_FOUND', message: 'no such group', requestId: 'req-1' } });
+        if (mode === 'forbidden' || g.members.find((x) => x.aci === own)?.role !== 'admin') {
+          return json(403, { error: { code: 'FORBIDDEN', message: 'only an admin can mint an invite link', requestId: 'req-1' } });
+        }
+        for (const [id, gid] of relay.invites) if (gid === mint[1]) relay.invites.delete(id);
+        const linkId = randomBytes(16).toString('hex');
+        relay.invites.set(linkId, mint[1]);
+        return json(200, { linkId });
+      }
+      if (mode === 'gone') return { status: 410, body: new Uint8Array() };
+      const gid = relay.invites.get(join[1]), g = gid ? relay.groups.get(gid) : undefined;
+      if (!gid || !g) return json(404, { error: { code: 'NOT_FOUND', message: 'no such invite link', requestId: 'req-1' } });
+      const mine = g.members.find((x) => x.aci === own);
+      if (mine) return json(200, { id: gid, role: mine.role, revision: g.revision });
+      if (g.members.length >= relay.maxMembers) return json(409, { error: { code: 'GROUP_FULL', message: `the group already has ${relay.maxMembers} members`, requestId: 'req-1' } });
+      const role = g.inviteLinkApproval ? 'pending' : 'member';
+      g.members = [...g.members, { aci: own, role }]; g.revision += 1;
+      f.rosters.set(gid, g.members.filter((x) => x.role !== 'pending').map((x) => x.aci));
+      return json(200, { id: gid, role, revision: g.revision });
     }
     const m = groupPath.exec(path);
     // MSGR-33.5-DESKTOP: DELETE /v1/groups/:id, transcribed from msgr-server src/groups/routes.ts (405-426): an admin caller -> 204 and the
@@ -112,6 +149,10 @@ export function groupRelay(f, { own, accounts }) {
         if (roles.some((r) => r !== 'pending') && !roles.includes('admin')) return json(400, error('VALIDATION_FAILED'));
       }
       if (b.permissions !== undefined && role !== 'admin') return json(403, error('FORBIDDEN'));
+      // MSGR-15.5-DESKTOP group-store.ts patch: inviteLinkApproval needs admin; a change that changes nothing is invalid (400).
+      if (b.inviteLinkApproval !== undefined && role !== 'admin' && b.inviteLinkApproval !== g.inviteLinkApproval) return json(403, error('FORBIDDEN'));
+      if (b.inviteLinkApproval !== undefined && b.members === undefined && b.permissions === undefined && b.stateCiphertext === undefined && b.inviteLinkApproval === g.inviteLinkApproval) return json(400, error('VALIDATION_FAILED'));
+      if (b.inviteLinkApproval !== undefined) g.inviteLinkApproval = b.inviteLinkApproval;
       if (b.stateCiphertext !== undefined) g.stateCiphertext = b.stateCiphertext;
       if (b.members !== undefined) { g.members = b.members; f.rosters.set(m[1], b.members.filter((x) => x.role !== 'pending').map((x) => x.aci)); }
       if (b.permissions !== undefined) g.permissions = b.permissions;
@@ -137,7 +178,7 @@ export function groupRelay(f, { own, accounts }) {
     /** Seeds a group the relay already holds (the phone created it). */
     seed(id, record) { relay.groups.set(id, { inviteLinkApproval: false, ...record }); },
     /** MSGR-33.14-DESKTOP: the admin's DELETE /v1/groups/<id> -> 204: the group and its roster are gone, so every group route answers 404 for it. */
-    disband(id) { relay.groups.delete(id); f.rosters.delete(id); },
+    disband(id) { relay.groups.delete(id); f.rosters.delete(id); for (const [link, gid] of relay.invites) if (gid === id) relay.invites.delete(link); },
     /** Resolves once a create is parked unanswered (mode.create 'hold'). */
     parked: () => (relay.held.length > 0 ? Promise.resolve() : new Promise((resolve) => { waiters.push(resolve); })),
     /** Answers every held create. */

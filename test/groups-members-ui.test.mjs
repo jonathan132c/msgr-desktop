@@ -172,9 +172,10 @@ test('MSGR-15.4 review (UI): after a member action redraws the list, focus retur
 test('MSGR-15.4 (UI): the shipped markup and groups.css: the region, the four permission rows, the leave confirm and the script tag', async () => {
   const html = await read('src/renderer/index.html'), css = await read('src/renderer/groups.css');
   assert.match(html, /<span>Who can send<\/span><span class="details-value"><\/span>/, 'the artboard row\'s label verbatim');
-  assert.doesNotMatch(html.slice(html.indexOf('id="group-members"'), html.indexOf('</section>', html.indexOf('id="group-members"'))), /Invite link/, 'MSGR-15.5\'s row is not rendered');
+  // MSGR-15.5-DESKTOP renders the artboard's Invite link row after the four permission rows (group-invite.js fills it; groups-invite-ui.test.mjs).
+  assert.match(html.slice(html.indexOf('id="group-members"'), html.indexOf('</section>', html.indexOf('id="group-members"'))), /<span>Invite link<\/span><span id="group-invite-value"/, 'MSGR-15.5\'s row follows the permission rows');
   assert.match(html, /<div id="group-leave-confirm" class="folder-confirm" role="alertdialog" aria-modal="true"/);
-  assert.match(html, /<script src="\.\/groups\.js" defer><\/script><script src="\.\/groups-members\.js" defer><\/script><script src="\.\/groups-add\.js" defer><\/script><\/body>/);
+  assert.match(html, /<script src="\.\/groups\.js" defer><\/script><script src="\.\/groups-members\.js" defer><\/script><script src="\.\/groups-add\.js" defer><\/script><script src="\.\/group-invite\.js" defer><\/script><\/body>/);
   assert.match(css, /\.group-members\[hidden\], \.group-member-list:empty \{ display: none; \}/);
   assert.match(css, /\.group-member \{\n {2}flex-shrink: 0; min-height: var\(--gr-row-height\);/, 'the Add members row height, a named reference value');
   assert.doesNotMatch(css.slice(css.indexOf('MSGR-15.4-DESKTOP'), css.indexOf('.group-live {')), /#[0-9a-fA-F]{3,8}\b|\d+px/, 'no new literal colour or length: tokens and named values only');

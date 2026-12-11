@@ -90,8 +90,10 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave',
       // MSGR-33.5-DESKTOP: an admin's Disband group, newest last.
       'groups.disband',
-      // MSGR-15.6-DESKTOP: Add members' people and Confirm, newest last.
-      'groups.addCandidates', 'groups.addMembers']);
+      // MSGR-15.6-DESKTOP: Add members' people and Confirm.
+      'groups.addCandidates', 'groups.addMembers',
+      // MSGR-15.5-DESKTOP: the invite link row, create / reset / disable, the approval switch, Approve / Refuse and Join with link, newest last.
+      'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

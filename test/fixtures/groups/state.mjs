@@ -10,6 +10,7 @@
 // MSGR_GROUPS_BREAK=edit-check loads the broken candidate (fixtures/groups/broken-candidate.mjs: the main-process editInfo
 // re-check removed) instead of the production service, for the retained guard proof only.
 import { fork } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -37,6 +38,19 @@ import { groupMembersBoundary } from '../../../dist/main/groups-members-boundary
 const disbandBoundaryModule = await import('../../../dist/main/group-disband-boundary.js').catch(() => ({}));
 const disbandSendModule = process.env.MSGR_GROUPS_BREAK?.startsWith('disband-')
   ? await brokenDisbandModule(process.env.MSGR_GROUPS_BREAK) : await import('../../../dist/main/group-disband-send.js').catch(() => ({}));
+
+// MSGR-15.5-DESKTOP: the invite services and their boundary, loaded when present so this fixture still loads on a pre-fix base (no such
+// modules: no handler, so groups.invite / join are unknown channels there; retained red run fixtures/groups/prefix-red-msgr-15-5.mjs).
+// MSGR_GROUPS_BREAK=approve-check | join-verify | join-404 | join-state | apply-guard loads fixtures/groups/broken-candidate-msgr-15-5.mjs's
+// candidate of dist/main/groups-invite.js / groups-join.js / groups-ports.js (one guarantee removed) instead, for the retained guard proof only.
+const inviteBreak = process.env.MSGR_GROUPS_BREAK ?? '';
+const { brokenInviteModules } = inviteBreak.match(/^(approve-check|join-verify|join-404|join-state|apply-guard)$/) ? await import('./broken-candidate-msgr-15-5.mjs') : {};
+const broken = brokenInviteModules ? await brokenInviteModules(inviteBreak) : {};
+const invitesModule = broken.invites ?? await import('../../../dist/main/groups-invite.js').catch(() => ({}));
+const joinsModule = broken.joins ?? await import('../../../dist/main/groups-join.js').catch(() => ({}));
+const inviteBoundaryModule = await import('../../../dist/main/groups-invite-boundary.js').catch(() => ({}));
+/** The validated server origin an invite link names in this fixture (main.ts: the configured server origin). */
+export const inviteOrigin = 'https://msgr.example';
 
 export { alice, bob, bookClub };
 /** The retained vector's Book club key (msgr-ios linked-initial-state vector), 32 bytes. */
@@ -87,14 +101,23 @@ function compose(f, relay, media, dialog) {
     exclusive: (work) => f.h.sync.exclusive(work), client: () => httpsGroups(f.h.http, auth, gone), lane: () => (dialog.laneDown ? null : f.messages.pinLane()),
     sessions: syncSessions, fetchBundle: httpsKeyBundle(f.h.http), send: (input) => f.messages.storyLane().send(input), timer: disbandTimer }) ?? null;
   const disbandHandlers = disbander && disbandBoundaryModule.groupDisbandBoundary ? disbandBoundaryModule.groupDisbandBoundary(() => disbander) : {};
-  const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups), ...groupMembersBoundary(() => members), ...disbandHandlers });
+  // MSGR-15.5-DESKTOP: the invite services exactly as main.ts composes them (the member service's kit, the same relay client and lane; the
+  // joiner's journal is also the message path's `groupJoins` port, set on the harness's holder as main.ts binds it).
+  const invites = invitesModule.createGroupInvites?.(members.kit, { chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth, gone),
+    lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), origin: inviteOrigin }) ?? null;
+  const joins = joinsModule.createGroupJoins?.({ store: () => f.h.store(), context: () => f.h.context(), client: () => httpsGroups(f.h.http, auth, gone),
+    exclusive: (work) => f.h.sync.exclusive(work), origin: inviteOrigin, now: () => f.h.clock.now }) ?? null;
+  if (joins) f.joinsHolder.current = joins;
+  if (invites && joins) f.h.hooks.connected.push(() => { void invites.resume(); void joins.resume(); });
+  const inviteHandlers = invites && inviteBoundaryModule.groupInviteBoundary ? inviteBoundaryModule.groupInviteBoundary(() => invites, () => joins) : {};
+  const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups), ...groupMembersBoundary(() => members), ...disbandHandlers, ...inviteHandlers });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
     responses.push(JSON.stringify(answer));
     return answer;
   };
-  return { groups, members, disbander, handlers, call, responses };
+  return { groups, members, disbander, invites, joins, handlers, call, responses };
 }
 
 /** `options` go to the message fixture (MSGR-33.14-DESKTOP: `extraMembers: 1` is a group member who has no direct chat). */
@@ -102,7 +125,7 @@ export async function groupsFixture(options) {
   const f = await messagesFixture(options);
   const own = f.h.ctx.aci, relay = groupRelay(f, { own, accounts: [alice, bob] });
   const synced = readApplied(f.h.store()).groups.find((g) => g.groupId === bookClub);
-  relay.seed(bookClub, { revision: synced.revision, members: synced.members, permissions: synced.permissions,
+  relay.seed(bookClub, { revision: synced.revision, members: synced.members, permissions: synced.permissions, inviteLinkApproval: synced.inviteLinkApproval,
     stateCiphertext: sealGroupState({ name: 'Book club', description: 'Tuesdays', timerSeconds: synced.timerSeconds, avatarAttachmentId: null }, bookClubKey).toString('base64') });
   const files = await mkdtemp(join(tmpdir(), 'msgr-groups-')), exits = [];
   const media = createMediaDecoder(() => {
@@ -116,12 +139,38 @@ export async function groupsFixture(options) {
     get f() { return state.f; }, get groups() { return state.groups; }, get members() { return state.members; }, get handlers() { return state.handlers; },
     /** MSGR-33.5-DESKTOP: the disband service (null on a pre-fix base). */
     get groupDisbander() { return state.disbander; },
+    /** MSGR-15.5-DESKTOP: the invite service and the joiner's journal service (null on a pre-fix base). */
+    get invites() { return state.invites; }, get joins() { return state.joins; },
     get responses() { return state.responses; }, relay, dialog, own, call: (...args) => state.call(...args),
     /** Every settled() signal: the group services' own, then the message path's. */
     async settled(name = 'groups settled') {
       await within(state.groups.settled(), `${name}: groups`); await within(state.members.settled(), `${name}: members`);
       if (state.disbander) await within(state.disbander.settled(), `${name}: disband`);
+      if (state.joins) await within(state.joins.settled(), `${name}: joins`);
       await state.f.settled(name);
+      if (state.joins) await within(state.joins.settled(), `${name}: joins (after the message path)`);
+    },
+    /**
+     * MSGR-15.5-DESKTOP: a relay group `gid` this account is NOT on, with `alice` its admin (and Bob a member), sealed under a fresh key; an
+     * invite link on it (the id returned; `approval` = inviteLinkApproval). The joiner side of every join scenario.
+     */
+    seedInviteGroup({ approval = true, name = 'Hiking' } = {}) {
+      const gid = randomUUID(), key = randomBytes(32), linkId = randomBytes(16).toString('hex');
+      relay.seed(gid, { revision: 1, members: [{ aci: alice, role: 'admin' }, { aci: bob, role: 'member' }], inviteLinkApproval: approval,
+        permissions: { addMembers: 'members', sendMessages: 'members', editInfo: 'admins', pinMessages: 'admins' },
+        stateCiphertext: sealGroupState({ name, description: 'Trails', timerSeconds: 0, avatarAttachmentId: null }, key).toString('base64') });
+      relay.invites.set(linkId, gid);
+      return { gid, key, linkId, link: `${inviteOrigin}/g/${linkId}` };
+    },
+    /** MSGR-15.5-DESKTOP: a pending joiner `aci` on the Book club, in the relay record AND the stored group (a refresh already applied it); the new revision. */
+    async addPending(aci, role = 'pending') {
+      const record = relay.groups.get(bookClub);
+      record.members = [...record.members, { aci, role }]; record.revision += 1;
+      await state.f.h.sync.exclusive(async () => {
+        const applied = readApplied(state.f.h.store());
+        await state.f.h.store().put('profile', 'linked-state', { ...applied, groups: applied.groups.map((g) => (g.groupId === bookClub ? { ...g, members: record.members, revision: record.revision } : g)) });
+      });
+      return record.revision;
     },
     /** MSGR-33.5-DESKTOP: armed, not yet fired or cancelled disband timers (each own-device send's deadline). */
     disbandTimers: () => dialog.disbandTimers.filter((t) => !t.cancelled),
@@ -159,13 +208,13 @@ export async function groupsFixture(options) {
     async choose(name, bytes) { const path = join(files, name); await writeFile(path, bytes); dialog.next = path; return path; },
     /** Quit and relaunch over the same store (message path + group service recomposed; the relay keeps its groups). */
     async relaunch() {
-      await state.groups.stop(); await state.members.stop(); await state.disbander?.stop();
+      await state.groups.stop(); await state.members.stop(); await state.disbander?.stop(); await state.joins?.stop();
       const g = await state.f.relaunch();
       relay.chain(g.h);
       Object.assign(state, { f: g }, compose(g, relay, media, dialog));
     },
     async cleanup() {
-      try { await state.groups.stop(); await state.members.stop(); await state.disbander?.stop(); media.stop(); await within(Promise.all(exits), 'group media worker exits'); }
+      try { await state.groups.stop(); await state.members.stop(); await state.disbander?.stop(); await state.joins?.stop(); media.stop(); await within(Promise.all(exits), 'group media worker exits'); }
       finally { await rm(files, { recursive: true, force: true }); await state.f.cleanup(); }
     },
   };

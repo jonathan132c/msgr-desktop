@@ -6,7 +6,7 @@ import type { DraftPort } from './account-sync-reducers.js';
 import type { Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import type { PeerGroupDisband, PeerReaction, PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
+import type { PeerGroupDisband, PeerGroupKey, PeerReaction, PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
 import type { LinkPreviews } from './link-preview.js';
 import type { Mailbox } from './outbox.js';
 import type { ReactResult } from './reactions.js';
@@ -170,6 +170,13 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
    * accepted or dropped; `unsupported` inside a group envelope). Absent = `unavailable`.
    */
   groupDisband?(): { received(senderAci: string, doc: PeerGroupDisband, groupTag: string | null): Promise<MessageRefusal | null> } | null;
+  /**
+   * MSGR-15.5-DESKTOP groups-join.ts: a link joiner's journal. keyOffered() takes a decrypted 1:1 groupKey (messages-group.ts
+   * handOffDocument; it journals the candidate and verifies it against the relay record before anything is applied), pending() names
+   * the journalled groups: messages-policy.ts authorizeEnvelope admits an otherwise unknown sender's 1:1 envelope ONLY while it is
+   * non-empty (and then only for a groupKey). Absent = `unavailable` / nobody admitted.
+   */
+  groupJoins?(): { keyOffered(senderAci: string, doc: PeerGroupKey): Promise<MessageRefusal | null>; pending(): readonly string[] } | null;
 }
 /**
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).

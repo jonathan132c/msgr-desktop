@@ -230,6 +230,10 @@ function compose(h, state) {
     gate.groupDisband = () => groupDisband; h.hooks.syncPorts.groupDisband = () => groupDisband; h.hooks.settled.push(() => groupDisband.settled());
     h.hooks.answered.push((entry, answer) => groupDisband.answered(entry, answer)); h.hooks.connected.push(() => { void groupDisband.resume(); });
   }
+  // MSGR-15.5-DESKTOP: the link joiner's journal (groups-join.ts) is composed by fixtures/groups/state.mjs over this message path and set here
+  // (absent: no pending joins, exactly the pre-15.5 path); messages.ts reads it lazily through the optional `groupJoins` port, as main.ts binds it.
+  const joinsHolder = { current: null };
+  gate.groupJoins = () => joinsHolder.current;
   const memberReads = { count: 0 };
   const chatsPort = () => h.chats && Object.freeze({ ...h.chats, members: () => { memberReads.count++; return h.chats.members(); } });
   messages = createMessages({ context: () => h.context(), store: messageStore, peers, fetchBundle, ...gate,
@@ -279,7 +283,7 @@ function compose(h, state) {
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
-    reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels,
+    reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
     storyTimers: () => storyTimers.filter((t) => !t.cancelled),
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */

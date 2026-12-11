@@ -3,6 +3,7 @@ import { attachmentNamespace, attachmentRecordId, storedAttachmentId } from './a
 import { maxPurgeMessages, nullMessageRecords } from './chat-actions.js';
 import { chatRef, type Chats } from './chats.js';
 import type { DeviceStore } from './device-store.js';
+import { dropInviteRecords } from './groups-invite-records.js';
 import { peerStateRecordId, senderKeysRecordId } from './link-native.js';
 import { windowed } from './messages-group.js';
 import { isGroupItem, readMessagesProgress, writeMessagesProgress } from './messages-progress.js';
@@ -114,6 +115,7 @@ export function createGroupWipe(ports: GroupWipePorts): GroupWipe {
     const forget = async (id: string) => { if (held(store.get('inbox', id))) await store.put('inbox', id, null); };
     await forget(`group-info/${gid}`);
     for (const id of ['group-create', 'group-leave']) { const v = store.get('inbox', id); if (isObject(v) && v.groupId === gid) await forget(id); }
+    await dropInviteRecords(store, gid); // MSGR-15.5-DESKTOP: the minted link record and the group's entries in the approve / join journals
     const progress = readMessagesProgress(store), outbound = progress.outbound.filter((o) => !(isGroupItem(o) ? o.groupId === gid : handsOff(o.doc, gid)));
     const changed = outbound.length !== progress.outbound.length || Object.hasOwn(progress.absent, gid) || Object.hasOwn(progress.distributed, gid);
     if (changed) { progress.outbound = outbound; delete progress.absent[gid]; delete progress.distributed[gid]; await writeMessagesProgress(store, progress); }

@@ -382,7 +382,7 @@ export function createMessages(ports: MessagePorts): Messages {
     let progress: Progress;
     try { progress = readMessagesProgress(r.store); } catch { counts.unavailable++; gap = true; return; }
     if (progress.processed.includes(e.guid)) { if (!gap) handled = e.guid; return; }
-    const verdict = authorizeEnvelope(r, e, members); // messages-policy.ts: decided BEFORE anything is decrypted
+    const verdict = authorizeEnvelope(r, e, members, ports.groupJoins?.()?.pending() ?? []); // messages-policy.ts: decided BEFORE anything is decrypted
     // Refused before decryption: only the in-memory cursor, except stories also retain the handled guid for restart replay.
     if (typeof verdict === 'string') { counts[verdict]++; if (!gap) handled = e.guid; if (e.type === 'story') await save(r, processedEnvelope(r.store, e.guid, gap ? null : e.guid, rememberedEnvelopes)); return; }
     const peers = ports.peers(r);
@@ -397,8 +397,9 @@ export function createMessages(ports: MessagePorts): Messages {
       opened.plaintext.fill(0);
       // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it).
       // MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too (MSGR-33.14: story / groupDisband -> handOffDocument).
-      if ((e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story')) refusal = doc === null ? 'malformed' : 'unsupported';
-      else if (doc?.kind === 'story' || doc?.kind === 'groupDisband') refusal = await handOffDocument(ports, aci, doc, verdict.group);
+      // MSGR-15.5-DESKTOP: under joinOnly (an unknown sender admitted only for a pending link join) ONLY a groupKey is read; a groupKey goes to handOffDocument.
+      if (verdict.joinOnly ? doc?.kind !== 'groupKey' : (e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story')) refusal = doc === null ? 'malformed' : 'unsupported';
+      else if (doc?.kind === 'story' || doc?.kind === 'groupDisband' || doc?.kind === 'groupKey') refusal = await handOffDocument(ports, aci, doc, verdict.group);
       else try {
         if (disbandedMessage(r, aci, doc, verdict.group)) { /* keep the ratchet advance only */ }
         else if (doc?.kind === 'text' && verdict.conversation !== null) {
