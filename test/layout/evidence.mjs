@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
+import { disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
 import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 import { verifiedBadgeChecks } from './verified-badge.mjs';
@@ -94,6 +95,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css',
   // MSGR-27.3-DESKTOP: the shared press style, its keyboard half and the press measurement.
   'src/renderer/press.css', 'src/renderer/press.js', 'test/layout/press.mjs',
+  // MSGR-27.6-DESKTOP: the neutral fade, the row / card press and the disabled-button measurement.
+  'test/layout/neutral-fade.mjs',
   // MSGR-23.20-DESKTOP: New story's script and theme file and the probe's measurement of it.
   'src/renderer/story-compose.js', 'src/renderer/story-compose.css', 'test/layout/story-compose.mjs',
   // MSGR-30.3-DESKTOP: the verified badge component and theme file, and the probe's measurement of it.
@@ -141,7 +144,7 @@ export function emojiOnlyVerdict({ rows, tokens }) {
   return {
     size: ownEmoji.size === 2 * own.size && recvEmoji.size === 2 * recv.size && three.size === recv.size && mixed.size === own.size && own.size === recv.size,
     bubbles: ownEmoji.tag === '1' && recvEmoji.tag === '2' && three.tag === null && mixed.tag === null && ownEmoji.bg === none && recvEmoji.bg === none
-      && own.bg === tokens['color-accent-fade'] && mixed.bg === tokens['color-accent-fade'] && recv.bg === tokens['color-raised'] && three.bg === tokens['color-raised'],
+      && own.bg === tokens['color-accent-fade'] && mixed.bg === tokens['color-accent-fade'] && recv.bg === tokens['color-neutral-fade'] && three.bg === tokens['color-neutral-fade'],
     meta: ownEmoji.color === tokens['color-text'] && ownEmoji.meta === tokens['color-muted'] && recvEmoji.meta === tokens['color-muted']
       && own.meta === tokens['color-on-accent-muted'] && ownEmoji.metaSize === own.metaSize,
   };
@@ -232,6 +235,9 @@ export const requiredChecks = Object.freeze([
   'MSGR-11.132: rows without Reply or React keep their height and first or second action slot',
   pressCheck,
   pressMotionCheck,
+  neutralFadeCheck,
+  rowPressCheck,
+  disabledPressCheck,
   ...verifiedBadgeChecks,
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',

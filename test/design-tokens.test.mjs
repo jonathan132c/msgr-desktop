@@ -60,7 +60,11 @@ test('MSGR-27.16: accent-fade is a sourced gradient of the two accent stops, ren
   assert.deepEqual(artifact.gradient, { 'accent-fade': { angle: 135, stops: [{ ref: '{color.accent-1}', at: '0%' }, { ref: '{color.accent-2}', at: '100%' }],
     source: { export: 'DesignSystemMonochrome', line: 23 } },
   'warn-fade': { angle: 135, stops: [{ ref: '{color.warn-1}', at: '0%' }, { ref: '{color.warn-2}', at: '100%' }],
-    source: { export: 'DesignSystemMonochrome', line: 23 } } });
+    source: { export: 'DesignSystemMonochrome', line: 23 } },
+  // MSGR-27.6-DESKTOP: the secondary controls' neutral fade, authored on line 31 of the same export.
+  'neutral-fade': { angle: 135, stops: [{ ref: '{color.neutral-1}', at: '0%' }, { ref: '{color.neutral-2}', at: '100%' }],
+    source: { export: 'DesignSystemMonochrome', line: 31 } } });
+  assert.match(exportsText.DesignSystemMonochrome.split('\n')[30], /--neutral-fade:linear-gradient\(135deg,var\(--neutral-1\) 0%,var\(--neutral-2\) 100%\)/);
   assert.match(exportsText.DesignSystemMonochrome.split('\n')[22], /--accent-fade:linear-gradient\(135deg,var\(--accent-1\) 0%,var\(--accent-2\) 100%\)/);
   for (const mode of artifact.modes) {
     assert.match(renderCss(artifact, mode), /\n {2}--color-accent-fade: linear-gradient\(135deg, var\(--color-accent-1\) 0%, var\(--color-accent-2\) 100%\);/);
