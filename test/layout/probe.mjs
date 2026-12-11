@@ -18,6 +18,7 @@ import { probeAnchors } from './anchor.mjs';
 import { probeLinkWidth } from './link-width.mjs';
 import { probeStoryCompose, probeStoryLists } from './story-compose.mjs';
 import { probePress } from './press.mjs';
+import { probeNeutralFade } from './neutral-fade.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
 import { probeVerifiedBadge } from './verified-badge.mjs';
@@ -275,9 +276,10 @@ async function probe(win) {
   check('details controls carry accessible labels', JSON.stringify(labels.details) === JSON.stringify(['Details', 'Close details']), labels);
   const tokens = await run(`(() => { const probe = document.createElement('span'); document.body.append(probe);
     const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+    const image = (name) => { probe.style.backgroundImage = 'var(' + name + ')'; return getComputedStyle(probe).backgroundImage; };
     const cs = (id) => getComputedStyle(document.getElementById(id));
     const out = { chatsBg: [cs('rail-chats').backgroundColor, resolve('--color-accent-soft')], chatsInk: [cs('rail-chats').color, resolve('--color-accent')],
-      settingsInk: [cs('rail-settings').color, resolve('--color-muted')], toggleBg: [cs('details-toggle').backgroundColor, resolve('--color-surface')],
+      settingsInk: [cs('rail-settings').color, resolve('--color-muted')], toggleBg: [cs('details-toggle').backgroundImage, image('--color-neutral-fade')], // MSGR-27.6: an icon button rests on the neutral fade
       railLine: [cs('rail').borderRightColor, resolve('--color-raised')], rowsBg: [cs('details-rows').backgroundColor, resolve('--color-surface')] };
     probe.remove(); return out; })()`, 'token scan');
   report.measurements.tokens = tokens;
@@ -294,6 +296,7 @@ async function probe(win) {
   const column = await run(`(() => { const L = window.__layout, q = (s) => document.querySelector(s), cs = (el) => getComputedStyle(el);
     const probe = document.createElement('span'); document.body.append(probe);
     const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+    const image = (name) => { probe.style.backgroundImage = 'var(' + name + ')'; return getComputedStyle(probe).backgroundImage; };
     const list = q('.stories-list'), button = q('#stories-settings'), title = q('#stories-title'), mine = q('.stories-mine'), entry = q('#rail-stories');
     // This bridge-free layout host supplies empty row controls in the production classes. The DOM/bridge suite proves
     // how real rows are populated; these boxes isolate the shipped CSS dimensions, including both ring treatments.
@@ -324,7 +327,7 @@ async function probe(win) {
     if (previousTheme === null) root.removeAttribute('data-theme'); else root.dataset.theme = previousTheme;
     const out = { rail: L.box(q('#rail')), list: L.box(list), listLine: [cs(list).borderRightWidth, cs(list).borderRightColor, resolve('--color-raised')],
       button: L.box(button), buttonLine: [cs(button).borderTopWidth, cs(button).borderTopColor, resolve('--color-line')], buttonRadius: cs(button).borderTopLeftRadius,
-      title: { box: L.box(title), size: cs(title).fontSize, weight: cs(title).fontWeight }, mine: { box: L.box(mine), radius: cs(mine).borderTopLeftRadius, bg: [cs(mine).backgroundColor, resolve('--color-surface')] },
+      title: { box: L.box(title), size: cs(title).fontSize, weight: cs(title).fontWeight }, mine: { box: L.box(mine), radius: cs(mine).borderTopLeftRadius, bg: [cs(mine).backgroundImage, image('--color-neutral-fade')] },
       rows, avatarTints, myRing: { width: cs(q('.story-ring-mine')).borderTopWidth, style: cs(q('.story-ring-mine')).borderTopStyle },
       stage: L.box(q('.stories-stage')), workspace: L.box(q('#workspace')), entry: { current: entry.getAttribute('aria-current'), bg: [cs(entry).backgroundColor, resolve('--color-accent-soft')], ink: [cs(entry).color, resolve('--color-accent')] } };
     probe.remove(); return out; })()`, 'stories column');
@@ -363,6 +366,8 @@ async function probe(win) {
   await probeReactionActions({ win, run, until });
   // MSGR-27.3-DESKTOP: the shared press style held by real mouse / Space / Enter input (the window is focused above).
   await probePress({ win, run, until, check, report, reportsDir: await evidenceDir });
+  // MSGR-27.6-DESKTOP: the neutral fade at rest, the row / card press and a disabled button, by the same real input.
+  await probeNeutralFade({ win, run, until, check, report, reportsDir: await evidenceDir });
   // MSGR-30.3-DESKTOP: the verified badge on a list avatar and beside the header / contact profile name, measured in both themes.
   await probeVerifiedBadge({ win, run, until, check, report, reportsDir: await evidenceDir });
   await shot(1280);

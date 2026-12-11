@@ -10,6 +10,8 @@ import { toastShots } from './layout/toasts.mjs';
 import { storyComposeVerdict, storyGroupsVerdict, storyListsVerdict } from './layout/story-compose.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
+import { disabledCaseVerdict, disabledVerdict, neutralFadeExpected, neutralFadeShots, neutralFadeVerdict, rowPressCaseVerdict, rowPressCases, rowPressShots, rowPressVerdict,
+  settingsRowPressShots } from './layout/neutral-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
 import { verifiedBadgeAxVerdict, verifiedBadgeExpected, verifiedBadgeGroupVerdict, verifiedBadgeShots, verifiedBadgeVerdict } from './layout/verified-badge.mjs';
 
@@ -335,7 +337,7 @@ for (const { name, report } of reports) {
       assert.ok(own.size > 0 && own.size === recv.size, `${theme}: regular size ${own.size}`);
       assert.deepEqual([ownEmoji.size, recvEmoji.size, three.size, mixed.size], [2 * own.size, 2 * recv.size, recv.size, own.size], `${theme}: measured font sizes`);
       assert.deepEqual([ownEmoji.bg, recvEmoji.bg], ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'], `${theme}: no bubble background`);
-      assert.deepEqual([own.bg, mixed.bg, recv.bg, three.bg], [tokens['color-accent-fade'], tokens['color-accent-fade'], tokens['color-raised'], tokens['color-raised']], `${theme}: regular bubbles`);
+      assert.deepEqual([own.bg, mixed.bg, recv.bg, three.bg], [tokens['color-accent-fade'], tokens['color-accent-fade'], tokens['color-neutral-fade'], tokens['color-neutral-fade']], `${theme}: regular bubbles (MSGR-27.6: received = the neutral fade)`);
       assert.equal(tokens['color-accent-fade'], accentFadeExpected[theme].image, `${theme}: the own bubble paints the ticket's fade`);
       assert.deepEqual([ownEmoji.color, ownEmoji.meta, recvEmoji.meta, own.meta], [tokens['color-text'], tokens['color-muted'], tokens['color-muted'], tokens['color-on-accent-muted']], `${theme}: colours`);
       assert.notEqual(tokens['color-muted'], tokens['color-on-accent-muted'], `${theme}: the measured meta colour tells the bubble-less meta from the accent one`);
@@ -407,6 +409,39 @@ for (const { name, report } of reports) {
     const shots = await Promise.all(report.pressScreenshots.map((file) => readFile(new URL(file, reportsDir))));
     for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
     assert.ok(!shots[0].equals(shots[1]), 'the dark and light pressed-state screenshots are different frames');
+  });
+  // MSGR-27.6-DESKTOP AC1 / AC3 / AC4, MEASURED under real input and re-derived here from the retained numbers (never the pass flags):
+  // the Multi button, an unselected chip (built-in and a user folder's) and a received bubble compute the neutral fade in both themes
+  // and in System under either OS scheme; a held mouse / Space / Enter on a chat row, a settings navigation row and the pinned bar
+  // shows --raised grown 1px with every neighbour in place; a disabled button is flat and does not react. The six retained PNGs are
+  // the resting secondary controls and the held rows.
+  test(`MSGR-27.6-DESKTOP ${name}: the neutral fade rests on secondary controls and received bubbles, rows and the pinned bar grow 1px under mouse, Space and Enter, a disabled button stays flat; screenshots retained`, async () => {
+    const rest = report.measurements.neutralFade, rows = report.measurements.rowPress, off = report.measurements.disabledPress;
+    for (const theme of ['dark', 'light']) {
+      assert.ok(neutralFadeVerdict(theme, rest?.[theme]), JSON.stringify(rest?.[theme]));
+      assert.equal(rest[theme].probe, neutralFadeExpected[theme], `${theme}: the token resolves to the ticket's two stops`);
+      for (const row of rest[theme].rows) assert.equal(row.image, neutralFadeExpected[theme], `${theme} ${row.name}: computed background image`);
+      assert.ok(rowPressVerdict(theme, rows?.[theme]), JSON.stringify(rows?.[theme]?.cases?.filter((c) => !rowPressCaseVerdict(theme, c)).map((c) => [c.name, c.input])));
+      // The probe holds the workspace rows first (chat row, pinned bar), then opens Settings for its navigation row.
+      assert.deepEqual(rows[theme].cases.map((c) => `${c.name}/${c.input}`),
+        ['chat-row', 'pinned', 'settings-row'].flatMap((n) => pressInputs.map((input) => `${rowPressCases.find((k) => k.name === n).name}/${input}`)));
+      for (const c of rows[theme].cases) {
+        assert.equal(c.during.layer.color, pressExpected[theme].raised, `${theme} ${c.name}/${c.input}: the held layer is --raised`);
+        assert.deepEqual(c.during.layer.inset, c.before.border.map((b) => -(b + 1)), `${theme} ${c.name}/${c.input}: 1px outside the border box`);
+        assert.deepEqual(c.during.siblings, c.before.siblings, `${theme} ${c.name}/${c.input}: the rows above and below / the neighbours keep their boxes`);
+        assert.equal(c.after.layer.opacity, '0', `${theme} ${c.name}/${c.input}: release restores`);
+      }
+      assert.ok(disabledVerdict(theme, off?.[theme]), JSON.stringify(off?.[theme]?.cases?.filter((c) => !disabledCaseVerdict(theme, c)).map((c) => [c.name, c.input])));
+    }
+    // The verdicts are not vacuous: a no-layer measurement and a moved sibling are refused.
+    const c0 = rows.dark.cases[0];
+    assert.equal(rowPressCaseVerdict('dark', { ...c0, during: { ...c0.during, layer: { ...c0.during.layer, opacity: '0' } } }), false);
+    assert.equal(rowPressCaseVerdict('dark', { ...c0, during: { ...c0.during, siblings: c0.during.siblings.map((r, i) => (i === 0 ? [r[0], r[1] + 1, r[2], r[3]] : r)) } }), false);
+    const shotFiles = [...neutralFadeShots(report.platform, report.arch), ...rowPressShots(report.platform, report.arch), ...settingsRowPressShots(report.platform, report.arch)];
+    assert.deepEqual(report.neutralFadeScreenshots, shotFiles);
+    const shots = await Promise.all(shotFiles.map((file) => readFile(new URL(file, reportsDir))));
+    for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    for (const i of [0, 2, 4]) assert.ok(!shots[i].equals(shots[i + 1]), `the dark and light frames of ${shotFiles[i]} differ`);
   });
   // MSGR-30.3-DESKTOP AC1 / AC3 / AC4 / AC5, MEASURED in the production window in both themes and re-derived here from the retained
   // numbers (never the pass flags): the badge's box and 5 px placement on the 44 px avatar, its zero reflow and its escape from the
