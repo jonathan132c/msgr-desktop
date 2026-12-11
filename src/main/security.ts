@@ -2,7 +2,7 @@ import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
 import { addRows, addRowSpec, groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js';
-import { storiesRequestOk, storiesResponseOk, storyCapabilities, type StoriesContract } from './stories-security.js';
+import { storiesRequestOk, storiesResponseOk, storyCapabilities, type StoriesContract } from './stories-security.js'; import { timeGapsResponseOk } from './time-gaps.js'; // MSGR-34.3: messages.list gapAbove / dayLabel re-derived
 
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -290,7 +290,7 @@ export const capabilities = Object.freeze({
   'messages.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', sequence: 'number', outgoing: 'boolean',
       state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean',
-      quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string', sender: 'string', quotable: 'boolean', reactions: 'string', reactable: 'boolean' }) as FieldSpec }),
+      quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string', sender: 'string', quotable: 'boolean', reactions: 'string', reactable: 'boolean', gapAbove: 'string', dayLabel: 'string' }) as FieldSpec }),
   'chats.layout': Object.freeze({ request: Object.freeze({}) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' }) as FieldSpec }),
   'chats.setLayout': Object.freeze({ request: Object.freeze({ multi: 'boolean', activeIndex: 'number', refs: 'string' }) as FieldSpec,
@@ -461,7 +461,7 @@ export interface CapabilityContract extends GroupsContract, StoriesContract {
     revision: string; sequence: number } };
   'messages.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; messageRef: string; text: string; timeLabel: string; sequence: number;
     outgoing: boolean; state: string; kind: string; fileLabel: string; sizeLabel: string; attachmentState: string; editable: boolean; edited: boolean;
-    quoteState: string; quoteSender: string; quoteText: string; quoteRef: string; sender: string; quotable: boolean; reactions: string; reactable: boolean } };
+    quoteState: string; quoteSender: string; quoteText: string; quoteRef: string; sender: string; quotable: boolean; reactions: string; reactable: boolean; gapAbove: string; dayLabel: string } };
   'chats.layout': { request: Record<string, never>; response: { schemaVersion: number; multi: boolean; refs: string; activeIndex: number } };
   'chats.setLayout': { request: { multi: boolean; activeIndex: number; refs: string }; response: { schemaVersion: number; saved: boolean } };
   'chats.folders': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; tabs: number; revision: number } };
@@ -683,7 +683,7 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || (verdict.channel === 'chats.list' && (typeof response.activity !== 'number' || !Number.isSafeInteger(response.activity) || response.activity < 0))
       || ((verdict.channel === 'messages.open' || verdict.channel === 'messages.list')
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
-      || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
+      || !timeGapsResponseOk(verdict.channel, response) || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
       || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response)) || !storiesResponseOk(verdict.channel, response)
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))

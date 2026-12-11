@@ -13,10 +13,14 @@ import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
 import { T, day } from './fixtures/search/state.mjs';
 import { ids, loadMultiTranscriptUi, loadTranscriptUi, multiTranscriptFixture, transcriptFixture } from './fixtures/transcript/transcript-ui.mjs';
 
+import { useTimeGaps } from './fixtures/chats/chats-ui.mjs';
+useTimeGaps(); // MSGR-34.3-DESKTOP: the production time-gaps.js (its separators are in this suite's scroll geometry)
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const MARA = 'Mara Okafor', PRIYA = 'Priya Lal';
 /** Mara's chat: 3 seeded + 20 long lines = 23 one-line (40 px) bubbles: 24 + 23*40 + 22*12 + 24 = 1232 px in a 300 px viewport. */
-const maraMax = 1232 - 300;
+/** MSGR-34.3-DESKTOP: two time-gap separators (the chat's first message and the one two days later, each one 40 px box + the 12 px gap, the
+ * second with the artboard's 8 px margin: harness `transcriptLayout.sepMargin`) are in the scroll height, not in `count`. */
+const maraMax = 1232 + 2 * (40 + 12) + 8 - 300;
 
 test('AC1 at the bottom: a receive reveals the newest, in place (no bubble re-created), and no pill shows', async () => {
   const f = await transcriptFixture();

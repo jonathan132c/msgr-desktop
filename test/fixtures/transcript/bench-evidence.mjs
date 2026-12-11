@@ -78,7 +78,9 @@ export const benchSources = Object.freeze(['src/main/search.ts', 'src/main/searc
   // MSGR-16.1-DESKTOP: the privacy queue disappearing.ts now shares and the privacy script the entrypoint loads.
   'src/main/privacy.ts', 'src/renderer/privacy.js',
   // MSGR-14.28-DESKTOP: the emoji-only row tagging search.js asks for every plain text row.
-  'src/renderer/emoji-only.js']);
+  'src/renderer/emoji-only.js',
+  // MSGR-34.3-DESKTOP: the gap rule search-boundary.ts calls once per build and the placement script search.js calls per re-derive.
+  'src/main/time-gaps.ts', 'src/renderer/time-gaps.js']);
 
 export async function benchDigest(root = repoRoot) {
   const hash = createHash('sha256');

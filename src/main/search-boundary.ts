@@ -5,6 +5,7 @@ import { noQuote, unavailable, type QuoteAuthors } from './quotes.js';
 import { editWindowMs } from './message-edit.js';
 import { systemRowText } from './disappearing.js';
 import { reactionsValue, summarize } from './reactions.js';
+import { timeGapRows } from './time-gaps.js';
 import { maxQueryLength, maxResults, maxTranscript, type MessageSearch, type SearchHit } from './search.js';
 import type { Receipts } from './receipts.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
@@ -54,6 +55,10 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     token). `sequence` is the immutable per-chat append position; it keeps
  *     older window backfill behind the arrival baseline even when sender timestamps arrive out of order or are equal.
  *     messages.open also returns the whole chat's sequence frontier, including history outside the 200-row window.
+ *     MSGR-34.3-DESKTOP: every row also carries `gapAbove` (default | wide | pause; '' only on found: false) and `dayLabel`
+ *     (non-empty exactly for `pause`: the day-and-time separator text), computed here by time-gaps.ts from the row's send time
+ *     and the previous message's (Transcript.before for row 0); still no raw timestamp. The revision needs no new part: the
+ *     tiers depend on the window's times and `before` (both move the derive's revision) and the label on the local day.
  * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
  */
 export const maxSnippet = 120;
@@ -61,7 +66,7 @@ type ResultView = CapabilityContract['search.result']['response'];
 type MessageView = CapabilityContract['messages.list']['response'];
 const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
 const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', sequence: 0, outgoing: false, state: '',
-  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false, reactions: '', reactable: false });
+  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false, reactions: '', reactable: false, gapAbove: '', dayLabel: '' });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
   row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string; voice?: boolean; video?: boolean }> | null;
@@ -146,17 +151,21 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
         // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.
         const own = t.messages.filter((m) => m.outgoing), states = r?.states(own.map((m) => m.id)) ?? own.map(() => 'sent' as const);
         const stateOf = new Map(own.map((m, i) => [m.messageRef, states[i] ?? 'sent']));
+        // MSGR-34.3-DESKTOP: each row's gap tier and day label (time-gaps.ts), once per build: they depend only on the window's
+        // send times, the message before it and the label day (all already in the revision).
+        const gaps = timeGapRows(t.messages, t.before, at);
         built = { key, rows: Object.freeze(t.messages.map((m, i): MessageView => {
+          const gap = gaps[i] as { gapAbove: string; dayLabel: string };
           // MSGR-14.9-DESKTOP: a timer-change system row: kind `system`, its sentence as the text, nothing to quote, edit or react to.
           // MSGR-15.6-DESKTOP: a notice row ("You added Mara") is the same kind, its stored sentence the text.
           const sentence = typeof m.system === 'number' ? systemRowText(m.system) : typeof m.notice === 'string' ? m.notice : null;
-          if (sentence !== null) return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: sentence, timeLabel: timeLabel(m.at, at), sequence: m.sequence, kind: 'system' });
+          if (sentence !== null) return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: sentence, timeLabel: timeLabel(m.at, at), sequence: m.sequence, kind: 'system', ...gap });
           const file = files?.row(m.messageRef) ?? null, receiptState = stateOf.get(m.messageRef) ?? 'sent';
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), sequence: m.sequence, outgoing: m.outgoing,
             state: m.outgoing ? (m.sending === true && receiptState === 'sent' ? 'sending' : receiptState) : '',
             kind: file?.voice && m.quotable && (!m.outgoing || file.state === 'sent') ? 'voice' : file?.video ? 'video' : file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
             editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
-            reactions: reactionsValue(summarize(m.reactions, me)), reactable });
+            reactions: reactionsValue(summarize(m.reactions, me)), reactable, ...gap });
         })) };
       }
       transcript = built.rows;

@@ -1,0 +1,418 @@
+# MSGR-34.3-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: bc274546a3dae6703c064a66b066f82b06493408 (git archive), overlaid with ONLY these test files: test/time-gaps.test.mjs, test/time-gaps-ui.test.mjs, test/search-capability.test.mjs, test/time-gaps-layout.test.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/transcript/transcript-ui.mjs, test/layout/time-gaps.mjs; built with the base sources.
+# Expected RED (assertions): the widened-row ACCEPT, the kinds x directions matrix, the 200-row window, the registry shape, every time-gaps-ui test (zero separators), the layout gate (no time-gaps section).
+# RED by absence (the weakest kind): time-gaps.test.mjs at load (ERR_MODULE_NOT_FOUND). Expected GREEN: every other existing test of search-capability.test.mjs.
+# Command: node --test test/time-gaps.test.mjs test/time-gaps-ui.test.mjs test/search-capability.test.mjs test/time-gaps-layout.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/transcript/prefix-red-msgr-34-3.mjs.
+✖ the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field (1.505291ms)
+✔ search.* / messages.* refuse malformed and over-long payloads and foreign senders without calling the search (858.5825ms)
+✖ search.run derives ONE snapshot that search.result indexes; outside it (or before any run) found: false (761.006041ms)
+✔ messages.list keeps the append sequence across edits, expiry and out-of-order timestamps, with no timestamp field; numeric metadata validates (1538.851584ms)
+✔ a long message is a one-line snippet around the first matching term, at most 120 characters (568.737583ms)
+✔ nothing identifying crosses IPC: every response string is a 32-hex ref, a title, a snippet, a label or empty (1118.264459ms)
+✖ MSGR-34.3 AC1 the dispatcher ACCEPTS a well-formed gapAbove / dayLabel row and REFUSES every off-shape one (1051.611417ms)
+✖ MSGR-34.3 AC1 the gap rule gives the same answer for every message kind in both directions, at each of the five boundaries (2.165542ms)
+✖ MSGR-34.3 AC1 a 200-row window that starts mid-conversation is labelled only when the message before it is more than 2 h earlier (1233.058833ms)
+✔ MSGR-34.3 AC3 a retained layout report exists for the current layout sources (1.641125ms)
+✖ MSGR-34.3 AC3 darwin-arm64.json: the report is for these sources and ran every time-gaps check, passing (0.9935ms)
+✖ MSGR-34.3 AC3 darwin-arm64.json dark: the transcript's row gap is the default 12 px (0.144291ms)
+✖ MSGR-34.3 AC3 darwin-arm64.json dark: rows 1 minute and 25 minutes apart are 12 px apart; 20 px above the separator of a pause; 12 px below it (0.092917ms)
+✖ MSGR-34.3 AC3 darwin-arm64.json dark: every separator is centred 12 px / 600 text in the muted colour, centred in the transcript, role separator, aria-label = text (0.089666ms)
+✖ MSGR-34.3 AC3 darwin-arm64.json light: the transcript's row gap is the default 12 px (0.064917ms)
+✖ MSGR-34.3 AC3 darwin-arm64.json light: rows 1 minute and 25 minutes apart are 12 px apart; 20 px above the separator of a pause; 12 px below it (0.04475ms)
+✖ MSGR-34.3 AC3 darwin-arm64.json light: every separator is centred 12 px / 600 text in the muted colour, centred in the transcript, role separator, aria-label = text (0.040833ms)
+✖ MSGR-34.3 AC3 darwin-arm64.json: both theme screenshots exist and are PNGs (0.162375ms)
+✖ MSGR-34.3 AC3 separators: the first message and each pause have one (role, aria-label and text = the formatted day and time); data-gap tags wide and pause rows (1220.349ms)
+✖ MSGR-34.3 R1 the steady re-derive with nothing changed keeps every node, separators included, and writes nothing (1066.827958ms)
+✖ MSGR-34.3 R2 a received message more than 2 h after the last adds exactly one separator in place; one closer adds none (964.237042ms)
+✖ MSGR-34.3 R3 advancing the clock past local midnight relabels Today to Yesterday on the SAME separator node (1001.37325ms)
+✖ MSGR-34.3 R4 opening a search result highlights, scrolls to and targets the MESSAGE, not a separator in its place (focus by ref) (961.962958ms)
+✖ MSGR-34.3 R5 an optimistic own send shows no separator until answered, then gets one in place without re-creating its bubble (20951.858167ms)
+✔ MSGR-34.3 R7 transcript.js never takes a separator as its anchor or a row kept below it (499.352667ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/time-gaps.js' imported from <base>/test/time-gaps.test.mjs
+Did you mean to import "../../dist/main/time-gaps.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/time-gaps.js'
+}
+
+Node.js v26.13.1
+✖ test/time-gaps.test.mjs (434.477083ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 6
+ℹ fail 20
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27496.665792
+
+✖ failing tests:
+
+test at test/search-capability.test.mjs:18:1
+✖ the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field (1.505291ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      request: {
+        index: 'number'
+      },
+      response: {
+        attachmentState: 'string',
+  -     dayLabel: 'string',
+        editable: 'boolean',
+        edited: 'boolean',
+        fileLabel: 'string',
+        found: 'boolean',
+  -     gapAbove: 'string',
+        kind: 'string',
+        messageRef: 'string',
+        outgoing: 'boolean',
+        quotable: 'boolean',
+        quoteRef: 'string',
+  
+      at TestContext.<anonymous> (file://<base>/test/search-capability.test.mjs:32:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', sequence: 'number', outgoing: 'boolean', state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean', quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string', sender: 'string', quotable: 'boolean', reactions: 'string', reactable: 'boolean' } },
+    expected: { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', messageRef: 'string', text: 'string', timeLabel: 'string', sequence: 'number', outgoing: 'boolean', state: 'string', kind: 'string', fileLabel: 'string', sizeLabel: 'string', attachmentState: 'string', editable: 'boolean', edited: 'boolean', quoteState: 'string', quoteSender: 'string', quoteText: 'string', quoteRef: 'string', sender: 'string', quotable: 'boolean', reactions: 'string', reactable: 'boolean', gapAbove: 'string', dayLabel: 'string' } },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/search-capability.test.mjs:70:1
+✖ search.run derives ONE snapshot that search.result indexes; outside it (or before any run) found: false (761.006041ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      attachmentState: '',
+  -   dayLabel: '',
+      editable: false,
+      edited: false,
+      fileLabel: '',
+      found: false,
+  -   gapAbove: '',
+      kind: '',
+      messageRef: '',
+      outgoing: false,
+      quotable: false,
+      quoteRef: '',
+  
+      at TestContext.<anonymous> (file://<base>/test/search-capability.test.mjs:85:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', sequence: 0, outgoing: false, state: '', kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '', sender: '', quotable: false, reactions: '', reactable: false },
+    expected: { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', sequence: 0, outgoing: false, state: '', kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '', sender: '', quotable: false, reactions: '', reactable: false, gapAbove: '', dayLabel: '' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/search-capability.test.mjs:186:1
+✖ MSGR-34.3 AC1 the dispatcher ACCEPTS a well-formed gapAbove / dayLabel row and REFUSES every off-shape one (1051.611417ms)
+  AssertionError [ERR_ASSERTION]: the seeded chat shows both a labelled and an unlabelled row
+      at TestContext.<anonymous> (file://<base>/test/search-capability.test.mjs:193:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/search-capability.test.mjs:212:1
+✖ MSGR-34.3 AC1 the gap rule gives the same answer for every message kind in both directions, at each of the five boundaries (2.165542ms)
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/time-gaps.js' imported from <base>/test/search-capability.test.mjs
+  Did you mean to import "../../dist/main/time-gaps.js"?
+      at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+      at moduleResolve (node:internal/modules/esm/resolve:846:10)
+      at defaultResolve (node:internal/modules/esm/resolve:973:11)
+      at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+      at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+      at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+      at #resolve (node:internal/modules/esm/loader:690:17)
+      at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+      at node:internal/modules/esm/loader:639:32
+      at TracingChannel.tracePromise (node:diagnostics_channel:582:22) {
+    code: 'ERR_MODULE_NOT_FOUND',
+    url: 'file://<base>/dist/main/time-gaps.js'
+  }
+
+test at test/search-capability.test.mjs:246:1
+✖ MSGR-34.3 AC1 a 200-row window that starts mid-conversation is labelled only when the message before it is more than 2 h earlier (1233.058833ms)
+  AssertionError [ERR_ASSERTION]: a 1-minute step
+  + actual - expected
+  
+  + undefined
+  - 'default'
+  
+      at TestContext.<anonymous> (file://<base>/test/search-capability.test.mjs:259:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'default',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/time-gaps-layout.test.mjs:21:3
+✖ MSGR-34.3 AC3 darwin-arm64.json: the report is for these sources and ran every time-gaps check, passing (0.9935ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   "MSGR-34.3 AC3: the transcript's row gap is the default 12 px; rows 1 minute and 25 minutes apart sit 12 px apart, a pause (more than 2 h) puts 20 px above its separator and 12 px between the separator and its message, in both themes",
+  -   'MSGR-34.3 AC3: every separator is centred text at 12 px, weight 600 in the muted colour of the theme, centred in the transcript, with role separator and an aria-label equal to its text; the first message has one as the first child'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-layout.test.mjs:25:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ "MSGR-34.3 AC3: the transcript's row gap is the default 12 px; rows 1 minute and 25 minutes apart sit 12 px apart, a pause (more than 2 h) puts 20 px above its separator and 12 px between the separator and its message, in both themes", 'MSGR-34.3 AC3: every separator is centred text at 12 px, weight 600 in the muted colour of the theme, centred in the transcript, with role separator and an aria-label equal to its text; the first message has one as the first child' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/time-gaps-layout.test.mjs:30:5
+✖ MSGR-34.3 AC3 darwin-arm64.json dark: the transcript's row gap is the default 12 px (0.144291ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'dark'
+  
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-layout.test.mjs:31:14)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'dark',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/time-gaps-layout.test.mjs:33:5
+✖ MSGR-34.3 AC3 darwin-arm64.json dark: rows 1 minute and 25 minutes apart are 12 px apart; 20 px above the separator of a pause; 12 px below it (0.092917ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'children')
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-layout.test.mjs:34:26)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/time-gaps-layout.test.mjs:40:5
+✖ MSGR-34.3 AC3 darwin-arm64.json dark: every separator is centred 12 px / 600 text in the muted colour, centred in the transcript, role separator, aria-label = text (0.089666ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'children')
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-layout.test.mjs:41:22)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/time-gaps-layout.test.mjs:30:5
+✖ MSGR-34.3 AC3 darwin-arm64.json light: the transcript's row gap is the default 12 px (0.064917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'light'
+  
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-layout.test.mjs:31:14)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'light',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/time-gaps-layout.test.mjs:33:5
+✖ MSGR-34.3 AC3 darwin-arm64.json light: rows 1 minute and 25 minutes apart are 12 px apart; 20 px above the separator of a pause; 12 px below it (0.04475ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'children')
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-layout.test.mjs:34:26)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/time-gaps-layout.test.mjs:40:5
+✖ MSGR-34.3 AC3 darwin-arm64.json light: every separator is centred 12 px / 600 text in the muted colour, centred in the transcript, role separator, aria-label = text (0.040833ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'children')
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-layout.test.mjs:41:22)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/time-gaps-layout.test.mjs:53:3
+✖ MSGR-34.3 AC3 darwin-arm64.json: both theme screenshots exist and are PNGs (0.162375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + undefined
+  - [
+  -   'darwin-arm64-time-gaps-dark.png',
+  -   'darwin-arm64-time-gaps-light.png'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-layout.test.mjs:54:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: [ 'darwin-arm64-time-gaps-dark.png', 'darwin-arm64-time-gaps-light.png' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/time-gaps-ui.test.mjs:23:1
+✖ MSGR-34.3 AC3 separators: the first message and each pause have one (role, aria-label and text = the formatted day and time); data-gap tags wide and pause rows (1220.349ms)
+  AssertionError [ERR_ASSERTION]: a separator directly above the first message and above each message more than 2 h after the one before
+  + actual - expected
+  
+    [
+  -   'sep:126023ca2f2b600a1ff6db191098eaae',
+      '126023ca2f2b600a1ff6db191098eaae',
+      '2d41a937504ab4406ad8c7b77a84f5e3',
+  -   'sep:5466961fdd0ebd009ac59fb662ea9132',
+      '5466961fdd0ebd009ac59fb662ea9132',
+      '6440a7a3bd4434f169ee7ec9b36af856',
+  -   'sep:f3147a3deebdbf87fd230575290b5993',
+      'f3147a3deebdbf87fd230575290b5993'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-ui.test.mjs:36:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ '126023ca2f2b600a1ff6db191098eaae', '2d41a937504ab4406ad8c7b77a84f5e3', '5466961fdd0ebd009ac59fb662ea9132', '6440a7a3bd4434f169ee7ec9b36af856', 'f3147a3deebdbf87fd230575290b5993' ],
+    expected: [ 'sep:126023ca2f2b600a1ff6db191098eaae', '126023ca2f2b600a1ff6db191098eaae', '2d41a937504ab4406ad8c7b77a84f5e3', 'sep:5466961fdd0ebd009ac59fb662ea9132', '5466961fdd0ebd009ac59fb662ea9132', '6440a7a3bd4434f169ee7ec9b36af856', 'sep:f3147a3deebdbf87fd230575290b5993', 'f3147a3deebdbf87fd230575290b5993' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/time-gaps-ui.test.mjs:49:1
+✖ MSGR-34.3 R1 the steady re-derive with nothing changed keeps every node, separators included, and writes nothing (1066.827958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 2
+  
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-ui.test.mjs:55:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/time-gaps-ui.test.mjs:63:1
+✖ MSGR-34.3 R2 a received message more than 2 h after the last adds exactly one separator in place; one closer adds none (964.237042ms)
+  AssertionError [ERR_ASSERTION]: ten minutes after the last: the default gap, no separator
+  
+  0 !== 2
+  
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-ui.test.mjs:71:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/time-gaps-ui.test.mjs:83:1
+✖ MSGR-34.3 R3 advancing the clock past local midnight relabels Today to Yesterday on the SAME separator node (1001.37325ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'textContent')
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-ui.test.mjs:90:22)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/time-gaps-ui.test.mjs:98:1
+✖ MSGR-34.3 R4 opening a search result highlights, scrolls to and targets the MESSAGE, not a separator in its place (focus by ref) (961.962958ms)
+  AssertionError [ERR_ASSERTION]: the transcript has its separators
+  
+  0 !== 2
+  
+      at TestContext.<anonymous> (file://<base>/test/time-gaps-ui.test.mjs:110:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/time-gaps-ui.test.mjs:121:1
+✖ MSGR-34.3 R5 an optimistic own send shows no separator until answered, then gets one in place without re-creating its bubble (20951.858167ms)
+  Error: timed out waiting for: the answered send got its separator
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/time-gaps.test.mjs:1:1
+✖ test/time-gaps.test.mjs (434.477083ms)
+  'test failed'

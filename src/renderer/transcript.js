@@ -58,9 +58,10 @@
       if (!bottom) {
         for (let i = 0; i < kids.length; i++) {
           const n = kids[i], at = rel(n);
-          if (at + n.getBoundingClientRect().height > 0) {
+          // MSGR-34.3: a time-gap separator (no message ref) is never the anchor nor one of the rows kept below it.
+          if (n.className !== 'msg-separator' && at + n.getBoundingClientRect().height > 0) {
             const next = [];
-            for (let j = i + 1; j < kids.length; j++) { const below = rel(kids[j]); if (below >= log.clientHeight) break; next.push({ ref: kids[j].dataset.messageRef ?? '', at: below }); }
+            for (let j = i + 1; j < kids.length; j++) { const below = rel(kids[j]); if (below >= log.clientHeight) break; if (kids[j].className !== 'msg-separator') next.push({ ref: kids[j].dataset.messageRef ?? '', at: below }); }
             anchor = { ref: n.dataset.messageRef ?? '', at, next }; node = n; break;
           }
         }

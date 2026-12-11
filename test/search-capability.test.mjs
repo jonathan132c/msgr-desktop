@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { chatRef } from '../dist/main/chats.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { acis, hashes } from './fixtures/chats/state.mjs';
-import { searchFixture, history, entry } from './fixtures/search/state.mjs';
+import { searchFixture, history, entry, T } from './fixtures/search/state.mjs';
 
 const channels = ['search.run', 'search.result', 'messages.open', 'messages.list'];
 
@@ -37,7 +37,9 @@ test('the registry gains exactly search.run, search.result, messages.open and me
     // The row's sender name by the quote attribution rule (the composer chip) and whether it may be quoted (view-once: false).
     sender: 'string', quotable: 'boolean',
     // MSGR-14.5-DESKTOP: the row's reactions (emoji:count:own, never who) and whether messages.react applies (test/reactions-capability.test.mjs).
-    reactions: 'string', reactable: 'boolean' } });
+    reactions: 'string', reactable: 'boolean',
+    // MSGR-34.3-DESKTOP: the row's time-gap tier and day-and-time separator label (test/time-gaps.test.mjs); words only, never a timestamp.
+    gapAbove: 'string', dayLabel: 'string' } });
   for (const channel of channels) {
     for (const field of [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)]) {
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
@@ -82,7 +84,7 @@ test('search.run derives ONE snapshot that search.result indexes; outside it (or
     assert.equal((await f.call('search.result', { index: 0 })).snippet, 'my lantern broke');
     assert.deepEqual(await f.call('messages.list', { index: 0 }), { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', sequence: 0, outgoing: false,
       state: '', kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '',
-      sender: '', quotable: false, reactions: '', reactable: false });
+      sender: '', quotable: false, reactions: '', reactable: false, gapAbove: '', dayLabel: '' });
   } finally { await f.cleanup(); }
 });
 
@@ -165,7 +167,9 @@ test('nothing identifying crosses IPC: every response string is a 32-hex ref, a 
     // number is admitted for the `revision` field ONLY, never as any other field's value.
     const admitted = (key, s) => s === '' || s === 'text' || /^[0-9a-f]{32}$/.test(s) || texts.has(s) || titles.has(s)
       || (key === 'revision' && /^\d+\.\d+(\.\d+)?$/.test(s)) || /^(sent|delivered|read)$/.test(s) // MSGR-15.18-DESKTOP: + the profile revision once profiles moved
-      || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|[A-Z][a-z]{2} \d{1,2}(, \d{4})?)$/.test(s);
+      || /^(\d\d:\d\d|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|[A-Z][a-z]{2} \d{1,2}(, \d{4})?)$/.test(s)
+      || (key === 'gapAbove' && /^(default|wide|pause)$/.test(s)) // MSGR-34.3-DESKTOP: the gap tier and its separator label, per field only
+      || (key === 'dayLabel' && /^(Today|Yesterday|[A-Z][a-z]+(, [A-Z][a-z]{2} \d{1,2}(, \d{4})?)?) \u00b7 \d\d:\d\d$/.test(s));
     assert.ok(fields.some(([key]) => key === 'revision'), 'a messages.open revision was checked');
     for (const [key, s] of fields) assert.ok(admitted(key, s), `${key}: ${s}`);
     // MSGR-11.76-DESKTOP control: the same dotted number forged into any other response field is refused.
@@ -173,4 +177,88 @@ test('nothing identifying crosses IPC: every response string is a 32-hex ref, a 
     const joined = JSON.stringify(answers);
     for (const id of [...history.flatMap((m) => [m.conversationId, `"${m.id}"`]), ...Object.values(acis), ...hashes]) assert.ok(!joined.includes(id), id);
   } finally { await f.cleanup(); }
+});
+
+// ---- MSGR-34.3-DESKTOP: messages.list gapAbove / dayLabel (src/main/time-gaps.ts), through the production dispatcher ----
+const gapMinute = 60_000, gapHour = 60 * gapMinute;
+const ask = (row) => dispatchCapability({ 'messages.list': () => row }, { senderUrl: entry, entrypoint: entry, channel: 'messages.list', payload: { index: 0 } });
+
+test('MSGR-34.3 AC1 the dispatcher ACCEPTS a well-formed gapAbove / dayLabel row and REFUSES every off-shape one', async () => {
+  const f = await searchFixture();
+  try {
+    await f.seed();
+    const open = await f.call('messages.open', { chatRef: chatRef('conv-mara'), messageRef: '' });
+    const rows = await Promise.all(Array.from({ length: open.count }, (_, index) => f.call('messages.list', { index })));
+    const pause = rows.find((r) => r.gapAbove === 'pause'), other = rows.find((r) => r.gapAbove !== 'pause');
+    assert.ok(pause && other, 'the seeded chat shows both a labelled and an unlabelled row');
+    assert.equal(rows[0].gapAbove, 'pause', 'the first message of a conversation is labelled');
+    assert.match(pause.dayLabel, / \u00b7 \d\d:\d\d$/);
+    assert.equal(other.dayLabel, '');
+    assert.deepEqual(await ask(pause), pause, 'a widened well-formed row is accepted');
+    assert.deepEqual(await ask({ ...other, gapAbove: 'wide' }), { ...other, gapAbove: 'wide' });
+    const refused = [['an unknown tier', { ...other, gapAbove: 'huge' }], ['a label on a wide row', { ...other, gapAbove: 'wide', dayLabel: pause.dayLabel }],
+      ['no label on a pause row', { ...pause, dayLabel: '' }], ['a label on a default row', { ...other, dayLabel: pause.dayLabel }],
+      ['an off-grammar label', { ...pause, dayLabel: 'Soon \u00b7 14:02' }], ['an over-long label', { ...pause, dayLabel: `Today${' '.repeat(80)} \u00b7 14:02` }],
+      ['a raw timestamp as the label', { ...pause, dayLabel: String(Date.now()) }], ['a number tier', { ...pause, gapAbove: 1 }],
+      ['a found:false row naming a tier', { schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', sequence: 0, outgoing: false, state: '', kind: '', fileLabel: '',
+        sizeLabel: '', attachmentState: '', editable: false, edited: false, quoteState: '', quoteSender: '', quoteText: '', quoteRef: '', sender: '', quotable: false,
+        reactions: '', reactable: false, gapAbove: 'default', dayLabel: '' }]];
+    for (const [why, row] of refused) await assert.rejects(ask(row), /capability refused/, why);
+    for (const key of ['gapAbove', 'dayLabel']) { const { [key]: _gone, ...without } = pause; await assert.rejects(ask(without), /capability refused/, `missing ${key}`); }
+    assert.equal((await f.call('messages.list', { index: 10_000 })).gapAbove, '', 'a found:false row names no tier');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-34.3 AC1 the gap rule gives the same answer for every message kind in both directions, at each of the five boundaries', async () => {
+  const { searchBoundary } = await import('../dist/main/search-boundary.js');
+  const { dayTimeLabel } = await import('../dist/main/time-gaps.js');
+  const now = new Date(2026, 11, 10, 15, 0).getTime(), prevAt = new Date(2026, 11, 10, 9, 0).getTime();
+  const ref = chatRef('conv-mara'), refOf = (n) => n.toString(16).padStart(32, '0');
+  // `system` rows are always incoming (outgoing: false) at the boundary, so their INPUT is iterated in both directions and the
+  // answer asserted direction-independent (a literal outgoing system row cannot exist).
+  const kinds = [{ kind: 'text' }, { kind: 'attachment', file: { fileLabel: 'a.pdf', sizeLabel: '1 KB', state: 'ready' } },
+    { kind: 'voice', file: { fileLabel: 'v.m4a', sizeLabel: '1 KB', state: 'sent', voice: true } }, { kind: 'video', file: { fileLabel: 'v.mp4', sizeLabel: '1 KB', state: 'ready', video: true } },
+    { kind: 'system', system: 3600 }, { kind: 'system', notice: 'You added Mara' }];
+  const boundaries = [['19:59', 19 * gapMinute + 59_000, 'default'], ['20:00', 20 * gapMinute, 'wide'], ['2:00:00', 2 * gapHour, 'wide'], ['2:00:01', 2 * gapHour + 1000, 'pause']];
+  const run = async (k, outgoing, previous, at) => {
+    const files = new Map([[refOf(2), k.file]]);
+    const message = (n, when, extra) => ({ messageRef: refOf(n), id: `id${n}`, at: when, text: 'hi', outgoing, edited: false, quote: null, expiresAt: null, sequence: n, quotable: true, reactions: [], ...extra });
+    const messages = [...(previous === null ? [] : [message(1, previous)]), message(2, at, { ...(k.system !== undefined ? { system: k.system } : {}), ...(k.notice !== undefined ? { notice: k.notice } : {}) })];
+    const search = { transcript: () => ({ messages, focus: -1, revision: '1', sequence: 2, before: null }) };
+    const h = searchBoundary(() => search, () => ({ rows: () => [{ ref, title: 'Mara', kind: 'direct' }], members: () => [] }), () => now, () => null,
+      () => ({ row: (m) => files.get(m) ?? null, revision: () => 0 }));
+    const open = await h['messages.open']({ chatRef: ref, messageRef: '' });
+    return h['messages.list']({ index: open.count - 1 });
+  };
+  for (const k of kinds) for (const outgoing of [false, true]) {
+    for (const [name, delta, tier] of boundaries) {
+      const row = await run(k, outgoing, prevAt, prevAt + delta), label = `${k.kind}${k.notice ? '/notice' : ''} outgoing=${outgoing} ${name}`;
+      assert.equal(row.kind, k.kind, label);
+      assert.deepEqual([row.gapAbove, row.dayLabel], [tier, tier === 'pause' ? dayTimeLabel(prevAt + delta, now) : ''], label);
+    }
+    const first = await run(k, outgoing, null, prevAt);
+    assert.deepEqual([first.gapAbove, first.dayLabel], ['pause', dayTimeLabel(prevAt, now)], `${k.kind} outgoing=${outgoing} first message`);
+    const same = await run(k, outgoing, prevAt, prevAt + 1000);
+    assert.deepEqual([same.gapAbove, same.dayLabel], ['default', '']);
+  }
+});
+
+test('MSGR-34.3 AC1 a 200-row window that starts mid-conversation is labelled only when the message before it is more than 2 h earlier', async () => {
+  const { maxTranscript } = await import('../dist/main/search.js');
+  for (const [name, hole, first] of [['a 1-minute step', gapMinute, 'default'], ['exactly 2 h', 2 * gapHour, 'wide'], ['more than 2 h', 2 * gapHour + 1, 'pause']]) {
+    const f = await searchFixture();
+    try {
+      const total = maxTranscript + 50, base = T - 3 * 24 * gapHour;
+      // Message 49 is the one just outside the window (slots 50..249 are shown); only the 49 -> 50 step differs.
+      const at = (i) => base + i * gapMinute + (i >= 50 ? hole - gapMinute : 0);
+      await f.search.recordMessageHistory(Array.from({ length: total }, (_, i) => ({ conversationId: 'conv-mara', id: `w${i}`, at: at(i), outgoing: i % 2 === 0, text: `window ${i}`, expiresAt: null })));
+      const open = await f.call('messages.open', { chatRef: chatRef('conv-mara'), messageRef: '' });
+      assert.equal(open.count, maxTranscript, name);
+      const row0 = await f.call('messages.list', { index: 0 }), row1 = await f.call('messages.list', { index: 1 });
+      assert.equal(row0.text, 'window 50', name);
+      assert.equal(row0.gapAbove, first, name);
+      assert.equal(row0.dayLabel === '', first !== 'pause', name);
+      assert.equal(row1.gapAbove, 'default', `${name}: the next row is one minute later`);
+    } finally { await f.cleanup(); }
+  }
 });
