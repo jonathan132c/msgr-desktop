@@ -31,7 +31,7 @@
 #stories-photos, .story-media-actions button, #story-media-file { font: inherit; }
 
 /* MSGR-23.19-DESKTOP: the My story row's profile image. Plus badge: design/msgr/Stories.dc.html line 34 (24 px box, 9 px radius, accent
-   fill, on-accent ink, 3 px border in the card's colour, 12 px icon at stroke 3), mirrored to the bottom-LEFT as the ticket says. */
+   fill (the accent FADE, as every accent fill since MSGR-27.16), on-accent ink, 3 px border in the card's colour, 12 px icon at stroke 3), mirrored to the bottom-LEFT as the ticket says. */
 :root { --own-add-size: 24px; --own-add-radius: 9px; --own-add-border: 3px; --own-add-offset: -4px; --own-add-icon: 12px; --own-add-stroke: 3px; --own-tile-size: 0.5rem; }
 .story-own-add {
   position: absolute;
@@ -42,7 +42,7 @@
   box-sizing: border-box;
   border: var(--own-add-border) solid var(--color-neutral-1);
   border-radius: var(--own-add-radius);
-  background: var(--color-accent);
+  background: var(--color-accent-fade);
   color: var(--color-on-accent);
   display: flex;
   align-items: center;

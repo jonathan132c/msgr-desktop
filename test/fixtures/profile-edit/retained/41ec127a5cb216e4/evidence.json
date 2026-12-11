@@ -1,0 +1,163 @@
+{
+  "schema": "msgr-profile-edit-evidence/2",
+  "ticket": "MSGR-15.1-DESKTOP",
+  "host": "darwin-arm64",
+  "node": "26.13.1",
+  "sourceDigest": "41ec127a5cb216e473feea299c017401eb137e49159d60140ae215aaf27ae1d2",
+  "sourceDigests": {
+    "src/main/profile-codec.ts": "b567b13e0e73f8b3bb302bfbc71986f3cedf8aaa442ae4fa5c62b120cce1bb1b",
+    "src/main/profile-edit-boundary.ts": "e50a44594ff86e53fe3caa49e4ecb79ad047bdbcdc3759d04b310c841d194b3a",
+    "src/main/profile-edit-ports.ts": "76ba9a443d4439408c1cc7b072e9510a934379f4b511d76e40bfe5cd711aa5fd",
+    "src/main/profile-edit.ts": "4ffdd823a6db0a407d931172722dedb4391709c5d6c1a6ea1c839c67600eac52",
+    "src/renderer/index.html": "6e501e1c73ea23cfa0cf36325bcf7a3c62896400f47aafaabbe9704e0ba05914",
+    "src/renderer/profile-edit.css": "7be860679d486c50e4e32a89368e7fac19ffae385fa0f810b039535e5fcd11dd",
+    "src/renderer/profile-edit.js": "b4abdd31cf3489b715d9b7cf0be2fd3a88fc2c70a8d9132bc9df0d38c516be51",
+    "test/fixtures/profile-edit/evidence.mjs": "2efc466aa6c7cd098ac9a15ef4392d8cde61c2f85401c02393a9926ee73394ab",
+    "test/fixtures/profile-edit/harness.mjs": "5ff3879bbd5b118248c3dfcd067626aac38fd07f5d926f663a336f508919c33c",
+    "test/fixtures/profile-edit/relay.mjs": "2a6ad0a21d28635e8551be36dfa5973ffde23cb3ad364da08ceaeb9eb0a857da",
+    "test/fixtures/profile-edit/ui.mjs": "bcc9cffdb698debf43ff70023ebc4e12d149fd2857076e48ea6d68bb28f40e9f",
+    "test/fixtures/profile-edit/write-retained.mjs": "a6864b8c0e863f345f8fff8a45f462dca91b5a697a1925880c7319c4d9e61709",
+    "test/profile-edit-capability.test.mjs": "c640ece19a4b45931f565d2caf8af33a9fb9600dfd558c84179b823254bda652",
+    "test/profile-edit-evidence.test.mjs": "b7cefc3fd9b4765178b4de410f1f70f84869b9c3cd257adc27ccb22a83a369cd",
+    "test/profile-edit-ui.test.mjs": "6b9116e0735f7880814b4ceca4f9b4e4ea40d3c96427d7943482a58b52422831",
+    "test/profile-edit.test.mjs": "b6c682ba16e8696817fc2800d90098937290919f1fcb3fab4891c10f045e76c2"
+  },
+  "groups": {
+    "service": {
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "test/profile-edit.test.mjs"
+      ],
+      "exitCode": 0,
+      "tapDigest": "3b7e861da17cc38028d8890dbf698ed4bf326e6b174588f716a549243a613855",
+      "cases": [
+        {
+          "name": "MSGR-15.1 AC1: name, about and picture publish exactly PUT /v1/profile and the presigned PUT of the sealed avatar, each opening with the shared codec",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC1: after the 204 the ONE own-profile resolve path refreshes, and the shown name, about and portrait change",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC1: two seals of the same value use different nonces, and Keep re-sends the published avatarKey",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC2: a non-image, a malformed image and a PNG are refused as one answer before any upload",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC2: the codec alone refuses a name over 128 bytes, with NUL or empty, a long about and an avatar over 1,048,576 sealed bytes; nothing is published or truncated",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC2: an upload failure is a state distinct from a codec refusal; a refused or unanswered PUT keeps the previous profile",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1: a picture set on another device is never removed by Keep; Remove publishes no avatarKey",
+          "ok": true
+        },
+        {
+          "name": "MSGR-33.8 AC2: a profile edit saved on desktop sends a PUT /v1/profile body with no flagsCiphertext key, for every picture choice, and the phone's flag survives it",
+          "ok": true
+        },
+        {
+          "name": "MSGR-33.8 AC2 (read side): after a desktop save the own profile still opens to the phone's flag",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC3: the driven runs write no secret, name or picture reference to the console",
+          "ok": true
+        }
+      ]
+    },
+    "capability": {
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "test/profile-edit-capability.test.mjs"
+      ],
+      "exitCode": 0,
+      "tapDigest": "b4116f30f602891266d43b88bf934706a3746a0384f8c0d8f30e3fc39df5490c",
+      "cases": [
+        {
+          "name": "MSGR-15.1 AC3: the registry and the sandboxed preload carry exactly the three editor channels, with exact schemas",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC3: off-schema requests are refused whole before the editor runs",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC3: a handler answer off the closed words, or carrying anything more, never reaches the renderer",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC3: through a whole pick + publish, no answer names a path, URL, aci, avatarKey, key or ciphertext",
+          "ok": true
+        }
+      ]
+    },
+    "ui": {
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "test/profile-edit-ui.test.mjs"
+      ],
+      "exitCode": 0,
+      "tapDigest": "0a766e9dc3c6ed05252e4976be5582b94168dfb2a90b4ac397211b8a343921ff",
+      "cases": [
+        {
+          "name": "MSGR-15.1 AC1: Settings > Profile edits name, about and picture through the production UI and the main-process picker, and the resolved profile changes",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1 AC2: the UI adds no validation of its own: an over-long name reaches the codec, whose refusal is one note and publishes nothing",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1: onboarding step 2 publishes through the same channels and only a saved answer leads on (data-saved)",
+          "ok": true
+        },
+        {
+          "name": "MSGR-15.1: profile-edit.css is the editor's ONE theme file, its values the board artboard's, and the markup loads it",
+          "ok": true
+        },
+        {
+          "name": "MSGR-11.206 N2: an empty required First name carries data-warn, which the shipped CSS draws in the artboard's warn border",
+          "ok": true
+        },
+        {
+          "name": "MSGR-11.206 N3a: an unavailable prefill is said in the note at load, never an editor that looks editable and empty",
+          "ok": true
+        },
+        {
+          "name": "MSGR-11.206 N3b: a failed (rejected) prefill is said in the note at load, not swallowed",
+          "ok": true
+        },
+        {
+          "name": "MSGR-11.206 N4: refusal and error notes carry data-warn (the warn colour), a saved answer does not",
+          "ok": true
+        },
+        {
+          "name": "MSGR-11.206 N5: profile-edit.css reuses onboarding.css's hint size, field gap and focus width instead of duplicating them",
+          "ok": true
+        }
+      ]
+    }
+  },
+  "controlled": "the production editor, codec, relay client, presigned PUT, picked-file reader, isolated media worker (a separate process) and own-profile resolve path; only the OS dialog and the node:https exchange are faked",
+  "incomplete": {
+    "nativeFileDialog": "INCOMPLETE: the real Electron dialog.showOpenDialog on a native macOS / Windows / Linux host was not driven",
+    "objectStore": "INCOMPLETE: no real presigned S3 endpoint received the sealed avatar",
+    "relayPublication": "INCOMPLETE: no live msgr-server accepted PUT /v1/profile",
+    "phoneInterop": "INCOMPLETE: no phone or other linked device opened the published profile-cipher-v1 record",
+    "utilityProcess": "INCOMPLETE here: the worker ran in a forked Node process; the Electron utilityProcess fork is the media probe's (test/probe/media.mjs)"
+  }
+}

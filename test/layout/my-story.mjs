@@ -5,7 +5,7 @@
 // stories.ownMedia answers it OLDEST first (story-media.ts ownStoryOrder), the count with includeMedia false, the story's word / font / body
 // with includeMedia true; the list / group channels answer none. Real input only (sendInputEvent clicks, webContents.insertText, a real Escape).
 //   AC2: before any post, the row's measured state: data-own-story none, the 2 px dashed ring, the 24 px plus badge drawn at the avatar's
-//        bottom-LEFT (4 px outside its left and bottom edges), no preview.
+//        bottom-LEFT (4 px outside its left and bottom edges) on the accent FADE (MSGR-27.16: its measured background-image), no preview.
 //   AC1: two stories posted through New story by real clicks (Post); then the row is active, the ring measures 2.5 px solid accent, the plus
 //        is not rendered and the preview tile shows the MOST RECENT story ("Second story", Plum).
 //   AC3: a real click on the profile image opens the viewer on the FIRST posted story ("First story"), Previous disabled; a real click on
@@ -25,7 +25,7 @@ export function myStoryVerdict(m) {
   const near = (a, b, tol = 1) => typeof a === 'number' && Math.abs(a - b) <= tol;
   const n = m.none, a = m.active, v = m.viewer, o = m.outside;
   const none = n.state === 'none' && n.asked === true && n.ring.width === '2px' && n.ring.style === 'dashed' && n.plus.box.shown
-    && n.plus.box.w === 24 && n.plus.box.h === 24 && n.plus.radius === '9px' && n.plus.bg === m.colors.accent
+    && n.plus.box.w === 24 && n.plus.box.h === 24 && n.plus.radius === '9px' && n.plus.bg === m.colors.fade
     && near(n.plus.box.x, n.avatar.x - 4) && near(n.plus.box.bottom, n.avatar.bottom + 4) && n.plus.box.right < n.avatar.right - n.avatar.w / 2
     && n.thumbnail === 0;
   const active = m.posts.length === 2 && m.posts.every((p) => p.audience === 'my-story') && a.state === 'active'
@@ -64,7 +64,8 @@ export async function probeMyStory({ app, win, run, until, check, report }) {
     return true; })()`, 'my story: controlled bridge');
   const colors = await run(`(() => { const probe = document.createElement('span'); document.body.append(probe);
     const color = (v) => { probe.style.backgroundColor = 'var(' + v + ')'; return getComputedStyle(probe).backgroundColor; };
-    const out = { accent: color('--color-accent'), plum: color('--sc-bg-plum') }; probe.remove(); return out; })()`, 'my story: token colours');
+    const image = (v) => { probe.style.backgroundImage = 'var(' + v + ')'; return getComputedStyle(probe).backgroundImage; };
+    const out = { accent: color('--color-accent'), fade: image('--color-accent-fade'), plum: color('--sc-bg-plum') }; probe.remove(); return out; })()`, 'my story: token colours');
 
   // AC2: the production script answered from the bridge (asked at least once) and left the row none.
   await until("window.__myStory.ask.ownMedia > 0 && document.getElementById('stories-mine').dataset.ownStory === 'none'", 'my story: the row read none from stories.ownMedia');
@@ -72,7 +73,7 @@ export async function probeMyStory({ app, win, run, until, check, report }) {
     const ring = q('#stories-mine .story-ring-mine'), plus = q('#stories-mine .story-own-add');
     return { state: q('#stories-mine').dataset.ownStory, asked: window.__myStory.ask.ownMedia > 0, avatar: L.box(q('#stories-mine .story-avatar')),
       ring: { width: cs(ring).borderTopWidth, style: cs(ring).borderTopStyle },
-      plus: { box: L.box(plus), radius: cs(plus).borderTopLeftRadius, bg: cs(plus).backgroundColor }, thumbnail: q('#story-own-thumbnail').children.length }; })()`, 'my story: none state');
+      plus: { box: L.box(plus), radius: cs(plus).borderTopLeftRadius, bg: cs(plus).backgroundImage }, thumbnail: q('#story-own-thumbnail').children.length }; })()`, 'my story: none state');
 
   // AC1: two text stories posted through New story by real input.
   const postStory = async (body, swatch, name) => {
