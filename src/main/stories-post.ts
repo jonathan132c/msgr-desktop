@@ -27,7 +27,8 @@ import type { StoryLists } from './story-lists.js';
  *     never the outbox). A 409/410 answer is corrected as a message's (storyLane correct, messages-policy.ts
  *     correctDirectDevices), then re-sealed and re-sent, at most maxStoryCorrections times; any other answer, no socket (sendNow
  *     null), a send not answered within storySendDeadlineMs on the injected timer (a stalled socket) or a seal that cannot be made
- *     fails that recipient. Recipients are reached storyConcurrency at a time, so one slow recipient never serializes the rest.
+ *     fails that recipient. At most storyConcurrency recipients are in flight; a slot freed by one recipient takes the next at once, so one
+ *     stalled recipient never holds back the rest (MSGR-11.240-DESKTOP nit 1).
  *   - every recipient reached = `posted` (none to reach = `posted` with no request). Otherwise `failed`, and ONE in-memory pending
  *     post is kept (bound to the store, keyed by a sha-256 of the content AND its audience: 'my-story' or the list's stored id): an
  *     identical retry to the same audience reuses its timestamp and sends only to recipients not yet reached (receivers already drop
@@ -45,7 +46,7 @@ import type { StoryLists } from './story-lists.js';
 export const maxStoryCorrections = 2;
 /** One story send's own deadline (as messages-api.ts typingSendDeadlineMs): past it the send counts as failed, the post moves on. */
 export const storySendDeadlineMs = 10_000;
-/** At most this many recipients are being reached at once (seals still run one at a time on the messages lane). */
+/** At most this many recipients are in flight at once, a freed slot taking the next recipient at once (seals still run one at a time on the messages lane). */
 export const storyConcurrency = 8;
 /** Every story send's sendNow id starts with this, never messages.ts's `message-`, so no message answered() hook acts on it. */
 export const storyIdPrefix = 'story-';
@@ -159,9 +160,12 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
       try { doc = encodeStory(post.timestamp, story.text, { link: story.link, ...(groupId ? { groupId } : {}) }); } catch { return 'refused'; }
       try {
         const unreached = audience.filter((aci) => !post.reached.has(aci));
-        for (let i = 0; i < unreached.length; i += storyConcurrency) {
-          await Promise.all(unreached.slice(i, i + storyConcurrency).map(async (aci) => { if (await reach(lane, aci, post.timestamp, doc, groupId)) post.reached.add(aci); }));
-        }
+        // MSGR-11.240-DESKTOP nit 1: a sliding pool, so a slot freed by one recipient takes the next at once (never a fixed batch held by its slowest).
+        let next = 0;
+        const worker = async () => {
+          while (next < unreached.length) { const aci = unreached[next++] as string; if (await reach(lane, aci, post.timestamp, doc, groupId)) post.reached.add(aci); }
+        };
+        await Promise.all(Array.from({ length: Math.min(storyConcurrency, unreached.length) }, worker));
       } finally { doc.fill(0); }
       if (audience.some((aci) => !post.reached.has(aci))) return 'failed';
       if (pending === post) pending = null;
