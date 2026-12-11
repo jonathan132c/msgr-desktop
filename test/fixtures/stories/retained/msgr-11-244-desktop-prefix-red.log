@@ -1,0 +1,163 @@
+# MSGR-11.244-DESKTOP pre-fix red run.
+# Base: 112935c (git archive); overlaid tests only: test/story-groups-post.test.mjs, test/story-groups.test.mjs, test/story-groups-ui.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs.
+# Command: node --test test/story-groups-post.test.mjs test/story-groups.test.mjs test/story-groups-ui.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 3 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-11.244 N1
+#   MSGR-11.244 N2
+#   MSGR-11.244 N3
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✔ MSGR-23.10 AC1: Tenants Union selected posts ONE group send carrying its groupId and no 1:1 story envelope (2658.262666ms)
+✔ MSGR-23.10 AC1: a relay refusal fails with the note and keeps no pending 1:1 story (500.334083ms)
+✔ MSGR-23.10 AC1: the send deadline fails the group post (0.536667ms)
+✔ MSGR-23.10 AC1: a 409 corrects the group devices and re-sends once (531.189209ms)
+✔ MSGR-23.10 AC1: a stale, unknown, left or blocked group is refused with no request (427.472167ms)
+✔ MSGR-23.10 AC1: a photo / video story to a group is refused before any upload (202.548708ms)
+✖ MSGR-11.244 N1: a group story whose hand-off download stalls fails within firstFetchWaitMs, frees the lane, and the retry takes the kept fetch (418.90125ms)
+✖ MSGR-11.244 N1: a group story whose registration-id download stalls fails within firstFetchWaitMs and the retry posts (389.468792ms)
+✔ MSGR-11.244 N1 control: a group TEXT under the same download stall arms no bounded wait and is sent once the download returns (431.646584ms)
+✔ MSGR-23.10 AC2 (renderer): Send to shows the Tenants Union row and posts to it (9.24325ms)
+✔ MSGR-23.10 AC2 (renderer): order is My story, then the lists, then the groups; keyboard selection spans them (2.685125ms)
+✔ MSGR-23.10 AC2 (renderer): a refused post to a group asks the rows again; a rejected group fetch leaves the lists and shows no group row (5.303125ms)
+✔ MSGR-23.10 AC2 (renderer): group text is written with textContent only and the dispatcher refuses a malformed group answer (2.856083ms)
+✖ MSGR-11.244 N3: 40 group rows are asked at most 8 at a time and render in index order (3.020542ms)
+✖ MSGR-11.244 N3: 40 custom-list rows are asked at most 8 at a time and render in index order (3.420584ms)
+✖ MSGR-11.244 N3: a miss at row 20 drops the whole group answer and no row past its window is asked (7.937708ms)
+✔ MSGR-11.244 N3: closing and reopening while a window is in flight shows only the fresh answer (3.721708ms)
+✔ MSGR-23.10 AC2: the group row reads Tenants Union / Group story · 23 members (416.842875ms)
+✔ MSGR-23.10 AC2: the count follows the synced roster; a one-member group reads "1 member" (570.819958ms)
+✔ MSGR-23.10 AC2: a pending, left or blocked group and a direct chat are not listed (739.794208ms)
+✔ MSGR-23.10 AC2: a ref from another launch resolves to nothing; the boundary answers empty without a service (375.416125ms)
+✔ MSGR-23.10 AC3: no log line contains a group name, message content, a group id, an aci, a ref or sealed bytes (686.072042ms)
+✖ MSGR-11.244 N2: groups() reads the synced groups and conversations in proportion to the group count, not chats x groups (2.489083ms)
+✖ MSGR-11.244 N2: resolve() stops at the first matching chat: no later chat is read and no later group's meta is built (2.936834ms)
+✔ MSGR-11.244 N2 control: names, metas, order, the revision digest and every ref are what they were (2.243042ms)
+✔ MSGR-11.244 N2 control: a pending, left, blocked, unlisted-conversation or blank-titled group is not offered, a duplicate chat once (0.242542ms)
+✔ MSGR-11.244 N2 control: the 500 cap counts only offered groups (20.269542ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 20
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5719.825666
+
+✖ failing tests:
+
+test at test/story-groups-post.test.mjs:175:1
+✖ MSGR-11.244 N1: a group story whose hand-off download stalls fails within firstFetchWaitMs, frees the lane, and the retry takes the kept fetch (418.90125ms)
+  AssertionError [ERR_ASSERTION]: the hand-off armed its bounded wait (firstFetchWaitMs) on the injected timer
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/story-groups-post.test.mjs:185:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-groups-post.test.mjs:208:1
+✖ MSGR-11.244 N1: a group story whose registration-id download stalls fails within firstFetchWaitMs and the retry posts (389.468792ms)
+  AssertionError [ERR_ASSERTION]: the registration-id fetch armed its bounded wait
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/story-groups-post.test.mjs:226:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-groups-ui.test.mjs:140:1
+✖ MSGR-11.244 N3: 40 group rows are asked at most 8 at a time and render in index order (3.020542ms)
+  AssertionError [ERR_ASSERTION]: peak in flight 40 is within the window of 8 (and still concurrent)
+      at TestContext.<anonymous> (file://<base>/test/story-groups-ui.test.mjs:144:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-groups-ui.test.mjs:149:1
+✖ MSGR-11.244 N3: 40 custom-list rows are asked at most 8 at a time and render in index order (3.420584ms)
+  AssertionError [ERR_ASSERTION]: peak in flight 40 is within the window of 8
+      at TestContext.<anonymous> (file://<base>/test/story-groups-ui.test.mjs:153:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-groups-ui.test.mjs:158:1
+✖ MSGR-11.244 N3: a miss at row 20 drops the whole group answer and no row past its window is asked (7.937708ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(s.peak <= rowWindow)
+  
+      at TestContext.<anonymous> (file://<base>/test/story-groups-ui.test.mjs:164:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-groups.test.mjs:150:1
+✖ MSGR-11.244 N2: groups() reads the synced groups and conversations in proportion to the group count, not chats x groups (2.489083ms)
+  AssertionError [ERR_ASSERTION]: 5610 element reads for 60 groups (a per-chat scan costs about 3600)
+      at TestContext.<anonymous> (file://<base>/test/story-groups.test.mjs:154:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-groups.test.mjs:157:1
+✖ MSGR-11.244 N2: resolve() stops at the first matching chat: no later chat is read and no later group's meta is built (2.936834ms)
+  AssertionError [ERR_ASSERTION]: chat 1 was never read past the match
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/story-groups.test.mjs:162:38)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

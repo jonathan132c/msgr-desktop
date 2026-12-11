@@ -6,6 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readApplied } from '../dist/main/sync.js';
 import { storiesResponseOk } from '../dist/main/stories-security.js';
+import { createStoryGroups } from '../dist/main/story-groups.js';
+import { vector } from './fixtures/sync/phone.mjs';
 import { extraMemberAcis } from './fixtures/messages/harness.mjs';
 import { alice, bob, groupId, groupPost, movingDay } from './fixtures/stories/post-harness.mjs';
 
@@ -105,4 +107,92 @@ test('MSGR-23.10 AC3: no log line contains a group name, message content, a grou
     for (const secret of secrets) assert.equal(rest.some((l) => l.includes(secret)), false, `no log line holds ${secret.slice(0, 24)}`);
     assert.deepEqual(rest, [], 'nothing at all is logged by listing, a post, a failure or a refusal');
   } finally { await t.f.cleanup(); }
+});
+
+// MSGR-11.244-DESKTOP nit 2: groups() / resolve() cost reads of the synced groups and conversations proportional to the group count, not
+// chats x groups, and resolve() stops at the first matching listed chat without building any later group's meta. Measured by counting
+// reads through Proxy-wrapped linked-state arrays and chat members (deterministic, never timing), over the production createStoryGroups.
+const own = '00000000-0000-4000-8000-0000000000ff', G = 60;
+const fnv = (text) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0; return h; };
+const idOf = (i) => `44444444-4444-4444-8444-${String(i).padStart(12, '0')}`;
+const numeric = (prop) => typeof prop === 'string' && /^\d+$/.test(prop);
+/** A linked-state record with `count` synced groups (own + two members; `change(i, group, conversation)` edits one) and their conversations. */
+function linkedRecord(count, change = () => {}) {
+  const snapshot = JSON.parse(vector.snapshot), groupBase = snapshot.groups[0], conversationBase = snapshot.conversations.find((c) => c.kind === 'group');
+  const groups = [], conversations = [];
+  for (let i = 0; i < count; i++) {
+    const group = { ...structuredClone(groupBase), groupId: idOf(i), members: [{ aci: own, role: 'admin' }, { aci: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, role: 'member' },
+      { aci: `00000000-0000-4000-8000-${String(i + 5001).padStart(12, '0')}`, role: 'member' }] };
+    const conversation = { ...structuredClone(conversationBase), id: `conv-g${i}`, groupId: idOf(i), title: `Group ${i}`, blocked: false, requestState: 'accepted' };
+    change(i, group, conversation); groups.push(group); conversations.push(conversation);
+  }
+  return { format: 'msgr-linked-state/1', applied: { timestamp: vector.timestamp, snapshotId: '33333333-3333-4333-8333-333333333333' },
+    contacts: snapshot.contacts, groups, conversations, settings: snapshot.settings };
+}
+const chatFor = (i, title = `Group ${i}`) => ({ aci: null, id: `conv-g${i}`, groupId: idOf(i), row: { kind: 'group', ref: String(i).padStart(32, '0'), title } });
+const plainStore = (record) => ({ get: (ns, id) => (ns === 'profile' && id === 'linked-state' ? record : undefined), ids: () => [], put: async () => {} });
+/** The same record through counting Proxies: element reads of groups + conversations, each group's `members` reads, each chat's `groupId` reads. */
+function counting(record, chats) {
+  const reads = { elements: 0, members: new Map(), groupId: new Map() };
+  const groups = new Proxy(record.groups, { get(target, prop, receiver) {
+    if (!numeric(prop)) return Reflect.get(target, prop, receiver);
+    reads.elements++;
+    const group = target[prop], at = Number(prop);
+    return group && new Proxy(group, { get: (g, p, r) => { if (p === 'members') reads.members.set(at, (reads.members.get(at) ?? 0) + 1); return Reflect.get(g, p, r); } });
+  } });
+  const conversations = new Proxy(record.conversations, { get(target, prop, receiver) { if (numeric(prop)) reads.elements++; return Reflect.get(target, prop, receiver); } });
+  const wrapped = { ...record, groups, conversations };
+  const members = chats.map((chat, i) => new Proxy(chat, { get: (c, p, r) => { if (p === 'groupId') reads.groupId.set(i, (reads.groupId.get(i) ?? 0) + 1); return Reflect.get(c, p, r); } }));
+  return { reads, store: plainStore(wrapped), members, reset() { reads.elements = 0; reads.members.clear(); reads.groupId.clear(); } };
+}
+const serviceOver = (store, members) => createStoryGroups({ store: () => store, ownAci: () => own, members: () => members });
+
+test('MSGR-11.244 N2: groups() reads the synced groups and conversations in proportion to the group count, not chats x groups', () => {
+  const record = linkedRecord(G), c = counting(record, Array.from({ length: G }, (_, i) => chatFor(i)));
+  const view = serviceOver(c.store, c.members).groups();
+  assert.equal(view.rows.length, G);
+  assert.ok(c.reads.elements <= 5 * G, `${c.reads.elements} element reads for ${G} groups (a per-chat scan costs about ${G * G})`);
+});
+
+test('MSGR-11.244 N2: resolve() stops at the first matching chat: no later chat is read and no later group\'s meta is built', () => {
+  const record = linkedRecord(G), c = counting(record, Array.from({ length: G }, (_, i) => chatFor(i))), service = serviceOver(c.store, c.members);
+  const [first] = service.groups().rows;
+  c.reset();
+  assert.deepEqual(service.resolve(first.ref), { groupId: idOf(0) });
+  for (let i = 1; i < G; i++) assert.equal(c.reads.groupId.get(i) ?? 0, 0, `chat ${i} was never read past the match`);
+  // Each group's members are read once by the state's own validation; a built meta (or a membership check) would read them again.
+  for (let i = 1; i < G; i++) assert.ok((c.reads.members.get(i) ?? 0) <= 1, `group ${i}'s members were read only by the validation`);
+  assert.ok(c.reads.elements <= 5 * G, `${c.reads.elements} element reads`);
+  // A ref of the LAST chat still resolves (the walk reaches it), and an unknown one is null.
+  assert.deepEqual(service.resolve(service.groups().rows[G - 1].ref), { groupId: idOf(G - 1) });
+  assert.equal(service.resolve(`group-${'0'.repeat(32)}`), null);
+});
+
+test('MSGR-11.244 N2 control: names, metas, order, the revision digest and every ref are what they were', () => {
+  const record = linkedRecord(12, (i, group) => { if (i % 2 === 1) group.members.push({ aci: `00000000-0000-4000-8000-${String(i + 9001).padStart(12, '0')}`, role: 'pending' }); });
+  const service = serviceOver(plainStore(record), Array.from({ length: 12 }, (_, i) => chatFor(i))), view = service.groups();
+  assert.deepEqual(view.rows.map(({ name, meta }) => [name, meta]), Array.from({ length: 12 }, (_, i) => [`Group ${i}`, 'Group story · 3 members']), 'pending is not counted');
+  assert.equal(view.revision, fnv(JSON.stringify(view.rows)));
+  view.rows.forEach((row, i) => assert.deepEqual(service.resolve(row.ref), { groupId: idOf(i) }, `row ${i} resolves to its group`));
+  assert.equal(new Set(view.rows.map((r) => r.ref)).size, 12);
+});
+
+test('MSGR-11.244 N2 control: a pending, left, blocked, unlisted-conversation or blank-titled group is not offered, a duplicate chat once', () => {
+  const record = linkedRecord(8, (i, group, conversation) => {
+    if (i === 1) group.members.find((m) => m.aci === own).role = 'pending';
+    if (i === 2) group.members = group.members.filter((m) => m.aci !== own);
+    if (i === 3) conversation.blocked = true;
+  });
+  const chats = [chatFor(0), chatFor(1), chatFor(2), chatFor(3), chatFor(4, '   '), chatFor(5), chatFor(0), chatFor(6), chatFor(99), { ...chatFor(7), row: { kind: 'direct', ref: '7'.repeat(32), title: 'Direct' } }];
+  const view = serviceOver(plainStore(record), chats).groups();
+  assert.deepEqual(view.rows.map((r) => r.name), ['Group 0', 'Group 5', 'Group 6']);
+});
+
+test('MSGR-11.244 N2 control: the 500 cap counts only offered groups', () => {
+  const record = linkedRecord(503);
+  const chats = Array.from({ length: 503 }, (_, i) => chatFor(i, i === 0 ? ' ' : `Group ${i}`));
+  const service = serviceOver(plainStore(record), chats), view = service.groups();
+  assert.equal(view.rows.length, 500, 'the blank-titled group is skipped, not counted');
+  assert.equal(view.rows[0].name, 'Group 1'); assert.equal(view.rows[499].name, 'Group 500');
+  assert.equal(service.resolve(view.rows[499].ref).groupId, idOf(500));
 });
