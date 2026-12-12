@@ -24,6 +24,8 @@ async function calls({ focused = true, shown = true, ...options } = {}) {
     sent.push({ channel, payload: structuredClone(payload) });
     return (async () => structuredClone(await dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload: structuredClone(payload) })))();
   } });
+  const pageListeners = {}, addPageListener = dom.document.addEventListener; // the fake routes only 'scroll' to the document
+  dom.document.addEventListener = (type, fn) => { (pageListeners[type] ??= []).push(fn); addPageListener(type, fn); };
   const context = vm.createContext({ window: { msgr: bridge }, document: dom.document, MutationObserver: dom.MutationObserver, setTimeout, clearTimeout, Promise });
   if (shown) section.hidden = false;
   vm.runInContext(await read('src/renderer/call-settings.js'), context, { filename: 'call-settings.js' });
@@ -36,6 +38,7 @@ async function calls({ focused = true, shown = true, ...options } = {}) {
   const kind = (k) => ({ button: by(`calls-${k}-choose`), select: by(`calls-${k}-device`) });
   const options_ = (k) => kind(k).select.children.map((o) => [o.value, o.textContent, o.disabled]);
   return { h, dom, section, sent, by, status, until, count, kind, options: options_, statusWrites: () => statusWrites,
+    page: (type) => { for (const fn of pageListeners[type] ?? []) fn({ type, target: dom.document, isTrusted: true }); },
     press: (k, trusted = true) => dom.dispatch(kind(k).button, 'click', { isTrusted: trusted }),
     change: (k, value, trusted = true) => { kind(k).select.value = value; dom.dispatch(kind(k).select, 'change', { isTrusted: trusted }); },
     open: async (k) => { dom.dispatch(kind(k).button, 'click'); await until(`${k} picker shown`, () => !kind(k).select.hidden); } };
@@ -55,6 +58,7 @@ test('MSGR-15.14 the shipped Calls section has a labelled Choose button and a hi
   assert.match(html, /<link rel="stylesheet" href="\.\/call-settings\.css">/); assert.match(html, /<script src="\.\/call-settings\.js" defer><\/script>/);
   const css = await read('src/renderer/call-settings.css');
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/, 'no literal colour: every colour is a tokens.css var()');
+  assert.match(css, /--call-target:\s*var\(--size-control\);/, 'the 44 px target is the shared tokens.css control size');
   assert.deepEqual([...css.replace(/:root\s*\{[^}]*\}/, '').matchAll(/(?<![\w-])(\d+)px/g)].filter((m) => m[1] !== '1').map((m) => m[0]), [], 'no raw px outside :root except 1 px hairlines');
 });
 
@@ -150,6 +154,7 @@ test('MSGR-15.14 lock, hide or unlink closes every open picker and says nothing;
   await f.open('camera');
   f.h.state.allowed = false; f.h.service.protect();
   await f.until('the picker closed', () => f.kind('camera').select.hidden);
+  assert.equal(f.dom.document.activeElement, f.kind('camera').button, 'focus returns to the Choose button, never to <body>');
   assert.deepEqual([f.section.getAttribute('data-state'), f.status.textContent, f.kind('camera').button.getAttribute('aria-expanded')], ['protected', '', 'false']);
   const polls = f.count('calls.devices');
   f.section.hidden = true; // Settings is not the view
@@ -162,4 +167,14 @@ test('MSGR-15.14 lock, hide or unlink closes every open picker and says nothing;
   assert.equal(f.count('calls.devices'), polls, 'a hidden page asks nothing');
   f.dom.document.hidden = false; f.section.hidden = true; f.section.hidden = false;
   await f.until('showing the section resumes the poll', () => f.count('calls.devices') > polls);
+});
+
+test('MSGR-15.14 review: a page hide that closes the open picker returns focus to its Choose button', async () => {
+  const f = await calls();
+  await f.open('microphone');
+  assert.equal(f.dom.document.activeElement, f.kind('microphone').select);
+  f.dom.document.hidden = true;
+  f.page('visibilitychange');
+  assert.equal(f.kind('microphone').select.hidden, true);
+  assert.equal(f.dom.document.activeElement, f.kind('microphone').button, 'focus is on the Choose button, never <body>');
 });

@@ -4,7 +4,7 @@
    the Choose button is the shared .devices-button, and only the named values below are added, each swappable for a design-system
    token later. Every colour and space is a var() from tokens.css. */
 :root {
-  --call-target: 44px;          /* the minimum target of a button and a picker (the shared 44 px target) */
+  --call-target: var(--size-control); /* the minimum target of a button and a picker (tokens.css's shared 44 px control) */
   --call-controls-gap: var(--space-3);
   --call-picker-min: 12rem;     /* a picker never collapses below a readable device name */
 }

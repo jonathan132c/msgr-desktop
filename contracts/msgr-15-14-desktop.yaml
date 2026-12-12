@@ -62,7 +62,9 @@ implementation:
     notice: main's closed copy set only
     revisionWaitMs: 1000
   allowAnswers: calls.allow answers {schemaVersion, state}; it asks the OS consent (microphone and camera, macOS
-    askForMediaAccess) only for a trusted, focused main window and never at launch.
+    askForMediaAccess) only for a trusted, focused main window and never at launch. It is bound only to the private IPC route
+    calls:trusted-allow, which the preload sends once, right after the user's own trusted click on that kind's Choose button
+    (window.msgr.invoke refuses it otherwise), and which main refuses unless the sender is the current, focused workspace window.
 storage:
   record: 'inbox/call-devices in the encrypted device store, exactly {format: msgr-call-devices/1, salt, microphone, speaker, camera}
     (keys in this order); each kind is empty (System default) or 64 hex = sha256(salt || kind || label); goes with the store on unlink
@@ -74,13 +76,16 @@ fallback:
   microphoneAndCamera: 'a chosen microphone or camera that is gone (or whose label two devices share) falls back to OFF (selected -2),
     with a notice; never another capture device and never the system default'
   keptPreference: 'the stored preference stays as it is while its device is absent, so replugging the same device restores it'
+  unset: 'with no stored record a microphone or camera is OFF for a call and the speaker the System default output, listed or not;
+    a stored empty kind is the System default, listed or not'
   binding: 'a call resolves the selection once (CallDevices.forCall, async) and acquires exactly it; a kind whose stored preference
     names a device but that is not listed now (after a relaunch or a hide) is enumerated once at that moment (first answer, then the
     host is closed; a failure, protect or 5 s without an answer is no devices, the explicit fallback), so the sealed choice reaches the
     call; a device change during the call is a device failure reported by the host, never a re-acquire or a switch'
 restrictions:
 - Nothing is listed, and no host is opened, for a kind until the user presses its Choose button, or a call needs that kind's stored
-  device (a one-shot enumeration closed at its first answer; nothing is shown in Settings).
+  device (a one-shot enumeration closed at its first answer; nothing is shown in Settings). A listing host nobody reads for 5 s
+  (Settings left, the page hidden) is closed and its kind is unasked again.
 - The private host window lives in its own in-memory, cache-less partition; a listing host is granted permission checks only, an
   acquiring host exactly its selection's media types; the voice-record host still refuses the camera and the main window still denies
   every permission.

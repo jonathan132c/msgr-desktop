@@ -25,9 +25,11 @@
     for (const word of ['protected', 'denied', 'unavailable']) if (states.includes(word)) return word;
     return states.every((state) => state === 'unasked') ? 'unasked' : 'ready';
   };
+  /** Closes a row's picker; focus inside it returns to the row's Choose button (never to <body>). */
   const close = (kind) => {
-    const row = rows[kind];
+    const row = rows[kind], focused = document.activeElement === row.select;
     row.ticket++; row.open = false; row.select.hidden = true; row.select.textContent = ''; row.button.setAttribute('aria-expanded', 'false');
+    if (focused) row.button.focus();
   };
   const option = (value, label, disabled = false) => {
     const node = document.createElement('option'); node.value = value; node.textContent = label; node.disabled = disabled; return node;

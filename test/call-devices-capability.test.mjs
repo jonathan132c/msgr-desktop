@@ -4,8 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import { capabilities, dispatchCapability, validateCapabilityRequest } from '../dist/main/security.js';
 import { callDevicesBoundary } from '../dist/main/call-devices-boundary.js';
+import { bindWorkspaceCapabilities, createVoiceRecordConsent } from '../dist/main/voice-record-boundary.js';
 import { callCopy } from '../dist/main/call-devices.js';
 import { harness } from './fixtures/call-devices/harness.mjs';
 
@@ -92,6 +94,52 @@ test('MSGR-15.14 the preload lets the renderer reach exactly the four calls chan
   const preload = await readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8');
   for (const channel of ['calls.devices', 'calls.device', 'calls.allow', 'calls.choose']) assert.match(preload, new RegExp(`'${channel.replace('.', '\\.')}'`), channel);
   assert.doesNotMatch(preload, /'calls\.(?!devices|device|allow|choose)/);
+});
+
+test('MSGR-15.14 review: the preload sends calls.allow only right after the user\'s own trusted click on that kind\'s Choose button', async () => {
+  const listeners = new Map(), calls = [];
+  const document = { addEventListener: (type, listener) => listeners.set(type, listener) };
+  let bridge;
+  const electron = { contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
+    ipcRenderer: { invoke: async (channel, payload) => { calls.push([channel, payload]); return { schemaVersion: 1, state: 'ready' }; } } };
+  runInNewContext(await readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8'), { require: () => electron, document, Event });
+  const button = (kind, expanded = 'false') => ({ id: `calls-${kind}-choose`, getAttribute: (name) => (name === 'aria-expanded' ? expanded : null) });
+  const click = (target, isTrusted = true) => listeners.get('click')?.({ isTrusted, target });
+  const ask = (kind) => bridge.invoke('calls.allow', { kind });
+  await refused(ask('camera'), 'no click at all');
+  click(button('camera'), false);
+  await refused(ask('camera'), 'a script-made click');
+  click(button('microphone'));
+  await refused(ask('camera'), 'a click on another kind\'s button');
+  click(button('camera', 'true'));
+  await refused(ask('camera'), 'a click that closes an open picker');
+  click({ id: 'calls-camera-device', getAttribute: () => null });
+  await refused(ask('camera'), 'a click elsewhere');
+  await refused(bridge.invoke('calls:trusted-allow', { kind: 'camera' }), 'the private route by name');
+  assert.deepEqual(calls, []);
+  click(button('camera'));
+  assert.deepEqual(await ask('camera'), { schemaVersion: 1, state: 'ready' });
+  await refused(ask('camera'), 'one click, one ask');
+  await bridge.invoke('calls.devices', { revision: -1 });
+  assert.deepEqual(calls, [['calls:trusted-allow', { kind: 'camera' }], ['calls.devices', { revision: -1 }]]);
+});
+
+test('MSGR-15.14 review: main binds calls.allow only to the trusted route, answered only for the focused, current workspace window', async () => {
+  const routes = new Map(), h = harness(), senderFrame = { url: entry }, sender = { mainFrame: senderFrame };
+  let focused = false;
+  const win = { isFocused: () => focused, isDestroyed: () => false, webContents: sender };
+  bindWorkspaceCapabilities(callDevicesBoundary(h.service, () => true), { entrypoint: entry, window: () => win, eligible: () => false,
+    consent: createVoiceRecordConsent(), dialog: { showMessageBox: () => assert.fail('no dialog') },
+    ipc: { handle: (route, handle) => routes.set(route, handle), removeHandler: (route) => routes.delete(route) } });
+  assert.equal(routes.has('calls.allow'), false, 'no generic route asks the OS');
+  const allow = (event) => routes.get('calls:trusted-allow')(event, { kind: 'camera' });
+  await refused(allow({ sender, senderFrame }), 'an unfocused window');
+  focused = true;
+  await refused(allow({ sender, senderFrame: { url: 'file:///other.html' } }), 'a foreign frame');
+  await refused(allow({ sender: { mainFrame: senderFrame }, senderFrame }), 'another webContents');
+  assert.deepEqual(h.asks, [], 'nothing was asked');
+  assert.equal((await allow({ sender, senderFrame })).state, 'ready');
+  assert.deepEqual(h.asks, ['camera']);
 });
 
 test('MSGR-15.14 the size gate: main.ts and security.ts stay within the 700-line limit the registry and composition need', async () => {

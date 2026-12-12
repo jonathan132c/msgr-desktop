@@ -6,8 +6,10 @@ import type { CapabilityHandlersFor } from './security.js';
 /**
  * The call-device capabilities (MSGR-15.14-DESKTOP), reached only through dispatchCapability() (shapes: call-devices-security.ts):
  *   - calls.devices {revision} -> the view (a long-poll of at most a second), calls.device {kind, index} -> one listed device;
- *   - calls.allow {kind} -> {state}: the in-context ask. It is answered without asking unless the main window is focused, so only
- *     the user's own click in the window they are looking at can reach the OS consent;
+ *   - calls.allow {kind} -> {state}: the in-context ask. It reaches main only over calls:trusted-allow (voice-record-boundary.ts
+ *     bindWorkspaceCapabilities), which the preload sends once, right after the user's own trusted click on that kind's Choose
+ *     button, and which is refused unless the sender is the current, focused workspace window; here it is also answered without
+ *     asking unless the main window is focused;
  *   - calls.choose {kind, ref} -> the view: persists the explicit choice.
  * Refs are opaque per launch; no device ID, label digest or key crosses. A kind outside the closed set refuses the whole call.
  */

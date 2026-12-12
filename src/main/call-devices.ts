@@ -8,7 +8,8 @@ import type { ChatsStore } from './chats.js';
  *   - Listing. Nothing is listed, and no host is opened, for a kind until the user asks for it in context (allow(kind): the OS
  *     consent for the microphone and the camera), or a call needs its stored device (Binding). Each launch gives every device an opaque ref (randomBytes(16) hex); the raw
  *     device ID never leaves this process. Labels drop control characters and are cut to 96 characters; the 'default' and
- *     'communications' aliases are not devices.
+ *     'communications' aliases are not devices. A listing host nobody reads for watcherIdleMs (Settings left, the page hidden:
+ *     the renderer's poll stops) is closed and its kind is unasked again.
  *   - Preference. ONE sealed record, inbox/call-devices, msgr-call-devices/1, exactly {format, salt, microphone, speaker, camera}
  *     (keys in that order), each kind '' (System default) or 64 hex = sha256(salt || kind || label). Chromium's device IDs are not
  *     stable across launches in the in-memory capture partition, so the label's salted digest is kept, never an ID or a label. It
@@ -32,6 +33,8 @@ export const callRecordNamespace = 'inbox', callRecordId = 'call-devices', callR
 export const maxCallDevices = 32, maxCallLabel = 96;
 /** How long a call waits for the one-shot enumeration of a kind not listed now before that kind falls back. */
 export const acquireListMs = 5000;
+/** How long the listing hosts stay open with nobody reading the view (Settings left, the page hidden) before they are closed. */
+export const watcherIdleMs = 5000;
 export const isCallKind = (v: unknown): v is CallKind => typeof v === 'string' && (callKinds as readonly string[]).includes(v);
 /** The Chromium device kind each call kind lists. */
 export const mediaKind: Readonly<Record<CallKind, 'audioinput' | 'audiooutput' | 'videoinput'>> =
@@ -129,8 +132,16 @@ export function createCallDevices(ports: CallPorts) {
     notice: callKinds.map(notice).find((text) => text !== '') ?? '', revision });
   const stop = (kind: CallKind) => { watchers.get(kind)?.abort(); watchers.delete(kind); };
   const set = (kind: CallKind, state: CallState, entries: Entry[] = []) => { states[kind] = state; lists[kind] = entries; moved(); };
+  /** Every read of the view re-arms the idle close; with no reader for watcherIdleMs every listing host closes (the kind unasked). */
+  let idle: (() => void) | null = null;
+  const touch = () => {
+    idle?.(); idle = null;
+    if (watchers.size === 0) return;
+    idle = ports.timer(() => { idle = null; for (const kind of [...watchers.keys()]) { stop(kind); set(kind, 'unasked'); } }, watcherIdleMs);
+  };
   const protect = () => {
     generation++;
+    idle?.(); idle = null;
     for (const request of [...oneShots]) request.abort();
     for (const kind of callKinds) { stop(kind); set(kind, 'protected'); }
     const held = call; call = null;
@@ -167,7 +178,7 @@ export function createCallDevices(ports: CallPorts) {
   /** Opens the kind's watcher and settles at its first answer (devices or a failure). */
   const watch = (kind: CallKind): Promise<void> => new Promise((settle) => {
     stop(kind);
-    const request = new AbortController(); watchers.set(kind, request);
+    const request = new AbortController(); watchers.set(kind, request); touch();
     const live = () => watchers.get(kind) === request && !request.signal.aborted && allowed();
     try {
       ports.list(kind, {
@@ -179,7 +190,7 @@ export function createCallDevices(ports: CallPorts) {
 
   return Object.freeze({
     status: (seen: number): Promise<CallView> => {
-      revalidate();
+      revalidate(); touch();
       if (seen !== revision) return Promise.resolve(view());
       if (waiting) return waiting;
       waiting = new Promise<CallView>((done) => {
@@ -189,7 +200,7 @@ export function createCallDevices(ports: CallPorts) {
       return waiting;
     },
     device: (kind: CallKind, index: number): CallDevice => {
-      revalidate();
+      revalidate(); touch();
       const entry = allowed() && states[kind] === 'ready' ? lists[kind][index] : undefined;
       return Object.freeze({ schemaVersion: 1, found: !!entry, ref: entry?.ref ?? '', label: entry?.label ?? '',
         selected: !!entry && resolve(kind).index === index });
@@ -227,8 +238,10 @@ export function createCallDevices(ports: CallPorts) {
     /**
      * The consumer seam for a call: resolves the selection once and acquires exactly it. A kind listed now resolves against its
      * list; a kind not listed now whose stored preference names a device (a relaunch, a hide since) is enumerated once by
-     * enumerate() and resolved against that answer, so the sealed choice is honoured; a kind with no stored device is OFF
-     * (microphone, camera) or the default output. A device that disappears afterwards is the host's `device` failure.
+     * enumerate() and resolved against that answer, so the sealed choice is honoured. With no stored record a kind is OFF
+     * (microphone, camera) or the default output, listed or not; a stored '' is the System default, listed or not (the
+     * record cannot tell an explicit System default from a kind left at it when another kind was chosen, and the picker shows
+     * both as System default). A device that disappears afterwards is the host's `device` failure.
      */
     forCall: async (events: AcquireEvents): Promise<Acquired | null> => {
       revalidate();
@@ -237,10 +250,12 @@ export function createCallDevices(ports: CallPorts) {
       const started = generation;
       let selection: CallSelection;
       try {
+        // The policy reads the stored record only, never whether the kind is listed now: no record is OFF (microphone, camera) /
+        // the default output; a stored '' is the System default; a stored device resolves against the list (or one enumeration).
         const pick = async (kind: CallKind): Promise<string | null> => {
-          if (states[kind] === 'ready') return resolve(kind).id;
           const record = stored(), preference = record?.[kind] ?? '';
-          if (!record || preference === '' || states[kind] === 'denied') return kind === 'speaker' ? '' : null;
+          if (!record || states[kind] === 'denied') return kind === 'speaker' ? '' : null;
+          if (preference === '' || states[kind] === 'ready') return resolveSelection(kind, preference, lists[kind], record.salt).id;
           return resolveSelection(kind, preference, await enumerate(kind), record.salt).id;
         };
         const [microphone, speaker, camera] = await Promise.all(callKinds.map(pick));

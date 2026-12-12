@@ -2,7 +2,7 @@
 // listed and when, the sealed per-computer preference, the explicit fallback when a chosen device is gone, and the bound call.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callCopy, callRecordFormat, resolveSelection, digestOf } from '../dist/main/call-devices.js';
+import { callCopy, callRecordFormat, resolveSelection, digestOf, watcherIdleMs } from '../dist/main/call-devices.js';
 import { device, harness, relaunch, standard, within } from './fixtures/call-devices/harness.mjs';
 
 const ref = /^[0-9a-f]{32}$/;
@@ -204,13 +204,13 @@ test('MSGR-15.14 AC1 after a hide the stored choice still reaches the call, and 
   h.state.allowed = false; h.service.protect(); h.state.allowed = true; h.service.revalidate();
   assert.equal((await h.service.status(-1)).microphoneState, 'unasked');
   const call = await within(h.service.forCall({ ready() {}, failed() {} }), 'the call after a hide acquires');
-  assert.deepEqual(h.acquisitions.at(-1).selection, { microphone: 'raw-mic-b', speaker: 'raw-spk-b', camera: null });
+  assert.deepEqual(h.acquisitions.at(-1).selection, { microphone: 'raw-mic-b', speaker: 'raw-spk-b', camera: '' }, 'the stored record keeps the camera at its System default');
   call.dispose();
   const again = relaunch(h);
   again.state.present.microphone = [h.state.present.microphone[0]];
   again.state.hostFailure.speaker = 'failed';
   await within(again.service.forCall({ ready() {}, failed() {} }), 'the call with absent devices acquires');
-  assert.deepEqual(again.acquisitions[0].selection, { microphone: null, speaker: '', camera: null },
+  assert.deepEqual(again.acquisitions[0].selection, { microphone: null, speaker: '', camera: '' },
     'an unplugged microphone is OFF, never the remaining one; a speaker that could not be listed is the System default');
 });
 
@@ -224,7 +224,7 @@ test('MSGR-15.14 a call\'s enumeration is bounded by its timer and dropped by a 
   const bound = again.timers.filter((t) => !t.cancelled).at(-1);
   bound.fn();
   await within(slow, 'the bounded call acquires');
-  assert.deepEqual(again.acquisitions[0].selection, { microphone: null, speaker: '', camera: null }, 'no answer in time: the camera is OFF');
+  assert.deepEqual(again.acquisitions[0].selection, { microphone: '', speaker: '', camera: null }, 'no answer in time: the camera is OFF');
   again.acquisitions[0].dispose();
   const third = relaunch(h);
   third.state.silent.camera = true;
@@ -242,8 +242,40 @@ test('MSGR-15.14 a kind never allowed is off for a call and System default is re
   call.dispose();
   assert.equal(h.acquisitions[0].disposed, true);
   await h.open('microphone');
-  await h.service.forCall({ ready() {}, failed() {} });
-  assert.deepEqual(h.acquisitions[1].selection, { microphone: '', speaker: '', camera: null }, 'listed with no preference: the system default resolves in the host');
+  (await h.service.forCall({ ready() {}, failed() {} })).dispose();
+  assert.deepEqual(h.acquisitions[1].selection, { microphone: null, speaker: '', camera: null }, 'listed but never chosen: still OFF, as when not listed');
+  await h.pick('microphone', null);
+  (await h.service.forCall({ ready() {}, failed() {} })).dispose();
+  assert.deepEqual(h.acquisitions[2].selection, { microphone: '', speaker: '', camera: '' },
+    'a stored record: an explicit System default resolves in the host (the camera, left at it, reads the same)');
+});
+
+test('MSGR-15.14 review: an explicit System default reaches a call the same after a relaunch as during the launch it was chosen in', async () => {
+  const h = harness();
+  await h.open('microphone'); await h.pick('microphone', null);
+  const again = relaunch(h);
+  const call = await within(again.service.forCall({ ready() {}, failed() {} }), 'the relaunched call acquires');
+  assert.deepEqual(again.acquisitions[0].selection, { microphone: '', speaker: '', camera: '' }, 'not listed now: the stored System default, not OFF');
+  call.dispose();
+});
+
+test('MSGR-15.14 review: a listing host nobody reads any more (Settings left, page hidden) is closed after watcherIdleMs', async () => {
+  const h = harness();
+  await h.open('microphone'); await h.open('camera');
+  const watchers = h.listings.filter((l) => !l.signal.aborted);
+  assert.equal(watchers.length, 2);
+  const idle = () => h.timers.filter((t) => t.ms === watcherIdleMs && !t.cancelled);
+  assert.equal(idle().length, 1, 'one idle timer while hosts are open');
+  const first = idle()[0];
+  await h.service.status(-1);
+  assert.equal(first.cancelled, true, 'a read re-arms it');
+  assert.equal(idle().length, 1);
+  idle()[0].fn();
+  assert.ok(watchers.every((l) => l.signal.aborted), 'every listing host is closed');
+  const fired = h.timers.length;
+  const view = await h.service.status(-1);
+  assert.deepEqual([view.microphoneState, view.cameraState, view.microphones], ['unasked', 'unasked', 0]);
+  assert.equal(h.timers.slice(fired).filter((t) => t.ms === watcherIdleMs).length, 0, 'no idle timer while no host is open');
 });
 
 test('MSGR-15.14 hiding, locking or unlinking disposes every host and the call; protection lifting asks nothing on its own', async () => {

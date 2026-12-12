@@ -8,7 +8,8 @@ import { integerBetween, voiceRef } from './voice-record-security.js';
  *     of listed devices per kind, the selected row per kind (-1 System default, -2 OFF for a microphone or camera whose chosen
  *     device is gone), main's closed notice and a revision (a long-poll: it waits at most a second for a change).
  *   - calls.device {kind, index} -> {found, ref, label, selected}: one listed device by an opaque per-launch ref.
- *   - calls.allow {kind} -> {state}: the in-context ask (OS consent, then the list); only the user's own click reaches it.
+ *   - calls.allow {kind} -> {state}: the in-context ask (OS consent, then the list); only the user's own click reaches it (the preload's
+ *     trusted Choose gesture, then the calls:trusted-allow route, refused unless the workspace window is current and focused).
  *   - calls.choose {kind, ref} -> the view: persists the user's explicit choice ('' = System default).
  * No device ID, group ID, path or key crosses; every answer is re-derived here before it leaves the main process.
  */

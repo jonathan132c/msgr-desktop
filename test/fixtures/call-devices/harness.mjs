@@ -39,7 +39,7 @@ export function harness({ present = standard(), data = new Map(), allowed = true
       acquisitions.push(acquisition);
       return acquisition;
     },
-    timer: (fn) => { const timer = { fn, cancelled: false }; timers.push(timer); return () => { timer.cancelled = true; }; },
+    timer: (fn, ms) => { const timer = { fn, ms, cancelled: false }; timers.push(timer); return () => { timer.cancelled = true; }; },
   };
   const service = createCallDevices(ports);
   /** The newest watcher of a kind that is still live. */
