@@ -17,8 +17,9 @@ const refused = (promise, name) => assert.rejects(promise, /capability refused/,
 const lines = async (path) => (await readFile(new URL(`../${path}`, import.meta.url), 'utf8')).split('\n').length - 1;
 
 function chain({ focused = true, ...options } = {}) {
-  const h = harness(options), handlers = callDevicesBoundary(h.service, () => focused);
-  return { h, handlers, ask: (channel, payload) => call(handlers, channel, payload) };
+  let focus = focused; // mutable: the main window gains and loses focus while the renderer's request is in flight
+  const h = harness(options), handlers = callDevicesBoundary(h.service, () => focus);
+  return { h, handlers, ask: (channel, payload) => call(handlers, channel, payload), focus: (value) => { focus = value; } };
 }
 
 test('MSGR-15.14 the four channels are registered with exactly the reviewed request shapes', () => {
@@ -140,6 +141,21 @@ test('MSGR-15.14 review: main binds calls.allow only to the trusted route, answe
   assert.deepEqual(h.asks, [], 'nothing was asked');
   assert.equal((await allow({ sender, senderFrame })).state, 'ready');
   assert.deepEqual(h.asks, ['camera']);
+});
+
+test('MSGR-11.257 N1 calls.choose is answered with the unchanged view and no write unless the main window is focused', async () => {
+  const { h, ask, focus } = chain();
+  await h.open('microphone');
+  const listed = await ask('calls.device', { kind: 'microphone', index: 1 });
+  focus(false);
+  const held = await ask('calls.choose', { kind: 'microphone', ref: listed.ref });
+  assert.equal(h.writes.length, 0, 'an unfocused window seals nothing');
+  assert.deepEqual([held.microphoneState, held.microphone, held.notice], ['ready', -1, '']);
+  assert.equal((await ask('calls.device', { kind: 'microphone', index: 1 })).selected, false);
+  focus(true);
+  const chosen = await ask('calls.choose', { kind: 'microphone', ref: listed.ref });
+  assert.equal(h.writes.length, 1, 'the same request is sealed once the window is focused');
+  assert.equal(chosen.microphone, 1);
 });
 
 test('MSGR-15.14 the size gate: main.ts and security.ts stay within the 700-line limit the registry and composition need', async () => {
