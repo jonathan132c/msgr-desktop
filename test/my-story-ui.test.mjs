@@ -223,6 +223,30 @@ test('MSGR-23.19 AC1 AC2 the shipped stylesheet puts the plus at the bottom-LEFT
   assert.doesNotMatch(css, /^\.story-ring-mine\s*\{/m, 'the dashed placeholder stays workspace.css\'s, unchanged');
 });
 
+test('MSGR-11.252 N2: the preview tile takes the story typography weight and leading the viewer tile uses', async () => {
+  const css = await readFile(new URL('src/renderer/story-media.css', repo), 'utf8');
+  const rule = (selector) => css.match(new RegExp(`^${selector.replace(/[.[\]"=]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? '';
+  const preview = rule('#story-own-thumbnail .story-own-tile'), stage = rule('#story-own-stage .story-own-tile');
+  assert.match(preview, /font-weight:\s*var\(--sc-text-weight\)/);
+  assert.match(preview, /line-height:\s*var\(--sc-text-leading\)/);
+  assert.doesNotMatch(preview, /line-height:\s*1\.1\b/, 'the invented 1.1 is gone');
+  assert.match(stage, /font-weight:\s*var\(--sc-text-weight\)/);
+  // The sizes are declined named gaps, with their reason beside them, and are not silently re-invented.
+  assert.match(css, /MSGR-11\.252-DESKTOP nit 2 \(sizes\) declined/);
+  assert.match(css, /--own-tile-size:\s*0\.5rem/);
+  assert.match(preview, /padding:\s*2px/);
+  assert.match(stage, /min-height:\s*12rem/);
+});
+
+test('MSGR-11.252 N1 (control): the none state draws no story ring; the dashed outline is workspace.css\'s MSGR-23.4 placeholder', async () => {
+  const css = await readFile(new URL('src/renderer/story-media.css', repo), 'utf8');
+  const workspace = await readFile(new URL('src/renderer/workspace.css', repo), 'utf8');
+  assert.doesNotMatch(css, /data-own-story="none"[^{]*\{/, 'no none-state rule: the row draws no story ring');
+  assert.doesNotMatch(css, /^\.story-ring-mine\s*\{/m);
+  assert.match(workspace, /^\.story-ring-mine \{ border: var\(--st-ring-mine\) dashed var\(--color-line-strong\); \}/m);
+  assert.match(css, /MSGR-11\.252-DESKTOP nit 1 declined[\s\S]*\.stories-mine\[data-own-story="active"\] \.story-ring-mine \{/);
+});
+
 test('MSGR-23.19 window.msgr is read at each call, not captured at load', async () => {
   const u = await load({ stories: [text('late')], lateBridge: true });
   u.window.msgr = Object.freeze({ invoke: u.invoke });

@@ -1,0 +1,170 @@
+# MSGR-11.252-DESKTOP pre-fix red run.
+# Base: 3af459f93b62d5ad34920f10fcf8a863ec54a382 (git archive); overlaid tests only: test/my-story-ui.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs.
+# Command: node --test test/my-story-ui.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 1 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-11.252 N2
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✔ MSGR-23.19 AC2 no unexpired story: the row is data-own-story none and the plus is in the markup at the avatar (5.105667ms)
+✔ MSGR-23.19 AC1 an active story: the row is active and the preview is the newest story as textContent only (1.849458ms)
+✔ MSGR-23.19 AC1 a media story previews as its image (2.724334ms)
+✔ MSGR-23.19 AC2 the last story expiring, or a failed call, returns the row to none and empties the preview (1.965542ms)
+✔ MSGR-23.19 AC3 a click on the profile image opens the viewer on the FIRST story and Next walks forward (3.120833ms)
+✔ MSGR-23.19 AC4 a click outside the image opens the composer, never the viewer (1.203333ms)
+✔ MSGR-23.19 AC3 a keyboard or assistive-technology activation of the row (detail 0) opens the viewer (1.143625ms)
+✔ MSGR-23.19 with no story a keyboard activation still opens the composer (1.064334ms)
+✔ MSGR-23.19 a preview answered none is not re-requested while the store revision stays the same (1.480958ms)
+✔ MSGR-23.19 a preview answered protected (busy or mid-read protection) is asked again on the next poll at the same revision (1.228917ms)
+✔ MSGR-23.19 with no story a click on the image still reaches the composer opener (1.054541ms)
+✔ MSGR-23.19 AC1 AC2 the shipped stylesheet puts the plus at the bottom-LEFT and draws the active ring only for an active story (0.602791ms)
+✖ MSGR-11.252 N2: the preview tile takes the story typography weight and leading the viewer tile uses (0.776875ms)
+✖ MSGR-11.252 N1 (control): the none state draws no story ring; the dashed outline is workspace.css's MSGR-23.4 placeholder (1.088792ms)
+✔ MSGR-23.19 window.msgr is read at each call, not captured at load (1.253333ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 13
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 168.214458
+
+✖ failing tests:
+
+test at test/my-story-ui.test.mjs:226:1
+✖ MSGR-11.252 N2: the preview tile takes the story typography weight and leading the viewer tile uses (0.776875ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /font-weight:\s*var\(--sc-text-weight\)/. Input:
+  
+  '\n' +
+    '  width: 100%;\n' +
+    '  height: 100%;\n' +
+    '  box-sizing: border-box;\n' +
+    '  display: flex;\n' +
+    '  align-items: center;\n' +
+    '  justify-content: center;\n' +
+    '  padding: 2px;\n' +
+    '  overflow: hidden;\n' +
+    '  text-align: center;\n' +
+    '  font-size: var(--own-tile-size);\n' +
+    '  line-height: 1.1;\n' +
+    '  font-family: var(--font-display);\n' +
+    '  color: var(--sc-ink);\n' +
+    '  background: var(--sc-bg-moss);\n'
+  
+      at TestContext.<anonymous> (file://<base>/test/my-story-ui.test.mjs:230:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n  width: 100%;\n  height: 100%;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 2px;\n  overflow: hidden;\n  text-align: center;\n  font-size: var(--own-tile-size);\n  line-height: 1.1;\n  font-family: var(--font-display);\n  color: var(--sc-ink);\n  background: var(--sc-bg-moss);\n',
+    expected: /font-weight:\s*var\(--sc-text-weight\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/my-story-ui.test.mjs:241:1
+✖ MSGR-11.252 N1 (control): the none state draws no story ring; the dashed outline is workspace.css's MSGR-23.4 placeholder (1.088792ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /MSGR-11\.252-DESKTOP nit 1 declined[\s\S]*\.stories-mine\[data-own-story="active"\] \.story-ring-mine \{/. Input:
+  
+  '.story-media-dialog {\n' +
+    '  width: min(90vw, var(--sc-panel-width));\n' +
+    '  border-radius: var(--sc-panel-radius);\n' +
+    '  box-sizing: border-box;\n' +
+    '  padding: var(--space-4);\n' +
+    '  border: var(--ws-line) solid var(--color-line);\n' +
+    '  color: var(--color-text);\n' +
+    '  background: var(--color-surface);\n' +
+    '}\n' +
+    '.story-media-dialog::backdrop { background: var(--sc-scrim); }\n' +
+    '.story-media-dialog img, .story-media-dialog video {\n' +
+    '  display: block;\n' +
+    '  max-width: 100%;\n' +
+    '  max-height: 60vh;\n' +
+    '  margin-inline: auto;\n' +
+    '}\n' +
+    '.story-media-actions { display: flex; gap: var(--space-2); }\n' +
+    '.story-media-actions button { min-height: var(--size-control); }\n' +
+    '#story-own-thumbnail {\n' +
+    '  position: absolute;\n' +
+    '  inset: var(--st-initials-inset);\n' +
+    '  overflow: hidden;\n' +
+    '  border-radius: var(--st-initials-radius);\n' +
+    '}\n' +
+    '#story-own-thumbnail :is(img, video) {\n' +
+    '  display: block;\n' +
+    '  width: 100%;\n' +
+    '  height: 100%;\n' +
+    '  object-fit: cover;\n' +
+    '}\n' +
+    '#stories-photos, .story-media-actions button, #story-media-file { font: inherit; }\n' +
+    '\n' +
+    "/* MSGR-23.19-DESKTOP: the My story row's profile image. Plus badge: design/msgr/Stories.dc.html line 34 (24 px box, 9 px radius, accent\n" +
+    "   fill (the accent FADE, as every accent fill since MSGR-27.16), on-accent ink, 3 px border in the card's colour, 12 px icon at stroke 3), mirrored to the bottom-LEFT as the ticket says. */\n" +
+    ':root { --own-add-size: 24px; --own-add-radius: 9px; --own-add-border: 3px; --own-add-offset: -4px; --own-add-icon: 12px; --own-add-stroke: 3px; --own-tile-size: 0.5rem; }\n' +
+    '.story-own-add {\n' +
+    '  position: absolute;\n' +
+    '  left: var(--own-add-offset);\n' +
+    '  bottom: var(--own-add-offset);\n' +
+    '  width: var(--own-add-size);\n' +
+    '  height: var(--own-add-size);\n' +
+    '  box-sizing: border-box;\n' +
+    '  border: var(--own-add-border) solid var(--color-neutral-1);\n' +
+    '  border-radius: var(--own-add-radius);\n' +
+    '  background: var(--color-accent-fade);\n' +
+    '  color: var(--color-on-accent);\n' +
+    '  display: flex;\n' +
+    '  align-items: center;\n' +
+    '  justify-content: center;\n' +
+    '}\n' +
+    '.story-own-add .icon { width: var(--own-add-icon); height: var(--own-add-icon); fill: none; stroke: currentColor; stroke-width: var(--own-add-stroke); }\n' +
+    '/* Active: the DesktopStories.dc.html New ring (the existing --st-ring-new token), no plus. */\n' +
+    '.stories-mine[data-own-story="active"] .story-ring-mine { border: var(--st-ring-new) solid var(--color-accent); }\n' +
+    '.stories-mine[data-own-story="active"] .story-own-add { display: none; }\n' +
+    "/* A text story's preview tile: its background word and font, with story-compose.css's six backgrounds. */\n" +
+    '#story-own-thumbnail .story-own-tile {\n' +
+    '  width: 100%;\n' +
+    '  height: 100%;\n' +
+    '  box-sizing: border-box;\n' +
+    '  display: flex;\n' +
+    '  align-items: center;\n' +
+    '  justify-content: center;\n' +
+    '  padding: 2px;\n' +
+    '  overflow: hidden;\n' +
+    '  text-align: center;\n' +
+    '  font-size: var(--own-tile-size);\n' +
+    '  line-height: 1.1;\n' +
+    '  font-family: var(--font-display);\n' +
+    '  color: var(--sc-ink);\n' +
+    '  background: var(--sc-bg-moss);\n' +
+    '}\n' +
+    '#story-own-thumbnail .story-own-tile[data-background="ocean"] { background: var(--sc-bg-ocean); }\n' +
+    '#story-own-thumbnail .story-own-tile[data-background="plum"] { background: var(--sc-bg-plum); }\n' +
+    '#story-own-thumbnail .story-own-tile[data-background="clay"] { background: var(--sc-bg-clay); }\n' +
+    '#story-own-thumbnail .story-own-tile[data-background="ink"] { background: var(--sc-bg-ink); }\n' +
+    '#story-own-thumbnail .story-own-tile[data-background="rose"] { background: var(--sc-bg-rose); }\n' +
+    '#story-own-thumbnail .story-own-tile[data-font="body"] { font-family: var(--font-body); }\n' +
+    '#story-own-thumbnail .story-own-tile[data-font="mono"] { font-family: var(--font-mono); }\n' +
+    "/* The viewer's stage shows a text story as a full tile in the composer's story typography (story-compose.css --sc-text-*); the tile grows\n" +
+    '   past its min-height for a long body (up to 700 characters), and a long word wraps.\n' +
+    "   Named gaps (hasDesign false, no artboard draws the preview or the own viewer): the preview tile's 0.5rem (8 px) text and 2 px padding,\n" +
+    "   and the viewer tile's 12rem min-height, are layout-derived values with no design or token source. */\n" +
+    '#story-own-stage .story-own-tile { min-height: 12rem; display: flex; align-items: center; justify-content: center; padding: var(--space-4); box-sizing: border-box; text-align: center;\n' +
+    '  font-family: var(--font-display); font-size: var(--sc-text-size); font-weight: var(--sc-text-weight); line-height: var(--sc-text-leading);\n' +
+    '  overflow-wrap: anywhere; color: var(--sc-ink); background: var(--sc-bg-moss); }\n' +
+    '#story-own-stage .story-own-tile[data-background="ocean"] { background: var(--sc-bg-ocean); }\n' +
+    '#story-own-stage .story-own-tile[data-background="plum"] { background: var(--sc-bg-plum); }\n' +
+    '#story-own-stage .story-own-tile[data-background="clay"] { background: var(--sc-bg-clay); }\n' +
+    '#story-own-stage .story-own-tile[data-background="ink"] { background: var(--sc-bg-ink); }\n' +
+    '#story-own-stage .story-own-tile[data-background="rose"] { background: var(--sc-bg-rose); }\n' +
+    '#story-own-stage .story-own-tile[data-font="body"] { font-family: var(--font-body); }\n' +
+    '#story-own-stage .story-own-tile[data-font="mono"] { font-family: var(--font-mono); }\n'
+  
+      at TestContext.<anonymous> (file://<base>/test/my-story-ui.test.mjs:247:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `.story-media-dialog {\n  width: min(90vw, var(--sc-panel-width));\n  border-radius: var(--sc-panel-radius);\n  box-sizing: border-box;\n  padding: var(--space-4);\n  border: var(--ws-line) solid var(--color-line);\n  color: var(--color-text);\n  background: var(--color-surface);\n}\n.story-media-dialog::backdrop { background: var(--sc-scrim); }\n.story-media-dialog img, .story-media-dialog video {\n  display: block;\n  max-width: 100%;\n  max-height: 60vh;\n  margin-inline: auto;\n}\n.story-media-actions { display: flex; gap: var(--space-2); }\n.story-media-actions button { min-height: var(--size-control); }\n#story-own-thumbnail {\n  position: absolute;\n  inset: var(--st-initials-inset);\n  overflow: hidden;\n  border-radius: var(--st-initials-radius);\n}\n#story-own-thumbnail :is(img, video) {\n  display: block;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n#stories-photos, .story-media-actions button, #story-media-file { font: inherit; }\n\n/* MSGR-23.19-DESKTOP: the My story row's profile image. Plus badge: design/msgr/Stories.dc.html line 34 (24 px box, 9 px radius, accent\n   fill (the accent FADE, as every accent fill since MSGR-27.16), on-accent ink, 3 px border in the card's colour, 12 px icon at stroke 3), mirrored to the bottom-LEFT as the ticket says. */\n:root { --own-add-size: 24px; --own-add-radius: 9px; --own-add-border: 3px; --own-add-offset: -4px; --own-add-icon: 12px; --own-add-stroke: 3px; --own-tile-size: 0.5rem; }\n.story-own-add {\n  position: absolute;\n  left: var(--own-add-offset);\n  bottom: var(--own-add-offset);\n  width: var(--own-add-size);\n  height: var(--own-add-size);\n  box-sizing: border-box;\n  border: var(--own-add-border) solid var(--color-neutral-1);\n  border-radius: var(--own-add-radius);\n  background: var(--color-accent-fade);\n  color: var(--color-on-accent);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n}\n.story-own-add .icon { width: var(--own-add-icon); height: var(--own-add-icon); fill: none; stroke: currentColor; stroke-width: var(--own-add-stroke); }\n/* Active: the DesktopStories.dc.html New ring (the existing --st-ring-new token), no plus. */\n.stories-mine[data-own-story="active"] .story-ring-mine { border: var(--st-ring-new) solid var(--color-accent); }\n.stories-mine[data-own-story="active"] .story-own-add { display: none; }\n/* A text story's preview tile: its background word and font, with story-compose.css's six backgrounds. */\n#story-own-thumbnail .story-own-tile {\n  width: 100%;\n  height: 100%;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 2px;\n  overflow: hidden;\n  text-align: center;\n  font-size: var(--own-tile-size);\n  line-height: 1.1;\n  font-family: var(--font-display);\n  color: var(--sc-ink);\n  background: var(--sc-bg-moss);\n}\n#story-own-thumbnail .story-own-tile[data-background="ocean"] { background: var(--sc-bg-ocean); }\n#story-own-thumbnail .story-own-tile[data-background="plum"] { background: var(--sc-bg-plum); }\n#story-own-thumbnail .story-own-tile[data-background="clay"] { background: var(--sc-bg-clay); }\n#story-own-thumbnail .story-own-tile[data-background="ink"] { background: var(--sc-bg-ink); }\n#story-own-thumbnail .story-own-tile[data-background="rose"] { background: var(--sc-bg-rose); }\n#story-own-thumbnail .story-own-tile[data-font="body"] { font-family: var(--font-body); }\n#story-own-thumbnail .story-own-tile[data-font="mono"] { font-family: var(--font-mono); }\n/* The viewer's stage shows a text story as a full tile in the composer's story typography (story-compose.css --sc-text-*); the tile grows\n   past its min-height for a long body (up to 700 characters), and a long word wraps.\n   Named gaps (hasDesign false, no artboard draws the preview or the own viewer): the preview tile's 0.5rem (8 px) text and 2 px padding,\n   and the viewer tile's 12rem min-height, are layout-derived values with no design or token source. */\n#story-own-stage .story-own-tile { min-height: 12rem; display: flex; align-items: center; justify-content: center; padding: var(--space-4); box-sizing: border-box; text-align: center;\n  font-family: var(--font-display); font-size: var(--sc-text-size); font-weight: var(--sc-text-weight); line-height: var(--sc-text-leading);\n  overflow-wrap: anywhere; color: var(--sc-ink); background: var(--sc-bg-moss); }\n#story-own-stage .story-own-tile[data-background="ocean"] { background: var(--sc-bg-ocean); }\n#story-own-stage .story-own-tile[data-background="plum"] { background: var(--sc-bg-plum); }\n#story-own-stage .story-own-tile[data-background="clay"] { background: var(--sc-bg-clay); }\n#story-own-stage .story-own-tile[data-background="ink"] { background: var(--sc-bg-ink); }\n#story-own-stage .story-own-tile[data-background="rose"] { background: var(--sc-bg-rose); }\n#story-own-stage .story-own-tile[data-font="body"] { font-family: var(--font-body); }\n#story-own-stage .story-own-tile[data-font="mono"] { font-family: var(--font-mono); }\n`,
+    expected: /MSGR-11\.252-DESKTOP nit 1 declined[\s\S]*\.stories-mine\[data-own-story="active"\] \.story-ring-mine \{/,
+    operator: 'match',
+    diff: 'simple'
+  }

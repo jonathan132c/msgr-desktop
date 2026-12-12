@@ -104,8 +104,11 @@ for (const { name, report } of reports) {
   test(`MSGR-23.19 ${name}: before a post the row has the dashed ring and the bottom-left plus; two posts make it active with the newest preview; the image opens the first story, the rest of the row New story`, () => {
     const m = report.measurements.myStory;
     assert.ok(m, 'the report drove the My story flow');
-    assert.deepEqual(myStoryVerdict(m), [true, true, true, true]);
+    assert.deepEqual(myStoryVerdict(m), [true, true, true, true, true]);
     assert.deepEqual([m.none.state, m.none.ring.width, m.none.ring.style, m.none.plus.box.w, m.none.plus.box.h, m.none.thumbnail], ['none', '2px', 'dashed', 24, 24, 0]);
+    // MSGR-11.252: the none row draws the line-strong placeholder, never the accent story ring; the preview tile has the viewer tile's weight and 1.15 leading.
+    assert.deepEqual([m.none.ring.color === m.colors.lineStrong, m.none.ring.color !== m.colors.accent, m.active.tile.weight, m.active.tile.weight === m.viewer.stageWeight], [true, true, '700', true]);
+    assert.ok(Math.abs(parseFloat(m.active.tile.leading) / parseFloat(m.active.tile.size) - 1.15) <= 0.02, 'the preview leading is --sc-text-leading');
     assert.ok(Math.abs(m.none.plus.box.x - (m.none.avatar.x - 4)) <= 1 && Math.abs(m.none.plus.box.bottom - (m.none.avatar.bottom + 4)) <= 1, 'the plus sits at the image\'s bottom-left');
     assert.deepEqual(m.posts.map((p) => p.audience), ['my-story', 'my-story'], 'two posts through New story');
     assert.deepEqual([m.active.state, m.active.ring.style, m.active.ring.color === m.colors.accent, m.active.plus.shown, m.active.tile.text], ['active', 'solid', true, false, 'Second story']);
