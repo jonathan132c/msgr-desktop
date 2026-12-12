@@ -144,3 +144,53 @@ test('MSGR-27.15 accent surfaces: the primary button, the sent bubble and the se
     assert.equal(computed('workspace.css', '.msg-own', 'color', ctx), hex(ctx, 'on-accent'), `${ctx.name}: sent text`);
   }
 });
+
+// MSGR-11.256-DESKTOP nit 2: an aria-disabled voice action inside a RECEIVED bubble sits on the recv fade, where --color-muted is
+// below 4.5:1 (dark recv-1 about 3.2), so it takes --color-recv-muted like the bubble's meta, file size and file state (its border
+// follows through currentColor). The sent bubble and the speed select keep --color-muted. Pre-fix red run retained as
+// fixtures/tokens/retained/msgr-11-256-prefix-red.log (fixtures/tokens/prefix-red-msgr-11-256.mjs <base>).
+const recvVoice = '.msg-bubble .msg-voice .msg-file-action[aria-disabled="true"]', plainVoice = '.msg-voice .msg-file-action[aria-disabled="true"]';
+const specificity = (selector) => (selector.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) ?? []).length; // classes + attributes + pseudo-classes (no ids here)
+function voiceInkFindings(c) {
+  const out = [];
+  for (const ctx of c.contexts) {
+    const ink = c.computed('workspace.css', recvVoice, 'color', ctx);
+    if (ink !== expected[ctx.mode].meta) out.push(`${ctx.name}: ${recvVoice} color ${ink}`);
+  }
+  return out;
+}
+
+test('MSGR-11.256 N2: an aria-disabled voice action inside a received bubble is recv-muted in every context, at 4.5:1 on both recv stops', () => {
+  assert.deepEqual(voiceInkFindings(cascade), []);
+  for (const ctx of contexts) {
+    const ink = computed('workspace.css', recvVoice, 'color', ctx);
+    assert.equal(ink, expected[ctx.mode].meta, ctx.name);
+    for (const stop of ['recv-1', 'recv-2']) assert.ok(contrastRatio(ink, hex(ctx, stop)) >= 4.5, `${ctx.name}: ${ink} on ${stop}`);
+  }
+  // Premise control: the old ink (--color-muted) really is below 4.5:1 on the dark recv-1 stop, so the nit is real.
+  assert.ok(contrastRatio(artifact.color.muted.dark, artifact.color['recv-1'].dark) < 4.5, 'muted on dark recv-1 is below 4.5:1');
+});
+
+test('MSGR-11.256 N2 cascade: the new rule beats the plain voice-action rule by specificity and by source order', () => {
+  const recv = declared('workspace.css', recvVoice, 'color'), plain = declared('workspace.css', plainVoice, 'color');
+  assert.ok(recv && plain, 'both rules exist');
+  assert.equal(specificity(recvVoice), 4); assert.equal(specificity(plainVoice), 3);
+  assert.ok(recv.rule.line > plain.rule.line, 'later in the sheet');
+  assert.match(recv.value, /^var\(--color-recv-muted\)$/);
+});
+
+test('MSGR-11.256 N2 no-change pins: the plain voice action and the speed select keep --color-muted, no sent-bubble override exists', () => {
+  for (const selector of [plainVoice, '.msg-voice-speed[aria-disabled="true"]']) assert.match(declared('workspace.css', selector, 'color').value, /^var\(--color-muted\)$/, selector);
+  const own = cascade.componentRules.filter((r) => r.file === 'workspace.css' && !r.context.media && r.selectors.some((s) => s.includes('.msg-own') && s.includes('.msg-file-action') && s.includes('aria-disabled')));
+  assert.deepEqual(own.map((r) => r.line), [], 'no .msg-own aria-disabled voice action rule');
+  // The speed select is declined (not remapped): it rests on its own flat --color-raised fill, where --color-muted already meets 4.5:1.
+  for (const mode of ['dark', 'light']) assert.ok(contrastRatio(artifact.color.muted[mode], artifact.color.raised[mode]) >= 4.5, `${mode}: muted on raised`);
+  for (const ctx of contexts) assert.equal(computed('workspace.css', '.msg-voice-speed[aria-disabled="true"]', 'background', ctx), norm(resolve('var(--color-raised)', ctx.vars)), ctx.name);
+});
+
+test('MSGR-11.256 N2 broken candidate: with the recv-muted voice rule removed the guard goes red', async () => {
+  const css = sheets['workspace.css'];
+  const without = css.replace(/^\.msg-bubble \.msg-voice \.msg-file-action\[aria-disabled="true"\] \{[^}]*\}\n/m, '');
+  assert.notEqual(without, css, 'the mutation applied');
+  assert.ok(voiceInkFindings(await loadCascade(root, { 'workspace.css': without })).length > 0, 'the missing rule is refused');
+});

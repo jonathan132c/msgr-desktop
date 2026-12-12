@@ -76,13 +76,40 @@ test('MSGR-27.6 AC2: primary and muted text meet 4.5:1 against both stops of the
     for (const stop of ['neutral-1', 'neutral-2']) assert.ok(contrastRatio(hexOf(ctx, token), hexOf(ctx, stop)) >= 4.5, `${ctx.name}: ${selector} ${token} on ${stop}`);
   }
   // Inherited / meta inks: the received bubble (now the recv fade, MSGR-27.15) declares no colour of its own and its meta is recv-muted;
-  // the plain meta and My story card's sub line are muted.
+  // the plain meta and My story card's sub line are muted. The author line and mention inks are checked below on the recv stops.
   assert.equal(declared('workspace.css', '.msg-bubble', 'color'), null);
   assert.match(declared('workspace.css', '.msg-bubble .msg-meta', 'color').value, /var\(--color-recv-muted\)/);
   assert.match(declared('workspace.css', '.msg-meta', 'color').value, /var\(--color-muted\)/);
   assert.match(declared('workspace.css', '.stories-mine-sub', 'color').value, /var\(--color-muted\)/);
-  for (const ctx of contexts) for (const name of ['ink-blue', 'accent']) for (const stop of ['neutral-1', 'neutral-2'])
-    assert.ok(contrastRatio(ctx.vars[`--color-${name}`], ctx.vars[`--color-${stop}`]) >= 4.5, `${ctx.name}: ${name} (author line, mention) on ${stop}`);
+  // MSGR-11.256-DESKTOP nit 3: the author line (ink-blue) and the mention (accent) sit on the RECEIVED bubble, so they are judged on
+  // its recv-1 / recv-2 stops (read from the bubble's declared fade, never the neutral ones, which no bubble rests on since MSGR-27.15).
+  assert.deepEqual(authorInkFindings(cascade), []);
+});
+
+/** The author-line and mention inks on the stops of the surface they sit on, as a list of failures (empty = green). */
+function authorInkFindings(c) {
+  const bubble = c.declared('workspace.css', '.msg-bubble', 'background')?.value ?? '';
+  const fadeName = /^var\(--color-([\w-]+)\)$/.exec(bubble)?.[1];
+  const stopNames = (artifact.gradient[fadeName]?.stops ?? []).map((s) => /^\{color\.([\w-]+)\}$/.exec(s.ref)?.[1]);
+  if (stopNames.length !== 2 || stopNames.some((n) => !n)) return [`the received bubble background ${bubble} names no two-stop fade`];
+  const out = [], hexOf = (ctx, name) => norm(resolve(`var(--color-${name})`, ctx.vars));
+  for (const ctx of c.contexts) for (const [selector, token] of [['.msg-author', 'ink-blue'], ['.mention', 'accent']]) {
+    const ink = c.computed('workspace.css', selector, 'color', ctx);
+    if (ink !== hexOf(ctx, token)) out.push(`${ctx.name}: ${selector} color ${ink}, not --color-${token}`);
+    for (const stop of stopNames) {
+      const ratio = ink ? contrastRatio(ink, hexOf(ctx, stop)) : 0;
+      if (ratio < 4.5) out.push(`${ctx.name}: ${selector} on ${stop} is ${ratio}`);
+    }
+  }
+  return out;
+}
+test('MSGR-11.256 N3: the author line and mention inks meet 4.5:1 on the received bubble\'s recv stops, and a muted author line is refused', async () => {
+  assert.deepEqual(authorInkFindings(cascade), []);
+  assert.equal(contexts.length, 6);
+  // Broken candidate (the red proof: production already complies): the author line on --color-muted is below 4.5:1 on dark recv-1.
+  const css = sheets['workspace.css'], muted = css.replace(/(\.msg-author \{[^}]*?color: )var\(--color-ink-blue\)/, '$1var(--color-muted)');
+  assert.notEqual(muted, css, 'the mutation applied');
+  assert.ok(authorInkFindings(await loadCascade(root, { 'workspace.css': muted })).length > 0, 'a muted author line is refused');
 });
 
 // The inventory sweep (task 2): every plain rule filling a surface / surface-2 / raised background is either converted to the fade
@@ -297,5 +324,50 @@ skip('MSGR-11.237 N1 measured: the current layout digest\'s retained report carr
     const report = JSON.parse(await readFile(new URL(name, dir), 'utf8'));
     assert.equal(report.checks.find((c) => c.name === layout.ariaDisabledPressCheck)?.pass, true, `${name}: the aria-disabled press check ran and passed`);
     for (const theme of ['dark', 'light']) assert.equal(layout.ariaDisabledVerdict(theme, report.measurements.ariaDisabledPress?.[theme]), true, `${name} ${theme}`);
+  }
+});
+
+// ---- MSGR-11.256-DESKTOP nit 1: the received bubble's rest, System mode included, is measured again (recvBubbleCheck). ----
+const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+skip('MSGR-11.256 N1: the expected recv literals are the artifact\'s recv-1 / recv-2 / recv-muted / muted, converted to rgb()', () => {
+  for (const mode of ['dark', 'light']) {
+    const c = (name) => rgbOf(artifact.color[name][mode]);
+    assert.equal(layout.recvFadeExpected[mode], `linear-gradient(135deg, ${c('recv-1')} 0%, ${c('recv-2')} 100%)`, `${mode}: recv fade`);
+    assert.equal(layout.recvMutedExpected[mode], c('recv-muted'), `${mode}: recv-muted`);
+    assert.equal(layout.mutedExpected[mode], c('muted'), `${mode}: muted`);
+  }
+  assert.equal(layout.recvBubbleTarget.selector, '#transcript .msg:not(.msg-own) .msg-bubble');
+  assert.ok(!layout.neutralFadeTargets.some((t) => t.name === layout.recvBubbleTarget.name), 'the neutral matrix keeps the bubble out (MSGR-27.15)');
+});
+skip('MSGR-11.256 N1: the received-bubble verdict accepts a good measurement and refuses the 27.15-era bubble, a System that ignores the OS, a missing entry, a muted voice ink, a border that does not follow, a changed control and a running animation', () => {
+  const good = (theme) => ({ theme, probe: layout.recvFadeExpected[theme], bubble: { image: layout.recvFadeExpected[theme], border: '0px', running: 0 },
+    voice: { ink: layout.recvMutedExpected[theme], border: layout.recvMutedExpected[theme] }, ownVoice: { ink: layout.mutedExpected[theme], border: layout.mutedExpected[theme] },
+    system: ['dark', 'light'].map((os) => ({ os, probe: layout.recvFadeExpected[os], image: layout.recvFadeExpected[os], voiceInk: layout.recvMutedExpected[os] })) });
+  for (const theme of ['dark', 'light']) {
+    const m = good(theme), other = theme === 'dark' ? 'light' : 'dark';
+    assert.equal(layout.recvBubbleVerdict(theme, m), true);
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, bubble: { ...m.bubble, image: layout.neutralFadeExpected[theme] } }), false, 'the bubble on the neutral fade');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, bubble: { ...m.bubble, image: layout.recvFadeExpected[other] } }), false, 'the other theme\'s fade');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, system: m.system.map((s) => ({ ...s, image: layout.recvFadeExpected.dark })) }), false, 'System ignores the OS scheme');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, system: m.system.map((s) => ({ ...s, voiceInk: layout.mutedExpected[s.os] })) }), false, 'System voice ink on --color-muted');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, system: m.system.slice(0, 1) }), false, 'a System entry is missing');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, system: undefined }), false, 'no System entries');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, voice: { ...m.voice, ink: layout.mutedExpected[theme] } }), false, 'the voice ink on --color-muted (nit 2 regression)');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, voice: { ...m.voice, border: layout.mutedExpected[theme] } }), false, 'the border does not follow the ink');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, ownVoice: { ...m.ownVoice, ink: layout.recvMutedExpected[theme] } }), false, 'the sent-bubble control changed');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, bubble: { ...m.bubble, running: 1 } }), false, 'an animation is still running');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, bubble: { ...m.bubble, border: '1px' } }), false, 'a bubble border');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, theme: other }), false, 'the wrong theme');
+    assert.equal(layout.recvBubbleVerdict(theme, undefined), false, 'nothing measured');
+  }
+});
+skip('MSGR-11.256 N1 measured: the current layout digest\'s retained report carries a passing received-bubble check, re-derived here for both themes', async () => {
+  const dir = digestDir(reportsBase, await layoutDigest());
+  const names = (await readdir(dir).catch(() => [])).filter((n) => n.endsWith('.json')).sort();
+  assert.ok(names.length > 0, 'no retained layout report for the current layout sources: run `node scripts/source-evidence.mjs`');
+  for (const name of names) {
+    const report = JSON.parse(await readFile(new URL(name, dir), 'utf8'));
+    assert.equal(report.checks.find((c) => c.name === layout.recvBubbleCheck)?.pass, true, `${name}: the received-bubble check ran and passed`);
+    for (const theme of ['dark', 'light']) assert.equal(layout.recvBubbleVerdict(theme, report.measurements.recvBubble?.[theme]), true, `${name} ${theme}`);
   }
 });

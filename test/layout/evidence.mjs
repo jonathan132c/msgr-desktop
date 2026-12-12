@@ -9,7 +9,7 @@ import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
-import { ariaDisabledPressCheck, disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
+import { ariaDisabledPressCheck, disabledPressCheck, neutralFadeCheck, recvBubbleCheck, rowPressCheck } from './neutral-fade.mjs';
 import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 import { shotsDotChecks } from './shots-dot.mjs';
@@ -47,6 +47,8 @@ import { warnFadeCheck } from './warn-fade.mjs';
 // click targets measured before and after, from a controlled bridge (test/layout/my-story.mjs).
 // MSGR-27.10-DESKTOP with the folder delete confirmation's warn-fade Delete button and the folder menu's flat-warn Delete text measured
 // in both themes with their screenshots (test/layout/warn-fade.mjs).
+// MSGR-11.256-DESKTOP with the received bubble's recv fade (explicit and System under each OS scheme) and an aria-disabled voice action's
+// recv-muted ink measured in both themes (test/layout/neutral-fade.mjs recvBubbleCheck).
 export const ticket = 'MSGR-27.10-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
@@ -260,6 +262,7 @@ export const requiredChecks = Object.freeze([
   pressCheck,
   pressMotionCheck,
   neutralFadeCheck,
+  recvBubbleCheck,
   rowPressCheck,
   disabledPressCheck,
   ariaDisabledPressCheck,

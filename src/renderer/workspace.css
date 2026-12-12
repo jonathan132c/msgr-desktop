@@ -535,6 +535,11 @@ button:disabled { cursor: default; }
 /* aria-disabled (never `disabled`, which would drop keyboard focus): muted and inert-looking, still focusable. */
 .msg-voice .msg-file-action[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
 .msg-voice-speed[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
+/* MSGR-11.256-DESKTOP nit 2: inside a RECEIVED bubble the voice action rests on the recv fade, where --color-muted measures under
+   4.5:1 (dark recv-1), so it takes --color-recv-muted like the bubble's meta, file size and file state; its border follows through
+   currentColor. The sent bubble keeps --color-muted (a named gap). The speed select is deliberately NOT remapped (declined): it rests on
+   its own flat --color-raised fill (the flat-fill rule below, MSGR-27.6), where --color-muted already meets 4.5:1. */
+.msg-bubble .msg-voice .msg-file-action[aria-disabled="true"] { color: var(--color-recv-muted); }
 /* MSGR-11.70-DESKTOP: a disabled accent or icon button (New message, Search in chat, Add attachment, Send until their scripts
    enable them) is muted like the existing disabled controls (shell.css #update-install:disabled, .chat-search / .viewer-head
    .button-icon:disabled). No new value, keyed off :disabled alone, so a script enabling a control lifts it. */
