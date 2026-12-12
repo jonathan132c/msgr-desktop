@@ -499,7 +499,8 @@ test('MSGR-20.3 AC2 sound mutes last for this window only and invoke no write ca
     const before = view.calls.length;
     await toggleSoundMute(view, ALICE);
     await view.idle();
-    assert.deepEqual(view.calls.slice(before), [], 'muting is renderer-local: no IPC, storage write or sync');
+    assert.deepEqual(view.calls.slice(before).map(({ channel }) => channel), ['chats.disbandAllowed'],
+      'opening the menu only reads disband availability and muting stays renderer-local');
     // A new renderer over the same encrypted store starts without the old window's sound preference.
     const next = await ui(f, { folders: true }), p = await peer(f);
     assert.equal(next.row(ALICE).dataset.muted, 'false');

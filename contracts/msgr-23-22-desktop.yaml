@@ -1,0 +1,70 @@
+# Blackboard contract record for MSGR-23.22-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# Posting a text story to a CUSTOM LIST from desktop. The story document and its send side are MSGR-23.20-DESKTOP's, unchanged
+# (contracts/msgr-23-20-desktop.yaml sendSide: the docs/content-schema.md story-text vector shared with MSGR-23.4-DESKTOP, Android and
+# iOS); this record adds ONE new stored format, the custom list, with its real producer and consumers, and the five renderer-reachable
+# capabilities that list, offer and save it. test/architecture-record.test.mjs keeps the capability list below and the registry in
+# src/main/security.ts in agreement; test/story-lists-contract.test.mjs pins storedFormats below to the production producer, both
+# consumers and the golden record test/fixtures/stories/story-lists-v1.json.
+# No receipts script: this record publishes no new wire producer (the list is local, never synced, never sent).
+key: MSGR-23.22-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, answers re-derived):
+#   stories.customLists {} -> {count, revision}; stories.customList {index} -> {found, ref, name, meta}: the saved lists, one snapshot per
+#   count call; name is the list's own name, meta the main process's "Custom list · N people" line, ref an opaque per-launch handle.
+#   stories.listCandidates {} -> {count}; stories.listCandidate {index} -> {found, ref, name}: the accepted direct conversations a list
+#   may hold, by opaque per-launch ref and the chat's name only.
+#   stories.createList {name, refs} -> {state saved | unavailable, ref}: refs are candidate refs, space-joined and distinct.
+#   stories.post's audience widens from exactly my-story to my-story or a 32-hex stories.customList ref (the channel is MSGR-23.20's).
+exposedSurface:
+  capabilities:
+    - stories.customLists
+    - stories.customList
+    - stories.listCandidates
+    - stories.listCandidate
+    - stories.createList
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+
+storedFormats:
+  storyLists:
+    format: msgr-story-lists/1
+    location: 'src/main/story-lists.ts: namespace inbox, id story-lists, ONE sealed AES-256-GCM record of the encrypted device store (src/main/device-store.ts; its file name is an HMAC, so neither a list name nor an aci is plaintext at rest)'
+    fields:
+      - format
+      - lists
+    listFields:
+      - id
+      - name
+      - members
+      - createdAt
+    bounds:
+      maxLists: 100
+      nameLength: '1 to 256 code units, trimmed'
+      maxMembers: 500
+      idGrammar: '32 lowercase hex characters, unique per record'
+      memberGrammar: 'a lowercase uuid aci, distinct within a list'
+      createdAt: 'a non-negative safe integer (the injected clock at save)'
+    producer: 'src/main/story-lists.ts createStoryLists().create (stories.createList): re-derives every relayed ref against candidates() at save time, writes exactly this shape through the device store, serialized'
+    consumers:
+      - 'src/main/story-lists.ts lists() and candidates() (stories.customLists, stories.customList, stories.listCandidates, stories.listCandidate): the name, the meta line counted by src/main/stories.ts customListAudiences NOW, an opaque per-launch HMAC ref'
+      - 'src/main/stories-post.ts post() through lists().resolve(ref) (stories.post audience): the saved acis, re-filtered by src/main/stories.ts customListAudience at post time'
+    lifecycle: 'local to this computer: never synced, never sent, no account-sync kind; wiped with the whole device store on unlink or idle expiry (src/main/wipe.ts deletes the store directory)'
+    offSchema: 'fails closed everywhere: nothing is listed, a save answers unavailable, a post to a list ref answers unavailable (My story is unaffected); the record is never overwritten'
+    refs: 'a list ref and a candidate ref are HMAC-SHA256 under an in-memory per-launch key (never stored, exported or logged), so a ref from an earlier launch is unknown (stories.post answers refused with nothing sent)'
+
+postAudience: 'stories.post audience is my-story or a per-launch 32-hex stories.customList ref; a list ref resolves to its saved acis, which src/main/stories.ts customListAudience filters at post time by the same acceptedDirect rule a received story is admitted by'
+
+sendSide:
+  reuses: 'contracts/msgr-23-20-desktop.yaml sendSide, unchanged: the story-text vector encoded once by src/main/messages-codec.ts encodeStory, sealed per recipient device by messages.ts storyLane, sent under envelope type story through delivery.ts sendNow, 409/410 corrected by messages-policy.ts correctDirectDevices, at most 2 corrections per recipient'
+  audience: 'src/main/stories.ts customListAudience over the list''s stored acis: acceptedDirect keeps a member only while not blocked (messages-policy.ts blockDecides), not a synced pending conversation, a known direct chat and not this account; so a member blocked or pending since saving is not reached'
+  document: 'the same story document as My story: no new field, no list name or id in any envelope; no fifth vector'
+  outcome: 'every remaining recipient reached = posted (none = posted with no request); otherwise failed and an identical retry to the SAME audience reuses the timestamp and reaches only the unreached; the same content sent to another audience (My story or another list) is a new post with a new timestamp'
+  privacy: 'end-to-end encrypted per device; no list name, member name, aci, ref or key is logged; the relay sees only ciphertext; the renderer never receives an aci or a list id'
+
+prerequisites:
+  blockedBy: 'MSGR-14.10-DESKTOP, MSGR-14.20-DESKTOP, MSGR-23.4-DESKTOP (the acceptance rule and the story document), MSGR-23.20-DESKTOP (the audience resolution and fan-out this extends)'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/StoryCompose.dc.html (claude.ai artifact JFYEPyG36XYffcSr2oavRU): the Send to card, 48 px rows, a 1 px line, radio 20 px / 2 px / 10 px, title 15 px 600, sub 12 px muted'
+  namedGaps: 'no artboard for the New custom list row or its dialog (the dialog reuses DesktopAddMembers.dc.html''s 56 px row, 14 px radius and 22 px / 7 px / 2 px check box, named in src/renderer/story-compose.css); the group story row ships with MSGR-23.10-DESKTOP; a list cannot be edited, renamed or deleted in this ticket; the dialog''s copy is renderer copy'
+  deferredObservations: 'NOT established here: a live phone receiving a desktop story posted to a custom list over the live relay, the dialog in the packaged production window, and a screen-reader pass'

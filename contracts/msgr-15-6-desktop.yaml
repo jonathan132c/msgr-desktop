@@ -1,0 +1,85 @@
+# Blackboard contract record for MSGR-15.6-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/groups-add-capability.test.mjs pins the schema; test/groups-add-contract.test.mjs pins
+# every dependsOn fact to the production codec (src/main/groups-codec.ts encodeMembersPatchBody) and to msgr-server's route
+# constants and its patch rule (src/groups/routes.ts ROSTER_MEMBER_ROLES / PERMISSION_LEVELS, group-store.ts patch, read from the
+# sibling checkout when present).
+key: MSGR-15.6-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, shapes in
+# src/main/groups-security.ts, handlers in src/main/groups-members-boundary.ts). A group chat crosses only as the chat list's
+# opaque row ref, a person only as an opaque per-launch person ref (HMAC-SHA256 of groupId + aci under an in-memory key: ONE ref per
+# person, the same on both tabs).
+#   groups.addCandidates {ref} -> {found, allowed, count, rows [{ref, name, line, tab recent | contacts, member}]}: the Add members
+#     dialog's people; `allowed` false and no rows while this account may not add; a person on the stored roster is `member`
+#   groups.addMembers {ref, refs (space-joined person refs, 1..999, distinct)} -> {state added | forbidden | stale | invalid |
+#     offline | unavailable, notice}: `notice` is the "You added <first names>" sentence on `added` and '' otherwise
+# MSGR-15.4's groups.members answer is WIDENED with the REQUIRED boolean `add` (this account may add members now: an admin, or a
+# member while permissions.addMembers is `members`; false while not found; true whenever `manage` is). No aci, group id, key,
+# revision or conversation id is accepted or returned.
+exposedSurface:
+  capabilities:
+    - groups.addCandidates
+    - groups.addMembers
+  registrationApi: false
+  recoveryKeyApi: false
+
+# No published wire is added and no account-sync kind is proposed.
+exposes: []
+
+dependsOn:
+- name: msgr-server-patch-group-request-v1
+  requires:
+    fields:
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+    wire:
+      revision:
+        name: revision
+        nullable: false
+        optional: false
+      members:
+        name: members
+        nullable: false
+        optional: true
+    roles:
+    - admin
+    - member
+    - pending
+    levels:
+    - admins
+    - members
+- name: msgr-server-group-record-response-v1
+  requires:
+    fields:
+    - id
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+
+consumes:
+  patchRules: 'msgr-server group-store.ts patch (MSGR-6.1): a members list is a FULL replacement roster; adding an aci needs permissions.addMembers (satisfies(callerRole, addMembers): an admin always, a member only at level members, a pending member never; adding an admin needs admin; a new member cannot be pending); the revision is checked first (409 REVISION_MISMATCH {revision}); routes.ts answers a refusal as 403 FORBIDDEN and an invalid change (an account the server does not know, a roster over 1,000) as 400 VALIDATION_FAILED'
+  bodies: 'desktop writes {revision, members [{aci, role}]}: the WHOLE stored roster in stored order plus each added aci as role member, never admin or pending, never permissions or stateCiphertext, at the stored revision'
+  groupKey: 'the MSGR-15.3 groupKey document (msgr-ios content-schema.md "groupKey": {groupId, key, kind, revision, v}) 1:1 to ONLY the added people, at the answered revision, through the same message-lane hand-off Create uses (src/main/group-key-handoff.ts)'
+
+design:
+  authorization: 'groups.addMembers re-derives this account''s role and the addMembers level from the STORED roster in the main process at Confirm time (never the dialog''s snapshot) and answers forbidden with ZERO network calls for a caller who may not add, whatever the renderer sent (forged IPC included); every relayed person ref is then re-derived against the people offered NOW (an unknown, own, now-blocked or no-longer-offered ref refuses the call whole); a ref already on the roster answers stale with no request; the relay''s 403 is the same distinct forbidden; a hidden button or a closed dialog is no authority'
+  consistency: 'ONE PATCH at the stored revision; a 200 applies the roster (each added person exactly once, as member) at the answered revision into the applied linked state (sync.ts queue) so chats.ts, messages-group.ts and groups.info read it unchanged; a 409 re-GETs once and applies the fresher record only when its stateCiphertext authenticates under the held group key (stale); 403 / 400 apply nothing, write no row and send no key'
+  journal: 'one sealed inbox/group-add msgr-group-add/1 {format, groupId, revision, added} is written BEFORE the PATCH; a 200 ends it only after the applied roster, the history row and the key hand-off; no answer keeps it and resume() (every authenticated reconnect) settles it from ONE GET: the record lists every journalled aci above the journal revision -> apply it (when authenticated), write the same deterministic row, hand the key over, end it; a record without them, a 404 or the handler''s own not-a-member 403 ends it adding nothing; any other 403 or no answer keeps it; an off-schema journal fails closed and is never overwritten'
+  systemRow: 'ONE history slot {id system-added:<groupId>:<journal revision + 1>, outgoing false, text empty, expiresAt null, notice "You added <first names>"} (msgr-ios AddMembersPresenter.systemRow: Mara / Mara and Jonas / Mara, Jonas and Dad, blank = Unknown) in the group''s conversation: shown as a system row, never indexed, quoted, edited, reacted to or counted unread, never sent anywhere'
+  convergence: 'the phone and the other members converge on the server record (the roster with the added people at the bumped revision), which msgr-ios MSGR-6.3 refreshes on Group info and before each group send; NO account-sync kind is published or proposed for group membership; the added people learn the group key from the 1:1 groupKey document'
+
+namedGaps:
+  ownDevices: 'this account''s other devices get no groupKey from this add (as MSGR-15.3: they learn the group from the phone''s snapshot); a phone snapshot naming the group under another conversation id can list it twice'
+  otherMembersRow: 'the other members'' clients write their own "<name> added <name>" row when their refresh reads the new record; this computer writes only its own "You added ..." row'
+  layout: 'no measured-geometry proof of the dialog: its presence, disabled and checked states are DOM state tests, and its --gr-add-* values are pinned statically against design/exports/DesktopAddMembers.dc.html (src/renderer/groups.css)'
+  designBoard: 'the board''s design/msgr directory holds an older Desktop.dc.html (no Add members button, "Ines Vidal added Priya Lal") and no DesktopAddMembers.dc.html; this repo''s verbatim exports design/exports/Desktop.dc.html and DesktopAddMembers.dc.html (pinned by contracts/msgr-12-3-desktop.yaml) are the references used'
+
+evidence:
+  local: 'npm run check runs test/groups-add.test.mjs, test/groups-add-capability.test.mjs, test/groups-add-ui.test.mjs and test/groups-add-contract.test.mjs over the production path with only msgr-server''s group routes faked; the pre-fix red run is retained as test/fixtures/groups/retained/msgr-15-6-prefix-red.log and the broken-candidate guard proof as test/fixtures/groups/retained/msgr-15-6-broken-candidate.log'
+  incomplete: 'a live relay and phone / member-device convergence on the shared record (and the other members'' "added" rows) remain INCOMPLETE, never passed'

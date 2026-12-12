@@ -44,10 +44,10 @@
     for (let n = node; n && n !== transcript; n = n.parentNode) if (n.parentNode === transcript) return n.dataset?.messageRef ? n : null;
     return null;
   };
-  // The bubble's text: its first child, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP) and a leading quote
-  // block (search.js, MSGR-11.89-DESKTOP).
+  // The bubble's text: its first child, after a leading link-preview card (preview.js, MSGR-11.103-DESKTOP), a leading quote
+  // block (search.js, MSGR-11.89-DESKTOP) and a group row's author line (search.js, MSGR-6.11-DESKTOP: the chip quotes the text).
   const textOf = (row) => Array.from((row.className === 'msg-own' ? row : row.children[0])?.children ?? [])
-    .find((c) => c.className !== 'msg-preview' && c.className !== 'msg-quote')?.textContent ?? '';
+    .find((c) => c.className !== 'msg-preview' && c.className !== 'msg-quote' && c.className !== 'msg-author')?.textContent ?? '';
   const quotable = (row) => row !== null && row.parentNode === transcript && row.dataset.quotable !== 'false' && textOf(row).trim() !== '';
   /** The chip's author: the row's sender exactly as messages.list attributes it (search.js data-sender), so a group member is
    * named as the sent quote will name them; only a row without that name falls back (You / the direct chat's title / Someone). */

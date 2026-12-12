@@ -1,0 +1,47 @@
+# Blackboard contract record for MSGR-30.3-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/chats-capability.test.mjs pins the widened chats.list and chats.contact schemas to src/main/security.ts;
+# test/verified-badge.test.mjs and test/verified-badge-ui.test.mjs prove the behavior through the production dispatcher and the
+# verbatim renderer scripts; the verification state itself is MSGR-15.2-DESKTOP's (contracts/msgr-15-2-desktop.yaml), whose
+# verifySync this piece widens only to admit identityKey '' (verification turned off; test/safety-contract.test.mjs pins it).
+key: MSGR-30.3-DESKTOP
+
+# No new capability channel, preload surface, storage record or wire field. The capability change is one REQUIRED boolean on
+# two existing responses (MSGR-13.2-DESKTOP):
+#   chats.list {index} -> {..., verified: boolean}: the listed DIRECT row's contact has its safety number marked verified now
+#     (safety-numbers.ts verifiedPeers(): a pinned key, no change open, and the account-state verify:<aci> equal to that key, the
+#     rule status() answers 'verified' by); false for a group, Note to Self, an unverified, changed or unavailable contact and
+#     for a missing row.
+#   chats.contact {index} -> {..., verified: boolean}: the same flag for a New message / Add members picker contact; false for a
+#     missing one.
+# chats.status's revision moves exactly once when a row's or a contact's `verified` changes (it digests the rows and contacts),
+# which is the renderer's ONE change event (the bridge has no push): a trusted Mark as verified here, a phone's verifySync, the
+# phone turning verification off (verifySync with identityKey ''), a superseding verifySync naming another key, or a safety
+# number change each reach every open window on its next poll.
+# No aci, key, safety number or conversation id crosses for it, and a poll still builds the chat list once (one overview(), no
+# members() read for the badge).
+exposedSurface:
+  capabilities: []
+  widenedResponses:
+    - chats.list.verified
+    - chats.contact.verified
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Consumed: the account-state verify:<aci> key (the desktop-PROPOSED verifySync of contracts/msgr-15-2-desktop.yaml, last writer
+# wins) and the pinned peer identity. One widening of that proposed document, no new field: identityKey may be '' = verification
+# turned off on another own device (see prerequisites.unverify).
+consumes:
+  verification: 'msgr-15-2-desktop.yaml verifySync / verify:<aci> and the pinned peer identity; identityKey widened to also admit '''' (verification turned off), read-only on desktop'
+proposedWireChanges:
+  - 'verifySync.identityKey: a 33-byte 0x05 key in canonical base64, OR the empty string meaning Mark as verified turned off (inbound; desktop never emits it)'
+
+localState:
+  stored: 'nothing: the badge is derived on every chats.status poll from the existing account state and peer records; no new record, cache or setting'
+  renderer: 'no new authority: verified-badge.js is a classic deferred script with no bridge, storage or network access and one frozen global; the DOM is built with DOM APIs only (no inline style, CSP unchanged); chats.js, ui.js and groups.js read the new field as they read the others'
+  noLog: 'nothing in safety-numbers.ts, chats-boundary.ts, verified-badge.js, chats.js or groups.js logs'
+
+prerequisites:
+  designExport: 'design/exports/DesktopContactInfo.dc.html (verbatim board export, provenance.json): the seal and check paths, the vfade gradient stops, stroke weights 3 and 2.4, 16 px at right and bottom -5 px of a list avatar'
+  colour: 'named gap: the story asks for a clear blue badge, but the committed tokens are monochrome (MSGR-27.16); the badge takes the tokens (accent-1 / accent-2 fade, bg ring, on-accent check) and the artboard''s blue values are not imported'
+  headerSize: 'the ticket sizes the header and contact profile badge to the name''s line height (1lh); the artboard draws 18 px beside its name and no badge beside the contact panel''s name, so its 6 px name gap is reused for both'
+  unverify: 'turning Mark as verified OFF arrives as an own-device verifySync whose identityKey is the empty string (the phone''s toggle; account-sync-codec.ts accepts it, the verify:<aci> reducer takes it last-writer-wins, safety-numbers.ts then reads the peer as never verified) and removes the badge everywhere on the next poll; a superseding key or a safety number change removes it too. Desktop adds no un-verify control (no new IPC, the security invariant) and never emits the empty key'

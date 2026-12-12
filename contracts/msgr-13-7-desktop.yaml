@@ -16,6 +16,8 @@ exposedSurface:
   capabilities:
     - chats.pin
     - chats.delete
+    - chats.disbandAllowed
+    - chats.disband
   registrationApi: false
   recoveryKeyApi: false
 

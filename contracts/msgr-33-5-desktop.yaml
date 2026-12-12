@@ -1,0 +1,36 @@
+# Blackboard contract record for MSGR-33.5-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/group-disband-capability.test.mjs (registry, preload, wiring, the forged-IPC refusal), test/group-disband-ui.test.mjs (the button, the
+# confirm, the refusal copy), test/group-disband-send.test.mjs (the DELETE, the 1:1 documents, the wipe) and test/group-disband-failures.test.mjs
+# (403 / network failure / 404 / deadline / no log) prove it through the production dispatcher and services.
+key: MSGR-33.5-DESKTOP
+
+# What this desktop CONSUMES. The wipe routine and the groupDisband codec are MSGR-33.14-DESKTOP's, reused unchanged.
+consumes:
+  disband: 'MSGR-33.1-SERVER: DELETE /v1/groups/{id} (src/groups/routes.ts) -> 204 for an admin (the relay deletes the group, its roster and its invite link in one transaction; every group route then answers 404 for that id); 403 FORBIDDEN "only an admin can disband the group" for anyone else; the handler''s own 404 NOT_FOUND "no such group" for an unknown id'
+  groupDisband: 'msgr-android MSGR-33.13-ANDROID / msgr-ios MSGR-33.15-IOS docs/content-schema.md group-disband; vector {"groupId":"00000000-0000-4000-8000-0000000000aa","kind":"groupDisband","timestamp":1800000000000,"v":1} (messages-codec.ts encodeGroupDisband, unchanged)'
+  wipe: 'MSGR-33.14-DESKTOP group-wipe.ts wipe(groupId): THE one local wipe of a group, run for the admin''s own copy after the sends'
+
+exposedSurface:
+  capabilities:
+    - groups.disband
+  registrationApi: false
+  recoveryKeyApi: false
+# groups.disband {ref} -> {schemaVersion 1, state disbanded | forbidden | offline | gone | unavailable}; the ref is the chat list's opaque row
+# ref of a GROUP chat. No aci, groupId, key or revision crosses either way.
+
+behavior:
+  authorization: 'THE privileged check: this account''s role is re-derived from the STORED roster (the listed group chat, chats.ts listedChat) in group-disband-send.ts before anything that could reach the network; a member, a pending member or a roster this account is not on answers forbidden with ZERO requests, a forged renderer call included. A malformed ref or a chat that is not a group is refused whole; a chat not listed, an unlinked or stopped service, an unreadable own-device set or a message path that is down answers unavailable, again before any request'
+  order: 'ONE DELETE /v1/groups/<id> first. Only a 204 goes on. 403 -> forbidden and any unproven outcome (never sent, a lost answer, 5xx, a bare or router 404, no client) -> offline, with NOTHING written, sealed or sent; the relay handler''s own 404 -> gone (the group client''s observer has started the wipe; no document is sent for a disband this call did not make). After the 204: the document to every device of the last-known roster, then THE wipe, then disbanded'
+  recipients: 'the stored ACTIVE members (never a pending one) other than this account, captured BEFORE the DELETE, every device of each; plus this account''s other devices (the persisted own-device set; the sending device never)'
+  peers: '1:1, ordinary session encryption, PUT /v1/messages/<aci> through the message path''s lane (messages.ts pinLane queue: the same seal as a text, a durable outbox entry, retained and re-sent after a reconnect when it cannot be sealed now); the 409 / 410 device corrections are messages.ts''s. No history row, activity entry, request, receipt or notification, so no 1:1 conversation is created or touched'
+  envelopeType: 'the libsignal form: `ciphertext` (SignalMessage) on a session the peer has answered, `prekey` (PreKeySignalMessage) on one it has not (a first message ever); the same rule every desktop 1:1 send follows, so a receiver dispatching on the type reads both. The AC3 fixture makes every recipient answer once, so every item there is literally `ciphertext`'
+  ownDevices: 'sealed on the initial sync''s queue through the own-device sessions (a session installed from GET /v1/keys/<own aci>/<device> when none is held or a 410 named it) and sent with delivery.ts sendNow (ephemeral, id group-disband-<timestamp>, destination this aci): a 409 adds the devices it names missing and drops the extra ones (never this device, never the primary), a 410 refreshes the device, at most 2 re-sends, each send bounded by 10 s on the injected timer; unreached own devices do not change the answer'
+  document: 'one groupDisband (groupId, kind, timestamp, v) at the message lane''s unique stamp, the shared codec''s padded sorted-key bytes, zeroed after use'
+  ui: 'groups-members.js: Disband group (a destructive button below Leave group) only while the roster is ready AND groups.members says manage; a trusted click opens the modal #group-disband-confirm ("Disband <group name>?" from the chat row''s title, the warning copy, Cancel with the focus, a destructive Disband); Cancel, Escape and an untrusted Disband send nothing; only a trusted Disband sends ONE groups.disband. A 403 shows "Only admins can disband this group", a network failure "Couldn''t disband the group. Try again."; neither changes the roster or the UI state'
+  noLog: 'nothing in group-disband-send.ts, group-disband-boundary.ts, groups-ports.ts (delete) or the renderer part logs: no group name, message text or key reaches a log line (test/group-disband-failures.test.mjs captures console and stdout / stderr)'
+
+namedGaps:
+  - 'no disband or confirm artboard: the dialog reuses the folder confirm (workspace.css .folder-confirm); the success copy ("You disbanded the group.") and the `gone` copy ("This group no longer exists.") are renderer copy, not the ticket''s'
+  - 'the own-device sends are ephemeral and this service keeps no journal: a quit or socket loss right after the 204 leaves the hint unsent to own devices and to peers not yet queued; the DELETE is the truth and every other client wipes on its own group route''s 404 (MSGR-33.14-DESKTOP). A peer''s entry is durable once queued'
+  - 'a blocked member, or one whose changed safety number is unaccepted, is a recipient like any member (the contract says every member); its entry waits retained until the change is accepted'
+  - 'live relay and phone / member convergence are INCOMPLETE here: MSGR-33.1-SERVER''s routes are the transcribed fake at the HTTP edge (fixtures/groups/relay.mjs, msgr-server src/groups/routes.ts 405-426)'

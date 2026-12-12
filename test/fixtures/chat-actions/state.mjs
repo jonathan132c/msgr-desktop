@@ -13,6 +13,7 @@ import { createChatLayout } from '../../../dist/main/chat-layout.js';
 import { chatLayoutBoundary } from '../../../dist/main/chat-layout-boundary.js';
 import { chatsBoundary } from '../../../dist/main/chats-boundary.js';
 import { chatRef } from '../../../dist/main/chats.js';
+import { createConversationDisbands } from '../../../dist/main/conversation-disbands.js';
 import { createReceipts } from '../../../dist/main/receipts.js';
 import { messagesBoundary } from '../../../dist/main/messages-boundary.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
@@ -27,7 +28,7 @@ export { entrypoint };
 export const pinDoc = (timestamp, scope, target, pinned) => ({ v: 1, kind: 'convPinSync', timestamp, scope, target, pinned });
 
 /** Composes the production actions + boundary (and the chat list boundary, and messages.read through receipts.ts) over harness `h`. */
-export function composeActions(h) {
+export function composeActions(h, disbandSend) {
   const link = { linked: true };
   let newest = vector.timestamp + 1000;
   const actions = createChatActions({ store: () => h.store(), linked: () => link.linked, ownAci: () => h.ctx.aci, chats: () => h.chats, search: () => h.search,
@@ -41,8 +42,15 @@ export function composeActions(h) {
   const folders = createChatFolders({ store: () => h.store(), linked: () => link.linked, ownAci: () => h.ctx.aci, members: () => h.chats.members(),
     emit: (event) => h.account.emit(event), now: () => h.clock.now });
   const layout = createChatLayout({ store: () => h.store(), linked: () => link.linked, rows: () => h.chats.rows().map((r) => r.ref) });
+  const disbands = disbandSend ? createConversationDisbands({
+    store: h.store, auth: () => h.ctx.deviceAuth(), ownAci: () => h.ctx.aci, chats: h.chats, actions,
+    groups: { wipe: async () => 'unavailable' }, mailbox: h.mailbox, exclusive: (work) => h.sync.exclusive(work), send: disbandSend,
+  }) : null;
   const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now), ...chatActionsBoundary(() => actions), ...chatFoldersBoundary(() => folders),
-    ...chatLayoutBoundary(() => layout), 'messages.read': messagesBoundary(() => null, () => receipts)['messages.read'] });
+    ...chatLayoutBoundary(() => layout), 'messages.read': messagesBoundary(() => null, () => receipts)['messages.read'],
+    'chats.disbandAllowed': ({ ref }) => ({ schemaVersion: 1, done: disbands?.allowed(ref) ?? false }),
+    'chats.disband': async ({ ref }) => ({ schemaVersion: 1, done: await disbands?.disband(ref) ?? false }),
+  });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
@@ -71,10 +79,10 @@ export function composeActions(h) {
 }
 
 /** Linked, the vector applied; the phone has read everything sent so far. */
-export async function actionsFixture() {
+export async function actionsFixture(disbandSend) {
   const h = await pairedHarness();
   try {
-    const a = composeActions(h);
+    const a = composeActions(h, disbandSend);
     await a.settled('fixture settled');
     await h.phoneReads();
     return { ...a, cleanup: () => h.cleanup() };

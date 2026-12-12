@@ -1,0 +1,39 @@
+# Blackboard contract record for MSGR-33.14-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/group-disband-contract.test.mjs pins the groupDisband vector (docs/content-schema.md, copied from msgr-android) to
+# src/main/messages-codec.ts encodeGroupDisband / decodePeerDocument; test/group-disband.test.mjs, test/group-route-404.test.mjs and
+# test/group-wipe-ui.test.mjs prove the behavior through the production receive / group-client paths and the production dispatcher.
+key: MSGR-33.14-DESKTOP
+
+# The shared content document this desktop CONSUMES (and writes, for MSGR-33.5-DESKTOP's disband to reuse): msgr-android MSGR-33.13-ANDROID
+# owns the bytes; msgr-ios MSGR-33.15-IOS reads and writes the same; the server contract is MSGR-33.1-SERVER.
+contentDocument:
+  kind: groupDisband
+  fields: 'groupId (lowercase uuid), timestamp (non-negative integer, ms): both required, a sorted-key document (groupId, kind, timestamp, v)'
+  vectors:
+    group-disband: '{"groupId":"00000000-0000-4000-8000-0000000000aa","kind":"groupDisband","timestamp":1800000000000,"v":1}'
+  vectorSource: 'docs/content-schema.md group-disband (104 bytes, padded 160), byte-identical to msgr-android docs/content-schema.md and present in msgr-ios docs/content-schema.md'
+  reading: 'unknown fields ignored; a non-lowercase-uuid groupId or a missing / non-integer timestamp is malformed whole; under a typing or story envelope tag, or inside a group envelope, it is unsupported'
+
+# The relay signal: a group route's own handler 404 for a group the relay no longer holds (msgr-server src/groups/routes.ts: 404
+# NOT_FOUND "no such group"). The router's route-not-found 404 (src/server/app.ts) and a bare 404 are NOT this and never wipe.
+consumes:
+  noSuchGroup: 'MSGR-33.1-SERVER: GET / PATCH /v1/groups/<id> answer {error: {code NOT_FOUND, message "no such group", requestId}} once the admin disbanded the group (DELETE /v1/groups/<id> -> 204)'
+  groupDisband: 'msgr-android MSGR-33.13-ANDROID / msgr-ios MSGR-33.15-IOS docs/content-schema.md group-disband'
+
+behavior:
+  hint: 'a received groupDisband never acts alone: a group not held, a sender who is not an active member of the held group, a group-tagged envelope and a group whose check is already pending make NO request; otherwise ONE GET /v1/groups/<id>: 200 or 403 drops the document, the handler 404 wipes, an unanswered request or a bare 404 keeps the hint for the next authenticated connect (no timer)'
+  anyRoute: 'any GET / PATCH the production group client (groups-ports.ts httpsGroups) sees answered with the handler 404 for a held group wipes it; a group send (PUT /v1/groups/<id>/messages) answered 404 has no body to verify and triggers the same GET check'
+  ownDevices: 'an own device''s groupDisband arrives as an ordinary prekey / ciphertext envelope from this aci with no group tag (never `sync`); sync.ts opens exactly those and hands over ONLY a groupDisband'
+  wipe: 'ONE routine (group-wipe.ts wipe(groupId)), reused unchanged by MSGR-33.5-DESKTOP: conversation, every message, reaction, pin, edit, draft, attachment file, group key, sender keys, unsent group sends, stories and OS notifications; no system row; never a 1:1 conversation, request or notification'
+
+exposedSurface:
+  capabilities: []
+  registrationApi: false
+  recoveryKeyApi: false
+# No new IPC channel and no renderer authority: the open chat closes by ui.js observing #chat-rows (chats.js drops a row chats.list no
+# longer lists).
+
+localState:
+  stored: 'two sealed journals in the encrypted store: inbox/group-disband msgr-group-disband/1 {format, pending: [groupId]} (checks waiting for the next connect) and inbox/group-wipe msgr-group-wipe/1 {format, pending: [{groupId, conversations, messages, ids}]} (a wipe in progress, written before any destructive step); both emptied when done, off-schema fails closed and is never overwritten'
+  residual: 'delivered ciphertext envelopes in the mailbox rotate out on their own bound (undecryptable once the keys go); the search manifest keeps the conversation id with 0 segments; sealed 1:1 hand-offs already queued may still flush'
+  noLog: 'nothing in group-wipe.ts, group-disband.ts, groups-ports.ts, sync.ts or ui.js logs: no group name, message text, key or id reaches a log line'

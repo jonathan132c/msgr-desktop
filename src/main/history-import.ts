@@ -1,6 +1,7 @@
 import { deletedIds, messageKey } from './account-sync-reducers.js';
 import type { AttachmentRoutes, SignedTransfer } from './attachment-ports.js';
 import { attachmentFormat, attachmentNamespace, attachmentRecordId, storedAttachmentId } from './attachments.js';
+import { directCutoff } from './conversation-cutoff.js';
 import type { Chats } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { sealedLength } from './attachments-codec.js';
@@ -251,6 +252,7 @@ export function createHistoryImport(ports: HistoryPorts): HistoryImport {
     const gone = deletedIds(store);
     for (const m of manifest.messages) {
       const c = conversations.get(m.conversationId)!;
+      if (c.kind === 'direct' && c.peerAci && m.timestamp <= (directCutoff(store, c.peerAci) ?? -1)) continue;
       const author = m.direction === 'outgoing' ? ownAci : m.senderAci ?? (c.kind === 'direct' ? c.peerAci : null);
       if (author === null) continue;
       const id = messageKey(author, m.timestamp);

@@ -1,0 +1,19 @@
+# MSGR-15.6-DESKTOP review round 1 (PRRT_kwDOVVY93c7CtGeS, PRRT_kwDOVVY93c7CtGeV): the new tests run against the PRE-FIX src/main/groups-add.ts (head 2aa0f18), npm run build then:
+# node --test --test-name-pattern="review|text rules" test/groups-add.test.mjs
+✖ MSGR-15.6 text rules: first names joined as the phone says them; recency on the injected local clock, weeks Monday to Sunday (0.955334ms)
+✖ MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): long names keep the "You added ..." row within the history bound; the key reaches every added person and the journal ends (1894.192916ms)
+✖ MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): a history write that fails never blocks the key hand-off or the journal; the next add goes through (2007.088084ms)
+✖ MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeV): the dialog's people cost a constant number of linked-state reads however many people there are (3809.525792ms)
+ℹ tests 4
+ℹ pass 0
+ℹ fail 4
+✖ failing tests:
+✖ MSGR-15.6 text rules: first names joined as the phone says them; recency on the injected local clock, weeks Monday to Sunday (0.955334ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+✖ MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): long names keep the "You added ..." row within the history bound; the key reaches every added person and the journal ends (1894.192916ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+✖ MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeS): a history write that fails never blocks the key hand-off or the journal; the next add goes through (2007.088084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+✖ MSGR-15.6 review (PRRT_kwDOVVY93c7CtGeV): the dialog's people cost a constant number of linked-state reads however many people there are (3809.525792ms)
+  AssertionError [ERR_ASSERTION]: 40 people read the linked state as often as 2 (83 vs 7)
+  83 !== 7

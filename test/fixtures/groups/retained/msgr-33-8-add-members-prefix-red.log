@@ -1,0 +1,166 @@
+TAP version 13
+# Subtest: MSGR-33.8: every Add members row carries allowsShots from ONE profile read over the deduped people; a missing, throwing or non-Set reader shows nobody
+not ok 1 - MSGR-33.8: every Add members row carries allowsShots from ONE profile read over the deduped people; a missing, throwing or non-Set reader shows nobody
+  ---
+  duration_ms: 4086.352458
+  type: 'test'
+  location: '/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/desktop-msgr-33-8-desktop/test/groups-add-capability.test.mjs:116:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    recent Alice Liddell
+    + actual - expected
+    
+    + undefined
+    - false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/desktop-msgr-33-8-desktop/test/groups-add-capability.test.mjs:124:41)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-33.8 (UI): Add members marks the avatar of a person who allows screenshots on both tabs and on the selected chip, and nobody else
+not ok 2 - MSGR-33.8 (UI): Add members marks the avatar of a person who allows screenshots on both tabs and on the selected chip, and nobody else
+  ---
+  duration_ms: 4108.462459
+  type: 'test'
+  location: '/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/desktop-msgr-33-8-desktop/test/groups-add-ui.test.mjs:93:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Recent chats: only Dora wears the dot
+    + actual - expected
+    
+      [
+        [
+          'Alice Liddell',
+    +     undefined,
+    -     'false',
+          0
+        ],
+        [
+          'Dora Vance',
+    +     undefined,
+    +     0
+    -     'true',
+    -     1
+        ]
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      0: 'Alice Liddell'
+      1: 'false'
+      2: 0
+    1:
+      0: 'Dora Vance'
+      1: 'true'
+      2: 1
+  actual:
+    0:
+      0: 'Alice Liddell'
+      2: 0
+    1:
+      0: 'Dora Vance'
+      2: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/desktop-msgr-33-8-desktop/test/groups-add-ui.test.mjs:100:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-33.8 R1: a relay answer carrying flagsCiphertext still resolves name, about and avatar (the key list is no longer closed on it)
+ok 3 - MSGR-33.8 R1: a relay answer carrying flagsCiphertext still resolves name, about and avatar (the key list is no longer closed on it)
+  ---
+  duration_ms: 4152.072583
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 R2 / R3: an msgr-profile/1 record still reads (no flag), is re-resolved once and picks up a stored flag; a /2 record keeps the unchanged shortcut
+ok 4 - MSGR-33.8 R2 / R3: an msgr-profile/1 record still reads (no flag), is re-resolved once and picks up a stored flag; a /2 record keeps the unchanged shortcut
+  ---
+  duration_ms: 253.573334
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 review nit: a legacy /1 record whose updatedAt is unchanged keeps its stored avatar (no transfer, no decode) and only re-reads the flag
+not ok 5 - MSGR-33.8 review nit: a legacy /1 record whose updatedAt is unchanged keeps its stored avatar (no transfer, no decode) and only re-reads the flag
+  ---
+  duration_ms: 266.378583
+  type: 'test'
+  location: '/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/desktop-msgr-33-8-desktop/test/shots-dot.test.mjs:73:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the first launch after upgrade fetches no avatar again
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/desktop-msgr-33-8-desktop/test/shots-dot.test.mjs:84:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.8 R4: an unreadable flag is no dot and never a decrypt outcome; an unreadable name keeps today's decrypt and leaves the record
+ok 6 - MSGR-33.8 R4: an unreadable flag is no dot and never a decrypt outcome; an unreadable name keeps today's decrypt and leaves the record
+  ---
+  duration_ms: 193.698292
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8: the profile revision, and chats.status's, move exactly once per flag change (a flags-only change moves updatedAt too)
+ok 7 - MSGR-33.8: the profile revision, and chats.status's, move exactly once per flag change (a flags-only change moves updatedAt too)
+  ---
+  duration_ms: 265.880209
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 allowsShots(): fail closed per aci, and an unchanged poll re-validates no record
+ok 8 - MSGR-33.8 allowsShots(): fail closed per aci, and an unchanged poll re-validates no record
+  ---
+  duration_ms: 251.226125
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 R5: only a direct person row or picker contact can carry the dot, whatever the reader names; a throwing or non-Set reader shows nobody
+ok 9 - MSGR-33.8 R5: only a direct person row or picker contact can carry the dot, whatever the reader names; a throwing or non-Set reader shows nobody
+  ---
+  duration_ms: 172.577375
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 profiles.view: a person's own avatar reads the flag; a group row, Note to Self as listed and a found:false answer never do
+ok 10 - MSGR-33.8 profiles.view: a person's own avatar reads the flag; a group row, Note to Self as listed and a found:false answer never do
+  ---
+  duration_ms: 360.668708
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 AC5: nothing the flag touches logs a name, key, ciphertext or the flag document
+ok 11 - MSGR-33.8 AC5: nothing the flag touches logs a name, key, ciphertext or the flag document
+  ---
+  duration_ms: 378.60625
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 AC5: no console call in the flag's source, and the contract record names what it widens and depends on
+ok 12 - MSGR-33.8 AC5: no console call in the flag's source, and the contract record names what it widens and depends on
+  ---
+  duration_ms: 0.8185
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 R10 / R11: the size-gated files stay within their limits and the field name passes the capability rule
+ok 13 - MSGR-33.8 R10 / R11: the size-gated files stay within their limits and the field name passes the capability rule
+  ---
+  duration_ms: 0.427625
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 10
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6461.431625

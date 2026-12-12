@@ -1,0 +1,1037 @@
+{
+  "ticket": "MSGR-12.1-DESKTOP",
+  "platform": "darwin",
+  "arch": "arm64",
+  "osVersion": "26.6.2",
+  "electron": "45.0.0",
+  "sourceDigest": "19f9470bab48db45384af95793dd91fa5c47674a5ff7ae9f967f492af30387b1",
+  "startedAt": "2026-12-09T09:02:35.938Z",
+  "checks": [
+    {
+      "name": "canary: production entrypoint loaded",
+      "pass": true,
+      "observed": "file:///<repo>/dist/renderer/index.html"
+    },
+    {
+      "name": "canary: renderer executes probes",
+      "pass": true,
+      "observed": "executeJavaScript round trip"
+    },
+    {
+      "name": "no Node globals in the renderer",
+      "pass": true,
+      "observed": "undefined,undefined,undefined,undefined"
+    },
+    {
+      "name": "window.open is denied (returns null)",
+      "pass": true,
+      "observed": true
+    },
+    {
+      "name": "window.open creates no window",
+      "pass": true,
+      "observed": {
+        "before": 1,
+        "after": 1
+      }
+    },
+    {
+      "name": "navigation to a remote origin is denied",
+      "pass": true,
+      "observed": {
+        "willNavigate": "https://example.com/",
+        "rendererUrl": "file:///<repo>/dist/renderer/index.html",
+        "webContentsUrl": "file:///<repo>/dist/renderer/index.html",
+        "didNavigate": null
+      }
+    },
+    {
+      "name": "navigation to an OS file is denied",
+      "pass": true,
+      "observed": {
+        "willNavigate": "file:///etc/hosts",
+        "rendererUrl": "file:///<repo>/dist/renderer/index.html",
+        "webContentsUrl": "file:///<repo>/dist/renderer/index.html",
+        "didNavigate": null
+      }
+    },
+    {
+      "name": "renderer fetch of a remote origin is unavailable",
+      "pass": true,
+      "observed": "rejected:TypeError"
+    },
+    {
+      "name": "renderer fetch of an OS file is unavailable",
+      "pass": true,
+      "observed": "rejected:TypeError"
+    },
+    {
+      "name": "renderer fetch of the compiled main process is unavailable",
+      "pass": true,
+      "observed": "rejected:TypeError"
+    },
+    {
+      "name": "renderer XMLHttpRequest of the compiled main process is unavailable",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "renderer WebSocket to a remote origin is unavailable",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "bridge surface is exactly window.msgr.invoke",
+      "pass": true,
+      "observed": {
+        "keys": [
+          "invoke"
+        ],
+        "frozen": true,
+        "ipc": "undefined"
+      }
+    },
+    {
+      "name": "canary: baseline global scan saw Chromium globals",
+      "pass": true,
+      "observed": 1237
+    },
+    {
+      "name": "the preload adds exactly one global, msgr (no registration or recovery-key surface)",
+      "pass": true,
+      "observed": [
+        "msgr"
+      ]
+    },
+    {
+      "name": "canary: request filter admits the bundled entrypoint",
+      "pass": true,
+      "observed": "loaded"
+    },
+    {
+      "name": "request filter cancels a main-process load of the compiled main process",
+      "pass": true,
+      "observed": "ERR_BLOCKED_BY_CLIENT"
+    },
+    {
+      "name": "request filter cancels a main-process load of an OS file",
+      "pass": true,
+      "observed": "ERR_BLOCKED_BY_CLIENT"
+    },
+    {
+      "name": "request filter cancels a main-process load of a remote origin",
+      "pass": true,
+      "observed": "ERR_BLOCKED_BY_CLIENT"
+    },
+    {
+      "name": "unknown capability fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "registration request fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "recovery-key request fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "malformed payload fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "null payload fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "canary: reviewed capability round-trips the exact schema",
+      "pass": true,
+      "observed": "resolved:{\"schemaVersion\":1,\"boundary\":\"native-stub\"}"
+    },
+    {
+      "name": "forged messages.openUrl requests fail closed and never reach the OS opener",
+      "pass": true,
+      "observed": {
+        "spied": true,
+        "forged": [
+          "rejected:Error",
+          "rejected:Error",
+          "rejected:Error",
+          "rejected:Error"
+        ],
+        "externals": []
+      }
+    },
+    {
+      "name": "diagnostics consent defaults to opted out with no crash collection",
+      "pass": true,
+      "observed": "resolved:{\"schemaVersion\":1,\"optIn\":false,\"collectingThisSession\":false}"
+    },
+    {
+      "name": "diagnostics toggle renders the persisted default (off)",
+      "pass": true,
+      "observed": {
+        "checked": false,
+        "status": "Crash reports are off."
+      }
+    },
+    {
+      "name": "diagnostics opt-in through the toggle persists to the profile",
+      "pass": true,
+      "observed": {
+        "toggle": {
+          "checked": true,
+          "status": "Crash reports are collected on this device only."
+        },
+        "persisted": "{\"schemaVersion\":1,\"optIn\":true}"
+      }
+    },
+    {
+      "name": "diagnostics opt-out through the toggle persists to the profile",
+      "pass": true,
+      "observed": {
+        "toggle": {
+          "checked": false,
+          "status": "Crash reports are off."
+        },
+        "persisted": "{\"schemaVersion\":1,\"optIn\":false}"
+      }
+    },
+    {
+      "name": "malformed diagnostics consent request fails closed",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "diagnostics: opted out, a real renderer crash holding canaries leaves no crash artifact",
+      "pass": true,
+      "observed": {
+        "held": 10,
+        "reason": "killed",
+        "artifacts": [
+          "diagnostics-consent.json",
+          "diagnostics-key.bin"
+        ],
+        "scanned": 53,
+        "leaks": []
+      }
+    },
+    {
+      "name": "diagnostics: persisted consent and crash records are authenticated ciphertext",
+      "pass": true,
+      "observed": {
+        "consentSealed": true,
+        "crashSealed": true,
+        "consentPlaintext": false,
+        "crashPlaintext": false,
+        "crashLinesDecrypted": 1
+      }
+    },
+    {
+      "name": "diagnostics: opted in, a real renderer crash holding canaries leaves one redacted record, no canary and no minidump",
+      "pass": true,
+      "observed": {
+        "held": 10,
+        "reason": "killed",
+        "artifacts": [
+          "crash-reports/crashes.jsonl",
+          "diagnostics-consent.json",
+          "diagnostics-key.bin"
+        ],
+        "scanned": 54,
+        "leaks": [],
+        "record": [
+          {
+            "event": "renderer.gone",
+            "errorName": null,
+            "errorCode": null,
+            "processType": "renderer",
+            "reason": "killed",
+            "exitCode": 2,
+            "extra": {
+              "appVersion": "45.0.0",
+              "platform": "darwin",
+              "arch": "arm64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "production updater is wired and stays unconfigured (no network) without a release trust root",
+      "pass": true,
+      "observed": {
+        "state": "unconfigured",
+        "reason": "",
+        "offeredVersion": "",
+        "notes": "",
+        "scheduled": false,
+        "release": {
+          "state": "unconfigured",
+          "reason": "missing"
+        }
+      }
+    },
+    {
+      "name": "update UI renders the production unconfigured state",
+      "pass": true,
+      "observed": {
+        "state": "unconfigured",
+        "text": "Updates\nAutomatic updates are not configured for this build.\nInstall update",
+        "version": "",
+        "notes": "",
+        "installVisible": false
+      }
+    },
+    {
+      "name": "update.status refuses a malformed payload",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "update.install refuses a malformed payload",
+      "pass": true,
+      "observed": "rejected:Error"
+    },
+    {
+      "name": "update UI renders the no-offer state before a verified offer",
+      "pass": true,
+      "observed": {
+        "state": "idle",
+        "text": "Updates\nNo update offered.\nInstall update",
+        "version": "",
+        "notes": "",
+        "installVisible": false
+      }
+    },
+    {
+      "name": "update UI shows the verified offered version and its signed release notes",
+      "pass": true,
+      "observed": {
+        "before": {
+          "state": "idle",
+          "text": "Updates\nNo update offered.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        },
+        "after": {
+          "state": "ready",
+          "text": "Updates\nAn update is ready to install.Version 1.1.0Version 1.1.0\nFaster linking and fixed notification badges.\nInstall update",
+          "version": "Version 1.1.0",
+          "notes": "Version 1.1.0\nFaster linking and fixed notification badges.",
+          "installVisible": true
+        }
+      }
+    },
+    {
+      "name": "tampered update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "verification",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The update failed signature verification.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "wrong-signer update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "verification",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The update failed signature verification.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "rollback update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "rollback",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The offered version is older than the installed version.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "failed-download update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "download",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The download failed.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "failed-verification update metadata never reaches the update UI",
+      "pass": true,
+      "observed": {
+        "snapshot": {
+          "state": "failed",
+          "reason": "verification",
+          "offeredVersion": "",
+          "notes": ""
+        },
+        "shown": {
+          "state": "failed",
+          "text": "Updates\nThe update did not complete. The current version is unchanged. The update failed signature verification.\nInstall update",
+          "version": "",
+          "notes": "",
+          "installVisible": false
+        }
+      }
+    },
+    {
+      "name": "the update UI adds no global and keeps the bridge surface exactly window.msgr.invoke",
+      "pass": true,
+      "observed": {
+        "surface": {
+          "keys": [
+            "invoke"
+          ],
+          "frozen": true
+        },
+        "added": [
+          "msgr"
+        ]
+      }
+    },
+    {
+      "name": "store: production open through the OS secret store succeeds",
+      "pass": true,
+      "observed": "ok"
+    },
+    {
+      "name": "store: reopening through the production path restores seeded protocol/session/profile state and attachment",
+      "pass": true,
+      "observed": {
+        "restored": {
+          "protocol": true,
+          "session": true,
+          "profile": true,
+          "inbox": true
+        },
+        "attachment": true
+      }
+    },
+    {
+      "name": "canary: the byte scan finds planted fixture plaintext and key material",
+      "pass": true,
+      "observed": {
+        "plantedHits": 2
+      }
+    },
+    {
+      "name": "store: userData and crash-path scan finds no fixture plaintext or key material",
+      "pass": true,
+      "observed": {
+        "userDataFiles": 59,
+        "storeFiles": 6,
+        "crashDumpFiles": 0,
+        "hits": 0
+      }
+    },
+    {
+      "name": "store: an unavailable OS secret store (injected) fails closed and writes no fallback file",
+      "pass": true,
+      "observed": {
+        "result": {
+          "ok": false,
+          "reason": "secret-store-unavailable",
+          "recoverable": true
+        },
+        "left": []
+      }
+    },
+    {
+      "name": "store: no recovery-key or registration surface on the store modules",
+      "pass": true,
+      "observed": [
+        "namespaces",
+        "openDeviceStore",
+        "storeDirName",
+        "electronSecretStore"
+      ]
+    },
+    {
+      "name": "link: production composition stays unconfigured (no network) without a server origin",
+      "pass": true,
+      "observed": {
+        "server": {
+          "state": "unconfigured",
+          "reason": "missing"
+        },
+        "prod": {
+          "state": "unconfigured",
+          "reason": "",
+          "qr": "",
+          "uri": ""
+        }
+      }
+    },
+    {
+      "name": "link UI renders the production unconfigured state",
+      "pass": true,
+      "observed": {
+        "state": "unconfigured",
+        "reason": "",
+        "text": "Linking is not configured for this build.",
+        "qrVisible": false,
+        "qr": "",
+        "button": false
+      }
+    },
+    {
+      "name": "link screen has no text input of any kind",
+      "pass": true,
+      "observed": {
+        "link": 0,
+        "page": [
+          "picker-filter:text",
+          "group-create-name:text",
+          "group-create-filter:search",
+          "search-field:search",
+          "chat-search-field:search",
+          "voice-record-device:select-one",
+          "composer-field:textarea",
+          "group-edit-name:text",
+          "group-edit-about:text",
+          "onboarding-name:text",
+          "ob-profile-first:text",
+          "ob-profile-last:text",
+          "ob-profile-about:text",
+          "diagnostics-opt-in:checkbox",
+          "sounds-toggle:checkbox",
+          "folders-rename-name:text",
+          "folders-new-name:text",
+          "username-input:text",
+          "profile-edit-first:text",
+          "profile-edit-last:text",
+          "profile-edit-about:text",
+          "story-text:textarea",
+          "story-link-input:url"
+        ],
+        "foldersHidden": true,
+        "onboardingHidden": true,
+        "usernameHidden": true,
+        "profileHidden": true,
+        "recorderHidden": true,
+        "storyHidden": true
+      }
+    },
+    {
+      "name": "link UI paints the QR of the real ephemeral code (msgr://link URI)",
+      "pass": true,
+      "observed": {
+        "state": "waiting",
+        "text": "Waiting for your phone",
+        "uriShape": "msgr://link?address=<…>&key=<…>"
+      }
+    },
+    {
+      "name": "link UI Show a new code replaces the painted code and discards the old one",
+      "pass": true,
+      "observed": {
+        "changed": true,
+        "oldDiscarded": true,
+        "oldClosed": true
+      }
+    },
+    {
+      "name": "link UI shows the 5-device refusal copy and no linked store remains",
+      "pass": true,
+      "observed": {
+        "refused": {
+          "state": "failed",
+          "reason": "device-limit",
+          "text": "This account already has 5 linked devices",
+          "qrVisible": false,
+          "qr": "",
+          "button": true
+        },
+        "puts": 1
+      }
+    },
+    {
+      "name": "link UI shows ready-for-initial-sync after a phone envelope links, with no secret in the renderer",
+      "pass": true,
+      "observed": {
+        "state": "ready-for-initial-sync",
+        "text": "Linked. Getting your chats ready.",
+        "leaked": 0
+      }
+    },
+    {
+      "name": "unlink: production unlink service stays idle (no authenticated socket) in an unconfigured build",
+      "pass": true,
+      "observed": {
+        "prod": "unlinked",
+        "server": "unconfigured"
+      }
+    },
+    {
+      "name": "unlink UI lists this computer read-only and offers Unlink this computer, dialog closed",
+      "pass": true,
+      "observed": {
+        "state": "linked",
+        "dialogDisplay": "none",
+        "dialogHeight": 0,
+        "openVisible": true,
+        "status": "This computer is linked to your phone."
+      }
+    },
+    {
+      "name": "unlink UI opens the confirm dialog (measured: displayed with height)",
+      "pass": true,
+      "observed": {
+        "state": "linked",
+        "dialogDisplay": "flex",
+        "dialogHeight": 188,
+        "openVisible": true,
+        "status": "This computer is linked to your phone."
+      }
+    },
+    {
+      "name": "unlink UI Cancel closes the dialog and preserves the link and every stored byte",
+      "pass": true,
+      "observed": {
+        "dialog": "none",
+        "state": "ready-for-initial-sync",
+        "deletes": 0
+      }
+    },
+    {
+      "name": "unlink UI Confirm revokes this device, wipes the store and returns every window to the link screen with a fresh code",
+      "pass": true,
+      "observed": {
+        "deletes": 1,
+        "markedBeforeDelete": true,
+        "state": "waiting",
+        "qrVisible": true,
+        "windowsAtEntry": [
+          true,
+          true
+        ],
+        "storeLeft": 1,
+        "leaks": 0
+      }
+    },
+    {
+      "name": "idle UI shows the normal footer before day 38 (measured: displayed, no warning, no launch banner)",
+      "pass": true,
+      "observed": {
+        "state": "ok",
+        "warn": "",
+        "text": "Linked to your phone. This computer unlinks after 45 days without use.",
+        "footerDisplay": "flex",
+        "footerHeight": 42,
+        "footerBackground": "rgb(23, 28, 31)",
+        "bannerDisplay": "none",
+        "bannerHeight": 0
+      }
+    },
+    {
+      "name": "idle UI at day 38 shows the warning footer and the launch banner (measured: warn background, banner displayed with height)",
+      "pass": true,
+      "observed": {
+        "state": "warning",
+        "warn": "true",
+        "text": "Linked to your phone. This computer unlinks in 7 days unless it connects to the internet.",
+        "footerDisplay": "flex",
+        "footerHeight": 42,
+        "footerBackground": "rgb(58, 26, 28)",
+        "bannerDisplay": "flex",
+        "bannerHeight": 42
+      }
+    },
+    {
+      "name": "onboarding AC1: before the phone's state applies, the real window stays on the link screen (neither onboarding nor the workspace)",
+      "pass": true,
+      "observed": {
+        "view": "link",
+        "route": "undecided",
+        "synced": true,
+        "onboarding": false,
+        "username": false,
+        "profile": false,
+        "contacts": false,
+        "workspace": false,
+        "rail": false,
+        "link": true,
+        "field": "empty",
+        "value": "",
+        "nextDisabled": true,
+        "nextText": "Continue",
+        "disc": ".--",
+        "help": "3 to 32 letters, digits or underscores, not starting with a digit.",
+        "focus": "",
+        "contactsText": "\nSkip\nStep 3 of 3Find people you know\nSee which of your contacts already use the app, without handing over your address book.\nMatched on your phone. Numbers are scrambled before anything is sent.\nThis computer never reads an address book. People you know show up in your chat list on their own.\nYour choice. Usernames work without it.\n\n",
+        "buttons": {
+          "username": [
+            "Continue"
+          ],
+          "profile": [
+            "Skip",
+            "?",
+            "Add your first name to continue"
+          ],
+          "contacts": [
+            "Skip"
+          ]
+        },
+        "answers": [
+          "undecided:"
+        ]
+      }
+    },
+    {
+      "name": "onboarding AC1: a linked account with no username opens on the username entry as the first screen (measured in the real window, workspace never shown)",
+      "pass": true,
+      "observed": {
+        "view": "onboarding",
+        "onboarding": true,
+        "steps": [
+          true,
+          false,
+          false
+        ],
+        "workspace": false,
+        "rail": false,
+        "link": false,
+        "focus": "onboarding-name",
+        "views": [
+          "link",
+          "onboarding"
+        ]
+      }
+    },
+    {
+      "name": "onboarding AC3: Continue is disabled while the field is empty or the stubbed server says taken, enabled once available, and the username step has no Skip",
+      "pass": true,
+      "observed": {
+        "empty": [
+          "empty",
+          true
+        ],
+        "taken": [
+          "unavailable",
+          true,
+          "That username is taken. Try another."
+        ],
+        "available": [
+          false,
+          "Continue as mara.42",
+          ".42"
+        ],
+        "emptied": [
+          "empty",
+          true
+        ],
+        "buttons": [
+          "Continue as mara.42"
+        ],
+        "calls": [
+          "reserve",
+          "reserve",
+          "reserve"
+        ]
+      }
+    },
+    {
+      "name": "onboarding AC4: profile setup and find contacts each show one Skip; skipping both lands on the main screen with only the username stored",
+      "pass": true,
+      "observed": {
+        "profileButtons": [
+          "Skip",
+          "?",
+          "Add your first name to continue"
+        ],
+        "contactsButtons": [
+          "Skip"
+        ],
+        "main": {
+          "view": "workspace",
+          "workspace": true,
+          "onboarding": false
+        },
+        "record": {
+          "format": "msgr-onboarding/1",
+          "username": "mara.42",
+          "claimedAt": 1800000900000,
+          "completedAt": 1800000900000
+        },
+        "calls": [
+          "reserve",
+          "reserve",
+          "reserve",
+          "confirm"
+        ],
+        "otherRequests": 0
+      }
+    },
+    {
+      "name": "onboarding AC5: a relaunched Electron process over the same store goes straight to the main screen (onboarding never routed)",
+      "pass": true,
+      "observed": {
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "pid": "separate",
+        "opened": true,
+        "synced": "applied",
+        "measured": {
+          "view": "workspace",
+          "workspace": true,
+          "onboarding": false,
+          "route": "done"
+        },
+        "answers": [
+          "done:"
+        ],
+        "calls": [],
+        "error": null
+      }
+    },
+    {
+      "name": "onboarding AC2: a linked account whose synced settings carry a username lands on the main screen and onboarding is never routed",
+      "pass": true,
+      "observed": {
+        "view": "workspace",
+        "workspace": true,
+        "onboarding": false,
+        "route": "done",
+        "answers": [
+          "done:"
+        ],
+        "calls": 0
+      }
+    },
+    {
+      "name": "preview: trusted Generate saves the authoritative draft and starts exactly one controlled fetch",
+      "pass": true,
+      "observed": {
+        "generate": 1,
+        "draftMatched": true,
+        "fetches": 1
+      }
+    },
+    {
+      "name": "preview: loading Generate is visibly disabled at the shared control height, with Remove and Send usable",
+      "pass": true,
+      "observed": {
+        "offer": {
+          "view": "workspace",
+          "state": "offer",
+          "disabled": false,
+          "visible": true,
+          "height": 44,
+          "color": "rgb(238, 241, 236)",
+          "cursor": "pointer",
+          "control": 44,
+          "muted": "rgb(155, 167, 166)",
+          "text": "rgb(238, 241, 236)",
+          "remove": false,
+          "send": true,
+          "focus": "composer-preview-generate",
+          "quote": true,
+          "quotes": 1,
+          "answers": 0,
+          "sends": 0,
+          "selected": "8c7e98c319bb32aca38d2c017733ba0d",
+          "rows": 5,
+          "draft": "8c7e98c319bb32aca38d2c017733ba0d"
+        },
+        "loading": {
+          "view": "workspace",
+          "state": "loading",
+          "disabled": true,
+          "visible": true,
+          "height": 44,
+          "color": "rgb(155, 167, 166)",
+          "cursor": "default",
+          "control": 44,
+          "muted": "rgb(155, 167, 166)",
+          "text": "rgb(238, 241, 236)",
+          "remove": true,
+          "send": true,
+          "focus": "composer-preview-remove",
+          "quote": true,
+          "quotes": 1,
+          "answers": 0,
+          "sends": 0,
+          "selected": "8c7e98c319bb32aca38d2c017733ba0d",
+          "rows": 5,
+          "draft": "8c7e98c319bb32aca38d2c017733ba0d"
+        },
+        "screenshots": [
+          {
+            "file": "darwin-arm64-preview-offer.png",
+            "sha256": "461effdaf20e5a3a775224798ffed84fd3cab7b5c50e7e844d7d5d87aabe5d2a"
+          },
+          {
+            "file": "darwin-arm64-preview-loading.png",
+            "sha256": "f1cd06963b2026d1d637835d9e71aa16b65172de2e4613287dd8c6db2ea9efd7"
+          }
+        ]
+      }
+    },
+    {
+      "name": "preview: quote-handled Escape preserves the loading preview and an unhandled Escape cancels it",
+      "pass": true,
+      "observed": {
+        "firstState": "loading",
+        "quoteAfterFirst": false,
+        "secondState": "offer",
+        "cancellations": 1,
+        "aborted": true
+      }
+    },
+    {
+      "name": "media: the production decoder forks the media worker as a separate utility process (own pid)",
+      "pass": true,
+      "observed": {
+        "separatePid": true
+      }
+    },
+    {
+      "name": "canary: ps -E reads the launch environment of the probe process",
+      "pass": true,
+      "observed": {
+        "home": true,
+        "path": true
+      }
+    },
+    {
+      "name": "media: the forked worker inherits no environment variable from the main process (only its marker)",
+      "pass": true,
+      "observed": {
+        "read": true,
+        "inherited": [],
+        "marker": true
+      }
+    },
+    {
+      "name": "media: an Exif/GPS JPEG crosses the real utilityProcess port and returns sanitized with a thumbnail",
+      "pass": true,
+      "observed": {
+        "ok": true,
+        "metadataIn": 9,
+        "metadataOut": 0,
+        "thumb": [
+          16,
+          16
+        ]
+      }
+    },
+    {
+      "name": "media: a killed worker is re-forked on the next request (new pid) and answers",
+      "pass": true,
+      "observed": {
+        "answered": true,
+        "newPid": true
+      }
+    },
+    {
+      "name": "media: the viewer rendition of the same JPEG crosses the real utilityProcess port (decoded only in the worker, within viewEdge, no image bytes back)",
+      "pass": true,
+      "observed": {
+        "ok": true,
+        "size": [
+          16,
+          16
+        ],
+        "bytesBack": false
+      }
+    },
+    {
+      "name": "protection: minimize / restore of the production window drive the production protection",
+      "pass": true,
+      "observed": {
+        "atStart": false,
+        "minimized": true,
+        "restored": false
+      }
+    },
+    {
+      "name": "protection: hide / show of the production window drive the production protection",
+      "pass": true,
+      "observed": {
+        "hid": true,
+        "showed": false
+      }
+    },
+    {
+      "name": "protection: lock-screen / unlock-screen on the real powerMonitor drive the production protection (emitted in-process)",
+      "pass": true,
+      "observed": {
+        "before": false,
+        "lockedNow": true,
+        "unlockedNow": false
+      }
+    },
+    {
+      "name": "protection: attachments.thumbnail answers protected through the production bridge only while the window is minimized",
+      "pass": true,
+      "observed": {
+        "shown": "none",
+        "minimized": "protected",
+        "restored": "none"
+      }
+    },
+    {
+      "name": "protection: attachments.image (the image viewer) answers protected through the production bridge only while the window is minimized",
+      "pass": true,
+      "observed": {
+        "shown": "none",
+        "minimized": "protected",
+        "restored": "none"
+      }
+    }
+  ],
+  "finishedAt": "2026-12-09T09:02:51.968Z",
+  "result": "pass"
+}

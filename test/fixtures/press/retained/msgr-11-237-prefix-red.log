@@ -1,0 +1,334 @@
+# MSGR-11.237-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: ceb3cc68058ebbeef816c189147350911ed22b1b (git archive), overlaid with ONLY these test files: test/press.test.mjs, test/neutral-fade.test.mjs, test/fixtures/press/press-ui.mjs, test/layout/press.mjs, test/layout/neutral-fade.mjs, test/layout/evidence.mjs; sources only, nothing built.
+# Command: node --test test/press.test.mjs test/neutral-fade.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/press/prefix-red-msgr-11-237.mjs.
+✔ MSGR-27.6 AC1: the Multi button, an unselected folder chip and a received message bubble resolve to --neutral-fade in every System / Light / Dark context (4.749792ms)
+✔ MSGR-27.6 AC1: the fade is a generated, sourced token of both modes: the artifact names it, tokens.css renders it in every theme block (0.557709ms)
+✔ MSGR-27.6 AC2: primary and muted text meet 4.5:1 against both stops of the fade in both themes (8 pairs), and the inks actually painted on it are those tokens (23.797042ms)
+✔ MSGR-27.6 task 2: every remaining surface / surface-2 / raised fill is a named exception, and every converted control rests on the fade (3.558625ms)
+✔ MSGR-27.6 AC3 / task 3: every clickable row and card is a host of the ONE press definition, and an unselected row without a fill shows --raised (9.792583ms)
+✔ MSGR-27.6 task 3 / 4: the rows keep their rest fills, and each is a <button>, so press.js (closest('button')) holds it for Space and Enter (27.847ms)
+✖ MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --raised fill, never the fade, in every context; the ghost icon buttons keep background: none (2.066041ms)
+✔ MSGR-27.6 AC4: a disabled destructive confirm (.unlink-confirm: Unlink, Leave, Disband, Delete, Report, Block, Discard) keeps its warn fade under on-warn text (4.254958ms)
+✔ MSGR-27.6 AC4 broken candidate: with the :disabled rule removed a neutral-fade control would keep the fade, and the guard sees it (15.775333ms)
+✔ MSGR-27.6 AC3: the row-press verdict accepts a grown --raised layer and refuses a missing layer, a moved neighbour and a selected row (1.197834ms)
+✔ MSGR-27.6 AC1: the rest verdict accepts the two stops and refuses a flat bubble, a missing token and a moved theme (0.442875ms)
+✔ MSGR-27.6 AC4: the disabled verdict accepts a flat, inert button and refuses a faded or pressed one (0.157084ms)
+✔ MSGR-11.237 N1: the aria-disabled verdict accepts an inert, focused aria-disabled="true" button and refuses a layer, a held state, a band, a silent input and a non-aria case (0.187375ms)
+✖ MSGR-11.237 N1 measured: the current layout digest's retained report carries a passing aria-disabled press check, re-derived here for both themes (8.259875ms)
+✖ MSGR-27.3 AC3: a source search finds ONE shared press definition, in press.css, for buttons, chips, tabs and icon buttons (3.574333ms)
+✖ MSGR-27.3 AC1: held, the layer is the control's border box grown exactly 1px per side with each corner 1px rounder; at rest it is the border box (0.538375ms)
+✔ MSGR-27.3 AC4: the press changes no control's size, padding, margin or focus ring, and no host fill or text colour (0.392292ms)
+✔ MSGR-27.3 AC2: a no-fill control (rail icons, ghost and outlined buttons, an unselected chip) shows --raised while held; filled ones show their own fill (0.585458ms)
+✔ MSGR-27.3 AC2: the .button-icon variants that drop the surface fill (chat search, quote cancel, preview remove, contact-profile back) show --raised while held (0.265708ms)
+✔ MSGR-27.3 AC2: every standalone button is pressed, a no-fill one shows --raised, and the non-interactive profile square never shows a press (0.241959ms)
+✔ MSGR-27.3 AC2: a held control whose label is on-accent gets a tint of its own label colour, never --raised under on-accent text (0.130334ms)
+✔ MSGR-27.3 AC3: the press transition is ~200 ms on an overshooting curve (inset and radius), the fade-in shorter (0.224584ms)
+✖ MSGR-27.3 AC3: a held chip (its own clip keeps the layer inside its border) grows by a 1px ring in its border colour: line, accent once selected (0.318417ms)
+✖ MSGR-27.3 AC2: under prefers-reduced-motion the press has no transition, while the held state itself stays outside the media query (0.20925ms)
+✔ MSGR-27.6: the measured press band stays >= 12 on every edge of every case; a borderless neutral-fade control's top / left edges are read at their corners (0.397583ms)
+✔ MSGR-27.3 AC6: press.css / press.js carry no raw colour and no flat-accent fill; press.js holds no authority and logs nothing (0.735834ms)
+✔ MSGR-27.3 AC6: the entrypoint links press.css last (after workspace.css and every other theme file) and loads press.js under script-src 'self' (0.527875ms)
+✔ MSGR-27.3 AC1: a held Space on a focused button sets data-pressed and measures it; its release clears it (49.073083ms)
+✔ MSGR-27.3 AC1: a held Enter on a focused button sets data-pressed and measures it; its release clears it (0.56875ms)
+✔ MSGR-27.3 AC1: auto-repeat neither re-measures nor re-sets; focus loss and window blur release; other keys, modifiers, disabled and non-buttons do nothing (0.4815ms)
+✔ MSGR-27.3 AC1: a pointer down on a button (or inside one) measures that button for :active, without setting data-pressed (0.555ms)
+✖ MSGR-11.237 N1 CSS: the held layer and both chip rings exclude disabled AND aria-disabled="true" (the exact value, never the bare attribute) (0.304958ms)
+✖ MSGR-11.237 N1 press.js: an aria-disabled="true" button is neither held nor measured (Space, Enter, pointer on it or inside it); "false" and absent still are (0.871667ms)
+✔ MSGR-11.237 N1 press.js: a press already held when the control turns aria-disabled="true" is still released by its keyup (1.282416ms)
+✖ MSGR-11.237 N2: the --raised list no longer names .username-copy / .msg-actions (their on-accent tint always won), and the tint rule is unchanged (0.441667ms)
+✖ MSGR-11.237 N2: the 20% tint is DECLINED in a source comment just before its rule, and the stated reason is measured: --color-on-accent over --color-raised is under 3:1 in both themes (0.3985ms)
+✔ MSGR-27.3: press.js listens in the capture phase on the window, so no control's own handler can hide a press from it (1.422667ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 27
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 301.829083
+
+✖ failing tests:
+
+test at test/neutral-fade.test.mjs:193:1
+✖ MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --raised fill, never the fade, in every context; the ghost icon buttons keep background: none (2.066041ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /&:is\(:active, \[data-pressed="true"\]\):not\(:disabled, \[aria-disabled="true"\]\)::after/. Input:
+  
+  '/* MSGR-27.3-DESKTOP: the ONE shared press style of every button, chip, tab (the folder tabs are .chip, role=tab) and icon\n' +
+    "   button, and its theme file: tokens.css var()s plus the named --ps-* reference values. Source: the board's DesignSystem.dc.html\n" +
+    '   "Press" rule (design/msgr/DesignSystem.dc.html: .pg / .pg::before / .pg:active::before / .pg-ghost::before), whose button\n' +
+    "   fade tokens accent-1 / accent-2 are tokens.css's --color-accent-fade. As the reference draws it, a copy of the control's\n" +
+    '   filled shape sits behind its content (position: relative + isolation: isolate on the control, the layer at z-index -1,\n' +
+    '   background inherited); while the control is held down it grows 1px outward on every side from its centre and its corner\n' +
+    "   radius by 1px, so the control's own box, size, padding and focus ring (outline) never change and nothing around it moves.\n" +
+    "   Held down = the pointer (:active) or a held Space / Enter (press.js's data-pressed: Chromium never keeps a button :active\n" +
+    "   while Enter is held). The layer is ::after (the reference's ::before is .msg-actions' glyph), and it copies the control's\n" +
+    "   border too, so a bordered control grows as a whole: press.js measures the control's border widths and corner radii into\n" +
+    "   --ps-b* / --ps-r* as the press starts (the reference's per-control --pr, measured instead of hand-listed). A control with no\n" +
+    '   fill (rail icons, ghost and outlined buttons, an unselected chip) shows the raised colour while held, as .pg-ghost does.\n' +
+    "   The spring: inset and radius 200 ms on the reference's overshooting curve, the fade-in 120 ms; under prefers-reduced-motion\n" +
+    '   no transition at all (the held state still applies at once). A disabled control is never pressed. MSGR-27.6-DESKTOP: the same\n' +
+    '   definition covers every clickable row and card (chat list rows, settings navigation rows, story rows, picker, group-person,\n' +
+    '   contact-profile and menu rows, the My story card); a row with no fill shows --raised while held, and a control that now rests\n' +
+    '   on --color-neutral-fade (Multi, the unselected chip, the secondary buttons) is no longer in the no-fill subset: its layer\n' +
+    "   inherits the fade, as the reference's .pg::before does. A scroll container clips what grows past its padding box, so the\n" +
+    '   full-bleed lists that hold rows (.settings-nav, .picker-list, .group-people) each keep --ps-grow (1px) of room, written as\n' +
+    '   equal padding and negative margin in their own theme file (net zero: no box moves). Nothing here is a capability: the renderer gains no IPC, storage or\n' +
+    '   network authority. */\n' +
+    ':root {\n' +
+    '  --ps-grow: 1px;                               /* reference .pg:active::before { inset: -1px } and calc(var(--pr) + 1px) */\n' +
+    '  --ps-press-time: 200ms;                       /* reference transition: inset .2s, border-radius .2s */\n' +
+    '  --ps-press-ease: cubic-bezier(.2,.9,.3,1.25); /* reference: the same curve, its 1.25 the slight overshoot */\n' +
+    '  --ps-fade-time: 120ms;                        /* reference transition: opacity .12s */\n' +
+    '}\n' +
+    '\n' +
+    '/* Every button, chip, tab and icon button: the press layer, its held state, the no-fill subset and the reduced-motion form,\n' +
+    "   in ONE definition (nested; :where keeps the host part at zero specificity, so a control's own position, e.g. the absolute\n" +
+    '   .msg-actions / .toast-dismiss / .chat-row-add, still wins). Rows and cards: MSGR-27.6-DESKTOP, the last seven hosts. */\n' +
+    ':where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,\n' +
+    '  .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,\n' +
+    '  .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,\n' +
+    '  .reaction-more, .cp-action, .cp-block, .stories-settings, .toast-send, .toast-dismiss, #update-install, .settings-choice,\n' +
+    '  .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo, .chat-row, .settings-nav-item, .story-row, .picker-option,\n' +
+    '  .group-person, button.details-row, .folder-menu-item, .stories-mine) {\n' +
+    '  position: relative; isolation: isolate;\n' +
+    '  &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;\n' +
+    '    inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));\n' +
+    '    border: inherit; border-radius: inherit; background: inherit; opacity: 0;\n' +
+    '    transition: inset var(--ps-press-time) var(--ps-press-ease), border-radius var(--ps-press-time) var(--ps-press-ease),\n' +
+    '      opacity var(--ps-fade-time); }\n' +
+    '  &:is(:active, [data-pressed="true"]):not(:disabled)::after { opacity: 1;\n' +
+    '    inset: calc(-1 * var(--ps-bt, 0px) - var(--ps-grow)) calc(-1 * var(--ps-br, 0px) - var(--ps-grow))\n' +
+    '      calc(-1 * var(--ps-bb, 0px) - var(--ps-grow)) calc(-1 * var(--ps-bl, 0px) - var(--ps-grow));\n' +
+    '    border-top-left-radius: calc(var(--ps-rtl, 0px) + var(--ps-grow)); border-top-right-radius: calc(var(--ps-rtr, 0px) + var(--ps-grow));\n' +
+    '    border-bottom-right-radius: calc(var(--ps-rbr, 0px) + var(--ps-grow)); border-bottom-left-radius: calc(var(--ps-rbl, 0px) + var(--ps-grow)); }\n' +
+    '  &:where(.rail-item:not([aria-current="page"]), .link-new-code, .onboarding-skip, .username-copy, .column-close, .msg-actions,\n' +
+    '    .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option:not([aria-pressed="true"]), .reaction-more,\n' +
+    '    .toast-dismiss, .privacy-switch, .pinned-open, .chat-row:not([aria-selected="true"]), .settings-nav-item:not([aria-current="true"]),\n' +
+    '    .story-row:not([aria-current="true"]), .picker-option:not([aria-selected="true"]), .group-person:not([aria-checked="true"]),\n' +
+    '    button.details-row, .folder-menu-item,\n' +
+    '    .button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back))::after { background: var(--color-raised); }\n' +
+    '  /* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on\n' +
+    '     --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble. */\n' +
+    '  &:where(.username-copy, .msg-actions, .msg-own .msg-file-action, .msg-own .msg-gif-play)::after {\n' +
+    '    background: color-mix(in srgb, currentColor 20%, transparent); }\n' +
+    "  /* The rail's profile square is an image (role=img), not a control: it never shows a press. */\n" +
+    '  &:where(.rail-profile)::after { display: none; }\n' +
+    '  /* A chip clips its label (workspace.css: overflow hidden, the ellipsis), and that clip, rounded to its padding box, keeps the\n' +
+    "     layer inside the border: the layer still gives a held chip its fill, and the 1px growth is a ring in the chip's own border\n" +
+    '     colour just outside its border box (a 1px spread, whose outer corners are the radius + 1px; line, or accent once selected). */\n' +
+    '  &:where(.chip) { transition: box-shadow var(--ps-press-time) var(--ps-press-ease); }\n' +
+    '  &:where(.chip):is(:active, [data-pressed="true"]):not(:disabled) { box-shadow: 0 0 0 var(--ps-grow) var(--color-line); }\n' +
+    '  &:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled) {\n' +
+    '    box-shadow: 0 0 0 var(--ps-grow) var(--color-accent); }\n' +
+    '  @media (prefers-reduced-motion: reduce) {\n' +
+    '    &::after { transition: none; }\n' +
+    '    &:where(.chip) { transition: none; }\n' +
+    '  }\n' +
+    '}\n'
+  
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:204:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `/* MSGR-27.3-DESKTOP: the ONE shared press style of every button, chip, tab (the folder tabs are .chip, role=tab) and icon\n   button, and its theme file: tokens.css var()s plus the named --ps-* reference values. Source: the board's DesignSystem.dc.html\n   "Press" rule (design/msgr/DesignSystem.dc.html: .pg / .pg::before / .pg:active::before / .pg-ghost::before), whose button\n   fade tokens accent-1 / accent-2 are tokens.css's --color-accent-fade. As the reference draws it, a copy of the control's\n   filled shape sits behind its content (position: relative + isolation: isolate on the control, the layer at z-index -1,\n   background inherited); while the control is held down it grows 1px outward on every side from its centre and its corner\n   radius by 1px, so the control's own box, size, padding and focus ring (outline) never change and nothing around it moves.\n   Held down = the pointer (:active) or a held Space / Enter (press.js's data-pressed: Chromium never keeps a button :active\n   while Enter is held). The layer is ::after (the reference's ::before is .msg-actions' glyph), and it copies the control's\n   border too, so a bordered control grows as a whole: press.js measures the control's border widths and corner radii into\n   --ps-b* / --ps-r* as the press starts (the reference's per-control --pr, measured instead of hand-listed). A control with no\n   fill (rail icons, ghost and outlined buttons, an unselected chip) shows the raised colour while held, as .pg-ghost does.\n   The spring: inset and radius 200 ms on the reference's overshooting curve, the fade-in 120 ms; under prefers-reduced-motion\n   no transition at all (the held state still applies at once). A disabled control is never pressed. MSGR-27.6-DESKTOP: the same\n   definition covers every clickable row and card (chat list rows, settings navigation rows, story rows, picker, group-person,\n   contact-profile and menu rows, the My story card); a row with no fill shows --raised while held, and a control that now rests\n   on --color-neutral-fade (Multi, the unselected chip, the secondary buttons) is no longer in the no-fill subset: its layer\n   inherits the fade, as the reference's .pg::before does. A scroll container clips what grows past its padding box, so the\n   full-bleed lists that hold rows (.settings-nav, .picker-list, .group-people) each keep --ps-grow (1px) of room, written as\n   equal padding and negative margin in their own theme file (net zero: no box moves). Nothing here is a capability: the renderer gains no IPC, storage or\n   network authority. */\n:root {\n  --ps-grow: 1px;                               /* reference .pg:active::before { inset: -1px } and calc(var(--pr) + 1px) */\n  --ps-press-time: 200ms;                       /* reference transition: inset .2s, border-radius .2s */\n  --ps-press-ease: cubic-bezier(.2,.9,.3,1.25); /* reference: the same curve, its 1.25 the slight overshoot */\n  --ps-fade-time: 120ms;                        /* reference transition: opacity .12s */\n}\n\n/* Every button, chip, tab and icon button: the press layer, its held state, the no-fill subset and the reduced-motion form,\n   in ONE definition (nested; :where keeps the host part at zero specificity, so a control's own position, e.g. the absolute\n   .msg-actions / .toast-dismiss / .chat-row-add, still wins). Rows and cards: MSGR-27.6-DESKTOP, the last seven hosts. */\n:where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,\n  .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,\n  .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,\n  .reaction-more, .cp-action, .cp-block, .stories-settings, .toast-send, .toast-dismiss, #update-install, .settings-choice,\n  .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo, .chat-row, .settings-nav-item, .story-row, .picker-option,\n  .group-person, button.details-row, .folder-menu-item, .stories-mine) {\n  position: relative; isolation: isolate;\n  &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;\n    inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));\n    border: inherit; border-radius: inherit; background: inherit; opacity: 0;\n    transition: inset var(--ps-press-time) var(--ps-press-ease), border-radius var(--ps-press-time) var(--ps-press-ease),\n      opacity var(--ps-fade-time); }\n  &:is(:active, [data-pressed="true"]):not(:disabled)::after { opacity: 1;\n    inset: calc(-1 * var(--ps-bt, 0px) - var(--ps-grow)) calc(-1 * var(--ps-br, 0px) - var(--ps-grow))\n      calc(-1 * var(--ps-bb, 0px) - var(--ps-grow)) calc(-1 * var(--ps-bl, 0px) - var(--ps-grow));\n    border-top-left-radius: calc(var(--ps-rtl, 0px) + var(--ps-grow)); border-top-right-radius: calc(var(--ps-rtr, 0px) + var(--ps-grow));\n    border-bottom-right-radius: calc(var(--ps-rbr, 0px) + var(--ps-grow)); border-bottom-left-radius: calc(var(--ps-rbl, 0px) + var(--ps-grow)); }\n  &:where(.rail-item:not([aria-current="page"]), .link-new-code, .onboarding-skip, .username-copy, .column-close, .msg-actions,\n    .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option:not([aria-pressed="true"]), .reaction-more,\n    .toast-dismiss, .privacy-switch, .pinned-open, .chat-row:not([aria-selected="true"]), .settings-nav-item:not([aria-current="true"]),\n    .story-row:not([aria-current="true"]), .picker-option:not([aria-selected="true"]), .group-person:not([aria-checked="true"]),\n    button.details-row, .folder-menu-item,\n    .button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back))::after { background: var(--color-raised); }\n  /* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on\n     --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble. */\n  &:where(.username-copy, .msg-actions, .msg-own .msg-file-action, .msg-own .msg-gif-play)::after {\n    background: color-mix(in srgb, currentColor 20%, transparent); }\n  /* The rail's profile square is an image (role=img), not a control: it never shows a press. */\n  &:where(.rail-profile)::after { display: none; }\n  /* A chip clips its label (workspace.css: overflow hidden, the ellipsis), and that clip, rounded to its padding box, keeps the\n     layer inside the border: the layer still gives a held chip its fill, and the 1px growth is a ring in the chip's own border\n     colour just outside its border box (a 1px spread, whose outer corners are the radius + 1px; line, or accent once selected). */\n  &:where(.chip) { transition: box-shadow var(--ps-press-time) var(--ps-press-ease); }\n  &:where(.chip):is(:active, [data-pressed="true"]):not(:disabled) { box-shadow: 0 0 0 var(--ps-grow) var(--color-line); }\n  &:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled) {\n    box-shadow: 0 0 0 var(--ps-grow) var(--color-accent); }\n  @media (prefers-reduced-motion: reduce) {\n    &::after { transition: none; }\n    &:where(.chip) { transition: none; }\n  }\n}\n`,
+    expected: /&:is\(:active, \[data-pressed="true"\]\):not\(:disabled, \[aria-disabled="true"\]\)::after/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/neutral-fade.test.mjs:290:1
+✖ MSGR-11.237 N1 measured: the current layout digest's retained report carries a passing aria-disabled press check, re-derived here for both themes (8.259875ms)
+  AssertionError [ERR_ASSERTION]: no retained layout report for the current layout sources: run `node scripts/source-evidence.mjs`
+      at TestContext.<anonymous> (file://<base>/test/neutral-fade.test.mjs:293:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:40:1
+✖ MSGR-27.3 AC3: a source search finds ONE shared press definition, in press.css, for buttons, chips, tabs and icon buttons (3.574333ms)
+  AssertionError [ERR_ASSERTION]: the held layer and the chip ring are the only press rules, all parts of the one definition
+  + actual - expected
+  
+    [
+      [
+        'press.css',
+  +     '&:is(:active, [data-pressed="true"]):not(:disabled)::after'
+  -     '&:is(:active, [data-pressed="true"]):not(:disabled, [aria-disabled="true"])::after'
+      ],
+      [
+        'press.css',
+  +     '&:where(.chip):is(:active, [data-pressed="true"]):not(:disabled)'
+  -     '&:where(.chip):is(:active, [data-pressed="true"]):not(:disabled, [aria-disabled="true"])'
+      ],
+      [
+        'press.css',
+  +     '&:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled)'
+  -     '&:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled, [aria-disabled="true"])'
+      ]
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:42:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'press.css', '&:is(:active, [data-pressed="true"]):not(:disabled)::after' ], [ 'press.css', '&:where(.chip):is(:active, [data-pressed="true"]):not(:disabled)' ], [ 'press.css', '&:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled)' ] ],
+    expected: [ [ 'press.css', '&:is(:active, [data-pressed="true"]):not(:disabled, [aria-disabled="true"])::after' ], [ 'press.css', '&:where(.chip):is(:active, [data-pressed="true"]):not(:disabled, [aria-disabled="true"])' ], [ 'press.css', '&:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled, [aria-disabled="true"])' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:59:1
+✖ MSGR-27.3 AC1: held, the layer is the control's border box grown exactly 1px per side with each corner 1px rounder; at rest it is the border box (0.538375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== '1'
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:69:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: '1',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:142:1
+✖ MSGR-27.3 AC3: a held chip (its own clip keeps the layer inside its border) grows by a 1px ring in its border colour: line, accent once selected (0.318417ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - '0 0 0 var(--ps-grow) var(--color-line)'
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:144:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: '0 0 0 var(--ps-grow) var(--color-line)',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:151:1
+✖ MSGR-27.3 AC2: under prefers-reduced-motion the press has no transition, while the held state itself stays outside the media query (0.20925ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'media')
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:154:21)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/press.test.mjs:248:1
+✖ MSGR-11.237 N1 CSS: the held layer and both chip rings exclude disabled AND aria-disabled="true" (the exact value, never the bare attribute) (0.304958ms)
+  AssertionError [ERR_ASSERTION]: press.css:44 &:is(:active, [data-pressed="true"]):not(:disabled)::after
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:251:38)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:258:1
+✖ MSGR-11.237 N1 press.js: an aria-disabled="true" button is neither held nor measured (Space, Enter, pointer on it or inside it); "false" and absent still are (0.871667ms)
+  AssertionError [ERR_ASSERTION]: " " on aria-disabled="true"
+  
+  'true' !== null
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:264:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'true',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:292:1
+✖ MSGR-11.237 N2: the --raised list no longer names .username-copy / .msg-actions (their on-accent tint always won), and the tint rule is unchanged (0.441667ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      '.rail-item:not([aria-current="page"])',
+      '.link-new-code',
+      '.onboarding-skip',
+  +   '.username-copy',
+      '.column-close',
+  +   '.msg-actions',
+      '.msg-reply',
+      '.msg-react',
+      '.msg-delete',
+      '.msg-file-action',
+      '.msg-gif-play',
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:293:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '.rail-item:not([aria-current="page"])', '.link-new-code', '.onboarding-skip', '.username-copy', '.column-close', '.msg-actions', '.msg-reply', '.msg-react', '.msg-delete', '.msg-file-action', '.msg-gif-play', '.reaction-option:not([aria-pressed="true"])', '.reaction-more', '.toast-dismiss', '.privacy-switch', '.pinned-open', '.chat-row:not([aria-selected="true"])', '.settings-nav-item:not([aria-current="true"])', '.story-row:not([aria-current="true"])', '.picker-option:not([aria-selected="true"])', '.group-person:not([aria-checked="true"])', 'button.details-row', '.folder-menu-item', '.button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back)' ],
+    expected: [ '.rail-item:not([aria-current="page"])', '.link-new-code', '.onboarding-skip', '.column-close', '.msg-reply', '.msg-react', '.msg-delete', '.msg-file-action', '.msg-gif-play', '.reaction-option:not([aria-pressed="true"])', '.reaction-more', '.toast-dismiss', '.privacy-switch', '.pinned-open', '.chat-row:not([aria-selected="true"])', '.settings-nav-item:not([aria-current="true"])', '.story-row:not([aria-current="true"])', '.picker-option:not([aria-selected="true"])', '.group-person:not([aria-checked="true"])', 'button.details-row', '.folder-menu-item', '.button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back)' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:304:1
+✖ MSGR-11.237 N2: the 20% tint is DECLINED in a source comment just before its rule, and the stated reason is measured: --color-on-accent over --color-raised is under 3:1 in both themes (0.3985ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /MSGR-11\.237-DESKTOP nit 2[\s\S]*declined/. Input:
+  
+  '/* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on\n' +
+    '     --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble. */'
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:310:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '/* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on\n     --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble. */',
+    expected: /MSGR-11\.237-DESKTOP nit 2[\s\S]*declined/,
+    operator: 'match',
+    diff: 'simple'
+  }

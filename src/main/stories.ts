@@ -7,12 +7,12 @@ import type { ChatMember } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import { activeIn } from './messages-group.js';
 import { blockDecides } from './messages-policy.js';
-import { isStoryGroupId, storyBackgrounds, storyFonts, type PeerStory, type StoryText } from './messages-codec.js';
+import { httpsUrl, isStoryGroupId, storyBackgrounds, storyFonts, type PeerStory, type StoryText } from './messages-codec.js';
 import { readApplied } from './sync.js';
 import { isLowerUuid } from './sync-codec.js';
 
 /**
- * The Stories list's main-process side (MSGR-23.4-DESKTOP; receive only: posting is MSGR-23.10-DESKTOP, the viewer MSGR-23.7-DESKTOP).
+ * The Stories list's main-process side (MSGR-23.4-DESKTOP; receiving: posting is stories-post.ts, MSGR-23.20-DESKTOP, over acceptedDirect() / myStoryAudience() below; the viewer MSGR-23.7-DESKTOP).
  * The producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, read by messages-codec.ts; this module owns what happens next.
  *   - accept(): messages.ts hands over every decrypted story (an envelope tagged `story`, authorized before decryption like any
  *     other: a blocked or unknown sender never reaches here). It is kept ONLY while the local Stories switch is on, from an aci
@@ -58,11 +58,12 @@ export type StorySnapshot = Readonly<{ rows: readonly StoryRow[]; current(): boo
 /** messages.ts counts these as its refusals; null = stored, or a duplicate dropped. */
 export type StoryRefusal = 'blocked' | 'unknown-sender' | 'unsupported' | 'unavailable' | null;
 export type StoryTitles = Readonly<{ direct: ReadonlyMap<string, string>; groups: ReadonlyMap<string, string> }>;
-export type StoriesStore = Pick<DeviceStore, 'get' | 'put' | 'ids'>;
+export type StoriesStore = Pick<DeviceStore, 'get' | 'put' | 'ids'> & Partial<Pick<DeviceStore, 'deleteAttachment'>>;
 export interface StoriesPorts {
   /** The open device store while linked, else null. */
   store(): StoriesStore | null;
   now(): number;
+  ownAci?(): string | null;
   /** One-shot timer (main.ts: an unref'd setTimeout); returns its cancel. */
   timer(fn: () => void, ms: number): () => void;
   /** The names rows show (main.ts: syncedTitles over the same store); absent = syncedTitles. */
@@ -73,9 +74,12 @@ export interface StoriesPorts {
 export interface Stories {
   accept(senderAci: string, story: PeerStory, groupTag: string | null): Promise<StoryRefusal>;
   enabled(): boolean;
+  saveOwn(story: StoredStory, store: StoriesStore): Promise<boolean>;
   setEnabled(on: boolean): Promise<boolean>;
   /** The viewer's seam (MSGR-23.7-DESKTOP): marks one story viewed. */
   markViewed(authorAci: string, timestamp: number): Promise<boolean>;
+  /** MSGR-33.14-DESKTOP (group-wipe.ts): removes every stored story naming `groupId` (pointer and thumbnail records, then the story record); throws on an unreadable store. Idempotent; how many left. */
+  dropGroup(groupId: string): Promise<number>;
   list(): readonly StoryRow[];
   snapshot(): StorySnapshot | null;
   revision(): number;
@@ -94,10 +98,9 @@ const keysAre = (v: Record<string, unknown>, fields: readonly string[]) => { con
 const entryFields = ['authorAci', 'timestamp', 'groupId', 'text', 'attachment', 'caption', 'link', 'receivedAt', 'expiresAt', 'viewed'] as const;
 const validText = (t: unknown) => t === null || (isObject(t) && keysAre(t, ['body', 'background', 'font']) && typeof t.body === 'string'
   && (storyBackgrounds as readonly unknown[]).includes(t.background) && (storyFonts as readonly unknown[]).includes(t.font));
-const https = (v: unknown) => { try { return typeof v === 'string' && new URL(v).protocol === 'https:'; } catch { return false; } };
 const validEntry = (e: unknown): e is StoredStory => isObject(e) && keysAre(e, entryFields) && isLowerUuid(e.authorAci) && time(e.timestamp)
   && (e.groupId === null || isStoryGroupId(e.groupId)) && validText(e.text) && (e.attachment === null || decodeFile(e.attachment) !== null)
-  && (e.text === null) !== (e.attachment === null) && optText(e.caption) && (e.link === null || https(e.link)) && time(e.receivedAt)
+  && (e.text === null) !== (e.attachment === null) && optText(e.caption) && (e.link === null || httpsUrl(e.link)) && time(e.receivedAt)
   && time(e.expiresAt) && e.expiresAt === Math.min(e.timestamp, e.receivedAt) + storyLifetimeMs && typeof e.viewed === 'boolean';
 /** The stored stories: [] when absent, null when off-schema (fail closed: never listed, never overwritten). */
 export function readStories(store: Pick<StoriesStore, 'get' | 'ids'>, ids: readonly string[] = store.ids(storiesNamespace)): StoredStory[] | null {
@@ -132,17 +135,57 @@ export function syncedTitles(store: Pick<StoriesStore, 'get'>): StoryTitles {
 /** The meta line's age: "N min ago" under an hour, "N h ago" after (whole units, never negative). */
 export const storyAge = (ms: number) => (ms < 3_600_000 ? `${Math.floor(Math.max(0, ms) / 60_000)} min ago` : `${Math.floor(ms / 3_600_000)} h ago`);
 
+type AudienceReads = Readonly<{ applied: ReturnType<typeof readApplied>; versions: ReturnType<typeof readAccountState>['versions']; convs: NonNullable<ReturnType<typeof readApplied>>['conversations'] }>;
+/** The two records the audience rule reads; throws on an unreadable one (every caller fails closed). */
+const audienceReads = (store: StoriesStore): AudienceReads => {
+  const applied = readApplied(store);
+  return { applied, versions: readAccountState(store).versions, convs: applied?.conversations ?? [] };
+};
+/**
+ * MSGR-23.20-DESKTOP: THE accepted-direct rule stories share both ways (accept() admits a direct story by it; stories-post.ts posts
+ * "My story" to exactly the acis it admits): a lowercase aci, not blocked (messages-policy.ts blockDecides), whose synced direct
+ * conversation is accepted (requestState or this account's accept: key; a synced pending one supersedes a local start), else a
+ * locally started direct chat chats.ts lists. Throws on an unreadable state.
+ */
+export function acceptedDirect(store: StoriesStore, aci: string, members: StoriesPorts['members'], reads: AudienceReads = audienceReads(store)): boolean {
+  if (!isLowerUuid(aci) || blockDecides(reads.versions, reads.convs, aci)) return false;
+  const direct = reads.convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
+  if (direct) return direct.requestState === 'accepted' || acceptedPeers(store).has(aci);
+  return members?.().some((m) => m.row.kind === 'direct' && m.aci === aci) ?? false;
+}
+/** MSGR-23.20-DESKTOP: "My story"'s audience NOW: every aci acceptedDirect() admits, deduplicated and sorted, never this account's own. Throws on an unreadable state. */
+export function myStoryAudience(store: StoriesStore, ownAci: string, members: StoriesPorts['members']): string[] {
+  const reads = audienceReads(store), rows = members?.() ?? [], listed = () => rows;
+  const candidates = new Set([...reads.convs.filter((c) => c.kind === 'direct').map((c) => c.recipientAci), ...rows.filter((m) => m.row.kind === 'direct').map((m) => m.aci)]);
+  return [...candidates].filter((aci): aci is string => typeof aci === 'string' && aci !== ownAci && acceptedDirect(store, aci, listed, reads)).sort();
+}
+/**
+ * MSGR-23.22-DESKTOP: a custom list's audience NOW: the list's saved `acis` kept only where the SAME acceptedDirect() rule that admits a
+ * received story and builds My story's audience still admits them (a member since blocked, whose synced conversation became pending,
+ * no longer known or this account's own is left out), deduplicated and sorted. ONE read of the two records; throws on an unreadable state.
+ * customListAudiences() is the same rule over several lists in that ONE pass (each distinct aci judged once), for the listing's counts.
+ */
+export function customListAudiences(store: StoriesStore, ownAci: string, members: StoriesPorts['members'], lists: readonly (readonly string[])[]): string[][] {
+  const reads = audienceReads(store), rows = members?.() ?? [], listed = () => rows, judged = new Map<string, boolean>();
+  const admitted = (aci: string) => {
+    let ok = judged.get(aci);
+    if (ok === undefined) { ok = aci !== ownAci && acceptedDirect(store, aci, listed, reads); judged.set(aci, ok); }
+    return ok;
+  };
+  return lists.map((acis) => [...new Set(acis)].filter(admitted).sort());
+}
+export const customListAudience = (store: StoriesStore, ownAci: string, members: StoriesPorts['members'], acis: readonly string[]): string[] =>
+  customListAudiences(store, ownAci, members, [acis])[0] ?? [];
+
 /** Who may post: the rule over the store as it is NOW (fails closed on an unreadable state). */
 function admits(store: StoriesStore, aci: string, story: PeerStory, groupTag: string | null, members: StoriesPorts['members']): StoryRefusal {
   if (groupTag !== null && story.groupId !== groupTag) return 'unsupported';
   try {
-    const applied = readApplied(store), versions = readAccountState(store).versions, convs = applied?.conversations ?? [];
+    const reads = audienceReads(store);
     if (!isLowerUuid(aci)) return 'unknown-sender';
-    if (blockDecides(versions, convs, aci)) return 'blocked';
-    if (story.groupId !== null) return activeIn(applied, story.groupId, aci) ? null : 'unknown-sender';
-    const direct = convs.find((c) => c.kind === 'direct' && c.recipientAci === aci);
-    if (direct) return direct.requestState === 'accepted' || acceptedPeers(store).has(aci) ? null : 'unknown-sender';
-    return members?.().some((m) => m.row.kind === 'direct' && m.aci === aci) ? null : 'unknown-sender';
+    if (blockDecides(reads.versions, reads.convs, aci)) return 'blocked';
+    if (story.groupId !== null) return activeIn(reads.applied, story.groupId, aci) ? null : 'unknown-sender';
+    return acceptedDirect(store, aci, members, reads) ? null : 'unknown-sender';
   } catch { return 'unavailable'; }
 }
 
@@ -173,6 +216,7 @@ export function createStories(ports: StoriesPorts): Stories {
   const purge = async (s: StoriesStore, list: readonly StoredStory[], changed: () => void) => {
     for (const e of list) {
       const media = storyMediaRef(e.authorAci, e.timestamp);
+      await s.deleteAttachment?.(media);
       for (const [ns, id] of [[attachmentNamespace, attachmentRecordId(media)], [thumbNamespace, thumbRecordId(media)]] as const) {
         if (s.get(ns, id) != null) await s.put(ns, id, null);
       }
@@ -223,7 +267,7 @@ export function createStories(ports: StoriesPorts): Stories {
     try { titles = ports.titles ? ports.titles(s) : syncedTitles(s); } catch { return null; }
     const rows = new Map<string, { key: string; name: string; group: boolean; count: number; newest: number; unviewed: boolean }>();
     for (const e of list) {
-      if (e.expiresAt <= now) continue; // an expired story never renders, swept or not
+      if (e.expiresAt <= now || e.authorAci === ports.ownAci?.()) continue;
       expiresAt = Math.min(expiresAt, e.expiresAt);
       const key = e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`, at = Math.min(e.timestamp, e.receivedAt);
       const row = rows.get(key) ?? { key, group: e.groupId !== null, count: 0, newest: 0, unviewed: false,
@@ -259,6 +303,19 @@ export function createStories(ports: StoriesPorts): Stories {
       } finally { arm(); }
       return null;
     }),
+    saveOwn: (story: StoredStory, s: StoriesStore) => serial(async () => {
+      if (ports.store() !== s || !on(s) || story.authorAci !== ports.ownAci?.()) return false;
+      const list = read(s);
+      if (!list || story.expiresAt <= ports.now()) return false;
+      const changed = change();
+      try {
+        if (list.length === maxStories && !list.some((item) => item.timestamp === story.timestamp && item.authorAci === story.authorAci)) {
+          await purge(s, [...list].sort((a, b) => a.expiresAt - b.expiresAt).slice(0, 1), changed);
+        }
+        await write(s, story); changed();
+        return true;
+      } finally { arm(); }
+    }),
     enabled: () => { const s = ports.store(); return s ? on(s) : false; },
     setEnabled: (enabled: boolean) => serial(async () => {
       const s = ports.store();
@@ -287,6 +344,15 @@ export function createStories(ports: StoriesPorts): Stories {
       await write(s, { ...list[i]!, viewed: true });
       revision++;
       return true;
+    }),
+    dropGroup: (groupId: string) => serial(async () => {
+      const s = ports.store(), list = s ? read(s) : null;
+      if (!s) throw new Error('device store closed');
+      if (!list) throw new Error('stories unreadable'); // fail closed: the wipe stays journalled and is retried
+      const gone = list.filter((e) => e.groupId === groupId);
+      if (gone.length === 0) return 0;
+      try { await purge(s, gone, change()); } finally { arm(); }
+      return gone.length;
     }),
     list: () => snapshot()?.rows ?? [],
     snapshot,

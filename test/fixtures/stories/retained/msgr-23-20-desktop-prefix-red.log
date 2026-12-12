@@ -1,0 +1,681 @@
+# MSGR-23.20-DESKTOP pre-fix red run.
+# Base: 28b30bc72a2b0240cec62a80613f83dd0f3ca638 (git archive); overlaid tests only: test/stories-post.test.mjs, test/story-compose-ui.test.mjs, test/story-contract.test.mjs, test/stories-capability.test.mjs, test/stories-ui.test.mjs, test/stories.test.mjs, test/architecture-record.test.mjs, test/fixtures/stories/state.mjs, test/fixtures/stories/stories-ui.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs.
+# Command: node --test test/stories-post.test.mjs test/story-compose-ui.test.mjs test/story-contract.test.mjs test/stories-capability.test.mjs test/stories-ui.test.mjs test/stories.test.mjs test/architecture-record.test.mjs (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✔ the record cites the MSGR-10.1-XREPO decision and states Electron as chosen (1.001208ms)
+✔ the record names the Tauri and native alternatives with why each was rejected (0.213583ms)
+✔ the record names every OS floor (0.149583ms)
+✔ the record states the AGPL implications (0.112416ms)
+✔ the record defines the native protocol/storage module boundary outside the renderer (0.136333ms)
+✔ the 400 MB budget is recorded as unresolved, never as met (0.247375ms)
+✔ the record states no standalone registration or recovery-key API is exposed (0.115708ms)
+✔ the contract record is this ticket's hand-off of the MSGR-10.1-XREPO decision and cites this ADR (0.859291ms)
+✔ the contract record names the Tauri and native alternatives as rejected (0.3165ms)
+✔ the contract record carries every OS floor the ADR names (0.805041ms)
+✔ the contract record carries the AGPL license and its implications, matching package.json (0.24025ms)
+✔ the contract record carries the native module boundary with no protocol keys in the renderer (0.167625ms)
+✔ the contract record carries the 400 MB budget as unresolved (0.115334ms)
+✖ the contract record exposes exactly the registry capabilities and no registration or recovery-key API (137.711958ms)
+✖ MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field (13.573083ms)
+✔ MSGR-23.4: malformed requests are refused whole before the boundary (11.167875ms)
+✔ MSGR-23.4: without a service (unlinked) Stories answers off and empty, and the switch does nothing (0.755709ms)
+✔ MSGR-23.4: an off-schema stories record fails closed (nothing listed) and is never overwritten; the switch record is local and exact (12.567542ms)
+✔ MSGR-23.4: fetching 500 rows reuses one status derivation, with no further story scans, record reads or title resolution (32.078542ms)
+✔ MSGR-23.4: repeated status polls stay bounded after thousands of retained tombstones and unrelated inbox writes, including a relaunch (180.189125ms)
+✔ MSGR-23.4: cached rows cannot outlive disable, unlink, store replacement, revision or expiry even without another status poll (0.937583ms)
+✔ MSGR-23.4: expiry invalidates an aggregated snapshot before the sweep even when its row survives (2.743292ms)
+✖ MSGR-23.20: the registry gains stories.post right after stories.setEnabled: {text, background, font, link, audience} -> {schemaVersion, state, note}, no aci, key or recipient field (0.305958ms)
+✖ MSGR-23.20 AC3/AC7: a malformed or out-of-bounds post (701 characters, blank, off-set background / font, http link, another audience) is refused whole before the poster (0.370542ms)
+✖ MSGR-23.20 AC5: the boundary relays the poster's state; failed carries the main process's note; no poster (unlinked) is unavailable (0.119042ms)
+✖ MSGR-23.4: main.ts composes stories as the ONE store-backed service: handed to the message path, swept at launch before the link flow, served while linked, stopped at quit (14.821708ms)
+✖ MSGR-23.20 AC1: exactly the three accepted acis' devices receive ONE story document each, type story, byte-identical to the expected vector shape (1563.741666ms)
+✖ MSGR-23.20 AC1: My story's audience is exactly the set a received direct story is admitted from (stories.ts acceptedDirect, one rule both ways) (1179.709625ms)
+✖ MSGR-23.20 AC5: a 409 device mismatch is corrected as for messages and every current device of that recipient receives the story (1599.31025ms)
+✖ MSGR-23.20 AC5: a 410 stale device is re-sealed under a fresh session and re-sent (1836.2915ms)
+✖ MSGR-23.20 AC5: a relay refusal answers failed with the note; the identical retry, once accepted, posts with the SAME timestamp to the unreached recipient only (1468.711375ms)
+✖ MSGR-23.20 AC5: offline (no socket, sendNow answers null) is failed too, with no request at the relay; reconnected, the retry posts (1467.037458ms)
+✖ MSGR-23.20 AC7: no log line carries the story body, a name, an aci or a key, across success, refusal, 409 and offline (1575.424333ms)
+✖ MSGR-23.20: the poster refuses a malformed input whole (nothing sealed), answers unavailable without a store, lane or aci, and posts to an empty audience with no request (1.199875ms)
+✖ MSGR-23.20: each swatch word the renderer sends becomes the producer's wire hex in the document (Moss #3E6B14 ... Rose #A8325E) (0.307459ms)
+✖ MSGR-23.20: a recipient that keeps answering 409 is corrected at most twice, then fails; the document bytes are zeroed after the post (0.231833ms)
+✔ MSGR-23.4 AC1: New lists Mara, Tenants Union, Jonas with their exact meta; Viewed lists Dad then Priya; Mara's row is current (45.528625ms)
+✔ MSGR-23.4 AC1: rows are keyboard-focusable buttons named "View <Name>’s story, <meta>" with aria-hidden rings; the rail entry is current (13.842625ms)
+✔ MSGR-23.4 AC2 (renderer): the rows are re-read and rebuilt once per change revision, never on an unchanged poll (20.870459ms)
+✔ MSGR-23.4: one persistent polite region announces section counts only while Stories shows (155.567875ms)
+✔ MSGR-23.4: a revision refresh keeps keyboard focus on a surviving row across New to Viewed without changing selection (27.043083ms)
+✔ MSGR-23.4: the periodic age refresh keeps keyboard focus on a surviving row (130.786584ms)
+✔ MSGR-23.4: a refresh does not steal focus from Story settings or another view (17.116ms)
+✔ MSGR-23.4 AC2: a main-process expiry changes the rendered count once when the production status revision moves (60.456042ms)
+✔ MSGR-23.4: expiry between status and row retrieval clears the invalid snapshot instead of keeping expired rows (82.900291ms)
+✔ MSGR-23.4: failed expiry cleanup refreshes a surviving aggregate from New/two updates to Viewed/one on the next poll (11.323541ms)
+✔ MSGR-23.4 AC5 (renderer): the Privacy switch off hides the rail entry (kept in the DOM) and empties the store; on brings it back (15.358917ms)
+✖ MSGR-23.4 AC6: the column carries "Stories", "My story", its subtitle and the footer; Story settings opens Settings at Privacy (9.874292ms)
+✔ MSGR-23.4 AC6: the theme file pins the artboard's 360 px column, 1 px raised border, 44 px / 15 px Story settings button and the rows (2.8195ms)
+✔ MSGR-23.4: without the bridge Stories stays disabled and nothing throws; stories.js has no other authority (58.090166ms)
+✔ MSGR-23.4 AC5: repeated trusted activations while the switch is pending send exactly one write (12.193917ms)
+✔ MSGR-23.4: a refused status hides the entry and clears old rows until a new successful answer (6.823584ms)
+✔ MSGR-23.4 AC3 positive control: a story from an accepted, unblocked direct chat is stored with its expiry (1910.88025ms)
+✔ MSGR-23.4 AC3: a story from a BLOCKED aci is acknowledged and nothing is stored (1099.26925ms)
+✔ MSGR-23.4 AC3: a story from a PENDING request is acknowledged and nothing is stored (2277.679334ms)
+✔ MSGR-23.4 AC3: a contact becomes eligible through New message; a later pending direct supersedes that local start (3078.818459ms)
+✔ MSGR-23.4 AC3: a story naming a group the sender is not in is acknowledged and nothing is stored; an active member's is (2939.621291ms)
+✔ MSGR-23.4 AC3: a rejected group story stays handled across restart even after its sender becomes a member (1953.183042ms)
+✔ MSGR-23.4 AC3: a duplicate (authorAci, timestamp) under a new guid is acknowledged and not stored twice (2218.507417ms)
+✔ MSGR-23.4: a sender-key story is bound to its envelope group, never stored as a direct or another group story (2270.922ms)
+✔ MSGR-23.4 AC4: a group photo story persists only its sealed pointer, with no attachment download or transcript row (1247.059375ms)
+✔ MSGR-23.4 AC4: a story carrying both text and attachment (the vector) is acknowledged and nothing is stored (1099.52225ms)
+✔ MSGR-23.4: prekey and ciphertext stories are read by bytes; a story tag carries only a story (1382.985083ms)
+✔ MSGR-23.4 AC2: the controlled clock past 24 h after one story deletes it through the armed timer, with ONE change event (1328.287083ms)
+✔ MSGR-23.4 AC2: an explicit stop() deletes nothing and moves no revision; start() at launch sweeps what expired meanwhile (1534.628625ms)
+✔ MSGR-23.4 AC5: Stories off deletes every story and stores no new one (acknowledged); on stores again (1991.377542ms)
+✔ MSGR-23.4: list rows carry names, meta lines and opaque refs only (no aci, group id or content) (2571.217458ms)
+✔ MSGR-23.4: nothing in the stories path logs (11.220875ms)
+✔ MSGR-23.4 AC2: cold startup sweeps pre-existing expired records before listing; a fresh start re-arms only the next deadline (1.264ms)
+✔ MSGR-23.4 AC2: a failed thumbnail cleanup retains the story for retry and signals expiry once before deletion (5.852375ms)
+✔ MSGR-23.4 AC5: off deletes secondary media too; off-schema and unreadable settings fail closed without replacement (0.62175ms)
+✔ MSGR-23.4: an unreadable Stories preference never enables receiving, listing or replacement of that preference (4.894334ms)
+✔ MSGR-23.4 AC5: a failed Off remains off and On cannot resurrect stories whose cleanup is still failing (0.621208ms)
+✔ MSGR-23.4 AC2: stop invalidates a timer callback already queued before it can sweep (0.279458ms)
+✖ MSGR-23.20 AC6: the My story card and the 44 px New story button beside Story settings open the dialog on a trusted click only; the subtitle and Send to / footer copy (92.025542ms)
+✖ MSGR-23.20 AC2: Font style clicked three times goes body, mono, display (6.612458ms)
+✖ MSGR-23.20 AC2: Ocean chosen with the arrow keys colours the canvas #1F5F8B and the posted document says background "#1F5F8B" (2.547458ms)
+✖ MSGR-23.20 AC3: the empty text area shows "Type something" and is capped at 700 characters; a non-https link says "Use an https link" with no chip; an https link shows the chip (2.537167ms)
+✖ MSGR-23.20 AC4: Post is disabled while the text is blank, and Ctrl+Enter then posts nothing (2.921292ms)
+✖ MSGR-23.20 AC4: with typed text a trusted Ctrl+Enter posts once, a trusted Cmd+Enter posts once, a script-made one never (2.857416ms)
+✖ MSGR-23.20 AC4: typed text then Escape, or Cancel, asks "Discard this story?" with Discard and Keep editing, posting nothing; Keep editing keeps the text (3.12275ms)
+✖ MSGR-23.20 AC4: Tab never leaves the dialog: the last control wraps to the first and back, in the compose dialog and in the discard confirm (3.307375ms)
+✖ MSGR-23.20 AC4: closing returns focus to the opener: Discard and Escape with no content, from the My story card and from New story (2.871458ms)
+✖ MSGR-23.20 AC5: a refused post keeps the dialog open with the text intact and shows the note; the accepted retry closes it and returns focus (2.37925ms)
+✖ MSGR-23.20 AC7: story-compose.js holds no filesystem, network or storage authority; its only bridge call is stories.post; without the bridge nothing throws (5.274875ms)
+✖ MSGR-23.20 AC6: the theme file names the artboard's values once, colours and fonts from tokens.css (accent fills the fade), the story hexes as wire values (0.714208ms)
+✔ MSGR-23.4: docs/content-schema.md carries exactly the producer's four story vectors (8.253792ms)
+﹣ MSGR-23.4: each vector is byte-identical to the producer's copy (msgr-android docs/content-schema.md) (2.807708ms) # the msgr-android checkout is not beside this repo (named: byte parity checked where the workspace has it)
+✔ MSGR-23.4: each vector is byte-identical to the retained iOS candidate, without requiring a sibling checkout (1.073583ms)
+✔ MSGR-23.4: story-text decodes to the expected record at its stated byte and padded lengths (1.309959ms)
+✔ MSGR-23.4: story-photo-group decodes with its one pointer, caption and groupId (0.682709ms)
+✔ MSGR-23.4: story-text-and-attachment and story-http-link are rejected whole (decode to nothing) (0.264875ms)
+✔ MSGR-23.4: every other producer rejection rule refuses the whole story (neither, off-set background / font, unsafe groupId, mistyped field) (0.602417ms)
+✔ MSGR-23.4: story groupId follows the producer groupKey path-segment rule, including case and length boundaries (0.469ms)
+✔ MSGR-23.4: the contract record declares the story receive side with its vectors, as the codecs read it (1.772167ms)
+✖ MSGR-23.20: encodeStory reproduces the shared story-text vector byte for byte, in the producer's field order (not sorted keys) (0.6475ms)
+✖ MSGR-23.20: the AC1 document (Moss, display, no caption or link) is the vector's shape without its optional fields (0.133959ms)
+✖ MSGR-23.20: encodeStory refuses whatever a receiver would reject or the composer cannot send (blank / 701 characters, off-set background / font, non-https link, bad timestamp) (0.118333ms)
+✖ MSGR-23.20: the contract record declares the story send side against the docs/content-schema.md vector shared with MSGR-23.4, Android and iOS (0.350084ms)
+ℹ tests 99
+ℹ suites 0
+ℹ pass 65
+ℹ fail 33
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 29999.282
+
+✖ failing tests:
+
+test at test/architecture-record.test.mjs:79:1
+✖ the contract record exposes exactly the registry capabilities and no registration or recovery-key API (137.711958ms)
+  [Error: ENOENT: no such file or directory, open '<base>/contracts/msgr-23-20-desktop.yaml'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/contracts/msgr-23-20-desktop.yaml' }
+
+test at test/stories-capability.test.mjs:20:1
+✖ MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field (13.573083ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'voice.recordSend',
+      'stories.status',
+      'stories.list',
+  -   'stories.setEnabled'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-capability.test.mjs:22:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'voice.recordSend', 'stories.status', 'stories.list' ],
+    expected: [ 'stories.status', 'stories.list', 'stories.setEnabled' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-capability.test.mjs:183:1
+✖ MSGR-23.20: the registry gains stories.post right after stories.setEnabled: {text, background, font, link, audience} -> {schemaVersion, state, note}, no aci, key or recipient field (0.305958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'privacy.status'
+  - 'stories.post'
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-capability.test.mjs:185:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'privacy.status',
+    expected: 'stories.post',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-capability.test.mjs:190:1
+✖ MSGR-23.20 AC3/AC7: a malformed or out-of-bounds post (701 characters, blank, off-set background / font, http link, another audience) is refused whole before the poster (0.370542ms)
+  AssertionError [ERR_ASSERTION]: 700 characters and an https link pass
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-capability.test.mjs:200:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-capability.test.mjs:203:1
+✖ MSGR-23.20 AC5: the boundary relays the poster's state; failed carries the main process's note; no poster (unlinked) is unavailable (0.119042ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:554:15)
+      at call (file://<base>/test/stories-capability.test.mjs:18:46)
+      at TestContext.<anonymous> (file://<base>/test/stories-capability.test.mjs:206:28)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-capability.test.mjs:214:1
+✖ MSGR-23.4: main.ts composes stories as the ONE store-backed service: handed to the message path, swept at launch before the link flow, served while linked, stopped at quit (14.821708ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /\.\.\.storiesBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? stories : null\), \(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? storyPoster : null\)\)/. Input:
+  
+  "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\n" +
+    "import { join } from 'node:path';\n" +
+    "import { performance } from 'node:perf_hooks';\n" +
+    "import { fileURLToPath, pathToFileURL } from 'node:url';\n" +
+    "import { aboutBoundary } from './about-boundary.js';\n" +
+    "import { backupsBoundary } from './backups-boundary.js';\n" +
+    "import { createAppearance, type AppearanceMode } from './appearance.js';\n" +
+    "import { appearanceBoundary } from './appearance-boundary.js';\n" +
+    "import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\n" +
+    "import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\n" +
+    "import { attachmentsBoundary } from './attachments-boundary.js';\n" +
+    "import { createChatActions } from './chat-actions.js';\n" +
+    "import { chatActionsBoundary } from './chat-actions-boundary.js';\n" +
+    "import { createChatFolders } from './chat-folders.js';\n" +
+    "import { chatFoldersBoundary } from './chat-folders-boundary.js';\n" +
+    "import { createChatLayout } from './chat-layout.js';\n" +
+    "import { chatLayoutBoundary } from './chat-layout-boundary.js';\n" +
+    "import { createChatRequests } from './chat-requests.js';\n" +
+    "import { chatRequestsBoundary } from './chat-requests-boundary.js';\n" +
+    "import { createChatReport } from './chat-report.js';\n" +
+    "import { chatReportBoundary } from './chat-report-boundary.js';\n" +
+    "import { createChatBlock } from './chat-block.js';\n" +
+    "import { chatBlockBoundary } from './chat-block-boundary.js';\n" +
+    "import { httpsChatBlocks } from './chat-block-ports.js';\n" +
+    "import { chatsBoundary } from './chats-boundary.js';\n" +
+    "import { createChats } from './chats.js';\n" +
+    "import { createDeliverySession } from './delivery.js';\n" +
+    "import { deliveryBoundary } from './delivery-boundary.js';\n" +
+    "import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\n" +
+    "import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\n" +
+    "import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\n" +
+    "import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\n" +
+    "import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\n" +
+    "import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\n" +
+    "import { createHistoryImport, type HistoryImport } from './history-import.js';\n" +
+    "import { idleBoundary } from './idle-boundary.js';\n" +
+    "import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\n" +
+    "import { linkBoundary } from './link-boundary.js';\n" +
+    "import { linksBoundary } from './links-boundary.js';\n" +
+    "import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\n" +
+    "import { linkPreviewBoundary } from './link-preview-boundary.js';\n" +
+    "import { previewFetcher } from './link-preview-ports.js';\n" +
+    "import { linkNative } from './link-native.js';\n" +
+    "import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\n" +
+    "import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\n" +
+    "import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\n" +
+    "import { createVoicePlayback } from './voice-playback.js';\n" +
+    "import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\n" +
+    "import { voiceProtection } from './voice-lifecycle.js';\n" +
+    "import { electronVoiceOutput } from './voice-media-electron.js';\n" +
+    "import { createVoiceRecorder } from './voice-record.js';\n" +
+    "import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';\n" +
+    "import { electronCapture, electronMicrophones } from './voice-record-electron.js';\n" +
+    "import { nativeBoundary } from './native-boundary.js';\n" +
+    "import { createMessages, type Messages } from './messages.js';\n" +
+    "import { messagesBoundary } from './messages-boundary.js';\n" +
+    "import { createMessageDeletes } from './message-delete.js';\n" +
+    "import { messageDeleteBoundary } from './message-delete-boundary.js';\n" +
+    "import { createOnboarding } from './onboarding.js';\n" +
+    "import { onboardingBoundary } from './onboarding-boundary.js';\n" +
+    "import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\n" +
+    "import { createTyping, typingIndicatorsOn } from './typing.js';\n" +
+    "import { typingBoundary } from './typing-boundary.js';\n" +
+    "import { createMailbox } from './outbox.js';\n" +
+    "import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\n" +
+    "import { createReceipts } from './receipts.js';\n" +
+    "import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\n" +
+    "import { createPrekeyWorker } from './prekey-ports.js';\n" +
+    "import { createSafetyNumbers } from './safety-numbers.js';\n" +
+    "import { safetyBoundary } from './safety-boundary.js';\n" +
+    "import { electronSecretStore } from './secret-store.js';\n" +
+    'import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n' +
+    "  windowPreferences, type CapabilityHandlers } from './security.js';\n" +
+    "import { createQuoteAuthors } from './quotes.js';\n" +
+    "import { reactionsBoundary } from './reactions-boundary.js';\n" +
+    "import { createReactionNotifier } from './reaction-notify.js';\n" +
+    "import { notifyBoundary } from './notify-boundary.js';\n" +
+    "import { createPins } from './pins.js';\n" +
+    "import { pinsBoundary } from './pins-boundary.js';\n" +
+    "import { createMessageSearch } from './search.js';\n" +
+    "import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\n" +
+    "import { createDisappearing } from './disappearing.js';\n" +
+    "import { disappearingBoundary } from './disappearing-boundary.js';\n" +
+    "import { createStories } from './stories.js';\n" +
+    "import { storiesBoundary } from './stories-boundary.js';\n" +
+    "import { createPrivacy } from './privacy.js';\n" +
+    "import { privacyBoundary } from './privacy-boundary.js';\n" +
+    "import { searchBoundary } from './search-boundary.js';\n" +
+    "import { createAccountSync, type AccountSync } from './account-sync.js';\n" +
+    "import { createInitialSync, type InitialSync } from './sync.js';\n" +
+    "import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\n" +
+    "import { profileBoundary } from './profile-boundary.js';\n" +
+    "import { profileCodec } from './profile-codec.js';\n" +
+    "import { createProfileEdit, type ProfileEdit } from './profile-edit.js';\n" +
+    "import { profileEditBoundary } from './profile-edit-boundary.js';\n" +
+    "import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\n" +
+    "import { createGroups, type Groups } from './groups.js';\n" +
+    "import { groupsBoundary } from './groups-boundary.js';\n" +
+    "import { createGroupMembers } from './groups-members.js';\n" +
+    "import { groupMembersBoundary } from './groups-members-boundary.js';\n" +
+    "import { groupsResponseLimit, httpsGroups } from './groups-ports.js';\n" +
+    "import { syncBoundary } from './sync-boundary.js';\n" +
+    "import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\n" +
+    "import { unlinkBoundary } from './unlink-boundary.js';\n" +
+    "import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\n" +
+    "import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\n" +
+    "import { updateBoundary } from './update-boundary.js';\n" +
+    "import { createUsernames } from './username.js';\n" +
+    "import { usernameBoundary } from './username-boundary.js';\n" +
+    "import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\n" +
+    "import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\n" +
+    "import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n" +
+    '\n' +
+    'app.enableSandbox();\n' +
+    '// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n' +
+    '// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n' +
+    "// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n" +
+    '// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n' +
+    "// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n" +
+    '// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n' +
+    '// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n' +
+    '// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n' +
+    '// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\n' +
+    "const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\n" +
+    'const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\n' +
+    'let diagnostics: Promise<PrivateDiagnostics> | null = null;\n' +
+    'const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n' +
+    '/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\n' +
+    'async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n' +
+    '  let cipher: DiagnosticsCipher, available = true;\n' +
+    '  try {\n' +
+    '    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n' +
+    '    migrateDiagnostics(profileDir, cipher);\n' +
+    '  } catch {\n' +
+    "    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n" +
+    '    cipher = { encrypt: refused, decrypt: refused }; available = false;\n' +
+    '  }\n' +
+    '  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n' +
+    '    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },\n' +
+    '    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,\n' +
+    '    appendCrash: (line) => appendCrashRecord(profileDir, line, ciphe'... 52815 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-capability.test.mjs:224:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\nimport { join } from 'node:path';\nimport { performance } from 'node:perf_hooks';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\nimport { aboutBoundary } from './about-boundary.js';\nimport { backupsBoundary } from './backups-boundary.js';\nimport { createAppearance, type AppearanceMode } from './appearance.js';\nimport { appearanceBoundary } from './appearance-boundary.js';\nimport { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\nimport { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\nimport { attachmentsBoundary } from './attachments-boundary.js';\nimport { createChatActions } from './chat-actions.js';\nimport { chatActionsBoundary } from './chat-actions-boundary.js';\nimport { createChatFolders } from './chat-folders.js';\nimport { chatFoldersBoundary } from './chat-folders-boundary.js';\nimport { createChatLayout } from './chat-layout.js';\nimport { chatLayoutBoundary } from './chat-layout-boundary.js';\nimport { createChatRequests } from './chat-requests.js';\nimport { chatRequestsBoundary } from './chat-requests-boundary.js';\nimport { createChatReport } from './chat-report.js';\nimport { chatReportBoundary } from './chat-report-boundary.js';\nimport { createChatBlock } from './chat-block.js';\nimport { chatBlockBoundary } from './chat-block-boundary.js';\nimport { httpsChatBlocks } from './chat-block-ports.js';\nimport { chatsBoundary } from './chats-boundary.js';\nimport { createChats } from './chats.js';\nimport { createDeliverySession } from './delivery.js';\nimport { deliveryBoundary } from './delivery-boundary.js';\nimport { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\nimport { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\nimport { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\nimport { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\nimport { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\nimport { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\nimport { createHistoryImport, type HistoryImport } from './history-import.js';\nimport { idleBoundary } from './idle-boundary.js';\nimport { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\nimport { linkBoundary } from './link-boundary.js';\nimport { linksBoundary } from './links-boundary.js';\nimport { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\nimport { linkPreviewBoundary } from './link-preview-boundary.js';\nimport { previewFetcher } from './link-preview-ports.js';\nimport { linkNative } from './link-native.js';\nimport { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\nimport { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\nimport { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\nimport { createVoicePlayback } from './voice-playback.js';\nimport { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\nimport { voiceProtection } from './voice-lifecycle.js';\nimport { electronVoiceOutput } from './voice-media-electron.js';\nimport { createVoiceRecorder } from './voice-record.js';\nimport { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';\nimport { electronCapture, electronMicrophones } from './voice-record-electron.js';\nimport { nativeBoundary } from './native-boundary.js';\nimport { createMessages, type Messages } from './messages.js';\nimport { messagesBoundary } from './messages-boundary.js';\nimport { createMessageDeletes } from './message-delete.js';\nimport { messageDeleteBoundary } from './message-delete-boundary.js';\nimport { createOnboarding } from './onboarding.js';\nimport { onboardingBoundary } from './onboarding-boundary.js';\nimport { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\nimport { createTyping, typingIndicatorsOn } from './typing.js';\nimport { typingBoundary } from './typing-boundary.js';\nimport { createMailbox } from './outbox.js';\nimport { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\nimport { createReceipts } from './receipts.js';\nimport { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\nimport { createPrekeyWorker } from './prekey-ports.js';\nimport { createSafetyNumbers } from './safety-numbers.js';\nimport { safetyBoundary } from './safety-boundary.js';\nimport { electronSecretStore } from './secret-store.js';\nimport { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n  windowPreferences, type CapabilityHandlers } from './security.js';\nimport { createQuoteAuthors } from './quotes.js';\nimport { reactionsBoundary } from './reactions-boundary.js';\nimport { createReactionNotifier } from './reaction-notify.js';\nimport { notifyBoundary } from './notify-boundary.js';\nimport { createPins } from './pins.js';\nimport { pinsBoundary } from './pins-boundary.js';\nimport { createMessageSearch } from './search.js';\nimport { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\nimport { createDisappearing } from './disappearing.js';\nimport { disappearingBoundary } from './disappearing-boundary.js';\nimport { createStories } from './stories.js';\nimport { storiesBoundary } from './stories-boundary.js';\nimport { createPrivacy } from './privacy.js';\nimport { privacyBoundary } from './privacy-boundary.js';\nimport { searchBoundary } from './search-boundary.js';\nimport { createAccountSync, type AccountSync } from './account-sync.js';\nimport { createInitialSync, type InitialSync } from './sync.js';\nimport { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\nimport { profileBoundary } from './profile-boundary.js';\nimport { profileCodec } from './profile-codec.js';\nimport { createProfileEdit, type ProfileEdit } from './profile-edit.js';\nimport { profileEditBoundary } from './profile-edit-boundary.js';\nimport { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\nimport { createGroups, type Groups } from './groups.js';\nimport { groupsBoundary } from './groups-boundary.js';\nimport { createGroupMembers } from './groups-members.js';\nimport { groupMembersBoundary } from './groups-members-boundary.js';\nimport { groupsResponseLimit, httpsGroups } from './groups-ports.js';\nimport { syncBoundary } from './sync-boundary.js';\nimport { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\nimport { unlinkBoundary } from './unlink-boundary.js';\nimport { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\nimport { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\nimport { updateBoundary } from './update-boundary.js';\nimport { createUsernames } from './username.js';\nimport { usernameBoundary } from './username-boundary.js';\nimport { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\nimport { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\nimport { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n\napp.enableSandbox();\n// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\nconst diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\nconst earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\nlet diagnostics: Promise<PrivateDiagnostics> | null = null;\nconst withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\nasync function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n  let cipher: DiagnosticsCipher, available = true;\n  try {\n    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n    migrateDiagnostics(profileDir, cipher);\n  } catch {\n    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n    cipher = { encrypt: refused, decrypt: refused }; available = false;\n  }\n  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },\n    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,\n    appendCrash: (line) => appendCrashRecord(profileDir, line, ciphe"... 52815 more characters,
+    expected: /\.\.\.storiesBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? stories : null\), \(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? storyPoster : null\)\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/stories-post.test.mjs:22:1
+✖ MSGR-23.20 AC1: exactly the three accepted acis' devices receive ONE story document each, type story, byte-identical to the expected vector shape (1563.741666ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:554:15)
+      at post (file://<base>/test/fixtures/stories/post-harness.mjs:53:26)
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:26:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/stories-post.test.mjs:47:1
+✖ MSGR-23.20 AC1: My story's audience is exactly the set a received direct story is admitted from (stories.ts acceptedDirect, one rule both ways) (1179.709625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:50:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-post.test.mjs:63:1
+✖ MSGR-23.20 AC5: a 409 device mismatch is corrected as for messages and every current device of that recipient receives the story (1599.31025ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:554:15)
+      at post (file://<base>/test/fixtures/stories/post-harness.mjs:53:26)
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:67:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-post.test.mjs:79:1
+✖ MSGR-23.20 AC5: a 410 stale device is re-sealed under a fresh session and re-sent (1836.2915ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:554:15)
+      at post (file://<base>/test/fixtures/stories/post-harness.mjs:53:26)
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:82:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-post.test.mjs:92:1
+✖ MSGR-23.20 AC5: a relay refusal answers failed with the note; the identical retry, once accepted, posts with the SAME timestamp to the unreached recipient only (1468.711375ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:554:15)
+      at post (file://<base>/test/fixtures/stories/post-harness.mjs:53:26)
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:96:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-post.test.mjs:113:1
+✖ MSGR-23.20 AC5: offline (no socket, sendNow answers null) is failed too, with no request at the relay; reconnected, the retry posts (1467.037458ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:554:15)
+      at post (file://<base>/test/fixtures/stories/post-harness.mjs:53:26)
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:118:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-post.test.mjs:126:1
+✖ MSGR-23.20 AC7: no log line carries the story body, a name, an aci or a key, across success, refusal, 409 and offline (1575.424333ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:554:15)
+      at post (file://<base>/test/fixtures/stories/post-harness.mjs:53:26)
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:133:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-post.test.mjs:156:1
+✖ MSGR-23.20: the poster refuses a malformed input whole (nothing sealed), answers unavailable without a store, lane or aci, and posts to an empty audience with no request (1.199875ms)
+  AssertionError [ERR_ASSERTION]: stories-post.ts exports createStoryPoster
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:157:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/stories-post.test.mjs:172:1
+✖ MSGR-23.20: each swatch word the renderer sends becomes the producer's wire hex in the document (Moss #3E6B14 ... Rose #A8325E) (0.307459ms)
+  TypeError [Error]: postModule.createStoryPoster is not a function
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:176:49)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-post.test.mjs:182:1
+✖ MSGR-23.20: a recipient that keeps answering 409 is corrected at most twice, then fails; the document bytes are zeroed after the post (0.231833ms)
+  TypeError [Error]: postModule.createStoryPoster is not a function
+      at TestContext.<anonymous> (file://<base>/test/stories-post.test.mjs:187:29)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/stories-ui.test.mjs:255:1
+✖ MSGR-23.4 AC6: the column carries "Stories", "My story", its subtitle and the footer; Story settings opens Settings at Privacy (9.874292ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Post from your phone. Desktop posting comes in phase 2.'
+  - 'Click to add · seen by people in your chats'
+  
+      at TestContext.<anonymous> (file://<base>/test/stories-ui.test.mjs:262:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Post from your phone. Desktop posting comes in phase 2.',
+    expected: 'Click to add · seen by people in your chats',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-compose-ui.test.mjs:17:1
+✖ MSGR-23.20 AC6: the My story card and the 44 px New story button beside Story settings open the dialog on a trusted click only; the subtitle and Send to / footer copy (92.025542ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:18:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-compose-ui.test.mjs:45:1
+✖ MSGR-23.20 AC2: Font style clicked three times goes body, mono, display (6.612458ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async opened (file://<base>/test/story-compose-ui.test.mjs:14:71)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:46:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-compose-ui.test.mjs:54:1
+✖ MSGR-23.20 AC2: Ocean chosen with the arrow keys colours the canvas #1F5F8B and the posted document says background "#1F5F8B" (2.547458ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async opened (file://<base>/test/story-compose-ui.test.mjs:14:71)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:55:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-compose-ui.test.mjs:74:1
+✖ MSGR-23.20 AC3: the empty text area shows "Type something" and is capped at 700 characters; a non-https link says "Use an https link" with no chip; an https link shows the chip (2.537167ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async opened (file://<base>/test/story-compose-ui.test.mjs:14:71)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:75:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-compose-ui.test.mjs:93:1
+✖ MSGR-23.20 AC4: Post is disabled while the text is blank, and Ctrl+Enter then posts nothing (2.921292ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async opened (file://<base>/test/story-compose-ui.test.mjs:14:71)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:94:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-compose-ui.test.mjs:102:1
+✖ MSGR-23.20 AC4: with typed text a trusted Ctrl+Enter posts once, a trusted Cmd+Enter posts once, a script-made one never (2.857416ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async opened (file://<base>/test/story-compose-ui.test.mjs:14:71)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:104:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-compose-ui.test.mjs:113:1
+✖ MSGR-23.20 AC4: typed text then Escape, or Cancel, asks "Discard this story?" with Discard and Keep editing, posting nothing; Keep editing keeps the text (3.12275ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async opened (file://<base>/test/story-compose-ui.test.mjs:14:71)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:115:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-compose-ui.test.mjs:133:1
+✖ MSGR-23.20 AC4: Tab never leaves the dialog: the last control wraps to the first and back, in the compose dialog and in the discard confirm (3.307375ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async opened (file://<base>/test/story-compose-ui.test.mjs:14:71)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:134:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-compose-ui.test.mjs:148:1
+✖ MSGR-23.20 AC4: closing returns focus to the opener: Discard and Escape with no content, from the My story card and from New story (2.871458ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async opened (file://<base>/test/story-compose-ui.test.mjs:14:71)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:150:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-compose-ui.test.mjs:162:1
+✖ MSGR-23.20 AC5: a refused post keeps the dialog open with the text intact and shows the note; the accepted retry closes it and returns focus (2.37925ms)
+  Error: index.html has no <section id="story-compose"
+      at Object.parse (file://<base>/test/fixtures/settings/dom.mjs:72:37)
+      at loadComposeUi (file://<base>/test/fixtures/stories/story-compose-ui.mjs:25:84)
+      at async opened (file://<base>/test/story-compose-ui.test.mjs:14:71)
+      at async TestContext.<anonymous> (file://<base>/test/story-compose-ui.test.mjs:163:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-compose-ui.test.mjs:179:1
+✖ MSGR-23.20 AC7: story-compose.js holds no filesystem, network or storage authority; its only bridge call is stories.post; without the bridge nothing throws (5.274875ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/story-compose.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/story-compose.js' }
+
+test at test/story-compose-ui.test.mjs:189:1
+✖ MSGR-23.20 AC6: the theme file names the artboard's values once, colours and fonts from tokens.css (accent fills the fade), the story hexes as wire values (0.714208ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/story-compose.css'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/story-compose.css' }
+
+test at test/story-contract.test.mjs:143:1
+✖ MSGR-23.20: encodeStory reproduces the shared story-text vector byte for byte, in the producer's field order (not sorted keys) (0.6475ms)
+  AssertionError [ERR_ASSERTION]: messages-codec.ts exports encodeStory
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-contract.test.mjs:144:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-contract.test.mjs:153:1
+✖ MSGR-23.20: the AC1 document (Moss, display, no caption or link) is the vector's shape without its optional fields (0.133959ms)
+  AssertionError [ERR_ASSERTION]: messages-codec.ts exports encodeStory
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-contract.test.mjs:154:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-contract.test.mjs:161:1
+✖ MSGR-23.20: encodeStory refuses whatever a receiver would reject or the composer cannot send (blank / 701 characters, off-set background / font, non-https link, bad timestamp) (0.118333ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== 700
+  
+      at TestContext.<anonymous> (file://<base>/test/story-contract.test.mjs:162:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 700,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-contract.test.mjs:171:1
+✖ MSGR-23.20: the contract record declares the story send side against the docs/content-schema.md vector shared with MSGR-23.4, Android and iOS (0.350084ms)
+  Error: ENOENT: no such file or directory, open '<base>/contracts/msgr-23-20-desktop.yaml'
+      at readFileSync (node:fs:624:20)
+      at read (file://<base>/test/story-contract.test.mjs:17:24)
+      at TestContext.<anonymous> (file://<base>/test/story-contract.test.mjs:172:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '<base>/contracts/msgr-23-20-desktop.yaml'
+  }

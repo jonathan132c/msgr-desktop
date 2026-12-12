@@ -1,0 +1,829 @@
+# MSGR-23.22-DESKTOP pre-fix red run.
+# Base: 260ef40 (git archive); overlaid tests only: test/story-lists-post.test.mjs, test/story-lists.test.mjs, test/story-lists-ui.test.mjs, test/story-lists-contract.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs, test/fixtures/stories/list-harness.mjs, test/fixtures/stories/story-lists-v1.json.
+# Command: node --test test/story-lists-post.test.mjs test/story-lists.test.mjs test/story-lists-ui.test.mjs test/story-lists-contract.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 11 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-23.22 AC1: Close friends / Custom list · 2 people is listed and a post to it reaches only those two
+#   MSGR-23.22 AC1 (renderer): Send to shows Close friends / Custom list · 2 people and posts to it
+#   MSGR-23.22 AC2: the New custom list candidates are only accepted direct conversations
+#   MSGR-23.22 AC2: a trusted click on New custom list opens the dialog and its checkbox rows are exactly the main-process candidates
+#   MSGR-23.22 AC2: a member blocked after saving is not reached
+#   MSGR-23.22 AC2: a member whose chat became pending after saving is not reached
+#   MSGR-23.22 AC3: a saved list persists across a relaunch; the store bytes hold no plaintext name or aci
+#   MSGR-23.22 AC3: the renderer receives the list only through the main process
+#   MSGR-23.22 AC4: the custom-list stored format round-trips its producer and consumers
+#   MSGR-23.22 AC4: every off-schema variant fails closed
+#   MSGR-23.22 AC4: no log line carries a list name
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✖ MSGR-23.22 AC4: the golden stored record is read by BOTH consumers: the listing gives its name and meta, the poster resolves its ref to the two members (1035.974708ms)
+✖ MSGR-23.22 AC4: the custom-list stored format round-trips its producer and consumers; what the producer writes is exactly the declared shape (2.189667ms)
+✖ MSGR-23.22 AC4: every off-schema variant fails closed: nothing is listed, a save is unavailable, a post to a list is unavailable (My story still posts) and the record is never overwritten (880.604208ms)
+✖ MSGR-23.22 AC4: an absent record lists nothing and the first save creates it; a null tombstone reads as absent (1177.816375ms)
+✖ MSGR-23.22 AC4: the record lives in the inbox namespace of the encrypted store and goes with the whole-store wipe (1.0075ms)
+✖ MSGR-23.22 AC4: the contract record still declares the story send side (MSGR-23.20's, unchanged) and this record names its reuse and the list audience rule (1.87825ms)
+✖ MSGR-23.22 AC4: main.ts composes the lists as the ONE store-backed service: the poster resolves its refs, the boundary is served only while linked, it drains before the store closes (1.731542ms)
+✖ MSGR-23.22 AC4: story-lists.ts and story-lists-boundary.ts hold no logger and no sender, and the module's exports and service expose no key (1.043ms)
+✖ MSGR-23.22 AC1: Close friends / Custom list · 2 people is listed and a post to it reaches only those two (1025.644ms)
+✖ MSGR-23.22 AC1: the same content sent to another audience is a new post with a new timestamp; My story still reaches its three (944.815209ms)
+✖ MSGR-23.22 AC2: a member blocked after saving is not reached; the meta line is re-derived at read time (1189.577875ms)
+✖ MSGR-23.22 AC2: a member whose chat became pending after saving is not reached (893.486417ms)
+✖ MSGR-23.22 AC2: the list audience is exactly the set a received direct story is admitted from (one rule both ways) (747.102875ms)
+✖ MSGR-23.22 AC1 failure boundary: a relay refusal answers failed with the note; the identical retry to the SAME list reuses the timestamp and reaches only the unreached (937.746042ms)
+✖ MSGR-23.22 AC1 failure boundary: a failed list post is not a retry of the same content sent to My story (the audience is part of the pending key) (2658.799375ms)
+✖ MSGR-23.22 AC1 failure boundary: offline (no socket, sendNow answers null) is failed with no request at the relay; reconnected, the retry posts (646.607459ms)
+✖ MSGR-23.22 AC3 failure boundary: a stale list ref (an earlier launch's) and an unknown 32-hex ref are refused with no request; a forged audience never reaches the poster (657.6105ms)
+✖ MSGR-23.22 AC1: a list whose members are all now ineligible posts as posted with no request, as My story does for an empty audience (418.292542ms)
+✖ MSGR-23.22 AC1 failure boundary: the poster answers refused for an unknown ref and unavailable for an absent lists port, a null service or an unreadable record: nothing sealed, never a silent posted (1.978125ms)
+✖ MSGR-23.22 AC1 failure boundary: a list post whose send never answers fails on its own deadline (the injected timer), apart from a refusal or offline (5002.851333ms)
+✖ MSGR-23.22 AC1: the poster accepts a 32-hex audience and only that, and returns it with the input (0.487167ms)
+✖ MSGR-23.22 AC1 (renderer): Send to shows Close friends / Custom list · 2 people and posts to it, sealing for exactly those two (27.555667ms)
+✖ MSGR-23.22 AC1 (renderer): My story still posts to My story: the audience is my-story and every accepted chat is sealed for (1.785417ms)
+✖ MSGR-23.22 AC1 (renderer): with no bridge, or a bridge that refuses the list channels, no list row appears and nothing throws (3.430458ms)
+✖ MSGR-23.22 AC1 (renderer): arrows (wrapping), Home and End select among the rows, selection follows focus with a roving tabindex, and closing reselects My story (2.51525ms)
+✖ MSGR-23.22 AC2: a trusted click on New custom list opens the dialog and its checkbox rows are exactly the main-process candidates, in order (3.120083ms)
+✖ MSGR-23.22 AC2: with no accepted direct conversation the dialog says "No chats to add yet." and cannot save (0.570084ms)
+✖ MSGR-23.22 AC2: Save needs a non-blank name and a checked row; a trusted Save sends ONE createList (trimmed name, the checked refs), then closes and selects the new row (3.097542ms)
+✖ MSGR-23.22 AC2: Cancel and Escape close the list dialog sending nothing, focus returns to New custom list; Ctrl/Cmd+Enter posts nothing while it is open (2.180083ms)
+✖ MSGR-23.22 AC2: Tab wraps inside the dialog on top: the list dialog over the story, the discard confirm over both; a press that left focus on the body still lands inside (3.534375ms)
+✖ MSGR-23.22 AC2: a failed save (unavailable, or a rejected call) says "Couldn't save the list." and keeps the name and the checks; a retry that lands closes it (0.330666ms)
+✖ MSGR-23.22 AC1 (renderer): a refused post to a list fetches the lists again and drops the stale row (0.108708ms)
+✖ MSGR-23.22 AC3 (renderer): the list rows and dialog are the shipped markup and script: textContent only, no new script, no inline style, no native radio, a frozen preload channel list (2.551459ms)
+✖ MSGR-23.22 AC2: the New custom list candidates are only accepted direct conversations (1166.957458ms)
+✖ MSGR-23.22 AC2: forged input (an unknown, duplicated or now-ineligible ref, a bad name) is refused whole and the stored record stays byte-identical (948.807ms)
+✖ MSGR-23.22 AC2: at most 100 lists are saved; the 101st is refused whole; saves are serialized in order (1018.594583ms)
+✖ MSGR-23.22 AC3: a saved list persists across a relaunch; the store bytes hold no plaintext name or aci (976.1615ms)
+✖ MSGR-23.22 AC3: the renderer receives the list only through the main process: the five channels carry no uuid, aci, list id or member name (742.008917ms)
+✖ MSGR-23.22 AC3: a snapshot is the status call's: a save, a missing service or an index outside it answers found: false, never a stale row (906.645542ms)
+✖ MSGR-23.22 AC3: without a service (unlinked) every channel answers the empty form and createList is unavailable; a non-integer index refuses the whole call (2.535ms)
+✖ MSGR-23.22 AC3: the dispatcher bounds createList before any handler runs (name 1..256 trimmed; 1..500 distinct 32-hex refs) and re-derives every answer (0.597958ms)
+✖ MSGR-23.22 AC4: no log line carries a list name, a member name, an aci, a list ref or the stored list id (2617.918084ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 0
+ℹ fail 42
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15860.818542
+
+✖ failing tests:
+
+test at test/story-lists-contract.test.mjs:34:1
+✖ MSGR-23.22 AC4: the golden stored record is read by BOTH consumers: the listing gives its name and meta, the poster resolves its ref to the two members (1035.974708ms)
+  Error: device store refused
+      at refused (file://<base>/dist/main/device-store.js:25:23)
+      at table (file://<base>/dist/main/device-store.js:164:19)
+      at Object.put (file://<base>/dist/main/device-store.js:308:13)
+      at put (file://<base>/test/story-lists-contract.test.mjs:30:41)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-contract.test.mjs:37:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-lists-contract.test.mjs:51:1
+✖ MSGR-23.22 AC4: the custom-list stored format round-trips its producer and consumers; what the producer writes is exactly the declared shape (2.189667ms)
+  [Error: ENOENT: no such file or directory, open '<base>/contracts/msgr-23-22-desktop.yaml'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/contracts/msgr-23-22-desktop.yaml' }
+
+test at test/story-lists-contract.test.mjs:110:1
+✖ MSGR-23.22 AC4: every off-schema variant fails closed: nothing is listed, a save is unavailable, a post to a list is unavailable (My story still posts) and the record is never overwritten (880.604208ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at Object.refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-contract.test.mjs:115:33)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-contract.test.mjs:133:1
+✖ MSGR-23.22 AC4: an absent record lists nothing and the first save creates it; a null tombstone reads as absent (1177.816375ms)
+  Error: device store refused
+      at refused (file://<base>/dist/main/device-store.js:25:23)
+      at table (file://<base>/dist/main/device-store.js:164:19)
+      at Object.get (file://<base>/dist/main/device-store.js:303:27)
+      at record (file://<base>/test/story-lists-contract.test.mjs:31:37)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-contract.test.mjs:136:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-contract.test.mjs:150:1
+✖ MSGR-23.22 AC4: the record lives in the inbox namespace of the encrypted store and goes with the whole-store wipe (1.0075ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'inbox'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-lists-contract.test.mjs:151:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'inbox',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-lists-contract.test.mjs:166:1
+✖ MSGR-23.22 AC4: the contract record still declares the story send side (MSGR-23.20's, unchanged) and this record names its reuse and the list audience rule (1.87825ms)
+  [Error: ENOENT: no such file or directory, open '<base>/contracts/msgr-23-22-desktop.yaml'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/contracts/msgr-23-22-desktop.yaml' }
+
+test at test/story-lists-contract.test.mjs:179:1
+✖ MSGR-23.22 AC4: main.ts composes the lists as the ONE store-backed service: the poster resolves its refs, the boundary is served only while linked, it drains before the store closes (1.731542ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /import \{ createStoryLists \} from '\.\/story-lists\.js';/. Input:
+  
+  "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\n" +
+    "import { join } from 'node:path';\n" +
+    "import { performance } from 'node:perf_hooks';\n" +
+    "import { fileURLToPath, pathToFileURL } from 'node:url';\n" +
+    "import { aboutBoundary } from './about-boundary.js';\n" +
+    "import { backupsBoundary } from './backups-boundary.js';\n" +
+    "import { createAppearance, type AppearanceMode } from './appearance.js';\n" +
+    "import { appearanceBoundary } from './appearance-boundary.js';\n" +
+    "import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\n" +
+    "import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\n" +
+    "import { attachmentsBoundary } from './attachments-boundary.js';\n" +
+    "import { createChatActions } from './chat-actions.js';\n" +
+    "import { chatActionsBoundary } from './chat-actions-boundary.js';\n" +
+    "import { createChatFolders } from './chat-folders.js';\n" +
+    "import { chatFoldersBoundary } from './chat-folders-boundary.js';\n" +
+    "import { createChatLayout } from './chat-layout.js';\n" +
+    "import { chatLayoutBoundary } from './chat-layout-boundary.js';\n" +
+    "import { createChatRequests } from './chat-requests.js';\n" +
+    "import { chatRequestsBoundary } from './chat-requests-boundary.js';\n" +
+    "import { createChatReport } from './chat-report.js';\n" +
+    "import { chatReportBoundary } from './chat-report-boundary.js';\n" +
+    "import { createChatBlock } from './chat-block.js';\n" +
+    "import { chatBlockBoundary } from './chat-block-boundary.js';\n" +
+    "import { httpsChatBlocks } from './chat-block-ports.js';\n" +
+    "import { chatsBoundary } from './chats-boundary.js';\n" +
+    "import { createChats } from './chats.js';\n" +
+    "import { createDeliverySession } from './delivery.js';\n" +
+    "import { deliveryBoundary } from './delivery-boundary.js';\n" +
+    "import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\n" +
+    "import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\n" +
+    "import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\n" +
+    "import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\n" +
+    "import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\n" +
+    "import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\n" +
+    "import { createHistoryImport, type HistoryImport } from './history-import.js';\n" +
+    "import { idleBoundary } from './idle-boundary.js';\n" +
+    "import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\n" +
+    "import { linkBoundary } from './link-boundary.js';\n" +
+    "import { linksBoundary } from './links-boundary.js';\n" +
+    "import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\n" +
+    "import { linkPreviewBoundary } from './link-preview-boundary.js';\n" +
+    "import { previewFetcher } from './link-preview-ports.js';\n" +
+    "import { linkNative } from './link-native.js';\n" +
+    "import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\n" +
+    "import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\n" +
+    "import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\n" +
+    "import { createVoicePlayback } from './voice-playback.js';\n" +
+    "import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\n" +
+    "import { voiceProtection } from './voice-lifecycle.js';\n" +
+    "import { electronVoiceOutput } from './voice-media-electron.js';\n" +
+    "import { createVoiceRecorder } from './voice-record.js';\n" +
+    "import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';\n" +
+    "import { electronCapture, electronMicrophones } from './voice-record-electron.js';\n" +
+    "import { nativeBoundary } from './native-boundary.js';\n" +
+    "import { createMessages, type Messages } from './messages.js';\n" +
+    "import { messagesBoundary } from './messages-boundary.js';\n" +
+    "import { createMessageDeletes } from './message-delete.js';\n" +
+    "import { messageDeleteBoundary } from './message-delete-boundary.js';\n" +
+    "import { createOnboarding } from './onboarding.js';\n" +
+    "import { onboardingBoundary } from './onboarding-boundary.js';\n" +
+    "import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\n" +
+    "import { createTyping, typingIndicatorsOn } from './typing.js';\n" +
+    "import { typingBoundary } from './typing-boundary.js';\n" +
+    "import { createMailbox } from './outbox.js';\n" +
+    "import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\n" +
+    "import { createReceipts } from './receipts.js';\n" +
+    "import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\n" +
+    "import { createPrekeyWorker } from './prekey-ports.js';\n" +
+    "import { createSafetyNumbers } from './safety-numbers.js';\n" +
+    "import { safetyBoundary } from './safety-boundary.js';\n" +
+    "import { electronSecretStore } from './secret-store.js';\n" +
+    'import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n' +
+    "  windowPreferences, type CapabilityHandlers } from './security.js';\n" +
+    "import { createQuoteAuthors } from './quotes.js';\n" +
+    "import { reactionsBoundary } from './reactions-boundary.js';\n" +
+    "import { createReactionNotifier } from './reaction-notify.js';\n" +
+    "import { notifyBoundary } from './notify-boundary.js';\n" +
+    "import { createPins } from './pins.js';\n" +
+    "import { pinsBoundary } from './pins-boundary.js';\n" +
+    "import { createMessageSearch } from './search.js';\n" +
+    "import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\n" +
+    "import { createDisappearing } from './disappearing.js';\n" +
+    "import { disappearingBoundary } from './disappearing-boundary.js';\n" +
+    "import { createStories } from './stories.js';\n" +
+    "import { storiesBoundary } from './stories-boundary.js';\n" +
+    "import { createStoryPoster } from './stories-post.js';\n" +
+    "import { createPrivacy } from './privacy.js';\n" +
+    "import { privacyBoundary } from './privacy-boundary.js';\n" +
+    "import { searchBoundary } from './search-boundary.js';\n" +
+    "import { createAccountSync, type AccountSync } from './account-sync.js';\n" +
+    "import { createInitialSync, type InitialSync } from './sync.js';\n" +
+    "import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\n" +
+    "import { profileBoundary } from './profile-boundary.js';\n" +
+    "import { profileCodec } from './profile-codec.js';\n" +
+    "import { createProfileEdit, type ProfileEdit } from './profile-edit.js';\n" +
+    "import { profileEditBoundary } from './profile-edit-boundary.js';\n" +
+    "import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\n" +
+    "import { createGroups, type Groups } from './groups.js';\n" +
+    "import { groupsBoundary } from './groups-boundary.js';\n" +
+    "import { createGroupMembers } from './groups-members.js';\n" +
+    "import { groupMembersBoundary } from './groups-members-boundary.js';\n" +
+    "import { groupsResponseLimit, httpsGroups } from './groups-ports.js';\n" +
+    "import { syncBoundary } from './sync-boundary.js';\n" +
+    "import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\n" +
+    "import { unlinkBoundary } from './unlink-boundary.js';\n" +
+    "import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\n" +
+    "import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\n" +
+    "import { updateBoundary } from './update-boundary.js';\n" +
+    "import { createUsernames } from './username.js';\n" +
+    "import { usernameBoundary } from './username-boundary.js';\n" +
+    "import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\n" +
+    "import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\n" +
+    "import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n" +
+    '\n' +
+    'app.enableSandbox();\n' +
+    '// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n' +
+    '// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n' +
+    "// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n" +
+    '// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n' +
+    "// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n" +
+    '// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n' +
+    '// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n' +
+    '// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n' +
+    '// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\n' +
+    "const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\n" +
+    'const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\n' +
+    'let diagnostics: Promise<PrivateDiagnostics> | null = null;\n' +
+    'const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n' +
+    '/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\n' +
+    'async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n' +
+    '  let cipher: DiagnosticsCipher, available = true;\n' +
+    '  try {\n' +
+    '    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n' +
+    '    migrateDiagnostics(profileDir, cipher);\n' +
+    '  } catch {\n' +
+    "    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n" +
+    '    cipher = { encrypt: refused, decrypt: refused }; available = false;\n' +
+    '  }\n' +
+    '  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n' +
+    '    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },\n' +
+    '    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,\n' +
+    '    appendCra'... 53353 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/story-lists-contract.test.mjs:181:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\nimport { join } from 'node:path';\nimport { performance } from 'node:perf_hooks';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\nimport { aboutBoundary } from './about-boundary.js';\nimport { backupsBoundary } from './backups-boundary.js';\nimport { createAppearance, type AppearanceMode } from './appearance.js';\nimport { appearanceBoundary } from './appearance-boundary.js';\nimport { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\nimport { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\nimport { attachmentsBoundary } from './attachments-boundary.js';\nimport { createChatActions } from './chat-actions.js';\nimport { chatActionsBoundary } from './chat-actions-boundary.js';\nimport { createChatFolders } from './chat-folders.js';\nimport { chatFoldersBoundary } from './chat-folders-boundary.js';\nimport { createChatLayout } from './chat-layout.js';\nimport { chatLayoutBoundary } from './chat-layout-boundary.js';\nimport { createChatRequests } from './chat-requests.js';\nimport { chatRequestsBoundary } from './chat-requests-boundary.js';\nimport { createChatReport } from './chat-report.js';\nimport { chatReportBoundary } from './chat-report-boundary.js';\nimport { createChatBlock } from './chat-block.js';\nimport { chatBlockBoundary } from './chat-block-boundary.js';\nimport { httpsChatBlocks } from './chat-block-ports.js';\nimport { chatsBoundary } from './chats-boundary.js';\nimport { createChats } from './chats.js';\nimport { createDeliverySession } from './delivery.js';\nimport { deliveryBoundary } from './delivery-boundary.js';\nimport { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\nimport { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\nimport { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\nimport { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\nimport { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\nimport { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\nimport { createHistoryImport, type HistoryImport } from './history-import.js';\nimport { idleBoundary } from './idle-boundary.js';\nimport { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\nimport { linkBoundary } from './link-boundary.js';\nimport { linksBoundary } from './links-boundary.js';\nimport { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\nimport { linkPreviewBoundary } from './link-preview-boundary.js';\nimport { previewFetcher } from './link-preview-ports.js';\nimport { linkNative } from './link-native.js';\nimport { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\nimport { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\nimport { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\nimport { createVoicePlayback } from './voice-playback.js';\nimport { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\nimport { voiceProtection } from './voice-lifecycle.js';\nimport { electronVoiceOutput } from './voice-media-electron.js';\nimport { createVoiceRecorder } from './voice-record.js';\nimport { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';\nimport { electronCapture, electronMicrophones } from './voice-record-electron.js';\nimport { nativeBoundary } from './native-boundary.js';\nimport { createMessages, type Messages } from './messages.js';\nimport { messagesBoundary } from './messages-boundary.js';\nimport { createMessageDeletes } from './message-delete.js';\nimport { messageDeleteBoundary } from './message-delete-boundary.js';\nimport { createOnboarding } from './onboarding.js';\nimport { onboardingBoundary } from './onboarding-boundary.js';\nimport { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\nimport { createTyping, typingIndicatorsOn } from './typing.js';\nimport { typingBoundary } from './typing-boundary.js';\nimport { createMailbox } from './outbox.js';\nimport { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\nimport { createReceipts } from './receipts.js';\nimport { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\nimport { createPrekeyWorker } from './prekey-ports.js';\nimport { createSafetyNumbers } from './safety-numbers.js';\nimport { safetyBoundary } from './safety-boundary.js';\nimport { electronSecretStore } from './secret-store.js';\nimport { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n  windowPreferences, type CapabilityHandlers } from './security.js';\nimport { createQuoteAuthors } from './quotes.js';\nimport { reactionsBoundary } from './reactions-boundary.js';\nimport { createReactionNotifier } from './reaction-notify.js';\nimport { notifyBoundary } from './notify-boundary.js';\nimport { createPins } from './pins.js';\nimport { pinsBoundary } from './pins-boundary.js';\nimport { createMessageSearch } from './search.js';\nimport { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\nimport { createDisappearing } from './disappearing.js';\nimport { disappearingBoundary } from './disappearing-boundary.js';\nimport { createStories } from './stories.js';\nimport { storiesBoundary } from './stories-boundary.js';\nimport { createStoryPoster } from './stories-post.js';\nimport { createPrivacy } from './privacy.js';\nimport { privacyBoundary } from './privacy-boundary.js';\nimport { searchBoundary } from './search-boundary.js';\nimport { createAccountSync, type AccountSync } from './account-sync.js';\nimport { createInitialSync, type InitialSync } from './sync.js';\nimport { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\nimport { profileBoundary } from './profile-boundary.js';\nimport { profileCodec } from './profile-codec.js';\nimport { createProfileEdit, type ProfileEdit } from './profile-edit.js';\nimport { profileEditBoundary } from './profile-edit-boundary.js';\nimport { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\nimport { createGroups, type Groups } from './groups.js';\nimport { groupsBoundary } from './groups-boundary.js';\nimport { createGroupMembers } from './groups-members.js';\nimport { groupMembersBoundary } from './groups-members-boundary.js';\nimport { groupsResponseLimit, httpsGroups } from './groups-ports.js';\nimport { syncBoundary } from './sync-boundary.js';\nimport { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\nimport { unlinkBoundary } from './unlink-boundary.js';\nimport { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\nimport { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\nimport { updateBoundary } from './update-boundary.js';\nimport { createUsernames } from './username.js';\nimport { usernameBoundary } from './username-boundary.js';\nimport { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\nimport { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\nimport { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n\napp.enableSandbox();\n// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\nconst diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\nconst earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\nlet diagnostics: Promise<PrivateDiagnostics> | null = null;\nconst withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\nasync function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n  let cipher: DiagnosticsCipher, available = true;\n  try {\n    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n    migrateDiagnostics(profileDir, cipher);\n  } catch {\n    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n    cipher = { encrypt: refused, decrypt: refused }; available = false;\n  }\n  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },\n    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,\n    appendCra"... 53353 more characters,
+    expected: /import \{ createStoryLists \} from '\.\/story-lists\.js';/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/story-lists-contract.test.mjs:193:1
+✖ MSGR-23.22 AC4: story-lists.ts and story-lists-boundary.ts hold no logger and no sender, and the module's exports and service expose no key (1.043ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/main/story-lists.ts'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/main/story-lists.ts' }
+
+test at test/story-lists-post.test.mjs:22:1
+✖ MSGR-23.22 AC1: Close friends / Custom list · 2 people is listed and a post to it reaches only those two (1025.644ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:26:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-lists-post.test.mjs:54:1
+✖ MSGR-23.22 AC1: the same content sent to another audience is a new post with a new timestamp; My story still reaches its three (944.815209ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:57:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-post.test.mjs:70:1
+✖ MSGR-23.22 AC2: a member blocked after saving is not reached; the meta line is re-derived at read time (1189.577875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:73:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-post.test.mjs:85:1
+✖ MSGR-23.22 AC2: a member whose chat became pending after saving is not reached (893.486417ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:88:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-post.test.mjs:99:1
+✖ MSGR-23.22 AC2: the list audience is exactly the set a received direct story is admitted from (one rule both ways) (747.102875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:102:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-post.test.mjs:114:1
+✖ MSGR-23.22 AC1 failure boundary: a relay refusal answers failed with the note; the identical retry to the SAME list reuses the timestamp and reaches only the unreached (937.746042ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:117:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-post.test.mjs:133:1
+✖ MSGR-23.22 AC1 failure boundary: a failed list post is not a retry of the same content sent to My story (the audience is part of the pending key) (2658.799375ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:136:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-post.test.mjs:148:1
+✖ MSGR-23.22 AC1 failure boundary: offline (no socket, sendNow answers null) is failed with no request at the relay; reconnected, the retry posts (646.607459ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:151:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-post.test.mjs:162:1
+✖ MSGR-23.22 AC3 failure boundary: a stale list ref (an earlier launch's) and an unknown 32-hex ref are refused with no request; a forged audience never reaches the poster (657.6105ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:165:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-post.test.mjs:180:1
+✖ MSGR-23.22 AC1: a list whose members are all now ineligible posts as posted with no request, as My story does for an empty audience (418.292542ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:183:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-post.test.mjs:204:1
+✖ MSGR-23.22 AC1 failure boundary: the poster answers refused for an unknown ref and unavailable for an absent lists port, a null service or an unreadable record: nothing sealed, never a silent posted (1.978125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'refused'
+  - 'unavailable'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:209:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'refused',
+    expected: 'unavailable',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-lists-post.test.mjs:218:1
+✖ MSGR-23.22 AC1 failure boundary: a list post whose send never answers fails on its own deadline (the injected timer), apart from a refusal or offline (5002.851333ms)
+  Error: timed out: both deadlines armed
+      at Timeout._onTimeout (file://<base>/test/story-lists-post.test.mjs:226:100)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/story-lists-post.test.mjs:233:1
+✖ MSGR-23.22 AC1: the poster accepts a 32-hex audience and only that, and returns it with the input (0.487167ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'my-story'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-lists-post.test.mjs:234:56)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'my-story',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-lists-ui.test.mjs:37:1
+✖ MSGR-23.22 AC1 (renderer): Send to shows Close friends / Custom list · 2 people and posts to it, sealing for exactly those two (27.555667ms)
+  TypeError [Error]: Cannot read properties of null (reading 'candidates')
+      at opened (file://<base>/test/story-lists-ui.test.mjs:24:29)
+      at async TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:38:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-lists-ui.test.mjs:60:1
+✖ MSGR-23.22 AC1 (renderer): My story still posts to My story: the audience is my-story and every accepted chat is sealed for (1.785417ms)
+  TypeError [Error]: Cannot read properties of null (reading 'candidates')
+      at opened (file://<base>/test/story-lists-ui.test.mjs:24:29)
+      at async TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:61:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:67:1
+✖ MSGR-23.22 AC1 (renderer): with no bridge, or a bridge that refuses the list channels, no list row appears and nothing throws (3.430458ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.listRows (file://<base>/test/fixtures/stories/story-compose-ui.mjs:88:52)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:70:21)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:81:1
+✖ MSGR-23.22 AC1 (renderer): arrows (wrapping), Home and End select among the rows, selection follows focus with a roving tabindex, and closing reselects My story (2.51525ms)
+  TypeError [Error]: Cannot read properties of null (reading 'candidates')
+      at opened (file://<base>/test/story-lists-ui.test.mjs:24:29)
+      at async TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:82:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:101:1
+✖ MSGR-23.22 AC2: a trusted click on New custom list opens the dialog and its checkbox rows are exactly the main-process candidates, in order (3.120083ms)
+  TypeError [Error]: Cannot read properties of null (reading 'tagName')
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:104:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:122:1
+✖ MSGR-23.22 AC2: with no accepted direct conversation the dialog says "No chats to add yet." and cannot save (0.570084ms)
+  TypeError [Error]: boundaryModule.storyListsBoundary is not a function
+      at storyListsBoundary (file://<base>/test/story-lists-ui.test.mjs:16:56)
+      at controlled (file://<base>/test/story-lists-ui.test.mjs:34:113)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:123:43)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:129:1
+✖ MSGR-23.22 AC2: Save needs a non-blank name and a checked row; a trusted Save sends ONE createList (trimmed name, the checked refs), then closes and selects the new row (3.097542ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at Object.people (file://<base>/test/fixtures/stories/story-compose-ui.mjs:89:47)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:132:57)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:162:1
+✖ MSGR-23.22 AC2: Cancel and Escape close the list dialog sending nothing, focus returns to New custom list; Ctrl/Cmd+Enter posts nothing while it is open (2.180083ms)
+  TypeError [Error]: Cannot set properties of null (setting 'value')
+      at Object.typeName (file://<base>/test/fixtures/stories/story-compose-ui.mjs:90:60)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:167:8)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:181:1
+✖ MSGR-23.22 AC2: Tab wraps inside the dialog on top: the list dialog over the story, the discard confirm over both; a press that left focus on the body still lands inside (3.534375ms)
+  TypeError [Error]: Cannot set properties of null (setting 'value')
+      at Object.typeName (file://<base>/test/fixtures/stories/story-compose-ui.mjs:90:60)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:184:6)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:201:1
+✖ MSGR-23.22 AC2: a failed save (unavailable, or a rejected call) says "Couldn't save the list." and keeps the name and the checks; a retry that lands closes it (0.330666ms)
+  TypeError [Error]: boundaryModule.storyListsBoundary is not a function
+      at storyListsBoundary (file://<base>/test/story-lists-ui.test.mjs:16:56)
+      at controlled (file://<base>/test/story-lists-ui.test.mjs:34:113)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:204:43)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:221:1
+✖ MSGR-23.22 AC1 (renderer): a refused post to a list fetches the lists again and drops the stale row (0.108708ms)
+  TypeError [Error]: boundaryModule.storyListsBoundary is not a function
+      at storyListsBoundary (file://<base>/test/story-lists-ui.test.mjs:16:56)
+      at controlled (file://<base>/test/story-lists-ui.test.mjs:34:113)
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:226:43)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists-ui.test.mjs:236:1
+✖ MSGR-23.22 AC3 (renderer): the list rows and dialog are the shipped markup and script: textContent only, no new script, no inline style, no native radio, a frozen preload channel list (2.551459ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /row\.dataset\.audience = ref;/. Input:
+  
+  "'use strict';\n" +
+    "// New story (MSGR-23.20-DESKTOP), the board's design/msgr/StoryCompose.dc.html as a centred modal (#story-compose; story-compose.css).\n" +
+    '// A classic deferred script wrapped so it adds no global; text is written with textContent only and every action fires only on\n' +
+    '// a trusted event (event.isTrusted). Its only authority is the frozen window.msgr.invoke bridge over stories.post: the story\n' +
+    '// is encoded, addressed and sent by the main process (stories-post.ts), never here.\n' +
+    "//   - Opens on a trusted click of the Stories column's My story card (#stories-mine) or its New story button (#stories-compose),\n" +
+    '//     remembering that opener; focus goes to the text area. Closing (Cancel, Escape, Discard or a post that landed) resets\n' +
+    '//     everything and returns focus to the opener. Cancel / Escape with content (non-blank text or a link) first asks "Discard\n' +
+    '//     this story?" (#story-discard, focus on Keep editing; Keep editing returns to the text, its text intact). Tab and\n' +
+    '//     Shift+Tab wrap inside whichever dialog is on top, also once a press on the scrim or the panel background left focus on\n' +
+    '//     <body> (the keys are read on <body> while the dialog is open).\n' +
+    '//   - Font style cycles display -> body -> mono -> display (#story-canvas data-font); the Background colour radio group moves its\n' +
+    "//     selection by click or the arrow keys (wrapping; Home / End), roving tabindex, #story-canvas data-background = the swatch's\n" +
+    '//     word (moss ... rose), the word stories.post carries (the main process writes the wire hex; story-compose.css paints it).\n' +
+    '//     Moss and display are the defaults. Add link opens an inline field: an https URL of at most 2048 UTF-8 bytes becomes the\n' +
+    '//     chip, anything else says "Use an https link" (#story-link-note is an alert, the field aria-invalid) and shows no chip.\n' +
+    '//   - Post is disabled while the text is blank; a trusted Ctrl/Cmd+Enter posts too. One post at a time (aria-busy). `posted`\n' +
+    "//     closes the dialog; any other answer keeps it open with its content and shows the main process's note.\n" +
+    '// Signals: #story-compose data-state closed | open | posting | failed and data-posts (answers received).\n' +
+    '(() => {\n' +
+    '  const by = (id) => document.getElementById(id);\n' +
+    "  const scrim = by('story-compose'), text = by('story-text'), canvas = by('story-canvas'), post = by('story-post'), discard = by('story-discard');\n" +
+    "  const fontButton = by('story-font'), linkButton = by('story-link'), linkForm = by('story-link-form'), linkInput = by('story-link-input');\n" +
+    "  const linkAdd = by('story-link-add'), linkNote = by('story-link-note'), chip = by('story-link-chip'), chipText = by('story-link-chip-text');\n" +
+    "  const chipRemove = by('story-link-remove'), cancel = by('story-compose-cancel'), note = by('story-compose-note'), audience = by('story-audience-mine');\n" +
+    "  const keep = by('story-discard-keep'), discardButton = by('story-discard-confirm'), group = by('story-backgrounds');\n" +
+    "  const openers = [by('stories-mine'), by('stories-compose')].filter(Boolean);\n" +
+    '  if (!scrim || !text || !canvas || !post || !discard || !group) return;\n' +
+    "  const bridge = window.msgr ?? null, fonts = ['display', 'body', 'mono'], swatches = Array.from(group.children);\n" +
+    "  let opener = null, link = '', posting = false, posts = 0;\n" +
+    '\n' +
+    '  const shown = (node) => { for (let at = node; at && at !== scrim.parentNode; at = at.parentNode) if (at.hidden) return false; return true; };\n' +
+    "  const blank = () => String(text.value ?? '').trim() === '';\n" +
+    "  const hasContent = () => !blank() || link !== '';\n" +
+    '  const setState = (state) => { if (scrim.dataset.state !== state) scrim.dataset.state = state; };\n' +
+    '  const refresh = () => { post.disabled = blank() || posting; };\n' +
+    '  const select = (index, focus = false) => {\n' +
+    "    swatches.forEach((swatch, i) => { swatch.setAttribute('aria-checked', i === index ? 'true' : 'false'); swatch.setAttribute('tabindex', i === index ? '0' : '-1'); });\n" +
+    '    canvas.dataset.background = swatches[index].dataset.swatch;\n' +
+    '    if (focus) swatches[index].focus();\n' +
+    '  };\n' +
+    "  const showLink = (url) => { link = url; chipText.textContent = url; chip.hidden = url === ''; };\n" +
+    "  const closeForm = () => { linkForm.hidden = true; linkButton.setAttribute('aria-expanded', 'false'); };\n" +
+    '  const reset = () => {\n' +
+    "    text.value = ''; canvas.dataset.font = fonts[0]; select(0); showLink(''); closeForm(); linkInput.value = '';\n" +
+    "    linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); note.textContent = ''; discard.hidden = true; refresh();\n" +
+    '  };\n' +
+    '  const open = (from) => {\n' +
+    '    if (!scrim.hidden) return;\n' +
+    "    opener = from; reset(); scrim.hidden = false; setState('open'); text.focus();\n" +
+    '  };\n' +
+    '  const close = () => {\n' +
+    '    const back = opener;\n' +
+    "    opener = null; reset(); scrim.hidden = true; setState('closed');\n" +
+    '    if (back) back.focus();\n' +
+    '  };\n' +
+    '  const askClose = () => {\n' +
+    '    if (posting) return;\n' +
+    '    if (!hasContent()) { close(); return; }\n' +
+    '    discard.hidden = false; keep.focus();\n' +
+    '  };\n' +
+    '  const addLink = () => {\n' +
+    "    const value = String(linkInput.value ?? '').trim();\n" +
+    '    let ok = false;\n' +
+    "    try { ok = new URL(value).protocol === 'https:' && new TextEncoder().encode(value).length <= 2048; } catch { ok = false; }\n" +
+    "    if (!ok) { linkNote.textContent = 'Use an https link'; linkInput.setAttribute('aria-invalid', 'true'); linkInput.focus(); return; }\n" +
+    "    linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); showLink(value); closeForm(); linkInput.value = ''; linkButton.focus();\n" +
+    '  };\n' +
+    '  const send = async () => {\n' +
+    '    if (posting || blank() || !bridge) return;\n' +
+    "    posting = true; refresh(); scrim.setAttribute('aria-busy', 'true'); setState('posting'); note.textContent = '';\n" +
+    '    let answer = null;\n' +
+    '    try {\n' +
+    "      answer = await bridge.invoke('stories.post', { text: String(text.value), background: canvas.dataset.background, font: canvas.dataset.font, link, audience: 'my-story' });\n" +
+    '    } catch { answer = null; }\n' +
+    "    posting = false; scrim.removeAttribute('aria-busy'); posts++; scrim.dataset.posts = String(posts);\n" +
+    "    if (answer && answer.state === 'posted') { close(); return; }\n" +
+    "    setState('failed'); note.textContent = answer && typeof answer.note === 'string' ? answer.note : ''; refresh();\n" +
+    '  };\n' +
+    '  /** The focusable controls of the dialog on top, in Tab order (the discard confirm while it shows). */\n' +
+    '  const focusables = () => (!discard.hidden ? [keep, discardButton]\n' +
+    "    : [cancel, text, fontButton, linkButton, chipRemove, linkInput, linkAdd, swatches.find((s) => s.getAttribute('tabindex') === '0'), audience, post])\n" +
+    '    .filter((node) => node && shown(node) && !node.disabled);\n' +
+    '\n' +
+    "  for (const button of openers) button.addEventListener('click', (event) => { if (event.isTrusted) open(button); });\n" +
+    "  text.addEventListener('input', () => { refresh(); if (scrim.dataset.state === 'failed') setState('open'); });\n" +
+    "  fontButton.addEventListener('click', (event) => {\n" +
+    '    if (!event.isTrusted) return;\n' +
+    '    canvas.dataset.font = fonts[(fonts.indexOf(canvas.dataset.font) + 1) % fonts.length];\n' +
+    '  });\n' +
+    "  linkButton.addEventListener('click', (event) => {\n" +
+    '    if (!event.isTrusted) return;\n' +
+    "    linkForm.hidden = false; linkButton.setAttribute('aria-expanded', 'true'); linkInput.focus();\n" +
+    '  });\n' +
+    "  linkAdd.addEventListener('click', (event) => { if (event.isTrusted) addLink(); });\n" +
+    "  linkInput.addEventListener('keydown', (event) => { if (event.isTrusted && event.key === 'Enter' && !event.ctrlKey && !event.metaKey) { event.preventDefault(); addLink(); } });\n" +
+    "  chipRemove.addEventListener('click', (event) => { if (event.isTrusted) { showLink(''); linkButton.focus(); } });\n" +
+    "  for (const swatch of swatches) swatch.addEventListener('click', (event) => { if (event.isTrusted) select(swatches.indexOf(swatch), true); });\n" +
+    "  group.addEventListener('keydown', (event) => {\n" +
+    '    const at = swatches.indexOf(event.target), last = swatches.length - 1;\n' +
+    '    if (!event.isTrusted || at < 0) return;\n' +
+    '    const next = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: last }[event.key];\n' +
+    '    if (next === undefined) return;\n' +
+    '    event.preventDefault(); select((next + swatches.length) % swatches.length, true);\n' +
+    '  });\n' +
+    "  post.addEventListener('click', (event) => { if (event.isTrusted) void send(); });\n" +
+    "  cancel.addEventListener('click', (event) => { if (event.isTrusted) askClose(); });\n" +
+    "  keep.addEventListener('click', (event) => { if (event.isTrusted) { discard.hidden = true; text.focus(); } });\n" +
+    "  discardButton.addEventListener('click', (event) => { if (event.isTrusted) close(); });\n" +
+    '  // On <body>, not the scrim: a press on the scrim or a non-focusable part of the panel leaves focus on <body>, whose keydown\n' +
+    '  // never passes through the scrim; read here, Escape and the Tab wrap still act while the dialog is open.\n' +
+    "  document.body.addEventListener('keydown', (event) => {\n" +
+    '    if (!event.isTrusted || scrim.hidden) return;\n' +
+    "    if (event.key === 'Escape') {\n" +
+    '      event.preventDefault();\n' +
+    '      if (!discard.hidden) { discard.hidden = true; text.focus(); } else askClose();\n' +
+    "    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && discard.hidden) {\n" +
+    '      event.preventDefault(); void send();\n' +
+    "    } else if (event.key === 'Tab') {\n" +
+    '      const list = focusables(), first = list[0], last = list[list.length - 1], at = list.indexOf(document.activeElement);\n' +
+    '      if (!first) return;\n' +
+    '      if (at < 0) { event.preventDefault(); first.focus(); } else if (event.shiftKey && at === 0) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && at === list.length - 1) { event.preventDefault(); first.focus(); }\n' +
+    '    }\n' +
+    '  });\n' +
+    '})();\n'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:241:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\'use strict\';\n// New story (MSGR-23.20-DESKTOP), the board\'s design/msgr/StoryCompose.dc.html as a centred modal (#story-compose; story-compose.css).\n// A classic deferred script wrapped so it adds no global; text is written with textContent only and every action fires only on\n// a trusted event (event.isTrusted). Its only authority is the frozen window.msgr.invoke bridge over stories.post: the story\n// is encoded, addressed and sent by the main process (stories-post.ts), never here.\n//   - Opens on a trusted click of the Stories column\'s My story card (#stories-mine) or its New story button (#stories-compose),\n//     remembering that opener; focus goes to the text area. Closing (Cancel, Escape, Discard or a post that landed) resets\n//     everything and returns focus to the opener. Cancel / Escape with content (non-blank text or a link) first asks "Discard\n//     this story?" (#story-discard, focus on Keep editing; Keep editing returns to the text, its text intact). Tab and\n//     Shift+Tab wrap inside whichever dialog is on top, also once a press on the scrim or the panel background left focus on\n//     <body> (the keys are read on <body> while the dialog is open).\n//   - Font style cycles display -> body -> mono -> display (#story-canvas data-font); the Background colour radio group moves its\n//     selection by click or the arrow keys (wrapping; Home / End), roving tabindex, #story-canvas data-background = the swatch\'s\n//     word (moss ... rose), the word stories.post carries (the main process writes the wire hex; story-compose.css paints it).\n//     Moss and display are the defaults. Add link opens an inline field: an https URL of at most 2048 UTF-8 bytes becomes the\n//     chip, anything else says "Use an https link" (#story-link-note is an alert, the field aria-invalid) and shows no chip.\n//   - Post is disabled while the text is blank; a trusted Ctrl/Cmd+Enter posts too. One post at a time (aria-busy). `posted`\n//     closes the dialog; any other answer keeps it open with its content and shows the main process\'s note.\n// Signals: #story-compose data-state closed | open | posting | failed and data-posts (answers received).\n(() => {\n  const by = (id) => document.getElementById(id);\n  const scrim = by(\'story-compose\'), text = by(\'story-text\'), canvas = by(\'story-canvas\'), post = by(\'story-post\'), discard = by(\'story-discard\');\n  const fontButton = by(\'story-font\'), linkButton = by(\'story-link\'), linkForm = by(\'story-link-form\'), linkInput = by(\'story-link-input\');\n  const linkAdd = by(\'story-link-add\'), linkNote = by(\'story-link-note\'), chip = by(\'story-link-chip\'), chipText = by(\'story-link-chip-text\');\n  const chipRemove = by(\'story-link-remove\'), cancel = by(\'story-compose-cancel\'), note = by(\'story-compose-note\'), audience = by(\'story-audience-mine\');\n  const keep = by(\'story-discard-keep\'), discardButton = by(\'story-discard-confirm\'), group = by(\'story-backgrounds\');\n  const openers = [by(\'stories-mine\'), by(\'stories-compose\')].filter(Boolean);\n  if (!scrim || !text || !canvas || !post || !discard || !group) return;\n  const bridge = window.msgr ?? null, fonts = [\'display\', \'body\', \'mono\'], swatches = Array.from(group.children);\n  let opener = null, link = \'\', posting = false, posts = 0;\n\n  const shown = (node) => { for (let at = node; at && at !== scrim.parentNode; at = at.parentNode) if (at.hidden) return false; return true; };\n  const blank = () => String(text.value ?? \'\').trim() === \'\';\n  const hasContent = () => !blank() || link !== \'\';\n  const setState = (state) => { if (scrim.dataset.state !== state) scrim.dataset.state = state; };\n  const refresh = () => { post.disabled = blank() || posting; };\n  const select = (index, focus = false) => {\n    swatches.forEach((swatch, i) => { swatch.setAttribute(\'aria-checked\', i === index ? \'true\' : \'false\'); swatch.setAttribute(\'tabindex\', i === index ? \'0\' : \'-1\'); });\n    canvas.dataset.background = swatches[index].dataset.swatch;\n    if (focus) swatches[index].focus();\n  };\n  const showLink = (url) => { link = url; chipText.textContent = url; chip.hidden = url === \'\'; };\n  const closeForm = () => { linkForm.hidden = true; linkButton.setAttribute(\'aria-expanded\', \'false\'); };\n  const reset = () => {\n    text.value = \'\'; canvas.dataset.font = fonts[0]; select(0); showLink(\'\'); closeForm(); linkInput.value = \'\';\n    linkNote.textContent = \'\'; linkInput.removeAttribute(\'aria-invalid\'); note.textContent = \'\'; discard.hidden = true; refresh();\n  };\n  const open = (from) => {\n    if (!scrim.hidden) return;\n    opener = from; reset(); scrim.hidden = false; setState(\'open\'); text.focus();\n  };\n  const close = () => {\n    const back = opener;\n    opener = null; reset(); scrim.hidden = true; setState(\'closed\');\n    if (back) back.focus();\n  };\n  const askClose = () => {\n    if (posting) return;\n    if (!hasContent()) { close(); return; }\n    discard.hidden = false; keep.focus();\n  };\n  const addLink = () => {\n    const value = String(linkInput.value ?? \'\').trim();\n    let ok = false;\n    try { ok = new URL(value).protocol === \'https:\' && new TextEncoder().encode(value).length <= 2048; } catch { ok = false; }\n    if (!ok) { linkNote.textContent = \'Use an https link\'; linkInput.setAttribute(\'aria-invalid\', \'true\'); linkInput.focus(); return; }\n    linkNote.textContent = \'\'; linkInput.removeAttribute(\'aria-invalid\'); showLink(value); closeForm(); linkInput.value = \'\'; linkButton.focus();\n  };\n  const send = async () => {\n    if (posting || blank() || !bridge) return;\n    posting = true; refresh(); scrim.setAttribute(\'aria-busy\', \'true\'); setState(\'posting\'); note.textContent = \'\';\n    let answer = null;\n    try {\n      answer = await bridge.invoke(\'stories.post\', { text: String(text.value), background: canvas.dataset.background, font: canvas.dataset.font, link, audience: \'my-story\' });\n    } catch { answer = null; }\n    posting = false; scrim.removeAttribute(\'aria-busy\'); posts++; scrim.dataset.posts = String(posts);\n    if (answer && answer.state === \'posted\') { close(); return; }\n    setState(\'failed\'); note.textContent = answer && typeof answer.note === \'string\' ? answer.note : \'\'; refresh();\n  };\n  /** The focusable controls of the dialog on top, in Tab order (the discard confirm while it shows). */\n  const focusables = () => (!discard.hidden ? [keep, discardButton]\n    : [cancel, text, fontButton, linkButton, chipRemove, linkInput, linkAdd, swatches.find((s) => s.getAttribute(\'tabindex\') === \'0\'), audience, post])\n    .filter((node) => node && shown(node) && !node.disabled);\n\n  for (const button of openers) button.addEventListener(\'click\', (event) => { if (event.isTrusted) open(button); });\n  text.addEventListener(\'input\', () => { refresh(); if (scrim.dataset.state === \'failed\') setState(\'open\'); });\n  fontButton.addEventListener(\'click\', (event) => {\n    if (!event.isTrusted) return;\n    canvas.dataset.font = fonts[(fonts.indexOf(canvas.dataset.font) + 1) % fonts.length];\n  });\n  linkButton.addEventListener(\'click\', (event) => {\n    if (!event.isTrusted) return;\n    linkForm.hidden = false; linkButton.setAttribute(\'aria-expanded\', \'true\'); linkInput.focus();\n  });\n  linkAdd.addEventListener(\'click\', (event) => { if (event.isTrusted) addLink(); });\n  linkInput.addEventListener(\'keydown\', (event) => { if (event.isTrusted && event.key === \'Enter\' && !event.ctrlKey && !event.metaKey) { event.preventDefault(); addLink(); } });\n  chipRemove.addEventListener(\'click\', (event) => { if (event.isTrusted) { showLink(\'\'); linkButton.focus(); } });\n  for (const swatch of swatches) swatch.addEventListener(\'click\', (event) => { if (event.isTrusted) select(swatches.indexOf(swatch), true); });\n  group.addEventListener(\'keydown\', (event) => {\n    const at = swatches.indexOf(event.target), last = swatches.length - 1;\n    if (!event.isTrusted || at < 0) return;\n    const next = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: last }[event.key];\n    if (next === undefined) return;\n    event.preventDefault(); select((next + swatches.length) % swatches.length, true);\n  });\n  post.addEventListener(\'click\', (event) => { if (event.isTrusted) void send(); });\n  cancel.addEventListener(\'click\', (event) => { if (event.isTrusted) askClose(); });\n  keep.addEventListener(\'click\', (event) => { if (event.isTrusted) { discard.hidden = true; text.focus(); } });\n  discardButton.addEventListener(\'click\', (event) => { if (event.isTrusted) close(); });\n  // On <body>, not the scrim: a press on the scrim or a non-focusable part of the panel leaves focus on <body>, whose keydown\n  // never passes through the scrim; read here, Escape and the Tab wrap still act while the dialog is open.\n  document.body.addEventListener(\'keydown\', (event) => {\n    if (!event.isTrusted || scrim.hidden) return;\n    if (event.key === \'Escape\') {\n      event.preventDefault();\n      if (!discard.hidden) { discard.hidden = true; text.focus(); } else askClose();\n    } else if (event.key === \'Enter\' && (event.ctrlKey || event.metaKey) && discard.hidden) {\n      event.preventDefault(); void send();\n    } else if (event.key === \'Tab\') {\n      const list = focusables(), first = list[0], last = list[list.length - 1], at = list.indexOf(document.activeElement);\n      if (!first) return;\n      if (at < 0) { event.preventDefault(); first.focus(); } else if (event.shiftKey && at === 0) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && at === list.length - 1) { event.preventDefault(); first.focus(); }\n    }\n  });\n})();\n',
+    expected: /row\.dataset\.audience = ref;/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/story-lists.test.mjs:23:1
+✖ MSGR-23.22 AC2: the New custom list candidates are only accepted direct conversations (1166.957458ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at Object.candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at TestContext.<anonymous> (file://<base>/test/story-lists.test.mjs:26:32)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-lists.test.mjs:39:1
+✖ MSGR-23.22 AC2: forged input (an unknown, duplicated or now-ineligible ref, a bad name) is refused whole and the stored record stays byte-identical (948.807ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists.test.mjs:42:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists.test.mjs:67:1
+✖ MSGR-23.22 AC2: at most 100 lists are saved; the 101st is refused whole; saves are serialized in order (1018.594583ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at Object.refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at TestContext.<anonymous> (file://<base>/test/story-lists.test.mjs:70:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists.test.mjs:81:1
+✖ MSGR-23.22 AC3: a saved list persists across a relaunch; the store bytes hold no plaintext name or aci (976.1615ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists.test.mjs:86:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists.test.mjs:119:1
+✖ MSGR-23.22 AC3: the renderer receives the list only through the main process: the five channels carry no uuid, aci, list id or member name (742.008917ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists.test.mjs:122:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists.test.mjs:137:1
+✖ MSGR-23.22 AC3: a snapshot is the status call's: a save, a missing service or an index outside it answers found: false, never a stale row (906.645542ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists.test.mjs:140:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists.test.mjs:158:1
+✖ MSGR-23.22 AC3: without a service (unlinked) every channel answers the empty form and createList is unavailable; a non-integer index refuses the whole call (2.535ms)
+  TypeError [Error]: boundaryModule.storyListsBoundary is not a function
+      at storyListsBoundary (file://<base>/test/story-lists.test.mjs:16:56)
+      at TestContext.<anonymous> (file://<base>/test/story-lists.test.mjs:159:20)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists.test.mjs:173:1
+✖ MSGR-23.22 AC3: the dispatcher bounds createList before any handler runs (name 1..256 trimmed; 1..500 distinct 32-hex refs) and re-derives every answer (0.597958ms)
+  TypeError [Error]: boundaryModule.storyListsBoundary is not a function
+      at storyListsBoundary (file://<base>/test/story-lists.test.mjs:16:56)
+      at TestContext.<anonymous> (file://<base>/test/story-lists.test.mjs:177:20)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-lists.test.mjs:209:1
+✖ MSGR-23.22 AC4: no log line carries a list name, a member name, an aci, a list ref or the stored list id (2617.918084ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at call (file://<base>/test/fixtures/stories/list-harness.mjs:51:26)
+      at rowsOf (file://<base>/test/fixtures/stories/list-harness.mjs:57:24)
+      at candidates (file://<base>/test/fixtures/stories/list-harness.mjs:61:41)
+      at refsFor (file://<base>/test/fixtures/stories/list-harness.mjs:64:23)
+      at Object.save (file://<base>/test/fixtures/stories/list-harness.mjs:71:86)
+      at TestContext.<anonymous> (file://<base>/test/story-lists.test.mjs:217:29)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

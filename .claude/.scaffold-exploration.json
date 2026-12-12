@@ -1,137 +1,159 @@
 {
   "schema_version": 1,
-  "head_sha": "f30f1aff7793950cca7f8f94fb27e458453dc17a",
+  "head_sha": "2e6e1994e47c01a1c435f35b6f80b24b4bb2ceb6",
   "exploration": {
     "project_name": "msgr-desktop",
     "primary_language": "TypeScript",
     "tech_stack": [
-      "TypeScript 7.0.2 (strict, NodeNext ESM, noUncheckedIndexedAccess)",
-      "Electron 45.0.0 (sandboxed renderer, contextIsolation, utilityProcess media worker)",
-      "Node.js >=22 (node:test, node:assert/strict)",
-      "@signalapp/libsignal-client 0.105.0 (pinned native runtime dependency, main process only)",
-      "tsc + scripts/copy-ui.mjs build (no bundler, no linter dependency; lint = node --check)",
-      "Static HTML/CSS/vanilla JS renderer under strict CSP",
-      "W3C-style design tokens (design/tokens/msgr-tokens.json -> generated src/renderer/tokens.css)",
-      "Contract YAML records + gantry contract_gate.py receipts (contracts/, scripts/*-contract-receipts.mjs)",
-      "OS vendor installer tooling (notarized dmg, Authenticode NSIS, dpkg-sig deb)",
-      "GitHub Actions (claude-quality-gate.yml, npm ci --ignore-scripts)"
+      "Electron 45.0.0 (pinned exact; sandboxed renderer, context isolation, utilityProcess media worker)",
+      "TypeScript 7.0.2 (pinned exact; tsc strict, noUncheckedIndexedAccess, NodeNext ESM, rootDir src -> outDir dist)",
+      "Node.js >=22 (ESM, node: built-in imports)",
+      "node:test + node:assert/strict (plain .mjs suites against compiled dist/, run whole by tools/node-test.mjs)",
+      "@signalapp/libsignal-client 0.105.0 (pinned exact runtime dependency, AGPL-3.0-only, main process only)",
+      "Plain HTML/CSS/JS renderer copied as-is (scripts/copy-ui.mjs; no bundler, no linter/formatter dependency)",
+      "Lint = node --check over git-listed .js/.mjs/.cjs (scripts/check-syntax.mjs)",
+      "Electron safeStorage (Keychain / DPAPI / Secret Service) wrapping an AES-256-GCM encrypted device store",
+      "W3C-style MSGR design tokens (design/tokens/msgr-tokens.json -> src/renderer/tokens.css)",
+      "Cross-repo YAML wire contracts verified by gantry contract_gate.py receipts",
+      "Per-OS signed installers (notarized dmg, Authenticode NSIS, dpkg-sig deb) via scripts/installer.mjs",
+      "GitHub Actions (claude-quality-gate.yml PR gate, nightly.yml, evidence-prune.yml)",
+      "npm (npm ci --ignore-scripts, package-lock.json)"
     ],
     "quality_gate": {
       "commands": [
         "npm run typecheck",
         "npm run lint",
         "npm run build",
-        "npm test",
-        "npm run check"
+        "node tools/node-test.mjs"
       ],
-      "wrapper": "npm run check"
+      "wrapper": null
     },
     "domains": [
       {
-        "name": "desktop-shell",
-        "description": "Electron main-process services (linking, prekeys, delivery, sync, messages, attachments, search, chats, folders, safety, onboarding, username) and the bundled renderer scripts, plus their node:test suites and fixtures",
+        "name": "electron-security-kernel",
+        "description": "Electron hardening and the renderer trust boundary: windowPreferences, navigation/request/permission denial, the frozen preload bridge, the typed capability registry + dispatchCapability, and the renderer CSP.",
+        "paths": [
+          "src/main/security.ts",
+          "src/main/main.ts",
+          "src/main/*-security.ts",
+          "src/main/*-boundary.ts",
+          "src/main/native-boundary.ts",
+          "src/preload/",
+          "src/renderer/index.html",
+          "test/security.test.mjs",
+          "test/capabilities.test.mjs"
+        ]
+      },
+      {
+        "name": "main-process-protocol-and-storage",
+        "description": "Main-process messaging core: linking/unlinking/idle wipe, encrypted device store and secret store, libsignal sessions and prekeys, delivery socket and outbox, initial/account/history sync, messages, attachments, media worker, search, privacy, stories, groups, diagnostics and signed updates.",
         "paths": [
           "src/main/",
-          "src/renderer/",
-          "scripts/copy-ui.mjs",
-          "scripts/installer.mjs",
-          "scripts/release-config.mjs",
-          "scripts/server-config.mjs",
-          "scripts/search-bench.mjs",
-          "build/",
           "test/"
         ]
       },
       {
-        "name": "electron-security",
-        "description": "The hardened security boundary: windowPreferences, navigation/request/window-open/permission denial, the typed capability registry and dispatchCapability, the frozen preload bridge, the renderer CSP and private diagnostics",
+        "name": "renderer-ui",
+        "description": "Authority-free static renderer: workspace, chat list, transcript, composer, settings, viewer, voice, stories and toasts, talking only through window.msgr.invoke with opaque refs.",
         "paths": [
-          "src/main/security.ts",
-          "src/main/main.ts",
-          "src/main/native-boundary.ts",
-          "src/main/diagnostics.ts",
-          "src/main/diagnostics-store.ts",
-          "src/main/diagnostics-crypto.ts",
-          "src/preload/preload.cjs",
-          "src/renderer/index.html",
-          "test/security.test.mjs",
-          "test/capabilities.test.mjs",
-          "test/boundary.test.mjs",
-          "test/diagnostics.test.mjs",
-          "test/probe/"
+          "src/renderer/",
+          "src/assets/",
+          "test/layout/",
+          "test/*-ui.test.mjs"
         ]
       },
       {
         "name": "design-tokens",
-        "description": "The platform-neutral MSGR token artifact, its board-export provenance, the validator and the generated tokens.css theme file",
+        "description": "Versioned platform-neutral MSGR token artifact derived from verbatim board exports, and the generated renderer theme (tokens.css).",
         "paths": [
-          "design/",
+          "design/tokens/",
+          "design/exports/",
           "scripts/render-tokens.mjs",
           "scripts/import-tokens.mjs",
-          "src/renderer/tokens.css",
-          "test/design-tokens.test.mjs",
-          "test/fixtures/tokens/"
+          "src/renderer/tokens.css"
         ]
       },
       {
-        "name": "contracts",
-        "description": "Cross-repo wire contract proposals (contracts/msgr-*.yaml) and the pinned contract_gate.py receipts regenerated by the contract:*-receipts scripts",
+        "name": "wire-contracts",
+        "description": "Cross-repo wire contract proposals (contracts/*.yaml), the content schema transcribed from producer repos, and the contract_gate.py receipt collectors and their retained receipts.",
         "paths": [
           "contracts/",
-          "scripts/contract-receipts.mjs",
-          "scripts/link-contract-receipts.mjs",
-          "scripts/prekey-contract-receipts.mjs",
-          "scripts/delivery-contract-receipts.mjs",
-          "scripts/update-incompat-contract-receipts.mjs",
-          "scripts/sync-contract-receipts.mjs",
-          "scripts/account-sync-contract-receipts.mjs",
-          "scripts/attachment-contract-receipts.mjs",
-          "scripts/quote-contract-receipts.mjs",
-          "scripts/history-contract-receipts.mjs",
-          "scripts/reaction-contract-receipts.mjs",
-          "scripts/pin-contract-receipts.mjs",
+          "docs/content-schema.md",
+          "scripts/*-contract-receipts.mjs",
+          "scripts/contract-receipt-helpers.mjs",
           "test/fixtures/contracts/"
         ]
       },
       {
-        "name": "product-spec",
-        "description": "Desktop product spec, coverage table, epic drafts, ADRs and README claims, kept consistent with the MSGR board and never describing planned features as built",
+        "name": "retained-evidence",
+        "description": "Digest-bound, write-once retained evidence sets (probe, layout, voice-notes, profile, transcript, messages, search bench) and their heal/prune machinery.",
         "paths": [
-          "docs/",
-          "README.md"
+          "test/evidence-dir.mjs",
+          "scripts/source-evidence.mjs",
+          "scripts/evidence-prune.mjs",
+          ".github/workflows/evidence-prune.yml",
+          "test/probe/",
+          "test/perf/",
+          "test/fixtures/",
+          "scripts/search-bench.mjs"
         ]
       },
       {
-        "name": "toolchain",
-        "description": "Build, dependency and gate configuration: package.json scripts (incl. the lint file list), lockfile, tsconfig, .gitignore and the CI workflow",
+        "name": "toolchain-build-release",
+        "description": "Pinned toolchain, build pipeline (tsc + copy/config/licenses/release-notes steps), test runner, CI workflows and signed per-OS installers.",
         "paths": [
           "package.json",
           "package-lock.json",
           "tsconfig.json",
           ".gitignore",
-          ".github/workflows/"
+          "scripts/copy-ui.mjs",
+          "scripts/check-syntax.mjs",
+          "scripts/release-config.mjs",
+          "scripts/server-config.mjs",
+          "scripts/licenses.mjs",
+          "scripts/release-notes.mjs",
+          "scripts/installer.mjs",
+          "release-notes.json",
+          "build/",
+          "tools/node-test.mjs",
+          ".github/workflows/",
+          "coverage-floors.json"
+        ]
+      },
+      {
+        "name": "product-spec-docs",
+        "description": "Desktop product spec, coverage table, epic drafts, ADRs and README; must match the MSGR board and never describe planned features as built.",
+        "paths": [
+          "docs/product/",
+          "docs/adr/",
+          "docs/signal-blueprint.md",
+          "docs/third-party.md",
+          "docs/manual-tests.md",
+          "docs/in-app-toasts.md",
+          "README.md"
         ]
       }
     ],
     "key_invariants": [
-      "The renderer has no Node, network or file authority; its only IPC is the frozen window.msgr.invoke bridge (src/preload/preload.cjs) over the reviewed capability registry in security.ts, and every request goes through dispatchCapability(), which refuses unknown channels, malformed payloads, non-entrypoint senders and off-schema responses. No capability carries protocol key material.",
-      "windowPreferences() keeps sandbox:true, contextIsolation:true, nodeIntegration:false, webSecurity:true, allowRunningInsecureContent:false, webviewTag:false (pinned by test/security.test.mjs); the preload is added in main.ts by spread, never inside windowPreferences(); app.enableSandbox() runs before ready.",
-      "Navigation never leaves the exact bundled entrypoint (mayNavigate strict equality); every window.open, permission request/check is denied, and every web request not devtools: or a file: URL inside dist/renderer/ is cancelled.",
-      "The renderer CSP stays at least default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' with no inline or remote scripts.",
-      "Network and crypto capabilities are added only behind reviewed, typed, validated boundaries introduced by the corresponding MSGR ticket; protocol/storage crypto stays native in the main process (libsignal loaded only by src/main/link-native.ts, pinned exact version).",
-      "Desktop never registers an account and never creates, holds or restores the backup recovery key; the phone owns registration and device-link authorization.",
-      "Preserve end-to-end encryption and encrypted managed storage: linked credentials and history live only in the encrypted device store whose key is wrapped by the OS secret store; a missing/locked secret store fails closed and writes nothing; no plaintext to disk or relay.",
-      "Private diagnostics: logging only through createDiagnosticLog() ({ts, event, errorName, errorCode}); never log content, names, keys, SDP or ICE; crashReporter is never started; crash records only under explicit opt-in, encrypted, never uploaded.",
-      "Unlink, remote revocation and idle expiry share ONE wipe (marker first, key.wrapped first, completed at startup before the store opens); a network-loss close never wipes.",
-      "Delivery uses the ONE authenticated socket: ack only after the encrypted inbox write lands, outbox entries marked sent on 200 and never resent, 409/410/404/400 park; an exact 426 PROTOCOL_INCOMPATIBLE stops sending for good with no version downgrade.",
-      "Authorize before decrypt: envelopes from foreign/blocked/unknown senders are refused before decryption and persist nothing; account-state changes are applied locally first and sync only to this account's own devices.",
-      "Renderer answers carry only opaque refs (chat/message/folder/row refs), never an aci, conversation id, message id, hash or key; every relayed ref is re-derived in the main process and refused whole on doubt.",
-      "Server origin and release trust root are build-time configuration only (dist/server-config.json, dist/release-config.json); unconfigured builds make no network request; .env and secrets stay out of git.",
-      "src/renderer/tokens.css is GENERATED by npm run tokens from design/tokens/msgr-tokens.json; never hand-edit; use board design exports and tokens, never invent artboards or token values.",
-      "Retained evidence (probe/layout reports, bench artifacts, contract receipts) is digest-gated: a change to their sources requires re-running the producing command, and unavailable OS/device/signing evidence stays incomplete, never counted as passed.",
-      "Every new .mjs/.js file must be added to the package.json lint node --check list (test/lint-coverage.test.mjs pins it).",
-      "Install with npm ci --ignore-scripts; run npm run check for every change; do not describe planned features as built.",
-      "Gantry owns generated .claude/ artifacts: change their canonical generator/input and regenerate, never hand-edit."
+      "The renderer stays sandboxed and context-isolated with no Node, network or file authority; its only IPC authority is the frozen window.msgr.invoke bridge over the reviewed capability registry, and every request goes through dispatchCapability(), which refuses unknown channels, malformed payloads, non-entrypoint senders and off-schema responses.",
+      "windowPreferences() keeps sandbox:true, contextIsolation:true, nodeIntegration:false, webSecurity:true, allowRunningInsecureContent:false, webviewTag:false (pinned by test/security.test.mjs); the preload is added in main.ts by spread, never inside windowPreferences().",
+      "Navigation never leaves the exact bundled entrypoint (mayNavigate strict equality); main.ts denies every window.open, every permission request/check, and cancels every web request that is not devtools: or a file: URL inside dist/renderer/; app.enableSandbox() runs before ready.",
+      "The renderer CSP stays at least default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none' with no inline or remote scripts.",
+      "New network/crypto capabilities only behind explicit, typed, validated boundaries introduced by the corresponding MSGR ticket; protocol/storage crypto stays native in the main process; no capability carries protocol key material.",
+      "Desktop never registers an account and never creates, holds or restores the backup recovery key; the phone owns registration, device-link authorization and backups.",
+      "Preserve end-to-end encryption, sealed delivery, encrypted managed storage and private diagnostics; never log content, names, keys, URLs, SDP or ICE. Main-process logging goes only through createDiagnosticLog(); Electron's crashReporter is never started.",
+      "The renderer names chats/messages only by opaque refs; the main process re-derives every target from the encrypted store and refuses the whole call on any doubt.",
+      "Received envelopes are authorized BEFORE decryption; a refusal writes nothing. Envelopes are acknowledged only after their encrypted inbox write landed; outbox entries are never dropped.",
+      "Unlink, server revocation and idle expiry share ONE wipe: marker first, key.wrapped first, completed at startup before the store opens or a window shows.",
+      "@signalapp/libsignal-client is loaded only by src/main/link-native.ts; image/GIF/link-preview parsers are imported only by the isolated media worker and nothing ever falls back to original unsanitized bytes.",
+      "Use only the board's shared design exports and tokens; never invent artboards or token values; theme values stay the generated tokens.css's.",
+      "Electron (45.0.0) and TypeScript (7.0.2) are pinned exact; install with `npm ci --ignore-scripts` and download Electron explicitly via node node_modules/electron/install.js.",
+      "Tests import compiled dist/, so build before testing and never point tests at stale dist output; lint covers git-listed files automatically, never add per-file lint entries.",
+      "Retained evidence under test/**/retained/ and test/**/reports/ is digest-bound and write-once (writeEvidence via test/evidence-dir.mjs), holds only plain .tap/.json/.png/.log/.md files, is regenerated only by scripts/source-evidence.mjs, and is never pruned on a ticket or repair branch (only the weekly evidence-prune PR).",
+      "A source change in a digested surface (launch sources, search/store, transcript/renderer) needs fresh probe / layout / bench evidence, or the gate fails; unavailable OS/device/signing evidence stays recorded as incomplete, never passed.",
+      "Do not describe planned features as built; deferred observations are named as NOT passed.",
+      "Gantry owns generated .claude/ artifacts and the gate plan: change the canonical generator/input and regenerate; .claude/gate-plan.json, the quality-gate SKILL table and the CI phase steps must stay in step (gate_contract.py enforces it).",
+      "Licensed AGPL-3.0-only; .env and secrets stay out of git."
     ],
     "has_first_class_js": true
   }

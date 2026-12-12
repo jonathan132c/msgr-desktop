@@ -1,0 +1,63 @@
+# MSGR-11.242-DESKTOP pre-fix red run.
+# Base: b1b37dd (git archive); overlaid tests only: test/story-lists-ui.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs, test/fixtures/stories/list-harness.mjs, test/fixtures/stories/story-lists-v1.json.
+# Command: node --test test/story-lists-ui.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 1 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-11.242 N1
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✔ MSGR-23.22 AC1 (renderer): Send to shows Close friends / Custom list · 2 people and posts to it, sealing for exactly those two (8.642333ms)
+✔ MSGR-23.22 AC1 (renderer): My story still posts to My story: the audience is my-story and every accepted chat is sealed for (3.388709ms)
+✔ MSGR-23.22 AC1 (renderer): with no bridge, or a bridge that refuses the list channels, no list row appears and nothing throws (5.876375ms)
+✔ MSGR-23.22 AC1 (renderer): arrows (wrapping), Home and End select among the rows, selection follows focus with a roving tabindex, and closing reselects My story (1.909042ms)
+✔ MSGR-23.22 AC2: a trusted click on New custom list opens the dialog and its checkbox rows are exactly the main-process candidates, in order (1.623958ms)
+✔ MSGR-23.22 AC2: with no accepted direct conversation the dialog says "No chats to add yet." and cannot save (1.277584ms)
+✔ MSGR-23.22 AC2: Save needs a non-blank name and a checked row; a trusted Save sends ONE createList (trimmed name, the checked refs), then closes and selects the new row (2.380958ms)
+✔ MSGR-23.22 AC2: Cancel and Escape close the list dialog sending nothing, focus returns to New custom list; Ctrl/Cmd+Enter posts nothing while it is open (2.801083ms)
+✔ MSGR-23.22 AC2: Tab wraps inside the dialog on top: the list dialog over the story, the discard confirm over both; a press that left focus on the body still lands inside (2.160375ms)
+✖ MSGR-23.22 AC2: a failed save (unavailable, or a rejected call) says "Couldn't save the list." and keeps the name and the checks; a retry that lands closes it (1.815208ms)
+✖ MSGR-11.242 N1: #story-list-note is an alert, so "Couldn't save the list." is announced; Save stays described by it (2.645375ms)
+✔ MSGR-23.22 AC1 (renderer): a refused post to a list fetches the lists again and drops the stale row (2.15075ms)
+✔ MSGR-23.22 AC3 (renderer): the list rows and dialog are the shipped markup and script: textContent only, no new script, no inline style, no native radio, a frozen preload channel list (0.824541ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 11
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 678.279959
+
+✖ failing tests:
+
+test at test/story-lists-ui.test.mjs:201:1
+✖ MSGR-23.22 AC2: a failed save (unavailable, or a rejected call) says "Couldn't save the list." and keeps the name and the checks; a retry that lands closes it (1.815208ms)
+  AssertionError [ERR_ASSERTION]: the failure line is an alert, as #story-link-note
+  
+  null !== 'alert'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:207:46)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'alert',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-lists-ui.test.mjs:221:1
+✖ MSGR-11.242 N1: #story-list-note is an alert, so "Couldn't save the list." is announced; Save stays described by it (2.645375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 'alert'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-lists-ui.test.mjs:226:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'alert',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

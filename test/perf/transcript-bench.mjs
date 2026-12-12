@@ -61,7 +61,7 @@ const setup = (ref) => `(() => { document.getElementById('onboarding').dataset.s
 const openOnce = `new Promise((resolve) => { const t = document.getElementById('transcript'), before = t.dataset.load ?? '';
   const done = new MutationObserver(() => { if ((t.dataset.load ?? '') === before) return; done.disconnect(); const landed = performance.now();
     const after = (f1) => { if (Math.round((f1 - t0) * 100) <= Math.round((landed - t0) * 100)) { requestAnimationFrame(after); return; }
-      requestAnimationFrame((f2) => resolve({ t0, landed, f1, f2, state: t.dataset.state, count: t.children.length,
+      requestAnimationFrame((f2) => resolve({ t0, landed, f1, f2, state: t.dataset.state, count: [...t.children].filter((n) => n.className !== 'msg-separator').length,
         atNewest: t.scrollHeight - t.clientHeight - t.scrollTop <= 4 })); };
     requestAnimationFrame(after); });
   done.observe(t, { attributes: true, attributeFilter: ['data-load'] });

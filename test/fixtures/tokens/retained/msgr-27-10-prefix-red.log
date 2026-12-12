@@ -1,0 +1,66 @@
+# MSGR-27.10-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 8086c4f (git archive), overlaid with ONLY these test files: test/warn-fade.test.mjs; sources only, nothing built.
+# Expected red: AC3 (the destructive menu items compute the neutral text) and the AC1 named-gap note. Every other row is green here:
+# the tokens, contrast, .unlink-confirm fade, fill sweep and press hosts were delivered by MSGR-27.16 / MSGR-27.6 and are pinned, not fixed, by this ticket.
+# Command: node --test test/warn-fade.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/tokens/prefix-red-msgr-27-10.mjs.
+✔ MSGR-27.10 AC1 token: the warn fade is warn-1 to warn-2 at 135 degrees and on-warn is white, in all six contexts (1.0415ms)
+✖ MSGR-27.10 AC1 named gap: no call bar exists on desktop, so there is no Leave / mic / Hand raised control yet; link.css names the owners (0.863875ms)
+✔ MSGR-27.10 task 2: every filled destructive button (11 in index.html) is the warn fade with on-warn ink, in every context (2.601584ms)
+✔ MSGR-27.10 AC2: white on both fade stops is >= 4.5:1 and the flat warn on the background is >= 4.5:1, in both themes (0.338125ms)
+✖ MSGR-27.10 AC3: the folder menu's Delete and every other destructive menu item compute the theme's flat --warn text, in every context (0.494333ms)
+✔ MSGR-27.10 AC3: the neutral menu items keep the text colour, Block is not recoloured, and the hover / focus fill is unchanged (4.658958ms)
+✔ MSGR-27.10 AC4: no component stylesheet fills with the flat --warn or a named red (the search is non-empty and the sweep is not a no-op) (1.030791ms)
+✔ MSGR-27.10 AC4: no raw red hex appears in src/ outside the generated tokens.css (29.026375ms)
+✔ MSGR-27.10 task 4: the filled destructive buttons are press hosts (.devices-button) and keep their fade layer; the menu items stay no-fill hosts (0.278208ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 7
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 161.228416
+
+✖ failing tests:
+
+test at test/warn-fade.test.mjs:39:1
+✖ MSGR-27.10 AC1 named gap: no call bar exists on desktop, so there is no Leave / mic / Hand raised control yet; link.css names the owners (0.863875ms)
+  AssertionError [ERR_ASSERTION]: link.css names the call bar tickets (MSGR-15.9 / 15.11-DESKTOP) that must apply the fade
+      at TestContext.<anonymous> (file://<base>/test/warn-fade.test.mjs:43:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/warn-fade.test.mjs:75:1
+✖ MSGR-27.10 AC3: the folder menu's Delete and every other destructive menu item compute the theme's flat --warn text, in every context (0.494333ms)
+  AssertionError [ERR_ASSERTION]: System (OS dark): #folder-menu-delete text
+  + actual - expected
+  
+  + '#EEF1EC'
+  - '#FF6B6B'
+  
+      at TestContext.<anonymous> (file://<base>/test/warn-fade.test.mjs:79:48)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '#EEF1EC',
+    expected: '#FF6B6B',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

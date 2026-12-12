@@ -31,9 +31,11 @@ export async function within(promise, name) {
   } finally { clearTimeout(timer); }
 }
 
-export function wire(name, { key = peerKey, about = 'Synthetic about', version = 'v1', avatar = true } = {}) {
+/** A relay GET /v1/profile/:aci answer; `flags` (MSGR-33.2-SERVER) is the optional opaque flagsCiphertext, omitted when undefined. */
+export function wire(name, { key = peerKey, about = 'Synthetic about', version = 'v1', avatar = true, flags } = {}) {
   return { nameCiphertext: profileCodec.sealText(key, 'name', name), aboutCiphertext: profileCodec.sealText(key, 'about', about),
-    identityKey: Buffer.alloc(33, 0xb4).toString('base64'), updatedAt: version, ...(avatar ? { avatarUrl } : {}) };
+    identityKey: Buffer.alloc(33, 0xb4).toString('base64'), updatedAt: version, ...(avatar ? { avatarUrl } : {}),
+    ...(flags === undefined ? {} : { flagsCiphertext: flags }) };
 }
 
 /** Controlled node:https exchange beneath the production authenticated and signed request ports. */
@@ -98,7 +100,7 @@ export function profileFixture(h, { worker = 'serve', spawn = null, prepare } = 
   const own = () => h.context().aci ?? null;
   const chats = createChats({ store, linked: () => Boolean(own()), drafts: () => [], now: () => h.clock.now, profileName: profiles.name });
   const protection = createMediaProtection({ linked: () => Boolean(own() && store()) }, { hidden: false });
-  const handlers = { ...chatsBoundary(() => chats, () => h.clock.now, profiles.revision), ...profileBoundary({ store, profiles: () => profiles, chats: () => chats, own, protection }) };
+  const handlers = { ...chatsBoundary(() => chats, () => h.clock.now, profiles.revision, () => null, () => null, () => profiles), ...profileBoundary({ store, profiles: () => profiles, chats: () => chats, own, protection }) };
   const call = (channel, payload = {}, senderUrl = entrypoint) => dispatchCapability(handlers, { entrypoint, senderUrl, channel, payload });
   const sweeps = [], ownRefreshes = [];
   h.hooks.learnedProfile = profiles.learned;

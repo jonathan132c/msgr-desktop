@@ -45,7 +45,10 @@
 // backups.status is Settings > Secure backups: the phone-synced backup status, read-only (MSGR-16.9-DESKTOP);
 // appearance.status and appearance.set read and persist this computer's System / Light / Dark choice, a mode word only,
 // never synced (MSGR-16.5-DESKTOP); stories.status, stories.list and stories.setEnabled are the Stories rail entry's list
-// rows by index and the local Settings > Privacy Stories switch (MSGR-23.4-DESKTOP).
+// rows by index and the local Settings > Privacy Stories switch (MSGR-23.4-DESKTOP); stories.post posts one text story to
+// My story, answered by a state word and the main process's note (MSGR-23.20-DESKTOP); stories.customLists / customList /
+// listCandidates / listCandidate / createList list and save the custom lists a story can go to by opaque per-launch refs, a list's
+// own name and the main process's meta line only, never an aci or id (MSGR-23.22-DESKTOP).
 // privacy.status and privacy.set read and change the Privacy screen's four synced settings by name + value (MSGR-16.1-DESKTOP).
 // notify.next takes the next in-window reaction notification: title, body and an opaque row ref (MSGR-19.6-DESKTOP).
 // profiles.editView, profiles.pickPicture and profiles.editSave edit and publish this account's own profile: the prefill, the
@@ -54,6 +57,9 @@
 // group chat's details by its row ref: state words and display strings only, never an aci, group id or key (MSGR-15.3-DESKTOP).
 // groups.members, groups.setRole, groups.remove, groups.setPermission and groups.leave list a group's roster by opaque per-launch
 // member refs, change a role, a member or a permission (re-checked in main: admins only) and leave the group (MSGR-15.4-DESKTOP).
+// groups.disband disbands a group by its row ref (an admin only, re-checked in main from the stored roster; MSGR-33.5-DESKTOP).
+// groups.addCandidates and groups.addMembers list the Add members dialog's people by opaque per-launch person refs and add the picked
+// ones (re-checked in main against the stored roster: a caller who may not add is refused with no request; MSGR-15.6-DESKTOP).
 // call.status, call.place, call.accept, call.end, call.mute and call.peer place a voice call to a listed direct chat by its row ref,
 // answer / end / mute the one current call and show its state and peer: never an aci, call id, SDP, ICE candidate or key (MSGR-15.9-DESKTOP);
 // call.place and call.accept open the microphone, so invoke refuses them: only this preload's trusted listeners on #call-place /
@@ -66,10 +72,10 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'chats.layout', 'chats.setLayout',
   'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
   'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-  'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
+  'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.pickVideo', 'attachments.video', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
   'attachments.animation',
   'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit',
-  'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete', 'chats.pin', 'chats.delete',
+  'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete', 'chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband',
   'preview.generate', 'preview.cancel', 'preview.card',
   'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete',
   'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink',
@@ -77,11 +83,13 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
   'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
   'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
-  'stories.status', 'stories.list', 'stories.setEnabled',
+  'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post', 'stories.postMedia', 'stories.ownMedia',
+  'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList', 'stories.groupAudiences', 'stories.groupAudience',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-  'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave',
+  'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
+  'groups.addCandidates', 'groups.addMembers',
   'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer']);
 // The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.

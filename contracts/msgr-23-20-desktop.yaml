@@ -1,0 +1,87 @@
+# Blackboard contract record for MSGR-23.20-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# The SEND side of text stories on desktop: posting one text story to "My story" (every aci with an accepted, unblocked direct
+# conversation), the same `story` content kind and envelope type MSGR-23.4-DESKTOP reads. Later story pieces (photo / video,
+# custom lists, group stories) extend this one audience-resolution and fan-out path and reuse this record entry.
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/story-contract.test.mjs pins this record's send side to the production codec
+# (src/main/messages-codec.ts encodeStory reproduces the docs/content-schema.md story-text vector byte for byte, the same vector
+# Android and iOS commit) and its consumed fields, enums and vector names to the codec's exported constants.
+# No receipts script: this record publishes no new producer; it writes the published MSGR-23.2-ANDROID content-document-story.
+key: MSGR-23.20-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated):
+#   stories.post {text, background, font, link, audience} -> {state posted | failed | refused | unavailable, note}: one text story
+#   to My story; background is a swatch word (moss, ocean, plum, clay, ink, rose) the main process maps to the producer's wire hex;
+#   the main process re-validates, resolves the audience, encodes and sends; the renderer holds no network authority.
+exposedSurface:
+  capabilities:
+    - stories.post
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+dependsOn:
+- name: msgr-server-envelope-type-v1
+  requires:
+    fields:
+    - type
+    wire:
+      type:
+        name: type
+        nullable: false
+        optional: false
+        enum:
+        - prekey
+        - ciphertext
+        - receipt
+        - typing
+        - sync
+        - call
+        - story
+- name: content-document-story
+  requires:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - text
+    - text.body
+    - text.background
+    - text.font
+    - attachment
+    - caption
+    - link
+    - link.url
+    - groupId
+    vectors:
+    - story-text
+    - story-photo-group
+    - story-text-and-attachment
+    - story-http-link
+
+sendSide:
+  fieldOrder:
+  - v
+  - kind
+  - timestamp
+  - text
+  - caption
+  - link
+  textFieldOrder:
+  - body
+  - background
+  - font
+  vector: story-text
+  encoding: 'src/main/messages-codec.ts encodeStory writes the producer field order (v, kind, timestamp, text {body, background, font}, then caption, then link {url}; absent optional fields omitted), NOT canonicalJson sorted keys, then pads per sync-codec pad (160-byte blocks); encodeStory(1767225600000, story-text text, caption, link) equals the story-text vector byte for byte (189 bytes, padded 320); this piece writes text, background, font and link (no caption field in its composer, no groupId)'
+  envelope: 'one document encoded once per post, sealed per recipient device (messages.ts storyLane seal over the peer libsignal sessions, installed from GET /v1/keys as for a text) and sent under envelope type story via delivery.ts sendNow (PUT /v1/messages/<aci>, ephemeral: never the persisted outbox, ids story-<timestamp>-<aci>, so no message answered() hook acts on them)'
+  correction: 'a 409 mismatched-devices or 410 stale-devices answer is applied by the SAME function messages.ts correct() uses (messages-policy.ts correctDirectDevices), then re-sealed and re-sent, at most 2 corrections per recipient; 404, 400, any other answer, no socket or a seal that cannot be made fails that recipient'
+  audience: 'My story = src/main/stories.ts myStoryAudience: every lowercase aci acceptedDirect admits (not blocked by messages-policy.ts blockDecides; a synced direct conversation accepted by requestState or the accept: key, a synced pending one superseding a local start; else a locally started direct chat chats.ts lists), deduplicated, never this account; acceptedDirect is the same rule stories.ts accept() admits a received direct story by'
+  outcome: 'every recipient reached = posted (no recipient = posted with no request); otherwise failed with the main-process note "Couldn''t post. Check your connection." and the renderer keeps the content; an identical retry reuses the same timestamp and sends only to recipients not yet reached (receivers drop a duplicate (authorAci, timestamp)); the posted story is neither stored nor listed on this computer and not synced to this account''s other devices (named gaps)'
+  privacy: 'end-to-end encrypted per device; nothing about a story (body, link, names, acis, keys) is logged; the relay sees only ciphertext; the renderer holds no filesystem or network authority and its only bridge call is stories.post'
+
+prerequisites:
+  receiveSide: 'MSGR-23.4-DESKTOP (blocked-by): the story kind and its four vectors in docs/content-schema.md, read by the same codec'
+  producer: 'MSGR-23.2-ANDROID (relates-to): content-document-story and its field order; iOS MSGR-23.3-IOS commits the same vectors'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/StoryCompose.dc.html (claude.ai artifact JFYEPyG36XYffcSr2oavRU), shown as a centred 390 px modal over a rgba(0,0,0,.5) scrim; the Text / Photo / Video control ships with the photo / video piece'
+  namedGaps: 'no artboard for the link field, the link chip or the discard confirm; the phone artboard''s status-bar inset and fixed height are not copied; fonts fall back to system-ui (no bundled font)'
+  deferredObservations: 'NOT established here: a live phone receiving a desktop-posted story over the live relay, and the dialog in the packaged production window'

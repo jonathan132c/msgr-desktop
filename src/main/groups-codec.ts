@@ -113,6 +113,17 @@ export function decodeNotMember(body: Uint8Array): boolean {
   return isObject(v) && exactly(v, ['error']) && isObject(v.error) && exactly(v.error, ['code', 'message', 'requestId'])
     && v.error.code === 'FORBIDDEN' && v.error.message === 'not a member of this group' && typeof v.error.requestId === 'string';
 }
+/**
+ * MSGR-33.14-DESKTOP: a 404 answered by a group route's own handler for a group the relay does not hold (msgr-server routes.ts
+ * get / patch / invite-link: sendError 404 NOT_FOUND "no such group", envelope {error: {code, message, requestId}}), which is
+ * what a disband leaves behind. The router's own route-not-found 404 (app.ts) and a bare or edge 404 are not this and prove
+ * nothing about the group.
+ */
+export function decodeNoSuchGroup(body: Uint8Array): boolean {
+  const v = parse(body);
+  return isObject(v) && exactly(v, ['error']) && isObject(v.error) && exactly(v.error, ['code', 'message', 'requestId'])
+    && v.error.code === 'NOT_FOUND' && v.error.message === 'no such group' && typeof v.error.requestId === 'string';
+}
 /** GET 200: the closed record (exactly its fields, a known roster role and permission level, strict base64 state), else null. */
 export function decodeGroupRecord(body: Uint8Array, groupId: string): GroupRecord | null {
   const v = parse(body);

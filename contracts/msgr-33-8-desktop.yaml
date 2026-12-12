@@ -1,0 +1,53 @@
+# Blackboard contract record for MSGR-33.8-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/profile-codec.test.mjs pins the flags field key and the two vector strings (fixtures/profile/flags.mjs is an independent
+# sealer); test/shots-dot.test.mjs, test/shots-dot-ui.test.mjs and test/profile-edit.test.mjs prove the behavior through the
+# production dispatcher, the real Profiles over a fake relay built to the MSGR-33.2-SERVER contract text, and the verbatim
+# renderer scripts; test/layout/shots-dot.mjs MEASURES the dot in Electron (gated by workspace-layout.test.mjs).
+key: MSGR-33.8-DESKTOP
+
+# No new capability channel, preload surface or wire write. The capability change is one REQUIRED boolean on three existing
+# responses (and one Add members row field):
+#   profiles.view {ref, index} -> {..., allowsShots: boolean}: the person the answer names (a direct chat's peer at index -1, a
+#     group member at index n, the account itself at index 0 of Note to Self, the rail tile) has the phone's "allow screenshots"
+#     flag on and readable now; false for a group row, Note to Self as listed (index -1), found: false (the dispatcher refuses a
+#     found: false answer carrying true), an absent, false or unreadable flag.
+#   chats.list {index} -> {..., allowsShots: boolean}: the same flag for a listed DIRECT row's peer; false for a group, Note to Self
+#     and a missing row.
+#   chats.contact {index} -> {..., allowsShots: boolean}: the same flag for a picker contact; false for a missing one.
+#   groups.addCandidates {ref} -> {..., rows [{..., allowsShots: boolean}]}: the same flag for each person the Add members dialog
+#     (MSGR-15.6) offers, on both tabs (groups-add.ts: ONE allowsShots() read per call; a throw or a non-Set answer marks nobody).
+# chats.status's revision (and profiles.view's) moves exactly once per flag change: the flag is a field of the msgr-profile/2
+# record, so a changed flag is a changed profile (profiles.revision()), and the rows digest it. One allowsShots() read per poll
+# (chats-boundary.ts, the optional sixth port), cached under each record's token, so a poll over unchanged records re-validates
+# none. No aci, key, ciphertext or flag document crosses.
+exposedSurface:
+  capabilities: []
+  widenedResponses:
+    - profiles.view.allowsShots
+    - chats.list.allowsShots
+    - chats.contact.allowsShots
+    - groups.addCandidates.rows.allowsShots
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Consumed (MSGR-33.2-SERVER, read only): GET /v1/profile/{aci} may carry flagsCiphertext, optional opaque base64 of at most 4 KiB,
+# omitted when nothing is stored; a PUT that omits it keeps the stored value. The phone seals it (profile-cipher-v1, field
+# 'flags'). Desktop only OPENS it; it never writes it.
+consumes:
+  dependsOn:
+    - 'msgr-server-profile-get-response-v1: flagsCiphertext {nullable: false, optional: true}; a present value must be a string of at most 4096 characters, anything else refuses the whole answer (as avatarUrl)'
+    - 'profile-cipher-v1 flags: HKDF-SHA256(profile key, empty salt, info msgr-profile-v1/flags) -> AES-256-GCM, one 32-byte zero-padded bucket (sealed value 1 + 12 + 32 + 16 = 61 bytes), plaintext exactly {"screenshotsAllowed":true} or {"screenshotsAllowed":false}; the two published vectors (key 0x11 x 32, nonce 0x22 x 12) are pinned in test/profile-codec.test.mjs'
+  neverWrites: 'flagsCiphertext: profile-edit-ports.ts PUT /v1/profile still sends exactly {nameCiphertext, aboutCiphertext, avatarKey?}, so the relay keeps the phone''s value (test/profile-edit.test.mjs MSGR-33.8 AC2; fixtures/screenshot-dot/broken-candidate.mjs shows the assertion going red)'
+
+localState:
+  stored: 'the contact profile record becomes msgr-profile/2 = the msgr-profile/1 keys plus shots: boolean; a stored /1 record still reads (shots false), is re-resolved once so a stored flag is picked up, and every write is /2'
+  failureModel: 'the flag is its own read after name and about: absent, unreadable, tampered or false is no dot and never a decrypt outcome; a name or about that will not open keeps today''s decrypt and leaves the record (flag included); a GET transport failure keeps the stored flag'
+  renderer: 'no new authority: shots-dot.js is a classic deferred script with no bridge, storage or network access and one frozen global (window.msgrShotsDot); the node is built with DOM APIs only (no inline style, CSP unchanged); chats.js, profile.js, contact-profile.js, groups.js, groups-add.js and multichat.js read the new field as they read the others'
+  noLog: 'nothing in profile-codec.ts, profile.ts, profile-boundary.ts, chats-boundary.ts or shots-dot.js logs'
+
+prerequisites:
+  dependency: 'MSGR-33.2-SERVER is Blocked By and not merged in the local msgr-server checkout: the desktop proofs run against a fake relay built to the board''s contract text (test/fixtures/profile-edit/relay.mjs, fixtures/profile/harness.mjs). Live relay and phone convergence is a deferred observation and stays named incomplete'
+  designGap: 'there is no board artboard for the dot: the ticket''s numbers are the spec (8 px or 25 % of the avatar, whichever is larger, warn colour, ringed in the page background, anchored at the avatar''s top-left; shots-dot.css names them once, no invented token)'
+  namedGaps:
+    - 'group message sender avatars do not exist on desktop (the MSGR-6.11 named gap), so nothing is marked there'
+    - 'the Settings > Profile editor photo is not marked (profiles.editView carries no flag)'

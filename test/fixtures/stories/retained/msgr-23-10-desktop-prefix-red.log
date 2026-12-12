@@ -1,0 +1,397 @@
+# MSGR-23.10-DESKTOP pre-fix red run.
+# Base: 6493b7c86177ecf9068036738d0729000e44641b (git archive); overlaid tests only: test/story-groups-post.test.mjs, test/story-groups.test.mjs, test/story-groups-ui.test.mjs, test/story-groups-contract.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs.
+# Command: node --test test/story-groups-post.test.mjs test/story-groups.test.mjs test/story-groups-ui.test.mjs test/story-groups-contract.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 8 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-23.10 AC1: Tenants Union selected posts ONE group send carrying its groupId and no 1:1 story envelope
+#   MSGR-23.10 AC1: a relay refusal fails with the note and keeps no pending 1:1 story
+#   MSGR-23.10 AC1: the send deadline fails the group post
+#   MSGR-23.10 AC1: a 409 corrects the group devices and re-sends once
+#   MSGR-23.10 AC2: the group row reads Tenants Union / Group story · 23 members
+#   MSGR-23.10 AC2 (renderer): Send to shows the Tenants Union row and posts to it
+#   MSGR-23.10 AC3: the contract record declares the group story send side
+#   MSGR-23.10 AC3: a group story document writes groupId last and round-trips to a member device
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✖ MSGR-23.10 AC3: the contract record declares the group story send side (1.52125ms)
+✖ MSGR-23.10 AC3: a group story document writes groupId last, a groupId-less one stays the story-text vector byte for byte (1.468542ms)
+✖ MSGR-23.10 AC3: a group story document writes groupId last and round-trips to a member device (904.7885ms)
+✖ MSGR-23.10 AC3: main.ts composes the group audiences, the poster takes the REQUIRED groups port, the launch probe covers the new modules, and none holds a logger (1.30075ms)
+✖ MSGR-23.10 AC1: Tenants Union selected posts ONE group send carrying its groupId and no 1:1 story envelope (929.088042ms)
+✖ MSGR-23.10 AC1: a relay refusal fails with the note and keeps no pending 1:1 story (381.771167ms)
+✖ MSGR-23.10 AC1: the send deadline fails the group post (0.967458ms)
+✖ MSGR-23.10 AC1: a 409 corrects the group devices and re-sends once (409.91425ms)
+✖ MSGR-23.10 AC1: a stale, unknown, left or blocked group is refused with no request (501.986709ms)
+✖ MSGR-23.10 AC1: a photo / video story to a group is refused before any upload (419.294583ms)
+✖ MSGR-23.10 AC2 (renderer): Send to shows the Tenants Union row and posts to it (5.463583ms)
+✖ MSGR-23.10 AC2 (renderer): order is My story, then the lists, then the groups; keyboard selection spans them (0.671625ms)
+✖ MSGR-23.10 AC2 (renderer): a refused post to a group asks the rows again; a rejected group fetch leaves the lists and shows no group row (0.165875ms)
+✖ MSGR-23.10 AC2 (renderer): group text is written with textContent only and the dispatcher refuses a malformed group answer (0.105334ms)
+✖ MSGR-23.10 AC2: the group row reads Tenants Union / Group story · 23 members (911.4795ms)
+✖ MSGR-23.10 AC2: the count follows the synced roster; a one-member group reads "1 member" (397.020292ms)
+✖ MSGR-23.10 AC2: a pending, left or blocked group and a direct chat are not listed (408.867875ms)
+✖ MSGR-23.10 AC2: a ref from another launch resolves to nothing; the boundary answers empty without a service (475.388292ms)
+✖ MSGR-23.10 AC3: no log line contains a group name, message content, a group id, an aci, a ref or sealed bytes (436.92775ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 0
+ℹ fail 19
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2823.171208
+
+✖ failing tests:
+
+test at test/story-groups-contract.test.mjs:23:1
+✖ MSGR-23.10 AC3: the contract record declares the group story send side (1.52125ms)
+  [Error: ENOENT: no such file or directory, open '<base>/contracts/msgr-23-10-desktop.yaml'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/contracts/msgr-23-10-desktop.yaml' }
+
+test at test/story-groups-contract.test.mjs:55:1
+✖ MSGR-23.10 AC3: a group story document writes groupId last, a groupId-less one stays the story-text vector byte for byte (1.468542ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"Rally at noon","background":"#3E6B14","font":"display"},"caption":"See you there","link":{"url":"https://example.org/rally"}}'
+  - '{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"Rally at noon","background":"#3E6B14","font":"display"},"caption":"See you there","link":{"url":"https://example.org/rally"},"groupId":"44444444-4444-4444-8444-444444444444"}'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-groups-contract.test.mjs:64:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"Rally at noon","background":"#3E6B14","font":"display"},"caption":"See you there","link":{"url":"https://example.org/rally"}}',
+    expected: '{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"Rally at noon","background":"#3E6B14","font":"display"},"caption":"See you there","link":{"url":"https://example.org/rally"},"groupId":"44444444-4444-4444-8444-444444444444"}',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-groups-contract.test.mjs:73:1
+✖ MSGR-23.10 AC3: a group story document writes groupId last and round-trips to a member device (904.7885ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups-contract.test.mjs:76:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups-contract.test.mjs:91:1
+✖ MSGR-23.10 AC3: main.ts composes the group audiences, the poster takes the REQUIRED groups port, the launch probe covers the new modules, and none holds a logger (1.30075ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /import \{ createStoryGroups \} from '\.\/story-groups\.js';/. Input:
+  
+  "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\n" +
+    "import { join } from 'node:path';\n" +
+    "import { performance } from 'node:perf_hooks';\n" +
+    "import { fileURLToPath, pathToFileURL } from 'node:url';\n" +
+    "import { aboutBoundary } from './about-boundary.js';\n" +
+    "import { backupsBoundary } from './backups-boundary.js';\n" +
+    "import { createAppearance, type AppearanceMode } from './appearance.js';\n" +
+    "import { appearanceBoundary } from './appearance-boundary.js';\n" +
+    "import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\n" +
+    "import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\n" +
+    "import { attachmentsBoundary } from './attachments-boundary.js';\n" +
+    "import { createChatActions } from './chat-actions.js';\n" +
+    "import { chatActionsBoundary } from './chat-actions-boundary.js';\n" +
+    "import { createChatFolders } from './chat-folders.js';\n" +
+    "import { chatFoldersBoundary } from './chat-folders-boundary.js';\n" +
+    "import { createChatLayout } from './chat-layout.js';\n" +
+    "import { chatLayoutBoundary } from './chat-layout-boundary.js';\n" +
+    "import { createChatRequests } from './chat-requests.js';\n" +
+    "import { chatRequestsBoundary } from './chat-requests-boundary.js';\n" +
+    "import { createChatReport } from './chat-report.js';\n" +
+    "import { chatReportBoundary } from './chat-report-boundary.js';\n" +
+    "import { createChatBlock } from './chat-block.js';\n" +
+    "import { chatBlockBoundary } from './chat-block-boundary.js';\n" +
+    "import { httpsChatBlocks } from './chat-block-ports.js';\n" +
+    "import { chatsBoundary } from './chats-boundary.js';\n" +
+    "import { createChats } from './chats.js';\n" +
+    "import { createDeliverySession } from './delivery.js';\n" +
+    "import { createConversationDisbands } from './conversation-disbands.js';\n" +
+    "import { deliveryBoundary } from './delivery-boundary.js';\n" +
+    "import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\n" +
+    "import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\n" +
+    "import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\n" +
+    "import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\n" +
+    "import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\n" +
+    "import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\n" +
+    "import { createHistoryImport, type HistoryImport } from './history-import.js';\n" +
+    "import { idleBoundary } from './idle-boundary.js';\n" +
+    "import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\n" +
+    "import { linkBoundary } from './link-boundary.js';\n" +
+    "import { linksBoundary } from './links-boundary.js';\n" +
+    "import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\n" +
+    "import { linkPreviewBoundary } from './link-preview-boundary.js';\n" +
+    "import { previewFetcher } from './link-preview-ports.js';\n" +
+    "import { linkNative } from './link-native.js';\n" +
+    "import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\n" +
+    "import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\n" +
+    "import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\n" +
+    "import { createVoicePlayback } from './voice-playback.js';\n" +
+    "import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\n" +
+    "import { voiceProtection } from './voice-lifecycle.js';\n" +
+    "import { electronVoiceOutput } from './voice-media-electron.js';\n" +
+    "import { createVoiceRecorder } from './voice-record.js';\n" +
+    "import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';\n" +
+    "import { electronCapture, electronMicrophones } from './voice-record-electron.js';\n" +
+    "import { nativeBoundary } from './native-boundary.js';\n" +
+    "import { createMessages, type Messages } from './messages.js';\n" +
+    "import { messagesBoundary } from './messages-boundary.js';\n" +
+    "import { createMessageDeletes } from './message-delete.js';\n" +
+    "import { messageDeleteBoundary } from './message-delete-boundary.js';\n" +
+    "import { createOnboarding } from './onboarding.js';\n" +
+    "import { onboardingBoundary } from './onboarding-boundary.js';\n" +
+    "import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\n" +
+    "import { createTyping, typingIndicatorsOn } from './typing.js';\n" +
+    "import { typingBoundary } from './typing-boundary.js';\n" +
+    "import { createMailbox } from './outbox.js';\n" +
+    "import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\n" +
+    "import { createReceipts } from './receipts.js';\n" +
+    "import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\n" +
+    "import { createPrekeyWorker } from './prekey-ports.js';\n" +
+    "import { createSafetyNumbers } from './safety-numbers.js';\n" +
+    "import { safetyBoundary } from './safety-boundary.js';\n" +
+    "import { electronSecretStore } from './secret-store.js';\n" +
+    'import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n' +
+    "  windowPreferences, type CapabilityHandlers } from './security.js';\n" +
+    "import { createQuoteAuthors } from './quotes.js';\n" +
+    "import { reactionsBoundary } from './reactions-boundary.js';\n" +
+    "import { createReactionNotifier } from './reaction-notify.js';\n" +
+    "import { notifyBoundary } from './notify-boundary.js';\n" +
+    "import { createPins } from './pins.js';\n" +
+    "import { pinsBoundary } from './pins-boundary.js';\n" +
+    "import { createMessageSearch } from './search.js';\n" +
+    "import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\n" +
+    "import { createDisappearing } from './disappearing.js';\n" +
+    "import { disappearingBoundary } from './disappearing-boundary.js';\n" +
+    "import { createStories } from './stories.js';\n" +
+    "import { storiesBoundary } from './stories-boundary.js';\n" +
+    "import { storyMedia } from './story-media.js';\n" +
+    "import { createStoryPoster } from './stories-post.js';\n" +
+    "import { createStoryLists } from './story-lists.js';\n" +
+    "import { storyListsBoundary } from './story-lists-boundary.js';\n" +
+    "import { createPrivacy } from './privacy.js';\n" +
+    "import { privacyBoundary } from './privacy-boundary.js';\n" +
+    "import { searchBoundary } from './search-boundary.js';\n" +
+    "import { createAccountSync, type AccountSync } from './account-sync.js';\n" +
+    "import { createInitialSync, type InitialSync } from './sync.js';\n" +
+    "import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\n" +
+    "import { profileBoundary } from './profile-boundary.js';\n" +
+    "import { profileCodec } from './profile-codec.js';\n" +
+    "import { createProfileEdit, type ProfileEdit } from './profile-edit.js';\n" +
+    "import { profileEditBoundary } from './profile-edit-boundary.js';\n" +
+    "import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\n" +
+    "import { createGroups, type Groups } from './groups.js';\n" +
+    "import { groupsBoundary } from './groups-boundary.js';\n" +
+    "import { createGroupMembers } from './groups-members.js';\n" +
+    "import { createGroupWipe } from './group-wipe.js';\n" +
+    "import { createGroupDisband, type GroupDisband } from './group-disband.js';\n" +
+    "import { groupDisbandBoundary } from './group-disband-boundary.js';\n" +
+    "import { createGroupDisbander } from './group-disband-send.js';\n" +
+    "import { groupMembersBoundary } from './groups-members-boundary.js';\n" +
+    "import { groupsResponseLimit, httpsGroups } from './groups-ports.js';\n" +
+    "import { syncBoundary } from './sync-boundary.js';\n" +
+    "import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\n" +
+    "import { unlinkBoundary } from './unlink-boundary.js';\n" +
+    "import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\n" +
+    "import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\n" +
+    "import { updateBoundary } from './update-boundary.js';\n" +
+    "import { createUsernames } from './username.js';\n" +
+    "import { usernameBoundary } from './username-boundary.js';\n" +
+    "import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\n" +
+    "import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\n" +
+    "import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n" +
+    '\n' +
+    'app.enableSandbox();\n' +
+    '// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n' +
+    '// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n' +
+    "// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n" +
+    '// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n' +
+    "// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n" +
+    '// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n' +
+    '// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n' +
+    '// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n' +
+    '// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\n' +
+    "const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\n" +
+    'const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\n' +
+    'let diagnostics: Promise<PrivateDiagnostics> | null = null;\n' +
+    'const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n' +
+    '/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\n' +
+    'async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n' +
+    '  let cipher: DiagnosticsCipher, available = true;\n' +
+    '  try {\n' +
+    '    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n' +
+    '    migrateDiagno'... 56475 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/story-groups-contract.test.mjs:93:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\nimport { join } from 'node:path';\nimport { performance } from 'node:perf_hooks';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\nimport { aboutBoundary } from './about-boundary.js';\nimport { backupsBoundary } from './backups-boundary.js';\nimport { createAppearance, type AppearanceMode } from './appearance.js';\nimport { appearanceBoundary } from './appearance-boundary.js';\nimport { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\nimport { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\nimport { attachmentsBoundary } from './attachments-boundary.js';\nimport { createChatActions } from './chat-actions.js';\nimport { chatActionsBoundary } from './chat-actions-boundary.js';\nimport { createChatFolders } from './chat-folders.js';\nimport { chatFoldersBoundary } from './chat-folders-boundary.js';\nimport { createChatLayout } from './chat-layout.js';\nimport { chatLayoutBoundary } from './chat-layout-boundary.js';\nimport { createChatRequests } from './chat-requests.js';\nimport { chatRequestsBoundary } from './chat-requests-boundary.js';\nimport { createChatReport } from './chat-report.js';\nimport { chatReportBoundary } from './chat-report-boundary.js';\nimport { createChatBlock } from './chat-block.js';\nimport { chatBlockBoundary } from './chat-block-boundary.js';\nimport { httpsChatBlocks } from './chat-block-ports.js';\nimport { chatsBoundary } from './chats-boundary.js';\nimport { createChats } from './chats.js';\nimport { createDeliverySession } from './delivery.js';\nimport { createConversationDisbands } from './conversation-disbands.js';\nimport { deliveryBoundary } from './delivery-boundary.js';\nimport { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\nimport { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\nimport { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\nimport { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\nimport { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\nimport { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\nimport { createHistoryImport, type HistoryImport } from './history-import.js';\nimport { idleBoundary } from './idle-boundary.js';\nimport { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\nimport { linkBoundary } from './link-boundary.js';\nimport { linksBoundary } from './links-boundary.js';\nimport { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\nimport { linkPreviewBoundary } from './link-preview-boundary.js';\nimport { previewFetcher } from './link-preview-ports.js';\nimport { linkNative } from './link-native.js';\nimport { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\nimport { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\nimport { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\nimport { createVoicePlayback } from './voice-playback.js';\nimport { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\nimport { voiceProtection } from './voice-lifecycle.js';\nimport { electronVoiceOutput } from './voice-media-electron.js';\nimport { createVoiceRecorder } from './voice-record.js';\nimport { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';\nimport { electronCapture, electronMicrophones } from './voice-record-electron.js';\nimport { nativeBoundary } from './native-boundary.js';\nimport { createMessages, type Messages } from './messages.js';\nimport { messagesBoundary } from './messages-boundary.js';\nimport { createMessageDeletes } from './message-delete.js';\nimport { messageDeleteBoundary } from './message-delete-boundary.js';\nimport { createOnboarding } from './onboarding.js';\nimport { onboardingBoundary } from './onboarding-boundary.js';\nimport { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\nimport { createTyping, typingIndicatorsOn } from './typing.js';\nimport { typingBoundary } from './typing-boundary.js';\nimport { createMailbox } from './outbox.js';\nimport { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\nimport { createReceipts } from './receipts.js';\nimport { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\nimport { createPrekeyWorker } from './prekey-ports.js';\nimport { createSafetyNumbers } from './safety-numbers.js';\nimport { safetyBoundary } from './safety-boundary.js';\nimport { electronSecretStore } from './secret-store.js';\nimport { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n  windowPreferences, type CapabilityHandlers } from './security.js';\nimport { createQuoteAuthors } from './quotes.js';\nimport { reactionsBoundary } from './reactions-boundary.js';\nimport { createReactionNotifier } from './reaction-notify.js';\nimport { notifyBoundary } from './notify-boundary.js';\nimport { createPins } from './pins.js';\nimport { pinsBoundary } from './pins-boundary.js';\nimport { createMessageSearch } from './search.js';\nimport { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\nimport { createDisappearing } from './disappearing.js';\nimport { disappearingBoundary } from './disappearing-boundary.js';\nimport { createStories } from './stories.js';\nimport { storiesBoundary } from './stories-boundary.js';\nimport { storyMedia } from './story-media.js';\nimport { createStoryPoster } from './stories-post.js';\nimport { createStoryLists } from './story-lists.js';\nimport { storyListsBoundary } from './story-lists-boundary.js';\nimport { createPrivacy } from './privacy.js';\nimport { privacyBoundary } from './privacy-boundary.js';\nimport { searchBoundary } from './search-boundary.js';\nimport { createAccountSync, type AccountSync } from './account-sync.js';\nimport { createInitialSync, type InitialSync } from './sync.js';\nimport { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\nimport { profileBoundary } from './profile-boundary.js';\nimport { profileCodec } from './profile-codec.js';\nimport { createProfileEdit, type ProfileEdit } from './profile-edit.js';\nimport { profileEditBoundary } from './profile-edit-boundary.js';\nimport { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\nimport { createGroups, type Groups } from './groups.js';\nimport { groupsBoundary } from './groups-boundary.js';\nimport { createGroupMembers } from './groups-members.js';\nimport { createGroupWipe } from './group-wipe.js';\nimport { createGroupDisband, type GroupDisband } from './group-disband.js';\nimport { groupDisbandBoundary } from './group-disband-boundary.js';\nimport { createGroupDisbander } from './group-disband-send.js';\nimport { groupMembersBoundary } from './groups-members-boundary.js';\nimport { groupsResponseLimit, httpsGroups } from './groups-ports.js';\nimport { syncBoundary } from './sync-boundary.js';\nimport { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\nimport { unlinkBoundary } from './unlink-boundary.js';\nimport { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\nimport { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\nimport { updateBoundary } from './update-boundary.js';\nimport { createUsernames } from './username.js';\nimport { usernameBoundary } from './username-boundary.js';\nimport { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\nimport { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\nimport { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n\napp.enableSandbox();\n// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\nconst diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\nconst earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\nlet diagnostics: Promise<PrivateDiagnostics> | null = null;\nconst withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\nasync function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n  let cipher: DiagnosticsCipher, available = true;\n  try {\n    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n    migrateDiagno"... 56475 more characters,
+    expected: /import \{ createStoryGroups \} from '\.\/story-groups\.js';/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/story-groups-post.test.mjs:22:1
+✖ MSGR-23.10 AC1: Tenants Union selected posts ONE group send carrying its groupId and no 1:1 story envelope (929.088042ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups-post.test.mjs:25:26)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-groups-post.test.mjs:63:1
+✖ MSGR-23.10 AC1: a relay refusal fails with the note and keeps no pending 1:1 story (381.771167ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups-post.test.mjs:66:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups-post.test.mjs:87:1
+✖ MSGR-23.10 AC1: the send deadline fails the group post (0.967458ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'settled: refused'
+  - 'armed'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-groups-post.test.mjs:101:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'settled: refused',
+    expected: 'armed',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-groups-post.test.mjs:111:1
+✖ MSGR-23.10 AC1: a 409 corrects the group devices and re-sends once (409.91425ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups-post.test.mjs:114:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups-post.test.mjs:134:1
+✖ MSGR-23.10 AC1: a stale, unknown, left or blocked group is refused with no request (501.986709ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups-post.test.mjs:137:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups-post.test.mjs:153:1
+✖ MSGR-23.10 AC1: a photo / video story to a group is refused before any upload (419.294583ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups-post.test.mjs:156:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups-ui.test.mjs:28:1
+✖ MSGR-23.10 AC2 (renderer): Send to shows the Tenants Union row and posts to it (5.463583ms)
+  TypeError [Error]: Cannot read properties of null (reading 'groups')
+      at TestContext.<anonymous> (file://<base>/test/story-groups-ui.test.mjs:30:75)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-groups-ui.test.mjs:53:1
+✖ MSGR-23.10 AC2 (renderer): order is My story, then the lists, then the groups; keyboard selection spans them (0.671625ms)
+  TypeError [Error]: boundaryModule.storyGroupsBoundary is not a function
+      at TestContext.<anonymous> (file://<base>/test/story-groups-ui.test.mjs:56:160)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-groups-ui.test.mjs:70:1
+✖ MSGR-23.10 AC2 (renderer): a refused post to a group asks the rows again; a rejected group fetch leaves the lists and shows no group row (0.165875ms)
+  TypeError [Error]: boundaryModule.storyGroupsBoundary is not a function
+      at TestContext.<anonymous> (file://<base>/test/story-groups-ui.test.mjs:75:23)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups-ui.test.mjs:91:1
+✖ MSGR-23.10 AC2 (renderer): group text is written with textContent only and the dispatcher refuses a malformed group answer (0.105334ms)
+  TypeError [Error]: boundaryModule.storyGroupsBoundary is not a function
+      at controlled (file://<base>/test/story-groups-ui.test.mjs:26:111)
+      at TestContext.<anonymous> (file://<base>/test/story-groups-ui.test.mjs:93:39)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups.test.mjs:16:1
+✖ MSGR-23.10 AC2: the group row reads Tenants Union / Group story · 23 members (911.4795ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups.test.mjs:19:26)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-groups.test.mjs:36:1
+✖ MSGR-23.10 AC2: the count follows the synced roster; a one-member group reads "1 member" (397.020292ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups.test.mjs:39:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups.test.mjs:47:1
+✖ MSGR-23.10 AC2: a pending, left or blocked group and a direct chat are not listed (408.867875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups.test.mjs:50:31)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups.test.mjs:62:1
+✖ MSGR-23.10 AC2: a ref from another launch resolves to nothing; the boundary answers empty without a service (475.388292ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups.test.mjs:65:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-groups.test.mjs:77:1
+✖ MSGR-23.10 AC3: no log line contains a group name, message content, a group id, an aci, a ref or sealed bytes (436.92775ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:550:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:111:26)
+      at Object.groupRows (file://<base>/test/fixtures/stories/post-harness.mjs:117:24)
+      at TestContext.<anonymous> (file://<base>/test/story-groups.test.mjs:83:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

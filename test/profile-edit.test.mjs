@@ -9,6 +9,7 @@ import { profileCodec } from '../dist/main/profile-codec.js';
 import { readEditRecord } from '../dist/main/profile-edit.js';
 import { jpegFixture, metadataIn, pngFixture, truncatedJpeg } from './fixtures/attachments/exif-fixtures.mjs';
 import { scanForSecrets } from './fixtures/fake-secret-store.mjs';
+import { sealFlags } from './fixtures/profile/flags.mjs';
 import { profileEditFixture, within } from './fixtures/profile-edit/harness.mjs';
 import { objectsOrigin } from './fixtures/profile-edit/relay.mjs';
 
@@ -194,6 +195,51 @@ test('MSGR-15.1: a picture set on another device is never removed by Keep; Remov
     assert.equal(x.relay.writes().length, writes); assert.deepEqual(x.relay.current(), phone);
     assert.equal((await x.call('profiles.editSave', { name: 'Desk Name', about: '', picture: 'remove' })).state, 'saved');
     assert.deepEqual(Object.keys(lastPut(x)).sort(), ['aboutCiphertext', 'nameCiphertext'], 'Remove omits avatarKey');
+    key.fill(0);
+  } finally { await x.cleanup(); }
+});
+
+// MSGR-33.8-DESKTOP AC2: desktop never writes the phone's "allow screenshots" flag. The fake relay is MSGR-33.2-SERVER's contract text: an
+// optional flagsCiphertext on PUT / GET, kept when a PUT omits it. This holds before the change, so it is a GUARD: its red proof is
+// test/fixtures/screenshot-dot/broken-candidate.mjs (a PUT body that carries the key), retained as msgr-33-8-broken-candidate.log.
+test('MSGR-33.8 AC2: a profile edit saved on desktop sends a PUT /v1/profile body with no flagsCiphertext key, for every picture choice, and the phone\'s flag survives it', async () => {
+  const x = await profileEditFixture();
+  try {
+    await publishBaseline(x);
+    const key = Buffer.from(x.h.ctx.profileKey());
+    const phone = sealFlags(key, true);
+    x.relay.phoneFlags(phone);
+    const bodies = () => x.relay.writes().filter((r) => r.path === '/v1/profile').map((r) => JSON.parse(r.body.toString('utf8')));
+    for (const picture of ['keep', 'new', 'remove']) {
+      if (picture === 'new') { await x.choose('again.jpg', portrait); assert.equal((await x.call('profiles.pickPicture')).state, 'picked'); }
+      const before = bodies().length;
+      assert.equal((await x.call('profiles.editSave', { name: `Name ${picture}`, about, picture })).state, 'saved', picture);
+      await within(x.refreshes.at(-1), `${picture}: own refresh`);
+      const sent = bodies();
+      assert.equal(sent.length, before + 1, `${picture}: exactly one PUT`);
+      const body = sent.at(-1);
+      assert.equal(Object.hasOwn(body, 'flagsCiphertext'), false, `${picture}: no flagsCiphertext key`);
+      assert.ok(Object.keys(body).every((k) => ['nameCiphertext', 'aboutCiphertext', 'avatarKey'].includes(k)), `${picture}: ${Object.keys(body)}`);
+      assert.equal(x.relay.storedFlags(), phone, `${picture}: the relay still holds the phone's flag, byte for byte`);
+      const got = JSON.parse(Buffer.from(x.relay.route({ method: 'GET', path: `/v1/profile/${x.aci}`, url: 'https://relay.example.test/v1/profile', headers: {} }).bytes).toString('utf8'));
+      assert.equal(got.flagsCiphertext, phone, `${picture}: GET returns it unchanged`);
+    }
+    key.fill(0);
+    for (const file of ['profile-edit.ts', 'profile-edit-ports.ts', 'profile-edit-boundary.ts']) {
+      assert.doesNotMatch(await readFile(new URL(`../src/main/${file}`, import.meta.url), 'utf8'), /flagsCiphertext|flags/i, `${file} never names the flag`);
+    }
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-33.8 AC2 (read side): after a desktop save the own profile still opens to the phone\'s flag', async () => {
+  const x = await profileEditFixture();
+  try {
+    await publishBaseline(x);
+    const key = Buffer.from(x.h.ctx.profileKey());
+    x.relay.phoneFlags(sealFlags(key, true));
+    assert.equal((await x.call('profiles.editSave', { name: 'Name again', about, picture: 'keep' })).state, 'saved');
+    await within(x.refreshes.at(-1), 'own refresh after the save');
+    assert.equal(x.f.profiles.display(x.aci).shots, true, 'the phone\'s value is kept, so the own profile still opens to it');
     key.fill(0);
   } finally { await x.cleanup(); }
 });

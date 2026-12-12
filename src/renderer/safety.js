@@ -10,7 +10,8 @@
 //     changed warning, role=alert) act ONLY on a trusted activation (event.isTrusted: never a scripted click), each sending
 //     the digits it SHOWS, so the main process verifies / accepts exactly the number on screen; a refused one is said in
 //     #safety-note. While a call is in flight its button is disabled.
-//   - The conversation header's verified badge (#conversation-verified) shows only while the state is verified.
+//   - The conversation header's verified badge (#conversation-verified; MSGR-30.3-DESKTOP: the shared verified-badge.js component fills
+//     it) shows only while the state is verified. It stays this script's for a direct chat; ui.js sets it at selection from the row.
 //   - Re-read on a chat switch, when the page becomes visible, after each answered action, and every refreshMs while a
 //     direct chat is open and the page is visible (a change arriving on a send shows without a switch).
 // MSGR-18.3-DESKTOP: #safety is the Verify safety number SCREEN of the contact profile, never shown inline: it shows only while

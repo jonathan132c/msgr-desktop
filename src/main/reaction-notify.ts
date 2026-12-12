@@ -19,9 +19,12 @@ import { messageRef, type MessageSearch } from './search.js';
  *     the injected `notify` port (main.ts: Electron's main-process Notification). Focused: ONE pending item for the renderer's
  *     in-window toast (notify.next, notify-boundary.ts), which drops it when that chat is on screen. An item goes to exactly one
  *     surface, so it is never repeated on the other; at most maxPendingNotes wait (oldest dropped), cleared by reset() (a wipe).
+ *   - MSGR-33.14-DESKTOP cancel(refs): the `notify` port may answer a handle ({close()}); the last maxTrackedHandles handles are
+ *     kept by the chat row ref they were shown for, and cancel() closes those of the given rows and drops their pending in-window
+ *     items (a wiped group's notifications; group-wipe.ts). A handle that throws on close changes nothing else.
  * Any doubt (no history, an unreadable record, an unlisted chat) notifies nothing. Nothing here logs.
  */
-export const maxPendingNotes = 8;
+export const maxPendingNotes = 8, maxTrackedHandles = 32;
 export type ReactionNoun = 'comment' | 'photo' | 'file';
 export const reactionBody = (name: string, noun: ReactionNoun) => `${name} liked your ${noun}`;
 export type PendingNote = Readonly<{ ref: string; title: string; body: string }>;
@@ -35,20 +38,24 @@ export interface ReactionNotifyPorts {
   attachmentKind(messageRef: string): 'image' | 'file' | null;
   /** The app window is focused and shown (main.ts: BrowserWindow focus / visibility). */
   focused(): boolean;
-  /** Shows one OS notification (main.ts: Electron Notification); never called while focused. */
-  notify(title: string, body: string): void;
+  /** Shows one OS notification (main.ts: Electron Notification); never called while focused. MSGR-33.14-DESKTOP: it may answer the shown notification's handle. */
+  notify(title: string, body: string): void | { close(): void };
 }
 export interface ReactionNotifier {
   /** messages.ts receive: a peer's decrypted 1:1 reaction in `conversationId` and applyPeerReaction()'s outcome. Never throws. */
   reacted(conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction, outcome: ReactionOutcome): void;
   /** The oldest pending in-window item, taken (so never delivered twice), or null. */
   next(): PendingNote | null;
-  /** Drops every pending item (a wipe). */
+  /** Drops every pending item and closes every tracked OS notification (a wipe, unlink or idle expiry). */
   reset(): void;
+  /** MSGR-33.14-DESKTOP: closes the OS notifications shown for the chat rows `refs` and drops their pending in-window items. Never throws. */
+  cancel(refs: readonly string[]): void;
 }
 
 export function createReactionNotifier(ports: ReactionNotifyPorts): ReactionNotifier {
-  const pending: PendingNote[] = [];
+  let pending: PendingNote[] = [];
+  const shown: { ref: string; handle: { close(): void } }[] = [];
+  const close = (entry: (typeof shown)[number]) => { try { entry.handle.close(); } catch { /* a notification already gone */ } };
   /** The title and body for this reaction, or null when it must not notify. */
   const compose = (conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction): PendingNote | null => {
     if (doc.remove || senderAci === ownAci || doc.targetAuthorAci !== ownAci) return null;
@@ -66,12 +73,26 @@ export function createReactionNotifier(ports: ReactionNotifyPorts): ReactionNoti
       try {
         const note = compose(conversationId, senderAci, ownAci, doc);
         if (!note) return;
-        if (!ports.focused()) { ports.notify(note.title, note.body); return; }
+        if (!ports.focused()) {
+          const handle = ports.notify(note.title, note.body);
+          if (handle && typeof handle.close === 'function') { shown.push({ ref: note.ref, handle }); if (shown.length > maxTrackedHandles) shown.shift(); }
+          return;
+        }
         pending.push(note);
         if (pending.length > maxPendingNotes) pending.shift();
       } catch { /* fail closed: no notification */ }
     },
     next: () => pending.shift() ?? null,
-    reset() { pending.length = 0; },
+    reset() { pending = []; for (const entry of shown.splice(0)) close(entry); },
+    cancel(refs: readonly string[]) {
+      const gone = new Set(refs);
+      pending = pending.filter((p) => !gone.has(p.ref));
+      for (let i = shown.length - 1; i >= 0; i--) {
+        const entry = shown[i] as (typeof shown)[number];
+        if (!gone.has(entry.ref)) continue;
+        shown.splice(i, 1);
+        close(entry);
+      }
+    },
   });
 }

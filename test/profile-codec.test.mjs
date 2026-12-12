@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { avatarMaxSealedBytes, createProfileCodec, profileCodec, profileFieldKey, ProfileCipherError } from '../dist/main/profile-codec.js';
 import { decodePeerDocument } from '../dist/main/messages-codec.js';
+import { fieldKey, flagsFalseVector, flagsFieldKeyHex, flagsTrueVector, sealFlags, sealRaw } from './fixtures/profile/flags.mjs';
 
 const vectors = JSON.parse(await readFile(new URL('./fixtures/profile/vectors.json', import.meta.url), 'utf8'));
 const key = Buffer.from(vectors.profileKeyHex, 'hex');
@@ -48,6 +49,41 @@ test('wrong version, truncation, tag, field, key and base64 refuse with one payl
   }
   assert.throws(() => codec.openText(Buffer.alloc(32), 'name', vectors.name.sealedBase64), ProfileCipherError);
   assert.throws(() => codec.openAvatar(key, sealed), ProfileCipherError);
+});
+
+// MSGR-33.8-DESKTOP AC1: the phone's "allow screenshots" flag, opened (never sealed) by desktop, fail closed.
+const flagKey = Buffer.alloc(32, 0x11);
+const flipped = (base64, at) => { const bytes = Buffer.from(base64, 'base64'); bytes[at] ^= 1; return bytes.toString('base64'); };
+
+test('MSGR-33.8 AC1 fixture: the independent sealer reproduces both published vectors byte for byte', () => {
+  assert.equal(fieldKey(flagKey, 'flags').toString('hex'), flagsFieldKeyHex);
+  assert.equal(sealFlags(flagKey, true), flagsTrueVector);
+  assert.equal(sealFlags(flagKey, false), flagsFalseVector);
+});
+
+test('MSGR-33.8 AC1: opening the vector strings gives true and false, and the field key is the flags key', () => {
+  assert.equal(profileFieldKey(flagKey, 'flags').toString('hex'), flagsFieldKeyHex);
+  assert.equal(profileCodec.openFlags?.(flagKey, flagsTrueVector), true);
+  assert.equal(profileCodec.openFlags?.(flagKey, flagsFalseVector), false);
+  assert.equal(Buffer.from(flagsTrueVector, 'base64').length, 61);
+});
+
+test('MSGR-33.8 AC1: a tampered or off-shape flag string gives no flag, each case on its own', () => {
+  const open = (value, k = flagKey) => profileCodec.openFlags?.(k, value);
+  assert.equal(open(flipped(flagsTrueVector, 20)), null, 'flipped ciphertext byte');
+  assert.equal(open(flipped(flagsTrueVector, 60)), null, 'flipped tag byte');
+  assert.equal(open(flipped(flagsTrueVector, 0)), null, 'version byte');
+  assert.equal(open(Buffer.from(flagsTrueVector, 'base64').subarray(0, 60).toString('base64')), null, 'truncated');
+  assert.equal(open(flagsTrueVector.replace(/=+$/, '')), null, 'unpadded base64');
+  assert.equal(open(`${flagsTrueVector}\n`), null, 'whitespace');
+  assert.equal(open(flagsTrueVector, Buffer.alloc(32, 0x12)), null, 'wrong profile key');
+  assert.equal(open(sealFlags(flagKey, true, { field: 'about' })), null, 'sealed under the about key');
+  assert.equal(open(sealRaw(flagKey, '{"screenshotsAllowed":1}')), null, 'a number is not a boolean');
+  assert.equal(open(sealRaw(flagKey, '{"screenshotsAllowed":true,"x":1}')), null, 'extra field');
+  assert.equal(open(sealRaw(flagKey, Buffer.concat([Buffer.from('{"screenshotsAllowed":true}'), Buffer.from([0, 0x41])]))), null, 'non-zero byte after the padding');
+  assert.equal(open(sealRaw(flagKey, Buffer.from([0xff, 0xfe]))), null, 'not UTF-8');
+  assert.equal(open(sealRaw(flagKey, '{"screenshotsAllowed":true}', { bucket: 64 })), null, 'another bucket size');
+  for (const bad of [undefined, null, 5, '', {}]) assert.equal(open(bad), null);
 });
 
 test('only a canonical optional peer key survives decoding and a malformed key leaves the text usable', () => {

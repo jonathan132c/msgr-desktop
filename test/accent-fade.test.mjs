@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { contrastRatio } from '../design/tokens/validate.mjs';
+import { declsOf, norm, resolve, rules } from './fixtures/tokens/css-cascade.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -18,51 +19,9 @@ const artifact = JSON.parse(await read('design/tokens/msgr-tokens.json'));
 const sheetNames = (await readdir(new URL('src/renderer/', root))).filter((f) => f.endsWith('.css') && f !== 'tokens.css').sort();
 const sheets = Object.fromEntries(await Promise.all(sheetNames.map(async (f) => [f, await read(`src/renderer/${f}`)])));
 
-// ---- A small CSS reader: rules with their @media / @keyframes context; comments blanked so line numbers hold. ----
-const topSplit = (text, sep) => {
-  const parts = []; let depth = 0, start = 0, quote = '';
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quote) { if (c === quote && text[i - 1] !== '\\') quote = ''; continue; }
-    if (c === '"' || c === "'") quote = c;
-    else if (c === '(' || c === '[') depth++;
-    else if (c === ')' || c === ']') depth--;
-    else if (c === sep && depth === 0) { parts.push(text.slice(start, i)); start = i + 1; }
-  }
-  parts.push(text.slice(start));
-  return parts.map((p) => p.trim()).filter(Boolean);
-};
-function rules(css, file) {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
-  const out = [];
-  const walk = (start, end, context) => {
-    let i = start;
-    for (;;) {
-      const open = text.indexOf('{', i);
-      if (open < 0 || open >= end) return;
-      const prelude = text.slice(i, open).trim();
-      let depth = 1, j = open + 1;
-      while (depth && j < end) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
-      const body = text.slice(open + 1, j - 1);
-      if (/^@(media|supports)\b/.test(prelude)) walk(open + 1, j - 1, { ...context, media: prelude });
-      else if (prelude.startsWith('@keyframes')) walk(open + 1, j - 1, { ...context, keyframes: prelude.slice(10).trim() });
-      else {
-        const decls = topSplit(body, ';').map((d) => {
-          const colon = d.indexOf(':');
-          const raw = d.slice(colon + 1).trim();
-          return { prop: d.slice(0, colon).trim(), value: raw.replace(/\s*!important$/, ''), important: /!important$/.test(raw) };
-        });
-        out.push({ file, line: text.slice(0, open).split('\n').length, context, selectors: topSplit(prelude, ','), decls });
-      }
-      i = j;
-    }
-  };
-  walk(0, text.length, {});
-  return out;
-}
+// ---- The shared CSS reader (fixtures/tokens/css-cascade.mjs): rules with their @media / @keyframes context. ----
 const tokenRules = rules(tokensCss, 'tokens.css');
 const componentRules = Object.entries(sheets).flatMap(([file, css]) => rules(css, file));
-const declsOf = (rule) => Object.fromEntries(rule.decls.map((d) => [d.prop, d.value]));
 
 // Every :root custom property the component stylesheets name (--ws-*, --link-*, --settings-*, ...): theme-independent.
 const componentRoot = Object.assign({}, ...componentRules.filter((r) => !r.context.media && !r.context.keyframes && r.selectors.join() === ':root').map(declsOf));
@@ -91,27 +50,6 @@ for (const os of ['dark', 'light']) for (const theme of [undefined, 'dark', 'lig
   contexts.push({ name: `${theme ? `explicit ${theme}` : 'System'} (OS ${os})`, mode: theme ?? os, vars: tokenVars(os, theme) });
 }
 
-// Substitute var() references (with fallbacks) through `vars`; names `keep` matches stay as written.
-function resolve(value, vars, keep = () => false, seen = new Set()) {
-  let out = '', i = 0;
-  for (;;) {
-    const at = value.indexOf('var(', i);
-    if (at < 0) return out + value.slice(i);
-    let depth = 0, close = at + 3;
-    for (; close < value.length; close++) {
-      if (value[close] === '(') depth++;
-      else if (value[close] === ')' && --depth === 0) break;
-    }
-    const [name, ...fallback] = topSplit(value.slice(at + 4, close), ',');
-    let sub;
-    if (keep(name)) sub = value.slice(at, close + 1);
-    else if (Object.hasOwn(vars, name) && !seen.has(name)) sub = resolve(vars[name], vars, keep, new Set([...seen, name]));
-    else if (fallback.length) sub = resolve(fallback.join(','), vars, keep, seen);
-    else throw new Error(`unresolved ${name}`);
-    out += value.slice(i, at) + sub; i = close + 1;
-  }
-}
-const norm = (s) => s.replace(/\s+/g, ' ').replace(/\s*([(),])\s*/g, '$1').trim();
 
 // The LAST declaration of `prop` among the plain (no @media / @keyframes) rules naming exactly `selector`, in `file`.
 function declared(file, selector, prop) {
@@ -214,12 +152,24 @@ test('MSGR-27.16 AC6: a progress bar or timer 4 px tall or less keeps the flat a
   }
 });
 
-test('MSGR-27.16 AC6 named gaps: no selected radio dot is drawn and the Stories viewer (MSGR-23.7) is not built, so neither has an accent control yet', async () => {
+test('MSGR-27.16 AC6 named gaps: the Stories viewer (MSGR-23.7) is not built, so it has no accent control yet; MSGR-23.20-DESKTOP\'s selected radio dot takes the fade', async () => {
   const html = await read('src/renderer/index.html');
   assert.match(html, /<div class="stories-stage"><\/div>/, 'the viewer area is still empty; its accent controls must take the fade once built');
   assert.doesNotMatch(html, /type="radio"/, 'no native radio');
-  assert.ok(!componentRules.some((r) => r.selectors.some((s) => /radio/.test(s))), 'no radio-dot rule');
+  // MSGR-23.20-DESKTOP: New story's Send to row draws the first selected radio dot; its fill is the fade, never the flat accent.
+  const radio = componentRules.filter((r) => r.selectors.some((s) => /radio/.test(s)) && FILL.some((p) => declsOf(r)[p] !== undefined && /accent/.test(declsOf(r)[p])));
+  assert.deepEqual(radio.map((r) => [r.file, r.selectors.join(', ')]), [['story-compose.css', '.story-audience-row[aria-checked="true"] .story-radio-dot']]);
+  for (const ctx of contexts) assert.equal(norm(resolve(declsOf(radio[0]).background, ctx.vars)), fade(ctx.mode), `${ctx.name}: the selected radio dot`);
 });
+// MSGR-23.20-DESKTOP named exception: the six story background colours are WIRE strings of the published content schema (the
+// document carries the hex; messages-codec.ts storyBackgrounds), painted as given on New story's canvas and swatches, never an
+// app colour: story-compose.css declares them once (--sc-bg-*) and only those fills may resolve to them.
+// MSGR-11.240-DESKTOP nit 5: the exemption resolves FIRST: a --sc-bg-* fill is exempt only when its resolved value is one of the six wire
+// hexes read from messages-codec.ts, so a variable re-pointed at the accent or a raw colour is no longer exempt by its name.
+const wireHexes = ((await read('src/main/messages-codec.ts')).split('\n').find((line) => line.startsWith('export const storyBackgrounds = ')) ?? '').match(/#[0-9A-F]{6}\b/g) ?? [];
+assert.equal(wireHexes.length, 6, 'the six story background wire hexes are read from messages-codec.ts');
+// MSGR-23.19-DESKTOP: story-media.css paints the same six words on the My story preview tile / viewer stage through those variables.
+const storyWire = (file, raw, value) => (file === 'story-compose.css' || file === 'story-media.css') && /^var\(--sc-bg-(?:moss|ocean|plum|clay|ink|rose)\)$/.test(raw.trim()) && wireHexes.includes(norm(value).toUpperCase());
 
 // Fill properties of an accent SURFACE. Text, icons (stroke), rings, borders, outlines and box-shadows are not fills.
 const FILL = ['background', 'background-color', 'background-image', 'fill', 'accent-color'];
@@ -230,16 +180,31 @@ const exceptions = [
   ['onboarding.css', '.onboarding-tick[data-on="true"]', '.onboarding-tick'],
   ['workspace.css', '.row-typing .typing-dot', '.typing-dot']
 ];
-test('MSGR-27.16 AC4: every remaining flat-accent or raw-hex fill in a component stylesheet is a listed 4 px-or-less progress bar / timer', () => {
+/** Every fill of `rules` still a flat accent or a raw hex once resolved through `root` (MSGR-11.240 nit 5: resolved BEFORE the story-wire exemption). */
+function remainingFills(rules, root) {
   const remaining = [];
-  for (const rule of componentRules) {
+  for (const rule of rules) {
     for (const d of rule.decls) {
       if (!FILL.includes(d.prop)) continue;
-      const value = resolve(d.value, componentRoot, keepColour);
+      const value = resolve(d.value, root, keepColour);
+      if (storyWire(rule.file, d.value, value)) continue;
       RAW_HEX.lastIndex = 0;
       if (flatAccent.test(value) || RAW_HEX.test(value)) remaining.push([rule.file, rule.context.keyframes ? `@keyframes ${rule.context.keyframes} ${rule.selectors.join(', ')}` : rule.selectors.join(', '), d.prop, d.value]);
     }
   }
+  return remaining;
+}
+test('MSGR-11.240 N5: the story-background exemption holds only for fills that resolve to a wire hex', () => {
+  const moss = (value) => remainingFills(componentRules, { ...componentRoot, '--sc-bg-moss': value }).filter(([file]) => file === 'story-compose.css').map(([, selector]) => selector);
+  // The two rules that paint Moss: the canvas's default fill and the Moss canvas / swatch pair.
+  const mossRules = ['.story-canvas', '.story-canvas[data-background="moss"], .story-swatch[data-swatch="moss"]'];
+  assert.deepEqual(moss(componentRoot['--sc-bg-moss']), [], 'control: the real wire hex is exempt');
+  assert.deepEqual(moss('var(--color-accent)'), mossRules, 'a --sc-bg-moss re-pointed at the flat accent is reported');
+  assert.deepEqual(moss('#00FF00'), mossRules, 'a --sc-bg-moss re-pointed at a raw colour is reported');
+  assert.deepEqual(remainingFills(componentRules, componentRoot).map(([file, selector]) => [file, selector]), exceptions.map(([file, selector]) => [file, selector]), 'the real stylesheets list exactly the two exceptions');
+});
+test('MSGR-27.16 AC4: every remaining flat-accent or raw-hex fill in a component stylesheet is a listed 4 px-or-less progress bar / timer', () => {
+  const remaining = remainingFills(componentRules, componentRoot);
   assert.deepEqual(remaining.map(([file, selector]) => [file, selector]), exceptions.map(([file, selector]) => [file, selector]), JSON.stringify(remaining));
   for (const [file, , tall] of exceptions) {
     for (const ctx of contexts) {
@@ -266,6 +231,8 @@ test('MSGR-27.16 AC3: no green accent value remains under src/ or design/tokens/
       // Named exception: the story document's background colours are WIRE strings of the published content schema
       // (MSGR-23.2-ANDROID storyBackgrounds, a closed set the codec compares against), not a colour this app paints.
       if (file === 'src/main/messages-codec.ts' && line.startsWith('export const storyBackgrounds = ')) return;
+      // MSGR-23.20-DESKTOP: the same six wire strings, declared once in New story's theme file to paint them as given.
+      if (file === 'src/renderer/story-compose.css' && /^ {2}--sc-bg-(?:moss|ocean|plum|clay|ink|rose): #[0-9A-F]{6};/.test(line)) return;
       for (const m of line.matchAll(RAW_HEX)) raw.push(`${file}:${i + 1}: ${m[0]}`);
     });
   }

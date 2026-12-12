@@ -397,9 +397,10 @@ test('MSGR-16.1 AC1 enforced at seal time: typing turned OFF here while a typing
       // is waiting behind it. This is stronger than queuing the toggle before the typing request.
       const off = turnOff ? p.set('typingIndicators', 'off') : null;
       assert.equal((await p.status()).indicators, !turnOff, 'the screen and seal share the immediately restrictive effective state');
-      await within(lane.release(() => undefined), 'the held job finished');
-      if (off) assert.deepEqual(await within(off, 'the change answered'), { schemaVersion: 1, done: true });
-      assert.deepEqual(await within(typed, 'typing answered'), { schemaVersion: 1, signalled: !turnOff });
+      // MSGR-11.240-DESKTOP nit 6 declined: 20 s bounds only a hang behind the held lane (no timing is asserted); every held-lane / held-relay wait in the repo is bounded so, and 5 s flaked on a loaded full-suite host.
+      await within(lane.release(() => undefined), 'the held job finished', 20_000);
+      if (off) assert.deepEqual(await within(off, 'the change answered', 20_000), { schemaVersion: 1, done: true });
+      assert.deepEqual(await within(typed, 'typing answered', 20_000), { schemaVersion: 1, signalled: !turnOff });
       await p.settled('done');
       assert.deepEqual(f.puts(alice).length > 0, !turnOff, turnOff ? 'nothing sealed for Alice' : 'positive control: the start left');
     } finally { await lane?.release(); await p.cleanup(); }

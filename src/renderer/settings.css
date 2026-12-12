@@ -79,14 +79,14 @@ body[data-view="settings"] main.link-page { max-width: calc(var(--link-layout-ma
 body[data-view="settings"] main.link-page > * { grid-column: 2; }
 body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: 1 / span var(--settings-nav-span); }
 .settings-nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; box-sizing: border-box;
-  padding: var(--space-5) var(--space-3) var(--space-5) 0; border-right: 1px solid var(--color-raised);
+  padding: var(--space-5) var(--space-3) var(--space-5) 1px; margin-left: -1px; border-right: 1px solid var(--color-raised);
   display: flex; flex-direction: column; gap: var(--settings-nav-gap); }
 /* Narrow window (72 px rail + page padding + 260 px column + 560 px main no longer fit): the column wraps above the sections, as
    the reference's flex-wrap does, and scrolls with the page. */
 @media (max-width: 940px) {
   body[data-view="settings"] main.link-page { max-width: var(--link-layout-max); grid-template-columns: minmax(0, 1fr); }
   body[data-view="settings"] main.link-page > *, body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid-row: auto; }
-  .settings-nav { position: static; max-height: none; overflow-y: visible; padding: 0 0 var(--space-4); margin-bottom: var(--space-4);
+  .settings-nav { position: static; max-height: none; overflow-y: visible; padding: 0 0 var(--space-4); margin: 0 0 var(--space-4);
     border-right: 0; border-bottom: 1px solid var(--color-line); }
 }
 .settings-nav[hidden], .settings-section[hidden] { display: none; }
@@ -120,7 +120,7 @@ body[data-view="settings"] main.link-page > .settings-nav { grid-column: 1; grid
 .settings-license { min-height: var(--settings-row-height); padding: 0 var(--space-4); display: flex; align-items: center; font-family: var(--font-mono); font-size: var(--settings-small-size); overflow-wrap: anywhere; }
 .settings-license + .settings-license { border-top: 1px solid var(--color-bg); }
 .settings-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--settings-choice-min), 100%), 1fr)); gap: var(--space-3); }
-.settings-choice { padding: var(--settings-choice-padding); border: 1px solid var(--color-line); border-radius: var(--settings-card-radius); background: var(--color-surface);
+.settings-choice { padding: var(--settings-choice-padding); border: 1px solid var(--color-line); border-radius: var(--settings-card-radius); background: var(--color-neutral-fade);
   color: var(--color-text); font: inherit; text-align: left; display: flex; flex-direction: column; gap: var(--settings-choice-gap); cursor: pointer; }
 .settings-choice[aria-checked="true"] { border: var(--settings-checked-border) solid var(--color-accent); }
 .settings-choice-group { display: flex; flex-direction: column; gap: var(--settings-choice-text-gap); }

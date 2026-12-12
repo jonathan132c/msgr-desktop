@@ -1,0 +1,45 @@
+# Blackboard contract record for MSGR-6.13-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/group-attachments-contract.test.mjs pins the group-photo-attachment vector (docs/content-schema.md, copied from msgr-ios) to
+# src/main/attachments-codec.ts encodeAttachment / decodeAttachmentValue; test/group-attachments-send.test.mjs,
+# test/group-attachments-receive.test.mjs and test/group-attachments-ui.test.mjs prove the behavior through the production send
+# and receive paths and the production dispatcher. contracts/msgr-14-10-desktop.yaml is NOT edited (test/attachment-contract.test.mjs
+# pins its sha256 against retained receipts); its "groups" line (an attachment goes to a direct chat only) is superseded by this record,
+# the same way contracts/msgr-22-3-desktop.yaml superseded msgr-22-5-desktop.yaml's interim refusal.
+key: MSGR-6.13-DESKTOP
+
+# The shared content document: `attachment` gains the OPTIONAL `groupId` (msgr-ios MSGR-6.12-IOS owns the bytes). Every other
+# kind, and an attachment WITHOUT groupId (the two 1:1 attachment vectors, unchanged), is as before.
+contentDocument:
+  kind: attachment
+  addedField: groupId
+  optional: true
+  grammar: 'one UUID string, read case-insensitively and kept lowercase, written lowercase; a present groupId that is not one UUID string makes the document Unsupported WHOLE (null), never re-read as a 1:1 attachment'
+  fieldOrder: 'sorted canonical keys: groupId between expireTimerSeconds and kind (the producer''s vector order)'
+  vectors:
+    group-photo-attachment: '{"attachments":[{"attachmentId":"0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35","contentType":"image/jpeg","digest":"IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=","height":1536,"key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"MzMzMzMzMzMzMzMz","size":412337,"viewOnce":false,"width":2048}],"body":"Meeting notes","groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","kind":"attachment","timestamp":1800000720000,"v":1}'
+  vectorSource: 'docs/content-schema.md group-photo-attachment (418 bytes, padded 480), byte-identical to msgr-ios docs/content-schema.md "Group photo attachment" (MSGR-6.12-IOS, msgr-ios origin/main a8568540, PR 242)'
+  reading: 'applied only when the document''s groupId equals the envelope''s group tag and the sender is an active member of a held, unblocked group (authorized BEFORE decryption by the group text rule); another group''s id, none in a group envelope, or a groupId in a 1:1 envelope is Unsupported after decryption: only the processed guid is written (no pointer, no row); earns no 1:1 delivery receipt'
+
+# The send path: a group chat's attachment leaves through the existing group lane after ONE upload.
+sendPath:
+  route: 'PUT /v1/groups/<groupId>/messages via the outbox (the existing group route, group: true)'
+  envelopeType: 'ciphertext on every item (one groupEncrypt of the document, the same content for each)'
+  upload: 'ONE POST /v1/attachments/upload-url and ONE signed object-store PUT, before the batch; a 409/410 corrected re-send reuses the retained document and uploads nothing again'
+  recipients: 'every device of every active member of the synced group except this sending device (this account''s other devices included, as the server requires)'
+  refused: 'Note to Self, a group this account left or is pending in, a blocked chat and a voice recording to a group: unsupported BEFORE the upload (attachments.ts asks messages.ts attachmentRefused)'
+
+exposedSurface:
+  capabilities: []
+  registrationApi: false
+  recoveryKeyApi: false
+
+consumes:
+  attachment: 'msgr-ios docs/content-schema.md "Group messages" (Group attachments, MSGR-6.12-IOS) and its "Group photo attachment" vector; contracts/msgr-14-10-desktop.yaml for the 1:1 attachment document, unchanged'
+
+localState:
+  stored: 'nothing new: a group attachment lands in the same inbox/attachment/<messageRef> pointer record and history row as a 1:1 one, in the group conversation'
+  noLog: 'nothing in attachments.ts, attachments-codec.ts, messages.ts or messages-policy.ts logs'
+
+namedGaps:
+  ownDevices: 'this device''s sender key never reaches this account''s other devices and desktop does not emit msgr-ios MSGR-6.19-IOS''s group sentSync, so the phone shows no desktop-sent group image'
+  voice: 'a voice note to a group is not offered (the recorder is direct-only)'

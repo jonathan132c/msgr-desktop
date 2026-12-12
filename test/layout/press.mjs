@@ -17,8 +17,9 @@ export const pressCheck = 'MSGR-27.3: in both themes a held mouse button, Space 
 export const pressMotionCheck = 'MSGR-27.3: with prefers-reduced-motion: reduce emulated a held rail icon shows the --raised fill and the 1px growth at once, with no transition';
 export const pressShots = (platform, arch) => ['dark', 'light'].map((theme) => `${platform}-${arch}-press-${theme}.png`);
 export const pressCases = Object.freeze([
-  { name: 'rail', selector: '#rail-settings', fill: 'raised' }, { name: 'ghost', selector: '#multi-toggle', fill: 'raised' },
-  { name: 'accent', selector: '#new-message', fill: 'own' }, { name: 'chip', selector: '#folder-tabs .chip[data-ref="unread"]', fill: 'raised' },
+  // MSGR-27.6-DESKTOP: Multi and the unselected chip rest on --color-neutral-fade, so their held layer inherits it ('own').
+  { name: 'rail', selector: '#rail-settings', fill: 'raised' }, { name: 'ghost', selector: '#multi-toggle', fill: 'own' },
+  { name: 'accent', selector: '#new-message', fill: 'own' }, { name: 'chip', selector: '#folder-tabs .chip[data-ref="unread"]', fill: 'own' },
   { name: 'tab', selector: '#folder-tabs .chip[data-ref="all"]', fill: 'own' }, { name: 'icon', selector: '#details-toggle', fill: 'own' }]);
 export const pressInputs = Object.freeze(['mouse', 'space', 'enter']);
 const chipCases = ['chip', 'tab'];
@@ -52,8 +53,25 @@ export function pressCaseVerdict(theme, c) {
     && during.layer.duration.split(', ').slice(0, 2).every((d) => d === spring.duration)
     && (during.layer.timing.match(/cubic-bezier\([^)]*\)|[a-z-]+/g) ?? []).slice(0, 2).every((t) => t === spring.curve)
     && (c.name !== 'accent' || (before.image === want.image && before.ink === want.ink))
-    && (c.input !== 'mouse' || (c.pixels?.length === 4 && c.pixels.every((p) => p.band >= 12 && p.beyond <= 3)));
+    && (c.input !== 'mouse' || (c.pixels?.length === 4 && c.pixels.every((p) => edgeBand(p) && p.at === readAt(c.before, p.side))));
 }
+/** --neutral-fade as Chromium computes it (tokens.css: dark #283036 / #191F22, light #FBFCF9 / #E3E7DF; 135deg, 0% / 100%). */
+export const neutralFadeImages = Object.freeze({
+  dark: 'linear-gradient(135deg, rgb(40, 48, 54) 0%, rgb(25, 31, 34) 100%)',
+  light: 'linear-gradient(135deg, rgb(251, 252, 249) 0%, rgb(227, 231, 223) 100%)' });
+/** The 4-edge pixel test of one edge, the same for every case, edge and theme: the 1px band paints (>= 12 apart from before) and
+ * the next pixels do not. */
+export const edgeBand = (p) => p.beyond <= 3 && p.band >= 12;
+/** Where an edge is read (MSGR-27.6-DESKTOP). A BORDERLESS control resting on the 135deg neutral fade (the MSGR-27.3 `icon` case,
+ * #details-toggle) is lightest along its top and left edges: in the light theme the fade's light stop (neutral-1 #FBFCF9) sits a
+ * few levels from the page (#F7F8F4), so their midpoints cannot show a painted band as 12 levels. Those two edges are read where
+ * the fade is half way instead, on the 45deg normal of the corner each edge runs into (top: top-right, left: bottom-left), at the
+ * same 0.5 px / 2.5 px outside: the grown layer's arc there is the rest arc's centre with radius + 1, so the 1px band is exactly
+ * as wide as on a straight edge. The threshold is NOT lowered: every edge of every case keeps band >= 12. */
+export const cornerRead = (before) => Boolean(before && Object.values(neutralFadeImages).includes(before.image)
+  && before.border?.every((b) => b === 0) && before.radii?.[1] >= 4 && before.radii?.[3] >= 4);
+/** The read point the verdict requires of one edge, so a probe that fell back to the midpoint is refused, not judged. */
+export const readAt = (before, side) => (cornerRead(before) && (side === 'top' || side === 'left') ? 'corner' : 'mid');
 export function pressVerdict(theme, m) {
   return Boolean(m && m.theme === theme && m.cases?.length === pressCases.length * pressInputs.length
     && pressCases.every((k) => pressInputs.every((input) => m.cases.some((c) => c.name === k.name && c.input === input && c.fill === k.fill)))
@@ -65,9 +83,12 @@ export function pressMotionVerdict(m) {
     && layerGrown(m.before, m.during, 'raised', want) && m.after.layer.opacity === '0' && m.restored === false);
 }
 
-const measure = (selector) => `(() => { const el = document.querySelector(${JSON.stringify(selector)}), cs = getComputedStyle(el), after = getComputedStyle(el, '::after');
+// `up` (MSGR-27.6-DESKTOP): the neighbours are those of the control's `up`-th ancestor (the pinned bar's button sits alone inside
+// its .pinned card, so the boxes that must not move are the card's siblings); 0 = the control's own siblings.
+const measure = (selector, up = 0) => `(() => { const el = document.querySelector(${JSON.stringify(selector)}), cs = getComputedStyle(el), after = getComputedStyle(el, '::after');
   const rect = (n) => { const b = n.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }, px = (list) => list.map((v) => parseFloat(v));
-  return { rect: rect(el), parent: rect(el.parentElement), siblings: [...el.parentElement.children].filter((n) => n !== el).map(rect),
+  let sib = el; for (let i = 0; i < ${up}; i++) sib = sib.parentElement;
+  return { rect: rect(el), parent: rect(sib.parentElement), siblings: [...sib.parentElement.children].filter((n) => n !== sib).map(rect),
     padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(' '), outline: [cs.outlineStyle, cs.outlineWidth, cs.outlineOffset, cs.outlineColor].join(' '),
     border: px([cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth]),
     radii: px([cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius]),
@@ -79,8 +100,10 @@ const measure = (selector) => `(() => { const el = document.querySelector(${JSON
 const settled = (selector, opacity) => `(() => { const el = document.querySelector(${JSON.stringify(selector)});
   return getComputedStyle(el, '::after').opacity === '${opacity}' && el.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'); })()`;
 
-export async function probePress({ win, run, until, check, report, reportsDir }) {
-  const wc = win.webContents, files = pressShots(report.platform, report.arch), measured = {};
+/** The real-input press machinery (MSGR-27.3), shared with test/layout/neutral-fade.mjs (MSGR-27.6): pressCase(k, input, name, shot,
+ * firstFrame) holds the control k.selector by the mouse, Space or Enter and returns before / during / after measurements. */
+export function makePresser({ win, run, until, reportsDir }) {
+  const wc = win.webContents;
   const box = (selector) => run(`(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; })()`, `${selector} box`);
   const capture = async (r) => { const x = Math.floor(r[0]) - 4, y = Math.floor(r[1]) - 4, rect = { x, y, width: Math.ceil(r[0] + r[2]) + 4 - x, height: Math.ceil(r[1] + r[3]) + 4 - y };
     const bitmap = (await wc.capturePage(rect)).toBitmap(), scale = Math.sqrt(bitmap.length / 4 / (rect.width * rect.height)), w = Math.round(rect.width * scale);
@@ -95,11 +118,19 @@ export async function probePress({ win, run, until, check, report, reportsDir })
     throw new Error(`timed out waiting for: ${name}`);
   };
   const diff = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
-  // Each edge's midpoint: the pixel 0.5 px outside (inside the 1px band) and 2.5 px outside (beyond it), before vs held.
-  const edges = (r) => [['top', r[0] + r[2] / 2, r[1], 0, -1], ['right', r[0] + r[2], r[1] + r[3] / 2, 1, 0], ['bottom', r[0] + r[2] / 2, r[1] + r[3], 0, 1], ['left', r[0], r[1] + r[3] / 2, -1, 0]];
-  const pixels = (r, a, b) => edges(r).map(([side, ex, ey, dx, dy]) => {
+  // Each edge's midpoint: the pixel 0.5 px outside (inside the 1px band) and 2.5 px outside (beyond it), before vs held. With
+  // `before` a cornerRead control, its top / left edges are read on their corner's 45deg normal instead (readAt, MSGR-27.6).
+  const s = Math.SQRT1_2;
+  const edges = (r, before) => {
+    const mid = [['top', r[0] + r[2] / 2, r[1], 0, -1], ['right', r[0] + r[2], r[1] + r[3] / 2, 1, 0], ['bottom', r[0] + r[2] / 2, r[1] + r[3], 0, 1], ['left', r[0], r[1] + r[3] / 2, -1, 0]];
+    if (!cornerRead(before)) return mid.map((e) => [...e, 'mid']);
+    const tr = before.radii[1], bl = before.radii[3];
+    return [['top', r[0] + r[2] - tr + tr * s, r[1] + tr - tr * s, s, -s, 'corner'], [...mid[1], 'mid'], [...mid[2], 'mid'],
+      ['left', r[0] + bl - bl * s, r[1] + r[3] - bl + bl * s, -s, s, 'corner']];
+  };
+  const pixels = (r, a, b, before = null) => edges(r, before).map(([side, ex, ey, dx, dy, at]) => {
     const [bx, by] = [ex + dx * 0.5, ey + dy * 0.5], [fx, fy] = [ex + dx * 2.5, ey + dy * 2.5];
-    return { side, band: diff(a.at(bx, by), b.at(bx, by)), beyond: diff(a.at(fx, fy), b.at(fx, fy)) }; });
+    return { side, at, band: diff(a.at(bx, by), b.at(bx, by)), beyond: diff(a.at(fx, fy), b.at(fx, fy)) }; });
   const held = (selector, input) => `(() => { const el = document.querySelector(${JSON.stringify(selector)});
     return ${input === 'mouse' ? "el.matches(':active')" : "el.getAttribute('data-pressed') === 'true'"}; })()`;
   // A bounded wait on the effect's own signal, answered in the renderer: true once `done` holds, false after 3 s.
@@ -122,25 +153,31 @@ export async function probePress({ win, run, until, check, report, reportsDir })
         await run('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))', `${name}: keyboard focus painted`);
       }
       await until(settled(k.selector, '0'), `${name}: at rest`);
-      const c = { name: k.name, fill: k.fill, input, attempt, before: await run(measure(k.selector), `${name}: before`) };
+      const c = { name: k.name, fill: k.fill, input, attempt, before: await run(measure(k.selector, k.up ?? 0),`${name}: before`) };
       const shotBefore = input === 'mouse' && !firstFrame ? await capture(r) : null;
       if (input === 'mouse') wc.sendInputEvent({ type: 'mouseDown', ...point, button: 'left', clickCount: 1 });
       else wc.sendInputEvent({ type: 'keyDown', keyCode: key });
       // Reduced motion reads the first held frame (no transition to wait for); otherwise the spring must have settled.
       let ok = await waitFor(firstFrame ? held(k.selector, input) : `${held(k.selector, input)} && ${settled(k.selector, '1')}`, `${name}: held${firstFrame ? '' : ' and settled'}`);
-      if (ok) c.during = await run(measure(k.selector), `${name}: during`);
-      if (ok && shotBefore) c.pixels = pixels(r, shotBefore, await capture(r));
+      if (ok) c.during = await run(measure(k.selector, k.up ?? 0),`${name}: during`);
+      if (ok && shotBefore) c.pixels = pixels(r, shotBefore, await capture(r), c.before);
       if (ok && shotFile) await writeFile(new URL(shotFile, reportsDir), (await wc.capturePage()).toPNG());
       ok = ok && await run(held(k.selector, input), `${name}: still held after the readings`);
       if (input === 'mouse') wc.sendInputEvent({ type: 'mouseUp', ...point, button: 'left', clickCount: 1 });
       else wc.sendInputEvent({ type: 'keyUp', keyCode: key });
       await until(settled(k.selector, '0'), `${name}: released`);
       if (!ok) continue;
-      c.after = await run(measure(k.selector), `${name}: after`);
+      c.after = await run(measure(k.selector, k.up ?? 0),`${name}: after`);
       return c;
     }
     throw new Error(`${name}: the hold was interrupted on every attempt`);
   };
+  return { wc, box, hover, capture, pixels, waitFor, pressCase };
+}
+
+export async function probePress({ win, run, until, check, report, reportsDir }) {
+  const wc = win.webContents, files = pressShots(report.platform, report.arch), measured = {};
+  const { pressCase } = makePresser({ win, run, until, reportsDir });
   const before = await run("document.documentElement.getAttribute('data-theme')", 'theme before the press probe');
   const disabled = await run("(() => { const b = document.getElementById('new-message'), was = b.disabled; b.disabled = false; return was; })()", 'New message enabled (the linked state chats.js writes)');
   await run(`(() => { window.__pressBlock = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };

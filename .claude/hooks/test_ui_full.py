@@ -103,15 +103,16 @@ def prepare(argv, cwd, workspace, env):
 
 
 def run(payload):
-    from test_ui import RUNNER_HELPERS, RUNNER_SHA256, _physical
+    from test_ui import RUNNER_HELPERS, _physical
     root = Path(payload['workspace']).resolve(strict=True)
     done = subprocess.run([payload['generator'], 'generate'], cwd=root, check=False)
     if done.returncode:
         return done.returncode
     # The prerequisite can write files. Revalidate the canonical code immediately
-    # before execution, never accept a receipt the prerequisite left behind.
+    # before execution, never accept a receipt the prerequisite left behind. The runner is held
+    # to the digest prepare BOUND (an accepted pre-narrow runner stays valid for `full`).
     wrapper = payload['wrapper']
-    sources = {wrapper['script']: RUNNER_SHA256, wrapper['policy']: wrapper['policy_sha256'],
+    sources = {wrapper['script']: wrapper['script_sha256'], wrapper['policy']: wrapper['policy_sha256'],
                **{str(Path(wrapper['script']).with_name(n)): h for n, h in RUNNER_HELPERS.items()}}
     for path, expected in sources.items():
         if hashlib.sha256(_physical(root, Path(path)).read_bytes()).hexdigest() != expected:

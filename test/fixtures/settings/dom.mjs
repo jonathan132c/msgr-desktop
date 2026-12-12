@@ -43,6 +43,9 @@ export function createDom() {
       removeAttribute(k) { if (k in this.attrs) { delete this.attrs[k]; notify(this, k); } },
       addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
       appendChild(child) { child.parentNode = this; this.children.push(child); if (child.id) byId.set(child.id, child); return child; },
+      // MSGR-30.3-DESKTOP: the platform's ParentNode.append(...nodes) and ChildNode.remove(), as verified-badge.js uses them.
+      append(...kids) { for (const kid of kids) this.appendChild(kid); },
+      remove() { const parent = this.parentNode; if (parent) parent.children.splice(parent.children.indexOf(this), 1); this.parentNode = null; },
       contains(other) { for (let at = other; at; at = at.parentNode) if (at === this) return true; return false; },
       focus() { document.activeElement = this; document.focused.push(this); },
       scrollIntoView() { this.scrolled = (this.scrolled ?? 0) + 1; const block = blockOf(this); if (block) scrollTo(offsetOf(block)); },
@@ -113,9 +116,9 @@ export function createDom() {
     scroll.top = next;
     queueMicrotask(() => { for (const fn of documentListeners.scroll ?? []) fn({ type: 'scroll', target: document, isTrusted: true }); });
   };
-  /** Dispatches a bubbling event; `isTrusted` false is a script-made event. */
-  const dispatch = (node, type, { isTrusted = true, key } = {}) => {
-    const event = { type, target: node, isTrusted, key, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  /** Dispatches a bubbling event; `isTrusted` false is a script-made event. MSGR-23.20-DESKTOP: other fields (ctrlKey, metaKey, shiftKey) are copied onto it. */
+  const dispatch = (node, type, { isTrusted = true, key, ...fields } = {}) => {
+    const event = { ...fields, type, target: node, isTrusted, key, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
     for (let at = node; at; at = at.parentNode) for (const fn of at.listeners[type] ?? []) fn(event);
     return event;
   };

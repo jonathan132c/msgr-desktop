@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop contact info</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+.theme-root{--bg:#0F1315;--bg-deep:#0A0D0E;--surface:#171C1F;--surface-2:#131719;--raised:#1F262A;--line:#2A3338;--line-strong:#4A565B;--text:#EEF1EC;--muted:#9BA7A6;--accent:#7DBDF8;--accent-1:#A3D1FA;--neutral-1:#283036;--neutral-2:#191F22;--accent-2:#509BE6;--on-accent:#061A2E;--accent-soft:#14263A;--on-accent-muted:#0E2A47;--accent-hover:#C4E4FF;--warn:#FF6B6B;--on-warn:#FFFFFF;--warn-soft:#3A1A1C;--warn-tint:#2A1517;--tint-green:#2B3A1C;--tint-orange:#3A2A1C;--tint-blue:#1C2F3A;--tint-purple:#2E1F3A;--ink-blue:#9BD3F5;--ink-purple:#D8B4F5;color-scheme:dark}
+.theme-root[data-theme="light"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#185A98;--accent-1:#8CC4F7;--neutral-1:#FBFCF9;--neutral-2:#E3E7DF;--accent-2:#4C99E6;--on-accent:#04213D;--accent-soft:#E1EFFC;--on-accent-muted:#0E2A47;--accent-hover:#154F86;--warn:#C81E28;--on-warn:#FFFFFF;--warn-soft:#FDE3E4;--warn-tint:#FDECEC;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}
+@media (prefers-color-scheme: light){.theme-root[data-theme="system"]{--bg:#F7F8F4;--bg-deep:#EEF0EA;--surface:#FFFFFF;--surface-2:#F1F3EE;--raised:#E9ECE6;--line:#D5DAD3;--line-strong:#A9B2AC;--text:#141A16;--muted:#5B6663;--accent:#185A98;--accent-1:#8CC4F7;--neutral-1:#FBFCF9;--neutral-2:#E3E7DF;--accent-2:#4C99E6;--on-accent:#04213D;--accent-soft:#E1EFFC;--on-accent-muted:#0E2A47;--accent-hover:#154F86;--warn:#C81E28;--on-warn:#FFFFFF;--warn-soft:#FDE3E4;--warn-tint:#FDECEC;--tint-green:#E3F0C7;--tint-orange:#FBE3D6;--tint-blue:#DCEBF5;--tint-purple:#ECE0F5;--ink-blue:#1F5F8B;--ink-purple:#6B3FA0;color-scheme:light}}
+a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
+.theme-root{--warn-1:#DE2D35;--warn-2:#B01820;--warn-fade:linear-gradient(135deg,var(--warn-1) 0%,var(--warn-2) 100%);--accent-fade:linear-gradient(135deg,var(--accent-1) 0%,var(--accent-2) 100%)}
+/* Press: the button grows 1px outward from its center on every side; layout does not move. */
+.pg{position:relative;isolation:isolate;-webkit-tap-highlight-color:transparent}
+.pg::before{content:"";position:absolute;inset:0;border-radius:inherit;background:inherit;opacity:0;z-index:-1;pointer-events:none;transition:inset .2s cubic-bezier(.2,.9,.3,1.25),border-radius .2s cubic-bezier(.2,.9,.3,1.25),opacity .12s}
+.pg:active::before{inset:-1px;opacity:1}
+.pg[style*="--pr"]:active::before{border-radius:calc(var(--pr) + 1px)}
+.pg-ghost::before{background:var(--raised)}
+.theme-root{--neutral-fade:linear-gradient(135deg,var(--neutral-1) 0%,var(--neutral-2) 100%)}
+/* Rows and cards share the press growth; a row with no fill shows the raised colour while held. */
+
+@media (prefers-reduced-motion: reduce){.pg::before{transition:opacity .12s}}
+</style>
+</helmet>
+<div class="theme-root" data-theme="{{theme}}" style="min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--text); font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; display: flex; flex-wrap: wrap">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="vfade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color: var(--accent-1)"/><stop offset="1" style="stop-color: var(--accent-2)"/></linearGradient></defs></svg>
+
+<nav aria-label="App" style="flex: 0 0 72px; box-sizing: border-box; padding: 20px 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 8px">
+<a class="pg" href="Desktop.dc.html" aria-label="Chats" aria-current="page" style="width: 48px; height: 48px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; --pr: 16px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg></a>
+<a class="pg pg-ghost" href="DesktopCall.dc.html" aria-label="Calls" style="width: 48px; height: 48px; border-radius: 16px; color: var(--muted); display: flex; align-items: center; justify-content: center; --pr: 16px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></a>
+<a class="pg pg-ghost" href="DesktopSettings.dc.html" aria-label="Settings" style="margin-top: auto; width: 48px; height: 48px; border-radius: 16px; color: var(--muted); display: flex; align-items: center; justify-content: center; --pr: 16px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></a>
+</nav>
+
+<aside style="flex: 0 1 320px; min-width: 260px; max-width: 100%; box-sizing: border-box; border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0 8px; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 28px; letter-spacing: -0.5px">Chats</h1>
+<label style="display: flex; align-items: center; gap: 10px; height: 44px; margin: 0 8px; padding: 0 12px; border-radius: 14px; background: var(--surface); color: var(--muted)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" placeholder="Search on this device" aria-label="Search on this device" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit"></label>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px; border-radius: 16px; background: {{r.bg}}">
+<span style="position: relative; width: 44px; height: 44px; border-radius: 14px; background: {{r.tint}}; color: {{r.ink}}; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{r.initials}}<sc-if value="{{r.verified}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Verified" style="position: absolute; right: -5px; bottom: -5px; overflow: visible"><path d="M10.49 1.74Q12.00 0.80 13.51 1.74Q15.03 2.68 16.81 2.81Q18.58 2.94 19.26 4.59Q19.93 6.24 21.29 7.39Q22.65 8.54 22.23 10.27Q21.80 12.00 22.23 13.73Q22.65 15.46 21.29 16.61Q19.93 17.76 19.26 19.41Q18.58 21.06 16.81 21.19Q15.03 21.32 13.51 22.26Q12.00 23.20 10.49 22.26Q8.97 21.32 7.19 21.19Q5.42 21.06 4.74 19.41Q4.07 17.76 2.71 16.61Q1.35 15.46 1.77 13.73Q2.20 12.00 1.77 10.27Q1.35 8.54 2.71 7.39Q4.07 6.24 4.74 4.59Q5.42 2.94 7.19 2.81Q8.97 2.68 10.49 1.74Z" fill="url(#vfade)" stroke="var(--bg)" stroke-width="3" paint-order="stroke"/><path d="M7.6 12.3l3 3 5.8-6.2" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-weight: 600">{{r.name}}</span><span style="font-size: 13px; color: var(--muted)">{{r.time}}</span></span><span style="font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.preview}}</span></span>
+</div>
+</sc-for>
+</div>
+</aside>
+
+<main style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--line)">
+<button class="pg pg-ghost" onClick="{{togglePanel}}" aria-expanded="{{panelOpenAttr}}" aria-label="Contact info for {{display}}" style="flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; display: flex; align-items: center; gap: 12px; padding: 4px; border-radius: 14px; --pr: 14px">
+<span style="width: 44px; height: 44px; border-radius: 14px; background: var(--tint-green); color: var(--accent); font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{initials}}</span>
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+<span style="display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 17px">{{display}}<sc-if value="{{verified}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" role="img" aria-label="Verified" style="flex-shrink: 0; overflow: visible"><path d="M10.49 1.74Q12.00 0.80 13.51 1.74Q15.03 2.68 16.81 2.81Q18.58 2.94 19.26 4.59Q19.93 6.24 21.29 7.39Q22.65 8.54 22.23 10.27Q21.80 12.00 22.23 13.73Q22.65 15.46 21.29 16.61Q19.93 17.76 19.26 19.41Q18.58 21.06 16.81 21.19Q15.03 21.32 13.51 22.26Q12.00 23.20 10.49 22.26Q8.97 21.32 7.19 21.19Q5.42 21.06 4.74 19.41Q4.07 17.76 2.71 16.61Q1.35 15.46 1.77 13.73Q2.20 12.00 1.77 10.27Q1.35 8.54 2.71 7.39Q4.07 6.24 4.74 4.59Q5.42 2.94 7.19 2.81Q8.97 2.68 10.49 1.74Z" fill="url(#vfade)" stroke="var(--bg)" stroke-width="3" paint-order="stroke"/><path d="M7.6 12.3l3 3 5.8-6.2" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></span>
+<span style="font-size: 13px; color: var(--muted)">Click for contact info · disappears after 1 week</span>
+</span>
+</button>
+<a class="pg" href="DesktopCall.dc.html" aria-label="Video call" style="width: 44px; height: 44px; border-radius: 15px; background: var(--neutral-fade); display: flex; align-items: center; justify-content: center; --pr: 15px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="M15 10l6-3v10l-6-3"/></svg></a>
+<a class="pg" href="DesktopCall.dc.html" aria-label="Voice call" style="width: 44px; height: 44px; border-radius: 15px; background: var(--neutral-fade); display: flex; align-items: center; justify-content: center; --pr: 15px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></a>
+</header>
+<div style="flex: 1; min-height: 420px; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 24px">
+<div style="align-self: flex-start; max-width: 460px; padding: 12px 16px; border-radius: 6px 22px 22px 22px; background: var(--neutral-fade); display: flex; flex-direction: column; gap: 4px"><span>Did the draft agreement come through?</span><span style="align-self: flex-end; font-size: 12px; color: var(--muted)">13:58</span></div>
+<div style="align-self: flex-end; max-width: 460px; padding: 12px 16px; border-radius: 22px 6px 22px 22px; background: var(--accent-fade); color: var(--on-accent); display: flex; flex-direction: column; gap: 4px"><span>Yes, reading it now. Sending notes tonight.</span><span style="align-self: flex-end; font-size: 12px; color: var(--on-accent-muted)">Edited · 14:02 · Read</span></div>
+<div style="align-self: flex-start; max-width: 460px; padding: 12px 16px; border-radius: 6px 22px 22px 22px; background: var(--neutral-fade); display: flex; flex-direction: column; gap: 4px"><span>Call me when you're free</span><span style="align-self: flex-end; font-size: 12px; color: var(--muted)">14:06</span></div>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 24px 24px 24px">
+<label style="flex: 1; min-width: 0; height: 48px; padding: 0 16px; border-radius: 16px; background: var(--surface); display: flex; align-items: center"><input type="text" placeholder="Message {{display}}" aria-label="Message {{display}}" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit"></label>
+<button class="pg" style="height: 48px; padding: 0 18px; border: 0; border-radius: 16px; background: var(--accent-fade); color: var(--on-accent); font: inherit; font-weight: 600; --pr: 16px">Send</button>
+</div>
+</main>
+
+<sc-if value="{{panelOpen}}" hint-placeholder-val="{{ true }}">
+<aside aria-label="Contact info" style="flex: 1 1 340px; min-width: 0; max-width: 100%; box-sizing: border-box; border-left: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 20px">Contact info</h2>
+<button class="pg pg-ghost" onClick="{{togglePanel}}" aria-label="Close contact info" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; --pr: 12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 14px">
+<span style="width: 64px; height: 64px; border-radius: 20px; background: var(--tint-green); color: var(--accent); font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 24px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{initials}}</span>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 22px">{{display}}</span><sc-if value="{{hasNick}}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; color: var(--muted)">Nickname · profile name Mara Okafor</span></sc-if></span>
+</div>
+
+<section style="display: flex; flex-direction: column; border-radius: 16px; background: var(--surface)">
+<sc-if value="{{notEditing}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 8px 0 14px">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 13px; color: var(--muted)">Nickname</span><span style="font-weight: 600">{{nickShown}}</span></span>
+<button class="pg" onClick="{{startEdit}}" style="height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--neutral-fade); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; --pr: 12px">{{editLabel}}</button>
+</div>
+</sc-if>
+<sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px">
+<label for="d-nick" style="font-size: 13px; color: var(--muted)">Nickname (only you see this)</label>
+<input id="d-nick" type="text" maxlength="32" value="{{draft}}" onInput="{{onDraft}}" placeholder="Mara Okafor" style="height: 44px; padding: 0 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--accent); color: var(--text); font: inherit; outline: 0">
+<span style="font-size: 12px; color: var(--muted); line-height: 1.4">Replaces their profile name and username everywhere in the app, on all your devices. Mara is never told. Enter saves, Esc cancels.</span>
+<div style="display: flex; gap: 8px; justify-content: flex-end">
+<sc-if value="{{hasNick}}" hint-placeholder-val="{{ false }}"><button class="pg pg-ghost" onClick="{{clear}}" style="height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--warn); font: inherit; font-size: 14px; font-weight: 600; margin-right: auto; --pr: 12px">Remove</button></sc-if>
+<button class="pg" onClick="{{cancel}}" style="height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--neutral-fade); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; --pr: 12px">Cancel</button>
+<button class="pg" onClick="{{save}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--accent-fade); color: var(--on-accent); font: inherit; font-size: 14px; font-weight: 600; --pr: 12px">Save</button>
+</div>
+</div>
+</sc-if>
+<div style="display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; padding: 0 14px; border-top: 1px solid var(--bg)"><span style="color: var(--muted)">Profile name</span><span>Mara Okafor</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; padding: 0 14px; border-top: 1px solid var(--bg)"><span style="color: var(--muted)">Username</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px">mara.07</span></div>
+</section>
+
+<section style="display: flex; flex-direction: column; border-radius: 16px; background: var(--surface)">
+<button class="pg pg-ghost" onClick="{{toggleSafety}}" aria-expanded="{{safetyOpenAttr}}" style="min-height: 52px; padding: 0 14px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 12px"><span style="font-weight: 600">Verify safety number</span><span style="display: flex; align-items: center; gap: 6px; color: {{statusInk}}">{{status}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform: {{chev}}"><path d="M9 5l7 7-7 7"/></svg></span></button>
+<sc-if value="{{safetyOpen}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 4px 14px 14px 14px">
+<p style="margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45">Compare with {{display}}'s screen, or let their phone scan this code.</p>
+<div style="display: flex; gap: 14px; align-items: center">
+<div role="img" aria-label="Safety number QR code placeholder" style="position: relative; flex: 0 0 112px; height: 112px; border-radius: 12px; background: #FFFFFF; color: #3A4546; font-size: 11px; display: flex; align-items: center; justify-content: center">
+<span style="position: absolute; left: 10px; top: 10px; width: 24px; height: 24px; box-sizing: border-box; border: 6px solid #111111; border-radius: 6px"></span>
+<span style="position: absolute; right: 10px; top: 10px; width: 24px; height: 24px; box-sizing: border-box; border: 6px solid #111111; border-radius: 6px"></span>
+<span style="position: absolute; left: 10px; bottom: 10px; width: 24px; height: 24px; box-sizing: border-box; border: 6px solid #111111; border-radius: 6px"></span>
+QR</div>
+<div aria-label="Safety number" style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="12"><span>{{g}}</span></sc-for>
+</div>
+</div>
+<span style="font-size: 12px; color: var(--muted)">Example digits · scanning happens on a phone</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<button class="pg" style="height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--neutral-fade); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; --pr: 12px">Copy number</button>
+<span id="d-verified" style="margin-left: auto; font-size: 14px">Mark as verified</span>
+<button class="pg pg-ghost" role="switch" aria-checked="{{verifiedAttr}}" aria-labelledby="d-verified" onClick="{{toggleVerified}}" style="width: 48px; height: 40px; padding: 0; border: 0; background: none; display: flex; align-items: center"><span style="width: 48px; height: 28px; box-sizing: border-box; padding: 3px; border-radius: 14px; background: {{vBg}}; display: flex; align-items: center; justify-content: {{vJc}}"><span style="width: 22px; height: 22px; border-radius: 11px; background: {{vKnob}}"></span></span></button>
+</div>
+</div>
+</sc-if>
+</section>
+
+<section style="display: flex; flex-direction: column; border-radius: 16px; background: var(--surface)">
+<div style="display: flex; justify-content: space-between; min-height: 44px; align-items: center; padding: 0 14px"><span>Disappearing messages</span><span style="color: var(--muted)">1 week</span></div>
+<div style="display: flex; justify-content: space-between; min-height: 44px; align-items: center; padding: 0 14px; border-top: 1px solid var(--bg)"><span>Mute notifications</span><span style="color: var(--muted)">Off</span></div>
+</section>
+
+<button class="pg" style="min-height: 44px; border: 0; border-radius: 14px; background: var(--warn-soft); color: var(--warn); font: inherit; font-weight: 600; --pr: 14px">Block {{display}}</button>
+</aside>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["system","light","dark"],"default":"system"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { panel: true, nick: 'Mars', editing: false, draft: 'Mars', safety: true, verified: true };
+}
+renderVals() {
+var self = this;
+var s = this.state;
+var initialsOf = function (n) { var p = n.trim().split(/\s+/); return ((p[0] || '')[0] || '').toUpperCase() + ((p[1] || '')[0] || '').toUpperCase(); };
+var display = s.nick || 'Mara Okafor';
+var rows = [
+['mo', display, '14:06', 'Call me when you’re free', 'var(--tint-green)', 'var(--accent)', true],
+['tu', 'Tenants Union', '13:44', 'Ines is typing', 'var(--tint-orange)', 'var(--warn)', false],
+['ns', 'Note to Self', 'Pinned', 'Boarding pass.pdf', 'var(--raised)', 'var(--text)', false],
+['dk', 'Dad', '11:15', 'Voice message · 0:42', 'var(--tint-blue)', 'var(--ink-blue)', false],
+['jr', 'Jonas Reyes', 'Yesterday', 'Missed voice call', 'var(--tint-purple)', 'var(--ink-purple)', false]
+];
+return {
+theme: this.props.theme || 'system',
+display: display, initials: initialsOf(display) || 'MO', verified: (initialsOf(display) || 'MO') === 'MO',
+hasNick: !!s.nick,
+rows: rows.map(function (r) { return { name: r[1], time: r[2], preview: r[3], tint: r[4], ink: r[5], initials: r[0] === 'mo' ? (initialsOf(display) || 'MO') : r[0].toUpperCase(), verified: (r[0] === 'mo' ? (initialsOf(display) || 'MO') : r[0].toUpperCase()) === 'MO', bg: r[6] ? 'var(--surface)' : 'transparent' }; }),
+panelOpen: s.panel, panelOpenAttr: s.panel ? 'true' : 'false',
+togglePanel: function () { self.setState({ panel: !self.state.panel }); },
+editing: s.editing, notEditing: !s.editing,
+nickShown: s.nick || 'None set',
+editLabel: s.nick ? 'Edit' : 'Set nickname',
+startEdit: function () { self.setState({ editing: true, draft: self.state.nick }); },
+draft: s.draft,
+onDraft: function (e) { self.setState({ draft: e && e.target ? e.target.value : '' }); },
+save: function () { self.setState({ nick: (self.state.draft || '').trim(), editing: false }); },
+cancel: function () { self.setState({ editing: false }); },
+clear: function () { self.setState({ nick: '', draft: '', editing: false }); },
+safetyOpen: s.safety, safetyOpenAttr: s.safety ? 'true' : 'false',
+chev: s.safety ? 'rotate(90deg)' : 'none',
+toggleSafety: function () { self.setState({ safety: !self.state.safety }); },
+verified: s.verified, verifiedAttr: s.verified ? 'true' : 'false',
+status: s.verified ? 'Verified' : 'Not verified',
+statusInk: s.verified ? 'var(--accent)' : 'var(--muted)',
+vBg: s.verified ? 'var(--accent-fade)' : 'var(--line)', vJc: s.verified ? 'flex-end' : 'flex-start', vKnob: s.verified ? 'var(--on-accent)' : 'var(--muted)',
+toggleVerified: function () { self.setState({ verified: !self.state.verified }); },
+groups: ['05218', '73946', '18205', '66417', '30982', '41573', '92068', '15734', '84201', '57396', '20817', '69453']
+};
+}
+}
+</script>
+</body>
+</html>

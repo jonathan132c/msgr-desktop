@@ -215,3 +215,16 @@ test('voice encoder refuses malformed optional metadata and body rather than emi
   assert.throws(() => encodeAttachment({ ...doc, body: 42 }), /attachment refused/);
   assert.equal(decodePeerDocument(encodeAttachment({ ...doc, attachments: [{ ...file, fileName: 'received.m4a', duration: null }] })).attachments[0].duration, null);
 });
+
+test('picked video preserves the expiry field used by iOS and rejects it on other files', () => {
+  const file = {
+    attachmentId: 'e539a4ce-c6b8-4f0b-9999-1db17f92f237', contentType: 'video/mp4',
+    key, nonce, digest: Buffer.alloc(32), size: 123, fileName: 'clip.mp4',
+    width: null, height: null, duration: null, viewOnce: false, expireAfterSendSeconds: 86_400,
+  };
+  const message = { timestamp: 1_700_000_000_000, attachments: [file], body: null, expireTimerSeconds: 86_400 };
+  assert.equal(decodePeerDocument(encodeAttachment(message)).attachments[0].expireAfterSendSeconds, 86_400);
+  for (const incompatible of [{ contentType: 'image/jpeg' }, { viewOnce: true }, { expireAfterSendSeconds: 86_401 }]) {
+    assert.throws(() => encodeAttachment({ ...message, attachments: [{ ...file, ...incompatible }] }));
+  }
+});

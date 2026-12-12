@@ -1,0 +1,18 @@
+/* Time gaps in a transcript (MSGR-34.3-DESKTOP): the ONE home of this feature's visual values. Source: the board artboard
+ * subprojects/boards/MSGR/design/msgr/TimeGapsDesktop.dc.html (L109 transcript gap 12px; L112 the separator
+ * role="separator" aria-label="Today · 13:40": align-self center, margin-top 8px, 12px / 600, --muted), carried here with the
+ * tokens.css values (no token edit, no invented value). search.js tags a row data-gap "wide" | "pause" and puts a
+ * div.msg-separator above a `pause` row (time-gaps.js, from messages.list gapAbove / dayLabel); the default gap is the
+ * untouched `.transcript { gap: var(--space-3) }` of workspace.css, which every row keeps.
+ *   wide  (>= 20 min since the previous message): 12px, the ticket's normative value. On desktop that IS the default gap
+ *         (--space-3 = 12px), so the margin below evaluates to 0px; the tier stays tagged for a later token swap.
+ *   pause (> 2 h, or the first message): the label sits 20px below the previous row (12px gap + the artboard's 8px margin) and
+ *         12px above its message (the default gap).
+ * Named gaps: the artboard gives the unlabelled 14:05 own bubble margin-top 8px (a 20px gap) after 25 minutes, which
+ * contradicts the ticket's 12px for that tier; the ticket's value is followed. There is no motion artboard for a separator (it
+ * takes no part in the arrival animation) and none for a pending send's label (it gets its separator once answered). */
+.transcript { --tg-wide-gap: var(--space-3); --tg-pause-gap: var(--space-5); }
+.transcript > [data-gap="wide"]:not(:first-child) { margin-top: calc(var(--tg-wide-gap) - var(--space-3)); }
+/* :not(:first-child) keeps workspace.css's `.transcript > :first-child { margin-top: auto }` bottom anchoring. */
+.transcript > .msg-separator:not(:first-child) { margin-top: calc(var(--tg-pause-gap) - var(--space-3)); }
+.msg-separator { align-self: center; flex-shrink: 0; text-align: center; font-size: var(--ws-time-size); font-weight: 600; color: var(--color-muted); }

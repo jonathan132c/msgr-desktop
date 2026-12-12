@@ -17,9 +17,16 @@ import { probeAccentFade } from './accent-fade.mjs';
 import { probeAnchors } from './anchor.mjs';
 import { probeCallPlace } from './call-place.mjs';
 import { probeLinkWidth } from './link-width.mjs';
+import { probeMyStory } from './my-story.mjs';
+import { probeStoryCompose, probeStoryLists } from './story-compose.mjs';
 import { probePress } from './press.mjs';
+import { probeNeutralFade } from './neutral-fade.mjs';
+import { probeWarnFade } from './warn-fade.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
+import { probeShotsDot } from './shots-dot.mjs';
+import { probeVerifiedBadge } from './verified-badge.mjs';
+import { probeTimeGaps } from './time-gaps.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
 import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
@@ -142,7 +149,13 @@ async function probe(win) {
       mention.hidden = !r.mention; badge.hidden = !r.unread;
       const bottom = el('span', 'chat-row-bottom'); bottom.append(el('span', 'chat-row-preview', r.preview), mention, badge);
       const text = el('span', 'chat-row-text'); text.append(top, bottom);
-      row.append(el('span', r.tint ? 'avatar tint-' + r.tint : 'avatar', r.initials), text); list.append(row);
+      // chats.js builds the avatar aria-hidden and then asks the production badge component (MSGR-30.3-DESKTOP) about it on every paint: a
+      // verified DIRECT row wears the badge, every other row (a group that says verified, Note to Self) is marked decorative.
+      const avatar = el('span', r.tint ? 'avatar tint-' + r.tint : 'avatar', r.initials);
+      avatar.setAttribute('aria-hidden', 'true'); window.msgrVerifiedBadge.mark(avatar, r.verified === 'true' && r.kind === 'direct', r.title);
+      // MSGR-33.8-DESKTOP: then the screenshot dot's, after the badge it defers to: a flagged DIRECT row only (a group that says it allows screenshots wears none).
+      window.msgrShotsDot.mark(avatar, r.shots === 'true' && r.kind === 'direct', r.title, 'hidden');
+      row.append(avatar, text); list.append(row);
     }
     const log = document.getElementById('transcript');
     const inMsg = el('div', 'msg'), bubble = el('div', 'msg-bubble'), line = el('span');
@@ -241,7 +254,8 @@ async function probe(win) {
       search: [L.name(document.getElementById('conversation-search')), !!inside('conversation-search')] }; })()`, 'header scan');
   report.measurements.header = header;
   check('1280: the chat header exposes avatar, name, verified state, timer, call and search', JSON.stringify(header) === JSON.stringify({
-    avatar: ['Tenants Union', 'TU', true], name: ['Tenants Union', true], verified: ['Verified', true], timer: ['248 members · disappears after 4 weeks', true],
+    // MSGR-30.3-DESKTOP: Tenants Union is a GROUP whose row says verified; its header shows no badge (the host keeps its name, hidden).
+    avatar: ['Tenants Union', 'TU', true], name: ['Tenants Union', true], verified: ['Verified', false], timer: ['248 members · disappears after 4 weeks', true],
     call: ['Join call · 12', true], search: ['Search in chat', true] }), header);
   const places = (r) => r['conversation-header'].shown && r.pinned.shown && r.transcript.shown && r.composer.shown && r['conversation-header'].bottom <= r.pinned.y
     && r.pinned.bottom <= r.transcript.y && r.transcript.bottom <= r.composer.y && near(r.composer.bottom, contentHeight, tolerance.edge)
@@ -269,9 +283,10 @@ async function probe(win) {
   check('details controls carry accessible labels', JSON.stringify(labels.details) === JSON.stringify(['Details', 'Close details']), labels);
   const tokens = await run(`(() => { const probe = document.createElement('span'); document.body.append(probe);
     const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+    const image = (name) => { probe.style.backgroundImage = 'var(' + name + ')'; return getComputedStyle(probe).backgroundImage; };
     const cs = (id) => getComputedStyle(document.getElementById(id));
     const out = { chatsBg: [cs('rail-chats').backgroundColor, resolve('--color-accent-soft')], chatsInk: [cs('rail-chats').color, resolve('--color-accent')],
-      settingsInk: [cs('rail-settings').color, resolve('--color-muted')], toggleBg: [cs('details-toggle').backgroundColor, resolve('--color-surface')],
+      settingsInk: [cs('rail-settings').color, resolve('--color-muted')], toggleBg: [cs('details-toggle').backgroundImage, image('--color-neutral-fade')], // MSGR-27.6: an icon button rests on the neutral fade
       railLine: [cs('rail').borderRightColor, resolve('--color-raised')], rowsBg: [cs('details-rows').backgroundColor, resolve('--color-surface')] };
     probe.remove(); return out; })()`, 'token scan');
   report.measurements.tokens = tokens;
@@ -288,6 +303,7 @@ async function probe(win) {
   const column = await run(`(() => { const L = window.__layout, q = (s) => document.querySelector(s), cs = (el) => getComputedStyle(el);
     const probe = document.createElement('span'); document.body.append(probe);
     const resolve = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+    const image = (name) => { probe.style.backgroundImage = 'var(' + name + ')'; return getComputedStyle(probe).backgroundImage; };
     const list = q('.stories-list'), button = q('#stories-settings'), title = q('#stories-title'), mine = q('.stories-mine'), entry = q('#rail-stories');
     // This bridge-free layout host supplies empty row controls in the production classes. The DOM/bridge suite proves
     // how real rows are populated; these boxes isolate the shipped CSS dimensions, including both ring treatments.
@@ -318,7 +334,7 @@ async function probe(win) {
     if (previousTheme === null) root.removeAttribute('data-theme'); else root.dataset.theme = previousTheme;
     const out = { rail: L.box(q('#rail')), list: L.box(list), listLine: [cs(list).borderRightWidth, cs(list).borderRightColor, resolve('--color-raised')],
       button: L.box(button), buttonLine: [cs(button).borderTopWidth, cs(button).borderTopColor, resolve('--color-line')], buttonRadius: cs(button).borderTopLeftRadius,
-      title: { box: L.box(title), size: cs(title).fontSize, weight: cs(title).fontWeight }, mine: { box: L.box(mine), radius: cs(mine).borderTopLeftRadius, bg: [cs(mine).backgroundColor, resolve('--color-surface')] },
+      title: { box: L.box(title), size: cs(title).fontSize, weight: cs(title).fontWeight }, mine: { box: L.box(mine), radius: cs(mine).borderTopLeftRadius, bg: [cs(mine).backgroundImage, image('--color-neutral-fade')] },
       rows, avatarTints, myRing: { width: cs(q('.story-ring-mine')).borderTopWidth, style: cs(q('.story-ring-mine')).borderTopStyle },
       stage: L.box(q('.stories-stage')), workspace: L.box(q('#workspace')), entry: { current: entry.getAttribute('aria-current'), bg: [cs(entry).backgroundColor, resolve('--color-accent-soft')], ink: [cs(entry).color, resolve('--color-accent')] } };
     probe.remove(); return out; })()`, 'stories column');
@@ -336,6 +352,9 @@ async function probe(win) {
   check('MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
     column.avatarTints.length === 2 && column.avatarTints.every((m) => m.avatars.length === 5
       && [...m.avatars, m.mine].every((a) => a.bg[0] === a.bg[1] && a.ink[0] === a.ink[1])), column.avatarTints);
+  await probeStoryCompose({ app, win, run, until, check, report }); // MSGR-23.20-DESKTOP: New story, by real input (test/layout/story-compose.mjs)
+  await probeStoryLists({ app, win, run, until, check, report }); // MSGR-23.22-DESKTOP: the custom-list row and its dialog, controlled bridge + real input
+  await probeMyStory({ app, win, run, until, check, report }); // MSGR-23.19-DESKTOP: post, then the My story row's ring / plus / preview / clicks, controlled bridge + real input
   await run("document.getElementById('rail-chats').click(); document.getElementById('rail').dataset.stories = 'disabled'; true", 'back to chats');
   await until("document.body.dataset.view === 'workspace'", 'workspace view again');
   // The toggle starts from the host's OS mode, so the probe flips from whichever it is and back; the page background is
@@ -355,6 +374,16 @@ async function probe(win) {
   await probeReactionActions({ win, run, until });
   // MSGR-27.3-DESKTOP: the shared press style held by real mouse / Space / Enter input (the window is focused above).
   await probePress({ win, run, until, check, report, reportsDir: await evidenceDir });
+  // MSGR-27.6-DESKTOP: the neutral fade at rest, the row / card press and a disabled button, by the same real input.
+  await probeNeutralFade({ win, run, until, check, report, reportsDir: await evidenceDir });
+  // MSGR-27.10-DESKTOP: the warn fade on the folder delete confirmation and the flat warn text of the folder menu's Delete, both themes.
+  await probeWarnFade({ win, run, check, report, reportsDir: await evidenceDir });
+  // MSGR-30.3-DESKTOP: the verified badge on a list avatar and beside the header / contact profile name, measured in both themes.
+  await probeVerifiedBadge({ win, run, until, check, report, reportsDir: await evidenceDir });
+  // MSGR-33.8-DESKTOP: the screenshot dot on a flagged direct row's avatar, the header's and a member's, measured in both themes.
+  await probeShotsDot({ win, run, until, check, report, reportsDir: await evidenceDir });
+  // MSGR-34.3-DESKTOP: the transcript's time gaps and separator, rows placed by the production time-gaps.js, in both themes.
+  await probeTimeGaps({ win, run, until, check, report, reportsDir: await evidenceDir });
   await shot(1280);
 
   // 800: the details slide-over. Crossing below 900 px re-applies the default (closed), so it never starts out covering.
