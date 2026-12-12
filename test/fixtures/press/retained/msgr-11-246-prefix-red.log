@@ -1,0 +1,185 @@
+# MSGR-11.246-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 6eeb206c5e0e2099dc0021be07f1d5dfa1cbece6 (git archive), overlaid with ONLY these test files: test/press.test.mjs, test/neutral-fade.test.mjs, test/fixtures/press/press-ui.mjs, test/layout/press.mjs, test/layout/neutral-fade.mjs, test/layout/evidence.mjs; sources only, nothing built.
+# Command: node --test test/press.test.mjs test/neutral-fade.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/press/prefix-red-msgr-11-246.mjs.
+✔ MSGR-27.6 AC1: the Multi button and an unselected folder chip resolve to --neutral-fade in every System / Light / Dark context (MSGR-27.15: the received bubble is the recv fade, test/received-bubble.test.mjs) (2.721875ms)
+✔ MSGR-27.6 AC1: the fade is a generated, sourced token of both modes: the artifact names it, tokens.css renders it in every theme block (0.57475ms)
+✔ MSGR-27.6 AC2: primary and muted text meet 4.5:1 against both stops of the fade in both themes (8 pairs), and the inks actually painted on it are those tokens (10.387375ms)
+✔ MSGR-27.6 task 2: every remaining surface / surface-2 / raised fill is a named exception, and every converted control rests on the fade (0.832917ms)
+✔ MSGR-27.6 AC3 / task 3: every clickable row and card is a host of the ONE press definition, and an unselected row without a fill shows --raised (0.296875ms)
+✔ MSGR-27.6 task 3 / 4: the rows keep their rest fills, and each is a <button>, so press.js (closest('button')) holds it for Space and Enter (7.85575ms)
+✔ MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --raised fill, never the fade, in every context; the ghost icon buttons keep background: none (1.733291ms)
+✔ MSGR-27.6 AC4: a disabled destructive confirm (.unlink-confirm: Unlink, Leave, Disband, Delete, Report, Block, Discard) keeps its warn fade under on-warn text (1.971792ms)
+✔ MSGR-27.6 AC4 broken candidate: with the :disabled rule removed a neutral-fade control would keep the fade, and the guard sees it (10.270375ms)
+✔ MSGR-27.6 AC3: the row-press verdict accepts a grown --raised layer and refuses a missing layer, a moved neighbour and a selected row (0.536375ms)
+✔ MSGR-27.6 AC1: the rest verdict accepts the two stops and refuses a flat bubble, a missing token and a moved theme (0.198875ms)
+✔ MSGR-27.6 AC4: the disabled verdict accepts a flat, inert button and refuses a faded or pressed one (0.154292ms)
+✔ MSGR-11.237 N1: the aria-disabled verdict accepts an inert, focused aria-disabled="true" button and refuses a layer, a held state, a band, a silent input and a non-aria case (0.185542ms)
+✔ MSGR-11.237 N1 measured: the current layout digest's retained report carries a passing aria-disabled press check, re-derived here for both themes (8.985375ms)
+✔ MSGR-27.3 AC3: a source search finds ONE shared press definition, in press.css, for buttons, chips, tabs and icon buttons (3.604542ms)
+✔ MSGR-27.3 AC1: held, the layer is the control's border box grown exactly 1px per side with each corner 1px rounder; at rest it is the border box (0.221542ms)
+✖ MSGR-27.3 AC4: the press changes no control's size, padding, margin or focus ring, and no host fill or text colour (0.423583ms)
+✔ MSGR-27.3 AC2: a no-fill control (rail icons, ghost and outlined buttons, an unselected chip) shows --raised while held; filled ones show their own fill (0.302833ms)
+✔ MSGR-27.3 AC2: the .button-icon variants that drop the surface fill (chat search, quote cancel, preview remove, contact-profile back) show --raised while held (0.145583ms)
+✔ MSGR-27.3 AC2: every standalone button is pressed, a no-fill one shows --raised, and the non-interactive profile square never shows a press (0.1345ms)
+✔ MSGR-27.3 AC2: a held control whose label is on-accent gets a tint of its own label colour, never --raised under on-accent text (0.063334ms)
+✔ MSGR-27.3 AC3: the press transition is ~200 ms on an overshooting curve (inset and radius), the fade-in shorter (0.130958ms)
+✔ MSGR-27.3 AC3: a held chip (its own clip keeps the layer inside its border) grows by a 1px ring in its border colour: line, accent once selected (0.164417ms)
+✔ MSGR-27.3 AC2: under prefers-reduced-motion the press has no transition, while the held state itself stays outside the media query (0.08775ms)
+✔ MSGR-27.6: the measured press band stays >= 12 on every edge of every case; a borderless neutral-fade control's top / left edges are read at their corners (0.180542ms)
+✔ MSGR-27.3 AC6: press.css / press.js carry no raw colour and no flat-accent fill; press.js holds no authority and logs nothing (0.284ms)
+✔ MSGR-27.3 AC6: the entrypoint links press.css last (after workspace.css and every other theme file) and loads press.js under script-src 'self' (0.154792ms)
+✔ MSGR-27.3 AC1: a held Space on a focused button sets data-pressed and measures it; its release clears it (3.42325ms)
+✔ MSGR-27.3 AC1: a held Enter on a focused button sets data-pressed and measures it; its release clears it (1.048958ms)
+✔ MSGR-27.3 AC1: auto-repeat neither re-measures nor re-sets; focus loss and window blur release; other keys, modifiers, disabled and non-buttons do nothing (0.438583ms)
+✔ MSGR-27.3 AC1: a pointer down on a button (or inside one) measures that button for :active, without setting data-pressed (0.3975ms)
+✔ MSGR-11.237 N1 CSS: the held layer and both chip rings exclude disabled AND aria-disabled="true" (the exact value, never the bare attribute) (0.25175ms)
+✔ MSGR-11.237 N1 press.js: an aria-disabled="true" button is neither held nor measured (Space, Enter, pointer on it or inside it); "false" and absent still are (1.164042ms)
+✔ MSGR-11.237 N1 press.js: a press already held when the control turns aria-disabled="true" is still released by its keyup (0.411584ms)
+✖ MSGR-11.237 N2: the --raised list no longer names .username-copy / .msg-actions (their on-accent tint always won), and the tint rule is unchanged (0.528791ms)
+✔ MSGR-11.237 N2: the 20% tint is DECLINED in a source comment just before its rule, and the stated reason is measured: --color-on-accent over --color-raised is under 3:1 in both themes (0.2445ms)
+✔ MSGR-27.3: press.js listens in the capture phase on the window, so no control's own handler can hide a press from it (0.584709ms)
+✖ MSGR-11.246 N1: every renderer button is a host of the ONE press definition, or a declined one named in press.css (0.319041ms)
+✖ MSGR-11.246 N1 subset: the added no-fill hosts show --raised; those resting on a fill of their own keep it (the layer inherits it) (0.083125ms)
+✖ MSGR-11.246 N2: the header comment no longer says ghost/outlined buttons and an unselected chip show --raised (0.145916ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 35
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 141.005
+
+✖ failing tests:
+
+test at test/press.test.mjs:77:1
+✖ MSGR-27.3 AC4: the press changes no control's size, padding, margin or focus ring, and no host fill or text colour (0.423583ms)
+  AssertionError [ERR_ASSERTION]: .story-post keeps its accent fade
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:89:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:294:1
+✖ MSGR-11.237 N2: the --raised list no longer names .username-copy / .msg-actions (their on-accent tint always won), and the tint rule is unchanged (0.528791ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      '.rail-item:not([aria-current="page"])',
+      '.link-new-code',
+      '.onboarding-skip',
+      '.column-close',
+  ...
+      '.folder-menu-item',
+  -   'button.privacy-row',
+  -   '.story-audience-new',
+  -   '.settings-switch',
+  -   '.group-add-tab:not([aria-selected="true"])',
+  -   '.group-add-remove',
+  -   '.story-compose-close',
+      '.button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back)'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:295:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '.rail-item:not([aria-current="page"])', '.link-new-code', '.onboarding-skip', '.column-close', '.msg-reply', '.msg-react', '.msg-delete', '.msg-file-action', '.msg-gif-play', '.reaction-option:not([aria-pressed="true"])', '.reaction-more', '.toast-dismiss', '.privacy-switch', '.pinned-open', '.chat-row:not([aria-selected="true"])', '.settings-nav-item:not([aria-current="true"])', '.story-row:not([aria-current="true"])', '.picker-option:not([aria-selected="true"])', '.group-person:not([aria-checked="true"])', 'button.details-row', '.folder-menu-item', '.button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back)' ],
+    expected: [ '.rail-item:not([aria-current="page"])', '.link-new-code', '.onboarding-skip', '.column-close', '.msg-reply', '.msg-react', '.msg-delete', '.msg-file-action', '.msg-gif-play', '.reaction-option:not([aria-pressed="true"])', '.reaction-more', '.toast-dismiss', '.privacy-switch', '.pinned-open', '.chat-row:not([aria-selected="true"])', '.settings-nav-item:not([aria-current="true"])', '.story-row:not([aria-current="true"])', '.picker-option:not([aria-selected="true"])', '.group-person:not([aria-checked="true"])', 'button.details-row', '.folder-menu-item', 'button.privacy-row', '.story-audience-new', '.settings-switch', '.group-add-tab:not([aria-selected="true"])', '.group-add-remove', '.story-compose-close', '.button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back)' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:345:1
+✖ MSGR-11.246 N1: every renderer button is a host of the ONE press definition, or a declined one named in press.css (0.319041ms)
+  AssertionError [ERR_ASSERTION]: a clickable button that is neither a press host nor a named decline
+  + actual - expected
+  
+  + [
+  +   '.group-add #group-add',
+  +   '.privacy-row #privacy-number',
+  +   '.privacy-row #privacy-find',
+  +   '.settings-switch #privacy-stories',
+  +   '.group-add-close #group-add-close',
+  +   '.group-add-tab #group-add-tab-recent',
+  +   '.group-add-tab #group-add-tab-contacts',
+  +   '.story-compose-close #story-compose-cancel',
+  +   '.story-link-add #story-link-add',
+  +   '.story-audience-new #story-audience-new',
+  +   '.story-post #story-post',
+  +   '.group-add-remove',
+  +   '.timer-option'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:348:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ '.group-add #group-add', '.privacy-row #privacy-number', '.privacy-row #privacy-find', '.settings-switch #privacy-stories', '.group-add-close #group-add-close', '.group-add-tab #group-add-tab-recent', '.group-add-tab #group-add-tab-contacts', '.story-compose-close #story-compose-cancel', '.story-link-add #story-link-add', '.story-audience-new #story-audience-new', '.story-post #story-post', '.group-add-remove', '.timer-option' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:356:1
+✖ MSGR-11.246 N1 subset: the added no-fill hosts show --raised; those resting on a fill of their own keep it (the layer inherits it) (0.083125ms)
+  AssertionError [ERR_ASSERTION]: button.privacy-row is a press host
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:360:33)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/press.test.mjs:368:1
+✖ MSGR-11.246 N2: the header comment no longer says ghost/outlined buttons and an unselected chip show --raised (0.145916ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /ghost and outlined buttons, an unselected chip\) shows the raised/. Input:
+  
+  `/* MSGR-27.3-DESKTOP: the ONE shared press style of every button, chip, tab (the folder tabs are .chip, role=tab) and icon button, and its theme file: tokens.css var()s plus the named --ps-* reference values. Source: the board's DesignSystem.dc.html "Press" rule (design/msgr/DesignSystem.dc.html: .pg / .pg::before / .pg:active::before / .pg-ghost::before), whose button fade tokens accent-1 / accent-2 are tokens.css's --color-accent-fade. As the reference draws it, a copy of the control's filled shape sits behind its content (position: relative + isolation: isolate on the control, the layer at z-index -1, background inherited); while the control is held down it grows 1px outward on every side from its centre and its corner radius by 1px, so the control's own box, size, padding and focus ring (outline) never change and nothing around it moves. Held down = the pointer (:active) or a held Space / Enter (press.js's data-pressed: Chromium never keeps a button :active while Enter is held). The layer is ::after (the reference's ::before is .msg-actions' glyph), and it copies the control's border too, so a bordered control grows as a whole: press.js measures the control's border widths and corner radii into --ps-b* / --ps-r* as the press starts (the reference's per-control --pr, measured instead of hand-listed). A control with no fill (rail icons, ghost and outlined buttons, an unselected chip) shows the raised colour while held, as .pg-ghost does. The spring: inset and radius 200 ms on the reference's overshooting curve, the fade-in 120 ms; under prefers-reduced-motion no transition at all (the held state still applies at once). A disabled control (the disabled attribute, or aria-disabled="true", which keeps focus) is never pressed (MSGR-11.237-DESKTOP nit 1; aria-disabled="false" still is). MSGR-27.6-DESKTOP: the same definition covers every clickable row and card (chat list rows, settings navigation rows, story rows, picker, group-person, contact-profile and menu rows, the My story card); a row with no fill shows --raised while held, and a control that now rests on --color-neutral-fade (Multi, the unselected chip, the secondary buttons) is no longer in the no-fill subset: its layer inherits the fade, as the reference's .pg::before does. A scroll container clips what grows past its padding box, so the full-bleed lists that hold rows (.settings-nav, .picker-list, .group-people) each keep --ps-grow (1px) of room, written as equal padding and negative margin in their own theme file (net zero: no box moves). Nothing here is a capability: the renderer gains no IPC, storage or network authority. */`
+  
+      at TestContext.<anonymous> (file://<base>/test/press.test.mjs:370:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `/* MSGR-27.3-DESKTOP: the ONE shared press style of every button, chip, tab (the folder tabs are .chip, role=tab) and icon button, and its theme file: tokens.css var()s plus the named --ps-* reference values. Source: the board's DesignSystem.dc.html "Press" rule (design/msgr/DesignSystem.dc.html: .pg / .pg::before / .pg:active::before / .pg-ghost::before), whose button fade tokens accent-1 / accent-2 are tokens.css's --color-accent-fade. As the reference draws it, a copy of the control's filled shape sits behind its content (position: relative + isolation: isolate on the control, the layer at z-index -1, background inherited); while the control is held down it grows 1px outward on every side from its centre and its corner radius by 1px, so the control's own box, size, padding and focus ring (outline) never change and nothing around it moves. Held down = the pointer (:active) or a held Space / Enter (press.js's data-pressed: Chromium never keeps a button :active while Enter is held). The layer is ::after (the reference's ::before is .msg-actions' glyph), and it copies the control's border too, so a bordered control grows as a whole: press.js measures the control's border widths and corner radii into --ps-b* / --ps-r* as the press starts (the reference's per-control --pr, measured instead of hand-listed). A control with no fill (rail icons, ghost and outlined buttons, an unselected chip) shows the raised colour while held, as .pg-ghost does. The spring: inset and radius 200 ms on the reference's overshooting curve, the fade-in 120 ms; under prefers-reduced-motion no transition at all (the held state still applies at once). A disabled control (the disabled attribute, or aria-disabled="true", which keeps focus) is never pressed (MSGR-11.237-DESKTOP nit 1; aria-disabled="false" still is). MSGR-27.6-DESKTOP: the same definition covers every clickable row and card (chat list rows, settings navigation rows, story rows, picker, group-person, contact-profile and menu rows, the My story card); a row with no fill shows --raised while held, and a control that now rests on --color-neutral-fade (Multi, the unselected chip, the secondary buttons) is no longer in the no-fill subset: its layer inherits the fade, as the reference's .pg::before does. A scroll container clips what grows past its padding box, so the full-bleed lists that hold rows (.settings-nav, .picker-list, .group-people) each keep --ps-grow (1px) of room, written as equal padding and negative margin in their own theme file (net zero: no box moves). Nothing here is a capability: the renderer gains no IPC, storage or network authority. */`,
+    expected: /ghost and outlined buttons, an unselected chip\) shows the raised/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
