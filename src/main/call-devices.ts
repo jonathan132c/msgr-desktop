@@ -119,8 +119,18 @@ export function createCallDevices(ports: CallPorts) {
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   /** The stored record when readable; closed store, an absent record and an off-schema one read as no preference. */
   const stored = (): Record_ | undefined => { try { const s = ports.store(); return (s && readRecord(s)) || undefined; } catch { return undefined; } };
-  const resolve = (kind: CallKind): Selection =>
-    resolveSelection(kind, stored()?.[kind] ?? '', lists[kind], stored()?.salt ?? '');
+  // MSGR-11.257-DESKTOP nit 2: the record is read ONCE per resolve, and the selection is memoised per list array (set() replaces it on
+  // every list change) for the salt and preference it was computed with, so reading every row costs one digest per device, not one
+  // per device per row. Not keyed on `revision`: a store cleared and reopened moves none, but changes the preference.
+  const resolved = new WeakMap<Entry[], { salt: string; preference: string; selection: Selection }>();
+  const resolve = (kind: CallKind): Selection => {
+    const record = stored(), list = lists[kind], preference = record?.[kind] ?? '', salt = record?.salt ?? '';
+    const known = resolved.get(list);
+    if (known && known.salt === salt && known.preference === preference) return known.selection;
+    const selection = resolveSelection(kind, preference, list, salt);
+    resolved.set(list, { salt, preference, selection });
+    return selection;
+  };
   const notice = (kind: CallKind): string => states[kind] === 'denied' ? callCopy.denied(kind)
     : states[kind] === 'unavailable' ? callCopy.unavailable(kind)
       : states[kind] === 'ready' ? ({ '': '', gone: callCopy.gone(kind), ambiguous: callCopy.ambiguous(kind) })[resolve(kind).reason] : '';

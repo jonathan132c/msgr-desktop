@@ -10,7 +10,8 @@ import type { CapabilityHandlersFor } from './security.js';
  *     bindWorkspaceCapabilities), which the preload sends once, right after the user's own trusted click on that kind's Choose
  *     button, and which is refused unless the sender is the current, focused workspace window; here it is also answered without
  *     asking unless the main window is focused;
- *   - calls.choose {kind, ref} -> the view: persists the explicit choice.
+ *   - calls.choose {kind, ref} -> the view: persists the explicit choice; answered with the unchanged view, nothing written, unless
+ *     the main window is focused.
  * Refs are opaque per launch; no device ID, label digest or key crosses. A kind outside the closed set refuses the whole call.
  */
 type CallsCapability = 'calls.devices' | 'calls.device' | 'calls.allow' | 'calls.choose';
@@ -25,7 +26,14 @@ export function callDevicesBoundary(devices: CallDevices, focused: () => boolean
       if (focused()) return { schemaVersion: 1, state: await devices.allow(asked) };
       return { schemaVersion: 1, state: (await devices.status(-2))[`${asked}State`] };
     },
-    'calls.choose': ({ kind, ref }) => devices.choose(kindOf(kind), ref),
+    // MSGR-11.257-DESKTOP nit 1: like calls.allow, answered with the unchanged view (no write) unless the main window is focused. The
+    // preload-gesture / private-route layer calls.allow has is declined: choose prompts the OS for nothing and opens no device, it only
+    // seals a preference for a ref main itself listed, after the user's consented, trusted Choose, and the renderer sends it only on a
+    // trusted change; a calls:trusted-choose route would widen preload.cjs, voice-record-boundary.ts bindWorkspaceCapabilities and the contract.
+    'calls.choose': ({ kind, ref }) => {
+      const chosen = kindOf(kind);
+      return focused() ? devices.choose(chosen, ref) : devices.status(-2);
+    },
   });
 }
 
