@@ -27,21 +27,26 @@ export function canRecordVoice(chats: Pick<Chats, 'rows'>, blocks: Pick<ChatBloc
   return status.known && !status.blocked;
 }
 
-/** The workspace IPC routes. Only the native dialog can authorize a recording start. */
+/**
+ * The workspace IPC routes. Only the native dialog can authorize a recording start. MSGR-15.14-DESKTOP: calls.allow (the OS
+ * camera / microphone consent) is bound only to calls:trusted-allow, which the preload sends only right after the user's own
+ * trusted Choose click, and is answered only for the current, focused workspace window (else refused whole).
+ */
 export function bindWorkspaceCapabilities(handlers: Partial<CapabilityHandlers>, ports: {
   ipc: Pick<IpcMain, 'handle' | 'removeHandler'>; dialog: Pick<Dialog, 'showMessageBox'>; entrypoint: string;
   window(): BrowserWindow | null; eligible(chat: string): boolean; consent: ReturnType<typeof createVoiceRecordConsent>;
 }) {
   for (const channel of Object.keys(capabilities)) {
     // MSGR-15.9-DESKTOP: call.place / call.accept open the microphone too, so they are reachable only as their preload-owned trusted routes.
-    const start = channel === 'voice.recordStart', trustedCallRoute = trustedCallOnly(channel) ? trustedCallRoutes[channel] : undefined;
-    const route = start ? 'voice-record:trusted-start' : trustedCallRoute ?? channel;
+    const start = channel === 'voice.recordStart', allow = channel === 'calls.allow';
+    const trustedCallRoute = trustedCallOnly(channel) ? trustedCallRoutes[channel] : undefined;
+    const route = start ? 'voice-record:trusted-start' : allow ? 'calls:trusted-allow' : trustedCallRoute ?? channel;
     ports.ipc.removeHandler(route);
     ports.ipc.handle(route, async (event, payload: unknown) => {
       const win = ports.window(), frame = event.senderFrame;
       const current = () => win !== null && ports.window() === win && !win.isDestroyed() && event.sender === win.webContents &&
         frame === event.sender.mainFrame && frame.url === ports.entrypoint;
-      const senderUrl = channel.startsWith('voice.record') && !current() ? '' : frame?.url ?? '';
+      const senderUrl = (channel.startsWith('voice.record') && !current()) || (allow && !(current() && win?.isFocused())) ? '' : frame?.url ?? '';
       let trustedRecord = false;
       if (start && current() && win?.isFocused()) {
         const verdict = validateCapabilityRequest(channel, payload);

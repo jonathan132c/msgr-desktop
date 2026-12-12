@@ -71,6 +71,8 @@ import { voiceBoundary } from '../dist/main/voice-boundary.js';
 import { createVoicePlayback } from '../dist/main/voice-playback.js';
 import { voiceRecordBoundary } from '../dist/main/voice-record-boundary.js';
 import { createVoiceRecorder } from '../dist/main/voice-record.js';
+import { callDevicesBoundary } from '../dist/main/call-devices-boundary.js'; // MSGR-15.14-DESKTOP
+import { createCallDevices } from '../dist/main/call-devices.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
 const idle = { state: 'idle', reason: '', offeredVersion: '', notes: '' };
@@ -297,7 +299,7 @@ test('the native boundary module exports only its capability handler table, hold
     && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
     && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
     && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.') && !c.startsWith('call.')), ['boundary.status']);
+    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.') && !c.startsWith('call.') && !c.startsWith('calls.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the boundary tables and inline disband handlers cover the capability registry exactly once', async () => {
@@ -306,7 +308,8 @@ test('the boundary tables and inline disband handlers cover the capability regis
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
     storiesHandlers, storyListsHandlers, storyGroupsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers,
-    callHandlers].map((table) => Object.keys(table));
+    callHandlers, callDevicesBoundary(createCallDevices({ store: () => null, allowed: () => false, list: () => undefined, ask: async () => false,
+      acquire: () => ({ dispose: () => undefined }), timer: () => () => undefined }), () => false)].map((table) => Object.keys(table));
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   const disbandHandlers = Array.from(main.matchAll(/^\s+'([^']+)': (?:async )?\(\{ ref \}\) => .*conversationDisbands\./gm), (match) => match[1]);
   assert.deepEqual(disbandHandlers, ['chats.disbandAllowed', 'chats.disband']);

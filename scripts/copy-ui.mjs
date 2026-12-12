@@ -6,3 +6,4 @@ await cp('src/preload/preload.cjs', 'dist/preload/preload.cjs');
 await cp('src/preload/voice-media.cjs', 'dist/preload/voice-media.cjs');
 await cp('src/preload/voice-record-media.cjs', 'dist/preload/voice-record-media.cjs');
 await cp('src/preload/call-media.cjs', 'dist/preload/call-media.cjs'); // MSGR-15.9-DESKTOP: the private call media host's preload
+await cp('src/preload/call-devices-media.cjs', 'dist/preload/call-devices-media.cjs');

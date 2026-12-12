@@ -56,7 +56,8 @@ test('the registry gains exactly idle.status: no input, a state and whole days l
     'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
     'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
     'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband', 'groups.addCandidates', 'groups.addMembers',
-    'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer']);
+    'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer',
+    'calls.devices', 'calls.device', 'calls.allow', 'calls.choose']);
   assert.deepEqual(capabilities['idle.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', daysLeft: 'number' } });
   assert.deepEqual(Object.keys(idleBoundaryModule), ['idleBoundary']);
   const handlers = idleBoundary(() => production(T0).idle);

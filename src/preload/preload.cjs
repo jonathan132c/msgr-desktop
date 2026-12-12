@@ -64,6 +64,9 @@
 // answer / end / mute the one current call and show its state and peer: never an aci, call id, SDP, ICE candidate or key (MSGR-15.9-DESKTOP);
 // call.place and call.accept open the microphone, so invoke refuses them: only this preload's trusted listeners on #call-place /
 // #call-accept reach their routes call:trusted-place / call:trusted-accept.
+// calls.devices, calls.device, calls.allow and calls.choose are Settings > Calls: the microphone, speaker and camera lists by opaque
+// per-launch refs, the in-context permission ask and the user's explicit choice (never a device ID; MSGR-15.14-DESKTOP); calls.allow
+// only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -90,13 +93,27 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
   'groups.addCandidates', 'groups.addMembers',
-  'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer']);
+  'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer',
+  'calls.devices', 'calls.device', 'calls.allow', 'calls.choose']);
 // The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.
 const trustedOnly = Object.freeze(['voice.recordStart', 'call.place', 'call.accept']);
-contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
-  && !trustedOnly.includes(channel)
-  ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
+// calls.allow (the OS camera / microphone consent) leaves only on its private route, once, for the kind whose Choose button the
+// user's own trusted click (seen here first, in the capture phase) pressed while its picker was closed, within a second of it.
+let callsGesture = { kind: '', at: 0 };
+document.addEventListener('click', (event) => {
+  const kind = /^calls-(microphone|speaker|camera)-choose$/.exec(event.isTrusted ? event.target?.id ?? '' : '')?.[1] ?? '';
+  callsGesture = kind && event.target.getAttribute('aria-expanded') !== 'true' ? { kind, at: Date.now() } : { kind: '', at: 0 };
+}, true);
+const allowCalls = (payload) => {
+  const { kind, at } = callsGesture;
+  callsGesture = { kind: '', at: 0 };
+  return kind !== '' && payload?.kind === kind && Date.now() - at < 1000
+    ? ipcRenderer.invoke('calls:trusted-allow', payload) : Promise.reject(new Error('capability refused'));
+};
+contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channel === 'calls.allow' ? allowCalls(payload)
+  : channels.includes(channel) && !trustedOnly.includes(channel)
+    ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
 
 // A trusted primary-button press or Enter / Space on `control` itself, then its trusted click: `run` (the voice listener's rule).
 function trustedActivation(control, run) {

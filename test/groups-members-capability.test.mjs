@@ -17,7 +17,7 @@ const change = { schemaVersion: 'number', state: 'string' };
 const entry = 'file:///app/dist/renderer/index.html';
 
 test('the registry gains exactly the five member channels (MSGR-33.5-DESKTOP\'s groups.disband follows them): opaque refs and closed words in; display strings and words out', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-14, -6), [...channels, 'groups.disband', 'groups.addCandidates', 'groups.addMembers']); // MSGR-15.9-DESKTOP's six call.* channels follow
+  assert.deepEqual(Object.keys(capabilities).slice(-18, -10), [...channels, 'groups.disband', 'groups.addCandidates', 'groups.addMembers']); // MSGR-15.9-DESKTOP's six call.* channels, then MSGR-15.14-DESKTOP's four calls.*, follow
   // MSGR-15.6-DESKTOP widens the answer with the REQUIRED boolean `add` (this account may add members now).
   assert.deepEqual(capabilities['groups.members'], { request: { ref: 'string', stamp: 'string' }, response: { schemaVersion: 'number', found: 'boolean', count: 'number',
     manage: 'boolean', add: 'boolean', levels: 'string', stamp: 'string', rows: 'memberRows' } });
