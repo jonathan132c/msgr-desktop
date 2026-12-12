@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: iOS vectors pin profile field keys, padded names and about, and the raw avatar seal
+ok 1 - iOS vectors pin profile field keys, padded names and about, and the raw avatar seal
+  ---
+  duration_ms: 28.118667
+  type: 'test'
+  ...
+# Subtest: native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces
+ok 2 - native codec enforces UTF-8 byte buckets, sealed avatar cap and fresh production nonces
+  ---
+  duration_ms: 58.84075
+  type: 'test'
+  ...
+# Subtest: wrong version, truncation, tag, field, key and base64 refuse with one payload-free error
+ok 3 - wrong version, truncation, tag, field, key and base64 refuse with one payload-free error
+  ---
+  duration_ms: 1.3245
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 AC1 fixture: the independent sealer reproduces both published vectors byte for byte
+ok 4 - MSGR-33.8 AC1 fixture: the independent sealer reproduces both published vectors byte for byte
+  ---
+  duration_ms: 0.237666
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 AC1: opening the vector strings gives true and false, and the field key is the flags key
+ok 5 - MSGR-33.8 AC1: opening the vector strings gives true and false, and the field key is the flags key
+  ---
+  duration_ms: 0.160291
+  type: 'test'
+  ...
+# Subtest: MSGR-33.8 AC1: a tampered or off-shape flag string gives no flag, each case on its own
+ok 6 - MSGR-33.8 AC1: a tampered or off-shape flag string gives no flag, each case on its own
+  ---
+  duration_ms: 0.424208
+  type: 'test'
+  ...
+# Subtest: only a canonical optional peer key survives decoding and a malformed key leaves the text usable
+ok 7 - only a canonical optional peer key survives decoding and a malformed key leaves the text usable
+  ---
+  duration_ms: 0.385084
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 821.263375
