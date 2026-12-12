@@ -34,7 +34,12 @@ MAX_UI_WORKERS = 3
 # (pinned by test/native_fail_fast_test.py). Changing either side without the other turns this into a no-op.
 MAX_UI_RETRY_ITERATIONS = 3
 # Committed tools/ui-regression/runner.py; changing its behavior requires deliberate review.
-RUNNER_SHA256 = '3db06cebb97aac9842e6846807a937c1fb4bdf988fb7fcc69816e9a9f327de3f'
+RUNNER_SHA256 = '5d7ce391bdd91aa578e967c17b6b9699fc9c81658f11a50ca3d3fbcbd3574ba1'
+# The pre-narrow runner, still in fleet worktrees cut before its rollout: it keeps focused/full, and
+# can never run --mode narrow (it has no such mode). Remove this row once tools/ui-regression/rollout.py
+# --check is clean fleet-wide (every repo on RUNNER_SHA256).
+OLD_RUNNER_SHA256 = '3db06cebb97aac9842e6846807a937c1fb4bdf988fb7fcc69816e9a9f327de3f'
+ACCEPTED = {OLD_RUNNER_SHA256: ('focused', 'full'), RUNNER_SHA256: ('focused', 'full', 'narrow')}
 RUNNER_HELPERS = {'native_fail_fast.py': '77f1c190160f1fcc2202ec3bb880a5741f5854170ad075cb7a4c2a6263c01f3c', 'process_scope.py': '04af554be339313ba231758ac281f08cd54e11dc89605f4c9788daf2c4f96b7f'}
 
 
@@ -42,6 +47,11 @@ RUNNER_HELPERS = {'native_fail_fast.py': '77f1c190160f1fcc2202ec3bb880a5741f5854
 # candidate cause of host-wide windows of unpinned canonical runs (2026-11-27: MSGR-19.5-IOS,
 # 11.191, 17.9 — "UI selection not captured"); the recorded `uiRefusal` decides it next time.
 XCRUN_TIMEOUT = 30
+
+
+class NarrowRefusal(ValueError):
+    """A canonical `--mode narrow` run that cannot be pinned. Never an unpinned run: the lifecycle
+    turns it into an incomplete (exit 125) result.json carrying `uiRefusal`."""
 
 
 def _refused(refusal, error):
@@ -300,13 +310,15 @@ def prepare_ui(argv, cwd, workspace, env, refusal=None):
         return pinned, claim
     if not argv or not re.fullmatch(r'python3(?:\.\d+)?', Path(argv[0]).name):
         return _prepare_native(original, cwd, workspace, env)
-    if not (len(argv) > 1 and str(argv[1]).endswith('ci/ui-tests.py')):
+    canonical = len(argv) > 1 and str(argv[1]).endswith('ci/ui-tests.py')
+    if not canonical:
         refusal = None  # not the canonical runner: an expected refusal, nothing to explain
+    narrow = canonical and argv[2:4] == ['--mode', 'narrow']
     native_why = []  # merged into `refusal` only if the whole preparation fails: a full producer's
     try:             # inner `xcodebuild test` is refused by _prepare_native and still pins as v4
         root = Path(workspace).resolve(strict=True)
         cwd = Path(cwd).resolve(strict=True)
-        if cwd != root or len(argv) < 7 or argv[2:3] != ['--mode'] or argv[3] not in ('focused', 'full'):
+        if cwd != root or len(argv) < 7 or argv[2:3] != ['--mode'] or argv[3] not in ('focused', 'full', 'narrow'):
             raise ValueError('unsupported UI adapter invocation')
         separator = 4
         receipt_arg = '.build/ui-selection.json'
@@ -328,8 +340,12 @@ def prepare_ui(argv, cwd, workspace, env, refusal=None):
             raise ValueError('unknown UI adapter installation path')
         with script.open('rb') as stream:
             source = stream.read(131073)
-        if hashlib.sha256(source).hexdigest() != RUNNER_SHA256:
+        digest = hashlib.sha256(source).hexdigest()
+        if digest not in ACCEPTED:
             raise ValueError('UI adapter differs from its committed canonical source')
+        if argv[3] not in ACCEPTED[digest]:
+            raise ValueError('sync base: worktree runner predates narrow mode (--mode narrow needs the '
+                             'current canonical tools/ui-regression/runner.py)')
         helper_binding = {}
         for name, expected in RUNNER_HELPERS.items():
             helper = _physical(root, script.with_name(name))
@@ -347,8 +363,13 @@ def prepare_ui(argv, cwd, workspace, env, refusal=None):
             data = stream.read(131073)
         if len(data) > 131072 or json.loads(data).get('kind') != ('gradle' if name == 'gradlew' else 'xcode'):
             raise ValueError('UI adapter policy differs from the native command kind')
+        scope = json.loads(data).get('narrowScope')
+        if narrow and not (isinstance(scope, list) and scope and all(isinstance(g, str) and g for g in scope)):
+            raise ValueError('UI policy narrowScope must be a non-empty list of path globs for --mode narrow')
         receipt = _physical(root, root / receipt_arg, existing=False)
         pinned, native = _prepare_native(inner, cwd, root, env, native_why)
+        if native is None and narrow:  # ONE retry: a transient simulator discovery must not park a narrow run
+            pinned, native = _prepare_native(inner, cwd, root, env, native_why)
         if native is None:
             # A full build-and-test producer is verifiable but cannot share UI capacity.
             executable, args = _native(inner, env)
@@ -356,7 +377,7 @@ def prepare_ui(argv, cwd, workspace, env, refusal=None):
                     or any(a.startswith(('-only-testing', '-skip-testing')) for a in args)):
                 raise ValueError('UI adapter native command is not an unfiltered full test')
             pinned = [executable, *args]
-        binding = dict(script=str(script), script_sha256=RUNNER_SHA256, python=str(binary),
+        binding = dict(script=str(script), script_sha256=digest, python=str(binary),
                        policy=str(policy), policy_sha256=hashlib.sha256(data).hexdigest(), receipt=str(receipt),
                        helpers=helper_binding)
         # The fixed selection receipt is shared: reserve the entire workspace, including
@@ -372,13 +393,19 @@ def prepare_ui(argv, cwd, workspace, env, refusal=None):
         if isinstance(refusal, list):
             refusal.extend(native_why)
         _refused(refusal, e)
+        if narrow:  # never an unpinned narrow run: an incomplete with the reason, not a fallback
+            raise NarrowRefusal('narrow UI run refused: ' + '; '.join(
+                [*native_why, f'{type(e).__name__}: {e}'])[:500]) from e
         return original, None
 
 
 def verify_ui(argv, cwd, workspace, env, claim):
     if claim.get('version') in (3, 4):
         why = []
-        pinned, current = prepare_ui(claim.get('sourceArgv', argv) or [], cwd, workspace, env, why)
+        try:
+            pinned, current = prepare_ui(claim.get('sourceArgv', argv) or [], cwd, workspace, env, why)
+        except NarrowRefusal:  # its reason is already in `why`
+            pinned, current = None, None
         if current is None or pinned != argv or current != claim:
             raise ValueError('UI adapter reservation differs from current code/policy/output paths'
                              + (': ' + '; '.join(why) if why else ''))
