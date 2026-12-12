@@ -464,7 +464,10 @@ MSGR-21.3 pre-fix runner also includes the unchanged transcript-position suite a
 
 ## Quality Gate
 ```bash
-npm run check
+npm run typecheck
+npm run lint
+npm run build
+node tools/node-test.mjs
 ```
 Run `/quality-gate` to run the full gate automatically.
 
@@ -474,12 +477,13 @@ Run `/quality-gate` to run the full gate automatically.
 - `/run-desktop` — Use when launching the Electron shell locally to see a change running in the real app (npm start: build, then electron .).
 
 ## Custom Agents
+- the `design-tokens-reviewer` agent — Use when a diff touches design/, scripts/render-tokens.mjs, scripts/import-tokens.mjs, src/renderer/tokens.css, or the token tests — any change to the MSGR token artifact or its generated theme.
 - the `desktop-shell-engineer` agent — Use when implementing an MSGR ticket or any code change in the desktop shell — main process, renderer, copy script, or tests.
 - the `electron-security-reviewer` agent — Use when a change touches src/main/, test/security.test.mjs, or the renderer CSP — any diff that could widen renderer, navigation, or request authority.
 - the `product-spec-auditor` agent — Use when editing docs/product/ or README.md, or when checking that the desktop spec, coverage table and epic drafts still match the MSGR board and the stated non-goals.
 - the `toolchain-reviewer` agent — Use when a diff touches package.json, package-lock.json, tsconfig.json, or .gitignore — every change there is a gate change.
-- the `design-tokens-reviewer` agent — Use when a diff touches design/, scripts/render-tokens.mjs, scripts/import-tokens.mjs, src/renderer/tokens.css, or the token tests — any change to the MSGR token artifact or its generated theme.
 - the `wire-contract-reviewer` agent — Use when a diff touches contracts/*.yaml, any scripts/*-contract-receipts.mjs, or test/fixtures/contracts/ — cross-repo wire contract proposals and their pinned contract_gate.py receipts.
+- the `retained-evidence-reviewer` agent — Use when a diff touches test/evidence-dir.mjs, scripts/source-evidence.mjs, scripts/evidence-prune.mjs, scripts/search-bench.mjs, .github/workflows/evidence-prune.yml, or any retained/ or reports/ set under test/ — any change to how evidence is written, digested, regenerated, healed or pruned.
 
 ## Custom Workflows
 - `/domain-review` — Review the current diff across msgr-desktop's domains, adversarially verify each finding, then run the quality gate.
