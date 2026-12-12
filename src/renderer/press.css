@@ -11,7 +11,8 @@
    --ps-b* / --ps-r* as the press starts (the reference's per-control --pr, measured instead of hand-listed). A control with no
    fill (rail icons, ghost and outlined buttons, an unselected chip) shows the raised colour while held, as .pg-ghost does.
    The spring: inset and radius 200 ms on the reference's overshooting curve, the fade-in 120 ms; under prefers-reduced-motion
-   no transition at all (the held state still applies at once). A disabled control is never pressed. MSGR-27.6-DESKTOP: the same
+   no transition at all (the held state still applies at once). A disabled control (the disabled attribute, or aria-disabled="true", which keeps focus) is never
+   pressed (MSGR-11.237-DESKTOP nit 1; aria-disabled="false" still is). MSGR-27.6-DESKTOP: the same
    definition covers every clickable row and card (chat list rows, settings navigation rows, story rows, picker, group-person,
    contact-profile and menu rows, the My story card); a row with no fill shows --raised while held, and a control that now rests
    on --color-neutral-fade (Multi, the unselected chip, the secondary buttons) is no longer in the no-fill subset: its layer
@@ -41,19 +42,24 @@
     border: inherit; border-radius: inherit; background: inherit; opacity: 0;
     transition: inset var(--ps-press-time) var(--ps-press-ease), border-radius var(--ps-press-time) var(--ps-press-ease),
       opacity var(--ps-fade-time); }
-  &:is(:active, [data-pressed="true"]):not(:disabled)::after { opacity: 1;
+  &:is(:active, [data-pressed="true"]):not(:disabled, [aria-disabled="true"])::after { opacity: 1;
     inset: calc(-1 * var(--ps-bt, 0px) - var(--ps-grow)) calc(-1 * var(--ps-br, 0px) - var(--ps-grow))
       calc(-1 * var(--ps-bb, 0px) - var(--ps-grow)) calc(-1 * var(--ps-bl, 0px) - var(--ps-grow));
     border-top-left-radius: calc(var(--ps-rtl, 0px) + var(--ps-grow)); border-top-right-radius: calc(var(--ps-rtr, 0px) + var(--ps-grow));
     border-bottom-right-radius: calc(var(--ps-rbr, 0px) + var(--ps-grow)); border-bottom-left-radius: calc(var(--ps-rbl, 0px) + var(--ps-grow)); }
-  &:where(.rail-item:not([aria-current="page"]), .link-new-code, .onboarding-skip, .username-copy, .column-close, .msg-actions,
+  &:where(.rail-item:not([aria-current="page"]), .link-new-code, .onboarding-skip, .column-close,
     .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option:not([aria-pressed="true"]), .reaction-more,
     .toast-dismiss, .privacy-switch, .pinned-open, .chat-row:not([aria-selected="true"]), .settings-nav-item:not([aria-current="true"]),
     .story-row:not([aria-current="true"]), .picker-option:not([aria-selected="true"]), .group-person:not([aria-checked="true"]),
     button.details-row, .folder-menu-item,
     .button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back))::after { background: var(--color-raised); }
   /* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on
-     --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble. */
+     --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble.
+     MSGR-11.237-DESKTOP nit 2 declined: the 20% tint stays a named gap. The board's Press rule (DesignSystem.dc.html .pg-ghost::before)
+     defines only --raised, and tokens.css has no on-accent press colour; every candidate token under an on-accent label (--raised,
+     --color-on-accent-muted, --color-accent-soft) is near the label's own luminance, so illegible in both themes. It stays until the
+     board exports an on-accent press token; tokens.css is generated and gets no invented value. (.username-copy and .msg-actions
+     are no longer in the --raised list above: this rule is the later one at the same specificity, so --raised never painted for them.) */
   &:where(.username-copy, .msg-actions, .msg-own .msg-file-action, .msg-own .msg-gif-play)::after {
     background: color-mix(in srgb, currentColor 20%, transparent); }
   /* The rail's profile square is an image (role=img), not a control: it never shows a press. */
@@ -62,8 +68,8 @@
      layer inside the border: the layer still gives a held chip its fill, and the 1px growth is a ring in the chip's own border
      colour just outside its border box (a 1px spread, whose outer corners are the radius + 1px; line, or accent once selected). */
   &:where(.chip) { transition: box-shadow var(--ps-press-time) var(--ps-press-ease); }
-  &:where(.chip):is(:active, [data-pressed="true"]):not(:disabled) { box-shadow: 0 0 0 var(--ps-grow) var(--color-line); }
-  &:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled) {
+  &:where(.chip):is(:active, [data-pressed="true"]):not(:disabled, [aria-disabled="true"]) { box-shadow: 0 0 0 var(--ps-grow) var(--color-line); }
+  &:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled, [aria-disabled="true"]) {
     box-shadow: 0 0 0 var(--ps-grow) var(--color-accent); }
   @media (prefers-reduced-motion: reduce) {
     &::after { transition: none; }

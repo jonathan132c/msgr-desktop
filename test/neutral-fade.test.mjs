@@ -10,6 +10,9 @@ import assert from 'node:assert/strict';
 import { contrastRatio } from '../design/tokens/validate.mjs';
 import { loadCascade, norm, resolve, topSplit } from './fixtures/tokens/css-cascade.mjs';
 import { accentFadeExpected } from './layout/accent-fade.mjs';
+import { layoutDigest, reportsDir as reportsBase } from './layout/evidence.mjs';
+import { digestDir } from './evidence-dir.mjs';
+import { readFile, readdir } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const cascade = await loadCascade(root);
@@ -197,8 +200,8 @@ test('MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --rais
   const notList = rule?.selectors.find((s) => s.startsWith('.button-icon:not('));
   assert.ok(notList && ['.chat-search *', '.composer-quote-cancel', '.composer-preview-remove', '.cp-back'].every((s) => notList.includes(s)), 'the ghost variants are excluded');
   assert.match(declared('workspace.css', '.button-accent:disabled', 'background').value, /var\(--color-raised\)/);
-  // press.css still never presses a disabled control (the layer needs :not(:disabled)), and press.js skips it.
-  assert.match(pressCss, /&:is\(:active, \[data-pressed="true"\]\):not\(:disabled\)::after/);
+  // press.css still never presses a disabled control (the layer needs :not(:disabled, [aria-disabled="true"]), MSGR-11.237), and press.js skips it.
+  assert.match(pressCss, /&:is\(:active, \[data-pressed="true"\]\):not\(:disabled, \[aria-disabled="true"\]\)::after/);
 });
 test('MSGR-27.6 AC4: a disabled destructive confirm (.unlink-confirm: Unlink, Leave, Disband, Delete, Report, Block, Discard) keeps its warn fade under on-warn text', () => {
   // No component rule that can reach a disabled .devices-button.unlink-confirm sets its background, so link.css's .unlink-confirm wins.
@@ -263,5 +266,34 @@ skip('MSGR-27.6 AC4: the disabled verdict accepts a flat, inert button and refus
     assert.equal(layout.disabledCaseVerdict(theme, { ...c, during: flat({ dataPressed: 'true' }) }), false, 'held');
     assert.equal(layout.disabledCaseVerdict(theme, { ...c, signal: false }), false, 'the input never arrived');
     assert.equal(layout.disabledCaseVerdict(theme, { ...c, input: 'mouse', pixels: [{ band: 12, beyond: 0 }, { band: 0, beyond: 0 }, { band: 0, beyond: 0 }, { band: 0, beyond: 0 }] }), false, 'a band painted');
+  }
+});
+skip('MSGR-11.237 N1: the aria-disabled verdict accepts an inert, focused aria-disabled="true" button and refuses a layer, a held state, a band, a silent input and a non-aria case', () => {
+  for (const theme of ['dark', 'light']) {
+    // Unlike a disabled button it keeps focus (the ring is in both readings), so `focused` is not part of the verdict.
+    const inert = (o = {}) => measure(theme, { disabled: false, ariaDisabled: 'true', focused: true, outline: 'auto 1px rgb(1, 2, 3)', image: layout.neutralFadeExpected[theme], ...o });
+    const c = { name: 'multi', input: 'space', signal: true, before: inert(), during: inert() };
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, c), true);
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, input: 'mouse', pixels: [0, 1, 2, 3].map(() => ({ band: 0, beyond: 0 })) }), true);
+    const ring = { outline: 'auto 1px rgb(9, 9, 9)' };
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, during: inert(ring) }), true, 'a key press switches on the UA focus ring: not a press effect');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, input: 'mouse', pixels: [0, 1, 2, 3].map(() => ({ band: 0, beyond: 0 })), during: inert(ring) }), false, 'a mouse press changes no outline');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, during: inert({ layer: layer({ opacity: '1' }) }) }), false, 'a layer drawn');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, during: inert({ dataPressed: 'true' }) }), false, 'held');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, during: inert({ rect: [0, 100, 300, 52] }) }), false, 'a box moved');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, input: 'mouse', pixels: [{ band: 12, beyond: 0 }, { band: 0, beyond: 0 }, { band: 0, beyond: 0 }, { band: 0, beyond: 0 }] }), false, 'a band painted');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, signal: false }), false, 'the input never arrived');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, before: inert({ ariaDisabled: null }) }), false, 'not aria-disabled at all');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, before: inert({ disabled: true }) }), false, 'a `disabled` button is the other case');
+  }
+});
+skip('MSGR-11.237 N1 measured: the current layout digest\'s retained report carries a passing aria-disabled press check, re-derived here for both themes', async () => {
+  const dir = digestDir(reportsBase, await layoutDigest());
+  const names = (await readdir(dir).catch(() => [])).filter((n) => n.endsWith('.json')).sort();
+  assert.ok(names.length > 0, 'no retained layout report for the current layout sources: run `node scripts/source-evidence.mjs`');
+  for (const name of names) {
+    const report = JSON.parse(await readFile(new URL(name, dir), 'utf8'));
+    assert.equal(report.checks.find((c) => c.name === layout.ariaDisabledPressCheck)?.pass, true, `${name}: the aria-disabled press check ran and passed`);
+    for (const theme of ['dark', 'light']) assert.equal(layout.ariaDisabledVerdict(theme, report.measurements.ariaDisabledPress?.[theme]), true, `${name} ${theme}`);
   }
 });
