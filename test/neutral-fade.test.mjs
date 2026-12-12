@@ -25,16 +25,16 @@ const bgOf = (file, selector, ctx) => computed(file, selector, 'background', ctx
 
 // Every control, chip, card and bubble that now rests on the fade: [file, selector, the token its label is painted in (null = inherited)].
 const converted = [
-  ['workspace.css', '.multi-toggle', 'text'], ['workspace.css', '.chip', 'text'], ['workspace.css', '.msg-bubble', null], ['workspace.css', '.button-icon', 'text'],
+  ['workspace.css', '.multi-toggle', 'text'], ['workspace.css', '.chip', 'text'], ['workspace.css', '.button-icon', 'text'],
   ['workspace.css', '.pinned', 'text'], ['workspace.css', '.chat-requests', 'text'], ['workspace.css', '.stories-mine', null], ['workspace.css', '.chat-row-add', 'accent'],
   ['workspace.css', '.composer-preview-generate', 'text'], ['workspace.css', '.stories-settings', 'text'], ['username.css', '.username-reset', 'text'],
   ['settings.css', '.settings-choice', 'text'], ['link.css', '.devices-button', 'text'], ['contact-profile.css', '.cp-action', 'accent'],
   ['workspace.css', '.composer-cancel', 'text'], ['workspace.css', '.msg-voice-speed', 'text'], ['workspace.css', '.timer-option', 'text'], ['story-compose.css', '.story-link-add', 'text']];
 
-test('MSGR-27.6 AC1: the Multi button, an unselected folder chip and a received message bubble resolve to --neutral-fade in every System / Light / Dark context', () => {
+test('MSGR-27.6 AC1: the Multi button and an unselected folder chip resolve to --neutral-fade in every System / Light / Dark context (MSGR-27.15: the received bubble is the recv fade, test/received-bubble.test.mjs)', () => {
   assert.equal(contexts.length, 6);
   for (const ctx of contexts) {
-    for (const [file, selector] of [['workspace.css', '.multi-toggle'], ['workspace.css', '.chip'], ['workspace.css', '.msg-bubble']]) {
+    for (const [file, selector] of [['workspace.css', '.multi-toggle'], ['workspace.css', '.chip']]) {
       assert.equal(bgOf(file, selector, ctx), fadeOf(ctx), `${ctx.name}: ${selector} is the theme's neutral-1 to neutral-2 fade`);
       assert.equal(fadeOf(ctx), stops[ctx.mode]);
     }
@@ -75,8 +75,10 @@ test('MSGR-27.6 AC2: primary and muted text meet 4.5:1 against both stops of the
     assert.equal(computed(file, selector, 'color', ctx), norm(hexOf(ctx, token)), `${ctx.name}: ${selector} label colour`);
     for (const stop of ['neutral-1', 'neutral-2']) assert.ok(contrastRatio(hexOf(ctx, token), hexOf(ctx, stop)) >= 4.5, `${ctx.name}: ${selector} ${token} on ${stop}`);
   }
-  // Inherited / meta inks on the received bubble and My story card: the bubble declares no colour of its own (page text), meta and sub lines are muted.
+  // Inherited / meta inks: the received bubble (now the recv fade, MSGR-27.15) declares no colour of its own and its meta is recv-muted;
+  // the plain meta and My story card's sub line are muted.
   assert.equal(declared('workspace.css', '.msg-bubble', 'color'), null);
+  assert.match(declared('workspace.css', '.msg-bubble .msg-meta', 'color').value, /var\(--color-recv-muted\)/);
   assert.match(declared('workspace.css', '.msg-meta', 'color').value, /var\(--color-muted\)/);
   assert.match(declared('workspace.css', '.stories-mine-sub', 'color').value, /var\(--color-muted\)/);
   for (const ctx of contexts) for (const name of ['ink-blue', 'accent']) for (const stop of ['neutral-1', 'neutral-2'])
@@ -249,8 +251,8 @@ skip('MSGR-27.6 AC1: the rest verdict accepts the two stops and refuses a flat b
   for (const theme of ['dark', 'light']) {
     const m = { ...good(theme), selectedChip: accentFadeExpected[theme].image };
     assert.equal(layout.neutralFadeVerdict(theme, m), true);
-    assert.equal(layout.neutralFadeVerdict(theme, { ...m, rows: m.rows.map((r) => (r.name === 'bubble' ? { ...r, image: 'none' } : r)) }), false, 'a flat bubble');
-    assert.equal(layout.neutralFadeVerdict(theme, { ...m, rows: m.rows.slice(0, 3) }), false, 'a control is missing');
+    assert.equal(layout.neutralFadeVerdict(theme, { ...m, rows: m.rows.map((r) => (r.name === 'multi' ? { ...r, image: 'none' } : r)) }), false, 'a flat Multi button');
+    assert.equal(layout.neutralFadeVerdict(theme, { ...m, rows: m.rows.slice(0, 2) }), false, 'a control is missing');
     assert.equal(layout.neutralFadeVerdict(theme, { ...m, system: m.system.map((s) => ({ ...s, images: s.images.map(() => layout.neutralFadeExpected.dark) })) }), false, 'System ignores the OS scheme');
     assert.equal(layout.neutralFadeVerdict(theme, { ...m, selectedChip: layout.neutralFadeExpected[theme] }), false, 'the selected chip lost the accent fade');
   }

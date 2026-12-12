@@ -350,9 +350,10 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .msg-system { align-self: center; font-size: var(--ws-meta-size); color: var(--color-muted); }
 .msg { display: flex; gap: var(--ws-gap); max-width: var(--ws-bubble-max); }
 .msg-bubble { padding: var(--space-3) var(--space-4); border-radius: var(--ws-tail-radius) var(--radius-5) var(--radius-5) var(--radius-5);
-  background: var(--color-neutral-fade); display: flex; flex-direction: column; gap: var(--space-1); }
+  background: var(--color-recv-fade); display: flex; flex-direction: column; gap: var(--space-1); }
 .msg-author { order: -3; font-size: var(--ws-meta-size); font-weight: 600; color: var(--color-ink-blue); overflow-wrap: anywhere; }
 .msg-meta { align-self: flex-end; font-size: var(--ws-time-size); color: var(--color-muted); }
+.msg-bubble .msg-meta { color: var(--color-recv-muted); } /* MSGR-27.15: the timestamp on the received fade */
 .mention { color: var(--color-accent); font-weight: 600; }
 .msg-own { align-self: flex-end; max-width: var(--ws-own-max); padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-5) var(--ws-tail-radius) var(--radius-5) var(--radius-5); background: var(--color-accent-fade);
@@ -368,6 +369,7 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .msg[data-emoji-only] .msg-bubble > .msg-author + span { font-size: calc(var(--ws-emoji-scale) * 1em); }
 .msg-own[data-emoji-only] { color: var(--color-text); }
 .msg-own[data-emoji-only] .msg-meta { color: var(--color-muted); }
+.msg[data-emoji-only] .msg-bubble .msg-meta { color: var(--color-muted); } /* MSGR-27.15: bubble-less, so not recv-muted */
 .msg-own[data-emoji-only] .msg-actions:focus-visible { outline-color: var(--color-accent); }
 /* MSGR-14.15-DESKTOP message links (search.js a.msg-link, href-less, focusable). The design of record's only anchor rule
    (Desktop.dc.html: a { color: inherit; text-decoration: none } a:hover { accent }) is kept for color and hover; named gaps
@@ -515,6 +517,7 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .msg-file { order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--ws-gap); }
 .msg-file-name { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
 .msg-file-size, .msg-file-state { font-size: var(--ws-meta-size); color: var(--color-muted); }
+.msg-bubble .msg-file-size, .msg-bubble .msg-file-state { color: var(--color-recv-muted); }
 .msg-own .msg-file-size, .msg-own .msg-file-state { color: var(--color-on-accent-muted); }
 /* MSGR-14.12-DESKTOP: a playing GIF's Play / Pause (gif.js) is the same 44 px quiet file-block button (no GIF artboard in
    Desktop.dc.html, named gap: the file block's own vocabulary, no new value). MSGR-11.101-DESKTOP: ONE shared definition. */

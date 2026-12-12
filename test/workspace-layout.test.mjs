@@ -352,9 +352,11 @@ for (const { name, report } of reports) {
       assert.ok(own.size > 0 && own.size === recv.size, `${theme}: regular size ${own.size}`);
       assert.deepEqual([ownEmoji.size, recvEmoji.size, three.size, mixed.size], [2 * own.size, 2 * recv.size, recv.size, own.size], `${theme}: measured font sizes`);
       assert.deepEqual([ownEmoji.bg, recvEmoji.bg], ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'], `${theme}: no bubble background`);
-      assert.deepEqual([own.bg, mixed.bg, recv.bg, three.bg], [tokens['color-accent-fade'], tokens['color-accent-fade'], tokens['color-neutral-fade'], tokens['color-neutral-fade']], `${theme}: regular bubbles (MSGR-27.6: received = the neutral fade)`);
+      assert.deepEqual([own.bg, mixed.bg, recv.bg, three.bg], [tokens['color-accent-fade'], tokens['color-accent-fade'], tokens['color-recv-fade'], tokens['color-recv-fade']], `${theme}: regular bubbles (MSGR-27.15: received = the recv fade)`);
       assert.equal(tokens['color-accent-fade'], accentFadeExpected[theme].image, `${theme}: the own bubble paints the ticket's fade`);
-      assert.deepEqual([ownEmoji.color, ownEmoji.meta, recvEmoji.meta, own.meta], [tokens['color-text'], tokens['color-muted'], tokens['color-muted'], tokens['color-on-accent-muted']], `${theme}: colours`);
+      assert.equal(tokens['color-recv-fade'], theme === 'dark' ? 'linear-gradient(135deg, rgb(74, 83, 88) 0%, rgb(62, 70, 75) 100%)' : 'linear-gradient(135deg, rgb(228, 232, 225) 0%, rgb(213, 218, 211) 100%)', `${theme}: the received bubble paints the recv fade`);
+      assert.equal(tokens['color-recv-muted'], theme === 'dark' ? 'rgb(195, 204, 203)' : 'rgb(74, 84, 81)', `${theme}: recv-muted`);
+      assert.deepEqual([ownEmoji.color, ownEmoji.meta, recvEmoji.meta, own.meta, recv.meta, three.meta], [tokens['color-text'], tokens['color-muted'], tokens['color-muted'], tokens['color-on-accent-muted'], tokens['color-recv-muted'], tokens['color-recv-muted']], `${theme}: colours`);
       assert.notEqual(tokens['color-muted'], tokens['color-on-accent-muted'], `${theme}: the measured meta colour tells the bubble-less meta from the accent one`);
       assert.equal(ownEmoji.metaSize, own.metaSize, `${theme}: the meta keeps its size`);
     }

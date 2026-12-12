@@ -1,6 +1,6 @@
 // MSGR-27.6-DESKTOP: the neutral two-tone fade on secondary controls and the press growth on rows and cards, MEASURED in the
 // production window at 1280 px, in both themes. (1) At rest the Multi button, an unselected folder chip (the built-in Unread tab
-// and a user folder's) and a received message bubble compute `background-image: --neutral-fade` (neutral-1 to neutral-2 at 135deg),
+// and a user folder's) compute `background-image: --neutral-fade` (neutral-1 to neutral-2 at 135deg; MSGR-27.15: a received bubble is the recv fade now),
 // in explicit Dark and Light and in System under an emulated OS scheme, with no animation running; the selected tab keeps the accent
 // fade. (2) A middle unselected chat row, a non-current Settings navigation row and the pinned-message bar are each held down by REAL
 // input (webContents.sendInputEvent: the mouse, a held Space and a held Enter), reusing test/layout/press.mjs's machinery: the layer
@@ -15,7 +15,7 @@ import { makePresser, neutralFadeImages, pressCaseVerdict, pressExpected, pressI
 
 /** --neutral-fade as Chromium computes it (tokens.css: dark #283036 / #191F22, light #FBFCF9 / #E3E7DF; 135deg, 0% / 100%). */
 export const neutralFadeExpected = neutralFadeImages;
-export const neutralFadeCheck = 'MSGR-27.6: in dark and light (explicit, and System under either OS scheme) the Multi button, an unselected folder chip and a received message bubble compute the neutral fade (neutral-1 to neutral-2, matching DesignSystem.dc.html) with their border kept, while the selected tab keeps the accent fade';
+export const neutralFadeCheck = 'MSGR-27.6: in dark and light (explicit, and System under either OS scheme) the Multi button and an unselected folder chip compute the neutral fade (neutral-1 to neutral-2, matching DesignSystem.dc.html) with their border kept, while the selected tab keeps the accent fade (MSGR-27.15: the received bubble left this list for the recv fade, measured by evidence.mjs emojiOnlyVerdict)';
 export const rowPressCheck = 'MSGR-27.6: in both themes a held mouse button, Space or Enter on a chat list row, a settings navigation row and the pinned-message bar shows --raised grown exactly 1px on every side (1px band painted) while the rows above and below and the bar\'s neighbours keep their boxes; release restores';
 export const disabledPressCheck = 'MSGR-27.6: in both themes a disabled button renders flat (no fade, the --raised fill) and a held mouse button, Space or Enter changes neither its paint nor any box and shows no press layer';
 export const ariaDisabledPressCheck = 'MSGR-11.237-DESKTOP: in both themes an aria-disabled="true" button (not `disabled`, so it keeps focus) shows no press layer and no data-pressed under a held mouse button, Space or Enter, and no box or paint changes (no 1px band)';
@@ -26,8 +26,7 @@ export const settingsRowPressShots = (platform, arch) => ['dark', 'light'].map((
 export const neutralFadeTargets = Object.freeze([
   { name: 'multi', selector: '#multi-toggle', border: '1px' },
   { name: 'chip-unread', selector: '#folder-tabs .chip[data-ref="unread"]', border: '1px' },
-  { name: 'chip-user', selector: '#folder-tabs .chip[data-nf-fixture]', border: '1px' },
-  { name: 'bubble', selector: '#transcript .msg:not(.msg-own) .msg-bubble', border: '0px' }]);
+  { name: 'chip-user', selector: '#folder-tabs .chip[data-nf-fixture]', border: '1px' }]);
 export const rowPressCases = Object.freeze([
   { name: 'chat-row', selector: '#chat-rows .chat-row:nth-child(4)', fill: 'raised', up: 0 },
   { name: 'settings-row', selector: '#settings-nav .settings-nav-item[data-target="timers"]', fill: 'raised', up: 0 },
