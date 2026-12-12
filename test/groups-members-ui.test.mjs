@@ -174,7 +174,7 @@ test('MSGR-15.4 (UI): the shipped markup and groups.css: the region, the four pe
   assert.match(html, /<span>Who can send<\/span><span class="details-value"><\/span>/, 'the artboard row\'s label verbatim');
   assert.doesNotMatch(html.slice(html.indexOf('id="group-members"'), html.indexOf('</section>', html.indexOf('id="group-members"'))), /Invite link/, 'MSGR-15.5\'s row is not rendered');
   assert.match(html, /<div id="group-leave-confirm" class="folder-confirm" role="alertdialog" aria-modal="true"/);
-  assert.match(html, /<script src="\.\/groups\.js" defer><\/script><script src="\.\/groups-members\.js" defer><\/script><script src="\.\/groups-add\.js" defer><\/script><\/body>/);
+  assert.match(html, /<script src="\.\/groups\.js" defer><\/script><script src="\.\/groups-members\.js" defer><\/script><script src="\.\/groups-add\.js" defer><\/script>(<script src="\.\/call-settings\.js" defer><\/script>)?<\/body>/);
   assert.match(css, /\.group-members\[hidden\], \.group-member-list:empty \{ display: none; \}/);
   assert.match(css, /\.group-member \{\n {2}flex-shrink: 0; min-height: var\(--gr-row-height\);/, 'the Add members row height, a named reference value');
   assert.doesNotMatch(css.slice(css.indexOf('MSGR-15.4-DESKTOP'), css.indexOf('.group-live {')), /#[0-9a-fA-F]{3,8}\b|\d+px/, 'no new literal colour or length: tokens and named values only');

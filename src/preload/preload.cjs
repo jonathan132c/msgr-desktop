@@ -60,6 +60,9 @@
 // groups.disband disbands a group by its row ref (an admin only, re-checked in main from the stored roster; MSGR-33.5-DESKTOP).
 // groups.addCandidates and groups.addMembers list the Add members dialog's people by opaque per-launch person refs and add the picked
 // ones (re-checked in main against the stored roster: a caller who may not add is refused with no request; MSGR-15.6-DESKTOP).
+// calls.devices, calls.device, calls.allow and calls.choose are Settings > Calls: the microphone, speaker and camera lists by opaque
+// per-launch refs, the in-context permission ask and the user's explicit choice (never a device ID; MSGR-15.14-DESKTOP); calls.allow
+// only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -85,10 +88,24 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
-  'groups.addCandidates', 'groups.addMembers']);
-contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
-  && channel !== 'voice.recordStart'
-  ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
+  'groups.addCandidates', 'groups.addMembers',
+  'calls.devices', 'calls.device', 'calls.allow', 'calls.choose']);
+// calls.allow (the OS camera / microphone consent) leaves only on its private route, once, for the kind whose Choose button the
+// user's own trusted click (seen here first, in the capture phase) pressed while its picker was closed, within a second of it.
+let callsGesture = { kind: '', at: 0 };
+document.addEventListener('click', (event) => {
+  const kind = /^calls-(microphone|speaker|camera)-choose$/.exec(event.isTrusted ? event.target?.id ?? '' : '')?.[1] ?? '';
+  callsGesture = kind && event.target.getAttribute('aria-expanded') !== 'true' ? { kind, at: Date.now() } : { kind: '', at: 0 };
+}, true);
+const allowCalls = (payload) => {
+  const { kind, at } = callsGesture;
+  callsGesture = { kind: '', at: 0 };
+  return kind !== '' && payload?.kind === kind && Date.now() - at < 1000
+    ? ipcRenderer.invoke('calls:trusted-allow', payload) : Promise.reject(new Error('capability refused'));
+};
+contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channel === 'calls.allow' ? allowCalls(payload)
+  : channels.includes(channel) && channel !== 'voice.recordStart'
+    ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
 
 // This IPC route is reachable only from the isolated preload's listener on the shipped control.
 document.addEventListener('DOMContentLoaded', () => {

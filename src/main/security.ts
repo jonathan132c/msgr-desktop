@@ -2,7 +2,7 @@ import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
 import { addRows, addRowSpec, groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js';
-import { storiesRequestOk, storiesResponseOk, storyCapabilities, type StoriesContract } from './stories-security.js'; import { timeGapsResponseOk } from './time-gaps.js'; // MSGR-34.3: messages.list gapAbove / dayLabel re-derived
+import { storiesRequestOk, storiesResponseOk, storyCapabilities, type StoriesContract } from './stories-security.js'; import { timeGapsResponseOk } from './time-gaps.js'; import { callCapabilities, callsRequestOk, callsResponseOk, type CallsContract } from './call-devices-security.js'; // MSGR-34.3: messages.list gapAbove / dayLabel re-derived; MSGR-15.14: the calls.* channels
 
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -420,7 +420,7 @@ export const capabilities = Object.freeze({
   'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
-  ...groupCapabilities,
+  ...groupCapabilities, ...callCapabilities, // MSGR-15.14-DESKTOP: calls.devices / device / allow / choose (call-devices-security.ts)
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -430,7 +430,7 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
-export interface CapabilityContract extends GroupsContract, StoriesContract {
+export interface CapabilityContract extends GroupsContract, StoriesContract, CallsContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
   'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
@@ -638,7 +638,7 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
   if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
     || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
-  if ((Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) || !storiesRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
+  if ((Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) || !storiesRequestOk(known, payload) || !callsRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -685,7 +685,7 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
       || !timeGapsResponseOk(verdict.channel, response) || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
-      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response)) || !storiesResponseOk(verdict.channel, response)
+      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response)) || !storiesResponseOk(verdict.channel, response) || !callsResponseOk(verdict.channel, response)
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
       || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||
         (response.entries as RecordDevice[]).length !== (response.refreshed ? response.devices : 0)))

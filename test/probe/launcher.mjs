@@ -416,6 +416,7 @@ async function linkProbe() {
     recorderHidden: document.getElementById('voice-record')?.hidden === true && document.getElementById('voice-record-device')?.hidden === true,
     storyHidden: document.getElementById('story-compose')?.hidden === true,
     groupAddHidden: document.getElementById('group-add-dialog')?.hidden === true,
+    callsHidden: document.getElementById('calls')?.hidden === true,
     storyMediaHidden: document.getElementById('story-media-file')?.hidden === true &&
       document.getElementById('story-media-compose')?.open === false })`, 'input scan'));
   check('link screen has no text input of any kind',
@@ -425,11 +426,13 @@ async function linkProbe() {
       'chat-search-field:search', 'voice-record-device:select-one', 'composer-field:textarea', 'group-edit-name:text', 'group-edit-about:text', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
       'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',
       'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text',
+      // MSGR-15.14-DESKTOP: Settings > Calls' device pickers (no typed text), in the data-settings-only #calls section.
+      'calls-microphone-device:select-one', 'calls-speaker-device:select-one', 'calls-camera-device:select-one',
       // MSGR-15.6-DESKTOP: the Add members dialog's search field, inside its hidden dialog.
       'group-add-filter:search',
       // MSGR-23.20-DESKTOP: New story's text area and link field, inside its closed (hidden) dialog.
       // MSGR-23.22-DESKTOP: and the New custom list dialog's name field, inside that same hidden dialog.
-      'story-media-file:file', 'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden && inputs.storyMediaHidden && inputs.groupAddHidden, inputs);
+      'story-media-file:file', 'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden && inputs.storyMediaHidden && inputs.groupAddHidden && inputs.callsHidden, inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();
