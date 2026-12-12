@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "1975fe8d26d657a071029dbc62aa3514ad3447a881500fb4d3e1adf003b253d6",
-  "startedAt": "2026-12-12T22:11:25.079Z",
+  "sourceDigest": "6b9f7ba3f974b994f7ad79d1c1d4d731b3d88cd65b37e1f4074bac2c95541736",
+  "startedAt": "2026-12-12T22:46:07.936Z",
   "result": "pass",
   "checks": [
     {
@@ -3485,11 +3485,12 @@
       }
     },
     {
-      "name": "MSGR-23.19 AC2: with no story posted the My story row is data-own-story none: a 2 px dashed ring, a shown 24 px plus badge at the image's bottom-LEFT (4 px outside its left and bottom edges), no preview",
+      "name": "MSGR-23.19 AC2 (MSGR-11.252 N1): with no story posted the My story row is data-own-story none and draws no story ring: its ring is the MSGR-23.4 2 px dashed line-strong placeholder, not the 2.5 px solid accent story ring; a shown 24 px plus badge at the image's bottom-LEFT (4 px outside its left and bottom edges), no preview",
       "pass": true,
       "observed": {
         "colors": {
           "accent": "rgb(242, 244, 241)",
+          "lineStrong": "rgb(74, 86, 91)",
           "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
           "plum": "rgb(107, 63, 160)"
         },
@@ -3515,7 +3516,8 @@
           },
           "ring": {
             "width": "2px",
-            "style": "dashed"
+            "style": "dashed",
+            "color": "rgb(74, 86, 91)"
           },
           "plus": {
             "box": {
@@ -3551,12 +3553,16 @@
           "tile": {
             "text": "Second story",
             "background": "plum",
-            "bg": "rgb(107, 63, 160)"
+            "bg": "rgb(107, 63, 160)",
+            "weight": "700",
+            "size": "8px",
+            "leading": "9.2px"
           },
           "sub": "2 updates"
         },
         "viewer": {
           "hitAvatar": true,
+          "stageWeight": "700",
           "first": "First story",
           "previousDisabled": true,
           "second": "Second story",
@@ -3579,6 +3585,7 @@
       "observed": {
         "colors": {
           "accent": "rgb(242, 244, 241)",
+          "lineStrong": "rgb(74, 86, 91)",
           "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
           "plum": "rgb(107, 63, 160)"
         },
@@ -3604,7 +3611,8 @@
           },
           "ring": {
             "width": "2px",
-            "style": "dashed"
+            "style": "dashed",
+            "color": "rgb(74, 86, 91)"
           },
           "plus": {
             "box": {
@@ -3640,12 +3648,16 @@
           "tile": {
             "text": "Second story",
             "background": "plum",
-            "bg": "rgb(107, 63, 160)"
+            "bg": "rgb(107, 63, 160)",
+            "weight": "700",
+            "size": "8px",
+            "leading": "9.2px"
           },
           "sub": "2 updates"
         },
         "viewer": {
           "hitAvatar": true,
+          "stageWeight": "700",
           "first": "First story",
           "previousDisabled": true,
           "second": "Second story",
@@ -3668,6 +3680,7 @@
       "observed": {
         "colors": {
           "accent": "rgb(242, 244, 241)",
+          "lineStrong": "rgb(74, 86, 91)",
           "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
           "plum": "rgb(107, 63, 160)"
         },
@@ -3693,7 +3706,8 @@
           },
           "ring": {
             "width": "2px",
-            "style": "dashed"
+            "style": "dashed",
+            "color": "rgb(74, 86, 91)"
           },
           "plus": {
             "box": {
@@ -3729,12 +3743,16 @@
           "tile": {
             "text": "Second story",
             "background": "plum",
-            "bg": "rgb(107, 63, 160)"
+            "bg": "rgb(107, 63, 160)",
+            "weight": "700",
+            "size": "8px",
+            "leading": "9.2px"
           },
           "sub": "2 updates"
         },
         "viewer": {
           "hitAvatar": true,
+          "stageWeight": "700",
           "first": "First story",
           "previousDisabled": true,
           "second": "Second story",
@@ -3757,6 +3775,7 @@
       "observed": {
         "colors": {
           "accent": "rgb(242, 244, 241)",
+          "lineStrong": "rgb(74, 86, 91)",
           "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
           "plum": "rgb(107, 63, 160)"
         },
@@ -3782,7 +3801,8 @@
           },
           "ring": {
             "width": "2px",
-            "style": "dashed"
+            "style": "dashed",
+            "color": "rgb(74, 86, 91)"
           },
           "plus": {
             "box": {
@@ -3818,12 +3838,111 @@
           "tile": {
             "text": "Second story",
             "background": "plum",
-            "bg": "rgb(107, 63, 160)"
+            "bg": "rgb(107, 63, 160)",
+            "weight": "700",
+            "size": "8px",
+            "leading": "9.2px"
           },
           "sub": "2 updates"
         },
         "viewer": {
           "hitAvatar": true,
+          "stageWeight": "700",
+          "first": "First story",
+          "previousDisabled": true,
+          "second": "Second story",
+          "nextDisabled": true,
+          "composeOpened": false,
+          "closedFocus": true
+        },
+        "outside": {
+          "hitAvatar": false,
+          "composeOpen": true,
+          "viewerOpen": false,
+          "closedFocus": true
+        },
+        "cleared": true
+      }
+    },
+    {
+      "name": "MSGR-11.252 N2: the preview tile measures the story typography weight the viewer tile uses (700) and its 1.15 leading",
+      "pass": true,
+      "observed": {
+        "colors": {
+          "accent": "rgb(242, 244, 241)",
+          "lineStrong": "rgb(74, 86, 91)",
+          "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+          "plum": "rgb(107, 63, 160)"
+        },
+        "posts": [
+          {
+            "audience": "my-story"
+          },
+          {
+            "audience": "my-story"
+          }
+        ],
+        "none": {
+          "state": "none",
+          "asked": true,
+          "avatar": {
+            "x": 98,
+            "y": 88,
+            "w": 48,
+            "h": 48,
+            "right": 146,
+            "bottom": 136,
+            "shown": true
+          },
+          "ring": {
+            "width": "2px",
+            "style": "dashed",
+            "color": "rgb(74, 86, 91)"
+          },
+          "plus": {
+            "box": {
+              "x": 94,
+              "y": 116,
+              "w": 24,
+              "h": 24,
+              "right": 118,
+              "bottom": 140,
+              "shown": true
+            },
+            "radius": "9px",
+            "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)"
+          },
+          "thumbnail": 0
+        },
+        "active": {
+          "state": "active",
+          "ring": {
+            "width": "2.5px",
+            "style": "solid",
+            "color": "rgb(242, 244, 241)"
+          },
+          "plus": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0,
+            "shown": false
+          },
+          "tile": {
+            "text": "Second story",
+            "background": "plum",
+            "bg": "rgb(107, 63, 160)",
+            "weight": "700",
+            "size": "8px",
+            "leading": "9.2px"
+          },
+          "sub": "2 updates"
+        },
+        "viewer": {
+          "hitAvatar": true,
+          "stageWeight": "700",
           "first": "First story",
           "previousDisabled": true,
           "second": "Second story",
@@ -6859,25 +6978,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 94,
+                  "band": 96,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 94,
+                  "band": 96,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 94,
+                  "band": 96,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 94,
+                  "band": 96,
                   "beyond": 0
                 }
               ],
@@ -31478,6 +31597,7 @@
     "myStory": {
       "colors": {
         "accent": "rgb(242, 244, 241)",
+        "lineStrong": "rgb(74, 86, 91)",
         "fade": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
         "plum": "rgb(107, 63, 160)"
       },
@@ -31503,7 +31623,8 @@
         },
         "ring": {
           "width": "2px",
-          "style": "dashed"
+          "style": "dashed",
+          "color": "rgb(74, 86, 91)"
         },
         "plus": {
           "box": {
@@ -31539,12 +31660,16 @@
         "tile": {
           "text": "Second story",
           "background": "plum",
-          "bg": "rgb(107, 63, 160)"
+          "bg": "rgb(107, 63, 160)",
+          "weight": "700",
+          "size": "8px",
+          "leading": "9.2px"
         },
         "sub": "2 updates"
       },
       "viewer": {
         "hitAvatar": true,
+        "stageWeight": "700",
         "first": "First story",
         "previousDisabled": true,
         "second": "Second story",
@@ -34423,25 +34548,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 94,
+                "band": 96,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 94,
+                "band": 96,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 94,
+                "band": 96,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 94,
+                "band": 96,
                 "beyond": 0
               }
             ],
