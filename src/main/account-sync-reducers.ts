@@ -7,6 +7,7 @@ import type { Chats } from './chats.js';
 import { editInWindow } from './message-edit.js';
 import { replayOwnReaction, validEmoji } from './reactions.js';
 import { purgeDeleted } from './message-delete.js';
+import { groupSentChange } from './group-sent-sync.js';
 import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
 
 /**
@@ -321,6 +322,8 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
     : lww(state, backupStatusKey, [e.timestamp, canonicalJson({ state: e.state, plan: e.plan, lastSuccessAt: e.lastSuccessAt })])),
   // MSGR-16.1-DESKTOP: who can see / find this account by number, last-writer-wins as ONE value (numberPrivacy, canonical JSON of
   // both settings, account-wide), written into the synced settings in the same one-put shape as privacySync's effect.
+  // MSGR-6.20-DESKTOP: a group text / attachment this account sent (group-sent-sync.ts): one outgoing row per groupsent:<own>:<ts>.
+  groupSentSync: (state, e, own) => (e.kind !== 'groupSentSync' ? null : groupSentChange(state, e, own, { messageKey, deleted, replayOwnReaction })),
   numberPrivacySync: (state, e) => {
     if (e.kind !== 'numberPrivacySync') return null;
     const { numberVisibility, findByNumber } = e;

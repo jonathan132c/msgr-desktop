@@ -1,6 +1,7 @@
 import { maxBatchMessages, maxDeviceId, type DeliveredEnvelope, type OutgoingMessage, type SendAnswer } from './delivery-codec.js';
 import { accountFamilies, decodeAccountDocument, encodeAccountDocument, familyOf, refusalOf, type AccountFamily, type LinkedEvent } from './account-sync-codec.js';
 import { applyAccountEvent, type ActivityPort, type DraftPort, type HistoryPort } from './account-sync-reducers.js';
+import { heldGroup } from './group-sent-sync.js';
 import { primaryDeviceId, syncNamespace, type Ready, type SyncPorts, type SyncStore } from './sync.js';
 
 /**
@@ -30,6 +31,8 @@ import { primaryDeviceId, syncNamespace, type Ready, type SyncPorts, type SyncSt
  *     The addressed own-device set is this module's own persisted record (profile/account-sync msgr-account-sync/1, seeded
  *     with the phone), corrected only from the server's 409 (missing added, extra dropped, the phone always kept) / 410
  *     (stale sessions re-installed) answers to OUR entries, with a bounded immediate re-send; the refused entry stays parked.
+ * MSGR-6.20-DESKTOP: a group sentSync (the published msgr-ios MSGR-6.19-IOS shape, group-sent-sync.ts) travels the same way in both
+ * directions; an inbound one naming a group this computer does not hold is counted `unknown-group` and writes nothing.
  * There is no API that could send per-device appearance or turn a local-only conversation deletion into an account-wide
  * deleteSync: emit() takes only a closed inventory event and deleteSync names one message. All session use runs on sync.ts's
  * serial queue (the `exclusive` port), so the own-device ratchets never interleave. Nothing logs; the relay sees ciphertext.
@@ -43,7 +46,7 @@ export const maxImmediateResends = 4;
 export const rememberedSends = 64;
 /** How many not-yet-applied (inbound) and not-yet-sent (outbound) documents are retained, each. */
 export const maxRetained = 256;
-export const accountRefusals = Object.freeze(['unsupported', 'malformed', 'unavailable', 'session-failed', 'foreign-identity', 'network', 'refused'] as const);
+export const accountRefusals = Object.freeze(['unsupported', 'malformed', 'unavailable', 'session-failed', 'foreign-identity', 'network', 'refused', 'unknown-group'] as const);
 export type AccountRefusal = (typeof accountRefusals)[number];
 /** 'sent' = queued in the outbox; 'unsent' = retained, re-sent on the next emit / resume() / 200 answer. */
 export type EmitResult = 'sent' | 'unsent' | 'unchanged' | 'refused' | 'unlinked';
@@ -79,7 +82,7 @@ export interface AccountSync {
   stats(): Readonly<{ applied: Readonly<Record<AccountFamily, number>>; unchanged: number; extensions: Readonly<{ acceptSync: number; draftSync: number; verifySync: number;
     /** MSGR-13.7-DESKTOP: applied conversation pins. */ convPinSync: number; /** MSGR-16.4-DESKTOP: applied username changes and links. */ usernameSync: number;
     usernameLinkSync: number; /** MSGR-16.9-DESKTOP: applied phone backup statuses (inbound only: emit refuses the kind). */ backupStatusSync: number;
-    /** MSGR-16.1-DESKTOP: applied number privacy. */ numberPrivacySync: number }> }>;
+    /** MSGR-16.1-DESKTOP: applied number privacy. */ numberPrivacySync: number; /** MSGR-6.20-DESKTOP: applied group sentSync copies. */ groupSentSync: number }> }>;
   settled(): Promise<void>;
   stop(): void;
 }
@@ -128,7 +131,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
   const counts = Object.fromEntries(accountRefusals.map((r) => [r, 0])) as Record<AccountRefusal, number>;
   const applied = Object.fromEntries(accountFamilies.map((f) => [f, 0])) as Record<AccountFamily, number>;
   let unchanged = 0;
-  const extensions = { acceptSync: 0, draftSync: 0, verifySync: 0, convPinSync: 0, usernameSync: 0, usernameLinkSync: 0, backupStatusSync: 0, numberPrivacySync: 0 };
+  const extensions = { acceptSync: 0, draftSync: 0, verifySync: 0, convPinSync: 0, usernameSync: 0, usernameLinkSync: 0, backupStatusSync: 0, numberPrivacySync: 0, groupSentSync: 0 };
   /** Sent documents by outbox entry id (bounded), for a corrected re-send after 409/410. */
   const sent = new Map<string, Buffer>();
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
@@ -149,7 +152,7 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       const outcome = await applyAccountEvent(reducerPorts(r), event), family = familyOf(event);
       if (outcome === 'unchanged') unchanged++;
       else if (family === 'acceptSync' || family === 'draftSync' || family === 'verifySync' || family === 'convPinSync' || family === 'usernameSync'
-        || family === 'usernameLinkSync' || family === 'backupStatusSync' || family === 'numberPrivacySync') extensions[family]++;
+        || family === 'usernameLinkSync' || family === 'backupStatusSync' || family === 'numberPrivacySync' || family === 'groupSentSync') extensions[family]++;
       else applied[family]++;
       return outcome;
     } catch { counts.unavailable++; return null; } finally { ports.changed?.(); }
@@ -280,6 +283,13 @@ export function createAccountSync(ports: AccountSyncPorts): AccountSync {
       if (!r || stopped) return;
       const event = decodeAccountDocument(plaintext);
       if (!event) { counts[refusalOf(plaintext)]++; return; }
+      // MSGR-6.20-DESKTOP: a group copy naming a group this computer does not hold (or wiped) writes nothing at all (only sync.ts's guid);
+      // an unreadable state falls through, so the reducer fails and the document is retained as for any other kind.
+      if (event.kind === 'groupSentSync') {
+        let held = true;
+        try { held = heldGroup(r.store, event.groupId); } catch { held = true; }
+        if (!held) { counts['unknown-group']++; return; }
+      }
       // MSGR-11.204-DESKTOP nit 1: a text carries no profile-change signal, so the port (main.ts: profiles.refreshOwn('sentSync'))
       // asks the relay at most once per interval on the monotonic clock; this trigger only reports the text.
       if (envelope.sourceAci === r.ctx.aci && envelope.sourceDeviceId !== null && envelope.sourceDeviceId !== r.ctx.deviceId

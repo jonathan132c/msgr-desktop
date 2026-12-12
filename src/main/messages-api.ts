@@ -49,9 +49,9 @@ import type { Ready, SyncPorts } from './sync.js';
  *     MSGR-6.13-DESKTOP: a group attachment (sendAttachment) takes this same lane: the document names the group (msgr-ios
  *     MSGR-6.12-IOS), ONE upload was made before it, and it is groupEncrypt-ed ONCE into ONE batch addressing every active
  *     member device but this one (messages-policy.ts attachmentDestination).
- *     Named gaps: no sentSync (the published MSGR-7.3-IOS inventory has no group destination, and msgr-ios's MSGR-6.19-IOS
- *     group sentSync is not emitted here), and this account's other devices get no hand-off of this device's sender key (no
- *     own-device kind carries one), so the phone receives the copy the server requires but cannot open it; sender-key
+ *     MSGR-6.20-DESKTOP: an ACCEPTED group text or attachment also emits msgr-ios's MSGR-6.19-IOS group sentSync (group-sent-sync.ts)
+ *     to this account's other devices, never to this one. Named gaps: no sender-key hand-off to this account's own devices (so
+ *     they cannot open the group batch itself, only that copy), and an attachment copy writes no row on a receiver; sender-key
  *     rotation on a member's removal is the group-management ticket's.
  *   - receive: every pushed envelope of type prekey / ciphertext (or typing: MSGR-14.23-DESKTOP; or story: MSGR-23.4-DESKTOP, its story handed to stories.ts accept(), never a row) the delivery session persisted (the encrypted inbox is
  *     the durable source; own replay cursor + bounded guid window, as sync.ts) is authorized BEFORE decryption: never from
