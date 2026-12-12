@@ -9,7 +9,7 @@ import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
-import { disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
+import { ariaDisabledPressCheck, disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
 import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 import { shotsDotChecks } from './shots-dot.mjs';
@@ -256,6 +256,7 @@ export const requiredChecks = Object.freeze([
   neutralFadeCheck,
   rowPressCheck,
   disabledPressCheck,
+  ariaDisabledPressCheck,
   ...verifiedBadgeChecks,
   ...shotsDotChecks,
   ...timeGapsChecks,

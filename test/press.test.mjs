@@ -11,6 +11,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { loadPress } from './fixtures/press/press-ui.mjs';
 import { nestedRules, topSplit } from './fixtures/tokens/css-cascade.mjs';
 import { cornerRead, edgeBand, neutralFadeImages, pressCaseVerdict, readAt } from './layout/press.mjs';
+import { contrastRatio } from '../design/tokens/validate.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -30,16 +31,17 @@ const host = press.find((r) => r.selectors[0].startsWith(':where(') && !r.nested
 const hostList = host ? topSplit(/^:where\((.*)\)$/s.exec(host.selectors[0])[1], ',') : [];
 const byNested = (prelude, media = null) => press.find((r) => r.nested === prelude && r.media === media);
 const layer = byNested('&::after');
-const held = byNested('&:is(:active, [data-pressed="true"]):not(:disabled)::after');
+const inertNot = ':not(:disabled, [aria-disabled="true"])'; // MSGR-11.237-DESKTOP nit 1: neither disabled nor aria-disabled="true"
+const held = byNested(`&:is(:active, [data-pressed="true"])${inertNot}::after`);
 const ghost = press.find((r) => r.nested?.startsWith('&:where(') && !r.media);
 const ghostList = ghost ? topSplit(/^&:where\((.*)\)::after$/s.exec(ghost.nested)[1], ',') : [];
 const reduced = byNested('&::after', '@media (prefers-reduced-motion: reduce)');
 
 test('MSGR-27.3 AC3: a source search finds ONE shared press definition, in press.css, for buttons, chips, tabs and icon buttons', async () => {
   const pressRules = all.filter((r) => r.selectors.some((s) => /:active\b|data-pressed/.test(s)));
-  assert.deepEqual(pressRules.map((r) => [r.file, r.nested.replace(/\s+/g, ' ')]), [['press.css', '&:is(:active, [data-pressed="true"]):not(:disabled)::after'],
-    ['press.css', '&:where(.chip):is(:active, [data-pressed="true"]):not(:disabled)'],
-    ['press.css', '&:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled)']],
+  assert.deepEqual(pressRules.map((r) => [r.file, r.nested.replace(/\s+/g, ' ')]), [['press.css', `&:is(:active, [data-pressed="true"])${inertNot}::after`],
+    ['press.css', `&:where(.chip):is(:active, [data-pressed="true"])${inertNot}`],
+    ['press.css', `&:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"])${inertNot}`]],
   'the held layer and the chip ring are the only press rules, all parts of the one definition');
   for (const r of pressRules) assert.ok(r.selectors.length === 1 && r.selectors[0].startsWith(host.selectors[0]) && r.media === null, r.nested);
   for (const [file, css] of Object.entries(sheets)) if (file !== 'press.css') assert.doesNotMatch(css, /:active\b|data-pressed/, `${file} defines no press of its own`);
@@ -87,7 +89,7 @@ test('MSGR-27.3 AC4: the press changes no control\'s size, padding, margin or fo
 
 test('MSGR-27.3 AC2: a no-fill control (rail icons, ghost and outlined buttons, an unselected chip) shows --raised while held; filled ones show their own fill', () => {
   assert.deepEqual(declsOf(ghost), { background: 'var(--color-raised)' });
-  for (const g of ['.rail-item:not([aria-current="page"])', '.onboarding-skip', '.link-new-code', '.msg-reply', '.msg-react', '.msg-delete', '.msg-actions',
+  for (const g of ['.rail-item:not([aria-current="page"])', '.onboarding-skip', '.link-new-code', '.msg-reply', '.msg-react', '.msg-delete',
     '.chat-row:not([aria-selected="true"])', '.settings-nav-item:not([aria-current="true"])']) assert.ok(ghostList.includes(g), g);
   // MSGR-27.6-DESKTOP: Multi, the unselected chip and the converted outlined buttons now rest on --color-neutral-fade, so their layer
   // inherits it and they leave the no-fill subset (the reference's .pg::before background: inherit).
@@ -139,8 +141,8 @@ test('MSGR-27.3 AC3: the press transition is ~200 ms on an overshooting curve (i
 
 test('MSGR-27.3 AC3: a held chip (its own clip keeps the layer inside its border) grows by a 1px ring in its border colour: line, accent once selected', () => {
   const ring = (prelude) => declsOf(press.find((r) => r.nested?.replace(/\s+/g, ' ') === prelude))['box-shadow'];
-  assert.equal(ring('&:where(.chip):is(:active, [data-pressed="true"]):not(:disabled)'), '0 0 0 var(--ps-grow) var(--color-line)');
-  assert.equal(ring('&:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"]):not(:disabled)'), '0 0 0 var(--ps-grow) var(--color-accent)');
+  assert.equal(ring(`&:where(.chip):is(:active, [data-pressed="true"])${inertNot}`), '0 0 0 var(--ps-grow) var(--color-line)');
+  assert.equal(ring(`&:where(.chip[aria-pressed="true"], .chip[aria-selected="true"]):is(:active, [data-pressed="true"])${inertNot}`),'0 0 0 var(--ps-grow) var(--color-accent)');
   // Those are the chip's border colours (workspace.css), so the ring is its bordered shape grown, never a new colour.
   assert.match(sheets['workspace.css'], /\.chip \{[^}]*border: var\(--ws-line\) solid var\(--color-line\);[^}]*overflow: hidden;/);
   assert.match(sheets['workspace.css'], /\.chip\[aria-pressed="true"\], \.chip\[aria-selected="true"\] \{ border-color: var\(--color-accent\);/);
@@ -240,6 +242,80 @@ test('MSGR-27.3 AC1: a pointer down on a button (or inside one) measures that bu
   fire('pointerdown', { target: off });
   assert.deepEqual(off.props, {});
   fire('pointerdown', { target: element('div') });
+});
+
+// ---- MSGR-11.237-DESKTOP: nit 1 (aria-disabled="true" is never pressed) and nit 2 (the dead --raised entries, the declined tint). ----
+test('MSGR-11.237 N1 CSS: the held layer and both chip rings exclude disabled AND aria-disabled="true" (the exact value, never the bare attribute)', () => {
+  const pressRules = all.filter((r) => r.selectors.some((s) => /:active\b|data-pressed/.test(s)));
+  assert.equal(pressRules.length, 3, 'the held layer and the two chip rings');
+  for (const r of pressRules) assert.ok(r.nested.endsWith(inertNot) || r.nested.endsWith(`${inertNot}::after`), `press.css:${r.line} ${r.nested}`);
+  const css = sheets['press.css'].replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /:not\(:disabled\)/, 'no press rule still excludes only :disabled');
+  assert.equal((css.match(/\[aria-disabled="true"\]/g) ?? []).length, 3);
+  assert.doesNotMatch(css, /\[aria-disabled\]|\[aria-disabled="false"\]/, 'aria-disabled="false" rows (groups-add) still press');
+});
+
+test('MSGR-11.237 N1 press.js: an aria-disabled="true" button is neither held nor measured (Space, Enter, pointer on it or inside it); "false" and absent still are', async () => {
+  for (const key of [' ', 'Enter']) {
+    const { element, fire } = await loadPress();
+    const off = element('button', { computed: bordered }), no = element('button', { computed: bordered }), yes = element('button', { computed: bordered });
+    off.setAttribute('aria-disabled', 'true'); no.setAttribute('aria-disabled', 'false');
+    fire('keydown', { key, target: off });
+    assert.equal(off.getAttribute('data-pressed'), null, `${JSON.stringify(key)} on aria-disabled="true"`);
+    assert.deepEqual(off.props, {});
+    for (const b of [no, yes]) {
+      fire('keydown', { key, target: b });
+      assert.equal(b.getAttribute('data-pressed'), 'true');
+      assert.deepEqual(b.props, measured);
+      fire('keyup', { key, target: b });
+    }
+  }
+  const { element, fire } = await loadPress();
+  const off = element('button', { computed: bordered }), icon = element('svg', { parent: off }), no = element('button', { computed: bordered }), yes = element('button', { computed: bordered });
+  off.setAttribute('aria-disabled', 'true'); no.setAttribute('aria-disabled', 'false');
+  fire('pointerdown', { target: off }); fire('pointerdown', { target: icon });
+  assert.deepEqual(off.props, {});
+  assert.equal(off.getAttribute('data-pressed'), null);
+  for (const b of [no, yes]) { fire('pointerdown', { target: b }); assert.deepEqual(b.props, measured); }
+});
+
+test('MSGR-11.237 N1 press.js: a press already held when the control turns aria-disabled="true" is still released by its keyup', async () => {
+  const { element, fire } = await loadPress();
+  const b = element('button', { computed: bordered });
+  fire('keydown', { key: ' ', target: b });
+  assert.equal(b.getAttribute('data-pressed'), 'true');
+  b.setAttribute('aria-disabled', 'true');
+  fire('keyup', { key: ' ', target: b });
+  assert.equal(b.getAttribute('data-pressed'), null, 'released, never stuck held');
+});
+
+test('MSGR-11.237 N2: the --raised list no longer names .username-copy / .msg-actions (their on-accent tint always won), and the tint rule is unchanged', () => {
+  assert.deepEqual(ghostList, ['.rail-item:not([aria-current="page"])', '.link-new-code', '.onboarding-skip', '.column-close', '.msg-reply', '.msg-react', '.msg-delete',
+    '.msg-file-action', '.msg-gif-play', '.reaction-option:not([aria-pressed="true"])', '.reaction-more', '.toast-dismiss', '.privacy-switch', '.pinned-open',
+    '.chat-row:not([aria-selected="true"])', '.settings-nav-item:not([aria-current="true"])', '.story-row:not([aria-current="true"])', '.picker-option:not([aria-selected="true"])',
+    '.group-person:not([aria-checked="true"])', 'button.details-row', '.folder-menu-item', '.button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back)']);
+  for (const g of ['.username-copy', '.msg-actions']) assert.ok(!ghostList.includes(g), `${g} is not a --raised control`);
+  const tintPrelude = '&:where(.username-copy, .msg-actions, .msg-own .msg-file-action, .msg-own .msg-gif-play)::after';
+  const tint = press.find((r) => r.nested?.replace(/\s+/g, ' ') === tintPrelude);
+  assert.ok(tint && press.indexOf(tint) > press.indexOf(ghost), 'the tint list is exactly those four controls, after the ghost rule');
+  assert.match(declsOf(tint).background ?? '', /currentColor/);
+});
+
+test('MSGR-11.237 N2: the 20% tint is DECLINED in a source comment just before its rule, and the stated reason is measured: --color-on-accent over --color-raised is under 3:1 in both themes', () => {
+  const css = sheets['press.css'], at = css.indexOf('&:where(.username-copy, .msg-actions, .msg-own');
+  assert.ok(at > 0);
+  const before = css.slice(0, at).trimEnd();
+  assert.ok(before.endsWith('*/'), 'the comment block sits directly before the tint rule');
+  const comment = before.slice(before.lastIndexOf('/*'));
+  assert.match(comment, /MSGR-11\.237-DESKTOP nit 2[\s\S]*declined/);
+  assert.match(comment, /named gap/);
+  // The reason, executed over the generated tokens.css: the dark :root block and the explicit-light block.
+  const block = (open) => { const from = tokensCss.indexOf(open); assert.ok(from >= 0, open); return tokensCss.slice(from, tokensCss.indexOf('\n}', from)); };
+  const value = (text, name) => new RegExp(`--color-${name}: (#[0-9A-Fa-f]{6});`).exec(text)?.[1];
+  for (const open of [':root {', ':root[data-theme="light"] {']) {
+    const text = block(open), ratio = contrastRatio(value(text, 'on-accent'), value(text, 'raised'));
+    assert.ok(ratio < 3, `${open} on-accent over raised is ${ratio}`);
+  }
 });
 
 test('MSGR-27.3: press.js listens in the capture phase on the window, so no control\'s own handler can hide a press from it', async () => {
