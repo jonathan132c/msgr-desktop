@@ -9,20 +9,29 @@ import { dispatchCapability } from '../dist/main/security.js';
 import { callDevicesBoundary } from '../dist/main/call-devices-boundary.js';
 import { callCopy } from '../dist/main/call-devices.js';
 import { createDom } from './fixtures/settings/dom.mjs';
-import { harness, within } from './fixtures/call-devices/harness.mjs';
+import { device, harness, standard, within } from './fixtures/call-devices/harness.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-async function calls({ focused = true, shown = true, ...options } = {}) {
+// `hold`: channels whose answers wait for release() (IPC latency, not a fault); `reject`: channels the bridge refuses (a deliberate refusal).
+async function calls({ focused = true, shown = true, hold = [], reject = [], ...options } = {}) {
   const h = harness(options), handlers = callDevicesBoundary(h.service, () => focused);
   const html = await read('src/renderer/index.html'), dom = createDom();
   const section = dom.parse(html, '<section id="calls"', 'section');
   dom.body.appendChild(section);
-  const sent = [];
+  const sent = [], rejects = new Set(reject);
+  let release = () => {}, answered = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
   const bridge = Object.freeze({ invoke: (channel, payload) => {
     sent.push({ channel, payload: structuredClone(payload) });
-    return (async () => structuredClone(await dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload: structuredClone(payload) })))();
+    return (async () => {
+      if (rejects.has(channel)) { answered++; throw new Error('capability refused'); }
+      const answer = structuredClone(await dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload: structuredClone(payload) }));
+      if (hold.includes(channel)) await gate;
+      answered++;
+      return answer;
+    })();
   } });
   const pageListeners = {}, addPageListener = dom.document.addEventListener; // the fake routes only 'scroll' to the document
   dom.document.addEventListener = (type, fn) => { (pageListeners[type] ??= []).push(fn); addPageListener(type, fn); };
@@ -37,7 +46,9 @@ async function calls({ focused = true, shown = true, ...options } = {}) {
   const count = (channel) => sent.filter((c) => c.channel === channel).length;
   const kind = (k) => ({ button: by(`calls-${k}-choose`), select: by(`calls-${k}-device`) });
   const options_ = (k) => kind(k).select.children.map((o) => [o.value, o.textContent, o.disabled]);
-  return { h, dom, section, sent, by, status, until, count, kind, options: options_, statusWrites: () => statusWrites,
+  return { h, dom, section, sent, by, status, until, count, kind, options: options_, statusWrites: () => statusWrites, release,
+    /** Every request the bridge has answered (or refused): a poll whose answer has been delivered to the script. */
+    settled: () => answered,
     page: (type) => { for (const fn of pageListeners[type] ?? []) fn({ type, target: dom.document, isTrusted: true }); },
     press: (k, trusted = true) => dom.dispatch(kind(k).button, 'click', { isTrusted: trusted }),
     change: (k, value, trusted = true) => { kind(k).select.value = value; dom.dispatch(kind(k).select, 'change', { isTrusted: trusted }); },
@@ -177,4 +188,69 @@ test('MSGR-15.14 review: a page hide that closes the open picker returns focus t
   f.page('visibilitychange');
   assert.equal(f.kind('microphone').select.hidden, true);
   assert.equal(f.dom.document.activeElement, f.kind('microphone').button, 'focus is on the Choose button, never <body>');
+});
+
+const turns = async (n = 3) => { for (let turn = 0; turn < n; turn++) await new Promise((r) => setImmediate(r)); };
+
+test('MSGR-11.257 N2 renderer: every listed row is read at once, not one behind another, and the options keep their order and labels', async () => {
+  const present = standard();
+  present.microphone = ['Alpha', 'Bravo', 'Charlie', 'Delta'].map((label) => device(`raw-${label}`, label));
+  const f = await calls({ present, hold: ['calls.device'] });
+  f.press('microphone');
+  await f.until('the first row was asked', () => f.count('calls.device') >= 1);
+  await turns();
+  assert.equal(f.count('calls.device'), 4, 'all four rows are in flight before any answer is delivered');
+  f.release();
+  await f.until('the picker is shown', () => !f.kind('microphone').select.hidden);
+  assert.deepEqual(f.options('microphone').map((o) => o[1]), ['System default', 'Alpha', 'Bravo', 'Charlie', 'Delta']);
+  assert.deepEqual(f.sent.filter((c) => c.channel === 'calls.device').map((c) => c.payload.index), [0, 1, 2, 3]);
+});
+
+test('MSGR-11.257 N3 poll stop: once every picker is closed the long-poll is not re-issued and the idle close ends the hosts', async () => {
+  const f = await calls();
+  await f.open('microphone');
+  await f.until('the long-poll is pending', () => f.h.timers.some((t) => !t.cancelled && t.ms === 1000));
+  f.dom.dispatch(f.kind('microphone').select, 'keydown', { key: 'Escape' });
+  const poll = f.h.timers.filter((t) => !t.cancelled && t.ms === 1000).at(-1), asked = f.count('calls.devices'), answered = f.settled();
+  poll.fn();
+  await f.until('the pending poll was answered', () => f.settled() > answered);
+  await turns(5);
+  assert.equal(f.count('calls.devices'), asked, 'no further calls.devices after the last picker closed');
+  const idle = f.h.timers.filter((t) => !t.cancelled && t.ms === 5000);
+  assert.equal(idle.length, 1, 'the idle close is still armed');
+  assert.ok(f.h.live('microphone'), 'the host is open until the idle timer expires');
+  idle[0].fn();
+  assert.equal(f.h.live('microphone'), undefined, 'the idle timer closed the listing host');
+});
+
+test('MSGR-11.257 N5 double click: a second Choose while the ask is pending sends nothing, the row says it is busy, and the picker still opens', async () => {
+  const f = await calls();
+  let grant = () => {};
+  f.h.ports.ask = () => new Promise((resolve) => { grant = resolve; });
+  const { button, select } = f.kind('microphone');
+  button.focus();
+  f.press('microphone'); f.press('microphone');
+  assert.equal(f.count('calls.allow'), 1, 'one ask in flight, the second press is ignored');
+  assert.equal(button.getAttribute('aria-busy'), 'true');
+  grant(true);
+  await f.until('the picker is shown', () => !select.hidden);
+  assert.equal(button.getAttribute('aria-expanded'), 'true');
+  assert.notEqual(button.getAttribute('aria-busy'), 'true', 'busy ends with the ask');
+  assert.equal(f.dom.document.activeElement, select);
+  assert.equal(f.count('calls.allow'), 1);
+});
+
+test('MSGR-11.257 N4 declined pin: a refused ask leaves the row as it was (focus, closed, nothing listed) and the next trusted press asks again', async () => {
+  const f = await calls({ reject: ['calls.allow'] });
+  const { button, select } = f.kind('microphone');
+  button.focus();
+  const before = f.status.textContent;
+  f.press('microphone');
+  await f.until('the refused ask settled', () => f.count('calls.allow') === 1 && f.count('calls.devices') >= 2);
+  await turns();
+  assert.equal(f.dom.document.activeElement, button); assert.equal(button.getAttribute('aria-expanded'), 'false'); assert.equal(select.hidden, true);
+  assert.equal(f.count('calls.device'), 0); assert.equal(f.status.textContent, before);
+  assert.notEqual(button.getAttribute('aria-busy'), 'true');
+  f.press('microphone');
+  await f.until('asked again', () => f.count('calls.allow') === 2);
 });
