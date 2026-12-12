@@ -165,9 +165,10 @@ export function emojiOnlyVerdict({ rows, tokens }) {
   return {
     size: ownEmoji.size === 2 * own.size && recvEmoji.size === 2 * recv.size && three.size === recv.size && mixed.size === own.size && own.size === recv.size,
     bubbles: ownEmoji.tag === '1' && recvEmoji.tag === '2' && three.tag === null && mixed.tag === null && ownEmoji.bg === none && recvEmoji.bg === none
-      && own.bg === tokens['color-accent-fade'] && mixed.bg === tokens['color-accent-fade'] && recv.bg === tokens['color-neutral-fade'] && three.bg === tokens['color-neutral-fade'],
+      && own.bg === tokens['color-accent-fade'] && mixed.bg === tokens['color-accent-fade'] && recv.bg === tokens['color-recv-fade'] && three.bg === tokens['color-recv-fade'],
+    // MSGR-27.15: a received bubble's time is recv-muted (on the recv fade); a bubble-less emoji-only row keeps the page muted.
     meta: ownEmoji.color === tokens['color-text'] && ownEmoji.meta === tokens['color-muted'] && recvEmoji.meta === tokens['color-muted']
-      && own.meta === tokens['color-on-accent-muted'] && ownEmoji.metaSize === own.metaSize,
+      && own.meta === tokens['color-on-accent-muted'] && recv.meta === tokens['color-recv-muted'] && three.meta === tokens['color-recv-muted'] && ownEmoji.metaSize === own.metaSize,
   };
 }
 

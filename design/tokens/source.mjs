@@ -69,8 +69,9 @@ export function canvasPalette(text, exportId = paletteExport) {
 
 /** MSGR-27.16: the artboard's two-tone fades this artifact carries, read from their authored theme-root declaration
  *  (`--accent-fade:linear-gradient(135deg,var(--accent-1) 0%,var(--accent-2) 100%)`); each stop names a palette colour.
- *  MSGR-27.6: the secondary controls' `--neutral-fade` (neutral-1 to neutral-2) joins them; the recv fade stays out. */
-export const gradientNames = ['accent-fade', 'warn-fade', 'neutral-fade'];
+ *  MSGR-27.6: the secondary controls' `--neutral-fade` (neutral-1 to neutral-2) joins them.
+ *  MSGR-27.15: so does the received bubble's `--recv-fade` (recv-1 to recv-2); appended, never reordered. */
+export const gradientNames = ['accent-fade', 'warn-fade', 'neutral-fade', 'recv-fade'];
 export function canvasGradients(text, exportId = paletteExport) {
   return Object.fromEntries(gradientNames.map((name) => {
     const at = text.split('\n').findIndex((line) => line.includes(`--${name}:linear-gradient(`));
@@ -85,8 +86,8 @@ export function canvasGradients(text, exportId = paletteExport) {
 // A role whose background is a fade this artifact carries is checked against BOTH of its stops, so the contrast evidence
 // covers the whole gradient: the bare `fade` is the accent fade ('on-accent on fade'), `warn fade` the warn fade
 // ('on-warn on warn fade', the destructive button's fill: on-warn is white, which only the fade, never the flat warn
-// text colour, carries at 4.5:1). Another fade ('recv-muted on recv fade') stays out until a ticket uses it.
-const fadeStops = { fade: ['accent-1', 'accent-2'], 'warn fade': ['warn-1', 'warn-2'] };
+// text colour, carries at 4.5:1). MSGR-27.15: 'recv-muted on recv fade' is the received bubble's timestamp.
+const fadeStops = { fade: ['accent-1', 'accent-2'], 'warn fade': ['warn-1', 'warn-2'], 'recv fade': ['recv-1', 'recv-2'] };
 function canvasPairs(text) {
   const table = text.match(/var C = (\[.*\]);/)?.[1] ?? '';
   const roles = [...table.matchAll(/\['([a-z0-9-]+) on ([a-z0-9-]+(?: fade)?)', '[0-9.]+ \/ [0-9.]+'\]/g)];
