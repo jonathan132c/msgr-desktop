@@ -1,0 +1,38 @@
+# MSGR-33.5-DESKTOP broken-candidate guard proofs: node --test --test-reporter=tap <suite>
+# Node 26.13.1 on darwin-arm64
+## test/group-disband-capability.test.mjs disband-check: exit 1; red: MSGR-33.5 AC1: a forged groups.disband by a member (and a pending member) answers forbidden in main with ZERO network calls and changes nothing
+ok 1 - the registry gains groups.disband LAST: an opaque ref in, a closed state word out; the preload, the record and main.ts compose it
+ok 2 - whole-call refusals: malformed or extra fields, a non-group chat, a group id and a foreign sender never reach the service or the relay
+not ok 3 - MSGR-33.5 AC1: a forged groups.disband by a member (and a pending member) answers forbidden in main with ZERO network calls and changes nothing
+ok 4 - an unlisted chat answers unavailable with ZERO requests; an unlinked service answers unavailable; an admin's answer carries no aci, group id or key
+ok 5 - response bounds: a handler answering a state off the closed list, an extra field or another schema version is refused; the five words are accepted
+ok 6 - MSGR-33.5 AC5 (static): the disband service, its boundary, the client's DELETE and the renderer part log nothing; THE privileged check precedes the DELETE; one renderer send site
+# tests 6
+# pass 5
+# fail 1
+## test/group-disband-send.test.mjs disband-own: exit 1; red: MSGR-33.5 AC3: one DELETE, then one groupDisband 1:1 (type ciphertext, PUT /v1/messages/aci) to every device of every other roster member; the store holds nothing of the group | MSGR-33.5 AC3: every other own device gets the document too (a second one learned from the relay 409) and the sending device never does
+not ok 1 - MSGR-33.5 AC3: one DELETE, then one groupDisband 1:1 (type ciphertext, PUT /v1/messages/aci) to every device of every other roster member; the store holds nothing of the group
+not ok 2 - MSGR-33.5 AC3: every other own device gets the document too (a second one learned from the relay 409) and the sending device never does
+ok 3 - MSGR-33.5 AC3: a member with two devices gets one groupDisband per device
+ok 4 - MSGR-33.5 AC3: a pending member of the stored roster is no recipient: no key fetch, no PUT
+# tests 4
+# pass 2
+# fail 2
+## test/group-disband-capability.test.mjs production (no candidate): exit 0; red: none
+ok 1 - the registry gains groups.disband LAST: an opaque ref in, a closed state word out; the preload, the record and main.ts compose it
+ok 2 - whole-call refusals: malformed or extra fields, a non-group chat, a group id and a foreign sender never reach the service or the relay
+ok 3 - MSGR-33.5 AC1: a forged groups.disband by a member (and a pending member) answers forbidden in main with ZERO network calls and changes nothing
+ok 4 - an unlisted chat answers unavailable with ZERO requests; an unlinked service answers unavailable; an admin's answer carries no aci, group id or key
+ok 5 - response bounds: a handler answering a state off the closed list, an extra field or another schema version is refused; the five words are accepted
+ok 6 - MSGR-33.5 AC5 (static): the disband service, its boundary, the client's DELETE and the renderer part log nothing; THE privileged check precedes the DELETE; one renderer send site
+# tests 6
+# pass 6
+# fail 0
+## test/group-disband-send.test.mjs production (no candidate): exit 0; red: none
+ok 1 - MSGR-33.5 AC3: one DELETE, then one groupDisband 1:1 (type ciphertext, PUT /v1/messages/aci) to every device of every other roster member; the store holds nothing of the group
+ok 2 - MSGR-33.5 AC3: every other own device gets the document too (a second one learned from the relay 409) and the sending device never does
+ok 3 - MSGR-33.5 AC3: a member with two devices gets one groupDisband per device
+ok 4 - MSGR-33.5 AC3: a pending member of the stored roster is no recipient: no key fetch, no PUT
+# tests 4
+# pass 4
+# fail 0

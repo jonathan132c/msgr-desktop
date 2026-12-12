@@ -447,12 +447,14 @@ def cmd_status(args):
     now = time.time()
     # wait_max/slots_source: consumers (the dashboard feed) must never hard-code 45 or assume the
     # slots figure is fleet truth — it is resolved in THIS process's environment. Waiters list in
-    # the queue's own FIFO order (_order_key), not by rounded age, which ties.
+    # the queue's own FIFO order (_order_key), not by rounded age, which ties. resource_wait_max is
+    # the limit _acquire gives a waiter that carries a resource (it then defers, no command started).
+    from test_resources import queue_seconds
     from testq_policy import CAPACITY, units
     usage = {k: sum(units(r)[k] for _, r in live_h) for k in CAPACITY}
     state = {"resource_capacities": CAPACITY, "resource_usage": usage, "slots": max_slots(), "cores": cores(), "load1": load1(), "resource_capacity": CAPACITY['build'],
              "slots_source": "env" if _int_env("TESTQ_MAX_SLOTS", 0) else "cores",
-             "wait_max": _int_env("TESTQ_WAIT_MAX", 45),
+             "wait_max": _int_env("TESTQ_WAIT_MAX", 45), "resource_wait_max": queue_seconds(),
              "load_valve_armed": bool(str(os.environ.get("TESTQ_LOAD_RATIO", "")).strip()),
              "dir": state_dir(), "holders": _rows(live_h, now),
              "waiters": _rows(sorted(live_w, key=lambda w: _order_key(*w)), now)}

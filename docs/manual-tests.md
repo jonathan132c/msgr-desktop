@@ -25,3 +25,25 @@ After merge to `main`, observe one completed nightly run:
 5. Confirm the run's conclusion follows the unit step (a failing unit test fails the run).
 
 Record the run URL, date and result here, then change the status to PASSED or FAILED.
+
+## MSGR-27.15-DESKTOP: received bubble and accent surfaces on a live window
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/received-bubble.test.mjs` (the production stylesheets resolved in all
+six System / Light / Dark contexts), the measured recv fade in the layout report's `emojiOnly` rows
+(re-derived by `test/workspace-layout.test.mjs`), and the unedited `test/appearance*.test.mjs` and
+`test/press.test.mjs`. It cannot show a person the window switching live.
+
+1. `npm run build`, then start the app against a linked test account with a direct chat holding a
+   received text, a received emoji-only message, a received file and a sent text, and a verified contact.
+2. Compare against the claude.ai artboard `6e4ee4787142` and the DesignSystemMonochrome export
+   (line 116): the received bubble is the soft grey fade (dark `#4A5358` to `#3E464B`, light `#E4E8E1`
+   to `#D5DAD3`) with a legible timestamp; the emoji-only row has no bubble; the sent bubble, the
+   primary buttons and the verified seal are the accent fade, the seal's check on-accent and its ring
+   the window background.
+3. Switch Settings > Appearance between System, Light and Dark at runtime (and flip the OS scheme under
+   System): every surface above updates without relaunching.
+4. Turn on the OS Reduce motion setting and press a button: it does not animate its growth.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED.

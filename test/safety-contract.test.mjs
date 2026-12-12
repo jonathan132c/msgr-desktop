@@ -78,3 +78,14 @@ test('the reducer is last-writer-wins per peer: newer wins, equal or older is a 
   assert.equal(accountReducers.verifySync(applied, { ...doc, timestamp: doc.timestamp - 1, identityKey: Buffer.alloc(33, 5).toString('base64') }, 'own'), null);
   assert.ok(accountReducers.verifySync(applied, { ...doc, timestamp: doc.timestamp + 1, identityKey: Buffer.alloc(33, 5).toString('base64') }, 'own'));
 });
+
+test('MSGR-30.3: identityKey \'\' (Mark as verified turned off on an own device) is accepted and, newer, supersedes the key last-writer-wins', () => {
+  const off = { ...doc, timestamp: doc.timestamp + 1, identityKey: '' };
+  const bytes = encodeAccountDocument(off);
+  assert.deepEqual(bytes, pad(Buffer.from(canonical(off), 'utf8')));
+  assert.deepEqual(decodeAccountDocument(bytes), off);
+  for (const b of [{ ...off, identityKey: ' ' }, { ...off, identityKey: null }, { ...off, identityKey: false }]) assert.equal(decodeAccountDocument(pad(Buffer.from(canonical(b), 'utf8'))), null, JSON.stringify(b));
+  const state = { format: 'msgr-account-state/1', versions: accountReducers.verifySync({ format: 'msgr-account-state/1', versions: {} }, doc, 'own').set };
+  assert.deepEqual(accountReducers.verifySync(state, off, 'own').set, { [`verify:${peerAci}`]: [off.timestamp, ''] });
+  assert.equal(accountReducers.verifySync(state, { ...off, timestamp: doc.timestamp - 1 }, 'own'), null, 'an older turn-off never clears a newer verify');
+});

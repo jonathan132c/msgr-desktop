@@ -1,0 +1,89 @@
+# MSGR-6.11-DESKTOP broken-candidate guard proof: one guarantee removed per candidate from a tmpdir copy of src/renderer (MSGR_RENDERER_SRC), the named tests run
+# Node 26.13.1 on darwin-arm64; each named test must be RED, the production run GREEN
+## C1 group gate dropped (every chat draws an author): exit 1; red: MSGR-6.11 AC2 a direct chat and Note to Self draw no author line, though their rows carry a sender | MSGR-6.11 AC3 a group preview column re-derives with ITS chat's kind: its new bubble has the author, the active direct chat's rows none
+✖ MSGR-6.11 AC2 a direct chat and Note to Self draw no author line, though their rows carry a sender
+✖ MSGR-6.11 AC3 a group preview column re-derives with ITS chat's kind: its new bubble has the author, the active direct chat's rows none
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+## C2 outgoing guard dropped (an own group bubble draws "You"): exit 1; red: MSGR-6.11 AC2 an own bubble (sent, and the optimistic one) and a system row in a group draw no author line
+✖ MSGR-6.11 AC2 an own bubble (sent, and the optimistic one) and a system row in a group draw no author line
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+## C3 '' sender guard dropped (an empty line is drawn): exit 1; red: MSGR-6.11 AC2 / AC3 a sender who is no participant ('') draws no line, and leaving or rejoining the roster updates the SAME row in place
+✖ MSGR-6.11 AC2 / AC3 a sender who is no participant ('') draws no line, and leaving or rejoining the roster updates the SAME row in place
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+## C4 lead() without msg-author (text / file index shifted): exit 1; red: MSGR-6.11 AC1 group attachment and voice bubbles show the author; the file block keeps its place, states, thumbnail and voice mark | MSGR-6.11 AC4 R1 a kept group row's re-derive rewrites its TEXT and file block, never the author (lead() counts it)
+✖ MSGR-6.11 AC1 group attachment and voice bubbles show the author; the file block keeps its place, states, thumbnail and voice mark
+✖ MSGR-6.11 AC4 R1 a kept group row's re-derive rewrites its TEXT and file block, never the author (lead() counts it)
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+## C5 reconcile no longer repaints the author in place: exit 1; red: MSGR-6.11 AC2 / AC3 a sender who is no participant ('') draws no line, and leaving or rejoining the roster updates the SAME row in place | MSGR-6.11 AC3 a member's profile name change shows on the next re-derive: same node, no reopen, a moved revision | MSGR-6.11 AC3 a changed synced username shows on the next re-derive, in place | MSGR-6.11 AC3 / AC4 R7 a sender change and a quote added in place keep the author FIRST, on the same node
+✖ MSGR-6.11 AC2 / AC3 a sender who is no participant ('') draws no line, and leaving or rejoining the roster updates the SAME row in place
+✖ MSGR-6.11 AC3 a member's profile name change shows on the next re-derive: same node, no reopen, a moved revision
+✖ MSGR-6.11 AC3 a changed synced username shows on the next re-derive, in place
+✖ MSGR-6.11 AC3 / AC4 R7 a sender change and a quote added in place keep the author FIRST, on the same node
+ℹ tests 4
+ℹ pass 0
+ℹ fail 4
+## C6 toasts.js drops the column's ref (the active chat's kind decides): exit 1; red: MSGR-6.11 AC3 a group preview column re-derives with ITS chat's kind: its new bubble has the author, the active direct chat's rows none
+✖ MSGR-6.11 AC3 a group preview column re-derives with ITS chat's kind: its new bubble has the author, the active direct chat's rows none
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+## C7 quote.js textOf no longer skips the author line: exit 1; red: MSGR-6.11 AC4 R2 the quote chip of a group row quotes the message text, attributed to data-sender, never the author line
+✖ MSGR-6.11 AC4 R2 the quote chip of a group row quotes the message text, attributed to data-sender, never the author line
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+## C8a preview.js textOf no longer skips the author line: exit 1; red: MSGR-6.11 AC4 R3 a link preview card of a group row is asked for, and sits after the author (and the quote) before the text
+✖ MSGR-6.11 AC4 R3 a link preview card of a group row is asked for, and sits after the author (and the quote) before the text
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+## C8b preview.js inserts the card before the author line: exit 1; red: MSGR-6.11 AC4 R3 a link preview card of a group row is asked for, and sits after the author (and the quote) before the text
+✖ MSGR-6.11 AC4 R3 a link preview card of a group row is asked for, and sits after the author (and the quote) before the text
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+## C9 reconcile inserts a new quote at children[0] (before the author): exit 1; red: MSGR-6.11 AC3 / AC4 R7 a sender change and a quote added in place keep the author FIRST, on the same node
+✖ MSGR-6.11 AC3 / AC4 R7 a sender change and a quote added in place keep the author FIRST, on the same node
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+## C10 bubble() no longer paints the author (a built row has none): exit 1; red: MSGR-6.11 AC1 group text bubbles show the sender exactly as messages.list names it, ahead of the text | MSGR-6.11 AC4 the bubble's accessible text names the sender before the message text (plain and quoting group rows)
+✖ MSGR-6.11 AC1 group text bubbles show the sender exactly as messages.list names it, ahead of the text
+✖ MSGR-6.11 AC4 the bubble's accessible text names the sender before the message text (plain and quoting group rows)
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+## C11 a navigated window is built without the group kind: exit 1; red: MSGR-6.11 AC1 a navigated window (a quote or search result opened) builds the group rows with their author lines too
+✖ MSGR-6.11 AC1 a navigated window (a quote or search result opened) builds the group rows with their author lines too
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+## production (no candidate): exit 0; red: none
+✔ MSGR-6.11 AC1 group text bubbles show the sender exactly as messages.list names it, ahead of the text
+✔ MSGR-6.11 AC2 a direct chat and Note to Self draw no author line, though their rows carry a sender
+✔ MSGR-6.11 AC2 an own bubble (sent, and the optimistic one) and a system row in a group draw no author line
+✔ MSGR-6.11 AC2 / AC3 a sender who is no participant ('') draws no line, and leaving or rejoining the roster updates the SAME row in place
+✔ MSGR-6.11 AC3 a member's profile name change shows on the next re-derive: same node, no reopen, a moved revision
+✔ MSGR-6.11 AC3 a changed synced username shows on the next re-derive, in place
+✔ MSGR-6.11 AC3 a group preview column re-derives with ITS chat's kind: its new bubble has the author, the active direct chat's rows none
+✔ MSGR-6.11 AC1 group attachment and voice bubbles show the author; the file block keeps its place, states, thumbnail and voice mark
+✔ MSGR-6.11 AC1 a navigated window (a quote or search result opened) builds the group rows with their author lines too
+✔ MSGR-6.11 AC4 the bubble's accessible text names the sender before the message text (plain and quoting group rows)
+✔ MSGR-6.11 AC4 R1 a kept group row's re-derive rewrites its TEXT and file block, never the author (lead() counts it)
+✔ MSGR-6.11 AC4 R2 the quote chip of a group row quotes the message text, attributed to data-sender, never the author line
+✔ MSGR-6.11 AC4 R3 a link preview card of a group row is asked for, and sits after the author (and the quote) before the text
+✔ MSGR-6.11 AC4 R5 reaction chips of a group row follow the other parts, repainted in place, the author still first
+✔ MSGR-6.11 AC4 R6 an emoji-only group row is still tagged, its text span right after the author line
+✔ MSGR-6.11 AC3 / AC4 R7 a sender change and a quote added in place keep the author FIRST, on the same node
+✔ MSGR-6.11 the shipped CSS draws the author above the quote and file block, wraps a long name, and keeps the MSGR-14.28 rule
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0

@@ -9,8 +9,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { envelopeTypes } from '../dist/main/delivery-codec.js';
+import * as codec from '../dist/main/messages-codec.js';
 import { decodePeerDocument, storyBackgrounds, storyFonts, storyKind, storyOptional, storyWire } from '../dist/main/messages-codec.js';
-import { canonicalJson, pad } from '../dist/main/sync-codec.js';
+import { canonicalJson, pad, unpad } from '../dist/main/sync-codec.js';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -134,4 +135,55 @@ test('MSGR-23.4: the contract record declares the story receive side with its ve
   assert.deepEqual(story.requires.wire['text.font'].enum, [...storyFonts]);
   assert.match(record.receiveSide.storage, /PER STORY inbox\/story\/<authorAci>\.<timestamp> msgr-story\/1/);
   assert.match(record.receiveSide.expiry, /attachment-thumb.*BEFORE.*story record/);
+});
+
+// MSGR-23.20-DESKTOP (tests named MSGR-23.20): the SEND side of the same kind. encodeStory is read through the module namespace so
+// a pre-fix build (no such export) fails these assertions one by one instead of failing the whole file's import.
+const story = { body: 'Rally at noon', background: '#3E6B14', font: 'display' };
+test('MSGR-23.20: encodeStory reproduces the shared story-text vector byte for byte, in the producer\'s field order (not sorted keys)', () => {
+  assert.equal(typeof codec.encodeStory, 'function', 'messages-codec.ts exports encodeStory');
+  const { line } = vector('story-text'), expected = Buffer.from(line, 'utf8');
+  const padded = codec.encodeStory(1767225600000, story, { caption: 'See you there', link: 'https://example.org/rally' });
+  assert.equal(padded.length, 320); assert.deepEqual(padded, pad(expected));
+  assert.equal(Buffer.compare(padded.subarray(0, 189), expected), 0, '189 bytes, the vector exactly');
+  assert.notDeepEqual(padded, pad(Buffer.from(canonicalJson(JSON.parse(line)), 'utf8')), 'canonicalJson would sort the keys: the producer\'s order is kept');
+  assert.deepEqual(decodePeerDocument(padded), decode(line), 'and reads back as the receive side reads the vector');
+});
+
+test('MSGR-23.20: the AC1 document (Moss, display, no caption or link) is the vector\'s shape without its optional fields', () => {
+  assert.equal(typeof codec.encodeStory, 'function', 'messages-codec.ts exports encodeStory');
+  const body = 'Moving day is Sunday. Pizza for anyone with a dolly.', padded = codec.encodeStory(1767225600123, { body, background: '#3E6B14', font: 'display' });
+  const expected = Buffer.from(`{"v":1,"kind":"story","timestamp":1767225600123,"text":{"body":"${body}","background":"#3E6B14","font":"display"}}`, 'utf8');
+  assert.deepEqual(padded, pad(expected));
+  assert.deepEqual(decodePeerDocument(padded), { kind: 'story', timestamp: 1767225600123, text: { body, background: '#3E6B14', font: 'display' }, attachment: null, caption: null, link: null, groupId: null });
+});
+
+test('MSGR-23.20: encodeStory refuses whatever a receiver would reject or the composer cannot send (blank / 701 characters, off-set background / font, non-https link, bad timestamp)', () => {
+  assert.equal(codec.maxStoryBodyLength, 700);
+  assert.ok(codec.encodeStory(1, { ...story, body: 'x'.repeat(700) }).length > 0, '700 characters is the bound, inclusive');
+  for (const [name, args] of [['blank', [1, { ...story, body: '  \n ' }]], ['701', [1, { ...story, body: 'x'.repeat(701) }]], ['background', [1, { ...story, background: '#3e6b14' }]],
+    ['font', [1, { ...story, font: 'serif' }]], ['http link', [1, story, { link: 'http://example.org' }]], ['not a url', [1, story, { link: 'example.org' }]],
+    ['long link', [1, story, { link: `https://example.org/${'a'.repeat(2048)}` }]], ['timestamp', [-1, story]], ['caption', [1, story, { caption: 7 }]]]) {
+    assert.throws(() => codec.encodeStory(...args), /story refused/, name);
+  }
+});
+
+test('MSGR-23.20: the contract record declares the story send side against the docs/content-schema.md vector shared with MSGR-23.4, Android and iOS', () => {
+  const text = read('contracts/msgr-23-20-desktop.yaml'), record = parseYamlSubset(text.replace(/^exposes: \[\]$/m, ''));
+  assert.equal(record.key, 'MSGR-23.20-DESKTOP'); assert.match(text, /^exposes: \[\]$/m);
+  assert.deepEqual(record.exposedSurface.capabilities, ['stories.post']);
+  assert.equal(record.exposedSurface.registrationApi, false); assert.equal(record.exposedSurface.recoveryKeyApi, false);
+  const [envelope, kind] = record.dependsOn;
+  assert.deepEqual(envelope.requires.wire.type.enum, [...envelopeTypes]); assert.equal(kind.name, 'content-document-story');
+  assert.deepEqual(kind.requires.fields, Object.keys(storyWire));
+  assert.deepEqual(kind.requires.vectors, storyNames, 'the same four vectors: no fifth story vector is added');
+  assert.deepEqual([...schema.keys()].filter((name) => name.startsWith('story-')), storyNames);
+  // The declared order is the order encodeStory emits (read back from its bytes, every optional field present).
+  const emitted = JSON.parse(unpad(codec.encodeStory(1, story, { caption: 'c', link: 'https://example.org' })).toString('utf8'));
+  assert.deepEqual(record.sendSide.fieldOrder, Object.keys(emitted)); assert.deepEqual(record.sendSide.textFieldOrder, Object.keys(emitted.text));
+  assert.equal(record.sendSide.vector, 'story-text');
+  assert.match(record.sendSide.envelope, /envelope type story via delivery\.ts sendNow/);
+  assert.match(record.sendSide.correction, /messages-policy\.ts correctDirectDevices/);
+  assert.match(record.sendSide.audience, /stories\.ts myStoryAudience.*acceptedDirect/);
+  assert.match(record.prerequisites.deferredObservations, /NOT established here: a live phone receiving a desktop-posted story/);
 });

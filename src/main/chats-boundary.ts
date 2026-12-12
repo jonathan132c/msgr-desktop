@@ -1,5 +1,6 @@
 import type { Chats, ChatMember, ChatRow, PickerContact } from './chats.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
+import { calendarBucket } from './calendar-days.js';
 
 /**
  * The chat list capabilities (MSGR-13.2-DESKTOP), reached only through dispatchCapability(). They return no aci, number,
@@ -9,7 +10,11 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  * (MSGR-22.5-DESKTOP) the boolean `composing`: the direct peer is typing and may show it now (typing.ts rowRefs(); no name or
  * aci; not named `typing`, since no capability field may contain "pin", as privacy.status's `indicators`); MSGR-22.3-DESKTOP:
  * the REQUIRED string `composingPhrase`, '' for a direct or idle row, a typing group row's copy ("Ines is typing", "Ines and
- * Jonas are typing", "3 people are typing": first names only, never an aci).
+ * Jonas are typing", "3 people are typing": first names only, never an aci); MSGR-30.3-DESKTOP: the REQUIRED boolean `verified`, on a row
+ * and on a picker contact: the contact's safety number is marked verified now (safety-numbers.ts verifiedPeers(), ONE read for the direct
+ * rows' peers and the contacts together; no aci or key crosses). Only a DIRECT row with a peer can be verified: a group, Note to Self, a
+ * missing row, an unavailable reader and a reader that throws are all false. It is digested into chats.status's revision, so a
+ * verification change (here, the phone, a superseding verify or a safety number change) moves the revision once.
  *   - chats.status: linked, how many rows / message requests / picker contacts, and a `revision` that changes whenever
  *     anything a row or the picker shows changes, or a row's activity token moves (MSGR-19.3-DESKTOP: the renderer
  *     refetches rows only then, and its in-app notifications look for new messages only then);
@@ -28,16 +33,15 @@ export const maxListedChats = 500, maxPickerContacts = 1000;
 const maxPreview = 80;
 const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const two = (n: number) => String(n).padStart(2, '0');
-const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-/** Local time: "HH:MM" today (or ahead of us), "Yesterday", a weekday within the week, else "D Mon" (+ year if not this year). */
+/** Local time: "HH:MM" today (or ahead of us), "Yesterday", a weekday within the week, else "Mon D" (+ ", YYYY" if not this year).
+ * MSGR-34.4-DESKTOP: the cutoffs are calendar-days.ts calendarBucket(), their one owner. */
 export function timeLabel(at: number | null, now: number): string {
   if (at === null) return '';
-  const d = new Date(at), today = new Date(now);
-  const daysAgo = Math.round((midnight(today) - midnight(d)) / 86_400_000);
-  if (daysAgo <= 0) return `${two(d.getHours())}:${two(d.getMinutes())}`;
-  if (daysAgo === 1) return 'Yesterday';
-  if (daysAgo < 7) return days[d.getDay()] ?? '';
-  return `${d.getDate()} ${months[d.getMonth()] ?? ''}${d.getFullYear() === today.getFullYear() ? '' : ` ${d.getFullYear()}`}`;
+  const d = new Date(at), { bucket, otherYear } = calendarBucket(at, now);
+  if (bucket === 'today') return `${two(d.getHours())}:${two(d.getMinutes())}`;
+  if (bucket === 'yesterday') return 'Yesterday';
+  if (bucket === 'days2to6') return days[d.getDay()] ?? '';
+  return `${months[d.getMonth()] ?? ''} ${d.getDate()}${otherYear ? `, ${d.getFullYear()}` : ''}`;
 }
 /** The draft's first non-empty line, whitespace collapsed, at most maxPreview characters. */
 const preview = (text: string) => {
@@ -45,21 +49,31 @@ const preview = (text: string) => {
   return line.length > maxPreview ? `${line.slice(0, maxPreview - 1)}…` : line;
 };
 type ListView = CapabilityContract['chats.list']['response'];
-const view = (r: ChatRow, now: number, activity: number, phrase: string | undefined): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title, kind: r.kind, onTop: r.pinned,
-  timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: preview(r.draft), activity,
-  composing: phrase !== undefined, composingPhrase: phrase ?? '' });
+const view = (r: ChatRow, now: number, activity: number, phrase: string | undefined, verified: boolean, allowsShots: boolean): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title,
+  kind: r.kind, onTop: r.pinned, timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: preview(r.draft), activity,
+  composing: phrase !== undefined, composingPhrase: phrase ?? '', verified, allowsShots });
 const missing: ListView = Object.freeze({ schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '', unreadCount: 0,
-  mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '' });
+  mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false, allowsShots: false });
 /** MSGR-22.5-DESKTOP: the typing service's chat-list read (MSGR-22.3-DESKTOP: typing.ts rowViews(), ref -> group phrase or ''). */
 export type ChatsTyping = Readonly<{ rowViews(members?: readonly ChatMember[]): ReadonlyMap<string, string> }>;
+/** MSGR-30.3-DESKTOP: safety-numbers.ts verifiedPeers() (main process only): the subset of the asked acis whose safety number is marked verified now. */
+export type ChatsVerified = Readonly<{ verifiedPeers(acis: readonly string[]): ReadonlySet<string> }>;
+/**
+ * MSGR-33.8-DESKTOP: profile.ts allowsShots() (main process only): the subset of the asked acis whose stored profile carries the "allow
+ * screenshots" flag. derive() asks ONCE, for the same deduped acis as verifiedPeers(); only a DIRECT row's peer or a picker contact can
+ * show it (a group, Note to Self, a missing row, a reader that throws or answers anything but a Set show nobody). Digested into the revision.
+ */
+export type ChatsShots = Readonly<{ allowsShots(acis: readonly string[]): ReadonlySet<string> }>;
 /** 32-bit FNV-1a: a change detector over what the rows show, not a secret. */
 const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0; return h; };
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
 
-type Snapshot = { linked: boolean; rows: readonly ListView[]; requests: number; contacts: readonly PickerContact[]; revision: number };
+type SnapshotContact = PickerContact & Readonly<{ verified: boolean; allowsShots: boolean }>;
+type Snapshot = { linked: boolean; rows: readonly ListView[]; requests: number; contacts: readonly SnapshotContact[]; revision: number };
 
 export function chatsBoundary(chats: () => Chats, now: () => number, profileRevision: () => number = () => 0,
-  typing: () => ChatsTyping | null = () => null): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
+  typing: () => ChatsTyping | null = () => null, verified: () => ChatsVerified | null = () => null,
+  shots: () => ChatsShots | null = () => null): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
   let snapshot: Snapshot | null = null, tokens = 0;
   // MSGR-19.3-DESKTOP: a row's `activity` is an opaque per-launch token, never a time: it takes the next number whenever
   // the row's latest activity time moves (rows that moved together numbered oldest first), so the renderer can see which
@@ -81,8 +95,28 @@ export function chatsBoundary(chats: () => Chats, now: () => number, profileRevi
     let typingViews: ReadonlyMap<string, string> = new Map();
     // MSGR-11.213-DESKTOP nit 2: the members overview() already built, so a poll while anyone types builds the list ONCE.
     try { typingViews = typing()?.rowViews(o.members) ?? typingViews; } catch { /* fail closed */ }
-    const rows = listed.map((r, i) => view(r, at, activity[i] ?? 0, typingViews.get(r.ref))), requests = o.requests;
-    const contacts = o.contacts.slice(0, maxPickerContacts);
+    // MSGR-30.3-DESKTOP: ONE verifiedPeers() read for the direct rows' peers and the picker contacts (never a second chat-list build), so a
+    // verification change moves the digest below exactly once. A group or Note to Self row has no aci here and is never verified, and an
+    // unavailable reader verifies nobody (fail closed).
+    const directAci = (i: number): string | null => (listed[i]?.kind === 'direct' ? o.members[i]?.aci ?? null : null);
+    const contactAcis = o.contactAcis.slice(0, maxPickerContacts);
+    let verifiedAcis: ReadonlySet<string> = new Set();
+    try {
+      // MSGR-11.243-DESKTOP nit 3: a peer who is a direct row AND a picker contact is asked once (the answer is a Set, so rows, contacts
+      // and the revision are unchanged), so each peer is evaluated once per poll.
+      const answer = verified()?.verifiedPeers([...new Set([...listed.flatMap((_, i) => directAci(i) ?? []), ...contactAcis])]);
+      if (answer instanceof Set) verifiedAcis = answer;
+    } catch { /* nobody verified */ }
+    // MSGR-33.8-DESKTOP: ONE allowsShots() read over the same deduped acis; a reader that throws or answers anything but a Set shows nobody.
+    let shotsAcis: ReadonlySet<string> = new Set();
+    try {
+      const answer = shots()?.allowsShots([...new Set([...listed.flatMap((_, i) => directAci(i) ?? []), ...contactAcis])]);
+      if (answer instanceof Set) shotsAcis = answer;
+    } catch { /* nobody shows the dot */ }
+    const rows = listed.map((r, i) => { const aci = directAci(i);
+      return view(r, at, activity[i] ?? 0, typingViews.get(r.ref), aci !== null && verifiedAcis.has(aci), aci !== null && shotsAcis.has(aci)); }), requests = o.requests;
+    const contacts = o.contacts.slice(0, maxPickerContacts).map((c, i): SnapshotContact =>
+      Object.freeze({ ...c, verified: verifiedAcis.has(contactAcis[i] ?? ''), allowsShots: shotsAcis.has(contactAcis[i] ?? '') }));
     // MSGR-19.3-DESKTOP: rows carry the activity token, so a message that leaves a row looking the same (the same minute, an
     // unread count read back to where it was) still moves the revision once.
     snapshot = { linked: o.linked, rows, requests, contacts, revision: fnv(JSON.stringify([rows, requests, contacts, profileRevision()])) };
@@ -104,7 +138,8 @@ export function chatsBoundary(chats: () => Chats, now: () => number, profileRevi
     'chats.list': ({ index }: { index: number }) => (inRange(index, maxListedChats) ? current().rows[index] : undefined) ?? missing,
     'chats.contact': ({ index }: { index: number }) => {
       const contact = inRange(index, maxPickerContacts) ? current().contacts[index] : undefined;
-      return contact ? { schemaVersion: 1, found: true, ref: contact.ref, name: contact.name } : { schemaVersion: 1, found: false, ref: '', name: '' };
+      return contact ? { schemaVersion: 1, found: true, ref: contact.ref, name: contact.name, verified: contact.verified, allowsShots: contact.allowsShots }
+        : { schemaVersion: 1, found: false, ref: '', name: '', verified: false, allowsShots: false };
     },
     'chats.start': async ({ ref }: { ref: string }) => {
       const row = await chats().start(ref);

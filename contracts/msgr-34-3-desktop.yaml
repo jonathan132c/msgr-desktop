@@ -1,0 +1,46 @@
+# Blackboard contract record for MSGR-34.3-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/time-gaps.test.mjs pins the rule and the formatter (src/main/time-gaps.ts); test/search-capability.test.mjs pins the widened
+# messages.list schema to src/main/security.ts and the dispatcher's re-derivation; test/time-gaps-ui.test.mjs proves the separators in the
+# DOM through the production path; test/layout/time-gaps.mjs measures the gaps and the separator's style in Electron, re-derived by
+# test/time-gaps-layout.test.mjs.
+key: MSGR-34.3-DESKTOP
+
+# The rule (src/main/time-gaps.ts, the ONE owner; built on calendar-days.ts, no day arithmetic of its own). d = this message's send time minus the
+# previous message's (the first row of a 200-row window follows the live message just before the window; none = the conversation's first).
+rule:
+  default: 'd < 20 min (also an equal or earlier timestamp: out-of-order sender clocks): the existing 12 px gap, no label'
+  wide: '20 min <= d <= 2 h (INCLUSIVE both ends): 12 px (the desktop default gap), no label'
+  pause: 'd > 2 h (STRICT), and the first message of a conversation: 20 px above a separator carrying the day-and-time label, 12 px between the separator and its message'
+  kinds: 'the same for incoming and outgoing messages and every kind the list renders (text, attachment, voice, video, system timer / notice rows)'
+
+# The label: local 24-hour HH:MM after U+00B7 flanked by spaces.
+label:
+  today: 'Today · 14:02'
+  yesterday: 'Yesterday · 23:30   (the previous local calendar day, even under 24 h)'
+  days2to6: 'Monday · 14:02   (the full weekday)'
+  days7plus: 'Thursday, Dec 3 · 14:02   (weekday, month day without a leading zero; ", 2025" only when not now''s year)'
+  grammar: 'validated by the dispatcher (security.ts, time-gaps.ts timeGapsResponseOk), at most 64 characters'
+
+exposedSurface:
+  capabilities: []
+  widenedResponses:
+    - messages.list.gapAbove
+    - messages.list.dayLabel
+  registrationApi: false
+  recoveryKeyApi: false
+# messages.list {index} -> {..., gapAbove: string, dayLabel: string}: BOTH REQUIRED. gapAbove is default | wide | pause ('' only on a found: false
+# row); dayLabel is non-empty exactly when gapAbove is pause ('' otherwise and on a found: false row). The dispatcher re-derives both and refuses
+# the whole answer on an unknown word, a label on a non-pause row, a pause row without one, an off-grammar or over-long label, or a missing field.
+# No timestamp crosses (MSGR-19.3-DESKTOP): the main process computes the tier and the label, the renderer only places them.
+
+consumes:
+  calendarBucket: 'src/main/calendar-days.ts (MSGR-34.4-DESKTOP), unchanged: the single owner of the today / yesterday / 2-6 days / 7+ days and other-year cutoffs'
+
+localState:
+  stored: 'nothing: derived per messages.open build from the window''s send times and Transcript.before; the revision needs no new part (the label changes only at a local-day boundary, already in the revision)'
+  renderer: 'no new authority: time-gaps.js (window.msgrTimeGaps.place) tags a row data-gap wide | pause and puts one div.msg-separator[role=separator] with textContent / aria-label from the label; textContent only'
+
+namedGaps:
+  artboardDivergence: 'TimeGapsDesktop.dc.html gives the unlabelled 14:05 bubble margin-top 8px (a 20 px gap after 25 minutes); the ticket''s normative 12 px for that tier equals the desktop default gap, so `wide` is measurably identical to `default` on desktop and the ticket''s value is followed (time-gaps.css)'
+  motion: 'no motion artboard for a separator: it takes no part in the arrival animation'
+  pending: 'an unanswered optimistic send has no label until the main process answers it (it then gets its separator in place)'

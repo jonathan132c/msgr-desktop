@@ -48,7 +48,7 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-13.1-DESKTOP: the workspace's renderer UI-state script (no authority) and its theme file, loaded by the entrypoint.
   'src/renderer/ui.js', 'src/renderer/workspace.css',
   // MSGR-13.2-DESKTOP: the chat list module and boundary main.ts composes at launch, and the chat list / New message script.
-  'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/renderer/chats.js',
+  'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/main/calendar-days.ts', 'src/renderer/chats.js',
   'src/main/profile.ts', 'src/main/profile-codec.ts', 'src/main/profile-boundary.ts', 'src/renderer/profile.js',
   // MSGR-13.3-DESKTOP: the on-device search module and boundary main.ts composes at launch, and the search script.
   'src/main/search.ts', 'src/main/search-api.ts', 'src/main/search-boundary.ts', 'src/renderer/search.js',
@@ -132,7 +132,17 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-15.4-DESKTOP: the member service, its boundary and the members / leave renderer script.
   'src/main/groups-members.ts', 'src/main/groups-members-boundary.ts', 'src/renderer/groups-members.js',
   // MSGR-18.3-DESKTOP: the contact profile's renderer script and its theme file, loaded by the entrypoint.
-  'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css']);
+  'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css',
+  // MSGR-23.20-DESKTOP: the story poster main.ts composes at launch, the stories channel shapes, and New story's script and theme file.
+  'src/main/stories-post.ts', 'src/main/stories-security.ts', 'src/renderer/story-compose.js', 'src/renderer/story-compose.css',
+  // MSGR-23.19-DESKTOP: the My story row's own-story store / answer, its script and its ring / plus / preview styles.
+  'src/main/story-media.ts', 'src/renderer/story-media.js', 'src/renderer/story-media.css',
+  // MSGR-23.22-DESKTOP: the custom-list service main.ts composes at launch (the sealed list record) and its typed boundary.
+  'src/main/story-lists.ts', 'src/main/story-lists-boundary.ts',
+  // MSGR-23.10-DESKTOP: the group-audience service and boundary main.ts composes at launch, and the story lane messages.ts hands out.
+  'src/main/story-groups.ts', 'src/main/story-groups-boundary.ts', 'src/main/story-lane.ts',
+  // MSGR-33.5-DESKTOP: the disband service and its boundary main.ts composes at launch.
+  'src/main/group-disband-send.ts', 'src/main/group-disband-boundary.ts']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

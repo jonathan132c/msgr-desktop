@@ -107,7 +107,7 @@ export function signedTransfer(requester: Requester = httpsRequest as unknown as
 /** The MIME type a picked file is labelled with (by extension; anything else is a generic file). */
 const types: Readonly<Record<string, string>> = Object.freeze({ '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif',
   '.webp': 'image/webp', '.heic': 'image/heic', '.pdf': 'application/pdf', '.txt': 'text/plain', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4',
-  '.mov': 'video/quicktime', '.zip': 'application/zip' });
+  '.mov': 'video/quicktime', '.webm': 'video/webm', '.m4v': 'video/mp4', '.zip': 'application/zip' });
 export const contentTypeFor = (name: string) => types[extname(name).toLowerCase()] ?? 'application/octet-stream';
 export type PickedFile = Readonly<{ name: string; type: string; size: number; chunks: () => AsyncGenerator<Buffer> }>;
 /** Structural main-process file ports; a read spy observes the actual allocation, including an unread suffix. */
@@ -190,7 +190,7 @@ export async function writeChosenFile(path: string, bytes: Uint8Array, deps: Cho
 
 export interface AttachmentDialogs {
   /** The OS open dialog: one file path, or null when cancelled. */
-  pick(): Promise<string | null>;
+  pick(video?: boolean): Promise<string | null>;
   /** The OS save dialog prefilled with `defaultName`: the chosen path, or null when cancelled. */
   saveTo(defaultName: string): Promise<string | null>;
 }
@@ -198,12 +198,15 @@ type OpenResult = { canceled: boolean; filePaths: string[] };
 type SaveResult = { canceled: boolean; filePath?: string };
 /** Electron's dialog module, structurally (main.ts passes it): modal to the window when there is one. */
 export interface DialogModule {
-  showOpenDialog(options: { properties: ['openFile'] }): Promise<OpenResult>;
+  showOpenDialog(options: { properties: ['openFile']; filters?: { name: string; extensions: string[] }[] }): Promise<OpenResult>;
   showSaveDialog(options: { defaultPath: string }): Promise<SaveResult>;
 }
 export function electronDialogs(dialog: DialogModule): AttachmentDialogs {
   return Object.freeze({
-    pick: async () => { const r = await dialog.showOpenDialog({ properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0] ?? null; },
+    pick: async (video?: boolean) => {
+      const r = await dialog.showOpenDialog({ properties: ['openFile'], ...(video ? { filters: [{ name: 'Videos', extensions: ['mp4', 'mov', 'webm', 'm4v'] }] } : {}) });
+      return r.canceled ? null : r.filePaths[0] ?? null;
+    },
     saveTo: async (defaultName: string) => { const r = await dialog.showSaveDialog({ defaultPath: defaultName }); return r.canceled || !r.filePath ? null : r.filePath; },
   });
 }

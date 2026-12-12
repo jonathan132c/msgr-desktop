@@ -7,7 +7,15 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
+import { myStoryChecks } from './my-story.mjs';
+import { pressCheck, pressMotionCheck } from './press.mjs';
+import { ariaDisabledPressCheck, disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
+import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
+import { shotsDotChecks } from './shots-dot.mjs';
+import { verifiedBadgeChecks } from './verified-badge.mjs';
+import { timeGapsChecks } from './time-gaps.mjs';
+import { warnFadeCheck } from './warn-fade.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
@@ -22,8 +30,24 @@ import { toastChecks } from './toasts.mjs';
 // MSGR-11.77-DESKTOP with a 256-character folder pill and the open chat-row menu over the rows (two checks after the strip's);
 // MSGR-11.59-DESKTOP with the link screen's 980 px content width measured before linking (test/layout/link-width.mjs);
 // MSGR-27.16-DESKTOP with the monochrome accent and its fade: the fills measured as background-image, and the New message
-// button, sent bubble and unread badge at rest in both themes with their screenshots (test/layout/accent-fade.mjs).
-export const ticket = 'MSGR-27.16-DESKTOP';
+// button, sent bubble and unread badge at rest in both themes with their screenshots (test/layout/accent-fade.mjs);
+// MSGR-27.3-DESKTOP with the shared press style held by real mouse / Space / Enter input on six controls in both themes, the
+// reduced-motion form and the held accent button's screenshots (test/layout/press.mjs);
+// MSGR-23.20-DESKTOP with New story opened, typed into and closed by real input in the Stories view (test/layout/story-compose.mjs);
+// MSGR-23.22-DESKTOP with a custom-list row and the New custom list dialog rendered by the production script from a controlled bridge and
+// measured by real input (the same file, probeStoryLists);
+// MSGR-6.11-DESKTOP with a group chat's incoming rows and their author line measured in both themes (text-size.mjs authorScan);
+// MSGR-30.3-DESKTOP with the verified badge on a verified direct row's avatar, in the header and in the contact profile's title
+// measured in both themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/verified-badge.mjs).
+// MSGR-33.8-DESKTOP with the screenshot dot on a flagged direct row's 44 px avatar (and the header's and a member's), measured in both
+// themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/shots-dot.mjs).
+// MSGR-34.3-DESKTOP with the transcript's time gaps: the gaps between rows (12 px default and wide, 20 px above a separator) and the
+// separator's computed style, measured in both themes over rows placed by the production time-gaps.js (test/layout/time-gaps.mjs).
+// MSGR-23.19-DESKTOP with two text stories posted through New story by real input and the My story row's ring, plus badge, preview and
+// click targets measured before and after, from a controlled bridge (test/layout/my-story.mjs).
+// MSGR-27.10-DESKTOP with the folder delete confirmation's warn-fade Delete button and the folder menu's flat-warn Delete text measured
+// in both themes with their screenshots (test/layout/warn-fade.mjs).
+export const ticket = 'MSGR-27.10-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -80,7 +104,24 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-27.16-DESKTOP: the accent-fade measurement and its screenshots.
   'test/layout/accent-fade.mjs',
   // MSGR-18.3-DESKTOP: the contact profile (the header control's layout, the details screen) and its theme file.
-  'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css']);
+  'src/renderer/contact-profile.js', 'src/renderer/contact-profile.css',
+  // MSGR-27.3-DESKTOP: the shared press style, its keyboard half and the press measurement.
+  'src/renderer/press.css', 'src/renderer/press.js', 'test/layout/press.mjs',
+  // MSGR-27.6-DESKTOP: the neutral fade, the row / card press and the disabled-button measurement.
+  'test/layout/neutral-fade.mjs',
+  // MSGR-23.20-DESKTOP: New story's script and theme file and the probe's measurement of it.
+  'src/renderer/story-compose.js', 'src/renderer/story-compose.css', 'test/layout/story-compose.mjs',
+  // MSGR-30.3-DESKTOP: the verified badge component and theme file, and the probe's measurement of it.
+  'src/renderer/verified-badge.js', 'src/renderer/verified-badge.css', 'test/layout/verified-badge.mjs',
+  // MSGR-33.8-DESKTOP: the screenshot dot component and theme file, and the probe's measurement of it.
+  'src/renderer/shots-dot.js', 'src/renderer/shots-dot.css', 'test/layout/shots-dot.mjs',
+  // MSGR-34.3-DESKTOP: the gap rule and its day formatter (the production module the probe feeds the page from), the placement script and
+  // theme file, and the probe's measurement of them.
+  'src/main/time-gaps.ts', 'src/main/calendar-days.ts', 'src/main/search-boundary.ts', 'src/renderer/time-gaps.js', 'src/renderer/time-gaps.css', 'test/layout/time-gaps.mjs',
+  // MSGR-23.19-DESKTOP: the My story row's script and theme file and the probe's driven flow over them.
+  'src/renderer/story-media.js', 'src/renderer/story-media.css', 'test/layout/my-story.mjs',
+  // MSGR-27.10-DESKTOP: the warn-fade measurement and its screenshots.
+  'test/layout/warn-fade.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -91,6 +132,24 @@ export function rowTypingVerdict({ theme, typing, dots, pad }) {
     && typing.color === accent && typing.size === 15 && typing.weight === '500' && typing.display === 'flex' && typing.align === 'baseline'
     && typing.gap === '3px' && dots.length === 3 && dots.every((d) => d.bg === accent && d.w === 4 && d.h === 4 && d.radius === '2px' && d.name === 'typing-bounce'
       && d.duration === '1.2s' && d.timing === 'ease-in-out' && d.count === 'infinite') && dots.map((d) => d.delay).join(' ') === '0s 0.15s 0.3s';
+}
+/** MSGR-6.11-DESKTOP: a group incoming row's author line, measured by text-size.mjs (authorScan) in both active themes. */
+export const authorCheck = 'MSGR-6.11: a group row\'s .msg-author measures a visible box FIRST in the bubble, drawn above the quote, the file block and the text (order -3), at 13 px weight 600 in the --color-ink-blue token (#1F5F8B light / #9BD3F5 dark); a long name wraps inside the bubble';
+export const authorEmojiCheck = 'MSGR-6.11: a 1-emoji group row keeps its text at twice the regular size under a 13 px author line, and a direct row draws no author line';
+/** MSGR-6.11-DESKTOP: the group rows text-size.mjs measured (its authorScan, rows in its order: plain, quote + file, long name,
+ * 1 emoji, direct) judged; the probe's checks and the gate (test/workspace-layout.test.mjs) both use it on the retained measurements. */
+export function authorVerdict({ rows, tokens }) {
+  const [plain, attached, long, emoji, direct] = rows, group = [plain, attached, long, emoji], sub = 0.5;
+  const above = (a, b) => a !== null && b !== null && a.bottom <= b.top + sub;
+  return {
+    visible: group.every((r) => r.author !== null && r.author.w > 0 && r.author.h > 0 && r.author.top >= r.bubble.top && r.author.bottom <= r.bubble.bottom),
+    order: group.every((r) => r.style.order === '-3') && above(plain.author, plain.body) && above(attached.author, attached.quote)
+      && above(attached.quote, attached.file) && above(attached.file, attached.body),
+    style: group.every((r) => r.style.size === 13 && r.style.weight === '600' && r.style.color === tokens['color-ink-blue']),
+    wrap: long.style.wrap === 'anywhere' && long.style.inside && long.author.right <= long.bubble.right + sub && long.author.h >= 2 * plain.author.h,
+    emoji: emoji.tag === '1' && emoji.bodySize === 2 * plain.bodySize && emoji.style.size === 13 && above(emoji.author, emoji.body),
+    direct: direct.author === null && direct.bodySize === plain.bodySize,
+  };
 }
 /** MSGR-16.5-DESKTOP: the two Chromium default text sizes (webPreferences defaultFontSize) the text-size check compares. */
 export const textSizes = Object.freeze([16, 24]);
@@ -106,9 +165,10 @@ export function emojiOnlyVerdict({ rows, tokens }) {
   return {
     size: ownEmoji.size === 2 * own.size && recvEmoji.size === 2 * recv.size && three.size === recv.size && mixed.size === own.size && own.size === recv.size,
     bubbles: ownEmoji.tag === '1' && recvEmoji.tag === '2' && three.tag === null && mixed.tag === null && ownEmoji.bg === none && recvEmoji.bg === none
-      && own.bg === tokens['color-accent-fade'] && mixed.bg === tokens['color-accent-fade'] && recv.bg === tokens['color-raised'] && three.bg === tokens['color-raised'],
+      && own.bg === tokens['color-accent-fade'] && mixed.bg === tokens['color-accent-fade'] && recv.bg === tokens['color-recv-fade'] && three.bg === tokens['color-recv-fade'],
+    // MSGR-27.15: a received bubble's time is recv-muted (on the recv fade); a bubble-less emoji-only row keeps the page muted.
     meta: ownEmoji.color === tokens['color-text'] && ownEmoji.meta === tokens['color-muted'] && recvEmoji.meta === tokens['color-muted']
-      && own.meta === tokens['color-on-accent-muted'] && ownEmoji.metaSize === own.metaSize,
+      && own.meta === tokens['color-on-accent-muted'] && recv.meta === tokens['color-recv-muted'] && three.meta === tokens['color-recv-muted'] && ownEmoji.metaSize === own.metaSize,
   };
 }
 
@@ -127,11 +187,14 @@ export const fixtureRows = Object.freeze([
   { title: 'Tenants Union', initials: 'TU', tint: 'orange', kind: 'group', time: '13:40', preview: 'Ines: @Rowan can you bring the sign-in sheet?',
     verified: 'true', timer: '248 members · disappears after 4 weeks', call: 'Join call · 12', pinned: 'Pinned: General meeting, Thursday 7 pm, lobby', pinnedCount: '1 of 3',
     unread: '12', mention: true },
-  { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct', time: '14:06', preview: 'Call me when you’re free', unread: '1' },
+  // MSGR-30.3-DESKTOP: Mara is the verified DIRECT contact (the badge on her avatar and beside her name when opened); Tenants Union
+  // above stays verified-flagged, a GROUP, to prove a group never wears it.
+  { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct', time: '14:06', preview: 'Call me when you’re free', unread: '1', verified: 'true' },
   { title: 'Note to Self', initials: 'NS', tint: '', kind: 'direct', time: 'Pinned', preview: 'Boarding pass.pdf' },
   { title: 'Dad', initials: 'DK', tint: 'blue', kind: 'direct', time: '11:15', preview: 'Voice message · 0:42' },
-  { title: 'Family', initials: 'FA', tint: 'purple', kind: 'group', time: 'Yesterday', preview: 'Sofia sent 6 photos' },
-  { title: 'Jonas Reyes', initials: 'JR', tint: '', kind: 'direct', time: 'Yesterday', preview: 'Missed voice call' },
+  // MSGR-33.8-DESKTOP: Jonas Reyes is the flagged DIRECT contact (the dot on his avatar); Family, a GROUP, is flagged too, to prove a group never wears it.
+  { title: 'Family', initials: 'FA', tint: 'purple', kind: 'group', time: 'Yesterday', preview: 'Sofia sent 6 photos', shots: 'true' },
+  { title: 'Jonas Reyes', initials: 'JR', tint: '', kind: 'direct', time: 'Yesterday', preview: 'Missed voice call', shots: 'true' },
   { title: 'Priya Lal', initials: 'PL', tint: '', kind: 'direct', time: 'Mon', preview: 'Draft: I can cover Thursday if' }]);
 /** Controlled transcript and details content from the same artboard. */
 export const fixtureTranscript = Object.freeze({ system: 'Ines Vidal added Priya Lal',
@@ -184,12 +247,26 @@ export const requiredChecks = Object.freeze([
   'MSGR-23.4: Stories shows the 360 px column beside the rail (1 px raised border) with the 44 px, 15 px-radius Story settings button in its head, the 28 px bold title and the 16 px-radius My story card; the workspace is not rendered; the entry is current on the accent',
   'MSGR-23.4: Stories rows measure 64 px with 14 px radii and 48 px avatars; New and Viewed rings resolve to 2.5 px accent and 2 px line-strong, Viewed opacity .8 and My story 2 px dashed',
   'MSGR-23.4: story avatar backgrounds and text resolve to every shared tint pair in dark and light themes, including My story',
+  ...storyComposeChecks,
+  ...storyListsChecks,
+  ...storyGroupsChecks,
+  ...myStoryChecks,
   'the theme toggle switches the shared tokens to light and back',
   accentFadeCheck,
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',
   'MSGR-11.132: React receives pointer movement and activation through the hover bridge beside an idle next row',
   'MSGR-11.132: idle hidden row actions do not intercept pointer targets',
   'MSGR-11.132: rows without Reply or React keep their height and first or second action slot',
+  pressCheck,
+  pressMotionCheck,
+  neutralFadeCheck,
+  rowPressCheck,
+  disabledPressCheck,
+  ariaDisabledPressCheck,
+  warnFadeCheck,
+  ...verifiedBadgeChecks,
+  ...shotsDotChecks,
+  ...timeGapsChecks,
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',
@@ -227,4 +304,6 @@ export const requiredChecks = Object.freeze([
   'MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',
   'MSGR-14.28: the bubble-less own row keeps its time and delivery state visible: text and meta in the regular text / muted colours, the meta at its regular size',
   rowTypingCheck,
+  authorCheck,
+  authorEmojiCheck,
 ]);

@@ -252,13 +252,14 @@ test('MSGR-23.4 AC5 (renderer): the Privacy switch off hides the rail entry (kep
   assert.match(css, /\.rail\[data-stories="disabled"\] \.rail-stories \{ display: none; \}/);
 });
 
-test('MSGR-23.4 AC6: the column carries "Stories", "My story", the phase-2 subtitle and the footer; Story settings opens Settings at Privacy', async () => {
+test('MSGR-23.4 AC6: the column carries "Stories", "My story", its subtitle and the footer; Story settings opens Settings at Privacy', async () => {
   const ui = await opened();
   assert.equal(ui.by('stories-title').textContent, 'Stories');
   const column = ui.dom.all(ui.by('stories'));
   const textOf = (cls) => column.find((n) => n.className === cls)?.textContent;
   assert.equal(textOf('story-name'), 'My story');
-  assert.equal(textOf('stories-mine-sub'), 'Post from your phone. Desktop posting comes in phase 2.');
+  // MSGR-23.20-DESKTOP (named, intended): the phase-2 copy is gone; the card now opens New story (story-compose-ui.test.mjs).
+  assert.equal(textOf('stories-mine-sub'), 'Click to add · seen by people in your chats');
   assert.equal(textOf('stories-foot'), 'End-to-end encrypted. Stories disappear after 24 hours. Turn Stories off in Settings, Privacy.');
   assert.deepEqual([ui.by('stories-new-title').textContent, ui.by('stories-viewed-title').textContent], ['New', 'Viewed']);
   const button = ui.by('stories-settings');

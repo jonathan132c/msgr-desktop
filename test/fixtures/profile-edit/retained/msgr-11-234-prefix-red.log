@@ -1,0 +1,341 @@
+# MSGR-11.234-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 1270456c1ff804bacf59eefab301ed3e7e5f7985 (git archive), overlaid with ONLY the test side: test/evidence-prune.test.mjs, test/profile-edit-evidence.test.mjs, test/fixtures/profile-edit/evidence.mjs (the last is new in this diff; no scripts/ or writer file).
+# Command: node --test --test-reporter=tap test/evidence-prune.test.mjs test/profile-edit-evidence.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/profile-edit/prefix-red-msgr-11-234.mjs.
+# as expected: MSGR-11.234 N1 is red (want red)
+# as expected: the gate heals exactly the producers is red (want red)
+# as expected: MSGR-11.234 N3 is red (want red)
+# as expected: MSGR-11.234 N4 is red (want red)
+# as expected: MSGR-11.234 N5 is red (want red)
+# as expected: prune deletes only stale 16-hex is green (want green)
+# as expected: writeEvidence refuses to rewrite is green (want green)
+# as expected: heal retries a producer once is green (want green)
+# as expected: MSGR-11.234 N2 is green (want green)
+TAP version 13
+# Subtest: prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings
+ok 1 - prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings
+  ---
+  duration_ms: 6.180459
+  type: 'test'
+  ...
+# Subtest: a digest directory is never named from a missing or non-hex digest
+ok 2 - a digest directory is never named from a missing or non-hex digest
+  ---
+  duration_ms: 0.242041
+  type: 'test'
+  ...
+# Subtest: no producer output sits directly in a converted evidence base
+ok 3 - no producer output sits directly in a converted evidence base
+  ---
+  duration_ms: 154.040209
+  type: 'test'
+  ...
+# Subtest: writeEvidence refuses to rewrite a file main holds, allows new and branch-local files, and honors the override
+ok 4 - writeEvidence refuses to rewrite a file main holds, allows new and branch-local files, and honors the override
+  ---
+  duration_ms: 377.362916
+  type: 'test'
+  ...
+# Subtest: the gate heals exactly the producers whose current-digest sentinel is missing
+not ok 5 - the gate heals exactly the producers whose current-digest sentinel is missing
+  ---
+  duration_ms: 35.920458
+  type: 'test'
+  location: '<base>/test/evidence-prune.test.mjs:75:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    every converted set (scripts/evidence-prune.mjs) is healed
+    + actual - expected
+    
+      [
+        'launch probe',
+        'layout',
+        'voice playback',
+        'voice recording',
+        'profile',
+    -   'profile edit',
+        'transcript bench',
+        'search bench',
+        'messages latency'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'launch probe'
+    1: 'layout'
+    2: 'voice playback'
+    3: 'voice recording'
+    4: 'profile'
+    5: 'profile edit'
+    6: 'transcript bench'
+    7: 'search bench'
+    8: 'messages latency'
+  actual:
+    0: 'launch probe'
+    1: 'layout'
+    2: 'voice playback'
+    3: 'voice recording'
+    4: 'profile'
+    5: 'transcript bench'
+    6: 'search bench'
+    7: 'messages latency'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/evidence-prune.test.mjs:77:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: heal retries a producer once, counts exit 0 without a fresh sentinel as failure, and drops sentinels on giving up
+ok 6 - heal retries a producer once, counts exit 0 without a fresh sentinel as failure, and drops sentinels on giving up
+  ---
+  duration_ms: 0.59325
+  type: 'test'
+  ...
+# Subtest: reportFailed reads a failed or incomplete run; heldByMain is false for a file only this branch has
+ok 7 - reportFailed reads a failed or incomplete run; heldByMain is false for a file only this branch has
+  ---
+  duration_ms: 144.393292
+  type: 'test'
+  ...
+# Subtest: voice:evidence skips a set whose report main already holds, before running that set
+ok 8 - voice:evidence skips a set whose report main already holds, before running that set
+  ---
+  duration_ms: 0.714792
+  type: 'test'
+  ...
+# probe cleanup left something behind: ENOTEMPTY: directory not empty
+# probe cleanup left something behind: ENOTEMPTY: directory not empty
+# Subtest: MSGR-11.234 N1: evidenceSets() and currentSets() register the profile-edit set at its current digest
+not ok 9 - MSGR-11.234 N1: evidenceSets() and currentSets() register the profile-edit set at its current digest
+  ---
+  duration_ms: 38.301625
+  type: 'test'
+  location: '<base>/test/evidence-prune.test.mjs:144:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    exactly one healed set under the editor's base
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/evidence-prune.test.mjs:147:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-660: a cleanup that races Electron still leaves the report and keeps the probe outcome
+ok 10 - MSGR-660: a cleanup that races Electron still leaves the report and keeps the probe outcome
+  ---
+  duration_ms: 0.396541
+  type: 'test'
+  ...
+# Subtest: MSGR-660: a report that was not written exits non-zero, even when the probe passed
+ok 11 - MSGR-660: a report that was not written exits non-zero, even when the probe passed
+  ---
+  duration_ms: 0.083292
+  type: 'test'
+  ...
+# Subtest: MSGR-660: a failing probe keeps its failing code
+ok 12 - MSGR-660: a failing probe keeps its failing code
+  ---
+  duration_ms: 0.073959
+  type: 'test'
+  ...
+# Subtest: MSGR-660: the profile probe finishes through finishProbe with its temp profile outside the repository
+ok 13 - MSGR-660: the profile probe finishes through finishProbe with its temp profile outside the repository
+  ---
+  duration_ms: 0.391375
+  type: 'test'
+  ...
+# Subtest: the heal drops stale digest directories only this branch had, restores main's, and never touches the current one or other names
+ok 14 - the heal drops stale digest directories only this branch had, restores main's, and never touches the current one or other names
+  ---
+  duration_ms: 0.35175
+  type: 'test'
+  ...
+# Subtest: heldOutsideBranch keeps every directory but one this branch alone added
+ok 15 - heldOutsideBranch keeps every directory but one this branch alone added
+  ---
+  duration_ms: 711.474084
+  type: 'test'
+  ...
+# Subtest: restoreEvidence undoes only the failed run's own evidence writes and keeps prior dirt and other paths
+ok 16 - restoreEvidence undoes only the failed run's own evidence writes and keeps prior dirt and other paths
+  ---
+  duration_ms: 277.581083
+  type: 'test'
+  ...
+# Subtest: healClean undoes a failed heal's writes, keeps a passing heal's, and survives git errors
+ok 17 - healClean undoes a failed heal's writes, keeps a passing heal's, and survives git errors
+  ---
+  duration_ms: 275.511583
+  type: 'test'
+  ...
+# Subtest: MSGR-11.234 N2: two branches that edit index.html and regenerate merge cleanly under retained/; fixed paths conflict
+ok 18 - MSGR-11.234 N2: two branches that edit index.html and regenerate merge cleanly under retained/; fixed paths conflict
+  ---
+  duration_ms: 899.355959
+  type: 'test'
+  ...
+# Subtest: MSGR-11.234 N3: retained/<digest16>/ holds the current sources' passing editor proof
+not ok 19 - MSGR-11.234 N3: retained/<digest16>/ holds the current sources' passing editor proof
+  ---
+  duration_ms: 1.901625
+  type: 'test'
+  location: '<base>/test/profile-edit-evidence.test.mjs:68:1'
+  failureType: 'testCodeFailure'
+  error: 'no evidence.json for the current sources (506a9858fbf8dc05/): re-run `npm run profile:edit-evidence` after changing them'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    readEvidence (file://<base>/test/evidence-dir.mjs:69:11)
+    async TestContext.<anonymous> (file://<base>/test/profile-edit-evidence.test.mjs:70:30)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.234 N4: the writer writes only through writeEvidence under the digest directory, after every suite passed
+not ok 20 - MSGR-11.234 N4: the writer writes only through writeEvidence under the digest directory, after every suite passed
+  ---
+  duration_ms: 1.08925
+  type: 'test'
+  location: '<base>/test/profile-edit-evidence.test.mjs:91:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /import \{[^}]*\bmakeDigestDir\b[^}]*\} from '\.\.\/\.\.\/evidence-dir\.mjs'/. Input:
+    
+    '// TEST BUILD ONLY (MSGR-15.1-DESKTOP): `npm run profile:edit-evidence` (after a fresh build) runs the three editor suites and\n' +
+      '// retains their TAP plus a summary under test/fixtures/profile-edit/retained/: every case name and result, the TAP digests, the\n' +
+      '// source digests the run was made from, and the native-host proofs this environment cannot produce, recorded INCOMPLETE (never\n' +
+      '// passed). A red suite writes nothing and exits non-zero.\n' +
+      "import { spawnSync } from 'node:child_process';\n" +
+      "import { createHash } from 'node:crypto';\n" +
+      "import { mkdir, readFile, writeFile } from 'node:fs/promises';\n" +
+      "import { fileURLToPath } from 'node:url';\n" +
+      '\n' +
+      "const root = new URL('../../../', import.meta.url), cwd = fileURLToPath(root);\n" +
+      "const retained = new URL('retained/', import.meta.url);\n" +
+      "const suites = { service: 'test/profile-edit.test.mjs', capability: 'test/profile-edit-capability.test.mjs', ui: 'test/profile-edit-ui.test.mjs' };\n" +
+      "const sources = ['src/main/profile-edit.ts', 'src/main/profile-edit-ports.ts', 'src/main/profile-edit-boundary.ts', 'src/main/profile-codec.ts',\n" +
+      "  'src/renderer/profile-edit.js', 'src/renderer/profile-edit.css', 'src/renderer/index.html'];\n" +
+      "const sha = (text) => createHash('sha256').update(text).digest('hex');\n" +
+      'const env = { ...process.env };\n' +
+      'delete env.NODE_TEST_CONTEXT;\n' +
+      'await mkdir(retained, { recursive: true });\n' +
+      'const groups = {};\n' +
+      'for (const [name, path] of Object.entries(suites)) {\n' +
+      "  const args = ['--test', '--test-reporter=tap', path];\n" +
+      "  const run = spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8', timeout: 300_000, maxBuffer: 16 * 1024 * 1024 });\n" +
+      "  const tap = (run.stdout ?? '').replaceAll(cwd, './');\n" +
+      "  const cases = [...tap.matchAll(/^(not ok|ok) \\d+ - (.+)$/gm)].map((m) => ({ name: m[2], ok: m[1] === 'ok' }));\n" +
+      '  if (run.status !== 0 || !/^# fail 0$/m.test(tap) || cases.length === 0) throw new Error(`profile edit proof failed: ${name}`);\n' +
+      '  await writeFile(new URL(`${name}.tap`, retained), tap);\n' +
+      "  groups[name] = { command: ['node', ...args], exitCode: 0, tapDigest: sha(tap), cases };\n" +
+      '}\n' +
+      'const sourceDigests = Object.fromEntries(await Promise.all(sources.map(async (s) => [s, sha(await readFile(new URL(s, root)))])));\n' +
+      "await writeFile(new URL('evidence.json', retained), `${JSON.stringify({ schema: 'msgr-profile-edit-evidence/1', ticket: 'MSGR-15.1-DESKTOP',\n" +
+      '  host: `${process.platform}-${process.arch}`, node: process.versions.node, sourceDigests, groups,\n' +
+      "  controlled: 'the production editor, codec, relay client, presigned PUT, picked-file reader, isolated media worker (a separate process) and own-profile resolve path; only the OS dialog and the node:https exchange are faked',\n" +
+      '  incomplete: {\n' +
+      "    nativeFileDialog: 'INCOMPLETE: the real Electron dialog.showOpenDialog on a native macOS / Windows / Linux host was not driven',\n" +
+      "    objectStore: 'INCOMPLETE: no real presigned S3 endpoint received the sealed avatar',\n" +
+      "    relayPublication: 'INCOMPLETE: no live msgr-server accepted PUT /v1/profile',\n" +
+      "    phoneInterop: 'INCOMPLETE: no phone or other linked device opened the published profile-cipher-v1 record',\n" +
+      "    utilityProcess: 'INCOMPLETE here: the worker ran in a forked Node process; the Electron utilityProcess fork is the media probe\\'s (test/probe/media.mjs)',\n" +
+      '  } }, null, 2)}\\n`);\n'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    // TEST BUILD ONLY (MSGR-15.1-DESKTOP): `npm run profile:edit-evidence` (after a fresh build) runs the three editor suites and
+    // retains their TAP plus a summary under test/fixtures/profile-edit/retained/: every case name and result, the TAP digests, the
+    // source digests the run was made from, and the native-host proofs this environment cannot produce, recorded INCOMPLETE (never
+    // passed). A red suite writes nothing and exits non-zero.
+    import { spawnSync } from 'node:child_process';
+    import { createHash } from 'node:crypto';
+    import { mkdir, readFile, writeFile } from 'node:fs/promises';
+    import { fileURLToPath } from 'node:url';
+    
+    const root = new URL('../../../', import.meta.url), cwd = fileURLToPath(root);
+    const retained = new URL('retained/', import.meta.url);
+    const suites = { service: 'test/profile-edit.test.mjs', capability: 'test/profile-edit-capability.test.mjs', ui: 'test/profile-edit-ui.test.mjs' };
+    const sources = ['src/main/profile-edit.ts', 'src/main/profile-edit-ports.ts', 'src/main/profile-edit-boundary.ts', 'src/main/profile-codec.ts',
+      'src/renderer/profile-edit.js', 'src/renderer/profile-edit.css', 'src/renderer/index.html'];
+    const sha = (text) => createHash('sha256').update(text).digest('hex');
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    await mkdir(retained, { recursive: true });
+    const groups = {};
+    for (const [name, path] of Object.entries(suites)) {
+      const args = ['--test', '--test-reporter=tap', path];
+      const run = spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8', timeout: 300_000, maxBuffer: 16 * 1024 * 1024 });
+      const tap = (run.stdout ?? '').replaceAll(cwd, './');
+      const cases = [...tap.matchAll(/^(not ok|ok) \d+ - (.+)$/gm)].map((m) => ({ name: m[2], ok: m[1] === 'ok' }));
+      if (run.status !== 0 || !/^# fail 0$/m.test(tap) || cases.length === 0) throw new Error(`profile edit proof failed: ${name}`);
+      await writeFile(new URL(`${name}.tap`, retained), tap);
+      groups[name] = { command: ['node', ...args], exitCode: 0, tapDigest: sha(tap), cases };
+    }
+    const sourceDigests = Object.fromEntries(await Promise.all(sources.map(async (s) => [s, sha(await readFile(new URL(s, root)))])));
+    await writeFile(new URL('evidence.json', retained), `${JSON.stringify({ schema: 'msgr-profile-edit-evidence/1', ticket: 'MSGR-15.1-DESKTOP',
+      host: `${process.platform}-${process.arch}`, node: process.versions.node, sourceDigests, groups,
+      controlled: 'the production editor, codec, relay client, presigned PUT, picked-file reader, isolated media worker (a separate process) and own-profile resolve path; only the OS dialog and the node:https exchange are faked',
+      incomplete: {
+        nativeFileDialog: 'INCOMPLETE: the real Electron dialog.showOpenDialog on a native macOS / Windows / Linux host was not driven',
+        objectStore: 'INCOMPLETE: no real presigned S3 endpoint received the sealed avatar',
+        relayPublication: 'INCOMPLETE: no live msgr-server accepted PUT /v1/profile',
+        phoneInterop: 'INCOMPLETE: no phone or other linked device opened the published profile-cipher-v1 record',
+        utilityProcess: 'INCOMPLETE here: the worker ran in a forked Node process; the Electron utilityProcess fork is the media probe\'s (test/probe/media.mjs)',
+      } }, null, 2)}\n`);
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/profile-edit-evidence.test.mjs:93:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.234 N5: retained/ holds only static logs and digest directories, none of the old fixed-path outputs
+not ok 21 - MSGR-11.234 N5: retained/ holds only static logs and digest directories, none of the old fixed-path outputs
+  ---
+  duration_ms: 0.627542
+  type: 'test'
+  location: '<base>/test/profile-edit-evidence.test.mjs:104:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    only .log files sit directly in retained/
+    + actual - expected
+    
+    + [
+    +   'capability.tap',
+    +   'evidence.json',
+    +   'service.tap',
+    +   'ui.tap'
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0: 'capability.tap'
+    1: 'evidence.json'
+    2: 'service.tap'
+    3: 'ui.tap'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/profile-edit-evidence.test.mjs:107:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 16
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2176.254875

@@ -34,7 +34,8 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     but unsafe groupId makes the document null WHOLE; an absent one is the 1:1 document, its bytes unchanged. messages.ts
  *     routes a groupId document only to that group's entry (replacing MSGR-22.5's interim `grouped` refusal).
  *   - attachment (MSGR-14.10-DESKTOP): read by attachments-codec.ts decodeAttachmentValue (the MSGR-5.5-IOS file pointers);
- *     an off-shape one is null (Unsupported); written by attachments-codec.ts encodeAttachment.
+ *     an off-shape one is null (Unsupported); written by attachments-codec.ts encodeAttachment. MSGR-6.13-DESKTOP: it carries
+ *     the optional lowercase `groupId` of a group attachment (msgr-ios MSGR-6.12-IOS); present but not one UUID is null WHOLE.
  *   - receipt {v, kind, type, timestamps} (MSGR-14.2-DESKTOP, MSGR-4.6-IOS): `type` is "delivery" | "read" and `timestamps`
  *     names the RECEIVER's messages (their text timestamps) delivered to / read on the sending device; one read receipt
  *     lists every unread timestamp. Written by encodeReceipt(); read strictly: a mistyped type, a non-array, an empty list,
@@ -58,13 +59,18 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     pin's own send time. Written by encodePin() canonical/padded with `unpin` always written; read strictly: a non-integer
  *     timestamp / targetTimestamp, a non-uuid targetAuthorAci or a non-boolean unpin is null (malformed); an ABSENT unpin reads
  *     false (the producer's rule). Which message it may reach and the 3-per-chat limit are the receiver's rules (pins.ts).
- *   - story {v, kind, timestamp, text {body, background, font} | attachment, caption?, link {url}?, groupId?} (MSGR-23.4-DESKTOP,
- *     read only; the producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, vectors story-text / story-photo-group /
+ *   - story {v, kind, timestamp, text {body, background, font} | attachment, caption?, link {url}?, groupId?} (MSGR-23.4-DESKTOP
+ *     reads it; MSGR-23.20-DESKTOP encodeStory writes text stories in the producer's field order; the producer is MSGR-23.2-ANDROID docs/content-schema.md `story`, vectors story-text / story-photo-group /
  *     story-text-and-attachment / story-http-link, copied into this repo's docs/content-schema.md): EXACTLY one of `text` or
  *     `attachment` (one pointer, attachments-codec.ts decodeFile), `text.background` one of storyBackgrounds and `text.font`
  *     one of storyFonts (exact strings), `link.url` https only, `groupId` the producer's safe groupKey path segment. Unlike every other kind, a story
  *     the producer's rules reject is rejected WHOLE (null): both / neither, an off-set background or font, a non-https link,
  *     an unsafe groupId or a mistyped present field. Who may post one is the receiver's rule (stories.ts), not the codec's.
+ *   - groupDisband {groupId, kind, timestamp, v} (MSGR-33.14-DESKTOP; the producer is msgr-android MSGR-33.13-ANDROID, vector
+ *     group-disband in docs/content-schema.md): the admin's client says group `groupId` was disbanded. Always 1:1, written by
+ *     encodeGroupDisband() in the contract's SORTED-key form (groupId, kind, timestamp, v), which canonicalJson produces. Read
+ *     strictly: a groupId that is not a lowercase uuid or a timestamp that is not a non-negative integer is null (malformed);
+ *     unknown fields are ignored (the producer's reading rule). The document alone never deletes anything (group-disband.ts).
  * Every other kind is `other` (calls ...: their tickets apply them); nothing here logs.
  */
 export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt', editKind = 'edit', reactionKind = 'reaction';
@@ -142,7 +148,11 @@ export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timesta
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
 export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
 export type PeerPin = Readonly<{ kind: 'pin'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; unpin: boolean }>;
-export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+/** MSGR-33.14-DESKTOP: the group-disband hint (msgr-android MSGR-33.13-ANDROID); a receiver acts only after the relay's own 404. */
+export const groupDisbandKind = 'groupDisband';
+export const groupDisbandWire = Object.freeze({ v: 'v', kind: 'kind', groupId: 'groupId', timestamp: 'timestamp' } as const);
+export type PeerGroupDisband = Readonly<{ kind: 'groupDisband'; groupId: string; timestamp: number }>;
+export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | PeerGroupDisband | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -151,8 +161,11 @@ const count = (v: unknown): v is number => typeof v === 'number' && Number.isSaf
 const asQuote = (v: unknown): PeerQuote | null => (isObject(v) && count(v.timestamp) && isLowerUuid(v.authorAci) && typeof v.text === 'string'
   ? Object.freeze({ timestamp: v.timestamp, authorAci: v.authorAci, text: v.text }) : null);
 
-/** MSGR-14.16-DESKTOP: an https URL string of at most maxPreviewUrlBytes UTF-8 bytes (the WHATWG parser decides the scheme). */
-const httpsUrl = (v: unknown): v is string => {
+/**
+ * MSGR-14.16-DESKTOP: an https URL string of at most maxPreviewUrlBytes UTF-8 bytes (the WHATWG parser decides the scheme).
+ * MSGR-23.20-DESKTOP: exported as the ONE link rule a story's link is checked by (stories-security.ts, stories-post.ts, stories.ts).
+ */
+export const httpsUrl = (v: unknown): v is string => {
   if (typeof v !== 'string' || v === '' || Buffer.byteLength(v, 'utf8') > maxPreviewUrlBytes) return false;
   try { return new URL(v).protocol === 'https:'; } catch { return false; }
 };
@@ -187,6 +200,33 @@ function readStory(v: Record<string, unknown>): PeerStory | null {
   } else if ((attachment = decodeFile(v.attachment)) === null) return null;
   return Object.freeze({ kind: 'story', timestamp: v.timestamp, text: story, attachment, caption: has('caption') ? v.caption as string : null,
     link: has('link') ? (link as { url: string }).url : null, groupId: has('groupId') ? v.groupId as string : null });
+}
+
+/** MSGR-23.20-DESKTOP: the longest text story body this computer posts (the composer's maxlength, UTF-16 code units). */
+export const maxStoryBodyLength = 700;
+/**
+ * MSGR-23.20-DESKTOP: the padded bytes of one text story as this computer posts it, written in the PRODUCER's field order
+ * {v, kind, timestamp, text {body, background, font}, caption?, link {url}?, groupId?} (msgr-android MSGR-23.2-ANDROID; the story-text
+ * vector's exact bytes), NOT canonicalJson's sorted keys. Absent optional fields are omitted; MSGR-23.10-DESKTOP: `groupId` (a lowercase
+ * uuid, the synced / relay group id, also a safe story groupKey) is the LAST key. Throws on a blank or over-long
+ * body, a background / font outside the producer's sets, a link that is not https (or past maxPreviewUrlBytes), a mistyped
+ * caption or a bad timestamp: anything a receiver would reject is never written.
+ */
+export function encodeStory(timestamp: number, text: StoryText, opts: { caption?: string | null; link?: string | null; groupId?: string | null } = {}): Buffer {
+  const caption = opts.caption ?? null, link = opts.link ?? null, groupId = opts.groupId ?? null;
+  if (!count(timestamp) || !isObject(text) || typeof text.body !== 'string' || text.body.trim() === '' || text.body.length > maxStoryBodyLength
+    || !(storyBackgrounds as readonly unknown[]).includes(text.background) || !(storyFonts as readonly unknown[]).includes(text.font)
+    || (caption !== null && typeof caption !== 'string') || (link !== null && !httpsUrl(link))
+    || (groupId !== null && !(isLowerUuid(groupId) && isStoryGroupId(groupId)))) throw new Error('story refused');
+  // MSGR-23.10-DESKTOP: groupId is written LAST (msgr-android StoryJson.putStory order: ... caption, link, groupId); absent = the story-text bytes.
+  const doc = { v: syncDocumentVersion, kind: storyKind, timestamp, text: { body: text.body, background: text.background, font: text.font },
+    ...(caption !== null ? { caption } : {}), ...(link !== null ? { link: { url: link } } : {}), ...(groupId !== null ? { groupId } : {}) };
+  return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
+}
+
+export function encodeMediaStory(timestamp: number, file: AttachmentFile): Buffer {
+  if (!count(timestamp) || !/^(image|video)\//i.test(file.contentType) || file.viewOnce) throw new Error('story refused');
+  return pad(Buffer.from(JSON.stringify({ v: syncDocumentVersion, kind: storyKind, timestamp, attachment: encodeFileValue(file) }), 'utf8'));
 }
 
 /**
@@ -251,6 +291,12 @@ export function encodePin(timestamp: number, targetTimestamp: number, targetAuth
   return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: pinKind, timestamp, targetTimestamp, targetAuthorAci, unpin }), 'utf8'));
 }
 
+/** MSGR-33.14-DESKTOP: the padded sorted-key bytes of one groupDisband for `groupId`; throws unless the id is a lowercase uuid and the time a count. */
+export function encodeGroupDisband(groupId: string, timestamp: number): Buffer {
+  if (!isLowerUuid(groupId) || !count(timestamp)) throw new Error('groupDisband refused');
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: groupDisbandKind, groupId, timestamp }), 'utf8'));
+}
+
 /** One decrypted, padded peer document, or null when it is not a v1 document at all (or a text / distribution that mistypes a field). */
 export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   let value: unknown;
@@ -296,5 +342,9 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     return Object.freeze({ kind: 'pin', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, unpin });
   }
   if (value.kind === storyKind) return readStory(value);
+  if (value.kind === groupDisbandKind) {
+    if (!isLowerUuid(value.groupId) || !count(value.timestamp)) return null;
+    return Object.freeze({ kind: 'groupDisband', groupId: value.groupId, timestamp: value.timestamp });
+  }
   return Object.freeze({ kind: 'other' });
 }

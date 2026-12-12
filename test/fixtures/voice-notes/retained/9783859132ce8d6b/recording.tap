@@ -1,0 +1,334 @@
+TAP version 13
+# Subtest: ticket refusal leaves an unsent note and Send again requests a fresh ticket for its sealed stage
+ok 1 - ticket refusal leaves an unsent note and Send again requests a fresh ticket for its sealed stage
+  ---
+  duration_ms: 871.443583
+  type: 'test'
+  ...
+# Subtest: a rejected outbox write after PUT keeps the sealed retry and delivers only its second envelope
+ok 2 - a rejected outbox write after PUT keeps the sealed retry and delivers only its second envelope
+  ---
+  duration_ms: 800.066292
+  type: 'test'
+  ...
+# Subtest: a failed history write rolls back the persisted outbox handoff before Send again
+ok 3 - a failed history write rolls back the persisted outbox handoff before Send again
+  ---
+  duration_ms: 708.347958
+  type: 'test'
+  ...
+# Subtest: reopening during a cancelled history write cannot deliver the recording
+ok 4 - reopening during a cancelled history write cannot deliver the recording
+  ---
+  duration_ms: 345.514125
+  type: 'test'
+  ...
+# Subtest: Cancel before durable promotion discards even a fully prepared recording
+ok 5 - Cancel before durable promotion discards even a fully prepared recording
+  ---
+  duration_ms: 414.379583
+  type: 'test'
+  ...
+# Subtest: reopening after promotion recovers one original envelope, history row and managed attachment
+ok 6 - reopening after promotion recovers one original envelope, history row and managed attachment
+  ---
+  duration_ms: 544.420875
+  type: 'test'
+  ...
+# Subtest: the ten-minute deadline uploads every AAC frame and the isolated player accepts the resulting M4A
+ok 7 - the ten-minute deadline uploads every AAC frame and the isolated player accepts the resulting M4A
+  ---
+  duration_ms: 642.86925
+  type: 'test'
+  ...
+# Subtest: confirmed unlink retires active recording and playback before DELETE and wipes the store
+ok 8 - confirmed unlink retires active recording and playback before DELETE and wipes the store
+  ---
+  duration_ms: 620.765375
+  type: 'test'
+  ...
+# Subtest: Cancel during capture clears the timer and rejects late frames without uploading
+ok 9 - Cancel during capture clears the timer and rejects late frames without uploading
+  ---
+  duration_ms: 260.928
+  type: 'test'
+  ...
+# Subtest: recording refuse retries sealed bytes, persists duration, and plays its sent row offline
+ok 10 - recording refuse retries sealed bytes, persists duration, and plays its sent row offline
+  ---
+  duration_ms: 401.430334
+  type: 'test'
+  ...
+# Subtest: recording drop retries sealed bytes, persists duration, and plays its sent row offline
+ok 11 - recording drop retries sealed bytes, persists duration, and plays its sent row offline
+  ---
+  duration_ms: 368.995875
+  type: 'test'
+  ...
+# Subtest: protection while a real attachment upload ticket is pending prevents PUT and history
+ok 12 - protection while a real attachment upload ticket is pending prevents PUT and history
+  ---
+  duration_ms: 239.567459
+  type: 'test'
+  ...
+# Subtest: protection aborts the real signed PUT and discards its sealed retry before a late reply
+ok 13 - protection aborts the real signed PUT and discards its sealed retry before a late reply
+  ---
+  duration_ms: 195.410834
+  type: 'test'
+  ...
+# Subtest: protection during managed ciphertext rolls back a recording before delivery
+ok 14 - protection during managed ciphertext rolls back a recording before delivery
+  ---
+  duration_ms: 269.982875
+  type: 'test'
+  ...
+# Subtest: protection during history publication rolls back a recording before delivery
+ok 15 - protection during history publication rolls back a recording before delivery
+  ---
+  duration_ms: 328.204292
+  type: 'test'
+  ...
+# Subtest: protection during conversation publication rolls back a recording before delivery
+ok 16 - protection during conversation publication rolls back a recording before delivery
+  ---
+  duration_ms: 303.320084
+  type: 'test'
+  ...
+# Subtest: protection during outbox persistence rolls back a recording before delivery
+ok 17 - protection during outbox persistence rolls back a recording before delivery
+  ---
+  duration_ms: 236.270667
+  type: 'test'
+  ...
+# Subtest: Cancel denies playback and hides the recording while the conversation write is still held
+ok 18 - Cancel denies playback and hides the recording while the conversation write is still held
+  ---
+  duration_ms: 379.487584
+  type: 'test'
+  ...
+# Subtest: a partially written history segment never grants playback of an uncommitted second note
+ok 19 - a partially written history segment never grants playback of an uncommitted second note
+  ---
+  duration_ms: 388.544125
+  type: 'test'
+  ...
+# Subtest: the shipped composer exposes a Record control
+ok 20 - the shipped composer exposes a Record control
+  ---
+  duration_ms: 11.080583
+  type: 'test'
+  ...
+# Subtest: the shipped IPC handler waits for native Record and refuses native Cancel
+ok 21 - the shipped IPC handler waits for native Record and refuses native Cancel
+  ---
+  duration_ms: 3.508708
+  type: 'test'
+  ...
+# Subtest: microphone capture requires native confirmation from the still-current window
+ok 22 - microphone capture requires native confirmation from the still-current window
+  ---
+  duration_ms: 0.234917
+  type: 'test'
+  ...
+# Subtest: a native Record confirmation cannot survive a lock followed by an unlock
+ok 23 - a native Record confirmation cannot survive a lock followed by an unlock
+  ---
+  duration_ms: 0.316875
+  type: 'test'
+  ...
+# Subtest: listing, wrong chats, blocked chat and denied microphone produce no note
+ok 24 - listing, wrong chats, blocked chat and denied microphone produce no note
+  ---
+  duration_ms: 1.773208
+  type: 'test'
+  ...
+# Subtest: chooser binds an opaque ref to exactly one microphone across busy selection and device loss
+ok 25 - chooser binds an opaque ref to exactly one microphone across busy selection and device loss
+  ---
+  duration_ms: 1.937333
+  type: 'test'
+  ...
+# Subtest: one picker reply carries all 32 bounded inputs and a failed refresh retires cached choices
+ok 26 - one picker reply carries all 32 bounded inputs and a failed refresh retires cached choices
+  ---
+  duration_ms: 0.878875
+  type: 'test'
+  ...
+# Subtest: refresh reports an unplugged selection before Record while other inputs remain
+ok 27 - refresh reports an unplugged selection before Record while other inputs remain
+  ---
+  duration_ms: 0.325334
+  type: 'test'
+  ...
+# Subtest: the composer opens a full picker in one list call and announces a failed refresh
+ok 28 - the composer opens a full picker in one list call and announces a failed refresh
+  ---
+  duration_ms: 34.61525
+  type: 'test'
+  ...
+# Subtest: a successful refresh clears the last concrete input even with redacted defaults
+ok 29 - a successful refresh clears the last concrete input even with redacted defaults
+  ---
+  duration_ms: 4.627625
+  type: 'test'
+  ...
+# Subtest: the Electron recorder geometry probe detects clipping inside the viewport
+ok 30 - the Electron recorder geometry probe detects clipping inside the viewport
+  ---
+  duration_ms: 4.084667
+  type: 'test'
+  ...
+# Subtest: explicit stop creates one bounded recording and sealed retry does not reacquire
+ok 31 - explicit stop creates one bounded recording and sealed retry does not reacquire
+  ---
+  duration_ms: 1.395083
+  type: 'test'
+  ...
+# Subtest: frames avoid chat queries while a chat change still retires the active capture
+ok 32 - frames avoid chat queries while a chat change still retires the active capture
+  ---
+  duration_ms: 0.596875
+  type: 'test'
+  ...
+# Subtest: 600000 ms deadline is exclusive with explicit Stop and stale deadline is inert
+ok 33 - 600000 ms deadline is exclusive with explicit Stop and stale deadline is inert
+  ---
+  duration_ms: 1.413208
+  type: 'test'
+  ...
+# Subtest: lock discards recording during permission, including late replies
+ok 34 - lock discards recording during permission, including late replies
+  ---
+  duration_ms: 0.312834
+  type: 'test'
+  ...
+# Subtest: lock discards recording during capture, including late replies
+ok 35 - lock discards recording during capture, including late replies
+  ---
+  duration_ms: 0.128459
+  type: 'test'
+  ...
+# Subtest: lock discards recording during flush, including late replies
+ok 36 - lock discards recording during flush, including late replies
+  ---
+  duration_ms: 0.141084
+  type: 'test'
+  ...
+# Subtest: lock discards recording during upload, including late replies
+ok 37 - lock discards recording during upload, including late replies
+  ---
+  duration_ms: 0.586167
+  type: 'test'
+  ...
+# Subtest: lock discards recording during retry, including late replies
+ok 38 - lock discards recording during retry, including late replies
+  ---
+  duration_ms: 0.410333
+  type: 'test'
+  ...
+# Subtest: installed capture session checks and requests follow listing, native authorization and disposal
+ok 39 - installed capture session checks and requests follow listing, native authorization and disposal
+  ---
+  duration_ms: 2.169666
+  type: 'test'
+  ...
+# Subtest: private capture grants audio only to its authorized top frame and rejects malformed frames
+ok 40 - private capture grants audio only to its authorized top frame and rejects malformed frames
+  ---
+  duration_ms: 48.694459
+  type: 'test'
+  ...
+# Subtest: private ready and frames received before native authorization fail closed
+ok 41 - private ready and frames received before native authorization fail closed
+  ---
+  duration_ms: 0.269125
+  type: 'test'
+  ...
+# Subtest: the public registry accepts a recording start for an opaque chat
+ok 42 - the public registry accepts a recording start for an opaque chat
+  ---
+  duration_ms: 0.570375
+  type: 'test'
+  ...
+# Subtest: a generic capability call cannot authorize the microphone
+ok 43 - a generic capability call cannot authorize the microphone
+  ---
+  duration_ms: 0.392167
+  type: 'test'
+  ...
+# Subtest: only a trusted pointer or keyboard gesture on the shipped Record control reaches the preload IPC
+ok 44 - only a trusted pointer or keyboard gesture on the shipped Record control reaches the preload IPC
+  ---
+  duration_ms: 22.723208
+  type: 'test'
+  ...
+# Subtest: the capture script reports a real getUserMedia rejection as denied
+ok 45 - the capture script reports a real getUserMedia rejection as denied
+  ---
+  duration_ms: 5.503958
+  type: 'test'
+  ...
+# Subtest: the capture script stops the exact selected microphone when enumeration loses it
+ok 46 - the capture script stops the exact selected microphone when enumeration loses it
+  ---
+  duration_ms: 3.498917
+  type: 'test'
+  ...
+# Subtest: devicechange immediately retires a live default track whose concrete input disappeared
+ok 47 - devicechange immediately retires a live default track whose concrete input disappeared
+  ---
+  duration_ms: 10.162709
+  type: 'test'
+  ...
+# Subtest: Stop checks a live System default track against concrete devices: unchanged
+ok 48 - Stop checks a live System default track against concrete devices: unchanged
+  ---
+  duration_ms: 49.948791
+  type: 'test'
+  ...
+# Subtest: Stop checks a live System default track against concrete devices: removed
+ok 49 - Stop checks a live System default track against concrete devices: removed
+  ---
+  duration_ms: 2.025083
+  type: 'test'
+  ...
+# Subtest: Stop checks a live System default track against concrete devices: new default
+ok 50 - Stop checks a live System default track against concrete devices: new default
+  ---
+  duration_ms: 1.343083
+  type: 'test'
+  ...
+# Subtest: Stop cannot flush while an already-started device check can report selected input loss
+ok 51 - Stop cannot flush while an already-started device check can report selected input loss
+  ---
+  duration_ms: 2.10625
+  type: 'test'
+  ...
+# Subtest: a burst of device changes during slow enumeration coalesces and Stop checks the latest inputs
+ok 52 - a burst of device changes during slow enumeration coalesces and Stop checks the latest inputs
+  ---
+  duration_ms: 2.439875
+  type: 'test'
+  ...
+# Subtest: Stop zeroes the worklet partial PCM after handing it to the encoder
+ok 53 - Stop zeroes the worklet partial PCM after handing it to the encoder
+  ---
+  duration_ms: 3.267583
+  type: 'test'
+  ...
+# Subtest: direct Cancel stops a late getUserMedia track without starting a recording
+ok 54 - direct Cancel stops a late getUserMedia track without starting a recording
+  ---
+  duration_ms: 2.841042
+  type: 'test'
+  ...
+1..54
+# tests 54
+# suites 0
+# pass 54
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9010.814292

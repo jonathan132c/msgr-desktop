@@ -1,0 +1,13 @@
+# MSGR-11.234-DESKTOP real-producer merge proof. Base 1270456c1ff804bacf59eefab301ed3e7e5f7985; host darwin-arm64, node v26.13.1. Paths redacted.
+post-fix branch A: npm run profile:edit-evidence exit 0
+post-fix branch B: npm run profile:edit-evidence exit 0
+post-fix: merge A into main exit 0; merge main into B exit 0
+post-fix: unmerged paths: (none)
+post-fix: <digest16>/ directories added by the branches: 7486167f7e342e78, ae97b975a896c790
+post-fix: as expected (want a clean merge with two digest directories)
+pre-fix branch A: npm run profile:edit-evidence exit 0
+pre-fix branch B: npm run profile:edit-evidence exit 0
+pre-fix: merge A into main exit 0; merge main into B exit 1
+pre-fix: unmerged paths: test/fixtures/profile-edit/retained/capability.tap, test/fixtures/profile-edit/retained/evidence.json, test/fixtures/profile-edit/retained/service.tap, test/fixtures/profile-edit/retained/ui.tap
+pre-fix: <digest16>/ directories added by the branches: (none)
+pre-fix: as expected (want a conflict on the four fixed-path files)

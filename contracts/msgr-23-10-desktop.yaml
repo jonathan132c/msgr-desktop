@@ -1,0 +1,97 @@
+# Blackboard contract record for MSGR-23.10-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# Posting a text story to a GROUP from desktop: ONE group send naming the group, never a 1:1 story envelope. The story document is
+# MSGR-23.20-DESKTOP's (contracts/msgr-23-20-desktop.yaml sendSide: the docs/content-schema.md story-text vector shared with
+# MSGR-23.4-DESKTOP, Android and iOS) plus the document's optional `groupId`, written last. This record adds the two renderer-reachable
+# capabilities that list the group audiences, and the group send's wire path. test/architecture-record.test.mjs keeps the capability list
+# below and the registry in src/main/security.ts in agreement; test/story-groups-contract.test.mjs pins the send side below to the
+# production codec, the production round trip to a member's device and the docs/content-schema.md vectors.
+# No receipts script: this record publishes no new producer shape beyond the declared `groupId` position.
+key: MSGR-23.10-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, answers re-derived):
+#   stories.groupAudiences {} -> {count, revision}; stories.groupAudience {index} -> {found, ref, name, meta}: the groups a story may be
+#   posted to, one snapshot per count call. name is the group chat's own title, meta the main process's "Group story · N members" line
+#   (N = the synced group's members whose role is not pending, the rule groups.info's membersLabel uses), ref an opaque per-launch
+#   'group-' + 32 hex handle (HMAC under an in-memory key). No group id, member or aci crosses.
+#   stories.post's audience widens to my-story, a 32-hex stories.customList ref or a group- ref (the channel is MSGR-23.20's).
+#   stories.postMedia's audience is NOT widened: a group ref is refused by the dispatcher and by the poster, before any upload.
+exposedSurface:
+  capabilities:
+    - stories.groupAudiences
+    - stories.groupAudience
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+dependsOn:
+- name: msgr-server-envelope-type-v1
+  requires:
+    fields:
+    - type
+    wire:
+      type:
+        name: type
+        nullable: false
+        optional: false
+        enum:
+        - prekey
+        - ciphertext
+        - receipt
+        - typing
+        - sync
+        - call
+        - story
+- name: content-document-story
+  requires:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - text
+    - text.body
+    - text.background
+    - text.font
+    - attachment
+    - caption
+    - link
+    - link.url
+    - groupId
+    vectors:
+    - story-text
+    - story-photo-group
+
+# This record stores nothing: a group audience is derived from the synced group state and the chat list each time, and its ref lives
+# only in memory for one launch.
+storedFormats: none
+
+postAudience: 'stories.post audience is my-story, a per-launch 32-hex stories.customList ref or a per-launch group- + 32-hex stories.groupAudience ref; a group ref resolves (src/main/story-groups.ts resolve) only while the synced group lists this account as a non-pending member, the group conversation is accepted, listed and not blocked (src/main/messages-group.ts activeIn); an unknown, stale or no longer offered ref is refused with nothing sent'
+
+sendSide:
+  piece0: 'contracts/msgr-23-20-desktop.yaml sendSide, unchanged for a groupId-less document: the story-text vector, byte for byte (test/story-contract.test.mjs)'
+  fieldOrder:
+  - v
+  - kind
+  - timestamp
+  - text
+  - caption
+  - link
+  - groupId
+  vector: story-text
+  groupVector: story-photo-group
+  encoding: 'src/main/messages-codec.ts encodeStory(timestamp, text, {caption, link, groupId}) writes groupId LAST, after caption and link (msgr-android core StoryJson.putStory order: timestamp, text, attachment, caption, link, groupId; the story-photo-group vector shows groupId after caption); the groupId is the lowercase synced / relay group uuid and must also be a safe story groupKey; without a groupId the output stays the story-text vector byte for byte'
+  producer: 'src/main/messages-codec.ts encodeStory and src/main/story-lane.ts sealGroup (the module the 1:1 storyLane moved to unchanged out of src/main/messages.ts)'
+  wire: 'ONE PUT /v1/groups/<groupId>/messages (delivery.ts sendNow group: true, id story-<timestamp>-<groupId>, ephemeral: never the outbox), every item of the batch under envelope type story (MSGR-23.1-SERVER, code 7), the document groupEncrypt-ed ONCE under this device''s sender key for the group; plus 1:1 senderKeyDistribution hand-offs (ordinary prekey / ciphertext envelopes, never type story) only to member devices that lack this device''s key'
+  correction: 'a 409 mismatched-devices or 410 stale-devices answer is applied by messages-group.ts correctGroupDevices (the function a group text''s correction uses, only for the synced active members), then the story is re-sealed and re-sent, at most 2 corrections; each send bounded by 10 s on the injected timer; 404, 400, any other answer or no socket fails the post'
+  consumers:
+    - 'src/main/stories.ts accept (group branch: activeIn, and the envelope''s group tag must equal doc.groupId)'
+    - 'msgr-android StoryJson.read / GroupReceiver'
+    - 'msgr-ios MSGR-23.3'
+    - 'msgr-server group route (MSGR-23.1-SERVER routes.test: a group story fanned out)'
+  outcome: 'the one group send answered 200 = posted; otherwise failed with the main-process note "Couldn''t post. Check your connection." and the renderer keeps the content; an identical retry to the same group reuses the timestamp; the same content sent to another audience is a new post with a new timestamp'
+  privacy: 'end-to-end encrypted; no group name, member, aci, group id, ref, key or story content is logged; the relay sees only ciphertext and the group id of the route; the renderer never receives an aci or a group id'
+
+prerequisites:
+  blockedBy: 'MSGR-23.20-DESKTOP, MSGR-23.22-DESKTOP (the audience resolution and send lane this extends), MSGR-23.4-DESKTOP (the receive rule), MSGR-6.13-DESKTOP (group sender-key sends)'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/StoryCompose.dc.html (claude.ai artifact JFYEPyG36XYffcSr2oavRU): its Send to card row "Tenants Union" / "Group story · 23 members", the same row as My story and the custom list (48 px, 1 px line, radio 20 px / 2 px / 10 px, title 15 px 600, sub 12 px muted)'
+  namedGaps: 'no published text + groupId vector in docs/content-schema.md (that file is left unchanged: a new vector needs the Android and iOS repos to agree); a photo / video story to a group is not offered (stories.postMedia refuses a group ref); no artboard state for zero groups (none are shown); the iOS producer order of a text story with a groupId is not checked here'
+  deferredObservations: 'NOT established here: a live phone receiving a desktop group story over the live relay, the dialog in the packaged production window, and a screen-reader pass'

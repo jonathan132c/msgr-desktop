@@ -25,7 +25,8 @@ import { createMediaProtection } from '../../../dist/main/media-protection.js';
 import { prepareMedia } from '../../../dist/main/media-worker.js';
 import { searchBoundary } from '../../../dist/main/search-boundary.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
-import { entrypoint, messagesFixture } from '../messages/harness.mjs';
+import { entrypoint, groupId as syncedGroupId, messagesFixture } from '../messages/harness.mjs';
+import { messageFrame } from '../messages/peers.mjs';
 import { within } from '../unlink/harness.mjs';
 
 /** A named, bounded arrival signal and explicit release, never a sleep or a guessed number of event-loop turns. */
@@ -206,7 +207,13 @@ export async function attachmentsFixture(options) {
   const links = { closed: false };
   const protection = createMediaProtection({ linked: () => !links.closed && h.context().state === 'ready-for-initial-sync' && h.store() !== null }, { hidden: false, locked: false });
   // The store the service gets: the real one, every attachment write recorded (namespace/id or the blob id + its length).
-  const spied = () => { const s = raw(); return s && Object.freeze({ get: (ns, id) => s.get(ns, id), getAttachment: async (id) => {
+  const wrappers = new WeakMap();
+  const spied = () => {
+    const s = raw();
+    if (!s) return null;
+    const current = wrappers.get(s);
+    if (current) return current;
+    const wrapped = Object.freeze({ get: (ns, id) => s.get(ns, id), getAttachment: async (id) => {
     reads.entries.push(id); reads.active++; reads.peak = Math.max(reads.peak, reads.active);
     try { await reads.beforeRead?.(id); return await s.getAttachment(id); } finally { reads.active--; }
   },
@@ -215,10 +222,14 @@ export async function attachmentsFixture(options) {
       writes.push({ kind: 'blob', id, size: bytes.length });
       if (writeHooks.blob) await writeHooks.blob();
       await s.putAttachment(id, bytes, batch);
-    }, prepareRecording: () => s.prepareRecording() }); };
+    }, prepareRecording: () => s.prepareRecording() });
+    wrappers.set(s, wrapped);
+    return wrapped;
+  };
   const attachments = createAttachments({ store: spied, auth: () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(h.http), transfer: signedTransfer(store.requester), chats: () => h.chats, live: (ref) => liveMessage(h.search, h.chats, ref),
-    messages: () => writeHooks.document ? { sendAttachment: (chat, caption, encode, ...args) =>
+    // MSGR-6.13-DESKTOP: attachmentRefused is forwarded (the pre-upload refusal), beside the wrapped sendAttachment.
+    messages: () => writeHooks.document ? { attachmentRefused: (chat) => f.messages.attachmentRefused(chat), sendAttachment: (chat, caption, encode, ...args) =>
       f.messages.sendAttachment(chat, caption, (...params) => {
         const doc = encode(...params); writeHooks.document(doc); return doc;
       }, ...args) } : f.messages,
@@ -265,6 +276,16 @@ export async function attachmentsFixture(options) {
       store.objects.set(attachmentId, sealed);
       return { v: 1, kind: 'attachment', timestamp, attachments: [{ attachmentId, contentType, digest: sha(sealed).toString('base64'), fileName, key: key.toString('base64'),
         nonce: nonce.toString('base64'), size: plaintext.length, viewOnce: false }] };
+    },
+    /**
+     * MSGR-6.13-DESKTOP: one GROUP copy as the relay pushes it: `line` (the exact document text) groupSeal-ed by `device` under
+     * its own sender key for `group` (created here if the device has none) and tagged with `tag` (default that group), as
+     * `sourceAci` / `sourceDeviceId` (default `device`'s). The sender key must already have reached this computer (a 1:1
+     * senderKeyDistribution frame) for it to open.
+     */
+    async groupPeerSend(device, line, { group = syncedGroupId, sourceAci = device.aci, sourceDeviceId = device.deviceId, tag = group } = {}) {
+      await device.distribution(group);
+      return messageFrame({ type: 'ciphertext', sourceAci, sourceDeviceId, timestamp: h.clock.now, groupId: tag, content: await device.groupSeal(group, line) });
     },
     /** Every byte that left this computer: relay request paths + bodies, socket frames, object-store request bodies. */
     egress: () => Buffer.concat([Buffer.from([...h.requests.map((r) => `${r.path} ${r.body ?? ''}`), ...h.acks].join('\n')), ...store.calls.map((c) => c.body ?? Buffer.alloc(0))]),

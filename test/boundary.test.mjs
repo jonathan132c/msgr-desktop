@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import * as boundaryModule from '../dist/main/native-boundary.js';
 import { aboutBoundary } from '../dist/main/about-boundary.js';
 import { backupsBoundary } from '../dist/main/backups-boundary.js';
 import { createAppearance } from '../dist/main/appearance.js';
 import { appearanceBoundary } from '../dist/main/appearance-boundary.js';
 import { storiesBoundary } from '../dist/main/stories-boundary.js';
+import { storyListsBoundary } from '../dist/main/story-lists-boundary.js';
+import { storyGroupsBoundary } from '../dist/main/story-groups-boundary.js';
 import { createChatActions } from '../dist/main/chat-actions.js';
 import { chatActionsBoundary } from '../dist/main/chat-actions-boundary.js';
 import { createChatFolders } from '../dist/main/chat-folders.js';
@@ -47,6 +50,7 @@ import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
 import { groupsBoundary } from '../dist/main/groups-boundary.js';
 import { nicknameBoundary } from '../dist/main/nickname-boundary.js';
 import { groupMembersBoundary } from '../dist/main/groups-members-boundary.js';
+import { groupDisbandBoundary } from '../dist/main/group-disband-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -82,7 +86,7 @@ const idleExpiry = createIdleExpiry({ linked: () => false, read: () => undefined
 const idleHandlers = idleBoundary(() => idleExpiry);
 const deliveryHandlers = deliveryBoundary(() => ({ status: () => ({ state: 'unlinked', pending: 0, parked: 0 }) }));
 const syncHandlers = syncBoundary(() => ({ status: () => ({ state: 'unlinked' }), conversations: () => [] }));
-const chatsHandlers = chatsBoundary(() => ({ overview: () => ({ linked: false, rows: [], requests: 0, contacts: [] }), rows: () => [], contacts: () => [],
+const chatsHandlers = chatsBoundary(() => ({ overview: () => ({ linked: false, rows: [], members: [], requests: 0, contacts: [], contactAcis: [] }), rows: () => [], contacts: () => [],
   start: async () => null }), () => 0);
 const searchHandlers = searchBoundary(() => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), () => 0);
 const layoutHandlers = chatLayoutBoundary(() => createChatLayout({ store: () => null, linked: () => false, rows: () => [] }));
@@ -141,6 +145,8 @@ const backupsHandlers = backupsBoundary({ store: () => null, linked: () => false
 const appearanceHandlers = appearanceBoundary(() => createAppearance({ store: () => null }));
 // MSGR-23.4-DESKTOP: the Stories list and its local switch, as main.ts composes it on an unlinked computer (no service).
 const storiesHandlers = storiesBoundary(() => null);
+const storyListsHandlers = storyListsBoundary(() => null); // MSGR-23.22-DESKTOP: the custom-list channels (a separate table)
+const storyGroupsHandlers = storyGroupsBoundary(() => null); // MSGR-23.10-DESKTOP: the group-audience channels (a separate table)
 
 test('MSGR-15.7-DESKTOP: on an unlinked computer chats.blockStatus is unknown, Block / Unblock are done: false (unavailable), a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -190,6 +196,15 @@ const groupsHandlers = groupsBoundary(() => null);
 const nicknameHandlers = nicknameBoundary(() => null); // MSGR-18.6-DESKTOP
 // MSGR-15.4-DESKTOP: the member channels with no service composed (unlinked): not found / unavailable, nothing sent.
 const groupMembersHandlers = groupMembersBoundary(() => null);
+// MSGR-33.5-DESKTOP: Disband group with no service composed (unlinked): unavailable, nothing deleted or sent.
+const groupDisbandHandlers = groupDisbandBoundary(() => null);
+
+test('MSGR-33.5-DESKTOP: on an unlinked computer groups.disband answers unavailable; a malformed ref refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
+  const call = (payload) => dispatchCapability(groupDisbandHandlers, { senderUrl: entry, entrypoint: entry, channel: 'groups.disband', payload });
+  assert.deepEqual(await call({ ref }), { schemaVersion: 1, state: 'unavailable' });
+  for (const bad of [{ ref: 'a'.repeat(31) }, { ref: 'A'.repeat(32) }, { ref, aci: 'x' }, {}]) await assert.rejects(call(bad), /capability refused/, JSON.stringify(bad));
+});
 
 test('MSGR-15.4-DESKTOP: on an unlinked computer the member channels answer not found / unavailable; a word off its list refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32), memberRef = 'b'.repeat(32);
@@ -271,13 +286,17 @@ test('the native boundary module exports only its capability handler table, hold
     && !c.startsWith('nicknames.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
-test('the native, diagnostics, update, link, unlink, idle, delivery, sync, chats, search, layout, folder, request, composer, message-link and typing handler tables main.ts composes are disjoint and cover exactly the registry', () => {
+test('the boundary tables and inline disband handlers cover the capability registry exactly once', async () => {
   const tables = [boundaryModule.nativeBoundary, diagnosticsHandlers, updateHandlers, linkHandlers, unlinkHandlers, idleHandlers, deliveryHandlers, syncHandlers, chatsHandlers,
     searchHandlers, layoutHandlers, foldersHandlers, requestsHandlers, messagesHandlers, linksHandlers, typingHandlers, attachmentsHandlers, safetyHandlers, onboardingHandlers,
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
-    storiesHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, nicknameHandlers].map((table) => Object.keys(table));
-  const all = tables.flat();
+    storiesHandlers, storyListsHandlers, storyGroupsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers,
+    nicknameHandlers].map((table) => Object.keys(table));
+  const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
+  const disbandHandlers = Array.from(main.matchAll(/^\s+'([^']+)': (?:async )?\(\{ ref \}\) => .*conversationDisbands\./gm), (match) => match[1]);
+  assert.deepEqual(disbandHandlers, ['chats.disbandAllowed', 'chats.disband']);
+  const all = [...tables.flat(), ...disbandHandlers];
   assert.equal(new Set(all).size, all.length, 'no channel is served by two tables');
   assert.deepEqual([...all].sort(), Object.keys(capabilities).sort());
   assert.equal(Object.isFrozen(diagnosticsHandlers), true);

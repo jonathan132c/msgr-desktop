@@ -2,9 +2,12 @@ import { createHmac, randomBytes } from 'node:crypto';
 import type { Chats } from './chats.js';
 import { encodeMembersPatchBody, encodePermissionsPatchBody, maxGroupMembers, openGroupState, permissionKeys, permissionLevels,
   type GroupRecord, type Permission, type Permissions, type RosterMember } from './groups-codec.js';
+import { createGroupAdder, mayAdd } from './groups-add.js';
 import type { GroupsClient } from './groups-ports.js';
 import { infoFormat, infoRecordId, readInfoRecord } from './groups.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
+import type { PinLane } from './pins.js';
+import type { MessageSearch } from './search-api.js';
 import { isLowerUuid, type SyncedGroup } from './sync-codec.js';
 import { readApplied, type SyncStore } from './sync.js';
 
@@ -13,12 +16,14 @@ import { readApplied, type SyncStore } from './sync.js';
  * The rules are msgr-server's (src/groups/group-store.ts patch, MSGR-6.1): a PATCH roster is a FULL replacement; removing
  * yourself is allowed for any role; promoting, demoting or removing anyone else and changing a permission need admin; a
  * roster with active members and no admin is invalid (400); the revision guards every change (409 with the current one).
- *   - roster(ref, known): the listed group chat's WHOLE roster (stored order) for the details panel in ONE read, only while
- *     this account is on the stored roster (a group it left or was removed from shows nobody): per row the display name (ONE
- *     chats.ts memberNames call for every other member, "You" for this account, else Unknown), the role word and an opaque
- *     per-launch memberRef (HMAC-SHA256 of groupId + aci under an in-memory key, never an aci), plus this account's admin flag,
- *     the four permission levels and an opaque stamp that moves with the stored revision; while `known` is that stamp the
- *     rows are left out (nothing changed, no names resolved), so an idle poll costs one store read.
+ *   - roster(ref, known): the listed group chat's WHOLE roster (stored order) for the details panel, only while this account is
+ *     on the stored roster (a group it left or was removed from shows nobody): per row the display name (every other member's
+ *     from ONE names() call over the SAME chat-state read as the group, "You" for this account, else Unknown), the role word and
+ *     an opaque per-launch memberRef (HMAC-SHA256 of groupId + aci under an in-memory key, never an aci), plus this account's
+ *     admin flag, the four permission levels and an opaque stamp that moves with the stored revision; while `known` is that
+ *     stamp the rows are left out (nothing changed, no names resolved). MSGR-11.235-DESKTOP: an idle poll costs ONE chat-state
+ *     read (chats.ts listedChat: the linked state decoded once, no chat rows built, sorted or named, no drafts read), and a
+ *     moved stamp names the rows from that same read, not another.
  *   - setRole / remove / setPermission: THE privileged check comes first: this account's role is re-derived from the STORED
  *     roster here, and a non-admin answers `forbidden` with ZERO network calls, whatever the renderer sent (forged IPC
  *     included). Then the server's other refusals are mirrored before any request (a pending member is approved only by an
@@ -38,24 +43,35 @@ import { readApplied, type SyncStore } from './sync.js';
  *     keeps the journal and resume() (every authenticated reconnect) GETs the record to settle it the same way. Phone and
  *     member convergence is the server record itself (the roster without this account at the bumped revision), which msgr-ios
  *     MSGR-6.3 refreshes; no account-sync kind is published for group membership (named gap, as for group state in 15.3).
+ *   - MSGR-15.6-DESKTOP: roster() also answers `add` (groups-add.ts mayAdd over the stored roster), and addCandidates / addMembers
+ *     / resume() reach groups-add.ts, composed here over the same ports (plus the optional lane / history / now / timer).
  * Off-schema records fail closed and are never overwritten; group keys are zeroed after use. Nothing logs.
  */
 export const leaveRecordId = 'group-leave', leaveFormat = 'msgr-group-leave/1';
 export type MemberAction = 'saved' | 'unchanged' | 'forbidden' | 'stale' | 'invalid' | 'offline' | 'unavailable';
 export type LeaveState = 'left' | 'admins' | 'stale' | 'offline' | 'unavailable';
 export type MemberRow = Readonly<{ name: string; role: RosterMember['role']; memberRef: string; mine: boolean }>;
-export type Roster = Readonly<{ count: number; manage: boolean; levels: string; stamp: string; rows: readonly MemberRow[] }>;
+/** `add` (MSGR-15.6-DESKTOP) = this account may add members NOW (groups-add.ts mayAdd over the stored roster): admins, or a member while addMembers is `members`. */
+export type Roster = Readonly<{ count: number; manage: boolean; add: boolean; levels: string; stamp: string; rows: readonly MemberRow[] }>;
 type Ready = { store: SyncStore; aci: string };
-type Found = { group: SyncedGroup };
+/** The listed group's stored record and the names of the very read that found it (MSGR-11.235-DESKTOP). */
+type Found = { group: SyncedGroup; names(acis: readonly string[]): ReadonlyMap<string, string> };
 
 export interface GroupMembersPorts {
   store(): SyncStore | null;
   context(): LinkedDeviceContext;
-  chats(): Pick<Chats, 'members' | 'memberNames'>;
+  chats(): Pick<Chats, 'listedChat' | 'members' | 'contacts' | 'offeredAcis' | 'memberNames'>;
   /** The MSGR-6.1 relay client (groups-ports.ts); null when unconfigured (nothing leaves: `offline`). */
   client(): GroupsClient | null;
   /** sync.ts exclusive(): the applied linked state is written on the initial sync's serial queue. */
   exclusive<T>(work: () => Promise<T>): Promise<T>;
+  /** MSGR-15.6-DESKTOP, Add members' own ports (groups-add.ts); absent = Confirm answers `unavailable`. */
+  lane?(): Pick<PinLane, 'ready' | 'stamp' | 'queue'> | null;
+  history?(): Pick<MessageSearch, 'recordMessageHistory'> | null;
+  now?(): number;
+  timer?(fn: () => void, ms: number): () => void;
+  /** MSGR-33.8-DESKTOP: forwarded to groups-add.ts (the Add members rows' allowsShots); absent = nobody. */
+  shots?(): { allowsShots(acis: readonly string[]): ReadonlySet<string> } | null;
 }
 
 const refused = () => new Error('group refused');
@@ -78,19 +94,22 @@ export function createGroupMembers(ports: GroupMembersPorts) {
   let queue: Promise<unknown> = Promise.resolve(), stopped = false;
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   const mac = (...parts: string[]) => createHmac('sha256', secret).update(parts.join('\0')).digest('hex');
+  // MSGR-15.6-DESKTOP: Add members, composed here so main.ts needs no new service (its candidates / Confirm / journal are groups-add.ts's).
+  const adder = createGroupAdder({ store: () => ports.store(), context: () => ports.context(), chats: () => ports.chats(), client: () => ports.client(),
+    exclusive: (work) => ports.exclusive(work), lane: () => ports.lane?.() ?? null, history: () => ports.history?.() ?? null, now: () => (ports.now ?? Date.now)(),
+    shots: () => ports.shots?.() ?? null, ...(ports.timer ? { timer: ports.timer } : {}) });
   const memberRef = (groupId: string, aci: string) => mac('member', groupId, aci).slice(0, 32);
   function ready(): Ready | null {
     const store = ports.store(), ctx = ports.context();
     return !stopped && store && ctx.state === 'ready-for-initial-sync' ? { store, aci: ctx.aci } : null;
   }
-  /** The listed GROUP chat under `ref` with its stored group, null when not listed; throws for a malformed ref or another kind. */
-  const groupOf = (r: Ready, ref: string): Found | null => {
+  /** The listed GROUP chat under `ref` with its stored group (ONE chat-state read), null when not listed; throws for a malformed ref or another kind. */
+  const groupOf = (ref: string): Found | null => {
     if (!isRef(ref)) throw refused();
-    const m = ports.chats().members().find((x) => x.row.ref === ref);
+    const m = ports.chats().listedChat(ref);
     if (!m) return null;
-    if (m.row.kind !== 'group' || !m.groupId) throw refused();
-    const group = readApplied(r.store)?.groups.find((g) => g.groupId === m.groupId);
-    return group ? { group } : null;
+    if (m.kind !== 'group' || !m.groupId) throw refused();
+    return m.group ? { group: m.group, names: m.names } : null;
   };
   /** Writes `change(current)` over the stored group on sync.ts's queue, unless the stored copy is already at `revision` or newer. */
   const applyGroup = (r: Ready, groupId: string, revision: number, change: (g: SyncedGroup) => SyncedGroup) => ports.exclusive(async () => {
@@ -137,7 +156,7 @@ export function createGroupMembers(ports: GroupMembersPorts) {
     const r = ready();
     if (!r) return 'unavailable';
     try {
-      const found = groupOf(r, ref);
+      const found = groupOf(ref);
       return found ? await work(r, found) : 'unavailable';
     } catch (error) { if ((error as Error).message === 'group refused') throw error; return 'unavailable'; }
   });
@@ -176,24 +195,24 @@ export function createGroupMembers(ports: GroupMembersPorts) {
   }
 
   return Object.freeze({
-    /** The listed group's whole roster in ONE read (rows left out while `known` is the current stamp); null when not listed or not a member here. */
+    /** The listed group's whole roster, its names from the same ONE chat-state read as the group (rows left out while `known` is the current stamp); null when not listed or not a member here. */
     roster(ref: string, known: string): Roster | null {
       if (!isRef(ref) || (known !== '' && !/^[0-9a-f]{16}$/.test(known))) throw refused();
       const r = ready();
       if (!r) return null;
       let found: Found | null;
-      try { found = groupOf(r, ref); } catch (error) { if ((error as Error).message === 'group refused') throw error; return null; }
-      const group = found?.group;
-      if (!group || !group.members.some((m) => m.aci === r.aci)) return null;
+      try { found = groupOf(ref); } catch (error) { if ((error as Error).message === 'group refused') throw error; return null; }
+      if (!found || !found.group.members.some((m) => m.aci === r.aci)) return null;
+      const { group } = found;
       const stamp = mac('stamp', group.groupId, String(group.revision)).slice(0, 16), members = group.members.slice(0, maxGroupMembers);
       let rows: MemberRow[] = [];
       if (stamp !== known) {
         let names: ReadonlyMap<string, string> | null = null;
-        try { names = ports.chats().memberNames(members.filter((m) => m.aci !== r.aci).map((m) => m.aci)); } catch { names = null; }
+        try { names = found.names(members.filter((m) => m.aci !== r.aci).map((m) => m.aci)); } catch { names = null; }
         rows = members.map((m) => Object.freeze({ name: m.aci === r.aci ? 'You' : names?.get(m.aci) || 'Unknown', role: m.role,
           memberRef: memberRef(group.groupId, m.aci), mine: m.aci === r.aci }));
       }
-      return Object.freeze({ count: members.length, manage: isAdmin(group, r.aci), levels: permissionKeys.map((k) => group.permissions[k]).join(' '), stamp,
+      return Object.freeze({ count: members.length, manage: isAdmin(group, r.aci), add: mayAdd(group, r.aci), levels: permissionKeys.map((k) => group.permissions[k]).join(' '), stamp,
         rows: Object.freeze(rows) });
     },
     /** Makes the member under `ref` an admin or a member (admins only). */
@@ -258,18 +277,23 @@ export function createGroupMembers(ports: GroupMembersPorts) {
         return answer.state === 'saved' || answer.state === 'forbidden' ? 'left' : answer.state === 'stale' ? 'stale' : 'admins';
       });
     },
-    /** Settles a journalled leave whose PATCH went unanswered (every authenticated reconnect); nothing when none. */
+    /** MSGR-15.6-DESKTOP: the Add members dialog's people for the listed group (allowed false, no rows, while this account may not add). */
+    addCandidates: (ref: string) => adder.candidates(ref),
+    /** MSGR-15.6-DESKTOP: adds the people under `refs` (the per-launch refs addCandidates handed out); groups-add.ts re-checks everything. */
+    addMembers: (ref: string, refs: readonly string[]) => adder.add(ref, refs),
+    /** Settles a journalled leave (and, MSGR-15.6-DESKTOP, a journalled add) whose PATCH went unanswered (every authenticated reconnect); nothing when none. */
     resume(): Promise<boolean | null> {
-      return serial(async () => {
+      const leaving = serial(async () => {
         const r = ready(), client = ports.client();
         if (!r || !client) return null;
         let pending: string | null;
         try { pending = readLeaveRecord(r.store); } catch { return null; }
         return pending === null ? null : settle(r, client, pending);
       }).catch(() => null);
+      return leaving.then(async (settledLeave) => { await adder.resume(); return settledLeave; });
     },
-    async settled(): Promise<void> { await queue.catch(() => undefined); },
-    async stop(): Promise<void> { stopped = true; await queue.catch(() => undefined); },
+    async settled(): Promise<void> { await queue.catch(() => undefined); await adder.settled(); },
+    async stop(): Promise<void> { stopped = true; await queue.catch(() => undefined); await adder.stop(); },
   });
 }
 export type GroupMembers = ReturnType<typeof createGroupMembers>;

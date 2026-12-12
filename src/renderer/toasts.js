@@ -186,7 +186,8 @@
           const sequence = Math.max(entry.sequence ?? 0, result.o.sequence);
           Object.assign(entry, { activity, unread, sequence, revision: result.seen, answers, retry: false, quiet: false });
           // multichat.js owns its preview refs/liveness and inert controls; transcript.js owns its scroll position.
-          if (columns) columns.dispatchEvent(new CustomEvent('msgr:column-refresh', { detail: { ref, apply: (log) => reconcile(answers, log) } }));
+          // MSGR-6.11-DESKTOP: `ref` names THIS chat, so a group's preview column re-derives its rows with the group's author lines.
+          if (columns) columns.dispatchEvent(new CustomEvent('msgr:column-refresh', { detail: { ref, apply: (log) => reconcile(answers, log, ref) } }));
           if (fresh.length && !consume && !openInColumn(ref)) {
             arrivals.push({ ref, messages: fresh, row, order: clamp(Number(row.dataset.order), Number.MAX_SAFE_INTEGER) });
           }

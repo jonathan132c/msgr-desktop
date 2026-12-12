@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { currentSets, pruneStale } from '../scripts/evidence-prune.mjs';
-import { dropBranchLocalStale, evidenceSets, heal, heldOutsideBranch, staleProducers } from '../scripts/source-evidence.mjs';
+import { dropBranchLocalStale, evidenceDirt, evidenceSets, heal, healClean, heldOutsideBranch, restoreEvidence, staleProducers } from '../scripts/source-evidence.mjs';
+import * as edit from './fixtures/profile-edit/evidence.mjs';
 import { digestDir, digestName, finishProbe, heldByMain, makeDigestDir, reportFailed, writeEvidence } from './evidence-dir.mjs';
 
 test('prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings', async () => {
@@ -74,10 +75,10 @@ test('writeEvidence refuses to rewrite a file main holds, allows new and branch-
 test('the gate heals exactly the producers whose current-digest sentinel is missing', async () => {
   const sets = await evidenceSets();
   assert.deepEqual(sets.map(([label]) => label), ['launch probe', 'layout', 'voice playback', 'voice recording', 'profile',
-    'transcript bench', 'search bench', 'messages latency'], 'every converted set (scripts/evidence-prune.mjs) is healed');
+    'profile edit', 'transcript bench', 'search bench', 'messages latency'], 'every converted set (scripts/evidence-prune.mjs) is healed');
   const all = await staleProducers(sets, { exists: () => false, fresh: async () => false, failed: () => false });
   assert.deepEqual(all, ['probe', 'layout', 'voice:evidence', 'voice:ui-evidence', 'voice:record-ui-evidence', 'profile:evidence',
-    'profile:ui-evidence', 'bench:transcript', 'bench:search', 'messages:evidence'], 'each producer once, voice:evidence deduplicated');
+    'profile:ui-evidence', 'profile:edit-evidence', 'bench:transcript', 'bench:search', 'messages:evidence'], 'each producer once, voice:evidence deduplicated');
   assert.deepEqual(await staleProducers(sets, { exists: () => true, fresh: async () => true, failed: () => false }), [], 'nothing stale, nothing runs');
   assert.deepEqual(await staleProducers(sets, { exists: () => true, fresh: async () => false, failed: () => false }), ['probe'], 'an unfresh probe report re-runs the probe');
   const missingUi = (url) => !url.href.endsWith(`/record-ui-${process.platform}-${process.arch}.json`);
@@ -138,6 +139,32 @@ test('voice:evidence skips a set whose report main already holds, before running
   assert.match(guard, /^heldByMain\(new URL\(reportName, digestDir\(retained, sourceDigest\)\)\)/); assert.match(guard, /\breturn;/);
 });
 
+// MSGR-11.234-DESKTOP: the profile editor's proof set is digest-keyed (test/fixtures/profile-edit/evidence.mjs), so BOTH scripts
+// must list it with its CURRENT digest: the setup phase heals it, the weekly prune keeps it and deletes only its stale directories.
+test('MSGR-11.234 N1: evidenceSets() and currentSets() register the profile-edit set at its current digest', async () => {
+  const d = await edit.digest(), current = digestDir(edit.retained, d);
+  const rows = (await evidenceSets()).filter(([, base]) => base.href === edit.retained.href);
+  assert.equal(rows.length, 1, 'exactly one healed set under the editor\'s base');
+  assert.equal(rows[0][0], 'profile edit'); assert.equal(rows[0][2], d);
+  assert.deepEqual(rows[0][3], [['profile:edit-evidence', 'evidence.json']]);
+  assert.deepEqual(await staleProducers(await evidenceSets(), { exists: (u) => !u.href.startsWith(current.href), fresh: async () => true, failed: () => false }),
+    ['profile:edit-evidence'], 'with only the editor\'s sentinel missing the setup phase heals exactly it');
+  const keep = (await currentSets()).filter(([base]) => base.href === edit.retained.href);
+  assert.deepEqual(keep.map(([, digests]) => digests), [[d]], 'the prune keeps the editor\'s current digest');
+  const root = await mkdtemp(join(tmpdir(), 'msgr-profile-edit-prune-'));
+  try {
+    const base = pathToFileURL(`${root}/`);
+    await makeDigestDir(base, d); await makeDigestDir(base, 'e'.repeat(64)); await writeFile(new URL('static.log', base), '');
+    assert.deepEqual(await pruneStale(base, keep[0][1].map(digestName)), ['eeeeeeeeeeeeeeee'], 'only the stale 16-hex directory goes');
+    assert.deepEqual((await readdir(base)).sort(), [digestName(d), 'static.log'].sort());
+  } finally { await rm(root, { recursive: true, force: true }); }
+  const own = fileURLToPath(edit.retained), dir = (name) => ({ name, isDirectory: () => true }), removed = [];
+  const out = dropBranchLocalStale(await evidenceSets(), { list: (p) => (p === own ? [dir(digestName(d)), dir('eeeeeeeeeeeeeeee')] : []),
+    held: () => false, restore: () => assert.fail('nothing main holds'), remove: (p) => removed.push(p) });
+  assert.deepEqual(removed, [`${own}eeeeeeeeeeeeeeee`], 'a branch-local stale editor directory is dropped, never the current one');
+  assert.deepEqual(out.restored, []);
+});
+
 const enotempty = () => Promise.reject(Object.assign(new Error('ENOTEMPTY: directory not empty'), { code: 'ENOTEMPTY' }));
 
 test('MSGR-660: a cleanup that races Electron still leaves the report and keeps the probe outcome', async () => {
@@ -171,21 +198,27 @@ test('MSGR-660: the profile probe finishes through finishProbe with its temp pro
 });
 
 // A ticket that regenerates and then changes sources again (a repair round, a merge of main) left its first set behind, so
-// every such PR carried two copies of each set. The heal drops a stale directory only this branch ever had; one main holds,
-// the current one, and anything that is not a 16-hex directory are never touched.
-test('the heal drops stale digest directories only this branch had, never main\'s, the current one, or other names', () => {
+// every such PR carried two copies of each set. The heal drops a stale directory only this branch ever had; one main holds is
+// never deleted (MSGR-11.233: it is restored to its merge-base copy, test/evidence-heal-restore.test.mjs); the current one and
+// anything that is not a 16-hex directory are never touched.
+test('the heal drops stale digest directories only this branch had, restores main\'s, and never touches the current one or other names', () => {
   const base = new URL('file:///repo/test/layout/reports/'), other = new URL('file:///repo/test/probe/reports/');
   const cur = 'c'.repeat(64), cur2 = 'd'.repeat(64);
   const sets = [['layout', base, cur, []], ['probe', other, cur2, []]];
   const dir = (name) => ({ name, isDirectory: () => true }), file = (name) => ({ name, isDirectory: () => false });
   const tree = { '/repo/test/layout/reports/': [dir('cccccccccccccccc'), dir('1111111111111111'), dir('2222222222222222'), dir('notes'), file('3333333333333333')],
     '/repo/test/probe/reports/': [dir('dddddddddddddddd'), dir('4444444444444444')] };
-  const onMain = new Set(['/repo/test/layout/reports/2222222222222222']), removed = [];
-  const out = dropBranchLocalStale(sets, { list: (d) => tree[d], held: (d) => onMain.has(d), remove: (d) => removed.push(d) });
+  const onMain = new Set(['/repo/test/layout/reports/2222222222222222']), removed = [], asked = [];
+  const answer = (verdict) => (d) => { asked.push(d); return verdict; };
+  const out = dropBranchLocalStale(sets, { cwd: '/repo/', list: (d) => tree[d], held: (d) => onMain.has(d), restore: answer('restored'), remove: (d) => removed.push(d) });
   assert.deepEqual(removed, ['/repo/test/layout/reports/1111111111111111', '/repo/test/probe/reports/4444444444444444']);
-  assert.equal(out.length, 2);
-  assert.deepEqual(dropBranchLocalStale(sets, { list: (d) => tree[d], held: () => true, remove: () => assert.fail('held dirs stay') }), []);
-  assert.deepEqual(dropBranchLocalStale(sets, { list: () => { throw new Error('ENOENT'); }, held: () => false, remove: () => assert.fail() }), [], 'a missing base drops nothing');
+  assert.deepEqual(out, { dropped: ['test/layout/reports/1111111111111111', 'test/probe/reports/4444444444444444'], restored: ['test/layout/reports/2222222222222222'] });
+  assert.deepEqual(asked, ['/repo/test/layout/reports/2222222222222222'], 'only the held stale directory is restored: not the current sets, 1111, notes or a file');
+  const held = (verdict) => dropBranchLocalStale(sets, { cwd: '/repo/', list: (d) => tree[d], held: () => true, restore: answer(verdict), remove: () => assert.fail('held dirs stay') });
+  assert.deepEqual(held('restored').restored, ['test/layout/reports/1111111111111111', 'test/layout/reports/2222222222222222', 'test/probe/reports/4444444444444444']);
+  for (const verdict of ['none', 'unchanged', 'refused']) assert.deepEqual(held(verdict), { dropped: [], restored: [] }, `${verdict}: the directory is kept and not listed`);
+  assert.deepEqual(dropBranchLocalStale(sets, { cwd: '/repo/', list: () => { throw new Error('ENOENT'); }, held: () => false, restore: () => assert.fail(), remove: () => assert.fail() }),
+    { dropped: [], restored: [] }, 'a missing base drops and restores nothing');
 });
 
 // The real predicate behind the drop, on a temp repo: only a directory this branch alone ever had may go. Deleting one main
@@ -210,5 +243,60 @@ test('heldOutsideBranch keeps every directory but one this branch alone added', 
     assert.equal(held('ev/d2'), true, 'brought in by a merge of main, even past a stale origin/main: keep');
     git('update-ref', '-d', 'refs/remotes/origin/main');
     assert.equal(held('ev/db'), true, 'without origin/main nothing is provably branch-only');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// A heal that fails part-way must leave the evidence roots as it found them: the lane treats a tracked file differing from the
+// index, or a new untracked file, as a candidate changed after its readiness review, and records a red run as INCOMPLETE, so
+// the repair round never sees the failing producer (MSGR-15.5/15.6 parked on exactly that, 2026-12-10).
+test('restoreEvidence undoes only the failed run\'s own evidence writes and keeps prior dirt and other paths', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-restore-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  const put = async (path, body) => { await mkdir(join(root, path, '..'), { recursive: true }); await writeFile(join(root, path), body); };
+  try {
+    git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+    for (const p of ['ev/d1/rewritten.tap', 'ev/d1/sentinel.json', 'ev/d1/dirty-before.tap', 'ev/d1/staged.tap', 'src/app.ts']) await put(p, `committed ${p}`);
+    git('add', '-A'); git('commit', '-qm', 'base');
+    await put('ev/d1/staged.tap', 'the staged candidate'); git('add', 'ev/d1/staged.tap');
+    await put('ev/d1/dirty-before.tap', 'an edit that predates the heal'); await put('ev/d1/new-before.json', 'untracked before');
+    const before = evidenceDirt(['ev'], root);
+    assert.deepEqual(before, { changed: ['ev/d1/dirty-before.tap'], added: ['ev/d1/new-before.json'] });
+    // The failed run: rewrites a tracked file, drops a tracked sentinel, writes a new set; a source edit is outside the roots.
+    await put('ev/d1/rewritten.tap', 'partial rerun'); await rm(join(root, 'ev/d1/sentinel.json')); await put('ev/d1/staged.tap', 'partial rerun');
+    await put('ev/d2/report.json', '{"pass":false}'); await put('src/app.ts', 'not evidence');
+    const undone = restoreEvidence(['ev'], before, root);
+    assert.deepEqual(undone.sort(), ['ev/d1/rewritten.tap', 'ev/d1/sentinel.json', 'ev/d1/staged.tap', 'ev/d2/report.json']);
+    assert.equal(await readFile(join(root, 'ev/d1/staged.tap'), 'utf8'), 'the staged candidate', 'restored from the index, not HEAD');
+    assert.equal(await readFile(join(root, 'ev/d1/rewritten.tap'), 'utf8'), 'committed ev/d1/rewritten.tap');
+    assert.equal(await readFile(join(root, 'ev/d1/sentinel.json'), 'utf8'), 'committed ev/d1/sentinel.json');
+    assert.deepEqual(evidenceDirt(['ev'], root), before, 'exactly the pre-heal dirt remains under the roots');
+    assert.equal(await readFile(join(root, 'src/app.ts'), 'utf8'), 'not evidence', 'paths outside the roots are never touched');
+    assert.deepEqual(restoreEvidence(['ev'], before, root), [], 'a second call has nothing to undo');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// The entrypoint's wiring (healClean): a failing heal ends on the pre-run evidence roots, a passing one keeps what it wrote,
+// and a git error never swallows the heal's own result.
+test('healClean undoes a failed heal\'s writes, keeps a passing heal\'s, and survives git errors', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'msgr-evidence-healclean-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  const write = (path, body) => async () => { await mkdir(join(root, path, '..'), { recursive: true }); await writeFile(join(root, path), body); };
+  const logs = [], log = (line) => logs.push(line);
+  try {
+    git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+    await write('ev/d1/cases.json', 'committed')(); git('add', '-A'); git('commit', '-qm', 'base');
+    const failing = async () => { await write('ev/d1/cases.json', 'partial')(); await write('ev/d2/report.json', '{}')(); return { ok: false, failed: 'p' }; };
+    assert.deepEqual(await healClean([], { run: failing, roots: ['ev'], cwd: root, log }), { ok: false, failed: 'p' });
+    assert.deepEqual(evidenceDirt(['ev'], root), { changed: [], added: [] }, 'the failed run left nothing behind');
+    assert.match(logs.at(-1), /undid 2 evidence write/);
+    const passing = async () => { await write('ev/d3/report.json', '{}')(); return { ok: true, healed: ['p'] }; };
+    assert.deepEqual(await healClean([], { run: passing, roots: ['ev'], cwd: root, log }), { ok: true, healed: ['p'] });
+    assert.deepEqual(evidenceDirt(['ev'], root).added, ['ev/d3/report.json'], 'a passing heal keeps its new evidence');
+    const notRepo = await mkdtemp(join(tmpdir(), 'msgr-evidence-norepo-'));
+    try {
+      const result = await healClean([], { run: async () => ({ ok: false, still: ['q'] }), roots: ['ev'], cwd: notRepo, log });
+      assert.deepEqual(result, { ok: false, still: ['q'] }, 'outside a repo the heal result still stands');
+      assert.match(logs.at(-1), /cannot measure the evidence roots/);
+    } finally { await rm(notRepo, { recursive: true, force: true }); }
   } finally { await rm(root, { recursive: true, force: true }); }
 });

@@ -1,6 +1,6 @@
 # Blackboard contract record for MSGR-23.4-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
 # The RECEIVE side of stories on desktop: the envelope type `story` and the `story` content kind, listed (never viewed: the
-# viewer is MSGR-23.7-DESKTOP, posting MSGR-23.10-DESKTOP).
+# viewer is MSGR-23.7-DESKTOP; posting is MSGR-23.20-DESKTOP, contracts/msgr-23-20-desktop.yaml).
 # test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
 # src/main/security.ts in agreement; test/story-contract.test.mjs pins this record's consumed fields, enums and vector names to
 # the production codec (src/main/messages-codec.ts storyWire / storyOptional / storyBackgrounds / storyFonts, delivery-codec.ts

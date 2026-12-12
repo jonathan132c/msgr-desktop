@@ -17,7 +17,7 @@ export const suites = Object.freeze({
 
 const sources = [...new Set(['contracts/msgr-15-18-desktop.yaml', 'src/main/main.ts', 'src/main/profile.ts', 'src/main/profile-codec.ts',
   'src/main/profile-boundary.ts', 'src/main/messages.ts', 'src/main/messages-codec.ts', 'src/main/account-sync.ts', 'src/main/sync.ts',
-  'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/main/quotes.ts', 'src/main/security.ts', 'src/main/unlink-ports.ts', 'src/main/attachment-ports.ts',
+  'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/main/calendar-days.ts', 'src/main/quotes.ts', 'src/main/security.ts', 'src/main/unlink-ports.ts', 'src/main/attachment-ports.ts',
   'src/main/device-store.ts', 'src/main/diagnostics.ts',
   'src/main/media-protection.ts', 'src/main/media-decoder.ts', 'src/main/media-worker.ts', 'src/preload/preload.cjs',
   'src/renderer/index.html', 'src/renderer/profile.js', 'src/renderer/chats.js', 'src/renderer/requests.js', 'src/renderer/sync.js', 'src/renderer/ui.js', 'src/renderer/workspace.css',

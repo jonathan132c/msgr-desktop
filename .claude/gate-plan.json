@@ -18,7 +18,8 @@
     "node",
     "scripts/source-evidence.mjs"
    ],
-   "cwd": "."
+   "cwd": ".",
+   "heal": true
   },
   {
    "name": "typecheck",

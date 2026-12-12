@@ -1,4 +1,4 @@
-import { maxBatchMessages, maxDeviceId, maxGroupMessages, type DeliveredEnvelope, type GroupOutgoingMessage, type OutgoingMessage,
+import { maxDeviceId, maxGroupMessages, type DeliveredEnvelope, type GroupOutgoingMessage, type OutgoingMessage,
   type SendAnswer } from './delivery-codec.js';
 import type { RecordingStep, RecordingSend } from './recording-publication.js';
 import type { DraftScope } from './account-sync-codec.js';
@@ -9,9 +9,9 @@ import { decodePeerDocument, encodeDistribution, encodeEdit, encodeReceipt, enco
 import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, findEditTarget, validEditText } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
-import { activeIn, correctGroupDevices, devicesOf, groupTypingConversation, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
-import { accountVersions, authorizeEnvelope, blockedDirect, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
-import { device, emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
+import { activeIn, correctGroupDevices, devicesOf, groupTypingConversation, handOffDocument, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
+import { accountVersions, attachmentDestination, authorizeEnvelope, blockedDirect, correctDirectDevices, disbandedMessage, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
+import { emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
 import { quoteOf } from './quotes.js';
@@ -21,18 +21,13 @@ import { messageRef, type MessageSearch, type StoredPreview } from './search.js'
 import type { WireBundle } from './sync-codec.js';
 import { readApplied, type Ready } from './sync.js';
 
-/**
- * Encrypted 1:1 and group text (MSGR-14.1-DESKTOP), main process only. The module's contract, constants, ports and the Messages
- * interface live in messages-api.ts (split out unchanged for the size gate) and are re-exported here, so callers are unchanged.
- */
 export * from './messages-api.js';
+import { createStoryLane } from './story-lane.js';
 import { bundleConcurrency, draftSyncIdleMs, failedRetryMs, firstFetchWaitMs, maxFailedRetryMs, maxImmediateResends, maxOfflineRetryMs, messageIdPrefix, messageRefusals, offlineRetryMs, rememberedEnvelopes,
-  rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState } from './messages-api.js';
+  rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState, type StoryLane } from './messages-api.js';
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** A peer envelope this module decrypts: prekey / ciphertext, or `typing` (MSGR-14.23-DESKTOP) / `story` (MSGR-23.4-DESKTOP), whose bytes are either form. */
 const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing' || e.type === 'story';
-const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
 
 export function createMessages(ports: MessagePorts): Messages {
   let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null, pushed = 0;
@@ -41,7 +36,8 @@ export function createMessages(ports: MessagePorts): Messages {
   const counts = Object.fromEntries(messageRefusals.map((r) => [r, 0])) as Record<MessageRefusal, number>;
   const sent = new Map<string, Outbound>();
   // MSGR-14.3-DESKTOP: typing items: sent through sendNow (never the outbox), re-sent at once after a 409/410 like a text (bounded), never retained.
-  const transient = new WeakSet<Outbound>();
+  const transient = new WeakSet<Outbound>(), storyItems = new WeakSet<Outbound>(), storyOut = new WeakMap<Outbound, GroupOutgoingMessage[]>(); // MSGR-23.20-DESKTOP: storyLane() items, tagged `story`; MSGR-23.10: a group story's sealed batch is handed back through storyOut
+  const storyHandoffs = new WeakSet<Outbound>(); // MSGR-11.244-DESKTOP nit 1: a group story's sender-key hand-offs: bounded like a story, never tagged `story` (their documents stay senderKeyDistribution)
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const lane = <T>(work: () => Promise<T>): Promise<T> => (stopped ? Promise.reject(new Error('messages stopped')) : track(ports.exclusive(work)));
   const ready = (): Ready | null => {
@@ -96,9 +92,9 @@ export function createMessages(ports: MessagePorts): Messages {
     const hold = gate ? await gate.held(aci) : false;
     if (hold) return none('identity', hold === 'offline' ? 'held-offline' : 'held');
     for (const d of await needInstall(peers, before, aci)) {
-      // MSGR-11.79-DESKTOP: a send's first attempt waits at most firstFetchWaitMs, then answers `waiting` (retained) and frees the lane.
+      // MSGR-11.79-DESKTOP: a send's first attempt waits at most firstFetchWaitMs, then answers `waiting` (retained) and frees the lane (MSGR-23.20: a story's late fetch is kept for its next seal, MSGR-11.244-DESKTOP nit 1: a group story's hand-offs too; MSGR-11.240-DESKTOP nit 2: dropped once it settles with no bundle).
       const fetching = fetchOnce(r, bundles, aci, d), bundle = first ? await settledWithin(fetching, firstFetchWaitMs, ports.timer, 'late' as const) : await fetching;
-      if (bundle === 'late') { whenFetched(item, `${aci}.${d}`, fetching); return none('network', 'offline'); }
+      if (bundle === 'late') { if (storyItems.has(item) || storyHandoffs.has(item)) { const key = `${aci}.${d}`; lateBundles.set(key, fetching); void fetching.then((b) => { if ((!b || stopped) && lateBundles.get(key) === fetching) lateBundles.delete(key); }); } else whenFetched(item, `${aci}.${d}`, fetching); return none('network', 'offline'); }
       if (!bundle) return none('network', 'offline');
       const installed = await peers.install(aci, bundle);
       if (installed === 'foreign-identity' && gate && await gate.changed(aci, bundle.identityKey)) return none('identity', 'held');
@@ -109,8 +105,8 @@ export function createMessages(ports: MessagePorts): Messages {
       for (const d of devices) {
         const sealed = await peers.seal(aci, d, doc);
         if (!sealed) return none('session-failed');
-        // A typing item is tagged typing whatever its bytes are.
-        messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: transient.has(item) ? 'typing' : sealed.type, content: sealed.content });
+        // A typing item is tagged typing whatever its bytes are; MSGR-23.20-DESKTOP a story item story.
+        messages.push({ destinationDeviceId: d, destinationRegistrationId: sealed.registrationId, type: transient.has(item) ? 'typing' : storyItems.has(item) ? 'story' : sealed.type, content: sealed.content });
       }
     } finally { if (!recordingDoc) doc.fill(0); }
     return { devices, messages, sends: before.sends };
@@ -150,15 +146,14 @@ export function createMessages(ports: MessagePorts): Messages {
    * signal. Staging remembers the item so a 409/410 answer finds it for the bounded immediate re-send, and records the device
    * refresh its (re)installed sessions satisfied, as a text's enqueue does (protocol state, nothing of typing). Runs on the lane.
    */
-  async function stageNow(r: Ready, item: Retained, devices: readonly number[]) {
-    const aci = item.peerAci;
-    remember(typingId(item), item);
+  async function stageNow(r: Ready, item: Retained, devices: readonly number[]) { remember(typingId(item), item); await refreshed(r, item.peerAci, devices); }
+  /** The device refresh a seal's (re)installed sessions satisfied (typing and MSGR-23.20-DESKTOP stories; a text's enqueue does its own). */
+  async function refreshed(r: Ready, aci: string, devices: readonly number[]) {
     const progress = readMessagesProgress(r.store), refresh = progress.refresh[aci] ?? [];
-    if (refresh.some((d) => devices.includes(d))) {
-      const left = refresh.filter((d) => !devices.includes(d));
-      if (left.length === 0) delete progress.refresh[aci]; else progress.refresh[aci] = left;
-      await save(r, progress);
-    }
+    if (!refresh.some((d) => devices.includes(d))) return;
+    const left = refresh.filter((d) => !devices.includes(d));
+    if (left.length === 0) delete progress.refresh[aci]; else progress.refresh[aci] = left;
+    await save(r, progress);
   }
   const typingId = (item: Outbound) => `${messageIdPrefix}typing-${item.timestamp}`;
   /** The staged typing batch's one send, OFF the lane (tracked for stop()). True when it reached the relay: a 200, or a 409/410 whose corrected re-send follows (answered). MSGR-11.134-DESKTOP: false once typingSendDeadlineMs pass unanswered (injected timer, cancelled when the round trip settles first), as a failed send: never retained or re-sent; the round trip stays tracked. */
@@ -184,11 +179,11 @@ export function createMessages(ports: MessagePorts): Messages {
   async function deliverGroup(r: Ready, item: RetainedGroup): Promise<boolean> {
     const peers = ports.peers(r);
     if (!peers) return fail('session-failed');
-    const own = r.ctx.aci, groupId = item.groupId, before = readMessagesProgress(r.store), roster = rosterOf(r, before, groupId);
+    const bounded = storyItems.has(item), own = r.ctx.aci, groupId = item.groupId, before = readMessagesProgress(r.store), roster = rosterOf(r, before, groupId);
     // MSGR-22.3-DESKTOP: a group typing item (send or 409/410 re-send) re-checks switch, listed group and own membership NOW (MSGR-14.18 rule).
     const typingOff = () => { const off = transient.has(item) && (!sendableGroup(r, groupId) || ports.chats()?.typingMayLeaveGroup?.(groupId) !== true); if (off) failure = 'other'; return off; };
     if (typingOff()) return false;
-    const drop = async () => { counts.unsupported++; if (transient.has(item)) return false; const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); return true; };
+    const drop = async () => { counts.unsupported++; if (transient.has(item) || storyItems.has(item)) return false; const p = readMessagesProgress(r.store); p.outbound = p.outbound.filter((o) => !sameItem(o, item)); await save(r, p); return true; };
     if (!roster || roster.length > maxRoster) return drop();
     // MSGR-15.2-DESKTOP: a group text waits (retained, `held`, nothing sealed or sent to anyone) while ANY active member is a
     // previously verified peer whose changed identity is unaccepted, whether or not that member already holds this device's sender key.
@@ -213,7 +208,8 @@ export function createMessages(ports: MessagePorts): Messages {
       handed += mine;
       const doc = encodeDistribution(groupId, skdm as string), handoff: Retained = { peerAci: aci, timestamp: item.timestamp, doc: doc.toString('base64') };
       doc.fill(0);
-      if (!(await deliver(r, handoff, bundles))) return false;
+      if (bounded) storyHandoffs.add(handoff); // MSGR-11.244-DESKTOP nit 1: a group story's hand-off waits at most firstFetchWaitMs for its bundle (the late fetch is kept for the retry)
+      if (!(await deliver(r, handoff, bundles, bounded))) return false;
       const p = readMessagesProgress(r.store), reached = devicesOf(p, aci).map((d) => `${aci}.${d}`);
       p.distributed[groupId] = [...new Set([...(p.distributed[groupId] ?? []), ...reached])].sort();
       await save(r, p);
@@ -231,18 +227,20 @@ export function createMessages(ports: MessagePorts): Messages {
     }
     // Devices without a held session: their registration ids from bundles fetched bundleConcurrency at a time, not one round trip each.
     const missing = targets.filter((t) => t.registrationId === null);
-    const fetched = await windowed(missing, bundleConcurrency, (t) => ports.fetchBundle(r.ctx.deviceAuth(), t.aci, t.d).catch(() => null), (b) => !b);
+    // MSGR-11.244-DESKTOP nit 1: a group story's registration-id download waits at most firstFetchWaitMs too; a late one reads as a miss (dropped: it feeds nothing later).
+    const fetched = await windowed(missing, bundleConcurrency, (t) => { const b = ports.fetchBundle(r.ctx.deviceAuth(), t.aci, t.d).catch(() => null); return bounded ? settledWithin(b, firstFetchWaitMs, ports.timer, null) : b; }, (b) => !b);
     if (fetched.length < missing.length || fetched.some((b) => !b)) return fail('network', 'offline');
     missing.forEach((t, i) => { t.registrationId = (fetched[i] as WireBundle).registrationId; });
-    const messages: GroupOutgoingMessage[] = targets.map((t) => ({ destinationAci: t.aci, destinationDeviceId: t.d, destinationRegistrationId: t.registrationId as number, type: transient.has(item) ? 'typing' : 'ciphertext', content }));
+    const messages: GroupOutgoingMessage[] = targets.map((t) => ({ destinationAci: t.aci, destinationDeviceId: t.d, destinationRegistrationId: t.registrationId as number, type: transient.has(item) ? 'typing' : storyItems.has(item) ? 'story' : 'ciphertext', content }));
     if (messages.length > maxGroupMessages) return drop();
+    // MSGR-23.10-DESKTOP: a group story is handed back to story-lane.ts, never enqueued, counted or remembered (stories-post.ts sends it).
+    if (storyItems.has(item)) { storyOut.set(item, messages); return messages.length > 0; }
     // MSGR-22.3-DESKTOP: a typing item leaves EPHEMERAL through sendNow (every item tagged `typing`), remembered only for its 409/410 re-send.
     if (transient.has(item)) { remember(typingId(item), item); if (messages.length > 0) void sendOrdered(item, messages); return messages.length > 0; }
     const id = `${messageIdPrefix}group-${item.timestamp}-${latest.sends + 1}`;
     if (messages.length > 0) {
       try { await ports.enqueue({ id, destinationAci: groupId, timestamp: item.timestamp, messages, group: true }); } catch { return fail('network', 'offline'); }
-      sent.set(id, item);
-      for (const old of [...sent.keys()].slice(0, Math.max(0, sent.size - rememberedSends))) sent.delete(old);
+      remember(id, item);
     }
     const progress = readMessagesProgress(r.store);
     progress.sends++;
@@ -327,25 +325,15 @@ export function createMessages(ports: MessagePorts): Messages {
       return;
     }
     if (entry.group === true) { await correctGroup(r, entry, answer); return; }
-    if (answer.kind !== 'mismatched-devices' && answer.kind !== 'stale-devices') return;
-    const progress = readMessagesProgress(r.store), aci = entry.destinationAci, valid = (ids: readonly number[]) => ids.filter(device);
-    const devices = progress.devices[aci] ?? [1], refresh = progress.refresh[aci] ?? [];
-    let nextDevices = devices, nextRefresh = refresh;
-    if (answer.kind === 'mismatched-devices') {
-      const extra = new Set(valid(answer.extraDevices)), missing = valid(answer.missingDevices);
-      nextDevices = sortedSet([...devices.filter((d) => !extra.has(d)), ...missing]).slice(0, maxBatchMessages);
-      nextRefresh = sortedSet([...refresh.filter((d) => !extra.has(d)), ...missing]);
-    } else nextRefresh = sortedSet([...refresh, ...valid(answer.staleDevices).filter((d) => devices.includes(d))]);
-    if (nextDevices.length === 0) return;
-    if (nextDevices.join() === devices.join() && nextRefresh.join() === refresh.join()) return;
-    progress.devices[aci] = nextDevices; progress.refresh[aci] = nextRefresh;
+    const progress = readMessagesProgress(r.store);
+    if (!correctDirectDevices(progress, entry.destinationAci, answer)) return; // messages-policy.ts: the 409/410 device math stories share
     await save(r, progress);
     // The refused entry stays parked, so the text reached no device: re-sent at once (bounded), else retained.
     await resend(r, entry.id);
   }
 
   async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number, quote: string | null = null, viewOnce = false,
-    preview: StoredPreview | null = null, versions: AccountVersions | null = null) {
+    preview: StoredPreview | null = null, versions: AccountVersions | null = null, absoluteExpiry?: number) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
     const r = ready(), msg = messageKey(author, timestamp);
@@ -357,7 +345,7 @@ export function createMessages(ports: MessagePorts): Messages {
     // MSGR-14.7-DESKTOP: a message this account deleted (here or on the phone, even before it arrived) is never stored again.
     if (state?.[`delete:${msg}`] !== undefined) return;
     const fresh = await history.recordMessageHistory([{ conversationId, id: msg, at: timestamp, outgoing: false,
-      text: body.slice(0, maxSendLength), expiresAt: timer > 0 ? ports.now() + timer * 1000 : null, quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}) }]);
+      text: body.slice(0, maxSendLength), expiresAt: absoluteExpiry ?? (timer > 0 ? ports.now() + timer * 1000 : null), quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}) }]);
     if (fresh === 0) return;
     // MSGR-14.5-DESKTOP: this account's reaction to it, synced before it arrived (an out-of-order backlog), lands now.
     try { if (r && state) await replayOwnReaction(state, history, conversationId, msg, r.ctx.aci); } catch { /* fail closed: none */ }
@@ -411,11 +399,12 @@ export function createMessages(ports: MessagePorts): Messages {
       const doc = decodePeerDocument(opened.plaintext);
       opened.plaintext.fill(0);
       // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it).
-      // MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too.
+      // MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too (MSGR-33.14: story / groupDisband -> handOffDocument).
       if ((e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story')) refusal = doc === null ? 'malformed' : 'unsupported';
-      else if (doc?.kind === 'story') refusal = await (ports.stories?.()?.accept(aci, doc, verdict.group).catch(() => 'unavailable' as const) ?? 'unavailable');
+      else if (doc?.kind === 'story' || doc?.kind === 'groupDisband') refusal = await handOffDocument(ports, aci, doc, verdict.group);
       else try {
-        if (doc?.kind === 'text' && verdict.conversation !== null) {
+        if (disbandedMessage(r, aci, doc, verdict.group)) { /* keep the ratchet advance only */ }
+        else if (doc?.kind === 'text' && verdict.conversation !== null) {
           // MSGR-14.4-DESKTOP: a quote is kept as the quoted id only; its repeated text is never stored. MSGR-14.16-DESKTOP: a card
           // only when its url is one of the body's links (sanitized, its image pointer never fetched: nothing contacts the linked site).
           await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null,
@@ -427,17 +416,18 @@ export function createMessages(ports: MessagePorts): Messages {
         } else if (doc?.kind === 'typing' && doc.groupId !== undefined) { const to = groupTypingConversation(r, doc.groupId, aci, verdict.group); if (to !== null) ports.typing(to, aci, doc.action, e.timestamp); }
         // Typing without a groupId, like a receipt, only outside a group envelope: the sender's 1:1 conversation.
         else if (doc?.kind === 'typing' && verdict.conversation !== null && verdict.group === null) ports.typing(verdict.conversation, aci, doc.action, e.timestamp);
-        else if (doc?.kind === 'attachment' && verdict.conversation !== null && verdict.group === null) {
-          // MSGR-14.10-DESKTOP: the pointers (keys inside the sealed store) land first, then the row, once per <author>:<timestamp>.
-          // MSGR-11.112-DESKTOP: an unreadable account state throws here: `unavailable`, no pointer and no row (fails closed).
+        else if (doc?.kind === 'attachment' && verdict.conversation !== null && (doc.groupId ?? null) === verdict.group) {
           const sink = ports.attachments?.() ?? null, versions = sink ? accountVersions(r) : null;
           if (!sink) refusal = 'unavailable';
           else if (versions?.[`delete:${messageKey(aci, doc.timestamp)}`] !== undefined) { /* MSGR-14.7-DESKTOP: deleted for this account: no pointer, no row */ }
-          // Only an accepted (or locally started) chat downloads unasked; a request's file waits for the user's Try again.
-          else { await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
-            // MSGR-14.4-DESKTOP: a view-once file marks its row view-once: never quotable, never resolved through a quote (the same state read).
-            await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer, null, doc.attachments.some((a) => a.viewOnce), null, versions); }
-          // MSGR-14.17-DESKTOP: an accepted attachment message ends the sender's typing as a text does (also when deleted for me: they sent it); never a refused one.
+          else {
+            const maxLifetime = Math.min(...doc.attachments.map((file) => file.expireAfterSendSeconds ?? Infinity));
+            const expiry = Number.isFinite(maxLifetime) ? Math.min(doc.timestamp, ports.now()) + Math.min(maxLifetime, doc.expireTimerSeconds ?? Infinity) * 1000 : undefined;
+            if (expiry === undefined || expiry > ports.now()) {
+              await sink.received(messageRef(verdict.conversation, messageKey(aci, doc.timestamp)), doc, verdict.trusted);
+              await record(verdict.conversation, aci, doc.timestamp, doc.body ?? '', doc.expireTimerSeconds ?? verdict.timer, null, doc.attachments.some((a) => a.viewOnce), null, versions, expiry);
+            }
+          }
           if (sink) ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
         } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
@@ -529,27 +519,28 @@ export function createMessages(ports: MessagePorts): Messages {
       void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
       return Object.freeze({ state, messageRef: messageRef(m.id, id) });
     },
-    async sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number) => Buffer,
-      recorded: (messageRef: string) => Promise<void>, recording?: RecordingSend): Promise<SendResult> {
+    async sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number, groupId: string | null) => Buffer,
+      recorded: (messageRef: string) => Promise<void>, recording?: RecordingSend, expiryCap?: number): Promise<SendResult> {
       const m = member(rowRef);
       if (!m || typeof caption !== 'string' || caption.length > maxSendLength || typeof encode !== 'function') throw new Error('send refused');
       const r = ready(), history = ports.history(), chats = ports.chats();
       const unavailable = Object.freeze({ state: 'unavailable' as const, messageRef: '' });
       const live = () => !stopped && recording?.eligible() !== false;
       if (!r || !history || !chats || !live()) return unavailable;
-      // Named gaps: a group message carries only text (MSGR-6.3-IOS) and no published own-device kind carries an attachment.
-      if (m.row.kind !== 'direct' || !m.aci || blockedDirect(r, m.aci)) { counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' }); }
-      const timestamp = Math.max(ports.now(), lastSent + 1), timer = m.timerSeconds, id = messageKey(r.ctx.aci, timestamp), ref = messageRef(m.id, id);
+      const to = attachmentDestination(r, m, recording !== undefined); // MSGR-6.13-DESKTOP: a group goes through the group lane (one batch); no own-device kind carries an attachment (named gap)
+      if (!to) { counts.unsupported++; return Object.freeze({ state: 'unsupported', messageRef: '' }); }
+      const timestamp = Math.max(ports.now(), lastSent + 1), id = messageKey(r.ctx.aci, timestamp), ref = messageRef(m.id, id);
+      const timer = expiryCap === undefined ? m.timerSeconds : Math.min(m.timerSeconds || expiryCap, expiryCap);
       lastSent = timestamp;
-      const peerAci = m.aci, activity = { at: timestamp, unreadCount: 0, mentioned: false };
+      const groupId = 'groupId' in to ? to.groupId : null, activity = { at: timestamp, unreadCount: 0, mentioned: false };
       const row = { conversationId: m.id, id, at: timestamp, outgoing: true, text: caption, expiresAt: timer > 0 ? timestamp + timer * 1000 : null };
-      let doc: Buffer | undefined = recording ? undefined : encode(timestamp, timer);
+      let doc: Buffer | undefined = recording ? undefined : encode(timestamp, timer, groupId);
       const erase = () => { doc?.fill(0); doc = undefined; };
       try {
         await recorded(ref);
         if (!live()) return unavailable;
-        doc ??= encode(timestamp, timer);
-        const item = { peerAci, timestamp, doc: '' };
+        doc ??= encode(timestamp, timer, groupId);
+        const item: Outbound = { ...to, timestamp, doc: '' };
         if (recording) {
           // Until promotion, the peer sealer borrows these revocable bytes. Only a committed
           // envelope can own an ordinary retained document for a 409/410 re-send.
@@ -566,12 +557,12 @@ export function createMessages(ports: MessagePorts): Messages {
           };
           await lane(async () => {
             if (!live()) return;
-            const sealed = await seal(r, item, new Map(), false, pendingDoc);
+            const sealed = await seal(r, item as Retained, new Map(), false, pendingDoc); // a recording is never to a group (attachmentDestination)
             if (!sealed || !live()) return;
             await chats.recordConversationActivity(m.id, activity, { batch: recording.batch, finish: async () => {
               if (!live()) return false;
               // A later progress-write failure cannot revoke an accepted envelope or create a second retry.
-              try { await enqueueSealed(r, item, sealed, { batch: recording.batch, finish: publishHistory }); }
+              try { await enqueueSealed(r, item as Retained, sealed, { batch: recording.batch, finish: publishHistory }); }
               catch (error) { if (!published) throw error; }
               return published;
             } });
@@ -586,6 +577,7 @@ export function createMessages(ports: MessagePorts): Messages {
         return Object.freeze({ state, messageRef: ref });
       } finally { recording?.signal.removeEventListener('abort', erase); erase(); }
     },
+    attachmentRefused: (rowRef: string) => { const m = member(rowRef), r = ready(); return !!m && !!r && !stopped && attachmentDestination(r, m, false) === null; },
     async edit(rowRef: string, ref: string, text: string): Promise<EditResult> {
       const m = member(rowRef);
       if (!m || typeof ref !== 'string' || !/^[0-9a-f]{32}$/.test(ref) || !validEditText(text)) throw new Error('edit refused');
@@ -611,6 +603,9 @@ export function createMessages(ports: MessagePorts): Messages {
     },
     react: (rowRef: string, ref: string, emoji: string, remove: boolean) => sendReaction(sendLane(), rowRef, ref, emoji, remove),
     pinLane: () => sendLane(),
+    // MSGR-23.20-DESKTOP (stories-post.ts, StoryLane): sealed per device as `story` (never this account, never retained); bundles bounded by firstFetchWaitMs.
+    // MSGR-23.10-DESKTOP: story-lane.ts (the 1:1 seal / correct moved there unchanged, plus the group form).
+    storyLane: (): StoryLane => createStoryLane({ lane, ready, seal, refreshed, save, deliverGroup, storyItems, storyOut, sendNow: ports.sendNow }),
     draft(rowRef: string): string | null {
       const m = member(rowRef);
       if (!m) return null;

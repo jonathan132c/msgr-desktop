@@ -24,10 +24,14 @@ export type StoredPreview = Readonly<{ url: string; title: string | null; descri
 /** MSGR-14.9-DESKTOP: `system` (optional) marks a timer-change system row: the chat's new timer in seconds (0 = off). Such a
  * slot carries no text (never indexed, never searched), never expires, and is never quoted, edited or reacted to. */
 export type MessageInput = Readonly<{ conversationId: string; id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string | null;
-  viewOnce?: boolean; preview?: StoredPreview | null; system?: number | null; sending?: true }>;
+  viewOnce?: boolean; preview?: StoredPreview | null; system?: number | null; sending?: true;
+  /** MSGR-15.6-DESKTOP: a notice system row ("You added Mara"): text '', never indexed, incoming, never expires, never quoted, edited or reacted to. */
+  notice?: string | null }>;
 /** MSGR-14.9-DESKTOP: one message the sweep removed. `incomingRank` is its position among the chat's incoming (non-system)
  * stored messages, newest first (0 = newest), read before the sweep wrote anything; null for an outgoing one. */
 export type PrunedMessage = Readonly<{ conversationId: string; messageRef: string; incomingRank: number | null }>;
+/** MSGR-33.14-DESKTOP: one message purgeConversation removed (its opaque ref, and its id the account-state keys are named by). */
+export type PurgedMessage = Readonly<{ messageRef: string; id: string }>;
 export type SearchHit = Readonly<{ chatRef: string; messageRef: string; at: number; text: string }>;
 /**
  * MSGR-14.4-DESKTOP: a quoting message's reference resolved at READ time against the chat's live history: `messageRef` and
@@ -50,11 +54,15 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
   /** MSGR-14.5-DESKTOP: per reactor aci [at, emoji] ('' = removed), or null: MAIN PROCESS ONLY (search-boundary.ts summarizes). */
   reactions: SlotReactions | null;
   /** MSGR-14.9-DESKTOP: a timer-change system row's new timer in seconds, else null. */
-  system: number | null }>;
+  system: number | null;
+  /** MSGR-15.6-DESKTOP: a notice system row's sentence, else null. */
+  notice: string | null }>;
 /** `sequence` is the whole chat's append frontier, including slots outside the window and tombstones. `focus` is the
  * index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
- * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed). */
-export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string; sequence: number }>;
+ * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed).
+ * MSGR-34.3-DESKTOP: `before` is the send time of the live message just before the window (null = the window starts at the
+ * conversation's first message), the previous message of row 0 for the time-gap rule (time-gaps.ts). */
+export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string; sequence: number; before: number | null }>;
 export interface SearchStore {
   get(namespace: Namespace, id: string): unknown;
   put(namespace: Namespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void>;
@@ -100,12 +108,23 @@ export interface MessageSearch {
   deleteMessage(conversationId: string, messageId: string): Promise<boolean>;
   /** MSGR-11.112-DESKTOP: which of `conversationIds` hold `messageId` live (read only, on the write queue; nothing written). */
   holders(conversationIds: readonly string[], messageId: string): Promise<readonly string[]>;
+  /** MSGR-33.14-DESKTOP: which of `messageIds` any conversation still holds live (ONE read-only pass over every chat, on the write queue). */
+  liveIds(messageIds: readonly string[]): Promise<readonly string[]>;
   /**
    * MSGR-13.7-DESKTOP Delete (this device only): tombstones EVERY live message of `conversationId` and drops their postings (the
    * explicit delete's machinery, so a re-delivered or re-imported id is never stored again); resolves to the removed messages'
    * opaque refs (the attachment records keyed by them go next), [] for a conversation with no history.
    */
-  deleteConversation(conversationId: string): Promise<readonly string[]>;
+  deleteConversation(conversationId: string, through?: number,
+    beforeWrite?: (removed: readonly string[]) => Promise<void>): Promise<readonly string[]>;
+  /**
+   * MSGR-33.14-DESKTOP (group-wipe.ts): deleteConversation, then the chat leaves no history record at all: its manifest slot is kept
+   * with 0 segments (numbering is append-only) and every `search-history-<n>-<s>` record is set to null, descending, so a re-run after
+   * a failure finds whatever is left. `beforeWrite` runs after validation, before any destructive write, on the search queue (must
+   * not call search writers) with each live message's ref and id, so the wipe journals them first. Idempotent; resolves to the
+   * messages this call removed ([] when none), nothing logged.
+   */
+  purgeConversation(conversationId: string, beforeWrite?: (removed: readonly PurgedMessage[]) => Promise<void>): Promise<readonly PurgedMessage[]>;
   /** Removes every message whose disappearing timer has passed; resolves to how many. */
   pruneExpired(): Promise<number>;
   /** MSGR-14.9-DESKTOP: names only newly tombstoned messages. Optional beforeWrite runs after validation, before any

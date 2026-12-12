@@ -1,5 +1,7 @@
 import { maxBatchMessages, type SendAnswer } from './delivery-codec.js';
 import type { PeerSessions } from './link-native.js';
+import type { MessagePorts, MessageRefusal } from './messages-api.js';
+import type { PeerGroupDisband, PeerStory } from './messages-codec.js';
 import { device, type Progress } from './messages-progress.js';
 import { readApplied, type Ready } from './sync.js';
 
@@ -7,6 +9,17 @@ import { readApplied, type Ready } from './sync.js';
  * messages.ts group-send helpers (MSGR-14.1-DESKTOP), split out of messages.ts unchanged; pure, no state, nothing logs.
  * MSGR-14.17-DESKTOP moved membersOf / rosterOf / devicesOf / sendableGroup / needInstall here unchanged (messages.ts's size gate).
  */
+/**
+ * MSGR-33.14-DESKTOP: where a decrypted document that is not a message goes after authorize-before-decrypt: a story to stories.ts accept()
+ * (MSGR-23.4-DESKTOP), a groupDisband to group-disband.ts received(). A refusal word, or null (kept or dropped silently); a missing port
+ * or a rejection is `unavailable`. Writes no history, activity or receipt itself.
+ */
+export async function handOffDocument(ports: Pick<MessagePorts, 'stories' | 'groupDisband'>, aci: string, doc: PeerStory | PeerGroupDisband, groupTag: string | null): Promise<MessageRefusal | null> {
+  try {
+    const result = doc.kind === 'story' ? await ports.stories?.()?.accept(aci, doc, groupTag) : await ports.groupDisband?.()?.received(aci, doc, groupTag);
+    return result === undefined ? 'unavailable' : result;
+  } catch { return 'unavailable'; }
+}
 /** `fn` over `items`, at most `limit` at a time (one slice after another), results in order; stops after a slice with a `failed` result. */
 export async function windowed<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>, failed: (r: R) => boolean): Promise<R[]> {
   const out: R[] = [];
@@ -14,11 +27,25 @@ export async function windowed<T, R>(items: readonly T[], limit: number, fn: (it
   return out;
 }
 export type Applied = ReturnType<typeof readApplied>;
+type AppliedGroup = NonNullable<Applied>['groups'][number];
+type AppliedConversation = NonNullable<Applied>['conversations'][number];
+/** THE active-member rule (one definition, so activeIn and activeGroupIndex cannot drift): the group and its unblocked conversation exist and `aci` is a non-pending member. */
+const activeMember = (group: AppliedGroup | undefined, conv: AppliedConversation | undefined, aci: string): boolean =>
+  !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
 /** `aci` is an active (not pending) member of the synced group `groupId`, whose conversation is not blocked. */
-export const activeIn = (applied: Applied, groupId: string | null | undefined, aci: string): boolean => {
-  const group = applied?.groups.find((g) => g.groupId === groupId), conv = applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId);
-  return !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
-};
+export const activeIn = (applied: Applied, groupId: string | null | undefined, aci: string): boolean =>
+  activeMember(applied?.groups.find((g) => g.groupId === groupId), applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId), aci);
+/**
+ * MSGR-11.244-DESKTOP nit 2: activeIn / the group lookup for MANY groups over one applied state: the groups and the group conversations
+ * are indexed ONCE (first one wins, as Array.find does, so a duplicate id answers what activeIn answers), then each question is two map
+ * reads and the shared rule, not a scan of both arrays.
+ */
+export function activeGroupIndex(applied: NonNullable<Applied>): Readonly<{ group(groupId: string): AppliedGroup | undefined; active(groupId: string, aci: string): boolean }> {
+  const groups = new Map<string, AppliedGroup>(), conversations = new Map<string, AppliedConversation>();
+  for (const g of applied.groups) if (!groups.has(g.groupId)) groups.set(g.groupId, g);
+  for (const c of applied.conversations) if (c.kind === 'group' && typeof c.groupId === 'string' && !conversations.has(c.groupId)) conversations.set(c.groupId, c);
+  return Object.freeze({ group: (groupId: string) => groups.get(groupId), active: (groupId: string, aci: string) => activeMember(groups.get(groupId), conversations.get(groupId), aci) });
+}
 /**
  * MSGR-22.3-DESKTOP: the conversation a received typing naming `groupId` goes to: the synced group's own conversation, only when
  * the sender `aci` is an active member of that synced, unblocked group and, for a group envelope (`envelopeGroup`), the envelope
@@ -50,7 +77,7 @@ export async function needInstall(peers: PeerSessions, progress: Progress, aci: 
   for (const d of progress.devices[aci] ?? [1]) if (refresh.includes(d) || !(await peers.hasSession(aci, d))) out.push(d);
   return out;
 }
-const sortedSet = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
+const sortedSet =(ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b);
 /**
  * A group entry's 409/410 applied to `progress` (messages.ts correctGroup, split out unchanged for the size gate): the device
  * sets corrected ONLY for acis in `members` (the synced group's active membership); true when anything about a member changed.

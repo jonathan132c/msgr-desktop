@@ -27,11 +27,11 @@ def rows(value, where):
     seen = set()
     for row in value:
         # optional row keys the engine's gate_plan.load_plan validates: resource (DK-68.2), inputs (gate_scope),
-        # paths/focus (ADR 0058) and suite (narrow gate mode)
+        # paths/focus (ADR 0058), suite (narrow gate mode) and heal (setup_heal)
         if (not isinstance(row, dict)
-                or set(row) - {'resource', 'inputs', 'paths', 'focus', 'suite'} != {'name', 'kind', 'argv', 'cwd'}):
+                or set(row) - {'resource', 'inputs', 'paths', 'focus', 'suite', 'heal'} != {'name', 'kind', 'argv', 'cwd'}):
             raise ProfileError(f'{where}: phase requires exactly name, kind, argv, cwd '
-                               '(optionally resource, inputs, paths, focus, suite)')
+                               '(optionally resource, inputs, paths, focus, suite, heal)')
         name, kind, argv, cwd = (row[key] for key in ('name', 'kind', 'argv', 'cwd'))
         if (not isinstance(name, str) or not name.strip() or '\0' in name
                 or name.lower() in seen or kind not in ('setup', 'check', 'test')):

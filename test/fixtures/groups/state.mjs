@@ -21,12 +21,22 @@ import { httpsGroups } from '../../../dist/main/groups-ports.js';
 import { createMediaDecoder, mediaWorkerEnv, utilityChannel } from '../../../dist/main/media-decoder.js';
 import { dispatchCapability } from '../../../dist/main/security.js';
 import { readApplied } from '../../../dist/main/sync.js';
+import { httpsKeyBundle, syncSessions } from '../../../dist/main/sync-ports.js';
 import { alice, bob, entrypoint, groupId as bookClub, messagesFixture } from '../messages/harness.mjs';
 import { chunkSnapshot, vector } from '../sync/phone.mjs';
 import { groupRelay } from './relay.mjs';
 import { brokenModule } from './broken-candidate.mjs';
 import { brokenMembersModule } from './broken-candidate-msgr-15-4.mjs';
+import { brokenDisbandModule } from './broken-candidate-msgr-33-5.mjs';
 import { groupMembersBoundary } from '../../../dist/main/groups-members-boundary.js';
+
+// MSGR-33.5-DESKTOP: the disband service and its boundary, loaded when present so this fixture still loads on a pre-fix base (no such
+// modules: no handler, so groups.disband is an unknown channel there; retained red run fixtures/groups/prefix-red-msgr-33-5.mjs).
+// MSGR_GROUPS_BREAK=disband-check | disband-own loads fixtures/groups/broken-candidate-msgr-33-5.mjs's candidate (the stored-roster admin
+// re-check removed / the own-device lane skipped) instead, for the retained guard proof only.
+const disbandBoundaryModule = await import('../../../dist/main/group-disband-boundary.js').catch(() => ({}));
+const disbandSendModule = process.env.MSGR_GROUPS_BREAK?.startsWith('disband-')
+  ? await brokenDisbandModule(process.env.MSGR_GROUPS_BREAK) : await import('../../../dist/main/group-disband-send.js').catch(() => ({}));
 
 export { alice, bob, bookClub };
 /** The retained vector's Book club key (msgr-ios linked-initial-state vector), 32 bytes. */
@@ -35,7 +45,11 @@ const breaks = process.env.MSGR_GROUPS_BREAK ?? '';
 const { createGroups } = breaks === 'edit-check' ? await brokenModule(breaks) : await import('../../../dist/main/groups.js');
 // MSGR-15.4-DESKTOP: MSGR_GROUPS_BREAK=member-check loads fixtures/groups/broken-candidate-msgr-15-4.mjs's candidate (the stored-roster
 // admin re-check removed) instead of the production member service, for the retained guard proof only.
-const { createGroupMembers } = breaks === 'member-check' ? await brokenMembersModule() : await import('../../../dist/main/groups-members.js');
+// MSGR-15.6-DESKTOP: MSGR_GROUPS_ADD_BREAK=add-check | add-members | add-reread composes the member service over fixtures/groups/broken-candidate-msgr-15-6.mjs's
+// add service (one guarantee removed) instead, for the retained guard proof only. The module loads only when asked (it does not exist-check the base's add service).
+const addBreak = process.env.MSGR_GROUPS_ADD_BREAK ?? '';
+const { createGroupMembers } = breaks === 'member-check' ? await brokenMembersModule()
+  : addBreak ? await (await import('./broken-candidate-msgr-15-6.mjs')).brokenAddMembersModule(addBreak) : await import('../../../dist/main/groups-members.js');
 
 /** Bounded, named wait. */
 export async function within(promise, name, ms = 60_000) {
@@ -51,24 +65,43 @@ export async function within(promise, name, ms = 60_000) {
 function compose(f, relay, media, dialog) {
   const auth = () => { const c = f.h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; };
   const timer = (fn, ms) => { const t = { at: f.h.clock.now + ms, fn, cancelled: false }; dialog.timers.push(t); return () => { t.cancelled = true; }; };
-  const groups = createGroups({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth),
+  // MSGR-33.14-DESKTOP: the client carries the group wipe's observer, as main.ts builds it (absent on a pre-fix base: nothing observes).
+  const gone = (id) => f.groupDisband?.gone(id);
+  const groups = createGroups({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth, gone),
     exclusive: (work) => f.h.sync.exclusive(work), lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), media, pick: async () => { dialog.opened++; return dialog.next; },
     read: readPicked, attachments: () => attachmentRoutes(f.h.http), transfer: relay.transfer, now: () => f.h.clock.now, timer });
   // MSGR-15.4-DESKTOP: the member service exactly as main.ts composes it (same relay client, the initial sync's lane).
-  const members = createGroupMembers({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth),
-    exclusive: (work) => f.h.sync.exclusive(work) });
-  const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups), ...groupMembersBoundary(() => members) });
+  // MSGR-15.6-DESKTOP review: `dialog.storeView` (when set) wraps the store the member service reads (a read counter) and
+  // `dialog.history` replaces the search history at that edge (a history that refuses).
+  const members = createGroupMembers({ store: () => { const s = f.h.store(); return s && dialog.storeView ? dialog.storeView(s) : s; },
+    context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth, gone),
+    exclusive: (work) => f.h.sync.exclusive(work),
+    // MSGR-15.6-DESKTOP: Add members' ports as main.ts composes them (the message path's lane, the search history, the clock); absent on a pre-fix base's createGroupMembers (ignored).
+    // MSGR-33.8-DESKTOP: `dialog.shots` (when set) is the profile flag reader main.ts passes as `() => profiles` (absent = nobody).
+    shots: () => dialog.shots ?? null,
+    lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), history: () => dialog.history ?? f.h.search, now: () => f.h.clock.now, timer });
+  // MSGR-33.5-DESKTOP: the disband service exactly as main.ts composes it (the same relay client with the wipe's observer, the message
+  // path's lane, the production own-device sessions and key-bundle fetch, delivery's sendNow, the initial sync's lane, THE wipe); only its
+  // timer port is the scenario's own (`dialog.disbandTimers`: armed here, fired only by advanceDisband() once due).
+  const disbandTimer = (fn, ms) => { const t = { at: f.h.clock.now + ms, ms, fn, cancelled: false }; dialog.disbandTimers.push(t); return () => { t.cancelled = true; }; };
+  const wipe = { wipe: (id) => dialog.wipeDown ? Promise.resolve('unavailable') : f.groupWipe.wipe(id) };
+  const disbander = disbandSendModule.createGroupDisbander?.({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, wipe,
+    exclusive: (work) => f.h.sync.exclusive(work), client: () => httpsGroups(f.h.http, auth, gone), lane: () => (dialog.laneDown ? null : f.messages.pinLane()),
+    sessions: syncSessions, fetchBundle: httpsKeyBundle(f.h.http), send: (input) => f.messages.storyLane().send(input), timer: disbandTimer }) ?? null;
+  const disbandHandlers = disbander && disbandBoundaryModule.groupDisbandBoundary ? disbandBoundaryModule.groupDisbandBoundary(() => disbander) : {};
+  const handlers = Object.freeze({ ...f.handlers, ...groupsBoundary(() => groups), ...groupMembersBoundary(() => members), ...disbandHandlers });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
     responses.push(JSON.stringify(answer));
     return answer;
   };
-  return { groups, members, handlers, call, responses };
+  return { groups, members, disbander, handlers, call, responses };
 }
 
-export async function groupsFixture() {
-  const f = await messagesFixture();
+/** `options` go to the message fixture (MSGR-33.14-DESKTOP: `extraMembers: 1` is a group member who has no direct chat). */
+export async function groupsFixture(options) {
+  const f = await messagesFixture(options);
   const own = f.h.ctx.aci, relay = groupRelay(f, { own, accounts: [alice, bob] });
   const synced = readApplied(f.h.store()).groups.find((g) => g.groupId === bookClub);
   relay.seed(bookClub, { revision: synced.revision, members: synced.members, permissions: synced.permissions,
@@ -79,14 +112,25 @@ export async function groupsFixture() {
     exits.push(once(cp, 'exit'));
     return utilityChannel({ postMessage: (m) => cp.send(m), on: (name, listener) => cp.on(name, listener), kill: () => cp.kill() });
   });
-  const dialog = { next: null, opened: 0, laneDown: false, lane: null, timers: [] };
+  const dialog = { next: null, opened: 0, laneDown: false, lane: null, history: null, storeView: null, shots: null, timers: [], disbandTimers: [] };
   const state = { f, ...compose(f, relay, media, dialog) };
   const x = {
     get f() { return state.f; }, get groups() { return state.groups; }, get members() { return state.members; }, get handlers() { return state.handlers; },
+    /** MSGR-33.5-DESKTOP: the disband service (null on a pre-fix base). */
+    get groupDisbander() { return state.disbander; },
     get responses() { return state.responses; }, relay, dialog, own, call: (...args) => state.call(...args),
     /** Every settled() signal: the group services' own, then the message path's. */
     async settled(name = 'groups settled') {
-      await within(state.groups.settled(), `${name}: groups`); await within(state.members.settled(), `${name}: members`); await state.f.settled(name);
+      await within(state.groups.settled(), `${name}: groups`); await within(state.members.settled(), `${name}: members`);
+      if (state.disbander) await within(state.disbander.settled(), `${name}: disband`);
+      await state.f.settled(name);
+    },
+    /** MSGR-33.5-DESKTOP: armed, not yet fired or cancelled disband timers (each own-device send's deadline). */
+    disbandTimers: () => dialog.disbandTimers.filter((t) => !t.cancelled),
+    /** Moves the controlled clock by `ms` and fires every disband timer now due through its own callback. */
+    advanceDisband(ms) {
+      state.f.h.clock.now += ms;
+      for (const t of dialog.disbandTimers.filter((d) => !d.cancelled && d.at <= state.f.h.clock.now)) { t.cancelled = true; t.fn(); }
     },
     /** Armed, not yet fired or cancelled group-service timers. */
     groupTimers: () => dialog.timers.filter((t) => !t.cancelled),
@@ -117,13 +161,13 @@ export async function groupsFixture() {
     async choose(name, bytes) { const path = join(files, name); await writeFile(path, bytes); dialog.next = path; return path; },
     /** Quit and relaunch over the same store (message path + group service recomposed; the relay keeps its groups). */
     async relaunch() {
-      await state.groups.stop(); await state.members.stop();
+      await state.groups.stop(); await state.members.stop(); await state.disbander?.stop();
       const g = await state.f.relaunch();
       relay.chain(g.h);
       Object.assign(state, { f: g }, compose(g, relay, media, dialog));
     },
     async cleanup() {
-      try { await state.groups.stop(); await state.members.stop(); media.stop(); await within(Promise.all(exits), 'group media worker exits'); }
+      try { await state.groups.stop(); await state.members.stop(); await state.disbander?.stop(); media.stop(); await within(Promise.all(exits), 'group media worker exits'); }
       finally { await rm(files, { recursive: true, force: true }); await state.f.cleanup(); }
     },
   };

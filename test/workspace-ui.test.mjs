@@ -132,7 +132,7 @@ test('MSGR-11.71-DESKTOP N6: the badge and picker sizes are the board exports\' 
   const members = await read('design/exports/DesktopAddMembers.dc.html');
   assert.match(members, /max-height: 440px; overflow-y: auto;/);
   assert.equal(value('--ws-picker-max'), '440px');
-  assert.match(css, /\n\.picker-list \{[^}]*max-height: var\(--ws-picker-max\); overflow-y: auto; \}/);
+  assert.match(css, /\n\.picker-list \{[^}]*max-height: var\(--ws-picker-max\); overflow-y: auto;(?:\s+padding: 1px; margin: -1px;)? +\}/); // MSGR-27.6: the net-zero 1px room for a pressed row's growth
 });
 // MSGR-12.13-DESKTOP: with #onboarding on the page, its route decides where the linked signal goes (the regression above
 // is the page without it: the workspace opens on the linked signal alone, as before).
@@ -166,7 +166,9 @@ test('MSGR-12.13: a done route goes straight to the workspace and never shows #o
 });
 test('selecting a chat opens its conversation and renders the header from the row (name, avatar, verified, timer, call, pinned)', async () => {
   const ui = await loadWorkspaceUi();
-  const { label } = ui.addRow(tenants); const other = ui.addRow(mara);
+  // MSGR-30.3-DESKTOP AC4: the group row carries data-verified="true" here and its header still shows no badge (a group is never
+  // verified); a DIRECT verified row (Mara) does show it, and a row that does not carry the flag hides it again.
+  const { label } = ui.addRow(tenants); const other = ui.addRow({ ...mara, verified: 'true' }); const third = ui.addRow({ title: 'Dad', initials: 'DK', tint: 'blue', kind: 'direct' });
   label.click();
   assert.equal(ui.workspace.dataset.pane, 'conversation'); assert.equal(ui.workspace.dataset.selected, 'true');
   assert.equal(label.parentNode.getAttribute('aria-selected'), 'true');
@@ -174,7 +176,7 @@ test('selecting a chat opens its conversation and renders the header from the ro
   assert.equal(by('conversation-name').textContent, 'Tenants Union');
   assert.equal(by('conversation-avatar').textContent, 'TU'); assert.equal(by('conversation-avatar').getAttribute('aria-label'), 'Tenants Union');
   assert.equal(by('conversation-avatar').className, 'avatar tint-orange');
-  assert.equal(by('conversation-verified').hidden, false);
+  assert.equal(by('conversation-verified').hidden, true, 'MSGR-30.3 AC4: a group header never shows the verified badge, whatever its row says');
   assert.equal(by('conversation-timer').textContent, tenants.timer); assert.equal(by('conversation-timer-line').hidden, false);
   assert.equal(by('conversation-call').textContent, 'Join call · 12'); assert.equal(by('conversation-call').hidden, false);
   assert.equal(by('conversation-pinned-text').textContent, tenants.pinned); assert.equal(by('conversation-pinned-count').textContent, '1 of 3');
@@ -183,9 +185,20 @@ test('selecting a chat opens its conversation and renders the header from the ro
   other.row.click();
   assert.equal(label.parentNode.getAttribute('aria-selected'), 'false'); assert.equal(other.row.getAttribute('aria-selected'), 'true');
   assert.equal(by('conversation-name').textContent, 'Mara Okafor'); assert.equal(by('conversation-avatar').className, 'avatar tint-green');
-  assert.deepEqual([by('conversation-verified').hidden, by('conversation-timer-line').hidden, by('conversation-call').hidden, by('conversation-pinned').hidden],
-    [true, true, true, true], 'state a row does not carry is hidden, never carried over');
+  assert.equal(by('conversation-verified').hidden, false, 'MSGR-30.3 AC3: a direct verified row shows the header badge');
+  assert.deepEqual([by('conversation-timer-line').hidden, by('conversation-call').hidden, by('conversation-pinned').hidden],
+    [true, true, true], 'state a row does not carry is hidden, never carried over');
   assert.equal(by('details-title').textContent, 'Details');
+  third.row.click();
+  assert.equal(by('conversation-verified').hidden, true, 'a direct row that is not verified hides the badge again, never carried over');
+});
+test('MSGR-30.3 AC3 / AC4: the header badge follows the row\'s data-verified for a DIRECT chat only; a group row that says verified (or a row naming no kind) shows none', async () => {
+  const ui = await loadWorkspaceUi();
+  const group = ui.addRow(tenants), direct = ui.addRow({ ...mara, verified: 'true' }), plain = ui.addRow(mara), unkinded = ui.addRow({ title: 'Odd', initials: 'OD', tint: '', verified: 'true' });
+  const hidden = () => ui.by('conversation-verified').hidden;
+  const shows = [];
+  for (const { row } of [group, direct, plain, unkinded, direct]) { row.click(); shows.push(hidden()); }
+  assert.deepEqual(shows, [true, false, true, true, false], 'group: hidden, verified direct: shown, unverified direct: hidden, no kind: hidden, verified direct again: shown');
 });
 test('Back returns to the list without losing the selection, and re-entering shows the same conversation', async () => {
   const ui = await loadWorkspaceUi();
@@ -251,7 +264,7 @@ test('before a chat is selected the details are not rendered and the conversatio
   assert.match(css, /\.workspace:not\(\[data-selected\]\) \.details \{ display: none; \}/);
   assert.match(css, /\.workspace:not\(\[data-selected\]\) \.conversation > :not\(\.conversation-empty\) \{ display: none; \}/);
   assert.match(css, /\.workspace\[data-selected\] \.conversation-empty \{ display: none; \}/);
-  assert.match(html, /<p class="conversation-empty"[^>]*>Select a chat<\/p>/);
+  assert.match(html, /<p class="conversation-empty"[^>]*>Select or start a new conversation<\/p>/);
 });
 test('the theme toggle starts from the OS mode, then switches html[data-theme] and its own label', async () => {
   const dark = await loadWorkspaceUi({ osLight: false });
@@ -301,13 +314,15 @@ test('the conversation header exposes avatar, name, verified state, timer, call,
   const order = ['data-region="conversation-header"', 'data-region="pinned"', 'data-region="transcript"', 'data-region="composer"'].map((s) => html.indexOf(s));
   assert.deepEqual([...order].sort((a, b) => a - b), order); assert.ok(order[0] > 0);
 });
-test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only other text inputs are the picker filter, the two search fields, the folder names and the profile fields', async () => {
+test('the composer is the workspace\'s one multi-line field (MSGR-14.1-DESKTOP; New story\'s text, MSGR-23.20-DESKTOP, the other); the only other text inputs are the picker filter, the two search fields, the folder names, the profile fields and the story link', async () => {
   const html = await read('src/renderer/index.html');
   // MSGR-14.1-DESKTOP: the composer is a real field (compose.js), the design's 48 px field as a textarea; Send is enabled by
   // compose.js once there is text; Add attachment is disabled in the markup and enabled by compose.js once a chat is open
   // (MSGR-14.10-DESKTOP: attachments-ui.test.mjs), so without the bridge it stays inert.
   assert.deepEqual([...html.matchAll(/<textarea\b[^>]*>/gi)].map((m) => m[0]),
-    ['<textarea id="composer-field" class="composer-field" rows="1" maxlength="4096" placeholder="Message" aria-label="Message" autocomplete="off">']);
+    ['<textarea id="composer-field" class="composer-field" rows="1" maxlength="4096" placeholder="Message" aria-label="Message" autocomplete="off">',
+      // MSGR-23.20-DESKTOP: New story's text (story-compose.js; at most 700 characters, sent only through stories.post).
+      '<textarea id="story-text" class="story-text-input" maxlength="700" rows="1" placeholder="Type something" aria-label="Story text">']);
   assert.match(html, /<button id="composer-send" class="button-accent" type="button" disabled>Send<\/button>/);
   assert.match(html, /<button id="composer-attach" class="button-icon" type="button" aria-label="Add attachment" disabled>/);
   // MSGR-13.2-DESKTOP adds the New message picker's local contact filter (chats.js; never sent); MSGR-13.3-DESKTOP the
@@ -345,7 +360,14 @@ test('the composer is the one multi-line field (MSGR-14.1-DESKTOP); the only oth
     // MSGR-15.1-DESKTOP: Settings > Profile's fields (profile-edit.js; the same profiles.editSave path as onboarding's).
     '<input id="profile-edit-first" class="profile-edit-input" type="text" autocomplete="given-name">',
     '<input id="profile-edit-last" class="profile-edit-input" type="text" autocomplete="family-name">',
-    '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">']);
+    '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">',
+    // MSGR-15.6-DESKTOP: Add members' local name filter (groups-add.js; filters the offered names on this computer, never sent), in the page-level dialog.
+    '<input id="group-add-filter" class="group-search-field" type="search" autocomplete="off" spellcheck="false" placeholder="Search name or username" aria-label="Search name or username" aria-controls="group-add-list">',
+    '<input id="story-media-file" type="file" accept="image/*,video/*" hidden>',
+    // MSGR-23.20-DESKTOP: New story's link field (story-compose.js; https only, leaves only through stories.post to the main process).
+    '<input id="story-link-input" class="story-link-input" type="url" placeholder="Paste an https link" aria-label="Link address" aria-describedby="story-link-note">',
+    // MSGR-23.22-DESKTOP: New custom list's name field (story-compose.js; a list's own name, leaves only through stories.createList to the main process).
+    '<input id="story-list-name" class="story-list-field" type="text" maxlength="256" autocomplete="off" placeholder="List name" aria-label="List name">']);
 });
 test('workspace.css is the workspace theme file: every color and font is a tokens.css var(), structure is the story\'s 72/320/300 px', async () => {
   // Validate CSS declarations, excluding the artboard's token aliases quoted in comments.

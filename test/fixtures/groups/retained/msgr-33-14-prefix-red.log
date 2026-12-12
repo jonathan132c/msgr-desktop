@@ -1,0 +1,1581 @@
+# MSGR-33.14-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: bb77b19 (git archive), overlaid with ONLY: test/group-disband-contract.test.mjs, test/group-disband.test.mjs, test/group-route-404.test.mjs, test/group-wipe-ui.test.mjs, test/group-wipe-capability.test.mjs, test/fixtures/groups/disband.mjs, test/fixtures/groups/state.mjs, test/fixtures/groups/relay.mjs, test/fixtures/messages/harness.mjs, test/fixtures/sync/harness.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap test/group-disband-contract.test.mjs test/group-disband.test.mjs test/group-route-404.test.mjs test/group-wipe-ui.test.mjs test/group-wipe-capability.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/groups/prefix-red-msgr-33-14.mjs.
+# as expected: MSGR-33.14 AC3 docs/content-schema.md lists is red (want red)
+# as expected: MSGR-33.14 AC3 the codec decodes is red (want red)
+# as expected: MSGR-33.14 AC3 the codec encodes is red (want red)
+# as expected: MSGR-33.14 AC3 refusals is red (want red)
+# as expected: MSGR-33.14 AC3 the contract record pins is red (want red)
+# as expected: MSGR-33.14 AC1 a groupDisband whose GET answers 200 is red (want red)
+# as expected: MSGR-33.14 AC1 a groupDisband whose GET answers 403 is red (want red)
+# as expected: MSGR-33.14 AC1 a network error is retried is red (want red)
+# as expected: MSGR-33.14 AC1 the pending check survives is red (want red)
+# as expected: MSGR-33.14 AC1 a groupDisband whose GET answers 404 is red (want red)
+# as expected: MSGR-33.14 AC1 a duplicate groupDisband is red (want red)
+# as expected: MSGR-33.14 AC1 refusals before any request is red (want red)
+# as expected: MSGR-33.14 AC1 the own phone is red (want red)
+# as expected: MSGR-33.14 AC2 GET 404 (groups.info) is red (want red)
+# as expected: MSGR-33.14 AC2 GET 404 (the member service is red (want red)
+# as expected: MSGR-33.14 AC2 PATCH 404 (groups.edit) is red (want red)
+# as expected: MSGR-33.14 AC2 PATCH 404 (groups.setRole) is red (want red)
+# as expected: MSGR-33.14 AC2 a group send answered 404 is red (want red)
+# as expected: MSGR-33.14 AC2 a 404 for a group this computer does not hold is red (want red)
+# as expected: MSGR-33.14 AC2 the wiped group is red (want red)
+# as expected: MSGR-33.14 AC2 an OPEN group chat closes is red (want red)
+# as expected: MSGR-33.14 AC2 controls: another open chat is red (want red)
+# as expected: MSGR-33.14 reaction-notify cancel() is red (want red)
+# as expected: MSGR-33.14 outbox discardGroup() is red (want red)
+# as expected: MSGR-33.14 AC4 no file the ticket touched is red (want red)
+# as expected: MSGR-33.14 wiring is red (want red)
+# as expected: MSGR-33.14 AC4 runtime is red (want red)
+# as expected: MSGR-33.14 AC1 a groupDisband for a group not held is green (want green)
+# as expected: MSGR-33.14 AC2 a router route-not-found 404 and a bare 404 is green (want green)
+# as expected: MSGR-33.14 AC2 controls: a row that only moves in place is green (want green)
+TAP version 13
+# Subtest: MSGR-33.14 AC3 docs/content-schema.md lists the groupDisband kind (table row and section) and the group-disband vector, exactly
+not ok 1 - MSGR-33.14 AC3 docs/content-schema.md lists the groupDisband kind (table row and section) and the group-disband vector, exactly
+  ---
+  duration_ms: 0.711959
+  type: 'test'
+  location: '<base>/test/group-disband-contract.test.mjs:21:1'
+  failureType: 'testCodeFailure'
+  error: "the kind's table row"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    # Content schema: the `story` kind (desktop copy)
+    
+    Provenance: copied VERBATIM from msgr-android `docs/content-schema.md` (MSGR-23.2-ANDROID, the producer of the `story` kind):
+    its `story` table row and paragraph, and its four story vectors. Desktop (MSGR-23.4-DESKTOP) reads these bytes; it does not
+    write stories. `test/story-contract.test.mjs` decodes every vector below through the production codec
+    (`src/main/messages-codec.ts`) and checks that each vector line here is byte-identical to the retained iOS candidate below
+    and to the Android producer's copy when that checkout is present. Everything else in the content schema (text, attachment,
+    receipt, typing, edit, reaction, pin) is still
+    read from msgr-ios `docs/content-schema.md`, as before, except `typing`'s optional `groupId` (MSGR-22.3-DESKTOP, its own
+    section below).
+    
+    The iOS parity source is msgr-ios `docs/content-schema.md` at MSGR-23.3-IOS candidate commit
+    `7fcc168494953eebd2c161ab1f289753c650808b` (retained by `refs/salvage/msgr-23-3-ios-20261114`), Git blob
+    `9836bc9a9d16db9c823976d0de96b060cbb7b5d8`. Its complete, unmodified schema is retained in
+    `test/fixtures/stories/ios-content-schema.md`. The contract test verifies that blob ID and compares all four vector lines
+    and attributes without requiring another checkout. This pins byte parity with the iOS candidate; the iOS main checkout
+    does not yet contain its Stories section, and this is not evidence that iOS Stories has shipped.
+    
+    ## The `story` kind
+    
+    | `kind` | Fields |
+    | --- | --- |
+    | `story` | `timestamp`, exactly one of `text: {body, background, font}` or `attachment` (one pointer, below), optional `caption`, optional `link: {url}` (https only), optional `groupId` (as for `groupKey`) |
+    
+    `story` (MSGR-23.2-ANDROID; iOS MSGR-23.3-IOS and desktop MSGR-23.4-DESKTOP read the same bytes) is sent under envelope
+    type **`story`** whatever libsignal's message type (a receiver reads either form by its bytes, as for `call`).
+    `timestamp` with the author's aci identifies the story. `text.background` is one of `#3E6B14`, `#1F5F8B`, `#6B3FA0`,
+    `#B4532A`, `#1C2226`, `#A8325E` (exactly these strings) and `text.font` one of `display`, `body`, `mono`; `attachment` is
+    ONE pointer object shaped like an `attachment` kind's list entry, kept as the pointer only (the viewer downloads it).
+    A document with both `text` and `attachment`, neither, a background or font outside its set, a non-https `link.url`, an
+    unsafe `groupId` or a mistyped present field is rejected as a whole — and, unlike other kinds, a receiver stores
+    NOTHING for it (no "Unsupported message" row): the envelope is acknowledged and dropped. A receiver keeps a story only
+    from an account with an accepted, unblocked direct conversation, or, when `groupId` is present, from an active member
+    of that group on record; it deletes it at `min(timestamp, received) + 24 h`. Nothing about a story is ever logged.
+    
+    ## Vectors
+    
+    The `groupKey` rule referenced above is `groupId` = 1–128 of `A-Z a-z 0-9 _ -`, one path segment (the producer's table).
+    Story decoding preserves that segment, including its case. Admission still requires membership in a group on record;
+    the existing linked initial-state contract currently supplies lowercase UUID group IDs.
+    
+    ### `story-text`
+    
+    A text story (MSGR-23.2-ANDROID; iOS MSGR-23.3-IOS and desktop MSGR-23.4-DESKTOP commit the same bytes) with a
+    caption and a link, no group. 189 bytes of JSON, padded to 320 bytes (131 zero bytes; 640 hex characters).
+    
+    ```json vector=story-text bytes=189 padded=320
+    {"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"Rally at noon","background":"#3E6B14","font":"display"},"caption":"See you there","link":{"url":"https://example.org/rally"}}
+    ```
+    
+    ### `story-photo-group`
+    
+    A group photo story: the `attachment` object is one pointer, exactly as an `attachment` kind's list entry (filler key,
+    nonce and digest as in `attachment-photo`), then `caption`, then `groupId`. 406 bytes of JSON, padded to 480 bytes
+    (74 zero bytes; 960 hex characters).
+    
+    ```json vector=story-photo-group bytes=406 padded=480
+    {"v":1,"kind":"story","timestamp":1767225600000,"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false,"width":1080,"height":1920},"caption":"Tonight","groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
+    ```
+    
+    ### `story-text-and-attachment`
+    
+    A story carrying BOTH `text` and `attachment` (MSGR-23.2-ANDROID): the spec says exactly one, so it is rejected as a
+    whole — and a receiver stores nothing for it (no story, no "Unsupported message" row).
+    
+    ```json vector=story-text-and-attachment decode=unsupported kind=story
+    {"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false}}
+    ```
+    
+    ### `story-http-link`
+    
+    A story whose `link.url` is not https (MSGR-23.2-ANDROID): rejected as a whole, never stored without its link.
+    
+    ```json vector=story-http-link decode=unsupported kind=story
+    {"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"link":{"url":"http://example.org"}}
+    ```
+    
+    ## `typing`'s optional `groupId` (MSGR-22.3-DESKTOP)
+    
+    Provenance: the `typing` table row, its paragraph and the two group vectors below are copied VERBATIM from msgr-android
+    `docs/content-schema.md` (MSGR-22.1-ANDROID, the contract owner; msgr-ios carries the same bytes for MSGR-22.2-IOS).
+    Desktop reads AND writes them. `test/message-contract.test.mjs` encodes both through the production codec
+    (`src/main/messages-codec.ts` encodeTyping) and requires the bytes to equal each vector line here, decodes them back,
+    and compares the lines to the Android producer's copy when that checkout is beside this repo.
+    
+    | `kind` | Fields |
+    | --- | --- |
+    | `typing` | `action` (`"started"` or `"stopped"`), `timestamp`, optional `groupId` (as for `groupKey`) |
+    
+    `typing`'s optional `groupId` (MSGR-22.1-ANDROID; iOS MSGR-22.2-IOS and desktop MSGR-22.3-DESKTOP read and write
+    the same) names the group conversation the sender is typing in; a `typing` without it is a 1:1 signal, byte for byte
+    the document it always was. A group typing document is sent through the group send path (sender-key encrypted, PUT
+    /groups/{id}/messages) on the 1:1 composer's cadence: `started` at most once per 10 s while typing, `stopped` on send
+    or when the field empties. A receiver applies it to that group's entry only when it holds the group and the sender is
+    an active member — an unknown `groupId` changes nothing — and clears an entry on that member's `stopped`, on a message
+    from that member in that conversation, or 15 s after the member's last `started`. A `groupId` that is present but not
+    one safe id (the `groupKey` rule) makes the document Unsupported as a whole; it is never re-read as a 1:1 signal.
+    
+    Desktop's reading of it: a group typing document is written in the producer's field order `{v, kind, action,
+    timestamp, groupId}` (not desktop's sorted-key canonical form, which a `typing` without `groupId` keeps byte for byte);
+    every item of its PUT /v1/groups/{id}/messages batch carries envelope type `typing` (the relay's no-wake tag); it is
+    accepted in a 1:1 envelope or inside that same group's envelope, never applied to the sender's 1:1 entry.
+    
+    ### `typing-started-group`
+    
+    Typing started in a group (MSGR-22.1-ANDROID): the optional `groupId` follows `timestamp`. 117 bytes of JSON, padded to 160 bytes (43 zero bytes; 320 hex characters).
+    
+    ```json vector=typing-started-group bytes=117 padded=160
+    {"v":1,"kind":"typing","action":"started","timestamp":1700000000000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
+    ```
+    
+    ### `typing-stopped-group`
+    
+    Typing stopped in the same group. 117 bytes of JSON, padded to 160 bytes (43 zero bytes; 320 hex characters).
+    
+    ```json vector=typing-stopped-group bytes=117 padded=160
+    {"v":1,"kind":"typing","action":"stopped","timestamp":1700000002000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
+    ```
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-disband-contract.test.mjs:22:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.start (node:internal/test_runner/test:1262:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+  ...
+# Subtest: MSGR-33.14 AC3 the codec decodes the vector to exactly the three fields
+not ok 2 - MSGR-33.14 AC3 the codec decodes the vector to exactly the three fields
+  ---
+  duration_ms: 0.080083
+  type: 'test'
+  location: '<base>/test/group-disband-contract.test.mjs:31:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'line')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-disband-contract.test.mjs:32:81)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-33.14 AC3 the codec encodes it back byte-for-byte: the unpadded bytes are the vector line, padded to 160, and they round-trip
+not ok 3 - MSGR-33.14 AC3 the codec encodes it back byte-for-byte: the unpadded bytes are the vector line, padded to 160, and they round-trip
+  ---
+  duration_ms: 0.097375
+  type: 'test'
+  location: '<base>/test/group-disband-contract.test.mjs:39:1'
+  failureType: 'testCodeFailure'
+  error: 'encodeGroupDisband exists'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-disband-contract.test.mjs:41:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC3 refusals: a non-lowercase or non-uuid groupId, a missing or non-integer timestamp decode to null (malformed) and the encoder throws
+not ok 4 - MSGR-33.14 AC3 refusals: a non-lowercase or non-uuid groupId, a missing or non-integer timestamp decode to null (malformed) and the encoder throws
+  ---
+  duration_ms: 0.543166
+  type: 'test'
+  location: '<base>/test/group-disband-contract.test.mjs:48:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    groupId AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA
+    + actual - expected
+    
+    + {
+    +   kind: 'other'
+    + }
+    - null
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual:
+    kind: 'other'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-disband-contract.test.mjs:50:97)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC3 the vector line is byte-identical to the producer's (msgr-android) and present in msgr-ios, when those checkouts are beside this repo
+ok 5 - MSGR-33.14 AC3 the vector line is byte-identical to the producer's (msgr-android) and present in msgr-ios, when those checkouts are beside this repo # SKIP neither sibling checkout is present (unproven here, not passed)
+  ---
+  duration_ms: 10.0395
+  type: 'test'
+  ...
+# Subtest: MSGR-33.14 AC3 the contract record pins the same vector and consumes the relay's handler 404, not the router's
+not ok 6 - MSGR-33.14 AC3 the contract record pins the same vector and consumes the relay's handler 404, not the router's
+  ---
+  duration_ms: 3.993208
+  type: 'test'
+  location: '<base>/test/group-disband-contract.test.mjs:68:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/contracts/msgr-33-14-desktop.yaml'"
+  code: 'ENOENT'
+  ...
+# Subtest: MSGR-33.14 AC1 a groupDisband whose GET answers 200 is dropped: nothing is deleted, one GET, no journal
+not ok 7 - MSGR-33.14 AC1 a groupDisband whose GET answers 200 is dropped: nothing is deleted, one GET, no journal
+  ---
+  duration_ms: 3068.072542
+  type: 'test'
+  location: '<base>/test/group-disband.test.mjs:25:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    exactly one GET /v1/groups/<id>
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    file://<base>/test/group-disband.test.mjs:30:12
+    async withGroup (file://<base>/test/group-disband.test.mjs:21:9)
+    async TestContext.<anonymous> (file://<base>/test/group-disband.test.mjs:26:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-33.14 AC1 a groupDisband whose GET answers 403 is dropped: nothing is deleted (a pre-handler 403 and the handler's own "not a member" 403)
+not ok 8 - MSGR-33.14 AC1 a groupDisband whose GET answers 403 is dropped: nothing is deleted (a pre-handler 403 and the handler's own "not a member" 403)
+  ---
+  duration_ms: 1902.290917
+  type: 'test'
+  location: '<base>/test/group-disband.test.mjs:36:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    file://<base>/test/group-disband.test.mjs:41:12
+    async withGroup (file://<base>/test/group-disband.test.mjs:21:9)
+    async TestContext.<anonymous> (file://<base>/test/group-disband.test.mjs:37:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC1 a network error is retried on the next connect: nothing is deleted meanwhile, then the 404 wipes
+not ok 9 - MSGR-33.14 AC1 a network error is retried on the next connect: nothing is deleted meanwhile, then the 404 wipes
+  ---
+  duration_ms: 2199.628917
+  type: 'test'
+  location: '<base>/test/group-disband.test.mjs:52:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    file://<base>/test/group-disband.test.mjs:57:12
+    async withGroup (file://<base>/test/group-disband.test.mjs:21:9)
+    async TestContext.<anonymous> (file://<base>/test/group-disband.test.mjs:53:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC1 the pending check survives a relaunch: every connect after it asks again, a bare 404 keeps it and the handler's 404 wipes
+not ok 10 - MSGR-33.14 AC1 the pending check survives a relaunch: every connect after it asks again, a bare 404 keeps it and the handler's 404 wipes
+  ---
+  duration_ms: 1710.784375
+  type: 'test'
+  location: '<base>/test/group-disband.test.mjs:69:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+    + []
+    - [
+    -   '44444444-4444-4444-8444-444444444444'
+    - ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: '44444444-4444-4444-8444-444444444444'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    file://<base>/test/group-disband.test.mjs:73:12
+    async withGroup (file://<base>/test/group-disband.test.mjs:21:9)
+    async TestContext.<anonymous> (file://<base>/test/group-disband.test.mjs:70:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC1 a groupDisband whose GET answers 404 wipes the group: conversation, messages, reactions, pins, draft, attachment file, group key, sender keys, notifications, no system row
+not ok 11 - MSGR-33.14 AC1 a groupDisband whose GET answers 404 wipes the group: conversation, messages, reactions, pins, draft, attachment file, group key, sender keys, notifications, no system row
+  ---
+  duration_ms: 1590.966333
+  type: 'test'
+  location: '<base>/test/group-disband.test.mjs:86:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the group (and with it its key) is gone from the linked state
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    assertWiped (file://<base>/test/fixtures/groups/disband.mjs:114:10)
+    async file://<base>/test/group-disband.test.mjs:93:19
+    async withGroup (file://<base>/test/group-disband.test.mjs:21:9)
+    async TestContext.<anonymous> (file://<base>/test/group-disband.test.mjs:87:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC1 a groupDisband for a group not held, or from a sender who is not an active member of the held one, makes no request
+ok 12 - MSGR-33.14 AC1 a groupDisband for a group not held, or from a sender who is not an active member of the held one, makes no request
+  ---
+  duration_ms: 474.356708
+  type: 'test'
+  ...
+# Subtest: MSGR-33.14 AC1 a duplicate groupDisband while one check is pending makes no second request
+not ok 13 - MSGR-33.14 AC1 a duplicate groupDisband while one check is pending makes no second request
+  ---
+  duration_ms: 531.350208
+  type: 'test'
+  location: '<base>/test/group-disband.test.mjs:125:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    one GET for two documents
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    withGroup.seed (file://<base>/test/group-disband.test.mjs:131:12)
+    async withGroup (file://<base>/test/group-disband.test.mjs:21:9)
+    async TestContext.<anonymous> (file://<base>/test/group-disband.test.mjs:126:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC1 refusals before any request: a group-tagged envelope is unsupported, a malformed id malformed, tampered ciphertext decrypt, a typing tag unsupported
+not ok 14 - MSGR-33.14 AC1 refusals before any request: a group-tagged envelope is unsupported, a malformed id malformed, tampered ciphertext decrypt, a typing tag unsupported
+  ---
+  duration_ms: 1159.116042
+  type: 'test'
+  location: '<base>/test/group-disband.test.mjs:136:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    a non-lowercase group id is malformed
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    withGroup.seed (file://<base>/test/group-disband.test.mjs:151:12)
+    async withGroup (file://<base>/test/group-disband.test.mjs:21:9)
+    async TestContext.<anonymous> (file://<base>/test/group-disband.test.mjs:137:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC1 the own phone's groupDisband (a plain ciphertext envelope from this aci, never `sync`) is checked and wipes through sync.ts
+not ok 15 - MSGR-33.14 AC1 the own phone's groupDisband (a plain ciphertext envelope from this aci, never `sync`) is checked and wipes through sync.ts
+  ---
+  duration_ms: 5353.436375
+  type: 'test'
+  location: '<base>/test/group-disband.test.mjs:159:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    one GET
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    file://<base>/test/group-disband.test.mjs:170:12
+    async withGroup (file://<base>/test/group-disband.test.mjs:21:9)
+    async TestContext.<anonymous> (file://<base>/test/group-disband.test.mjs:160:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC2 GET 404 (groups.info) runs the wipe: the group, its history and keys are gone and groups.info no longer finds it
+not ok 16 - MSGR-33.14 AC2 GET 404 (groups.info) runs the wipe: the group, its history and keys are gone and groups.info no longer finds it
+  ---
+  duration_ms: 3018.523875
+  type: 'test'
+  location: '<base>/test/group-route-404.test.mjs:21:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the group (and with it its key) is gone from the linked state
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    assertWiped (file://<base>/test/fixtures/groups/disband.mjs:114:10)
+    async file://<base>/test/group-route-404.test.mjs:26:5
+    async withGroup (file://<base>/test/group-route-404.test.mjs:16:9)
+    async TestContext.<anonymous> (file://<base>/test/group-route-404.test.mjs:22:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-33.14 AC2 GET 404 (the member service settling a journalled leave) runs the wipe
+not ok 17 - MSGR-33.14 AC2 GET 404 (the member service settling a journalled leave) runs the wipe
+  ---
+  duration_ms: 1956.5205
+  type: 'test'
+  location: '<base>/test/group-route-404.test.mjs:32:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the group (and with it its key) is gone from the linked state
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    assertWiped (file://<base>/test/fixtures/groups/disband.mjs:114:10)
+    async file://<base>/test/group-route-404.test.mjs:37:5
+    async withGroup (file://<base>/test/group-route-404.test.mjs:16:9)
+    async TestContext.<anonymous> (file://<base>/test/group-route-404.test.mjs:33:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC2 PATCH 404 (groups.edit) runs the wipe and saves nothing
+not ok 18 - MSGR-33.14 AC2 PATCH 404 (groups.edit) runs the wipe and saves nothing
+  ---
+  duration_ms: 2215.430166
+  type: 'test'
+  location: '<base>/test/group-route-404.test.mjs:41:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the group (and with it its key) is gone from the linked state
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    assertWiped (file://<base>/test/fixtures/groups/disband.mjs:114:10)
+    async file://<base>/test/group-route-404.test.mjs:52:5
+    async withGroup (file://<base>/test/group-route-404.test.mjs:16:9)
+    async TestContext.<anonymous> (file://<base>/test/group-route-404.test.mjs:42:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC2 PATCH 404 (groups.setRole) runs the wipe
+not ok 19 - MSGR-33.14 AC2 PATCH 404 (groups.setRole) runs the wipe
+  ---
+  duration_ms: 1678.906625
+  type: 'test'
+  location: '<base>/test/group-route-404.test.mjs:56:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the group (and with it its key) is gone from the linked state
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    assertWiped (file://<base>/test/fixtures/groups/disband.mjs:114:10)
+    async file://<base>/test/group-route-404.test.mjs:65:5
+    async withGroup (file://<base>/test/group-route-404.test.mjs:16:9)
+    async TestContext.<anonymous> (file://<base>/test/group-route-404.test.mjs:57:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC2 a group send answered 404 (no body to verify) triggers one GET check, whose handler 404 wipes
+not ok 20 - MSGR-33.14 AC2 a group send answered 404 (no body to verify) triggers one GET check, whose handler 404 wipes
+  ---
+  duration_ms: 1807.130458
+  type: 'test'
+  location: '<base>/test/group-route-404.test.mjs:69:1'
+  failureType: 'testCodeFailure'
+  error: 'the verification GET was made'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    file://<base>/test/group-route-404.test.mjs:74:12
+    async withGroup (file://<base>/test/group-route-404.test.mjs:16:9)
+    async TestContext.<anonymous> (file://<base>/test/group-route-404.test.mjs:70:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC2 a router route-not-found 404 and a bare 404 are not a disband: nothing is wiped (an edge or version skew must not delete a group)
+ok 21 - MSGR-33.14 AC2 a router route-not-found 404 and a bare 404 are not a disband: nothing is wiped (an edge or version skew must not delete a group)
+  ---
+  duration_ms: 1935.378875
+  type: 'test'
+  ...
+# Subtest: MSGR-33.14 AC2 a 404 for a group this computer does not hold writes nothing
+not ok 22 - MSGR-33.14 AC2 a 404 for a group this computer does not hold writes nothing
+  ---
+  duration_ms: 517.519334
+  type: 'test'
+  location: '<base>/test/group-route-404.test.mjs:97:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      {
+    -   noSuchGroup: true,
+        state: 'missing'
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    state: 'missing'
+    noSuchGroup: true
+  actual:
+    state: 'missing'
+  operator: 'deepStrictEqual'
+  stack: |-
+    withGroup.seed (file://<base>/test/group-route-404.test.mjs:102:12)
+    async withGroup (file://<base>/test/group-route-404.test.mjs:16:9)
+    async TestContext.<anonymous> (file://<base>/test/group-route-404.test.mjs:98:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC4 no file the ticket touched calls console.* or the diagnostics logger
+not ok 23 - MSGR-33.14 AC4 no file the ticket touched calls console.* or the diagnostics logger
+  ---
+  duration_ms: 2.635792
+  type: 'test'
+  location: '<base>/test/group-wipe-capability.test.mjs:16:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/src/main/group-wipe.ts'"
+  code: 'ENOENT'
+  ...
+# Subtest: MSGR-33.14 wiring: main.ts composes the ONE wipe over the sync lane and the disband service into every path that sees a group 404 or a groupDisband
+not ok 24 - MSGR-33.14 wiring: main.ts composes the ONE wipe over the sync lane and the disband service into every path that sees a group 404 or a groupDisband
+  ---
+  duration_ms: 1.347833
+  type: 'test'
+  location: '<base>/test/group-wipe-capability.test.mjs:26:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /const groupWipe = createGroupWipe\(\{ store: \(\) => openStore, exclusive: \(work\) => initialSync\.exclusive\(work\), search: \(\) => search, chats: \(\) => chats,/. Input:
+    
+    "import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';\n" +
+      "import { join } from 'node:path';\n" +
+      "import { performance } from 'node:perf_hooks';\n" +
+      "import { fileURLToPath, pathToFileURL } from 'node:url';\n" +
+      "import { aboutBoundary } from './about-boundary.js';\n" +
+      "import { backupsBoundary } from './backups-boundary.js';\n" +
+      "import { createAppearance, type AppearanceMode } from './appearance.js';\n" +
+      "import { appearanceBoundary } from './appearance-boundary.js';\n" +
+      "import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\n" +
+      "import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\n" +
+      "import { attachmentsBoundary } from './attachments-boundary.js';\n" +
+      "import { createChatActions } from './chat-actions.js';\n" +
+      "import { chatActionsBoundary } from './chat-actions-boundary.js';\n" +
+      "import { createChatFolders } from './chat-folders.js';\n" +
+      "import { chatFoldersBoundary } from './chat-folders-boundary.js';\n" +
+      "import { createChatLayout } from './chat-layout.js';\n" +
+      "import { chatLayoutBoundary } from './chat-layout-boundary.js';\n" +
+      "import { createChatRequests } from './chat-requests.js';\n" +
+      "import { chatRequestsBoundary } from './chat-requests-boundary.js';\n" +
+      "import { createChatReport } from './chat-report.js';\n" +
+      "import { chatReportBoundary } from './chat-report-boundary.js';\n" +
+      "import { createChatBlock } from './chat-block.js';\n" +
+      "import { chatBlockBoundary } from './chat-block-boundary.js';\n" +
+      "import { httpsChatBlocks } from './chat-block-ports.js';\n" +
+      "import { chatsBoundary } from './chats-boundary.js';\n" +
+      "import { createChats } from './chats.js';\n" +
+      "import { createDeliverySession } from './delivery.js';\n" +
+      "import { deliveryBoundary } from './delivery-boundary.js';\n" +
+      "import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\n" +
+      "import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\n" +
+      "import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\n" +
+      "import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\n" +
+      "import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\n" +
+      "import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\n" +
+      "import { createHistoryImport, type HistoryImport } from './history-import.js';\n" +
+      "import { idleBoundary } from './idle-boundary.js';\n" +
+      "import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\n" +
+      "import { linkBoundary } from './link-boundary.js';\n" +
+      "import { linksBoundary } from './links-boundary.js';\n" +
+      "import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\n" +
+      "import { linkPreviewBoundary } from './link-preview-boundary.js';\n" +
+      "import { previewFetcher } from './link-preview-ports.js';\n" +
+      "import { linkNative } from './link-native.js';\n" +
+      "import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\n" +
+      "import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\n" +
+      "import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\n" +
+      "import { createVoicePlayback } from './voice-playback.js';\n" +
+      "import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\n" +
+      "import { voiceProtection } from './voice-lifecycle.js';\n" +
+      "import { electronVoiceOutput } from './voice-media-electron.js';\n" +
+      "import { createVoiceRecorder } from './voice-record.js';\n" +
+      "import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';\n" +
+      "import { electronCapture, electronMicrophones } from './voice-record-electron.js';\n" +
+      "import { nativeBoundary } from './native-boundary.js';\n" +
+      "import { createMessages, type Messages } from './messages.js';\n" +
+      "import { messagesBoundary } from './messages-boundary.js';\n" +
+      "import { createMessageDeletes } from './message-delete.js';\n" +
+      "import { messageDeleteBoundary } from './message-delete-boundary.js';\n" +
+      "import { createOnboarding } from './onboarding.js';\n" +
+      "import { onboardingBoundary } from './onboarding-boundary.js';\n" +
+      "import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\n" +
+      "import { createTyping, typingIndicatorsOn } from './typing.js';\n" +
+      "import { typingBoundary } from './typing-boundary.js';\n" +
+      "import { createMailbox } from './outbox.js';\n" +
+      "import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\n" +
+      "import { createReceipts } from './receipts.js';\n" +
+      "import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\n" +
+      "import { createPrekeyWorker } from './prekey-ports.js';\n" +
+      "import { createSafetyNumbers } from './safety-numbers.js';\n" +
+      "import { safetyBoundary } from './safety-boundary.js';\n" +
+      "import { electronSecretStore } from './secret-store.js';\n" +
+      'import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n' +
+      "  windowPreferences, type CapabilityHandlers } from './security.js';\n" +
+      "import { createQuoteAuthors } from './quotes.js';\n" +
+      "import { reactionsBoundary } from './reactions-boundary.js';\n" +
+      "import { createReactionNotifier } from './reaction-notify.js';\n" +
+      "import { notifyBoundary } from './notify-boundary.js';\n" +
+      "import { createPins } from './pins.js';\n" +
+      "import { pinsBoundary } from './pins-boundary.js';\n" +
+      "import { createMessageSearch } from './search.js';\n" +
+      "import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\n" +
+      "import { createDisappearing } from './disappearing.js';\n" +
+      "import { disappearingBoundary } from './disappearing-boundary.js';\n" +
+      "import { createStories } from './stories.js';\n" +
+      "import { storiesBoundary } from './stories-boundary.js';\n" +
+      "import { createPrivacy } from './privacy.js';\n" +
+      "import { privacyBoundary } from './privacy-boundary.js';\n" +
+      "import { searchBoundary } from './search-boundary.js';\n" +
+      "import { createAccountSync, type AccountSync } from './account-sync.js';\n" +
+      "import { createInitialSync, type InitialSync } from './sync.js';\n" +
+      "import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\n" +
+      "import { profileBoundary } from './profile-boundary.js';\n" +
+      "import { profileCodec } from './profile-codec.js';\n" +
+      "import { createProfileEdit, type ProfileEdit } from './profile-edit.js';\n" +
+      "import { profileEditBoundary } from './profile-edit-boundary.js';\n" +
+      "import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\n" +
+      "import { createGroups, type Groups } from './groups.js';\n" +
+      "import { groupsBoundary } from './groups-boundary.js';\n" +
+      "import { createGroupMembers } from './groups-members.js';\n" +
+      "import { groupMembersBoundary } from './groups-members-boundary.js';\n" +
+      "import { groupsResponseLimit, httpsGroups } from './groups-ports.js';\n" +
+      "import { syncBoundary } from './sync-boundary.js';\n" +
+      "import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\n" +
+      "import { unlinkBoundary } from './unlink-boundary.js';\n" +
+      "import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\n" +
+      "import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\n" +
+      "import { updateBoundary } from './update-boundary.js';\n" +
+      "import { createUsernames } from './username.js';\n" +
+      "import { usernameBoundary } from './username-boundary.js';\n" +
+      "import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\n" +
+      "import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\n" +
+      "import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n" +
+      '\n' +
+      'app.enableSandbox();\n' +
+      '// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n' +
+      '// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n' +
+      "// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n" +
+      '// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n' +
+      "// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n" +
+      '// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n' +
+      '// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n' +
+      '// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n' +
+      '// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\n' +
+      "const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\n" +
+      'const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\n' +
+      'let diagnostics: Promise<PrivateDiagnostics> | null = null;\n' +
+      'const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };\n' +
+      '/** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */\n' +
+      'async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {\n' +
+      '  let cipher: DiagnosticsCipher, available = true;\n' +
+      '  try {\n' +
+      '    cipher = await openDiagnosticsCipher(profileDir, safeStorage);\n' +
+      '    migrateDiagnostics(profileDir, cipher);\n' +
+      '  } catch {\n' +
+      "    const refused = () => { throw new Error('diagnostics encryption unavailable'); };\n" +
+      '    cipher = { encrypt: refused, decrypt: refused }; available = false;\n' +
+      '  }\n' +
+      '  return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,\n' +
+      '    extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },\n' +
+      '    save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,\n' +
+      '    appendCrash: (line) => appendCrashRecord(profileDir, line, ciphe'... 52815 more characters
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
+    import { join } from 'node:path';
+    import { performance } from 'node:perf_hooks';
+    import { fileURLToPath, pathToFileURL } from 'node:url';
+    import { aboutBoundary } from './about-boundary.js';
+    import { backupsBoundary } from './backups-boundary.js';
+    import { createAppearance, type AppearanceMode } from './appearance.js';
+    import { appearanceBoundary } from './appearance-boundary.js';
+    import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
+    import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';
+    import { attachmentsBoundary } from './attachments-boundary.js';
+    import { createChatActions } from './chat-actions.js';
+    import { chatActionsBoundary } from './chat-actions-boundary.js';
+    import { createChatFolders } from './chat-folders.js';
+    import { chatFoldersBoundary } from './chat-folders-boundary.js';
+    import { createChatLayout } from './chat-layout.js';
+    import { chatLayoutBoundary } from './chat-layout-boundary.js';
+    import { createChatRequests } from './chat-requests.js';
+    import { chatRequestsBoundary } from './chat-requests-boundary.js';
+    import { createChatReport } from './chat-report.js';
+    import { chatReportBoundary } from './chat-report-boundary.js';
+    import { createChatBlock } from './chat-block.js';
+    import { chatBlockBoundary } from './chat-block-boundary.js';
+    import { httpsChatBlocks } from './chat-block-ports.js';
+    import { chatsBoundary } from './chats-boundary.js';
+    import { createChats } from './chats.js';
+    import { createDeliverySession } from './delivery.js';
+    import { deliveryBoundary } from './delivery-boundary.js';
+    import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';
+    import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';
+    import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';
+    import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';
+    import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';
+    import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';
+    import { createHistoryImport, type HistoryImport } from './history-import.js';
+    import { idleBoundary } from './idle-boundary.js';
+    import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';
+    import { linkBoundary } from './link-boundary.js';
+    import { linksBoundary } from './links-boundary.js';
+    import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';
+    import { linkPreviewBoundary } from './link-preview-boundary.js';
+    import { previewFetcher } from './link-preview-ports.js';
+    import { linkNative } from './link-native.js';
+    import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';
+    import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';
+    import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';
+    import { createVoicePlayback } from './voice-playback.js';
+    import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';
+    import { voiceProtection } from './voice-lifecycle.js';
+    import { electronVoiceOutput } from './voice-media-electron.js';
+    import { createVoiceRecorder } from './voice-record.js';
+    import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';
+    import { electronCapture, electronMicrophones } from './voice-record-electron.js';
+    import { nativeBoundary } from './native-boundary.js';
+    import { createMessages, type Messages } from './messages.js';
+    import { messagesBoundary } from './messages-boundary.js';
+    import { createMessageDeletes } from './message-delete.js';
+    import { messageDeleteBoundary } from './message-delete-boundary.js';
+    import { createOnboarding } from './onboarding.js';
+    import { onboardingBoundary } from './onboarding-boundary.js';
+    import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';
+    import { createTyping, typingIndicatorsOn } from './typing.js';
+    import { typingBoundary } from './typing-boundary.js';
+    import { createMailbox } from './outbox.js';
+    import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';
+    import { createReceipts } from './receipts.js';
+    import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';
+    import { createPrekeyWorker } from './prekey-ports.js';
+    import { createSafetyNumbers } from './safety-numbers.js';
+    import { safetyBoundary } from './safety-boundary.js';
+    import { electronSecretStore } from './secret-store.js';
+    import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,
+      windowPreferences, type CapabilityHandlers } from './security.js';
+    import { createQuoteAuthors } from './quotes.js';
+    import { reactionsBoundary } from './reactions-boundary.js';
+    import { createReactionNotifier } from './reaction-notify.js';
+    import { notifyBoundary } from './notify-boundary.js';
+    import { createPins } from './pins.js';
+    import { pinsBoundary } from './pins-boundary.js';
+    import { createMessageSearch } from './search.js';
+    import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';
+    import { createDisappearing } from './disappearing.js';
+    import { disappearingBoundary } from './disappearing-boundary.js';
+    import { createStories } from './stories.js';
+    import { storiesBoundary } from './stories-boundary.js';
+    import { createPrivacy } from './privacy.js';
+    import { privacyBoundary } from './privacy-boundary.js';
+    import { searchBoundary } from './search-boundary.js';
+    import { createAccountSync, type AccountSync } from './account-sync.js';
+    import { createInitialSync, type InitialSync } from './sync.js';
+    import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';
+    import { profileBoundary } from './profile-boundary.js';
+    import { profileCodec } from './profile-codec.js';
+    import { createProfileEdit, type ProfileEdit } from './profile-edit.js';
+    import { profileEditBoundary } from './profile-edit-boundary.js';
+    import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';
+    import { createGroups, type Groups } from './groups.js';
+    import { groupsBoundary } from './groups-boundary.js';
+    import { createGroupMembers } from './groups-members.js';
+    import { groupMembersBoundary } from './groups-members-boundary.js';
+    import { groupsResponseLimit, httpsGroups } from './groups-ports.js';
+    import { syncBoundary } from './sync-boundary.js';
+    import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';
+    import { unlinkBoundary } from './unlink-boundary.js';
+    import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';
+    import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';
+    import { updateBoundary } from './update-boundary.js';
+    import { createUsernames } from './username.js';
+    import { usernameBoundary } from './username-boundary.js';
+    import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';
+    import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';
+    import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';
+    
+    app.enableSandbox();
+    // Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted
+    // crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,
+    // for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory
+    // snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.
+    // The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the
+    // diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed
+    // HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition
+    // attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it
+    // has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.
+    const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\n'); };
+    const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });
+    let diagnostics: Promise<PrivateDiagnostics> | null = null;
+    const withDiagnostics = (use: (d: PrivateDiagnostics) => void): void => { void diagnostics?.then(use, () => {}); };
+    /** Opens the OS-wrapped diagnostics key and migrates; any failure composes the unavailable (refusing) diagnostics. */
+    async function composeDiagnostics(profileDir: string): Promise<PrivateDiagnostics> {
+      let cipher: DiagnosticsCipher, available = true;
+      try {
+        cipher = await openDiagnosticsCipher(profileDir, safeStorage);
+        migrateDiagnostics(profileDir, cipher);
+      } catch {
+        const refused = () => { throw new Error('diagnostics encryption unavailable'); };
+        cipher = { encrypt: refused, decrypt: refused }; available = false;
+      }
+      return startPrivateDiagnostics({ early: earlyGuard, consent: loadConsent(profileDir, cipher), available,
+        extra: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch },
+        save: (next) => saveConsent(profileDir, next, cipher), sink: diagnosticsSink,
+        appendCrash: (line) => appendCrashRecord(profileDir, line, cipher), exit: (code) => app.exit(code) });
+    }
+    /** The diagnostics.* handlers, each awaiting the composition (a failed composition refuses, like any throwing handler). */
+    const diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'diagnostics.setConsent'> = Object.freeze({
+      'diagnostics.consent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.consent'](request)),
+      'diagnostics.setConsent': (request) => diagnosticsReady().then((d) => d.handlers['diagnostics.setConsent'](request)),
+    });
+    function diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }
+    let mainWindow: BrowserWindow | null = null;
+    const appIconPath = (): string => fileURLToPath(new URL(
+      nativeTheme.shouldUseDarkColors ? '../assets/app-icon-dark.png' : '../assets/app-icon-light.png', import.meta.url));
+    function updateAppIcon(): void {
+      if (app.dock) app.dock.setIcon(appIconPath());
+      else mainWindow?.setIcon(appIconPath());
+    }
+    const entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;
+    // The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).
+    const rendererRoot = new URL('./', entrypoint).href;
+    // The sandboxed preload only bridges window.msgr.invoke over the reviewed capability channels (MSGR-12.1-DESKTOP).
+    const preload = fileURLToPath(new URL('../preload/preload.cjs', import.meta.url));
+    // The production updater (MSGR-16.17-DESKTOP): main-process https fetch, userData staging, OS installer hand-off.
+    // Its trust root and feed come only from the validated build-time dist/release-config.json; a missing or invalid
+    // file leaves it unconfigured, so it never touches the network.
+    export const release = loadReleaseConfig(fileURLToPath(new URL(`../${releaseConfigFile}`, import.meta.url)));
+    export const updater = composeUpdater(release, { currentVersion: app.getVersion(), platform: `${process.platform}-${process.arch}`,
+      fetch: httpsFetch(), stage: fileStage(join(app.getPath('userData'), 'pending-update')),
+      install: openerInstall((path) => shell.openPath(path)), timer: systemTimer });
+    /** (Re)binds one ipcMain handler per registry channel to `handlers`, always through dispatchCapability(). */
+    const confirmVoiceRecord = createVoiceRecordConsent();
+    export function serveCapabilities(handlers: CapabilityHandlers): void {
+      bindWorkspaceCapabilities(handlers, { ipc: ipcMain, dialog, window: () => mainWindow, entrypoint, consent: confirmVoiceRecord,
+        eligible: (chat) => !voiceSuspended && protection.revealAllowed() && canRecordVoice(chats, chatBlock, chat) });
+    }
+    // The device link flow (MSGR-12.6-DESKTOP): main-process only. The server origin comes only from the validated
+    // build-time dist/server-config.json; without it linking stays `unconfigured` and makes no request.
+    export const server = loadServerConfig(fileURLToPath(new URL(`../${serverConfigFile}`, import.meta.url)));
+    let link: LinkFlow = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured');
+    /** The current link flow, served to the renderer only through link-boundary.ts. */
+    export const linkFlow = (): LinkFlow => link;
+    // The encrypted device store (MSGR-12.4-DESKTOP) is main-process only: no renderer capability reaches it. Its key is
+    // wrapped by the OS secret store; a failed open is a closed, recoverable state (the window still opens, nothing falls
+    // back to plaintext or a file key) and the next deviceStore() call retries the open.
+    let deviceStoreOpen: Promise<DeviceStoreOpenResult> | null = null;
+    export function deviceStore(): Promise<DeviceStoreOpenResult> {
+      const previous = deviceStoreOpen ?? Promise.resolve(null);
+      deviceStoreOpen = previous.then((result) => result?.ok ? result
+        : openDeviceStore(app.getPath('userData'), electronSecretStore(safeStorage)));
+      return deviceStoreOpen;
+    }
+    /** MSGR-11.59-DESKTOP: the link flow's one-shot code-lifetime timer (real time; never keeps the process alive). */
+    const linkTimer = (ms: number, fire: () => void): (() => void) => { const t = setTimeout(fire, ms); t.unref(); return () => clearTimeout(t); };
+    /**
+     * Composes the production link flow over the encrypted store: the native libsignal adapter, the main-process
+     * provisioning socket and PUT /v1/devices/link. An already-linked store resumes as ready-for-initial-sync; otherwise
+     * the first code is shown. A store that refuses to open leaves linking failed (`store`), never a plaintext fallback.
+     * MSGR-12.7-DESKTOP: an already-linked store resumes the initial sync (replays the inbox, re-requests if not applied).
+     * MSGR-12.8-DESKTOP: and an accepted, unfinished history transfer resumes once that state applied (only missing parts).
+     * MSGR-23.4-DESKTOP: expired stories are swept before the link flow exists, so nothing can list them.
+     */
+    export async function composeLink(): Promise<LinkFlow> {
+      if (server.state !== 'configured') return link;
+      const opened = await deviceStore();
+      if (!opened.ok) { link = staticLinkFlow('failed', 'store-unavailable'); return link; }
+      openStore = opened.store; storeOpened();
+      voiceSuspended = false;
+      await disappearing.sweepNow().catch(() => 0); await stories.start();
+      link = createLinkFlow({ native: linkNative, openChannel: socketChannel(server.origin), putLink: httpsPutLink(server.origin),
+        store: opened.store, now: Date.now, timer: linkTimer, onLinked: () => { void idle.recordUse(); unlink.start(); void prekeys.kick(); void initialSync.start(); void messages.start(); void refreshOwn(); },
+        history: (handoff) => historyImport.accept(handoff) });
+      void initialSync.start(); void messages.start(); void historyImport.resume(); profilesOpened();
+      if (link.status().state !== 'ready-for-initial-sync') void link.newCode();
+      void prekeys.kick();
+      return link;
+    }
+    // Unlinking (MSGR-12.9-DESKTOP): the revocation watcher and "Unlink this computer" share ONE wipe: stop linking, close
+    // the store (zeroing its keys), wipe it (key blob first, behind a persistent marker), reload every window to the exact
+    // entrypoint, then compose a fresh store + link flow whose only network path is the unauthenticated provisioning socket.
+    // The finished service never authenticates again; a new one is composed for the next link.
+    // Idle expiry (MSGR-12.10-DESKTOP): the 45-day relay idle clock, mirrored in the encrypted store (session/idle-use).
+    // Only authenticated contact renews it (renewingPorts around the unlink ports, and a fresh link); startup and an hourly
+    // unref'd timer check it, warning from day 38 and, at day 45, running the SAME wipe-and-relink as a revocation. The
+    // wipe deletes the record with the store, so a relinked computer starts a fresh clock.
+    let openStore: DeviceStore | null = null, renewal: { inUse(): boolean } | null = null;
+    let voiceSuspended = false;
+    const storeOrRefuse = () => { if (!openStore) throw new Error('device store closed'); return openStore; };
+    const idle = createIdleExpiry({ linked: () => link.context().state === 'ready-for-initial-sync',
+      read: () => storeOrRefuse().get(idleUseNamespace, idleUseRecordId),
+      write: (record) => storeOrRefuse().put(idleUseNamespace, idleUseRecordId, record),
+      now: Date.now, monotonic: () => performance.now(), expire: () => unlink.expireIdle(), inUse: () => renewal?.inUse() === true });
+    // Delivery (MSGR-12.12-DESKTOP): no push service on desktop, so while the app runs the watcher's ONE authenticated socket
+    // carries delivery: each pushed envelope is persisted to the encrypted inbox (per-record inbox namespace) before its ack, and every
+    // (re)connect flushes the encrypted outbox over PUT /v1/messages/:aci. Every delivery request, the probe and the socket
+    // upgrade declare x-msgr-protocol/x-msgr-client (msgr-protocol-compatibility-v1); a 426 PROTOCOL_INCOMPATIBLE stops
+    // delivery for good, with no downgrade. The mailbox reads the store composeLink() opened; during a wipe it finds none.
+    // MSGR-16.13-DESKTOP: that incompatibility starts the signature-verified updater check at once (update port), and the
+    // Messages region's update prompt offers only what it verified; an unconfigured build makes no request and says so.
+    const compatHeaders = protocolHeaders(app.getVersion(), process.platform) ?? { [protocolHeader]: String(protocolVersion) };
+    const deliveryOrigin = server.state === 'configured' ? server.origin : '';
+    const mailbox = createMailbox(() => openStore);
+    const delivery = createDeliverySession({ context: () => link.context(), mailbox,
+      send: httpsSendMessages(observingCompat(httpsAuthed(deliveryOrigin, 30000, deliveryResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+      update: () => { void updater.check(); },
+      received: (envelope) => { initialSync.received(envelope); messages.received(envelope); void initialSync.settled().then(() => historyImport.resume()); },
+      answered: (entry, answer) => { initialSync.answered(entry, answer); accountSync.answered(entry, answer); messages.answered(entry, answer); },
+      connected: () => { void accountSync.resume(); void messages.resume(); void groups.resume(); void groupMembers.resume(); typing.reset(); void historyImport.resume(); void profiles.refreshKnown('reconnect'); } });
+    // The initial linked-device sync (MSGR-12.7-DESKTOP): main-process only, over the same store, outbox and inbox. The phone's
+    // snapshot arrives as own-device Signal ciphertext in `sync` envelopes; a session to each own device is installed only from
+    // a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
+    // corrected from the server's 409/410 answers the delivery session reports) leaves only through the encrypted outbox. The
+    // applied state is read by the renderer only through sync-boundary.ts. A wipe stops it; a relink composes a fresh one.
+    function composeSync(): InitialSync {
+      return createInitialSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
+        fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+        enqueue: (input) => delivery.enqueue(input), received: () => mailbox.history().received, now: Date.now,
+        timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+        account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: revalidateVoice,
+        snapshotApplied: () => { void profiles.refreshKnown('snapshot'); }, profileRevision: () => profiles.revision(),
+        conversationTitle: conversationTitle((aci) => profiles.name(aci)) });
+    }
+    // The account-state sync (MSGR-12.11-DESKTOP): msgr-linked-account-state-v1 both ways over the same own-device sessions. The
+    // initial sync stays the one decryptor of own-device `sync` envelopes and hands it every account document (`account` port);
+    // changes made here leave as one own-aci `sync` outbox entry to every other own device, sealed on the initial sync's serial
+    // queue (`exclusive`); one that could not be sealed or queued (offline) is retained and re-sent on every authenticated
+    // (re)connect (the delivery session's `connected` port), as a retained not-yet-applied inbound one is re-applied. Applied state lands in the same encrypted store (search history, chat activity, the synced rows).
+    function composeAccountSync(): AccountSync {
+      return createAccountSync({ context: () => link.context(), store: () => openStore, sessions: syncSessions,
+        fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+        enqueue: (input) => delivery.enqueue(input), now: Date.now, history: () => search, activity: () => chats,
+        drafts: () => messages.draftPort(), exclusive: (work) => initialSync.exclusive(work), changed: revalidateVoice,
+        refreshOwnProfile: () => { void profiles.refreshOwn('sentSync'); } });
+    }
+    // Encrypted 1:1 text and drafts (MSGR-14.1-DESKTOP): peer libsignal sessions (sessions installed only from GET /v1/keys bundles
+    // under the peer's pinned identity) over the same store, outbox and inbox; sends leave only as ciphertext through the outbox,
+    // received prekey/ciphertext envelopes are authorized before decryption and land in the on-device history and chat activity;
+    // session use rides the initial sync's serial queue. The renderer reaches it only through messages-boundary.ts.
+    function composeMessages(): Messages {
+      return createMessages({ context: () => link.context(), store: () => openStore, peers: messagePeers,
+        fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+        enqueue: (input) => delivery.enqueue(input), sendNow: (input) => delivery.sendNow(input), received: () => mailbox.history().received, now: Date.now, history: () => search,
+        timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+        chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
+        attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories,
+        learnedProfile: (aci, key) => profiles.learned(aci, key),
+        typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt),
+        reactionNotify: (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome) });
+    }
+    // Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
+    // uploaded as ciphertext to the relay-minted signed URL (POST /v1/attachments/upload-url over device auth, then a bare PUT,
+    // never an Authorization header), the pointer sent 1:1 through the message path; received pointers download, digest-verified
+    // before decrypt, into the encrypted store. The OS open/save dialogs run here; plaintext is written only to the Save path.
+    // MSGR-14.20-DESKTOP: images are sanitized (Exif/GPS stripped) and thumbnailed ONLY in the isolated media worker: a separate
+    // utilityProcess forked lazily (on the first image, after app ready) from dist/main/media-worker.js with NOTHING of this
+    // process's environment (only the mediaWorkerEnv marker: Electron inherits everything for env {}) and no store, key, path or network port; it is handed image bytes only, each request bounded, and a crashed or hung worker
+    // is killed and re-forked on the next request. The main process never parses or decodes an image.
+    const mediaWorkerPath = fileURLToPath(new URL('./media-worker.js', import.meta.url));
+    let mediaChild: ReturnType<typeof utilityProcess.fork> | null = null;
+    /** The live media worker process, null before the first image or once it exited (the probe measures its pid, env and a kill). */
+    export const mediaWorkerProcess = () => mediaChild;
+    function spawnMediaWorker(): MediaChannel {
+      const child = utilityProcess.fork(mediaWorkerPath, [], mediaWorkerForkOptions());
+      mediaChild = child;
+      child.on('exit', () => { if (mediaChild === child) mediaChild = null; });
+      return utilityChannel(child);
+    }
+    export const media = createMediaDecoder(spawnMediaWorker);
+    // The ONE window media protection (MSGR-14.20-DESKTOP): no image-derived pixels while the window is hidden or minimized, the
+    // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
+    // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
+    export const protection = voiceProtection(createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' }),
+      { protect: protectVoice });
+    const ownAci = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; };
+    function composeProfiles() {
+      const send = httpsAuthed(deliveryOrigin, 20_000, profileResponseLimit, compatHeaders);
+      return createProfiles({ store: () => openStore, context: () => link.context(), media, transfer: signedTransfer(), monotonic: () => performance.now(),
+        get: httpsProfile(send) });
+    }
+    let profiles = composeProfiles();
+    export const refreshOwn = () => profiles.refreshOwn();
+    // MSGR-15.18-DESKTOP: once a stored account's store is open, the known-contact sweep and own refresh start (launch). The
+    // renderer learns of profile, access and protection changes only by asking: profiles.view's revision moves with them.
+    function profilesOpened(): void {
+      void profiles.refreshKnown('launch'); void refreshOwn();
+    }
+    // MSGR-15.1-DESKTOP: the own-profile editor, the ONE publisher (PUT /v1/profile + the presigned avatar PUT, sealed only by the
+    // shared codec, picture checked/stripped in the isolated worker); it refreshes only through profiles.refreshOwn.
+    function composeProfileEdit(): ProfileEdit {
+      const send = observingCompat(httpsAuthed(deliveryOrigin, 20_000, profileEditResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice));
+      return createProfileEdit({ store: () => openStore, context: () => link.context(), codec: profileCodec, media, pick: () => electronDialogs(dialog).pick(), read: readPicked,
+        relay: () => httpsProfileEdit(send, () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? { aci: c.aci, auth: c.deviceAuth() } : null; }),
+        transfer: signedTransfer(), refreshOwn: () => profiles.refreshOwn(), display: (aci) => profiles.display(aci), now: Date.now });
+    }
+    let profileEdit = composeProfileEdit();
+    // MSGR-15.3-DESKTOP: create / details / edit of groups over msgr-server's MSGR-6.1 routes (device auth); state sealed under the group key.
+    function composeGroups(): Groups {
+      const send = observingCompat(httpsAuthed(deliveryOrigin, 20_000, groupsResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice));
+      return createGroups({ store: () => openStore, context: () => link.context(), chats: () => chats, client: () => (deliveryOrigin ? httpsGroups(send, deviceAuth) : null),
+        exclusive: (work) => initialSync.exclusive(work), lane: () => messages.pinLane(), media, pick: () => electronDialogs(dialog).pick(), read: readPicked,
+        attachments: () => attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+        transfer: signedTransfer(), now: Date.now });
+    }
+    let groups = composeGroups();
+    // MSGR-15.4-DESKTOP: roles / removal / permissions / leave; reads the open store each call, so it outlives a wipe (settled in closeStore).
+    const groupsSend = observingCompat(httpsAuthed(deliveryOrigin, 20_000, groupsResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice));
+    const groupMembers = createGroupMembers({ store: () => openStore, context: () => link.context(), chats: () => chats,
+      client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth) : null), exclusive: (work) => initialSync.exclusive(work) });
+    function composeAttachments(): Attachments {
+      return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
+        routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+        transfer: signedTransfer(), messages: () => messages, chats: () => chats, live: (ref) => liveMessage(search, chats, ref), dialogs: electronDialogs(dialog), readPicked,
+        writeChosen: writeChosenFile, media });
+    }
+    // The linked-device history import (MSGR-12.8-DESKTOP): after a link, the provisioning channel and a one-decision holder of
+    // the link-session key go here (the link flow's `history` port); only the phone's explicit `transfer` decision bound to this
+    // account, device and link code imports anything, and only after the initial state applied: the archive parts are fetched
+    // through the attachment routes + signed GET, digest-verified before decrypt, opened in memory and applied into the same
+    // search history / chat activity / attachment records; the one-time key is sealed in the store only until the import ends.
+    function composeHistoryImport(): HistoryImport {
+      return createHistoryImport({ context: () => link.context(), store: () => openStore,
+        routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+        transfer: signedTransfer(), history: () => search, activity: () => chats, applied: () => initialSync.status().state === 'applied', now: Date.now,
+        timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
+    }
+    let initialSync = composeSync();
+    let accountSync = composeAccountSync();
+    let messages = composeMessages();
+    let attachments = composeAttachments();
+    let historyImport = composeHistoryImport();
+    // The chat list and New message (MSGR-13.2-DESKTOP): main-process only, over the same store (the applied snapshot, the
+    // mailbox's drafts and the local activity/started records). Starting a conversation resolves the picked contact here and
+    // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
+    const chats = createChats({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
+      drafts: () => mailbox.drafts(), now: Date.now, profileName: (aci) => profiles.name(aci) });
+    // The multi-chat columns (MSGR-13.8-DESKTOP): one sealed inbox/chat-layout record of the same store, holding the open
+    // chats as the chat list's opaque row refs. It is restored against the rows listed now (inaccessible ones dropped) and
+    // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
+    const chatLayout = createChatLayout({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
+      rows: () => chats.rows().map((r) => r.ref) });
+    const appearance = createAppearance({ store: () => openStore }); // MSGR-16.5-DESKTOP: this computer's sealed inbox/appearance; never synced, wiped with the store.
+    // MSGR-16.5-DESKTOP: the session theme is nativeTheme.themeSource, which every window's prefers-color-scheme (so tokens.css
+    // without html[data-theme]) follows. Set from the restored record before the first window opens, so a saved Light / Dark is
+    // the FIRST paint; then from every appearance.set (saved or not), and back to Match system by a wipe.
+    const paintTheme = (mode: AppearanceMode): void => { nativeTheme.themeSource = mode; };
+    const appearanceRestoreWaitMs = 1500;
+    let launchLink: Promise<unknown> | null = null;
+    // MSGR-11.162-DESKTOP: composeLink resolves launchStore as soon as openStore is set (before the disappearing sweep / stories start);
+    // launchLink settling covers its early returns (unconfigured, failed open). Neither before the timer = restore() answers what it can.
+    let launchStore: Promise<void> | null = null, storeOpened: () => void = () => {};
+    /** The stored mode once the launch's store open settled; past appearanceRestoreWaitMs whatever restore() answers then. */
+    async function restoredAppearance(): Promise<AppearanceMode> {
+      if (launchLink !== null) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([launchStore, launchLink.then(() => null, () => null), new Promise((resolve) => { timer = setTimeout(() => resolve(null), appearanceRestoreWaitMs); })]);
+        clearTimeout(timer);
+      }
+      return appearance.restore();
+    }
+    // Chat folders (MSGR-13.4-DESKTOP): the account-wide folder list is the converged account-state folderSync value; every
+    // change made here is the whole new list, applied locally and then sealed to the account's other devices by the account
+    // sync (emit). The renderer names folders and chats only by opaque refs, resolved against the live list here.
+    const chatFolders = createChatFolders({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
+      ownAci: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }, members: () => chats.members(),
+      emit: (event) => accountSync.emit(event), now: Date.now });
+    // Message requests (MSGR-13.6-DESKTOP): listed apart from the chats (chats.ts pending(), a read of the same store); nothing
+    // is sent to a requester. Accept re-derives the renderer's row ref against the requests listed now, applies one acceptSync
+    // locally and seals it to this account's other devices only (the account sync's emit).
+    const chatRequests = createChatRequests({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', pending: () => chats.pending(),
+      emit: (event) => accountSync.emit(event), now: Date.now });
+    // On-device search (MSGR-13.3-DESKTOP): main-process only, over the same store's sealed history and index records. It is
+    // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
+    // messages are excluded the moment their timer passes and purged by the MSGR-14.9-DESKTOP expiry scheduler below.
+    const search = createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
+      changed: () => voice.revalidateSoon() });
+    export const voice = createVoicePlayback({
+      allowed: () => !voiceSuspended && protection.revealAllowed(),
+      target: (chatRef, messageRef) => findVoiceTarget(chats, search, attachments, chatBlock, chatRef, messageRef),
+      open: (ref, signal) => attachments.voice(ref, signal), output: electronVoiceOutput,
+      now: () => performance.now(), wallNow: Date.now,
+      timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+    });
+    const voiceRecorder = createVoiceRecorder({
+      allowed: () => !voiceSuspended && protection.revealAllowed(),
+      eligible: (chat) => canRecordVoice(chats, chatBlock, chat),
+      list: electronMicrophones, capture: electronCapture,
+      stage: (bytes, duration) => attachments.stageVoice(bytes, duration),
+      now: () => performance.now(),
+      timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+    });
+    function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); }
+    function revalidateVoice(): void { voiceRecorder.revalidate(); voice.revalidate(); }
+    // Disappearing messages (MSGR-14.9-DESKTOP): the ONE expiry scheduler, at launch (composeLink awaits it BEFORE the link flow exists,
+    // so nothing reports linked, and no workspace, chat list or transcript shows, until what expired while closed is purged) and every minute on
+    // an unref'd interval: each expired message's history slot, search postings, attachment pointer and thumbnail, and its share
+    // of the chat's unread badge, go. Timer changes apply locally (one system row) and sync as one sealed own-device document.
+    const disappearing = createDisappearing({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
+      search: () => search, chats: () => chats, emit: (event) => accountSync.emit(event) });
+    // Stories (MSGR-23.4-DESKTOP): received stories (messages.ts hands each decrypted one over) each kept in a sealed inbox/story/ record
+    // of the same store, swept at launch (composeLink, before the link flow) and by ONE unref'd timer for the next expiresAt.
+    const stories = createStories({ store: () => openStore, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
+    // The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
+    // ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
+    const privacy = createPrivacy({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
+      emit: (event) => accountSync.emit(event) });
+    // The chat row menu (MSGR-13.7-DESKTOP): Pin / Unpin applies one convPinSync locally and seals it to this account's other devices
+    // (emit); Delete (this device only) purges this computer's copy behind a local tombstone and is given no sender at all.
+    const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
+      ownAci: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }, chats: () => chats, search: () => search,
+      saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now });
+    // Delete for me (MSGR-14.7-DESKTOP): the message re-derived from the listed chat's encrypted history, removed here through the
+    // account-state deleteSync reducer (applied locally first) and sealed to this account's other devices only; never to the peer.
+    const messageDeletes = createMessageDeletes({ ready: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' && openStore ? { ownAci: c.aci, store: openStore } : null; },
+      members: () => chats.members(), history: () => search, activity: () => chats, emit: (event) => accountSync.emit(event), now: Date.now });
+    // Report a message request (MSGR-15.8-DESKTOP, as MSGR-5.7-IOS: no server route): re-derives the renderer's row ref against the
+    // requests listed now, records the report on this computer only, purges this computer's copy of the request's messages (no
+    // sender for it), then blocks the sender with ONE blockSync applied locally and sealed to this account's other devices (emit).
+    const chatReport = createChatReport({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', pending: () => chats.pending(),
+      chats: () => chats, search: () => search, saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now });
+    // Typing indicators (MSGR-14.3-DESKTOP): in memory only. A typing document leaves only while the synced Typing indicators
+    // switch is on and delivery is online, sealed by the message path to a listed, unblocked direct chat (never a request);
+    // received ones show for 15 s on an unref'd timer, end on stopped / the sender's text, and are cleared on every reconnect;
+    // MSGR-22.5-DESKTOP: chats.list's `typing` shows them on the direct rows typingMayLeave admits (switch, block, listed);
+    // MSGR-11.213-DESKTOP: all typing peers in ONE typingMayShow read. MSGR-22.3-DESKTOP: group rows through typingMayShowGroups
+    // (switch, listed unblocked accepted group) and the "<First> is typing" copy's names through memberNames.
+    const typing = createTyping({ now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+      enabled: () => typingIndicatorsOn(openStore), online: () => delivery.status().state === 'online',
+      send: (ref, action) => messages.typing(ref, action), members: () => chats.members(), mayShow: (acis) => chats.typingMayShow(acis),
+      mayShowGroups: (groupIds) => chats.typingMayShowGroups(groupIds), names: (acis) => chats.memberNames(acis) });
+    // Delivery and read receipts (MSGR-14.2-DESKTOP): one forward-only state per message in the account state. A peer's receipt
+    // (decrypted by messages.ts) moves our message's state; reading the ACTIVE chat (messages.read) records its messages read in
+    // one own-device readSync and, only with read receipts on in an accepted, unblocked direct chat, seals the peer one read
+    // receipt through the message path's outbox. The renderer sees only an outgoing row's state (messages.list).
+    const receipts = createReceipts({ context: () => link.context(), store: () => openStore, now: Date.now, chats: () => chats, search: () => search,
+      history: () => search, emit: (event) => accountSync.emit(event), send: (aci, type, timestamps) => messages.sendReceipt(aci, type, timestamps) });
+    // Quoted replies (MSGR-14.4-DESKTOP): a quote is stored as the quoted id only; messages.list resolves it at read time against
+    // the live history (search.ts) and names the QUOTED author from this chat's participants (quotes.ts), never the replier.
+    // Safety numbers (MSGR-15.2-DESKTOP): a direct chat's 60-digit number and QR (libsignal Fingerprint, msgr-ios
+    // docs/safety-numbers.md) over the pinned peer identity; Mark as verified syncs one verifySync to this account's other devices;
+    // a changed identity of a previously verified peer holds every send to it (messages.ts seal) until Accept re-pins exactly the
+    // shown candidate on the messages lane and the held entries drain. No camera: the phone scans this computer's QR.
+    const safety = createSafetyNumbers({ ready: () => { const ctx = link.context(); return ctx.state === 'ready-for-initial-sync' && openStore ? { ctx, store: openStore } : null; },
+      peers: messagePeers, members: () => chats.members(), emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),
+      fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
+      release: () => messages.resume(), now: Date.now });
+    // Onboarding (MSGR-12.13-DESKTOP): a linked account whose synced settings carry no username claims one here (the server picks
+    // the discriminator: msgr-server's PUT /v1/accounts/username/reserve + confirm over this device's auth), then may skip profile
+    // setup and find contacts. Desktop never registers an account and reads no address book. Completion is one sealed
+    // inbox/onboarding record of the same store, so it goes with the one wipe; an unconfigured build checks nothing (offline).
+    const usernames = server.state === 'configured' ? httpsUsernames(observingCompat(httpsAuthed(server.origin, 20000, usernameResponseLimit, compatHeaders),
+      (advice) => delivery.incompatible(advice)), () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; }) : null;
+    const onboarding = createOnboarding({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', usernames: () => usernames, now: Date.now });
+    // Settings > Username (MSGR-16.4-DESKTOP): the change goes through msgr-server's reserve/confirm (mapped as the phone maps it),
+    // then ONE usernameSync to this account's other devices (emit); the opaque link (POST /v1/accounts/username/link, the username
+    // sealed under a key only its URL fragment carries) is one sealed record of the same store. Copy writes ONLY that stored link
+    // to the OS clipboard, from this process; the renderer never gets clipboard authority.
+    const deviceAuth = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; };
+    const usernameSend = server.state === 'configured' ? observingCompat(httpsAuthed(server.origin, 20000, linkResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)) : null;
+    const usernameChange = usernameSend ? httpsUsernameChange(usernameSend, deviceAuth) : null, usernameLinks = usernameSend ? httpsUsernameLink(usernameSend, deviceAuth) : null;
+    const usernamesSettings = createUsernames({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', change: () => usernameChange,
+      links: () => usernameLinks, base: () => (server.state === 'configured' ? server.origin : null), emit: (event) => accountSync.emit(event),
+      clipboard: { writeText: (text) => clipboard.writeText(text), readText: () => clipboard.readText() },
+      timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, now: Date.now });
+    // Block / Unblock (MSGR-15.7-DESKTOP, as MSGR-5.7-IOS): msgr-server's block list first (PUT / DELETE /v1/accounts/blocks/<aci> over
+    // this device's auth), and only after its 2xx the local block and ONE blockSync sealed to this account's other devices (emit).
+    const blockClient = usernameSend ? httpsChatBlocks(usernameSend, deviceAuth) : null;
+    const chatBlock = createChatBlock({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', members: () => chats.members(),
+      pending: () => chats.pending(), client: () => blockClient, emit: (event) => accountSync.emit(event), now: Date.now });
+    // Private link previews (MSGR-14.16-DESKTOP): built ONLY here on the sending computer, only on the user's explicit Generate
+    // preview with the synced "Generate link previews" setting on, for a direct chat's first https link. The page is fetched in
+    // this process over node:https with every hop's resolved address validated first (no private / local target, <= 3
+    // re-validated redirects, 10 s, 1 MiB) and read as TEXT only in the isolated media worker; the staged card lives in memory
+    // until the chat's next send, which never waits for it. Receivers render only the stored card and never contact the site.
+    const linkPreviews = createLinkPreviews({ enabled: () => linkPreviewsOn(openStore),
+      direct: (ref) => { const m = chats.members().find((x) => x.row.ref === ref); return m ? m.row.kind === 'direct' : null; },
+      fetchPage: previewFetcher(), parse: (page) => media.preview(page) });
+    // Pinned messages (MSGR-14.8-DESKTOP): the converged account-state pin keys over the live history (read time); a pin is applied
+    // locally and synced to this account's devices (emit), then sealed 1:1 to the peer over the message path's lane. At most three.
+    const pins = createPins({ members: () => chats.members(), lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event) });
+    // Reaction notifications (MSGR-19.6-DESKTOP): composed here from the decrypted reaction and the encrypted history; window
+    // unfocused = ONE main-process OS Notification (no renderer permission), focused = ONE pending in-window toast (notify.next).
+    const reactionNotes = createReactionNotifier({ members: () => chats.members(), history: () => search,
+      attachmentKind: (ref) => (openStore ? attachmentKind(openStore, ref) : null),
+      focused: () => mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused(),
+      notify: (title, body) => { if (Notification.isSupported()) new Notification({ title, body }).show(); } });
+    const quoteAuthors = createQuoteAuthors({ own: ownAci,
+      store: () => openStore, members: () => chats.members(), profileName: (aci) => profiles.name(aci) });
+    function composeUnlink(): UnlinkService {
+      const origin = server.state === 'configured' ? server.origin : '';
+      const send = httpsAuthed(origin);
+      const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
+      const sequence = wipeSequence({
+        stopLink: () => { voiceSuspended = true; protectVoice(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
+        // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate
+        // another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
+        // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
+        // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
+        // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
+        // MSGR-15.18-DESKTOP: the profile resolver is stopped (its transfers aborted) once the store is unreachable, and drained before it closes.
+        closeStore: async () => { stories.stop(); openStore = null; await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); const groupsStopped = groups.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; await groupsStopped; await groupMembers.settled(); search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); groups = composeGroups(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+        wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
+        resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
+        relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
+      });
+      const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; protectVoice(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
+        probe: httpsProbe(probeSend),
+        markUnlink: (deviceId) => recordUnlinkIntent(app.getPath('userData'), deviceId), deleteDevice: httpsDeleteDevice(send), delay: systemDelay,
+        wipe: async (pending) => { try { await sequence(pending); } catch (error) { link = staticLinkFlow('failed', 'store-unavailable'); throw error; } } },
+      () => idle.recordUse());
+      renewal = renewing;
+      return createUnlinkService(renewing.ports);
+    }
+    let unlink: UnlinkService = composeUnlink();
+    /** The current unlink service, served to the renderer only through unlink-boundary.ts. */
+    export const unlinkService = (): UnlinkService => unlink;
+    // Prekey maintenance (MSGR-12.5-DESKTOP) runs in the main process on the store composeLink() opened: once that store is
+    // open (launch, relink), right after a fresh link, then on an unref'd timer that waits at most an hour and wakes exactly
+    // when the 48-hour rotation falls due. Entire ticks share the session queue so an awaited generation/publication cannot
+    // restore a consumed EC record from an older snapshot. Each tick composes from the linked-device context: the
+    // native libsignal generator signing with the linked identity and PUT /v1/keys with this device's auth. An unconfigured
+    // build, an unlinked or unreadable store composes nothing ('not-provisioned'): no keys, no network. A tick never opens
+    // the store itself (it resolves openStore inside the queued work: during an unlink/idle wipe it finds none and does
+    // nothing). Shutdown cancels an already-running tick as well as preventing new ones.
+    function composePrekeys() {
+      const origin = server.state === 'configured' ? server.origin : '';
+      return createPrekeyWorker({ store: () => openStore, native: linkNative, origin, send: httpsAuthed(origin, 30000), now: Date.now,
+        timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+        exclusive: (work) => initialSync.exclusive(work) });
+    }
+    let prekeys = composePrekeys();
+    async function openWindow(pending?: Promise<number>): Promise<void> {
+      // MSGR-16.5-DESKTOP AC2: the OS text size, read for each window opened, is its rem base (text-size.ts), so all type scales.
+      // MSGR-11.162-DESKTOP: the launch window takes the read whenReady started beside the appearance wait (no serial stacking).
+      const scale = await (pending ?? osTextScale(process.platform, execTextSize));
+      mainWindow = new BrowserWindow({ width: 1120, height: 760, minWidth: 480,
+        ...(app.dock ? {} : { icon: appIconPath() }),
+        minHeight: 480, show: false, webPreferences: { ...windowPreferences(), preload, defaultFontSize: defaultFontSizeFor(scale) } });
+      mainWindow.webContents.setWindowOpenHandler(() => windowOpenAction());
+      mainWindow.webContents.on('will-navigate', (event, target) => {
+        if (!mayNavigate(target, entrypoint)) event.preventDefault();
+      });
+      mainWindow.webContents.on('render-process-gone', (_event, details) => {
+        protectVoice();
+        const gone = { type: 'renderer', reason: details.reason, exitCode: details.exitCode };
+        withDiagnostics((d) => { d.log('renderer.gone'); d.recordCrash('renderer.gone', gone); });
+      });
+      mainWindow.webContents.on('did-fail-load', () => withDiagnostics((d) => d.log('window.load-failed')));
+      mainWindow.once('ready-to-show', () => mainWindow?.show());
+      // MSGR-14.20-DESKTOP: the window's visibility drives the media protection (hidden until it shows).
+      bindWindow(mainWindow, protection);
+      mainWindow.on('closed', () => { mainWindow = null; });
+      void mainWindow.loadURL(entrypoint);
+    }
+    void app.whenReady().then(async () => {
+      const profileDir = app.getPath('userData');
+      // MSGR-12.9-DESKTOP: an interrupted wipe whose marker landed is finished BEFORE the store opens or any window shows,
+      // so it reveals no history. If it cannot finish, the store stays closed (linking failed/store), never half-open. No
+      // marker means nothing to finish (wipe.ts: key.wrapped goes first, so such a store is unopenable).
+      const wipeFinished = await completeWipeAtStartup(profileDir).then(() => true, () => false);
+      // Started (not awaited) only after the wipe finished; never before the capabilities below are served.
+      diagnostics = composeDiagnostics(profileDir);
+      app.on('child-process-gone', (_event, details) => { withDiagnostics((d) => { d.log('child.gone'); d.recordCrash('child.gone', details); }); });
+      // The one total handler table: the key-adjacent native seam, the update boundary, the link status/new-code pair,
+      // the diagnostics consent pair and the Settings > Linked devices pair.
+      serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
+        ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
+          pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
+        ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing),
+        ...profileBoundary({ profiles: () => profiles, store: () => openStore, chats: () => chats, own: ownAci, protection }),
+        ...profileEditBoundary(() => profileEdit), ...groupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groups : null)),
+        ...groupMembersBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupMembers : null)),
+        ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
+          ownAci, () => profiles.revision()), ...chatLayoutBoundary(() => chatLayout),
+        ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
+        ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
+        ...voiceBoundary(() => voice), ...voiceRecordBoundary(voiceRecorder),
+        ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
+        // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
+        ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()),
+        ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats, (ref) => messages.draft(ref), () => performance.now()),
+        // MSGR-14.5-DESKTOP: reactions by opaque refs, re-derived in the main process, applied locally, sealed 1:1 + the sentSync.
+        ...reactionsBoundary(() => messages),
+        // MSGR-14.8-DESKTOP: pin / unpin by opaque refs (three at most, a fourth only by explicit replacement) and the pinned banner.
+        ...pinsBoundary(() => pins, Date.now),
+        // MSGR-14.9-DESKTOP: a chat's timer and the default for new chats, by opaque row ref and preset seconds only.
+        ...disappearingBoundary(() => disappearing),
+        // MSGR-15.8-DESKTOP: Report on a direct message request by its opaque row ref (local report + purge, one own-device blockSync).
+        ...chatReportBoundary(() => chatReport),
+        // MSGR-14.7-DESKTOP: Delete for me by opaque refs, re-derived in the main process, purged here, one sealed deleteSync.
+        ...messageDeleteBoundary(() => messageDeletes),
+        // MSGR-16.4-DESKTOP: Settings > Username (view / check / change, the opaque link's Copy and Reset, its QR).
+        ...usernameBoundary(() => usernamesSettings),
+        // MSGR-15.7-DESKTOP: Block / Unblock a direct chat or request by its opaque row ref (server first, then one own-device blockSync).
+        ...chatBlockBoundary(() => chatBlock),
+        // MSGR-16.12-DESKTOP: Help and About: this app's version, and a fixed named link (never a renderer URL) in the OS default browser.
+        ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
+        // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).
+        ...backupsBoundary({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now }),
+        ...appearanceBoundary(() => appearance, paintTheme), // MSGR-16.5-DESKTOP: System / Light / Dark per device.
+        // MSGR-23.4-DESKTOP: the Stories list (names, meta lines, opaque refs) and the local Stories switch.
+        ...storiesBoundary(() => (link.context().state === 'ready-for-initial-sync' ? stories : null)),
+        // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
+        ...privacyBoundary(() => privacy),
+        // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once.
+        ...notifyBoundary(() => reactionNotes) }));
+    
+      // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
+      bindScreenLock(powerMonitor, protection);
+      session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
+      session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
+      session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
+      if (wipeFinished) {
+        void deviceStore();
+        // MSGR-12.10-DESKTOP: the launch idle check runs before the watcher starts; an expired computer wipes and relinks
+        // (wipeOnce makes the old service's start() inert), and the hourly check keeps the clock while it runs.
+        launchStore = new Promise((resolve) => { storeOpened = resolve; });
+        launchLink = composeLink();
+        void launchLink.then(() => idle.check()).then(() => unlink.start(), () => unlink.start());
+        idleTimer = setInterval(() => { void idle.check(); }, checkIntervalMs);
+        idleTimer.unref();
+        disappearing.start((fn, ms) => { const t = setInterval(fn, ms); t.unref(); return () => clearInterval(t); });
+      } else link = staticLinkFlow('failed', 'store-unavailable');
+      const firstScale = osTextScale(process.platform, execTextSize);
+      paintTheme(await restoredAppearance());
+      updateAppIcon();
+      nativeTheme.on('updated', updateAppIcon);
+      void openWindow(firstScale);
+      updater.start();
+      app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void openWindow(); });
+    });
+    // MSGR-16.4-DESKTOP: a Copied username link still within its 60 s is cleared now (only if the clipboard still holds it).
+    app.on('before-quit', () => { voiceSuspended = true; protectVoice(); updater.stop(); void usernamesSettings.flushCopy(); });
+    app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+    let idleTimer: ReturnType<typeof setInterval> | null = null;
+    app.on('will-quit', () => { const profileStopped = profiles.stop(); void profileEdit.stop(); void groups.stop(); if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then(async (result) => { await profileStopped; if (result.ok) result.store.close(); }); });
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-wipe-capability.test.mjs:28:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 reaction-notify cancel(): closes only the wiped chat's shown notifications (never another chat's) and drops its pending in-window items
+not ok 25 - MSGR-33.14 reaction-notify cancel(): closes only the wiped chat's shown notifications (never another chat's) and drops its pending in-window items
+  ---
+  duration_ms: 0.61225
+  type: 'test'
+  location: '<base>/test/group-wipe-capability.test.mjs:40:1'
+  failureType: 'testCodeFailure'
+  error: 'notes.cancel is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-wipe-capability.test.mjs:51:9)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 outbox discardGroup(): drops the group's pending and parked sealed sends only (another group's and a 1:1 send stay)
+not ok 26 - MSGR-33.14 outbox discardGroup(): drops the group's pending and parked sealed sends only (another group's and a 1:1 send stay)
+  ---
+  duration_ms: 1.822958
+  type: 'test'
+  location: '<base>/test/group-wipe-capability.test.mjs:63:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox.discardGroup is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-wipe-capability.test.mjs:71:30)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC4 runtime: across the 404 wipe, the retry on connect and a PATCH-404 wipe, no console / stdout / stderr chunk carries the name, text, key, sender key or group id
+not ok 27 - MSGR-33.14 AC4 runtime: across the 404 wipe, the retry on connect and a PATCH-404 wipe, no console / stdout / stderr chunk carries the name, text, key, sender key or group id
+  ---
+  duration_ms: 3095.556167
+  type: 'test'
+  location: '<base>/test/group-wipe-capability.test.mjs:84:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the group (and with it its key) is gone from the linked state
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    assertWiped (file://<base>/test/fixtures/groups/disband.mjs:114:10)
+    async TestContext.<anonymous> (file://<base>/test/group-wipe-capability.test.mjs:96:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-33.14 AC2 the wiped group's row leaves the chat list on the next poll
+not ok 28 - MSGR-33.14 AC2 the wiped group's row leaves the chat list on the next poll
+  ---
+  duration_ms: 21878.330417
+  type: 'test'
+  location: '<base>/test/group-wipe-ui.test.mjs:46:1'
+  failureType: 'testCodeFailure'
+  error: 'timed out waiting for: the row is gone'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+    listOnTimeout (node:internal/timers:685:17)
+    process.processTimers (node:internal/timers:618:7)
+  ...
+# Subtest: MSGR-33.14 AC2 an OPEN group chat closes: no selection, the list pane, an empty transcript and header, focus on a live node, and the shipped CSS hides the conversation
+not ok 29 - MSGR-33.14 AC2 an OPEN group chat closes: no selection, the list pane, an empty transcript and header, focus on a live node, and the shipped CSS hides the conversation
+  ---
+  duration_ms: 22415.63775
+  type: 'test'
+  location: '<base>/test/group-wipe-ui.test.mjs:56:1'
+  failureType: 'testCodeFailure'
+  error: 'timed out waiting for: the row is gone and the open chat closed'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+    listOnTimeout (node:internal/timers:685:17)
+    process.processTimers (node:internal/timers:618:7)
+  ...
+# Subtest: MSGR-33.14 AC2 controls: another open chat stays open when a group that is not selected is wiped
+not ok 30 - MSGR-33.14 AC2 controls: another open chat stays open when a group that is not selected is wiped
+  ---
+  duration_ms: 24549.377833
+  type: 'test'
+  location: '<base>/test/group-wipe-ui.test.mjs:81:1'
+  failureType: 'testCodeFailure'
+  error: 'timed out waiting for: the group row is gone'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+    listOnTimeout (node:internal/timers:685:17)
+    process.processTimers (node:internal/timers:618:7)
+  ...
+# Subtest: MSGR-33.14 AC2 controls: a row that only moves in place keeps its chat open (the observer closes only a row that LEFT the list)
+ok 31 - MSGR-33.14 AC2 controls: a row that only moves in place keeps its chat open (the observer closes only a row that LEFT the list)
+  ---
+  duration_ms: 1533.125708
+  type: 'test'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 3
+# fail 27
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 70810.117375
