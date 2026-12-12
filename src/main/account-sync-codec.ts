@@ -1,3 +1,4 @@
+import { decodeAttachmentValue } from './attachments-codec.js';
 import { canonicalJson, isLowerUuid, pad, strictBase64, syncDocumentVersion, unpad } from './sync-codec.js';
 
 /**
@@ -239,11 +240,30 @@ export const numberPrivacyEnums = Object.freeze({ 'numberPrivacySync.kind': numb
 export type NumberVisibility = (typeof numberVisibilities)[number];
 export type FindByNumber = (typeof findByNumberValues)[number];
 export type NumberPrivacySync = Readonly<{ v: 1; kind: 'numberPrivacySync'; timestamp: number; numberVisibility: NumberVisibility; findByNumber: FindByNumber }>;
+/**
+ * MSGR-6.20-DESKTOP: the GROUP form of sentSync, transcribed from the PUBLISHED msgr-ios MSGR-6.19-IOS content-schema extension
+ * (docs/content-schema.md "Group sent sync"; the vector is retained as test/fixtures/account-sync/ios-group-sent-sync.json). It is
+ * NOT desktop-proposed and NOT part of msgr-linked-account-state-v1, whose inventory above stays byte-for-byte as transcribed.
+ * On the wire it is a sentSync whose `groupId` replaces `destinationAci`: {v, kind: 'sentSync', groupId, timestamp, content}.
+ * Reading rules (the producer's): a present groupId must be one UUID string (case-insensitive, kept lowercase), else the WHOLE
+ * document is refused and is never re-read as a 1:1 copy; any destinationAci beside a valid groupId is ignored (never written);
+ * the nested content is a group `text` or `attachment` (the attachment keeps its own groupId, which must name the same group).
+ * Inside this process it is the event kind `groupSentSync` (never a wire kind: a document naming it is refused), so the 1:1 sentSync
+ * reducers never see it. `groupSentSyncOptional` is read and ignored, never written.
+ */
+export const groupSentSyncKinds = Object.freeze(['groupSentSync'] as const);
+export const groupSentSyncWire = Object.freeze({ v: 'v', 'groupSentSync.kind': 'kind', 'groupSentSync.groupId': 'groupId',
+  'groupSentSync.timestamp': 'timestamp', 'groupSentSync.content': 'content' } as const);
+export const groupSentSyncOptional = Object.freeze(['groupSentSync.destinationAci'] as const);
+export const groupSentContentKinds = Object.freeze(['text', 'attachment'] as const);
+/** A group attachment document as the producer wrote it (read by attachments-codec.ts decodeAttachmentValue; carried opaque). */
+export type GroupAttachmentContent = Readonly<{ kind: 'attachment'; groupId: string; [field: string]: unknown }>;
+export type GroupSentSync = Readonly<{ v: 1; kind: 'groupSentSync'; groupId: string; timestamp: number; content: TextContent | GroupAttachmentContent }>;
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
 export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync | UsernameLinkSync | BackupStatusSync
-  | NumberPrivacySync;
+  | NumberPrivacySync | GroupSentSync;
 export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind']
-  | UsernameLinkSync['kind'] | BackupStatusSync['kind'] | NumberPrivacySync['kind'];
+  | UsernameLinkSync['kind'] | BackupStatusSync['kind'] | NumberPrivacySync['kind'] | GroupSentSync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -283,7 +303,7 @@ function folders(v: unknown): boolean {
   // Refused whole when an id repeats or a name repeats case-insensitively.
   return ok && new Set(v.map((f) => f.id)).size === v.length && new Set(v.map((f) => (f.name as string).toLowerCase())).size === v.length;
 }
-const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, unknown>) => boolean> = {
+const top: Record<Exclude<LinkedEvent['kind'], 'sentSync' | 'groupSentSync'>, (v: Record<string, unknown>) => boolean> = {
   readSync: (v) => head(v, 'readSync', ['type', 'targetAuthorAci', 'timestamps']) && (readTypes as readonly unknown[]).includes(v.type)
     && isLowerUuid(v.targetAuthorAci) && Array.isArray(v.timestamps) && v.timestamps.length <= maxReadTimestamps && v.timestamps.every(count),
   deleteSync: (v) => head(v, 'deleteSync', ['targetAuthorAci', 'targetTimestamp']) && isLowerUuid(v.targetAuthorAci) && count(v.targetTimestamp),
@@ -308,9 +328,19 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync'>, (v: Record<string, u
 };
 const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds,
   ...usernameStateKinds, ...usernameLinkStateKinds, ...backupStatusKinds, ...numberPrivacyKinds];
+/** A group's UUID is read case-insensitively and kept lowercase (the producer's rule). */
+const anyCaseUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** MSGR-6.20-DESKTOP: the group sentSync, wire form. Reached only when `groupId` is present, so it never falls back to the 1:1 branch. */
+function groupSent(v: Record<string, unknown>): boolean {
+  const c = v.content, group = v.groupId;
+  return closed(v, ['v', 'kind', 'timestamp', 'groupId', 'content'], ['destinationAci']) && v.v === syncDocumentVersion && v.kind === 'sentSync' && count(v.timestamp)
+    && typeof group === 'string' && anyCaseUuid.test(group) && isObject(c)
+    && (c.kind === 'text' ? text(c) : c.kind === 'attachment' && decodeAttachmentValue(c)?.groupId === group.toLowerCase());
+}
 function valid(v: unknown): v is LinkedEvent {
   if (!isObject(v)) return false;
   if (v.kind === 'sentSync') {
+    if (Object.hasOwn(v, 'groupId')) return groupSent(v);
     const c = v.content;
     return head(v, 'sentSync', ['destinationAci', 'content']) && isLowerUuid(v.destinationAci) && isObject(c)
       && (sentContentKinds as readonly unknown[]).includes(c.kind) && content[c.kind as SentContent['kind']](c);
@@ -324,7 +354,12 @@ const parse = (bytes: Uint8Array): unknown => {
 /** One decrypted (padded or unpadded) document as a closed account-state (or MSGR-13.6 acceptSync) event, or null (refused whole). */
 export function decodeAccountDocument(bytes: Uint8Array): LinkedEvent | null {
   const value = parse(bytes);
-  return valid(value) ? (value as LinkedEvent) : null;
+  if (!valid(value)) return null;
+  // MSGR-6.20-DESKTOP: a group sentSync is returned normalized (groupId lowercased, any destinationAci dropped) as the internal kind.
+  const raw = value as unknown as Record<string, unknown>;
+  return raw.kind === 'sentSync' && Object.hasOwn(raw, 'groupId')
+    ? { v: 1, kind: 'groupSentSync', groupId: (raw.groupId as string).toLowerCase(), timestamp: raw.timestamp as number, content: raw.content as GroupSentSync['content'] }
+    : value;
 }
 /** Why a document was refused: `unsupported` (a v1 document of no known kind, e.g. appearance) or `malformed`. */
 export function refusalOf(bytes: Uint8Array): 'unsupported' | 'malformed' {
@@ -334,7 +369,7 @@ export function refusalOf(bytes: Uint8Array): 'unsupported' | 'malformed' {
 }
 /** The padded canonical bytes of one event; throws unless the event is itself a valid closed document. */
 export function encodeAccountDocument(event: LinkedEvent): Buffer {
-  const json = canonicalJson(event);
+  const json = canonicalJson(event.kind === 'groupSentSync' ? { ...event, kind: 'sentSync' } : event);
   if (!valid(JSON.parse(json))) throw new Error('account event refused');
   return pad(Buffer.from(json, 'utf8'));
 }

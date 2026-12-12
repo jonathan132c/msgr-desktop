@@ -14,6 +14,7 @@ import { accountVersions, attachmentDestination, authorizeEnvelope, blockedDirec
 import { emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
+import { groupSentAttachment, groupSentText } from './group-sent-sync.js';
 import { quoteOf } from './quotes.js';
 import { applyPeerReaction, replayOwnReaction, sendReaction, type ReactLane } from './reactions.js';
 import { applyPeerPin } from './pins.js';
@@ -511,12 +512,13 @@ export function createMessages(ports: MessagePorts): Messages {
       if (m.row.kind === 'direct' && m.aci) state = await queue(r, { peerAci: m.aci, timestamp, doc: doc.toString('base64') }, true);
       else if (m.row.kind === 'group' && m.groupId) state = await queue(r, { groupId: m.groupId, timestamp, doc: doc.toString('base64') });
       doc.fill(0);
-      // Named gap: the published sentSync has no group destination, so a group send leaves no own copy for the phone.
-      if (m.row.kind === 'group') return Object.freeze({ state, messageRef: messageRef(m.id, id) });
-      // The account's other devices get this account's own copy (the published MSGR-7.3-IOS sentSync), never nested in the lane.
+      // The account's other devices get this account's own copy, never nested in the lane: the published MSGR-7.3-IOS sentSync for a 1:1 text, and
+      // (MSGR-6.20-DESKTOP, msgr-ios MSGR-6.19-IOS) the group sentSync for an ACCEPTED group text (group-sent-sync.ts: none while unsupported / unavailable).
       const content = { v: 1 as const, kind: 'text' as const, timestamp, body: text, ...(timer > 0 ? { expireTimerSeconds: timer } : {}), ...(quote ? { quote } : {}),
         ...(card ? { linkPreview: linkPreviewValue(card) } : {}) };
-      void track(ports.emit({ v: 1, kind: 'sentSync', destinationAci: m.aci ?? own, timestamp, content }).catch(() => 'refused'));
+      const copy = m.row.kind !== 'group' ? { v: 1 as const, kind: 'sentSync' as const, destinationAci: m.aci ?? own, timestamp, content }
+        : m.groupId ? groupSentText(m.groupId, timestamp, content, state) : null;
+      if (copy) void track(ports.emit(copy).catch(() => 'refused'));
       return Object.freeze({ state, messageRef: messageRef(m.id, id) });
     },
     async sendAttachment(rowRef: string, caption: string, encode: (timestamp: number, timer: number, groupId: string | null) => Buffer,
@@ -570,10 +572,12 @@ export function createMessages(ports: MessagePorts): Messages {
           return published ? Object.freeze({ state: 'queued', messageRef: ref }) : unavailable;
         }
         item.doc = doc.toString('base64');
+        const copy = groupId === null ? null : groupSentAttachment(groupId, timestamp, doc, 'queued'); // MSGR-6.20-DESKTOP: parsed before erase() zeroes it
         erase();
         await history.recordMessageHistory([row]);
         await chats.recordConversationActivity(m.id, activity);
         const state = await queue(r, item);
+        if (copy && state !== 'unsupported' && state !== 'unavailable') void track(ports.emit(copy).catch(() => 'refused'));
         return Object.freeze({ state, messageRef: ref });
       } finally { recording?.signal.removeEventListener('abort', erase); erase(); }
     },

@@ -1,0 +1,8 @@
+{
+  "source": "msgr-ios docs/content-schema.md \"Group sent sync (MSGR-6.19-IOS)\", vector \"Group sent sync\"",
+  "commit": "2f7b7027",
+  "json": "{\"content\":{\"body\":\"see you at 7\",\"kind\":\"text\",\"timestamp\":1800000780000,\"v\":1},\"groupId\":\"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00\",\"kind\":\"sentSync\",\"timestamp\":1800000780000,\"v\":1}",
+  "paddedLength": 320,
+  "unpaddedLength": 180,
+  "sha256": "229f6a963dc247e074ecb8eff1c4d750c4dec9f04584b7310a28a424230a0730"
+}
