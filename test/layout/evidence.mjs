@@ -15,6 +15,7 @@ import { toastChecks } from './toasts.mjs';
 import { shotsDotChecks } from './shots-dot.mjs';
 import { verifiedBadgeChecks } from './verified-badge.mjs';
 import { timeGapsChecks } from './time-gaps.mjs';
+import { warnFadeCheck } from './warn-fade.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
@@ -44,7 +45,9 @@ import { timeGapsChecks } from './time-gaps.mjs';
 // separator's computed style, measured in both themes over rows placed by the production time-gaps.js (test/layout/time-gaps.mjs).
 // MSGR-23.19-DESKTOP with two text stories posted through New story by real input and the My story row's ring, plus badge, preview and
 // click targets measured before and after, from a controlled bridge (test/layout/my-story.mjs).
-export const ticket = 'MSGR-23.19-DESKTOP';
+// MSGR-27.10-DESKTOP with the folder delete confirmation's warn-fade Delete button and the folder menu's flat-warn Delete text measured
+// in both themes with their screenshots (test/layout/warn-fade.mjs).
+export const ticket = 'MSGR-27.10-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -116,7 +119,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // theme file, and the probe's measurement of them.
   'src/main/time-gaps.ts', 'src/main/calendar-days.ts', 'src/main/search-boundary.ts', 'src/renderer/time-gaps.js', 'src/renderer/time-gaps.css', 'test/layout/time-gaps.mjs',
   // MSGR-23.19-DESKTOP: the My story row's script and theme file and the probe's driven flow over them.
-  'src/renderer/story-media.js', 'src/renderer/story-media.css', 'test/layout/my-story.mjs']);
+  'src/renderer/story-media.js', 'src/renderer/story-media.css', 'test/layout/my-story.mjs',
+  // MSGR-27.10-DESKTOP: the warn-fade measurement and its screenshots.
+  'test/layout/warn-fade.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -257,6 +262,7 @@ export const requiredChecks = Object.freeze([
   rowPressCheck,
   disabledPressCheck,
   ariaDisabledPressCheck,
+  warnFadeCheck,
   ...verifiedBadgeChecks,
   ...shotsDotChecks,
   ...timeGapsChecks,

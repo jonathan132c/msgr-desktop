@@ -5,8 +5,9 @@
 //   - placement: on the 44 px list avatar the dot box is max(8, 25 %) = 11 px, its top-left equal to the avatar's border box top-left; the
 //     row, avatar and text boxes are identical with the dot marked and unmarked (it takes no space); it is not clipped (the avatar's
 //     overflow is visible and a point inside the dot hits it); an unflagged row and a flagged group row have none;
-//   - paint: the computed background is the resolved --color-warn and the 2 px ring the resolved --color-bg, and the captured pixel at the
-//     dot's centre is the warn colour while the same spot of an unflagged avatar is not;
+//   - paint (MSGR-27.10-DESKTOP: a warn FILL is the warn fade): the computed background image is the resolved --color-warn-fade (warn-1 to
+//     warn-2 at 135deg, the same in both themes) and the 2 px ring the resolved --color-bg, and the captured pixel at the dot's centre is the
+//     fade's midpoint while the same spot of an unflagged avatar is not;
 //   - the other avatars: the conversation header's (opened through production ui.js, then marked by the component as profile.js does) and a
 //     group member's avatar in the details column (a controlled row of profile.js's shape) wear the same corner dot at max(8, 25 %) of THEIR size;
 //   - the real Chromium accessibility tree (CDP Accessibility.getPartialAXTree): the flagged row's name carries "allows screenshots" and an
@@ -17,14 +18,16 @@ import { writeEvidence } from '../evidence-dir.mjs';
 
 export const shotsDotChecks = Object.freeze([
   'MSGR-33.8 AC3: a flagged direct row\'s 44 px avatar carries ONE dot of max(8 px, 25 %) = 11 px at its top-left corner, taking no space, not clipped; an unflagged row and a flagged group row have none, in both themes',
-  'MSGR-33.8 AC3: the dot paints the resolved --color-warn ringed 2 px in the resolved --color-bg per theme, and the captured pixels agree',
+  'MSGR-33.8 AC3: the dot paints the resolved --color-warn-fade (MSGR-27.10) ringed 2 px in the resolved --color-bg per theme, and the captured pixels agree',
   'MSGR-33.8 AC4: the conversation header\'s avatar and a group member\'s avatar wear the same top-left dot at 25 % of their size (8 px minimum), in both themes',
   'MSGR-33.8 AC3: the real Chromium accessibility tree names the flagged row "allows screenshots", names the header and member dots "Allows screenshots" and leaves an unflagged avatar out']);
 export const shotsDotShots = (platform, arch) => ['dark', 'light'].map((theme) => `${platform}-${arch}-shots-dot-${theme}.png`);
-/** The tokens as Chromium computes them: the dot (--color-warn) and its ring (--color-bg). */
+/** The tokens as Chromium computes them: the dot's fill (--color-warn-fade, MSGR-27.10-DESKTOP), the fade's midpoint (what the dot's
+ * centre pixel shows: halfway between warn-1 #DE2D35 and warn-2 #B01820) and its ring (--color-bg). */
+const warnFade = 'linear-gradient(135deg, rgb(222, 45, 53) 0%, rgb(176, 24, 32) 100%)';
 export const shotsDotExpected = Object.freeze({
-  dark: { dot: 'rgb(255, 107, 107)', ring: 'rgb(15, 19, 21)' },
-  light: { dot: 'rgb(200, 30, 40)', ring: 'rgb(247, 248, 244)' } });
+  dark: { image: warnFade, dot: 'rgb(199, 35, 43)', ring: 'rgb(15, 19, 21)' },
+  light: { image: warnFade, dot: 'rgb(199, 35, 43)', ring: 'rgb(247, 248, 244)' } });
 
 const close = (a, b, tol) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= tol;
 const rgb = (text) => (/^rgb\((\d+), (\d+), (\d+)\)$/.exec(text ?? '') ?? []).slice(1).map(Number);
@@ -43,7 +46,7 @@ export function shotsDotVerdict(theme, m) {
     && dad.dot.count === 0 && dad.flag === 'false' && family.dot.count === 0 && family.flag === 'false');
   const reflow = same(m.noReflow.marked, m.noReflow.unmarked) && m.noReflow.restored === true;
   const clip = jonas.overflow === 'visible' && jonas.hit.dot === true && dad.hit.dot === false;
-  const paint = Boolean(p.background === want.dot && p.ring.includes(want.ring) && p.ring.includes('2px') && p.position === 'absolute');
+  const paint = Boolean(p.image === want.image && p.background === 'rgba(0, 0, 0, 0)' && p.ring.includes(want.ring) && p.ring.includes('2px') && p.position === 'absolute');
   const x = m.pixels;
   const pixels = Boolean(dist(x.centre, rgb(want.dot)) <= 24 && dist(x.dadSpot, rgb(want.dot)) >= 60);
   const others = cornerDot(m.header) && cornerDot(m.member) && m.header.dot.box.w >= 8 && m.member.dot.box.w >= 8;
@@ -69,7 +72,7 @@ const scan = `(() => { const cs = (el) => getComputedStyle(el);
       overflow: cs(avatar).overflow, dot: { count: dots.length, box: dot ? rect(dot) : null }, hit: { dot: hitAt?.hasAttribute?.('data-shots-dot') === true } }; };
   const jonas = side('Jonas Reyes'), dad = side('Dad'), family = side('Family'), dot = rowOf('Jonas Reyes').querySelector('[data-shots-dot]'), style = cs(dot);
   return { theme: document.documentElement.dataset.theme, rows: { jonas, dad, family },
-    paint: { background: style.backgroundColor, ring: style.boxShadow, position: style.position } }; })()`;
+    paint: { background: style.backgroundColor, image: style.backgroundImage, ring: style.boxShadow, position: style.position } }; })()`;
 /** The same boxes with the dot marked then unmarked (the PRODUCTION mark()), restored at the end. */
 const reflow = `(async () => { const row = (${rowOf})('Jonas Reyes'), avatar = row.querySelector('.avatar');
   const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };

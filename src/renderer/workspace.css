@@ -199,6 +199,12 @@ body[data-view="settings"] .link-layout { display: none; }
 .folder-menu-item:hover, .folder-menu-item:focus { background: var(--color-raised); }
 .folder-menu-item[aria-checked="true"] { font-weight: 600; color: var(--color-accent); }
 .folder-menu-item:disabled { color: var(--color-muted); cursor: default; }
+/* MSGR-27.10-DESKTOP: a destructive menu item is the theme's flat warn TEXT on the menu's own background (design/exports/
+   DesktopFolderMenu.dc.html:53: Delete folder is color var(--warn) on background none); the flat warn is text only, never a fill
+   (the filled destructive buttons are .unlink-confirm's warn fade, link.css). The ID selectors beat .folder-menu-item's text
+   colour and leave its hover / focus raised background and press.css's layer alone. Block (#row-menu-block) is not listed: the
+   export draws no Block item, so it keeps the neutral text until design review asks for it. */
+#folder-menu-delete, #row-menu-delete, #row-menu-disband, #quote-menu-delete, #message-menu-delete { color: var(--color-warn); }
 .folders-item { flex-wrap: wrap; }
 .folders-item[draggable="true"] { cursor: grab; }
 .folders-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
