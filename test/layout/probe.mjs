@@ -20,6 +20,7 @@ import { probeMyStory } from './my-story.mjs';
 import { probeStoryCompose, probeStoryLists } from './story-compose.mjs';
 import { probePress } from './press.mjs';
 import { probeNeutralFade } from './neutral-fade.mjs';
+import { probeWarnFade } from './warn-fade.mjs';
 import { probeToasts } from './toasts.mjs';
 import { probeTextSize } from './text-size.mjs';
 import { probeShotsDot } from './shots-dot.mjs';
@@ -374,6 +375,8 @@ async function probe(win) {
   await probePress({ win, run, until, check, report, reportsDir: await evidenceDir });
   // MSGR-27.6-DESKTOP: the neutral fade at rest, the row / card press and a disabled button, by the same real input.
   await probeNeutralFade({ win, run, until, check, report, reportsDir: await evidenceDir });
+  // MSGR-27.10-DESKTOP: the warn fade on the folder delete confirmation and the flat warn text of the folder menu's Delete, both themes.
+  await probeWarnFade({ win, run, check, report, reportsDir: await evidenceDir });
   // MSGR-30.3-DESKTOP: the verified badge on a list avatar and beside the header / contact profile name, measured in both themes.
   await probeVerifiedBadge({ win, run, until, check, report, reportsDir: await evidenceDir });
   // MSGR-33.8-DESKTOP: the screenshot dot on a flagged direct row's avatar, the header's and a member's, measured in both themes.

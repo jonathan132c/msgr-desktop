@@ -70,7 +70,9 @@ test('MSGR-33.8 AC3 (shipped CSS): top-left, max(8px, 25%), the warn colour and 
   for (const context of contexts) {
     const style = await shotsDotStyle(context);
     assert.deepEqual([style.position, style.top, style.left, style.width, style.height, style.radius], ['absolute', '0', '0', 'max(8px, 25%)', 'max(8px, 25%)', '50%'], context.name);
-    assert.equal(style.background, style.warn, `${context.name}: the resolved --color-warn`);
+    // MSGR-27.10-DESKTOP: a warn fill is the warn fade (warn-1 to warn-2), never the flat --warn, which is text only.
+    assert.equal(style.background, style.warnFade, `${context.name}: the resolved --color-warn-fade`);
+    assert.match(style.background.replace(/\s+/g, ''), /^linear-gradient\(135deg,#DE2D350%,#B01820100%\)$/i, `${context.name}: warn-1 to warn-2 at 135 degrees`);
     assert.equal(style.ring, `0 0 0 2px ${style.page}`, `${context.name}: the 2px ring is the resolved --color-bg`);
     assert.deepEqual([style.host.position, style.host.overflow], ['relative', 'visible'], 'the host stops clipping so the corner dot shows');
     assert.equal(style.layer, '1');

@@ -15,6 +15,7 @@ import { disabledCaseVerdict, disabledVerdict, neutralFadeExpected, neutralFadeS
   settingsRowPressShots } from './layout/neutral-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
 import { shotsDotAxVerdict, shotsDotExpected, shotsDotShots, shotsDotVerdict } from './layout/shots-dot.mjs';
+import { warnFadeExpected, warnFadeShots, warnFadeVerdict } from './layout/warn-fade.mjs';
 import { verifiedBadgeAxVerdict, verifiedBadgeExpected, verifiedBadgeGroupVerdict, verifiedBadgeShots, verifiedBadgeVerdict } from './layout/verified-badge.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
@@ -400,6 +401,25 @@ for (const { name, report } of reports) {
     for (const bytes of shots) assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
     assert.ok(!shots[0].equals(shots[1]), 'the dark and light accent-fade screenshots are different frames');
   });
+  // MSGR-27.10-DESKTOP AC1 (the shared destructive fill) / AC3 / AC4, MEASURED at rest in both themes and re-derived from the retained
+  // numbers (never the pass flags): the folder delete confirmation's Delete button paints the warn fade with on-warn text and the folder
+  // menu's Delete item the theme's flat warn text with no fill. The call bar's Leave / mic / Hand raised are a named gap (calls unbuilt).
+  test(`MSGR-27.10-DESKTOP ${name}: the delete confirmation measures the warn fade with white text and the folder menu's Delete the flat warn text; both theme screenshots retained`, async () => {
+    const m = report.measurements.warnFade;
+    for (const theme of ['dark', 'light']) {
+      const x = m?.[theme], want = warnFadeExpected[theme];
+      assert.equal(x?.theme, theme); assert.ok(warnFadeVerdict(theme, x), JSON.stringify(x));
+      assert.deepEqual([x.fade, x.confirm.image, x.confirm.ink, x.menuDelete.ink, x.menuDelete.image], [want.image, want.image, want.ink, want.warn, 'none'], `${theme}: measured paint`);
+    }
+    assert.notEqual(m.dark.menuDelete.ink, m.light.menuDelete.ink, 'the flat warn follows the theme');
+    // The verdict is not vacuous: the neutral menu text and a flat-warn fill are both refused.
+    assert.equal(warnFadeVerdict('dark', { ...m.dark, menuDelete: { ...m.dark.menuDelete, ink: 'rgb(238, 241, 236)' } }), false);
+    assert.equal(warnFadeVerdict('dark', { ...m.dark, confirm: { ...m.dark.confirm, image: 'none' } }), false);
+    assert.deepEqual(report.warnFadeScreenshots, warnFadeShots(report.platform, report.arch));
+    const shots = await Promise.all(report.warnFadeScreenshots.map((file) => readFile(new URL(file, reportsDir))));
+    for (const bytes of shots) { assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]); assert.ok(bytes.length > 0); }
+    assert.ok(!shots[0].equals(shots[1]), 'the dark and light warn-fade screenshots are different frames');
+  });
   // MSGR-27.3-DESKTOP AC1-AC5, MEASURED under real mouse / Space / Enter input, re-derived from the retained measurements (not the
   // pass flags): every press grew the held layer exactly 1px per side and 1px rounder, painted the 1px band and nothing beyond,
   // moved no neighbour and left the control's box, padding, outline and fill alone; the two retained PNGs are the held accent button.
@@ -487,7 +507,7 @@ for (const { name, report } of reports) {
   // pass flags): the dot's box on the 44 px list avatar (max(8 px, 25 %) = 11 px at its top-left), its zero reflow and its escape from the
   // avatar's clip, its computed paint (--color-warn, a 2 px --color-bg ring) and captured pixels, the same corner dot on the header's and
   // a member's avatar, none on an unflagged row or a flagged group, and the real Chromium accessibility names; the two PNGs are the window.
-  test(`MSGR-33.8-DESKTOP ${name}: the screenshot dot measures 11 px at the top-left of a 44 px avatar in the warn colour, ringed in the page background; header and member wear it; groups show none; both theme screenshots retained`, async () => {
+  test(`MSGR-33.8-DESKTOP ${name}: the screenshot dot measures 11 px at the top-left of a 44 px avatar in the warn fade, ringed in the page background; header and member wear it; groups show none; both theme screenshots retained`, async () => {
     const m = report.measurements.shotsDot;
     for (const theme of ['dark', 'light']) {
       const x = m?.[theme], verdict = shotsDotVerdict(theme, x);
@@ -497,7 +517,7 @@ for (const { name, report } of reports) {
       assert.deepEqual([jonas.dot.box.x - jonas.avatar.x, jonas.dot.box.y - jonas.avatar.y], [0, 0], `${theme}: at the top-left corner`);
       assert.equal(x.rows.dad.dot.count + x.rows.family.dot.count, 0, `${theme}: an unflagged row and a flagged group wear none`);
       assert.deepEqual(x.noReflow.marked, x.noReflow.unmarked, `${theme}: the dot takes no space`);
-      assert.equal(x.paint.background, shotsDotExpected[theme].dot, `${theme}: the dot is the resolved --color-warn`);
+      assert.equal(x.paint.image, shotsDotExpected[theme].image, `${theme}: the dot is the resolved --color-warn-fade (MSGR-27.10)`);
       assert.ok(x.paint.ring.includes(shotsDotExpected[theme].ring), `${theme}: the ring is the resolved --color-bg`);
     }
     assert.ok(shotsDotAxVerdict(m), JSON.stringify(m?.ax));

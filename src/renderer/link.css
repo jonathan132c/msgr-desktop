@@ -77,7 +77,12 @@ main.link-page #update { margin-top: var(--link-layout-gap); }
 .unlink-dialog p { margin: 0; line-height: 1.5; }
 .unlink-actions { display: flex; gap: var(--space-3); justify-content: flex-end; }
 /* MSGR-27.16-DESKTOP: the destructive button is the artboard's warn FADE (warn-1 to warn-2), the background on-warn (white)
-   is paired with ('on-warn on warn fade'); the flat --color-warn is the destructive TEXT colour and fails 4.5:1 under white. */
+   is paired with ('on-warn on warn fade'); the flat --color-warn is the destructive TEXT colour and fails 4.5:1 under white.
+   MSGR-27.10-DESKTOP: this is THE shared destructive fill: Unlink, folder / chat / message Delete, Report, Block, Leave group,
+   Disband and Discard story are all `devices-button unlink-confirm` (index.html) and press hosts through .devices-button
+   (press.css). Named gap: the call bar's Leave, the muted-mic toggle and the Hand raised tag do not exist on desktop (calls are
+   unbuilt: MSGR-15.9 / MSGR-15.11-DESKTOP); when those tickets build them they use .unlink-confirm or var(--color-warn-fade)
+   with var(--color-on-warn), never the flat var(--color-warn). */
 .unlink-confirm { border-color: var(--color-warn-2); background: var(--color-warn-fade); color: var(--color-on-warn); }
 /* The linked-state footer + launch idle warning (MSGR-12.10-DESKTOP). The footer is the design of record's chat-list
    footer (design/msgr/Desktop.dc.html: surface card, --radius-3, 12px padding, 13px muted text at 1.35, accent phone

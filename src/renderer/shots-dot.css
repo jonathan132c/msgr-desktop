@@ -1,7 +1,8 @@
 /* Screenshot dot (MSGR-33.8-DESKTOP): the dot's ONE theme file (shots-dot.js builds the node and holds no value of its own).
    The ticket's numbers are the spec: a dot anchored at the avatar's top-left corner, 8 px or 25 % of the avatar (whichever is
    larger), the warn colour, ringed in the page background. Every colour is a var() from tokens.css.
-   Named gap: there is no board artboard for the dot (the ticket's values are used, no invented token). */
+   Named gap: there is no board artboard for the dot (the ticket's values are used, no invented token).
+   MSGR-27.10-DESKTOP: a warn FILL is the warn fade (warn-1 to warn-2, the same in both themes); flat --warn is text only. */
 :root {
   --sd-min: 8px;
   --sd-share: 25%;
@@ -15,5 +16,5 @@
 [data-shots-dot] {
   position: absolute; top: 0; left: 0; z-index: 1; box-sizing: border-box;
   width: max(var(--sd-min), var(--sd-share)); height: max(var(--sd-min), var(--sd-share));
-  border-radius: 50%; background: var(--color-warn); box-shadow: 0 0 0 var(--sd-ring) var(--color-bg);
+  border-radius: 50%; background: var(--color-warn-fade); box-shadow: 0 0 0 var(--sd-ring) var(--color-bg);
 }

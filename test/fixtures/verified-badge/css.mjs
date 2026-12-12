@@ -74,7 +74,8 @@ export async function shotsDotStyle(context) {
   return { position: decl(dotRule, 'position'), top: decl(dotRule, 'top'), left: decl(dotRule, 'left'), width: decl(dotRule, 'width'), height: decl(dotRule, 'height'),
     radius: decl(dotRule, 'border-radius'), background: decl(dotRule, 'background'), ring: decl(dotRule, 'box-shadow'), layer: decl(dotRule, 'z-index'),
     host: { position: decl('.avatar[data-shots="true"]', 'position'), overflow: decl('.avatar[data-shots="true"]', 'overflow') },
-    min: vars['--sd-min'], share: vars['--sd-share'], page: vars['--color-bg'], warn: vars['--color-warn'] };
+    min: vars['--sd-min'], share: vars['--sd-share'], page: vars['--color-bg'], warn: vars['--color-warn'],
+    warnFade: resolve('var(--color-warn-fade)', vars) };
 }
 
 /** One compound selector (`#id.class[attr="v"]`, an optional tag) parsed; null when it holds anything else (a pseudo-class, `*`). */
