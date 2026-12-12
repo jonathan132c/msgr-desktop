@@ -60,6 +60,8 @@
 // groups.disband disbands a group by its row ref (an admin only, re-checked in main from the stored roster; MSGR-33.5-DESKTOP).
 // groups.addCandidates and groups.addMembers list the Add members dialog's people by opaque per-launch person refs and add the picked
 // ones (re-checked in main against the stored roster: a caller who may not add is refused with no request; MSGR-15.6-DESKTOP).
+// calls.devices, calls.device, calls.allow and calls.choose are Settings > Calls: the microphone, speaker and camera lists by opaque
+// per-launch refs, the in-context permission ask and the user's explicit choice (never a device ID; MSGR-15.14-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -85,7 +87,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
-  'groups.addCandidates', 'groups.addMembers']);
+  'groups.addCandidates', 'groups.addMembers',
+  'calls.devices', 'calls.device', 'calls.allow', 'calls.choose']);
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channels.includes(channel)
   && channel !== 'voice.recordStart'
   ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));

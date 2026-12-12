@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, MessageChannelMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, systemPreferences, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -50,7 +50,7 @@ import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';
 import { voiceProtection } from './voice-lifecycle.js';
 import { electronVoiceOutput } from './voice-media-electron.js';
 import { createVoiceRecorder } from './voice-record.js';
-import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';
+import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js'; import { callDevicesBoundary, composeCallDevices } from './call-devices-boundary.js'; // MSGR-15.14-DESKTOP
 import { electronCapture, electronMicrophones } from './voice-record-electron.js';
 import { nativeBoundary } from './native-boundary.js';
 import { createMessages, type Messages } from './messages.js';
@@ -383,7 +383,7 @@ const chats = createChats({ store: () => openStore, linked: () => link.context()
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
 const chatLayout = createChatLayout({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   rows: () => chats.rows().map((r) => r.ref) });
-const appearance = createAppearance({ store: () => openStore }); // MSGR-16.5-DESKTOP: this computer's sealed inbox/appearance; never synced, wiped with the store.
+const appearance = createAppearance({ store: () => openStore }); const callDevices = composeCallDevices({ BrowserWindow, MessageChannelMain, session, systemPreferences }, { store: () => openStore, allowed: () => !voiceSuspended && protection.revealAllowed() }); // MSGR-16.5-DESKTOP: this computer's sealed inbox/appearance; never synced, wiped with the store. MSGR-15.14-DESKTOP: callDevices = Settings > Calls' sealed inbox/call-devices (same rules) over its private host window.
 // MSGR-16.5-DESKTOP: the session theme is nativeTheme.themeSource, which every window's prefers-color-scheme (so tokens.css
 // without html[data-theme]) follows. Set from the restored record before the first window opens, so a saved Light / Dark is
 // the FIRST paint; then from every appearance.set (saved or not), and back to Match system by a wipe.
@@ -433,8 +433,8 @@ const voiceRecorder = createVoiceRecorder({
   now: () => performance.now(),
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
 });
-function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); }
-function revalidateVoice(): void { voiceRecorder.revalidate(); voice.revalidate(); }
+function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); callDevices.protect(); }
+function revalidateVoice(): void { voiceRecorder.revalidate(); voice.revalidate(); callDevices.revalidate(); }
 // Disappearing messages (MSGR-14.9-DESKTOP): the ONE expiry scheduler, at launch (composeLink awaits it BEFORE the link flow exists,
 // so nothing reports linked, and no workspace, chat list or transcript shows, until what expired while closed is purged) and every minute on
 // an unref'd interval: each expired message's history slot, search postings, attachment pointer and thumbnail, and its share
@@ -634,7 +634,7 @@ void app.whenReady().then(async () => {
       ownAci, () => profiles.revision()), ...chatLayoutBoundary(() => chatLayout),
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
-    ...voiceBoundary(() => voice), ...voiceRecordBoundary(voiceRecorder),
+    ...voiceBoundary(() => voice), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     'chats.disbandAllowed': ({ ref }) => ({ schemaVersion: 1, done: conversationDisbands.allowed(ref) }),
     'chats.disband': async ({ ref }) => ({ schemaVersion: 1, done: await conversationDisbands.disband(ref) }),

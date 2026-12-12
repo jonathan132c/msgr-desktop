@@ -50,7 +50,8 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     // MSGR-19.6-DESKTOP: the in-window reaction notification feed (no device, code or provisioning).
     'notify.next', 'profiles.view', 'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
     'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-    'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband', 'groups.addCandidates', 'groups.addMembers']);
+    'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband', 'groups.addCandidates', 'groups.addMembers',
+    'calls.devices', 'calls.device', 'calls.allow', 'calls.choose']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.
@@ -59,7 +60,9 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
   // namespace, so any later link / device / code channel still has to be reviewed here.
   // MSGR-16.12-DESKTOP adds one more reviewed exemption by NAME: about.openLink opens a fixed external web link (the AGPL text) by a
   // closed name; it takes no device, code or provisioning input and returns a flag.
-  const usernameLinkChannels = ['username.copyLink', 'username.resetLink', 'about.openLink'];
+  // MSGR-15.14-DESKTOP: calls.devices / calls.device list this computer's microphones, speakers and cameras by opaque refs (hardware, never a
+  // linked device): two more reviewed exemptions by NAME.
+  const usernameLinkChannels = ['username.copyLink', 'username.resetLink', 'about.openLink', 'calls.devices', 'calls.device'];
   assert.deepEqual(Object.keys(capabilities).filter((c) => /link|device|code|provision/i.test(c) && c !== 'voice.recordDevice' && !usernameLinkChannels.includes(c)), ['link.status', 'link.newCode', 'settings.devices', 'unlink.confirm']);
   for (const channel of ['settings.devices', 'unlink.confirm', 'link.newCode']) assert.deepEqual(capabilities[channel].request, {}, channel);
   assert.deepEqual(Object.keys(unlinkBoundaryModule), ['unlinkBoundary']);

@@ -122,11 +122,13 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
       // MSGR-15.4-DESKTOP: the group's members, permissions and Leave group, deferred right after groups.js.
       ['src="./groups-members.js" defer', ''],
       // MSGR-15.6-DESKTOP: the Add members dialog, deferred right after groups-members.js (whose roster read it listens to).
-      ['src="./groups-add.js" defer', '']]);
+      ['src="./groups-add.js" defer', ''],
+      // MSGR-15.14-DESKTOP: Settings > Calls' device pickers, deferred last (it owns only the #calls section).
+      ['src="./call-settings.js" defer', '']]);
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'groups-add.js', 'contact-profile.js', 'story-compose.js', 'story-media.js', 'press.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'groups-add.js', 'contact-profile.js', 'story-compose.js', 'story-media.js', 'press.js', 'call-settings.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

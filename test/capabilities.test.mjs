@@ -91,7 +91,9 @@ test('the registry holds exactly the reviewed capabilities and is frozen', () =>
       // MSGR-33.5-DESKTOP: an admin's Disband group, newest last.
       'groups.disband',
       // MSGR-15.6-DESKTOP: Add members' people and Confirm, newest last.
-      'groups.addCandidates', 'groups.addMembers']);
+      'groups.addCandidates', 'groups.addMembers',
+      // MSGR-15.14-DESKTOP: Settings > Calls' device lists, the in-context ask and the explicit choice, newest last.
+      'calls.devices', 'calls.device', 'calls.allow', 'calls.choose']);
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {

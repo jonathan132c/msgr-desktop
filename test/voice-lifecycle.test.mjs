@@ -172,7 +172,7 @@ test('main.ts wires recording and playback invalidation into the production comp
   const suspend = 'voiceSuspended = true; protectVoice();';
   assert.match(main, /export const protection = voiceProtection\(createMediaProtection\(/, 'lock / hide drive the ONE policy through the voice wrapper');
   assert.match(main, /\{ protect: protectVoice \}\)/, 'the wrapper protects both production controllers');
-  assert.match(main, /function protectVoice\(\): void \{ confirmVoiceRecord\.invalidate\(\); voiceRecorder\.protect\(\); voice\.protect\(\); \}/);
+  assert.match(main, /function protectVoice\(\): void \{ confirmVoiceRecord\.invalidate\(\); voiceRecorder\.protect\(\); voice\.protect\(\); callDevices\.protect\(\); \}/); // MSGR-15.14-DESKTOP: and the call devices' hosts
   assert.ok(main.includes(`renewingPorts({ context: () => link.context(), protect: () => { ${suspend} }`), 'unlink / revocation / idle expiry entry protects first');
   assert.ok(main.includes(`stopLink: () => { ${suspend}`), 'the wipe sequence suspends playback before the link stops');
   assert.ok(main.includes(`app.on('before-quit', () => { ${suspend}`), 'quit stops output');
