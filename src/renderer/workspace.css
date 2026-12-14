@@ -27,6 +27,7 @@
   --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */
   --ws-gap: 10px;
   --ws-gap-xs: 2px;
+  --ws-head-action-gap: 3px;            /* MSGR-27.22-DESKTOP: conversation header actions, one third of the former --space-2 (8 px / 3 = 2.67, rounded); named gap: no artboard value */
   --ws-title-size: 1.75rem;
   --ws-title-tracking: -0.5px;
   --ws-name-size: 1.0625rem;
@@ -312,7 +313,7 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .conversation-name { display: flex; align-items: center; gap: var(--space-1); font-weight: 600; font-size: var(--ws-name-size); }
 .verified { color: var(--color-accent); display: inline-flex; }
 .conversation-timer { display: flex; align-items: center; gap: var(--space-1); font-size: var(--ws-meta-size); color: var(--color-muted); }
-.conversation-actions { display: flex; gap: var(--space-2); }
+.conversation-actions { display: flex; gap: var(--ws-head-action-gap); }
 .pinned { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-3) var(--space-6) 0;
   padding: 0; border: 0; border-radius: var(--radius-2); background: var(--color-neutral-fade); color: var(--color-text);
   font: inherit; text-align: left; }

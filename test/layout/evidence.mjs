@@ -238,6 +238,7 @@ export const requiredChecks = Object.freeze([
   '1280: the details toggle collapses the details and returns their width to the conversation',
   '1280: the details toggle restores the details column',
   '1280: the chat header exposes avatar, name, verified state, timer, call and search',
+  '1280: MSGR-27.22 the header actions sit 3 px apart and keep their 44 px click targets and 20 px icons',
   '1280: header, pinned banner, transcript and composer keep their order, composer at the bottom',
   '1280: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it',
   'MSGR-11.110 the always-present polite pin live region is visually clipped by the shared rule',
