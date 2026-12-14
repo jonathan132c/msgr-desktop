@@ -180,6 +180,17 @@ for (const { name, report } of reports) {
     assert.deepEqual([r.rows, r.after], [r.before, r.before], 'every row at the same y with the menu open and after it closed');
     assert.ok(r.menu.shown && r.menu.y <= r.before[0] + 1 && r.menu.bottom > r.before[0], JSON.stringify(r));
   });
+  // MSGR-27.22-DESKTOP, re-derived from the MEASURED boxes: the header actions are 3 px apart, 44 px targets, 20 px icons.
+  test(`MSGR-27.22 ${name}: measured header action gaps are 3 px; targets 44 px; icons 20 px`, () => {
+    const m = report.measurements.headerActions;
+    assert.equal(m.columnGap, '3px'); assert.ok(m.buttons.length >= 2, JSON.stringify(m));
+    for (const g of m.gaps) assert.ok(Math.abs(g - 3) <= 0.5, JSON.stringify(m.gaps));
+    for (const b of m.buttons) {
+      assert.equal(b.box.h, 44, b.id);
+      if (b.id === 'conversation-call') assert.ok(b.box.w >= 44, b.id); else assert.equal(b.box.w, 44, b.id);
+      if (b.svg) assert.deepEqual([b.svg.w, b.svg.h], [20, 20], b.id);
+    }
+  });
   // MSGR-13.8-DESKTOP AC1/AC2, re-derived from the MEASURED boxes and computed styles, not from element presence.
   test(`${name}: multi-chat: 4 columns at 1600 px and 3 below it, every column at least 320 px, side by side`, () => {
     const wide = report.measurements['1600-multi'], narrow = report.measurements['1599-multi'];
