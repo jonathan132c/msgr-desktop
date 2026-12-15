@@ -181,8 +181,8 @@ test('MSGR-30.3 failure boundaries: an unready store, no peer layer or an unread
 
 test('MSGR-30.3 wiring: main.ts hands chatsBoundary the safety numbers (a dormant port would leave every badge off), and the harness mirrors it', async () => {
   const main = await read('src/main/main.ts'), harness = await read('test/fixtures/messages/harness.mjs');
-  assert.match(main, /chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing, \(\) => safety, \(\) => profiles, \(\) => screenshots\.lockedMember\)/);
-  assert.match(harness, /chatsBoundary\(\(\) => h\.chats, \(\) => h\.clock\.now, \(\) => 0, \(\) => typing, \(\) => safety, \(\) => null, \(\) => screenshots\?\.lockedMember \?\? null\)/);
+  assert.match(main, /chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing, \(\) => safety, \(\) => profiles, \(\) => screenshots\.lockedMember, \(\) => screenshots\.redactedMember\)/);
+  assert.match(harness, /chatsBoundary\(\(\) => h\.chats, \(\) => h\.clock\.now, \(\) => 0, \(\) => typing, \(\) => safety, \(\) => null, \(\) => screenshots\?\.lockedMember \?\? null, \(\) => screenshots\?\.redactedMember \?\? null\)/);
   assert.match(await read('src/renderer/index.html'), /<script src="\.\/verified-badge\.js" defer><\/script>/);
   assert.match(await read('src/renderer/index.html'), /<link rel="stylesheet" href="\.\/verified-badge\.css">/);
 });
