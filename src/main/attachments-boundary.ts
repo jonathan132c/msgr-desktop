@@ -121,7 +121,8 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       if (messageRef === '') return noPixels('none');
       if (locked(messageRef)) return noPixels('protected');
       const v = await attachments().image(messageRef);
-      if (!protection().revealAllowed() || locked(messageRef)) return noPixels('protected');
+      if (!protection().revealAllowed()) return noPixels('protected');
+      if (locked(messageRef)) return noPixels('protected');
       if (v.state !== 'ready' || !v.view) return noPixels(v.state === 'ready' ? 'none' : v.state);
       if (v.view.width > viewEdge || v.view.height > viewEdge || v.view.rgba.length !== v.view.width * v.view.height * 4) throw refused();
       return { schemaVersion: 1, state: 'ready', width: v.view.width, height: v.view.height, rgba: pixels(v.view.rgba) };
@@ -140,7 +141,8 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       const a = await attachments().animation(messageRef, requestRef);
       try {
         if (a.state === 'cancelled') return noFrames('cancelled');
-        if (!protection().revealAllowed() || locked(messageRef)) return noFrames('protected');
+        if (!protection().revealAllowed()) return noFrames('protected');
+        if (locked(messageRef)) return noFrames('protected');
         if (a.state !== 'ready' || !a.frames) return noFrames(a.state === 'ready' ? 'none' : a.state);
         const f = a.frames, n = f.delays.length;
         if (f.width > animEdge || f.height > animEdge || n < 1 || n > gifMaxFrames || f.rgba.length !== f.width * f.height * 4 * n || f.rgba.length > animBudget) throw refused();
