@@ -3,7 +3,6 @@
 // (dist/main/account-sync-codec.js): every field/wire fact of the proposed msgr-linked-conversation-pin-v1 is the decoder's
 // exported name, optionality, nullability and exact enum spelling, the production encoder writes the canonical bytes, the
 // published MSGR-7.5-IOS inventory stays exactly as transcribed, and no local-only deletion kind exists at all.
-// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -16,6 +15,7 @@ import { pad, paddingBlock } from '../dist/main/sync-codec.js';
 import { canonical } from './fixtures/account-sync/phone.mjs';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
 import { actionsFixture, refs } from './fixtures/chat-actions/state.mjs';
+import { assertRegistryRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const record = parseYamlSubset(await read('contracts/msgr-13-7-desktop.yaml'));
@@ -24,7 +24,7 @@ const refused = /capability refused/;
 const rowActions = ['chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband'];
 
 test('row-action capabilities accept a row ref and return a done flag', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-79, -75), rowActions);
+  assertRegistryRun(capabilities, rowActions);
   assert.deepEqual(capabilities['chats.pin'], { request: { ref: 'string', onTop: 'boolean' }, response: { schemaVersion: 'number', done: 'boolean' } });
   for (const channel of rowActions.slice(1)) {
     assert.deepEqual(capabilities[channel], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
