@@ -5,7 +5,6 @@
 // so a refusal that still opened something (or an open that never happened) cannot pass. The request has no URL field: a
 // forged request can name only a link inside a listed chat's stored message, which the main process re-derives itself.
 process.env.TZ = 'UTC';
-// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -15,6 +14,7 @@ import { messageRef } from '../dist/main/search.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { allowed, hostile } from './fixtures/links/corpus.mjs';
 import { T, entry, searchFixture } from './fixtures/search/state.mjs';
+import { preloadChannels } from './capability-run.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -35,16 +35,12 @@ async function linksFixture(messages = [], { fail = false } = {}) {
 }
 
 test('the registry gains exactly messages.openUrl: opaque refs + an index in, an opened flag out, NO url field', async () => {
-  // Followed only by MSGR-14.2-DESKTOP's messages.read (test/receipts-capability.test.mjs) and the MSGR-14.3-DESKTOP typing
-  // pair (test/typing-capability.test.mjs), then MSGR-14.6-DESKTOP's messages.edit.
-  assert.deepEqual(Object.keys(capabilities).slice(-88, -83), ['messages.openUrl', 'messages.read', 'typing.set', 'typing.status', 'messages.edit']);
   assert.deepEqual(capabilities['messages.openUrl'], { request: { chatRef: 'string', messageRef: 'string', index: 'number' },
     response: { schemaVersion: 'number', opened: 'boolean' } });
   for (const field of [...Object.keys(capabilities['messages.openUrl'].request), ...Object.keys(capabilities['messages.openUrl'].response)]) {
     assert.doesNotMatch(field, /url|href|link|scheme|path|command|aci|hash|key|^id$|conversation/i, field);
   }
-  // MSGR-15.2-DESKTOP's three safety.* channels sit between attachments.image (+ MSGR-14.12-DESKTOP's attachments.animation) and messages.openUrl.
-  assert.match(await read('src/preload/preload.cjs'), /'attachments\.retry', 'attachments\.thumbnail', 'attachments\.image',\n {2}'attachments\.animation',\n {2}'safety\.status', 'safety\.verify', 'safety\.accept', 'messages\.openUrl', 'messages\.read', 'typing\.set', 'typing\.status', 'messages\.edit',\n {2}'onboarding\.status', 'onboarding\.username', 'onboarding\.claim', 'onboarding\.complete', 'chats\.pin', 'chats\.delete', 'chats\.disbandAllowed', 'chats\.disband',\n {2}'preview\.generate', 'preview\.cancel', 'preview\.card',\n {2}'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'voice\.recordStatus', 'voice\.recordList', 'voice\.recordDevice', 'voice\.recordChoose',\n {2}'voice\.recordStart', 'voice\.recordStop', 'voice\.recordCancel', 'voice\.recordSend',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled', 'stories\.post', 'stories\.postMedia', 'stories\.ownMedia',\n {2}'stories\.customLists', 'stories\.customList', 'stories\.listCandidates', 'stories\.listCandidate', 'stories\.createList', 'stories\.groupAudiences', 'stories\.groupAudience',\n {2}'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'profiles\.editView', 'profiles\.editSave', 'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband',\n {2}'groups\.addCandidates', 'groups\.addMembers',\n {2}'calls\.devices', 'calls\.device', 'calls\.allow', 'calls\.choose',\n {2}'screenshots\.status', 'screenshots\.set'\]\);/);
+  assert.ok(preloadChannels.includes('messages.openUrl'));
   // main.ts binds the opener port to the OS default browser, and nothing else in the main process opens a message link.
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.linksBoundary\(\(\) => search, \(\) => chats, \(url\) => shell\.openExternal\(url\), \(\) => performance\.now\(\), screenshots\.lockedRef\)/);

@@ -278,12 +278,8 @@ test('the native boundary module exports only its capability handler table, hold
   // (MSGR-14.15-DESKTOP, src/main/links-boundary.ts) or typing indicators (MSGR-14.3-DESKTOP, src/main/typing-boundary.ts) or
   // the attachments (MSGR-14.10-DESKTOP, src/main/attachments-boundary.ts); main.ts composes all seventeen tables.
   assert.deepEqual(Object.keys(boundaryModule.nativeBoundary), ['boundary.status']);
-  assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
-    && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
-    && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
-    && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
-    && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.') && !c.startsWith('calls.') && !c.startsWith('screenshots.')), ['boundary.status']);
+  // Every other channel is served by its own table (the next test).
+  assert.deepEqual(Object.keys(capabilities).filter((c) => c.startsWith('boundary.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the boundary tables and inline disband handlers cover the capability registry exactly once', async () => {

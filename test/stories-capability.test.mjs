@@ -9,6 +9,7 @@ import * as boundaryModule from '../dist/main/stories-boundary.js';
 import { createStories, storiesFormat, storiesNamespace, storyRecordId, storiesSettingsFormat, storiesSettingsId, storyLifetimeMs } from '../dist/main/stories.js';
 import { storedStory } from './fixtures/stories/stories-ui.mjs';
 import { launchSources } from './probe/evidence.mjs';
+import { runOf } from './capability-run.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -17,10 +18,8 @@ const memoryStore = () => { const m = new Map(); return { get: (ns, id) => m.get
   put: async (ns, id, v) => { m.set(`${ns}/${id}`, structuredClone(v)); } }; };
 const call = (handlers, channel, payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload });
 
-test('MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field', () => {
-  // MSGR-23.20-DESKTOP: stories.post follows them (one more channel after the three); MSGR-23.22-DESKTOP: the five custom-list channels after that.
-  // MSGR-23.10-DESKTOP: and the two group-audience channels after those (the tail offsets moved by two).
-  assert.deepEqual(Object.keys(capabilities).slice(-38, -35), ['stories.status', 'stories.list', 'stories.setEnabled']);
+test('MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled, together, with no id, aci or key field', () => {
+  assert.deepEqual(runOf(capabilities, ['stories.status', 'stories.list', 'stories.setEnabled']), ['stories.status', 'stories.list', 'stories.setEnabled']);
   assert.deepEqual(capabilities['stories.status'], { request: {}, response: { schemaVersion: 'number', enabled: 'boolean', rows: 'number', revision: 'number' } });
   assert.deepEqual(capabilities['stories.list'], { request: { index: 'number' },
     response: { schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', meta: 'string', section: 'string', group: 'boolean' } });

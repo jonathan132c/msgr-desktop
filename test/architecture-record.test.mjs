@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 
 const record = await readFile(new URL('../docs/adr/0001-electron-architecture.md', import.meta.url), 'utf8');
 const section = (heading) => {
@@ -77,130 +77,19 @@ test('the contract record carries the 400 MB budget as unresolved', () => {
   assert.match(budget, /400 MB/); assert.match(budget, /status: unresolved\n/);
 });
 test('the contract record exposes exactly the registry capabilities and no registration or recovery-key API', async () => {
-  // Each capability is owned by exactly one ticket's contract record: MSGR-12.1-DESKTOP's here, plus those the
-  // private-diagnostics record (MSGR-16.15-DESKTOP), the signed-update record (MSGR-16.17-DESKTOP) and the device-link
-  // record (MSGR-12.6-DESKTOP) add. Together they must be the whole registry, with no overlap.
-  // A record in the lane's published (yaml.safe_dump) form indents a list at its key's level, so items may sit at
-  // the key's indent or two deeper (msgr-12-7-desktop.yaml is byte-identical to its published copy).
-  const owned = async (file, indent = '  ') => {
+  // Each capability is owned by exactly one ticket's contract record (MSGR-12.1-DESKTOP's here, every other record's own list);
+  // a record that `widens:` an existing channel re-lists it without owning it. Together the owners are the whole registry, with
+  // no overlap. A list may sit at its key's indent or deeper (the lane's published yaml.safe_dump form).
+  assert.deepEqual(items('capabilities'), ['boundary.status']);
+  const owned = [], widened = [];
+  for (const file of (await readdir(new URL('../contracts/', import.meta.url))).filter((f) => f.endsWith('.yaml'))) {
     const text = await readFile(new URL(`../contracts/${file}`, import.meta.url), 'utf8');
-    return [...(text.match(new RegExp(`^${indent}capabilities:\\n((?:${indent}(?:  )?- .*\\n)+)`, 'm'))?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
-  };
-  const diagnosticsOwned = await owned('msgr-16-15-desktop.yaml', '    ');
-  assert.deepEqual(diagnosticsOwned, ['diagnostics.consent', 'diagnostics.setConsent']);
-  const updateOwned = await owned('msgr-16-17-desktop.yaml'), linkOwned = await owned('msgr-12-6-desktop.yaml');
-  assert.deepEqual(updateOwned, ['update.status', 'update.install']);
-  assert.deepEqual(linkOwned, ['link.status', 'link.newCode'], 'MSGR-12.6-DESKTOP owns the link screen capabilities');
-  const unlinkOwned = await owned('msgr-12-9-desktop.yaml');
-  assert.deepEqual(unlinkOwned, ['settings.devices', 'unlink.confirm'], 'MSGR-12.9-DESKTOP owns the Linked devices capabilities');
-  const idleOwned = await owned('msgr-12-10-desktop.yaml');
-  assert.deepEqual(idleOwned, ['idle.status'], 'MSGR-12.10-DESKTOP owns the idle-expiry view');
-  const deliveryOwned = await owned('msgr-12-12-desktop.yaml');
-  assert.deepEqual(deliveryOwned, ['delivery.status'], 'MSGR-12.12-DESKTOP owns the delivery status view');
-  const syncOwned = await owned('msgr-12-7-desktop.yaml');
-  assert.deepEqual(syncOwned, ['sync.status', 'sync.conversation'], 'MSGR-12.7-DESKTOP owns the synced conversation list view');
-  const collectionOwned = await owned('msgr-11-126-desktop.yaml');
-  assert.deepEqual(collectionOwned, ['sync.conversations'], 'MSGR-11.126-DESKTOP alone owns the collection capability');
+    const listed = [...(text.match(/^ *capabilities:\n((?: *- .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+    (/^widens:/m.test(text) ? widened : owned).push(...listed);
+  }
+  assert.deepEqual(owned.sort(), Object.keys(capabilities).sort());
+  for (const channel of widened) assert.ok(Object.hasOwn(capabilities, channel), `widens a registered channel: ${channel}`);
   assert.match(section('Exposed surface'), /MSGR-11\.126-DESKTOP.*sync\.conversations/);
-  const chatsOwned = await owned('msgr-13-2-desktop.yaml');
-  assert.deepEqual(chatsOwned, ['chats.status', 'chats.list', 'chats.contact', 'chats.start'], 'MSGR-13.2-DESKTOP owns the chat list and New message');
-  const searchOwned = await owned('msgr-13-3-desktop.yaml');
-  assert.deepEqual(searchOwned, ['search.run', 'search.result', 'messages.open', 'messages.list'], 'MSGR-13.3-DESKTOP owns on-device search');
-  const layoutOwned = await owned('msgr-13-8-desktop.yaml');
-  assert.deepEqual(layoutOwned, ['chats.layout', 'chats.setLayout'], 'MSGR-13.8-DESKTOP owns the multi-chat layout');
-  const foldersOwned = await owned('msgr-13-4-desktop.yaml');
-  assert.deepEqual(foldersOwned, ['chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete',
-    'chats.folderMove'], 'MSGR-13.4-DESKTOP owns the chat folders');
-  const folderUndoOwned = await owned('msgr-13-5-desktop.yaml');
-  assert.deepEqual(folderUndoOwned, ['chats.folderUndo'], 'MSGR-13.5-DESKTOP owns the folder delete\'s Undo');
-  const requestsOwned = await owned('msgr-13-6-desktop.yaml');
-  assert.deepEqual(requestsOwned, ['chats.requests', 'chats.request', 'chats.accept'], 'MSGR-13.6-DESKTOP owns the message requests');
-  const messagesOwned = await owned('msgr-14-1-desktop.yaml');
-  assert.deepEqual(messagesOwned, ['messages.send', 'drafts.get', 'drafts.set'], 'MSGR-14.1-DESKTOP owns the composer');
-  const attachmentsOwned = await owned('msgr-14-10-desktop.yaml');
-  assert.deepEqual(attachmentsOwned, ['attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.save', 'attachments.retry'],
-    'MSGR-14.10-DESKTOP owns the attachments');
-  const conversationVideoOwned = await owned('conversation-video-capabilities.yaml');
-  assert.deepEqual(conversationVideoOwned, ['attachments.pickVideo', 'attachments.video']);
-  const thumbsOwned = await owned('msgr-14-20-desktop.yaml');
-  assert.deepEqual(thumbsOwned, ['attachments.thumbnail'], 'MSGR-14.20-DESKTOP owns the protected image thumbnail');
-  const viewerOwned = await owned('msgr-14-11-desktop.yaml');
-  assert.deepEqual(viewerOwned, ['attachments.image'], 'MSGR-14.11-DESKTOP owns the protected image viewer picture');
-  const animationOwned = await owned('msgr-14-12-desktop.yaml');
-  assert.deepEqual(animationOwned, ['attachments.animation'], 'MSGR-14.12-DESKTOP owns the protected inline GIF player frames');
-  const linksOwned = await owned('msgr-14-15-desktop.yaml');
-  assert.deepEqual(linksOwned, ['messages.openUrl'], 'MSGR-14.15-DESKTOP owns opening message links');
-  const typingOwned = await owned('msgr-14-3-desktop.yaml');
-  assert.deepEqual(typingOwned, ['typing.set', 'typing.status'], 'MSGR-14.3-DESKTOP owns the typing indicators');
-  const receiptsOwned = await owned('msgr-14-2-desktop.yaml');
-  assert.deepEqual(receiptsOwned, ['messages.read'], 'MSGR-14.2-DESKTOP owns marking the active chat read');
-  const editOwned = await owned('msgr-14-6-desktop.yaml');
-  assert.deepEqual(editOwned, ['messages.edit'], 'MSGR-14.6-DESKTOP owns editing an own message');
-  const safetyOwned = await owned('msgr-15-2-desktop.yaml');
-  assert.deepEqual(safetyOwned, ['safety.status', 'safety.verify', 'safety.accept'], 'MSGR-15.2-DESKTOP owns the safety number');
-  const onboardingOwned = await owned('msgr-12-13-desktop.yaml');
-  assert.deepEqual(onboardingOwned, ['onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete'], 'MSGR-12.13-DESKTOP owns onboarding');
-  const actionsOwned = await owned('msgr-13-7-desktop.yaml');
-  assert.deepEqual(actionsOwned, ['chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband'], 'MSGR-13.7-DESKTOP owns the chat row menu\'s pin and local delete');
-  const previewOwned = await owned('msgr-14-16-desktop.yaml');
-  assert.deepEqual(previewOwned, ['preview.generate', 'preview.cancel', 'preview.card'], 'MSGR-14.16-DESKTOP owns the private link previews');
-  const reactionsOwned = await owned('msgr-14-5-desktop.yaml');
-  assert.deepEqual(reactionsOwned, ['messages.react'], 'MSGR-14.5-DESKTOP owns reacting to a message');
-  const pinsOwned = await owned('msgr-14-8-desktop.yaml');
-  assert.deepEqual(pinsOwned, ['messages.pin', 'messages.pins'], 'MSGR-14.8-DESKTOP owns pinning a message and the pinned banner');
-  const timersOwned = await owned('msgr-14-9-desktop.yaml');
-  assert.deepEqual(timersOwned, ['chats.timer', 'chats.setTimer', 'settings.setDefaultTimer'], 'MSGR-14.9-DESKTOP owns the disappearing-message timers');
-  const reportOwned = await owned('msgr-15-8-desktop.yaml');
-  assert.deepEqual(reportOwned, ['chats.report'], 'MSGR-15.8-DESKTOP owns Report on a message request');
-  const deleteOwned = await owned('msgr-14-7-desktop.yaml');
-  assert.deepEqual(deleteOwned, ['messages.delete'], 'MSGR-14.7-DESKTOP owns Delete for me');
-  const usernameOwned = await owned('msgr-16-4-desktop.yaml');
-  const voiceOwned = await owned('msgr-14-24-desktop.yaml');
-  assert.deepEqual(voiceOwned, ['voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status']);
-  const recordingOwned = await owned('msgr-14-13-desktop.yaml');
-  assert.deepEqual(recordingOwned, ['voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
-    'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend']);
-  assert.deepEqual(usernameOwned, ['username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink'], 'MSGR-16.4-DESKTOP owns Settings > Username');
-  const blockOwned = await owned('msgr-15-7-desktop.yaml');
-  assert.deepEqual(blockOwned, ['chats.blockStatus', 'chats.block', 'chats.unblock'], 'MSGR-15.7-DESKTOP owns Block / Unblock');
-  const aboutOwned = await owned('msgr-16-12-desktop.yaml');
-  assert.deepEqual(aboutOwned, ['about.status', 'about.openLink'], 'MSGR-16.12-DESKTOP owns Settings > Help and About');
-  const backupsOwned = await owned('msgr-16-9-desktop.yaml');
-  assert.deepEqual(backupsOwned, ['backups.status'], 'MSGR-16.9-DESKTOP owns Settings > Secure backups (read-only)');
-  const appearanceOwned = await owned('msgr-16-5-desktop.yaml');
-  assert.deepEqual(appearanceOwned, ['appearance.status', 'appearance.set'], 'MSGR-16.5-DESKTOP owns the per-device appearance');
-  const storiesOwned = await owned('msgr-23-4-desktop.yaml');
-  assert.deepEqual(storiesOwned, ['stories.status', 'stories.list', 'stories.setEnabled'], 'MSGR-23.4-DESKTOP owns the Stories list and its local switch');
-  const storyPostOwned = await owned('msgr-23-20-desktop.yaml');
-  assert.deepEqual(storyPostOwned, ['stories.post'], 'MSGR-23.20-DESKTOP owns posting a text story to My story');
-  const storyMediaOwned = await owned('story-media-capabilities.yaml');
-  assert.deepEqual(storyMediaOwned, ['stories.postMedia', 'stories.ownMedia']);
-  const storyListsOwned = await owned('msgr-23-22-desktop.yaml');
-  assert.deepEqual(storyListsOwned, ['stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList'], 'MSGR-23.22-DESKTOP owns the story custom lists');
-  const storyGroupsOwned = await owned('msgr-23-10-desktop.yaml');
-  assert.deepEqual(storyGroupsOwned, ['stories.groupAudiences', 'stories.groupAudience'], 'MSGR-23.10-DESKTOP owns the story group audiences');
-  const privacyOwned = await owned('msgr-16-1-desktop.yaml');
-  assert.deepEqual(privacyOwned, ['privacy.status', 'privacy.set'], 'MSGR-16.1-DESKTOP owns the Privacy screen');
-  const notifyOwned = await owned('msgr-19-6-desktop.yaml');
-  assert.deepEqual(notifyOwned, ['notify.next'], 'MSGR-19.6-DESKTOP owns the in-window reaction notification feed');
-  const profilesOwned = await owned('msgr-15-18-desktop.yaml');
-  assert.deepEqual(profilesOwned, ['profiles.view']);
-  const profileEditOwned = await owned('msgr-15-1-desktop.yaml');
-  assert.deepEqual(profileEditOwned, ['profiles.editView', 'profiles.editSave', 'profiles.pickPicture'], 'MSGR-15.1-DESKTOP owns editing and publishing the own profile');
-  const groupsOwned = await owned('msgr-15-3-desktop.yaml');
-  assert.deepEqual(groupsOwned, ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit'], 'MSGR-15.3-DESKTOP owns creating a group and editing its info');
-  const groupMembersOwned = await owned('msgr-15-4-desktop.yaml');
-  assert.deepEqual(groupMembersOwned, ['groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave'], 'MSGR-15.4-DESKTOP owns members, roles, permissions and leave');
-  const groupDisbandOwned = await owned('msgr-33-5-desktop.yaml');
-  assert.deepEqual(groupDisbandOwned, ['groups.disband'], 'MSGR-33.5-DESKTOP owns disbanding a group');
-  const groupAddOwned = await owned('msgr-15-6-desktop.yaml');
-  assert.deepEqual(groupAddOwned, ['groups.addCandidates', 'groups.addMembers'], 'MSGR-15.6-DESKTOP owns Add members (and widens groups.members, owned by 15.4, with `add`)');
-  const callsOwned = await owned('msgr-15-14-desktop.yaml'); const shotsOwned = await owned('msgr-33-11-desktop.yaml'); assert.deepEqual(shotsOwned, ['screenshots.status', 'screenshots.set'], 'MSGR-33.11-DESKTOP owns the screenshot requirement switch and lock card');
-  assert.deepEqual(callsOwned, ['calls.devices', 'calls.device', 'calls.allow', 'calls.choose'], 'MSGR-15.14-DESKTOP owns the Settings > Calls device pickers');
-  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
-    ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned.slice(0, 4), ...conversationVideoOwned, ...attachmentsOwned.slice(4), ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
-    ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned,
-    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...storyPostOwned, ...storyMediaOwned, ...storyListsOwned, ...storyGroupsOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned, ...groupsOwned, ...groupMembersOwned, ...groupDisbandOwned, ...groupAddOwned, ...callsOwned, ...shotsOwned], Object.keys(capabilities));
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

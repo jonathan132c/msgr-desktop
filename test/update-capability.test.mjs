@@ -22,12 +22,7 @@ const call = (handlers, channel, ...args) => dispatchCapability(handlers,
 const handlersFor = (updater) => ({ ...nativeBoundary, ...updateBoundary(updater) });
 
 test('the update capabilities are registered with flat, key-free schemas', () => {
-  assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.')
-    && !c.startsWith('idle.') && !c.startsWith('delivery.') && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.')
-    && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.')
-    && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.') && !c.startsWith('calls.') && !c.startsWith('screenshots.')),
-    ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install']);
+  assert.deepEqual(Object.keys(capabilities).filter((c) => c.startsWith('update.')), ['update.status', 'update.install']);
   assert.deepEqual(capabilities['update.status'].request, {});
   assert.deepEqual(capabilities['update.status'].response,
     { schemaVersion: 'number', state: 'string', reason: 'string', offeredVersion: 'string', notes: 'string' });
@@ -45,11 +40,7 @@ test('the update boundary module exports only its handler factory and serves exa
   // delivery-boundary.ts; the synced conversation list (MSGR-12.7-DESKTOP) by sync-boundary.ts; test/boundary.test.mjs pins
   // that all eight tables main.ts composes are disjoint and cover the whole registry.
   assert.deepEqual(Object.keys(handlersFor(updaterFor(updateCases()[0]))).sort(),
-    Object.keys(capabilities).filter((c) => !c.startsWith('diagnostics.') && !c.startsWith('link.') && !c.startsWith('settings.')
-      && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.') && !c.startsWith('sync.') && !c.startsWith('chats.')
-      && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.')
-      && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-      && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.') && !c.startsWith('calls.') && !c.startsWith('screenshots.')).sort());
+    Object.keys(capabilities).filter((c) => c.startsWith('boundary.') || c.startsWith('update.')).sort());
 });
 test('a verified offer round-trips its version and signed notes through the dispatcher', async () => {
   const trustedCase = updateCases().find((c) => c.name === 'trusted');

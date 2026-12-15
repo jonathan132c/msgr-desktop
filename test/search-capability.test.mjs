@@ -4,26 +4,18 @@
 // opaque refs, titles, snippets, time labels, per-chat sequences and the outgoing flag cross IPC (no conversation id, message id, aci,
 // hash or timestamp; MSGR-11.163-DESKTOP: "time labels", the timeLabel strings, not timestamps).
 process.env.TZ = 'UTC';
-// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { chatRef } from '../dist/main/chats.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { acis, hashes } from './fixtures/chats/state.mjs';
 import { searchFixture, history, entry, T } from './fixtures/search/state.mjs';
+import { runOf, preloadChannels } from './capability-run.mjs';
 
 const channels = ['search.run', 'search.result', 'messages.open', 'messages.list'];
 
 test('the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field', async () => {
-  // Followed only by MSGR-13.8-DESKTOP's layout pair (test/chat-layout-capability.test.mjs pins it) and MSGR-13.4-DESKTOP's
-  // seven folder channels (test/chat-folders-capability.test.mjs) and MSGR-13.5-DESKTOP's chats.folderUndo, then MSGR-13.6-DESKTOP's three request channels
-  // (test/chat-requests-capability.test.mjs), MSGR-14.1-DESKTOP's composer three, MSGR-14.10-DESKTOP's six attachments,
-  // MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's attachments.image, MSGR-14.12-DESKTOP's attachments.animation,
-  // MSGR-15.2-DESKTOP's three safety.* channels, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read
-  // (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair; MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs), last.
-  // ... and MSGR-14.9-DESKTOP's three timer channels after them.
-  assert.deepEqual(Object.keys(capabilities).slice(-122, -116), [...channels, 'chats.layout', 'chats.setLayout']); // MSGR-15.6-DESKTOP appended two more; MSGR-23.20-DESKTOP stories.post moved it one more; MSGR-14.8-DESKTOP appended messages.pin / messages.pins, then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
+  assert.deepEqual(runOf(capabilities, channels), channels);
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
@@ -45,9 +37,8 @@ test('the registry gains exactly search.run, search.result, messages.open and me
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.start',\n {2}'search\.run', 'search\.result', 'messages\.open', 'messages\.list',\n/);
+  assert.deepEqual(runOf(preloadChannels, channels), channels);
 });
-const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('search.* / messages.* refuse malformed and over-long payloads and foreign senders without calling the search', async () => {
   const f = await searchFixture();
