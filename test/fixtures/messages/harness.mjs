@@ -237,9 +237,11 @@ function compose(h, state) {
   }
   // MSGR-33.11-DESKTOP: the screenshot requirement composed as main.ts composes it: the same store, chat list, search, the message path's lane, the
   // account sync's emit and the production group client over the harness's http (its `seen` observer = screenshots.observed); `groups` is the info()
-  // refresh port (`h.hooks.groups`, set by fixtures/groups/state.mjs when a group service exists; else none). `platform` is the real one: false everywhere.
+  // refresh port (`h.hooks.groups`, set by fixtures/groups/state.mjs when a group service exists; else none). `platform` defaults to 'linux' (MSGR-33.12-DESKTOP: darwin and win32
+  // can block screenshots, so the MSGR-33.11 lock suites are pinned to the platform where a requirement locks, whatever host runs them; a
+  // MSGR-33.12 test calls setPlatform('darwin' | 'win32') and setWindow(fake)).
   const seenGroup = (id, record) => screenshots.observed(id, record);
-  screenshots = screenshotComposeModule.composeScreenshots?.({ store: () => h.store(), context: () => h.context(), platform: () => state.platform ?? process.platform,
+  screenshots = screenshotComposeModule.composeScreenshots?.({ store: () => h.store(), context: () => h.context(), platform: () => state.platform ?? 'linux', window: () => state.window ?? null,
     chats: () => h.chats, search: () => h.search, lane: () => messages.pinLane(), emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
     groups: () => h.hooks.groups?.() ?? { info: () => null }, now: () => h.clock.now,
     client: () => httpsGroups(h.http, groupAuth, (id) => groupDisband?.gone(id), seenGroup) }) ?? null;
@@ -298,7 +300,7 @@ function compose(h, state) {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
     reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels,
     /** MSGR-33.11-DESKTOP: the screenshot composition (null on a pre-fix base), the group GET observer the group clients pass as `seen`, and the platform seam. */
-    screenshots, seenGroup, setPlatform(platform) { state.platform = platform; },
+    screenshots, seenGroup, setPlatform(platform) { state.platform = platform; }, setWindow(window) { state.window = window; },
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
     storyTimers: () => storyTimers.filter((t) => !t.cancelled),
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */

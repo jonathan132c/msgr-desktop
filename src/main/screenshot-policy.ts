@@ -66,7 +66,7 @@ export interface ScreenshotPolicyPorts {
   now(): number;
 }
 export interface ScreenshotPolicy {
-  status(rowRef: string): Omit<ScreenshotStatus, 'schemaVersion' | 'found'> | null;
+  status(rowRef: string): Omit<ScreenshotStatus, 'schemaVersion' | 'found' | 'shielded'> | null;
   set(rowRef: string, on: boolean): Promise<Readonly<{ state: SetState; note: string }>>;
   received(aci: string, doc: PeerScreenshotPolicy): Promise<PolicyResult>;
   relearn(aci: string, timestamp: number): Promise<void>;
@@ -179,7 +179,7 @@ export function createScreenshotPolicy(ports: ScreenshotPolicyPorts): Screenshot
       const m = listed(rowRef), me = own();
       if (!m || !me) return null;
       const locked = ports.lock.lockedConversation(m), name = nameOf(m);
-      let body: Omit<ScreenshotStatus, 'schemaVersion' | 'found' | 'revision'>;
+      let body: Omit<ScreenshotStatus, 'schemaVersion' | 'found' | 'revision' | 'shielded'>;
       if (m.row.kind === 'direct' && m.aci) {
         const store = ports.store(), banner = ports.lock.bannerFor(m.aci);
         body = { kind: 'direct', required: store ? ownShotsRequired(store, m.aci) : false, settable: true, locked, lockTitle: locked ? lockTitle : '',

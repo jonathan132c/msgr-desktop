@@ -8,14 +8,18 @@ import type { MessageSearch } from './search-api.js';
 /**
  * The lock rule and its feedback (MSGR-33.11-DESKTOP), main process only; pure policy over injected ports. Nothing here logs.
  *   - lockedConversation(member): a DIRECT chat is locked while the peer's requirement of this account is on, a GROUP while the
- *     group's flag is on, AND this computer cannot block screenshots (screenshot-protection.ts, false everywhere until
- *     MSGR-33.12-DESKTOP). A record that cannot be read reads LOCKED for a direct or group chat (fail closed: nothing is shown
+ *     group's flag is on, AND this computer cannot block screenshots (screenshot-protection.ts: false on Linux and
+ *     every platform but macOS and Windows, so a chat is never locked where the window's content protection applies). A record that cannot be read reads LOCKED for a direct or group chat (fail closed: nothing is shown
  *     until the state is trustworthy again). Note to Self and any other row are never locked. lockedRef / lockedMessage answer the
  *     same for an opaque chat ref and for a message ref (the boundaries' one injected port); each skips the chat-list build while
  *     nothing at all can be locked. lockedRef reads ONE listed chat (chats.ts listedChat: no row built); lockedMessage asks the
  *     history whether the message is live in a locked chat (search.ts holds(): view-once and system rows included, unlike quotable()).
  *     among(list) is the locked subset of ONE chat-list build, made only when something can be locked (search.run: per call, not per hit),
  *     and stamp() moves whenever the lock inputs may have (the validated record object), so a snapshot built before can re-check.
+ *   - shields(chatRef) (MSGR-33.12-DESKTOP): the chat's requirement applies AND this computer CAN block screenshots, so the window's
+ *     content protection and white cover (screenshot-window.ts, the renderer's screenshot-lock.js) keep it out of one. The same rule as
+ *     the lock (an unreadable record shields: fail closed), the complement on `available()`; Note to Self, an unlisted ref and a
+ *     malformed one never shield. A chat is never both locked and shielded.
  *   - Feedback, DIRECT chats only: evaluate(peerAci) compares this computer's lock state of that chat with the last one it SENT
  *     (an absent record counts as unlocked, so only an already-locked chat reports at install) and, when they differ, queues ONE
  *     screenshotLock 1:1 to the peer's devices over messages.ts pinLane() (the outbox lane, never a sentSync, never to own devices,
@@ -43,6 +47,8 @@ export interface ScreenshotLock {
   lockedConversation(member: ChatMember): boolean;
   lockedRef(chatRef: string): boolean;
   lockedMessage(messageRef: string): boolean;
+  /** MSGR-33.12-DESKTOP: this chat's requirement applies and this computer can block screenshots (protected, not locked). */
+  shields(chatRef: string): boolean;
   /** The locked row refs among `list()`'s chats (one record read); `list` is called only when something can be locked. */
   among(list: () => readonly ChatMember[]): ReadonlySet<string>;
   /** An identity that moves whenever the lock inputs may have moved (a fresh one each call while the record is unreadable). */
@@ -93,6 +99,13 @@ export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock
       if (!isRef(chatRef)) return false;
       const s = read();
       if (nothingLocked(s)) return false;
+      const c = ports.listed(chatRef);
+      return c ? ruleOf(c, s) : false;
+    },
+    shields: (chatRef: string) => {
+      if (!isRef(chatRef) || !available()) return false;
+      const s = read();
+      if (s !== null && !anyOn(s)) return false; // nothing is required anywhere: no chat lookup
       const c = ports.listed(chatRef);
       return c ? ruleOf(c, s) : false;
     },

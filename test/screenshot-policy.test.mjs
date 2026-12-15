@@ -74,7 +74,7 @@ test('MSGR-33.11 AC5: switching off writes ONE "You stopped requiring" row, once
     f.h.clock.now += 1000; await f.call('screenshots.set', { ref, on: false }); await f.settled('off');
     assert.deepEqual((await system(f)).filter((t) => /screenshot/.test(t)), ['You required screenshot blocking', 'You stopped requiring screenshot blocking']);
     assert.equal(peerRequirement(f), undefined, 'the own switch never touches the peer direction');
-    const status = await f.call('screenshots.status', { ref });
+    const status = await f.call('screenshots.status', { ref, open: '' });
     assert.equal(status.found, true); assert.equal(status.kind, 'direct'); assert.equal(status.required, false); assert.equal(status.settable, true);
   } finally { await f.cleanup(); }
 });

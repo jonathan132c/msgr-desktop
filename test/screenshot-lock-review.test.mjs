@@ -32,7 +32,7 @@ function countedChats(f) {
 /** A second composition of the lock over the SAME store, lane and search as main.ts composes it, with the counted chat list. */
 function counted(f) {
   const { builds, chats } = countedChats(f);
-  const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => process.platform, chats, search: () => f.h.search,
+  const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => 'linux', window: () => null, chats, search: () => f.h.search,
     lane: () => f.messages.pinLane(), emit: (event) => f.h.account.emit(event), exclusive: (work) => f.h.sync.exclusive(work), groups: () => ({ info: () => null }),
     now: () => f.h.clock.now, client: () => null });
   // The search boundary's lock reader as main.ts passes it (a pre-fix base only has the per-ref reader).
@@ -69,7 +69,7 @@ test('MSGR-33.11 R1 / R3: a view-once message of a locked chat gets no thumbnail
     assert.ok(open.count >= 2); assert.equal(searched.count, 1);
     assert.equal((await call('messages.list', { index: 0 })).found, true); assert.equal((await call('search.result', { index: 0 })).found, true);
     f.h.clock.now += 1000; await deliverFrom(f, a1, policy(f.h.clock.now, true));
-    assert.equal((await f.call('screenshots.status', { ref })).locked, true);
+    assert.equal((await f.call('screenshots.status', { ref, open: '' })).locked, true);
     calls.length = 0;
     assert.deepEqual(await media(), ['protected', 'protected', 'protected', false], 'R1: the view-once media of the locked chat is protected');
     assert.deepEqual(calls, [], 'R1: no media service was reached');

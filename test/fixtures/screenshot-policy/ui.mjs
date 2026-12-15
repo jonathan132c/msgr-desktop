@@ -13,6 +13,7 @@ class Element {
   constructor(id, tag = 'div') {
     this.id = id; this.tagName = tag.toUpperCase(); this.hidden = false; this.disabled = false; this.children = []; this.parentNode = null;
     this.dataset = {}; this.attributes = new Map(); this.listeners = new Map(); this._text = '';
+    this.className = ''; this.style = {}; this.offsetTop = 0; this.offsetHeight = 0; // MSGR-33.12: the cover's CSSOM top reads the header's box
   }
   get textContent() { return this._text; }
   set textContent(v) { this._text = String(v); }
@@ -21,31 +22,35 @@ class Element {
   addEventListener(type, fn) { (this.listeners.get(type) ?? this.listeners.set(type, []).get(type)).push(fn); }
   append(child) { child.parentNode = this; this.children.push(child); }
   /** A bubbling event: the target's listeners, then each ancestor's. Resolves once every async listener settled. */
-  async dispatch(type, { isTrusted = true } = {}) {
-    const event = { type, isTrusted, target: this }, pending = [];
+  async dispatch(type, { isTrusted = true, ...init } = {}) {
+    const event = { type, isTrusted, target: this, ...init }, pending = [];
     for (let node = this; node; node = node.parentNode) for (const fn of node.listeners.get(type) ?? []) pending.push(fn(event));
     await Promise.all(pending);
   }
 }
 
 /** The page: `order` is the conversation column's DOM order (what "above the composer" is judged on). */
-export async function loadScreenshotUi(answer, { rowsOnPage = true } = {}) {
+export async function loadScreenshotUi(answer, { rowsOnPage = true, focused: startFocused = true } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const source = await readFile(new URL('screenshot-lock.js', dir), 'utf8').catch(() => '');
   const byId = new Map(), el = (id, tag) => { const e = new Element(id, tag); byId.set(id, e); return e; };
-  const conversation = el('conversation', 'section'), rows = el('chat-rows');
+  const conversation = el('conversation', 'section'), rows = el('chat-rows'), columns = el('columns');
+  columns.append(conversation);
   const names = ['conversation-head', 'transcript', 'transcript-jump', 'screenshot-lock-card', 'screenshot-lock-title', 'screenshot-lock-body', 'composer-quote',
     'composer-preview', 'screenshot-banner', 'composer-note', 'composer'];
   for (const id of names) el(id, id === 'screenshot-banner' || id.endsWith('title') || id.endsWith('body') || id === 'composer-note' ? 'p' : 'div');
   for (const id of ['transcript-jump', 'composer-quote', 'composer-preview', 'composer-note', 'screenshot-lock-card', 'screenshot-banner']) byId.get(id).hidden = true;
   const order = ['conversation-head', 'transcript', 'transcript-jump', 'screenshot-lock-card', 'composer-quote', 'composer-preview', 'screenshot-banner', 'composer-note', 'composer'];
   for (const id of order) conversation.append(byId.get(id));
+  byId.get('conversation-head').className = 'conversation-head'; byId.get('conversation-head').offsetTop = 0; byId.get('conversation-head').offsetHeight = 56;
   byId.get('screenshot-lock-card').append(byId.get('screenshot-lock-title')); byId.get('screenshot-lock-card').append(byId.get('screenshot-lock-body'));
   const direct = el('contact-profile-shots', 'button'), group = el('group-shots-switch', 'button'), groupBox = el('group-shots'), note = el('group-shots-note', 'p');
   direct.disabled = true; group.disabled = true; groupBox.hidden = true; note.hidden = true; direct.setAttribute('aria-checked', 'false'); group.setAttribute('aria-checked', 'false');
   groupBox.append(group);
-  const calls = [], timers = [], document = new Element('document'), window = { msgr: { invoke: async (channel, payload) => { calls.push({ channel, payload }); return answer(channel, payload); } } };
-  Object.assign(document, { hidden: false, getElementById: (id) => byId.get(id) ?? null });
+  // MSGR-33.12: `window` is an event target (blur / focus), `document` also takes keydown / keyup and answers hasFocus() and createElement().
+  let focused = startFocused;
+  const calls = [], timers = [], document = new Element('document'), window = Object.assign(new Element('window'), { msgr: { invoke: async (channel, payload) => { calls.push({ channel, payload }); return answer(channel, payload); } } });
+  Object.assign(document, { hidden: false, getElementById: (id) => byId.get(id) ?? null, hasFocus: () => focused, createElement: (tag) => new Element('', tag) });
   const context = vm.createContext({ document, window, console, Promise, String, Array, Number, Symbol, Object, Set, Math,
     setTimeout: (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return t; }, clearTimeout: (t) => { if (t) t.cancelled = true; } });
   if (rowsOnPage) vm.runInContext(source, context);
@@ -75,5 +80,19 @@ export async function loadScreenshotUi(answer, { rowsOnPage = true } = {}) {
     /** Fires every armed, not cancelled timer once (the script's poll), then settles. */
     async tick() { const due = timers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); await settle(); },
     armed: () => timers.filter((t) => !t.cancelled).length,
-    setHidden(value) { document.hidden = value; return document.dispatch('visibilitychange'); } };
+    setHidden(value) { document.hidden = value; return document.dispatch('visibilitychange'); },
+    // MSGR-33.12: the window loses / regains focus, a key goes down / up, and preview columns (each a section carrying data-ref and a header)
+    // are put in #columns beside the active conversation (refs [] removes them).
+    columns,
+    blur() { focused = false; return window.dispatch('blur'); },
+    focus() { focused = true; return window.dispatch('focus'); },
+    key(type, init = {}) { return document.dispatch(type, { key: '', code: '', metaKey: false, shiftKey: false, ctrlKey: false, isTrusted: true, ...init }); },
+    openColumns(refs) {
+      columns.children.splice(0, columns.children.length, conversation);
+      for (const ref of refs) {
+        const node = new Element(`column-${ref}`, 'section'), head = new Element(`head-${ref}`, 'header');
+        node.className = 'conversation column column-preview'; node.dataset.ref = ref; head.className = 'conversation-head'; head.offsetHeight = 56;
+        node.append(head); node.parentNode = columns; columns.children.push(node);
+      }
+    } };
 }

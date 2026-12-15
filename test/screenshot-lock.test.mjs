@@ -1,5 +1,5 @@
 // MSGR-33.11-DESKTOP AC7 and AC8 (main side) through the production path: a peer's screenshotPolicy arrives as a real libsignal frame, the
-// lock rule (screenshot-lock.ts, protection unavailable on every platform until MSGR-33.12-DESKTOP) puts the direct chat in its locked
+// lock rule (screenshot-lock.ts, on the harness's default platform 'linux', where protection is unavailable) puts the direct chat in its locked
 // state, and the feedback leaves ONLY as one 1:1 screenshotLock over messages.ts pinLane() to the peer's devices (never a sentSync, never
 // to a group); a peer's screenshotLock arrives the same way and drives the banner screenshots.status answers. Only the network edge and the
 // clock are controlled (fixtures/messages/harness.mjs); every wait is on a production settled() signal.
@@ -23,10 +23,11 @@ async function paired() {
 }
 const deliverFrom = async (f, device, doc, options = {}) => f.deliver([await f.frame(device, doc, { timestamp: f.h.clock.now, ...options })]);
 
-test('MSGR-33.11 AC4(d): screenshotProtectionAvailable is false for every platform until MSGR-33.12-DESKTOP', async () => {
-  // Read through the namespace (a pre-fix base has no module: the assertion is red there, not the load).
+test('MSGR-33.12 AC3 (supersedes MSGR-33.11 AC4(d)): screenshotProtectionAvailable is false on linux and every other platform, true on darwin and win32', async () => {
+  // Read through the namespace (a pre-fix base answers false for darwin / win32: the assertion is red there, not the load).
   const protection = await import('../dist/main/screenshot-protection.js').catch(() => ({}));
-  for (const platform of ['darwin', 'win32', 'linux', 'freebsd', '']) assert.equal(protection.screenshotProtectionAvailable?.(platform), false, platform);
+  for (const platform of ['linux', 'freebsd', 'aix', '']) assert.equal(protection.screenshotProtectionAvailable?.(platform), false, platform);
+  for (const platform of ['darwin', 'win32']) assert.equal(protection.screenshotProtectionAvailable?.(platform), true, platform);
 });
 
 test('MSGR-33.11 AC7: a direct chat that becomes locked sends exactly ONE screenshotLock true to the peer\'s devices, none to own devices or a group; unlocking sends ONE false; a re-evaluation sends none', async () => {
@@ -81,7 +82,7 @@ test('MSGR-33.11 AC8: a screenshotLock from one of the peer\'s devices shows the
   try {
     const a1 = f.device(alice, 1), a2 = f.device(alice, 2);
     await pairSecond(f, a2);
-    const ref = await f.ref(ALICE), banner = async () => (await f.call('screenshots.status', { ref })).banner;
+    const ref = await f.ref(ALICE), banner = async () => (await f.call('screenshots.status', { ref, open: '' })).banner;
     assert.equal(await banner(), '');
     const rows = (await history(f)).length, unread = (await f.call('chats.list', { index: 0 })).unreadCount;
     await deliverFrom(f, a2, lockDoc(T, true));
@@ -95,7 +96,7 @@ test('MSGR-33.11 AC8: a screenshotLock from one of the peer\'s devices shows the
     // Neither document is a row, an unread count or a notification, and the chat is not locked for this computer.
     assert.equal((await history(f)).length, rows); assert.equal((await f.call('chats.list', { index: 0 })).unreadCount, unread);
     assert.equal(f.osNotifications.length, 0); assert.equal((await f.call('notify.next')).found, false);
-    assert.equal((await f.call('screenshots.status', { ref })).locked, false);
+    assert.equal((await f.call('screenshots.status', { ref, open: '' })).locked, false);
     // Sending still works while the banner shows.
     f.h.clock.now += 1000;
     const before = f.puts(alice).filter((p) => p.status === 200).length;

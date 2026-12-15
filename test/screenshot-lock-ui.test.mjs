@@ -12,7 +12,7 @@ import { alice, groupId, messagesFixture } from './fixtures/messages/harness.mjs
 import { loadScreenshotUi } from './fixtures/screenshot-policy/ui.mjs';
 
 const REF = 'a'.repeat(32), T = 1_800_000_000_000;
-const status = (extra = {}) => ({ schemaVersion: 1, found: true, kind: 'direct', required: false, settable: true, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 1, ...extra });
+const status = (extra = {}) => ({ schemaVersion: 1, found: true, kind: 'direct', required: false, settable: true, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 1, shielded: false, ...extra });
 const lockedStatus = (extra = {}) => status({ locked: true, lockTitle: 'This computer can\'t block screenshots', lockBody: 'Mara only shares this chat with devices that block screenshots.', ...extra });
 const page = (current) => loadScreenshotUi(async (channel) => (channel === 'screenshots.status' ? current.value : { schemaVersion: 1, done: false, state: 'unavailable', note: '' }));
 
@@ -41,7 +41,7 @@ test('MSGR-33.11 AC4 (renderer): a locked group shows the group body; a found:fa
   assert.equal(ui.by('screenshot-lock-body').textContent, 'This group\'s admins only share it with devices that block screenshots.');
   current.value = { garbage: true }; await ui.tick();
   assert.equal(ui.by('screenshot-lock-card').hidden, false, 'an unreadable answer never invents an unlock');
-  current.value = { schemaVersion: 1, found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0 }; await ui.tick();
+  current.value = { schemaVersion: 1, found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0, shielded: false }; await ui.tick();
   assert.equal(ui.by('screenshot-lock-card').hidden, true); assert.equal(ui.by('transcript').hidden, false);
 });
 
