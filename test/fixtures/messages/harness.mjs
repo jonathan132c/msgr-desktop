@@ -219,7 +219,7 @@ function compose(h, state) {
   const reactionNotes = reactionNotifyModule.createReactionNotifier?.({ members: () => h.chats.members(), history: () => h.search,
     attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
     focused: () => notifyWindow.focused, notify: (title, body) => { osNotifications.push({ title, body }); return { close: () => { closedNotifications.push({ title, body }); } }; },
-    locked: (member) => screenshots?.lockedMember(member) ?? false }) ?? null;
+    locked: (member) => (screenshots?.redactedMember ?? screenshots?.lockedMember)?.(member) ?? false }) ?? null;
   if (reactionNotes) gate.reactionNotify = (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome);
   // MSGR-33.14-DESKTOP: the group wipe and the disband service composed as main.ts composes them (the same store, lane, search, chat
   // list, mailbox, stories and notifier; the group client is the production httpsGroups over the harness's http with its gone()
@@ -273,7 +273,7 @@ function compose(h, state) {
   // MSGR-30.3-DESKTOP: and the safety numbers' verifiedPeers() for each row's `verified`, the same `() => safety` main.ts passes.
   // MSGR-33.11-DESKTOP: the lock readers main.ts passes each content boundary (absent on a pre-fix base: nothing is ever locked).
   const lockedRef = (ref) => screenshots?.lockedRef(ref) ?? false;
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing, () => safety, () => null, () => screenshots?.lockedMember ?? null), ...messageDeleteBoundary(() => deletes),
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing, () => safety, () => null, () => screenshots?.lockedMember ?? null, () => screenshots?.redactedMember ?? null), ...messageDeleteBoundary(() => deletes),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci, () => 0, screenshots?.searchLocks),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now, lockedRef), ...(state.typing ? typingBoundary(() => typing) : {}),

@@ -213,6 +213,77 @@ test('MSGR-33.12 R14: the status request grammar refuses whole: a malformed ref 
   } finally { await f.cleanup(); }
 });
 
+/** messagesFixture on `platform` with a fake window, paired, Alice's chat holding the canary text. */
+async function canaryChat(platform, window = fakeWindow()) {
+  const f = await messagesFixture();
+  try {
+    f.setPlatform(platform); f.setWindow(window);
+    const a1 = f.device(alice, 1); await f.pairWith(a1);
+    const ref = await f.ref(ALICE);
+    f.h.clock.now += 1000; await deliverFrom(f, a1, { v: 1, kind: 'text', timestamp: f.h.clock.now, body: CANARY });
+    return { f, a1, ref, window };
+  } catch (error) { await f.cleanup().catch(() => undefined); throw error; }
+}
+const searchCanary = async (f) => {
+  const run = await f.call('search.run', { text: 'canary', chatRef: '' }), out = [];
+  for (let index = 0; index < run.count; index++) out.push(await f.call('search.result', { index }));
+  return out;
+};
+
+for (const platform of ['darwin', 'win32']) {
+  test(`MSGR-33.12 review 1 (${platform}): search keeps a protected chat's hits out (no title or snippet reaches an unprotected window), and a snapshot taken before re-checks`, async () => {
+    const { f, ref, window } = await canaryChat(platform);
+    try {
+      assert.equal((await searchCanary(f)).length, 1, 'control: the unprotected chat is searchable');
+      await f.call('search.run', { text: 'canary', chatRef: '' });  // a snapshot built before the requirement
+      await peerPolicy(f, true);
+      const stale = await f.call('search.result', { index: 0 });
+      assert.equal(stale.found, false, 'the earlier snapshot re-checks'); assert.equal(JSON.stringify(stale).includes('canary'), false);
+      assert.deepEqual(await searchCanary(f), [], 'search.run drops the protected chat');
+      assert.deepEqual(await searchCanary(f).then(() => window.calls), [], 'search never turns protection on: nothing was shown');
+      assert.notEqual((await f.call('messages.open', { chatRef: ref, messageRef: '' })).revision, 'locked', 'the chat itself still opens (protected, not locked)');
+    } finally { await f.cleanup(); }
+  });
+}
+
+test('MSGR-33.12 review 3: on macOS a protected chat\'s draft preview and a reaction notification body stay redacted, as when it was locked', async () => {
+  const { f, a1, ref } = await canaryChat('darwin');
+  try {
+    const own = f.h.ctx.aci;
+    f.h.clock.now += 1000; const sent = f.h.clock.now;
+    await f.call('messages.send', { ref, text: 'mine', quoteRef: '' }); await f.settled('sent');
+    await f.reads(f.device(alice, 1)); await f.reads(f.device(alice, 2));
+    await f.call('drafts.set', { ref, text: 'secret draft' });
+    await peerPolicy(f, true);
+    const status = await f.call('chats.status'), rows = [];
+    for (let index = 0; index < status.rows; index++) rows.push(await f.call('chats.list', { index }));
+    const row = rows.find((r) => r.ref === ref);
+    assert.equal(row.locked, false, 'not locked on macOS'); assert.equal(row.draftPreview, '', 'the draft is withheld from the list');
+    f.notifyWindow.focused = false;
+    f.h.clock.now += 1000;
+    await deliverFrom(f, a1, { v: 1, kind: 'reaction', timestamp: f.h.clock.now, targetTimestamp: sent, targetAuthorAci: own, emoji: '\u{2764}', remove: false });
+    assert.deepEqual(f.osNotifications.at(-1), { title: ALICE, body: 'New message' });
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-33.12 review 4: a window whose protection cannot be applied fails CLOSED: the protected chat locks (card, no rows) until protection holds', async () => {
+  const broken = fakeWindow({ setContentProtection() { throw new Error('boom'); } });
+  const { f, ref } = await canaryChat('darwin', broken);
+  try {
+    await peerPolicy(f, true);
+    const open = await f.call('messages.open', { chatRef: ref, messageRef: '' });
+    assert.equal(open.count, 0, 'no row is served'); assert.equal(open.revision, 'locked');
+    const s = await f.call('screenshots.status', { ref, open: '' });
+    assert.equal(s.shielded, false); assert.equal(s.locked, true); assert.match(s.lockBody, /only shares this chat with devices that block screenshots/);
+    const good = fakeWindow(); f.setWindow(good);
+    const again = await f.call('screenshots.status', { ref, open: '' });
+    assert.equal(again.shielded, true); assert.equal(again.locked, false); assert.deepEqual(good.calls, [true]);
+    const reopened = await f.call('messages.open', { chatRef: ref, messageRef: '' }), texts = [];
+    for (let index = 0; index < reopened.count; index++) texts.push((await f.call('messages.list', { index })).text);
+    assert.ok(texts.includes(CANARY), 'protection holds: the content is served');
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-33.12 R4: screenshot-window.ts calls setContentProtection only on a change per window, starts a new window unprotected, and a throwing or destroyed window changes nothing', async () => {
   const { createScreenshotShield } = await import('../dist/main/screenshot-window.js').catch(() => ({}));
   assert.equal(typeof createScreenshotShield, 'function');
@@ -225,7 +296,9 @@ test('MSGR-33.12 R4: screenshot-window.ts calls setContentProtection only on a c
   assert.equal(shield.apply(false), false); assert.deepEqual(two.calls, [true, false]);
   two.destroyed = true; assert.equal(shield.apply(true), false); assert.equal(shield.current(), false); assert.deepEqual(two.calls, [true, false]);
   const bad = fakeWindow({ setContentProtection() { throw new Error('boom'); } }); current = bad;
-  assert.equal(shield.apply(true), false); assert.equal(shield.current(), false);
+  assert.equal(shield.apply(true), false); assert.equal(shield.current(), false); assert.equal(shield.failed(), true, 'a refused ON is remembered');
+  assert.equal(shield.apply(false), false); assert.equal(shield.failed(), true, 'turning off does not clear it');
+  current = one; assert.equal(shield.apply(true), true); assert.equal(shield.failed(), false, 'an applied ON clears it');
   current = null; assert.equal(shield.apply(true), false); assert.equal(shield.current(), false);
   const throwing = createScreenshotShield({ window: () => { throw new Error('no window'); } });
   assert.equal(throwing.apply(true), false); assert.equal(throwing.current(), false);

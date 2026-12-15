@@ -529,7 +529,7 @@ const linkPreviews = createLinkPreviews({ enabled: () => linkPreviewsOn(openStor
 const pins = createPins({ members: () => chats.members(), lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event) });
 // Reaction notifications (MSGR-19.6-DESKTOP): composed here from the decrypted reaction and the encrypted history; window
 // unfocused = ONE main-process OS Notification (no renderer permission), focused = ONE pending in-window toast (notify.next).
-const reactionNotes = createReactionNotifier({ members: () => chats.members(), history: () => search, locked: (member) => screenshots.lockedMember(member), // MSGR-33.11-DESKTOP: a locked chat's notification body is "New message"
+const reactionNotes = createReactionNotifier({ members: () => chats.members(), history: () => search, locked: (member) => screenshots.redactedMember(member), // MSGR-33.11/33.12-DESKTOP: a locked or protected chat's notification body is "New message"
   attachmentKind: (ref) => (openStore ? attachmentKind(openStore, ref) : null),
   focused: () => mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused(),
   notify: (title, body) => { if (!Notification.isSupported()) return undefined; const n = new Notification({ title, body }); n.show(); return n; } });
@@ -627,7 +627,7 @@ void app.whenReady().then(async () => {
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
-    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing, () => safety, () => profiles, () => screenshots.lockedMember), ...profileBoundary({ profiles: () => profiles, store: () => openStore, chats: () => chats, own: ownAci, protection }),
+    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing, () => safety, () => profiles, () => screenshots.lockedMember, () => screenshots.redactedMember), ...profileBoundary({ profiles: () => profiles, store: () => openStore, chats: () => chats, own: ownAci, protection }),
     ...profileEditBoundary(() => profileEdit), ...groupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groups : null)),
     ...groupMembersBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupMembers : null)),
     ...groupDisbandBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupDisbander : null)),

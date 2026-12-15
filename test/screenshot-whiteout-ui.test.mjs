@@ -175,3 +175,12 @@ test('MSGR-33.12 AC2: the cover is opaque white over the column below its header
   assert.deepEqual([...js.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]).sort(), ['screenshots.set', 'screenshots.status']);
   assert.equal(/\bwindow\.[A-Za-z_]+\s*=[^=]/.test(js), false, 'no global assigned');
 });
+
+test('MSGR-33.12 review 2: the full-window image viewer (fixed, outside #columns, painted over the column covers) is hidden while a cover is on', async () => {
+  const css = await readFile(new URL('../src/renderer/screenshot-lock.css', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8'), ws = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
+  // The premise: #viewer is a fixed full-window overlay that comes after #columns, so a column's cover cannot sit above it.
+  assert.match(ws, /\.viewer\s*\{[^}]*position:\s*fixed/); assert.ok(html.indexOf('id="viewer"') > html.indexOf('id="columns"'));
+  const rule = css.match(/body:has\(#columns\[data-whiteout="on"\]\)\s+#viewer\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /visibility:\s*hidden/, 'the viewer is hidden while #columns says the cover is on');
+});

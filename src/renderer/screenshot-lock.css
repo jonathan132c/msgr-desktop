@@ -16,6 +16,9 @@
 .columns > .column { position: relative; }
 .screenshot-whiteout { position: absolute; left: 0; right: 0; bottom: 0; background: white; opacity: 1; z-index: 3; pointer-events: none; }
 .screenshot-whiteout[hidden] { display: none; }
+/* The image viewer (workspace.css .viewer) is a fixed full-window overlay after #columns at the same z-index, so it paints over every column
+   cover; while a cover is on (#columns data-whiteout, screenshot-lock.js) it is hidden instead, so a protected chat's photo is whited out too. */
+body:has(#columns[data-whiteout="on"]) #viewer { visibility: hidden; }
 button.shots-switch { width: 100%; min-height: var(--size-control); border: 0; background: none; color: var(--color-text); font: inherit; text-align: left;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 button.shots-switch:disabled { color: var(--color-muted); }
