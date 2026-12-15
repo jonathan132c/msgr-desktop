@@ -34,6 +34,10 @@
   if (!bridge || !rows || !transcript || !composer || !card || !title || !body || !banner) return;
   const pollMs = 1000;
   // What a lock hides (and shows again): the transcript's pieces and the composer's own wrappers, each only if THIS script hid it.
+  // MSGR-11.269 nit 4: #typing / #typing-live are deliberately NOT covered here. typing.js owns #typing.hidden and shows it again on a phrase
+  // change, so a hide by this script would be undone on the next typing poll, and cover(false) would un-hide a row typing.js emptied
+  // meanwhile; #typing-live must stay in the tree (MSGR-14.3). The main process answers a locked chat's typing.status inactive instead
+  // (typing-boundary.ts), and typing.js then hides #typing and empties #typing-live itself.
   const covered = [transcript, by('transcript-jump'), by('composer-quote'), by('composer-preview'), by('composer-note'), composer].filter((n) => n);
   const hiddenByUs = new Set();
   const str = (v) => (typeof v === 'string' ? v : '');
@@ -104,8 +108,11 @@
     paintSwitch(direct, found && a.kind === 'direct' && a.required, found && a.kind === 'direct' && a.settable);
     const mayGroup = found && a.kind === 'group' && a.settable === true;
     if (groupBox) groupBox.hidden = !mayGroup;
+    // MSGR-11.269 nit 5: read `refused` BEFORE paintSwitch resets data-state to idle (reading it after never saw 'refused'). The note then
+    // survives the one paint that follows a 403 and is cleared whenever another chat is painted (`shown` is still the previous ref here).
+    const refused = group?.dataset.state === 'refused';
     paintSwitch(group, found && a.kind === 'group' && a.required, mayGroup);
-    if (!mayGroup && groupNote && group?.dataset.state !== 'refused') { groupNote.hidden = true; write(groupNote, ''); }
+    if (groupNote && (ref !== shown || (!mayGroup && !refused))) { groupNote.hidden = true; write(groupNote, ''); }
     shown = ref;
     shielded = a !== null && a.shielded === true; paintCover();
   };

@@ -137,7 +137,8 @@
     // and group rows; a group row's phrase is its composingPhrase, "Ines is typing" / "Ines and Jonas are typing" / "3 people are typing").
     p.label = [title, verified ? 'verified' : '', shots ? 'allows screenshots' : '', locked ? 'locked' : '', time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
     const group = d.kind === 'group' && typeof r.composingPhrase === 'string' && r.composingPhrase !== '';
-    p.typing = r.composing === true && (d.kind === 'direct' || group);
+    // MSGR-11.269 nit 3: typing never replaces "Locked: screenshots allowed" (the main process withholds it for a locked row; re-checked here).
+    p.typing = !locked && r.composing === true && (d.kind === 'direct' || group);
     p.phrase = group ? r.composingPhrase : 'typing';
     swapTyping(p);
     p.row.setAttribute('aria-label', named(p));

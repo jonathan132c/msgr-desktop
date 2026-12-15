@@ -51,7 +51,7 @@ const preview = (text: string) => {
 type ListView = CapabilityContract['chats.list']['response'];
 const view = (r: ChatRow, now: number, activity: number, phrase: string | undefined, verified: boolean, allowsShots: boolean, locked: boolean, redacted: boolean): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title,
   kind: r.kind, onTop: r.pinned, timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: locked || redacted ? '' : preview(r.draft), activity,
-  composing: phrase !== undefined, composingPhrase: phrase ?? '', verified, allowsShots, locked });
+  composing: !locked && phrase !== undefined, composingPhrase: locked ? '' : phrase ?? '', verified, allowsShots, locked });
 const missing: ListView = Object.freeze({ schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '', unreadCount: 0,
   mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false, allowsShots: false, locked: false });
 /**
@@ -61,6 +61,8 @@ const missing: ListView = Object.freeze({ schemaVersion: 1, found: false, ref: '
  * preview is withheld (''), so the renderer shows only its own "Locked: screenshots allowed" copy. MSGR-33.12-DESKTOP: the optional
  * `redacted` reader (screenshot-lock.ts requires(): the requirement applies, locked OR protected) withholds the draft preview too, since
  * the list stays visible while the window's content protection is off; a reader that throws withholds it (fail closed).
+ * MSGR-11.269 nit 3: a LOCKED row's typing is withheld the same way (composing false, composingPhrase ''), so typing never replaces the
+ * lock copy; the revision digest already covers the rows, so typing in a locked row moves none.
  */
 export type ChatsLocked = (member: ChatMember) => boolean;
 /** MSGR-22.5-DESKTOP: the typing service's chat-list read (MSGR-22.3-DESKTOP: typing.ts rowViews(), ref -> group phrase or ''). */
