@@ -25,7 +25,9 @@ const refused = () => new Error('preview refused');
 const minGenerateIntervalMs = 1000;
 
 export function linkPreviewBoundary(previews: () => LinkPreviews, search: () => MessageSearch, chats: () => Chats,
-  draft: (ref: string) => string | null, now: () => number)
+  draft: (ref: string) => string | null, now: () => number,
+  /** MSGR-33.11-DESKTOP: a LOCKED chat's stored card is refused whole (its message is never read). */
+  locked: (chatRef: string) => boolean = () => false)
   : CapabilityHandlersFor<'preview.generate' | 'preview.cancel' | 'preview.card'> {
   let last = Number.NEGATIVE_INFINITY;
   return Object.freeze({
@@ -45,7 +47,7 @@ export function linkPreviewBoundary(previews: () => LinkPreviews, search: () => 
       return { schemaVersion: 1, done: true };
     },
     'preview.card': ({ chatRef, messageRef }: { chatRef: string; messageRef: string }) => {
-      if (!isRef(chatRef) || !isRef(messageRef) || !chats().rows().some((r) => r.ref === chatRef)) throw refused();
+      if (!isRef(chatRef) || !isRef(messageRef) || !chats().rows().some((r) => r.ref === chatRef) || locked(chatRef)) throw refused();
       // One stored message, read without re-framing the open transcript (a card ask never evicts messages.open's frame). A
       // view-once message (an attachment, never asked for a card) is not readable here and is refused like an unknown one.
       const m = search().quotable(chatRef, messageRef);

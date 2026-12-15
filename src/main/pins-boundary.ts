@@ -19,14 +19,17 @@ import type { CapabilityHandlersFor } from './security.js';
  * It returns no aci, number, hash, conversation id, message id or key. Nothing logs.
  */
 const missing = { found: false, messageRef: '', text: '', timeLabel: '' } as const;
-export function pinsBoundary(pins: () => Pins, now: () => number): CapabilityHandlersFor<'messages.pin' | 'messages.pins'> {
+/** `locked` (MSGR-33.11-DESKTOP): a LOCKED chat's pinned banner is empty (no count, text or ref) and a pin there is `unavailable`. */
+export function pinsBoundary(pins: () => Pins, now: () => number, locked: (ref: string) => boolean = () => false): CapabilityHandlersFor<'messages.pin' | 'messages.pins'> {
   return Object.freeze({
     'messages.pin': async ({ ref, messageRef, on, replace }: { ref: string; messageRef: string; on: boolean; replace: boolean }) => {
+      if (locked(ref)) return { schemaVersion: 1, applied: false, state: 'unavailable' };
       const { state } = await pins().pin(ref, messageRef, on, replace);
       return { schemaVersion: 1, applied: state === 'queued' || state === 'waiting' || state === 'held', state };
     },
     'messages.pins': ({ ref, index }: { ref: string; index: number }) => {
       if (!Number.isInteger(index) || index < 0) throw new Error('pins refused');
+      if (locked(ref)) return { schemaVersion: 1, count: 0, revision: '0', ...missing };
       const { items, revision } = pins().view(ref), m = items[index];
       return { schemaVersion: 1, count: items.length, revision, ...(m ? { found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, now()) } : missing) };
     },

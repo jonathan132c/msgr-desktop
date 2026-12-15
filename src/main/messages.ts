@@ -402,7 +402,7 @@ export function createMessages(ports: MessagePorts): Messages {
       // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it).
       // MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too (MSGR-33.14: story / groupDisband -> handOffDocument).
       if ((e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story')) refusal = doc === null ? 'malformed' : 'unsupported';
-      else if (doc?.kind === 'story' || doc?.kind === 'groupDisband') refusal = await handOffDocument(ports, aci, doc, verdict.group);
+      else if (doc?.kind === 'story' || doc?.kind === 'groupDisband' || doc?.kind === 'screenshotPolicy' || doc?.kind === 'screenshotLock') refusal = await handOffDocument(ports, aci, doc, verdict.group, from); // MSGR-33.11: 1:1 only
       else try {
         if (disbandedMessage(r, aci, doc, verdict.group)) { /* keep the ratchet advance only */ }
         else if (doc?.kind === 'text' && verdict.conversation !== null) {
@@ -410,7 +410,7 @@ export function createMessages(ports: MessagePorts): Messages {
           // only when its url is one of the body's links (sanitized, its image pointer never fetched: nothing contacts the linked site).
           await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null,
             false, doc.linkPreview ? receivedCard(doc.body, doc.linkPreview) : null);
-          if (doc.profileKey) await ports.learnedProfile?.(aci, doc.profileKey);
+          if (doc.profileKey) await ports.learnedProfile?.(aci, doc.profileKey); if (doc.blockScreenshotters === true && verdict.group === null) await ports.screenshots()?.relearn(aci, doc.timestamp); // MSGR-33.11-DESKTOP: a text restating the requirement (no row)
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
           // MSGR-22.3-DESKTOP: a groupId typing goes ONLY to that group's entry (messages-group.ts groupTypingConversation), never the 1:1 one.
@@ -502,7 +502,8 @@ export function createMessages(ports: MessagePorts): Messages {
       // MSGR-14.16-DESKTOP: the chat's staged card is consumed by every send; a group text carries none (the published rule).
       const taken = ports.previews?.()?.take(m.row.ref, text) ?? null, card = m.row.kind === 'direct' ? taken : null;
       const own = r.ctx.aci, timestamp = stamp(), timer = m.timerSeconds;
-      const doc = encodeText(timestamp, text, timer, quote, card), id = messageKey(own, timestamp);
+      // MSGR-33.11-DESKTOP: while this account requires the DIRECT peer to block screenshots every text restates it; a group text never does.
+      const doc = encodeText(timestamp, text, timer, quote, card, m.row.kind === 'direct' && !!m.aci && ports.screenshots()?.ownRequired(m.aci) === true), id = messageKey(own, timestamp);
       await history.recordMessageHistory([{ conversationId: m.id, id, at: timestamp, outgoing: true, text, expiresAt: timer > 0 ? timestamp + timer * 1000 : null,
         quote: quote ? messageKey(quote.authorAci, quote.timestamp) : null, ...(card ? { preview: storedCard(card) } : {}), ...(m.row.kind !== 'noteToSelf' ? { sending: true as const } : {}) }]);
       await chats.recordConversationActivity(m.id, { at: timestamp, unreadCount: 0, mentioned: false });

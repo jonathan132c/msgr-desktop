@@ -1,0 +1,79 @@
+// TEST BUILD ONLY (MSGR-33.11-DESKTOP): loads the production renderer script src/renderer/screenshot-lock.js verbatim into a vm context
+// over a minimal DOM shaped like index.html's conversation (header, #transcript, #screenshot-lock-card, #screenshot-banner, the composer),
+// the chat rows and the two switches. It models only what the script touches: getElementById, dataset, attributes, hidden / disabled,
+// textContent, children (document order is the array order of `order`), bubbling click events with `isTrusted`, document.hidden +
+// visibilitychange and CONTROLLED timers (tick()). The bridge is `answer(channel, payload)`; every call is recorded. The DOM does no
+// layout: presence, order and hidden state are what it can prove; the measured geometry is not claimed here. MSGR_RENDERER_SRC (a directory)
+// replaces src/renderer as the script source, so the pre-fix renderer (no such file) can be run against this suite.
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import vm from 'node:vm';
+
+class Element {
+  constructor(id, tag = 'div') {
+    this.id = id; this.tagName = tag.toUpperCase(); this.hidden = false; this.disabled = false; this.children = []; this.parentNode = null;
+    this.dataset = {}; this.attributes = new Map(); this.listeners = new Map(); this._text = '';
+  }
+  get textContent() { return this._text; }
+  set textContent(v) { this._text = String(v); }
+  getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  addEventListener(type, fn) { (this.listeners.get(type) ?? this.listeners.set(type, []).get(type)).push(fn); }
+  append(child) { child.parentNode = this; this.children.push(child); }
+  /** A bubbling event: the target's listeners, then each ancestor's. Resolves once every async listener settled. */
+  async dispatch(type, { isTrusted = true } = {}) {
+    const event = { type, isTrusted, target: this }, pending = [];
+    for (let node = this; node; node = node.parentNode) for (const fn of node.listeners.get(type) ?? []) pending.push(fn(event));
+    await Promise.all(pending);
+  }
+}
+
+/** The page: `order` is the conversation column's DOM order (what "above the composer" is judged on). */
+export async function loadScreenshotUi(answer, { rowsOnPage = true } = {}) {
+  const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
+  const source = await readFile(new URL('screenshot-lock.js', dir), 'utf8').catch(() => '');
+  const byId = new Map(), el = (id, tag) => { const e = new Element(id, tag); byId.set(id, e); return e; };
+  const conversation = el('conversation', 'section'), rows = el('chat-rows');
+  const names = ['conversation-head', 'transcript', 'transcript-jump', 'screenshot-lock-card', 'screenshot-lock-title', 'screenshot-lock-body', 'composer-quote',
+    'composer-preview', 'screenshot-banner', 'composer-note', 'composer'];
+  for (const id of names) el(id, id === 'screenshot-banner' || id.endsWith('title') || id.endsWith('body') || id === 'composer-note' ? 'p' : 'div');
+  for (const id of ['transcript-jump', 'composer-quote', 'composer-preview', 'composer-note', 'screenshot-lock-card', 'screenshot-banner']) byId.get(id).hidden = true;
+  const order = ['conversation-head', 'transcript', 'transcript-jump', 'screenshot-lock-card', 'composer-quote', 'composer-preview', 'screenshot-banner', 'composer-note', 'composer'];
+  for (const id of order) conversation.append(byId.get(id));
+  byId.get('screenshot-lock-card').append(byId.get('screenshot-lock-title')); byId.get('screenshot-lock-card').append(byId.get('screenshot-lock-body'));
+  const direct = el('contact-profile-shots', 'button'), group = el('group-shots-switch', 'button'), groupBox = el('group-shots'), note = el('group-shots-note', 'p');
+  direct.disabled = true; group.disabled = true; groupBox.hidden = true; note.hidden = true; direct.setAttribute('aria-checked', 'false'); group.setAttribute('aria-checked', 'false');
+  groupBox.append(group);
+  const calls = [], timers = [], document = new Element('document'), window = { msgr: { invoke: async (channel, payload) => { calls.push({ channel, payload }); return answer(channel, payload); } } };
+  Object.assign(document, { hidden: false, getElementById: (id) => byId.get(id) ?? null });
+  const context = vm.createContext({ document, window, console, Promise, String, Array, Number, Symbol, Object, Set, Math,
+    setTimeout: (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return t; }, clearTimeout: (t) => { if (t) t.cancelled = true; } });
+  if (rowsOnPage) vm.runInContext(source, context);
+  // Settled = no bridge call started and none answered for several event-loop turns (a real dispatcher answer takes more than one turn).
+  let answered = 0, inflight = 0;
+  const inner = window.msgr.invoke;
+  // A request made inside the vm context has that realm's Object.prototype, which the production dispatcher (rightly) refuses as not a plain record:
+  // the bridge (Electron's structured clone) hands main a plain copy, so this fake does too.
+  window.msgr.invoke = async (channel, payload) => { inflight++; try { return await inner(channel, JSON.parse(JSON.stringify(payload))); } finally { inflight--; answered++; } };
+  const settle = async () => {
+    for (let quiet = 0, last = -1; quiet < 6;) {
+      await new Promise((resolve) => setImmediate(resolve));
+      const now = calls.length * 1000 + answered;
+      quiet = now === last && inflight === 0 ? quiet + 1 : 0; last = now;
+    }
+  };
+  const select = (ref) => {
+    for (const r of rows.children) r.setAttribute('aria-selected', 'false');
+    let row = rows.children.find((r) => r.dataset.ref === ref);
+    if (!row) { row = new Element(`row-${ref}`, 'button'); row.dataset.ref = ref; rows.append(row); }
+    row.setAttribute('aria-selected', 'true');
+    return row;
+  };
+  return { by: (id) => byId.get(id), conversation, rows, calls, source, order, settle, select, document,
+    /** A trusted (or forged) click on the chat rows' selected row, then the script's ask. */
+    async choose(ref, isTrusted = true) { const row = select(ref); await row.dispatch('click', { isTrusted }); await settle(); },
+    /** Fires every armed, not cancelled timer once (the script's poll), then settles. */
+    async tick() { const due = timers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); await settle(); },
+    armed: () => timers.filter((t) => !t.cancelled).length,
+    setHidden(value) { document.hidden = value; return document.dispatch('visibilitychange'); } };
+}

@@ -51,7 +51,7 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
     'notify.next', 'profiles.view', 'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
     'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
     'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband', 'groups.addCandidates', 'groups.addMembers',
-    'calls.devices', 'calls.device', 'calls.allow', 'calls.choose']);
+    'calls.devices', 'calls.device', 'calls.allow', 'calls.choose', 'screenshots.status', 'screenshots.set']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.

@@ -35,6 +35,7 @@ dependsOn:
     - stateCiphertext
     - permissions
     - inviteLinkApproval
+    - blockScreenshotters
     wire:
       members:
         name: members
@@ -52,6 +53,10 @@ dependsOn:
         name: inviteLinkApproval
         nullable: false
         optional: true
+      blockScreenshotters:
+        name: blockScreenshotters
+        nullable: false
+        optional: true
 - name: msgr-server-patch-group-request-v1
   requires:
     fields:
@@ -60,6 +65,7 @@ dependsOn:
     - permissions
     - stateCiphertext
     - inviteLinkApproval
+    - blockScreenshotters
     wire:
       revision:
         name: revision
@@ -78,6 +84,7 @@ dependsOn:
     - permissions
     - stateCiphertext
     - inviteLinkApproval
+    - blockScreenshotters
     wire:
       id:
         name: id
@@ -101,6 +108,10 @@ dependsOn:
         optional: false
       inviteLinkApproval:
         name: inviteLinkApproval
+        nullable: false
+        optional: false
+      blockScreenshotters:
+        name: blockScreenshotters
         nullable: false
         optional: false
 

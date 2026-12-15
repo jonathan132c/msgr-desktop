@@ -96,7 +96,9 @@ test('AC1 every named row state through the production dispatcher: pinned, unrea
     assert.ok(rows.every((r) => r.verified === false));
     // MSGR-33.8-DESKTOP: no shots port here, so `allowsShots` is false on every row (shots-dot.test.mjs covers the real flag).
     assert.ok(rows.every((r) => r.allowsShots === false));
-    const strip = ({ schemaVersion, found, ref, activity, composing, composingPhrase, verified, allowsShots, ...rest }) => rest;
+    // MSGR-33.11-DESKTOP: no lock reader here, so `locked` is false on every row (screenshot-capability.test.mjs covers the real lock).
+    assert.ok(rows.every((r) => r.locked === false));
+    const strip = ({ schemaVersion, found, ref, activity, composing, composingPhrase, verified, allowsShots, locked, ...rest }) => rest;
     assert.deepEqual(strip(by('Mara Okafor')), { title: 'Mara Okafor', kind: 'direct', onTop: true, timeLabel: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(T - 3 * day).getUTCDay()],
       unreadCount: 1, mentioned: false, draftPreview: '' });
     assert.deepEqual(strip(by('Note to Self')), { title: 'Note to Self', kind: 'noteToSelf', onTop: true, timeLabel: '', unreadCount: 0, mentioned: false, draftPreview: '' });
@@ -106,7 +108,7 @@ test('AC1 every named row state through the production dispatcher: pinned, unrea
     assert.deepEqual(strip(rows[4]), { title: '', kind: 'direct', onTop: false, timeLabel: '', unreadCount: 0, mentioned: false, draftPreview: '' });
     assert.equal(new Set(rows.map((r) => r.ref)).size, 5, 'every row has its own stable ref');
     assert.deepEqual((await f.call('chats.list', { index: 5 })), { schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '',
-      unreadCount: 0, mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false, allowsShots: false });
+      unreadCount: 0, mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false, allowsShots: false, locked: false });
     // A cleared draft disappears; the refs are stable across reads.
     await f.h.mailbox.saveDraft('conv-priya', '', T);
     const again = await listAll(f);

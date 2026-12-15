@@ -94,7 +94,9 @@ export function snippet(text: string, query: string): string {
 export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number,
   receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null,
   quotes: () => QuoteAuthors | null = () => null, own: () => string | null = () => null,
-  profileRevision: () => number = () => 0)
+  profileRevision: () => number = () => 0,
+  /** MSGR-33.11-DESKTOP: a listed chat's opaque row ref is LOCKED here (screenshot-lock.ts lockedConversation): no row, text or hit of it leaves this boundary. */
+  locked: (chatRef: string) => boolean = () => false)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
   let built: { key: string; rows: readonly MessageView[] } | null = null, attached: { key: string; refs: ReadonlySet<string> } | null = null;
@@ -106,7 +108,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const titles = new Map(chats().rows().map((r) => [r.ref, r.title])), at = now();
       results = search().query(text, chatRef === '' ? {} : { chatRef }).flatMap((hit) => {
         const title = titles.get(hit.chatRef);
-        return title === undefined ? [] : [view(hit, title, text, at)];
+        return title === undefined || locked(hit.chatRef) ? [] : [view(hit, title, text, at)];
       }).slice(0, maxResults);
       return { schemaVersion: 1, count: results.length };
     },
@@ -114,6 +116,9 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
     'messages.open': ({ chatRef, messageRef }: { chatRef: string; messageRef: string }) => {
       if (!isRef(chatRef) || (messageRef !== '' && !isRef(messageRef))) throw refused();
       transcript = [];
+      // MSGR-33.11-DESKTOP: a locked chat is answered found with NO row and no text; its revision moves with the lock, so the renderer re-asks.
+      if (locked(chatRef)) return chats().rows().some((r) => r.ref === chatRef) ? { schemaVersion: 1, found: true, count: 0, focus: -1, revision: 'locked', sequence: 0 }
+        : { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '', sequence: 0 };
       // MSGR-11.89-DESKTOP: the chat list is built ONCE per call (this runs every second): with quote attribution on, the one
       // members() build gives the row and is handed to quotes.ts views() / authors(); without it, rows() alone.
       const q = quotes(), members = q ? chats().members() : null, member = members?.find((m) => m.row.ref === chatRef);

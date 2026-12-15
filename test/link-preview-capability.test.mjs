@@ -15,7 +15,7 @@ const refused = /capability refused/;
 const CHAT = 'a'.repeat(32), MESSAGE = 'b'.repeat(32), TEXT = 'Read https://news.example/a';
 
 test('the registry gains exactly preview.generate, preview.cancel and preview.card (followed only by MSGR-14.5-DESKTOP messages.react, MSGR-14.8-DESKTOP messages.pin / messages.pins, MSGR-14.9-DESKTOP\'s three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*); no URL, host or key field either way', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-73, -70), ['preview.generate', 'preview.cancel', 'preview.card']); // then messages.react, then MSGR-14.8-DESKTOP messages.pin / messages.pins, then MSGR-14.9-DESKTOP's timers, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
+  assert.deepEqual(Object.keys(capabilities).slice(-75, -72), ['preview.generate', 'preview.cancel', 'preview.card']); // then messages.react, then MSGR-14.8-DESKTOP messages.pin / messages.pins, then MSGR-14.9-DESKTOP's timers, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
   assert.deepEqual(capabilities['preview.generate'], { request: { ref: 'string', text: 'string' },
     response: { schemaVersion: 'number', state: 'string', title: 'string', description: 'string' } });
   assert.deepEqual(capabilities['preview.cancel'], { request: { ref: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
@@ -31,7 +31,7 @@ test('the registry gains exactly preview.generate, preview.cancel and preview.ca
 test('the preload bridges the three channels; main.ts composes the boundary, the validated fetch and the worker parse', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
   for (const channel of ['preview.generate', 'preview.cancel', 'preview.card']) assert.match(preload, new RegExp(`'${channel.replace('.', '\\.')}'`));
-  assert.match(main, /\.\.\.linkPreviewBoundary\(\(\) => linkPreviews, \(\) => search, \(\) => chats, \(ref\) => messages\.draft\(ref\), \(\) => performance\.now\(\)\)/);
+  assert.match(main, /\.\.\.linkPreviewBoundary\(\(\) => linkPreviews, \(\) => search, \(\) => chats, \(ref\) => messages\.draft\(ref\), \(\) => performance\.now\(\), screenshots\.lockedRef\)/);
   assert.match(main, /fetchPage: previewFetcher\(\), parse: \(page\) => media\.preview\(page\)/);
   assert.match(main, /enabled: \(\) => linkPreviewsOn\(openStore\)/);
   assert.match(main, /previews: \(\) => linkPreviews/, 'the message path consumes the staged card');
