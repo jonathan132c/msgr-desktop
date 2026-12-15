@@ -116,6 +116,7 @@ export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock
       const c = ports.listed(chatRef);
       return c ? ruleOf(c, s) : false;
     },
+    // MSGR-11.271 nit 1: the per-poll lookup cost is a declined nit (screenshot-boundary.ts).
     shields: (chatRef: string) => {
       if (!isRef(chatRef) || !capable()) return false;
       const s = read();

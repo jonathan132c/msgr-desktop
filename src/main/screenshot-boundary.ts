@@ -19,7 +19,16 @@ import type { CapabilityHandlersFor } from './security.js';
 const none = Object.freeze({ schemaVersion: 1, found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0 });
 export function screenshotBoundary(policy: () => ScreenshotPolicy | null, shield: ScreenshotShield, lock: Pick<ScreenshotLock, 'shields'>): CapabilityHandlersFor<'screenshots.status' | 'screenshots.set'> {
   return Object.freeze({
-    'screenshots.status': ({ ref, open }: { ref: string; open: string }) => {
+    // MSGR-11.271 nit 1, DECLINED (per-poll cost kept, re-derived every poll): (a) the cost is conditional and bounded: capable() is false
+    // on Linux (no lookup), nothingRequired() means no lookup until some requirement is on, `.some` stops at the first protected chat (a
+    // protected active chat costs ONE lookup), and the worst case is the grammar's ref + 3 distinct open refs = 4 lookups a second, only
+    // while a requirement is on elsewhere and no shown chat is protected. (b) Each lookup is chats.ts listedChat: one view and one listing
+    // pass, hashing a short string per listed chat until the match; no row is built, titled or sorted and no draft is read, so it is not a
+    // members() build. (c) A memo of the answer or of ref -> chat fails OPEN: a chat listed later, or a requirement that turns on, must
+    // protect on the very poll it is shown, and window protection is a security control, so it is re-derived per poll (MSGR-11.269 nit 2,
+    // screenshot-lock.ts lockedMessage). (d) A batched multi-ref lookup needs a new chats.ts read to save at most three listing passes a
+    // second, out of proportion with re-running the five evidence sets chats.ts is digested into. Pinned by MSGR-11.271 N1.
+    'screenshots.status':({ ref, open }: { ref: string; open: string }) => {
       const p = policy();
       shield.apply(p !== null && [ref, ...(open === '' ? [] : open.split(' '))].some((r) => r !== '' && lock.shields(r)));
       const s = ref === '' ? null : p?.status(ref) ?? null;
