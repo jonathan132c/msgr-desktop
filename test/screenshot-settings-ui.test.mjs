@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { loadScreenshotUi } from './fixtures/screenshot-policy/ui.mjs';
 
 const REF = 'c'.repeat(32);
-const status = (extra = {}) => ({ schemaVersion: 1, found: true, kind: 'direct', required: false, settable: true, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 1, ...extra });
+const status = (extra = {}) => ({ schemaVersion: 1, found: true, kind: 'direct', required: false, settable: true, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 1, shielded: false, ...extra });
 
 test('MSGR-33.11 settings: the direct switch follows the status; a trusted click sends ONE screenshots.set {ref, on} and flips it; an untrusted click sends nothing', async () => {
   const state = { required: false }, sets = [];

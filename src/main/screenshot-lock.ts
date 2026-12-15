@@ -8,14 +8,21 @@ import type { MessageSearch } from './search-api.js';
 /**
  * The lock rule and its feedback (MSGR-33.11-DESKTOP), main process only; pure policy over injected ports. Nothing here logs.
  *   - lockedConversation(member): a DIRECT chat is locked while the peer's requirement of this account is on, a GROUP while the
- *     group's flag is on, AND this computer cannot block screenshots (screenshot-protection.ts, false everywhere until
- *     MSGR-33.12-DESKTOP). A record that cannot be read reads LOCKED for a direct or group chat (fail closed: nothing is shown
+ *     group's flag is on, AND this computer cannot block screenshots (screenshot-protection.ts: false on Linux and
+ *     every platform but macOS and Windows, so a chat is never locked where the window's content protection applies). A record that cannot be read reads LOCKED for a direct or group chat (fail closed: nothing is shown
  *     until the state is trustworthy again). Note to Self and any other row are never locked. lockedRef / lockedMessage answer the
  *     same for an opaque chat ref and for a message ref (the boundaries' one injected port); each skips the chat-list build while
  *     nothing at all can be locked. lockedRef reads ONE listed chat (chats.ts listedChat: no row built); lockedMessage asks the
  *     history whether the message is live in a locked chat (search.ts holds(): view-once and system rows included, unlike quotable()).
  *     among(list) is the locked subset of ONE chat-list build, made only when something can be locked (search.run: per call, not per hit),
  *     and stamp() moves whenever the lock inputs may have (the validated record object), so a snapshot built before can re-check.
+ *   - shields(chatRef) (MSGR-33.12-DESKTOP): the chat's requirement applies AND this computer CAN block screenshots, so the window's
+ *     content protection and white cover (screenshot-window.ts, the renderer's screenshot-lock.js) keep it out of one. The same rule as
+ *     the lock (an unreadable record shields: fail closed), the complement on `available()`; Note to Self, an unlisted ref and a
+ *     malformed one never shield. While the window's protection could not be applied (`held` false) the chat LOCKS as well
+ *     (fail closed) and shields() keeps asking for protection, so the lock lifts once it holds. requires(member) / requiredAmong(list):
+ *     the requirement applies (locked or shielded), for the surfaces content protection may not cover (search hits, the list's draft
+ *     preview, notification bodies), which stay redacted as for a locked chat.
  *   - Feedback, DIRECT chats only: evaluate(peerAci) compares this computer's lock state of that chat with the last one it SENT
  *     (an absent record counts as unlocked, so only an already-locked chat reports at install) and, when they differ, queues ONE
  *     screenshotLock 1:1 to the peer's devices over messages.ts pinLane() (the outbox lane, never a sentSync, never to own devices,
@@ -38,11 +45,20 @@ export interface ScreenshotLockPorts {
   history(): Pick<MessageSearch, 'holds'> | null;
   /** messages.ts pinLane(), or null before the message path exists. */
   lane(): Pick<PinLane, 'ready' | 'stamp' | 'queue' | 'blocked'> | null;
+  /** MSGR-33.12-DESKTOP: false while the window's content protection could not be applied (screenshot-window.ts failed()); the lock then
+   *  applies here too (fail closed). Absent = held. shields() and the peer feedback read the platform alone, so protection is retried. */
+  held?(): boolean;
 }
 export interface ScreenshotLock {
   lockedConversation(member: ChatMember): boolean;
   lockedRef(chatRef: string): boolean;
   lockedMessage(messageRef: string): boolean;
+  /** MSGR-33.12-DESKTOP: this chat's requirement applies and this computer can block screenshots (protected, not locked). */
+  shields(chatRef: string): boolean;
+  /** MSGR-33.12-DESKTOP: the chat's requirement applies (locked OR shielded): the surfaces content protection may not cover redact on it. */
+  requires(member: ChatMember): boolean;
+  /** The row refs among `list()`'s chats whose requirement applies (locked or shielded); search keeps their hits out. */
+  requiredAmong(list: () => readonly ChatMember[]): ReadonlySet<string>;
   /** The locked row refs among `list()`'s chats (one record read); `list` is called only when something can be locked. */
   among(list: () => readonly ChatMember[]): ReadonlySet<string>;
   /** An identity that moves whenever the lock inputs may have moved (a fresh one each call while the record is unreadable). */
@@ -59,7 +75,9 @@ const anyOn = (s: ShotState) => Object.values(s.peers).some((x) => x.on) || Obje
 export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock {
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
-  const available = () => { try { return screenshotProtectionAvailable(ports.platform()); } catch { return false; } };
+  const capable = () => { try { return screenshotProtectionAvailable(ports.platform()); } catch { return false; } };
+  /** This computer can block screenshots AND the window's protection was not refused (a failed apply locks: fail closed). */
+  const available = () => { try { return capable() && ports.held?.() !== false; } catch { return false; } };
   /** The record, or null when it cannot be trusted (off-schema). */
   const read = (): ShotState | null => { try { return ports.state.read(); } catch { return null; } };
   const ruleOf = (c: Pick<ListedChat, 'kind' | 'aci' | 'groupId'>, s: ShotState | null): boolean => {
@@ -72,7 +90,9 @@ export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock
   /** Nothing can be locked: protection is available, or the record is readable and no requirement is on. */
   const nothingLocked = (s: ShotState | null) => available() || (s !== null && !anyOn(s));
   const lockedMembers = (): ChatMember[] => { const s = read(); return nothingLocked(s) ? [] : ports.members().filter((m) => rule(m, s)); };
-  const peerLocked = (s: ShotState, aci: string) => !available() && s.peers[aci]?.on === true;
+  const peerLocked = (s: ShotState, aci: string) => !capable() && s.peers[aci]?.on === true;
+  /** Nothing is required anywhere: the record is readable and no requirement is on. */
+  const nothingRequired = (s: ShotState | null) => s !== null && !anyOn(s);
   /** `listed`: the chats listed now, built at most once by the caller (resume() shares one build across every peer). */
   async function send(aci: string, listed: () => readonly ChatMember[]): Promise<void> {
     const s = read();
@@ -95,6 +115,18 @@ export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock
       if (nothingLocked(s)) return false;
       const c = ports.listed(chatRef);
       return c ? ruleOf(c, s) : false;
+    },
+    shields: (chatRef: string) => {
+      if (!isRef(chatRef) || !capable()) return false;
+      const s = read();
+      if (nothingRequired(s)) return false; // no chat lookup
+      const c = ports.listed(chatRef);
+      return c ? ruleOf(c, s) : false;
+    },
+    requires: (member: ChatMember) => rule(member, read()),
+    requiredAmong: (list: () => readonly ChatMember[]) => {
+      const s = read();
+      return nothingRequired(s) ? new Set<string>() : new Set(list().filter((m) => rule(m, s)).map((m) => m.row.ref));
     },
     lockedMessage: (messageRef: string) => {
       if (!isRef(messageRef)) return false;

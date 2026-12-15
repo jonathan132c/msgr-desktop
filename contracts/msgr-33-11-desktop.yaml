@@ -29,7 +29,7 @@ contentDocuments:
 consumes:
   groupRecord: 'msgr-server MSGR-33.18-SERVER: GET /v1/groups/{id} always carries blockScreenshotters (a boolean, default false); POST and PATCH {revision, blockScreenshotters} set it for an admin only (403 FORBIDDEN otherwise, whatever editInfo says); a change bumps the revision; a change that changes nothing is a 400'
   groupFields: 'groups-codec.ts createGroupFields / patchGroupFields / groupRecordFields now end with blockScreenshotters, as routes.ts CREATE_GROUP_FIELDS / PATCH_GROUP_FIELDS / GROUP_RECORD_FIELDS do; before this ticket the exact-field decoder returned null for every live group GET'
-  platform: 'MSGR-33.12-DESKTOP will make screenshotProtectionAvailable true on macOS and Windows; until then it is false on every platform, so every chat whose requirement applies is locked'
+  platform: 'screenshotProtectionAvailable is false on every platform at MSGR-33.11-DESKTOP, so every chat whose requirement applies is locked; MSGR-33.12-DESKTOP (contracts/msgr-33-12-desktop.yaml) makes it true on macOS and Windows, where the chat is protected instead (screenshots.status {ref, open} -> shielded)'
 
 behavior:
   directSwitch: 'screenshots.set {ref, on}: ONE sentSync screenshotPolicy to own other devices (applied locally first: key shotsreq:<peer>, the "You required / stopped requiring screenshot blocking" row only when the stored value changes) and ONE screenshotPolicy 1:1 to the peer''s devices; later texts carry blockScreenshotters:true'

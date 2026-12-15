@@ -13,11 +13,21 @@
 //   - The switches: #contact-profile-shots (a direct chat, in the contact details) and #group-shots-switch (a group, shown only when the
 //     answer says this account may set it). Only a TRUSTED click sends ONE screenshots.set; the switch flips at once and a refused or
 //     failed answer puts it back (a 403 also shows the main process's note, 'Only admins can change this', in #group-shots-note).
+//   - SHIELDED (MSGR-33.12-DESKTOP; the requirement applies and this computer CAN block screenshots, macOS / Windows): the status call is also
+//     the report of what is shown, {ref, open} = the selected chat plus the chats in the other columns (#columns' .column-preview data-ref,
+//     at most three), and main sets the window's content protection from the stored rule. Its answer's `shielded` drives the white cover: while
+//     shielded AND (the window is blurred OR a screenshot key is held) every open column gets one opaque white `.screenshot-whiteout` below its
+//     header, over the transcript, banner and composer (the content is never hidden or moved, so the composer keeps focus and its draft). The
+//     keys: PrintScreen, Meta+Shift+3 / 4 / 5 / S (event.code, since Shift changes event.key). The cover ends ONLY on an explicit event (window
+//     focus, a keyup of the held key or a modifier) or an answer / selection saying the chat is not shielded, never on a timer. macOS system
+//     shortcuts normally never reach the app and Windows often delivers only the PrintScreen keyup, so the window's content protection is the
+//     real guard and the keys are best effort.
 // Signals (attributes only): #conversation data-locked; #screenshot-lock-card data-state locked | none; #screenshot-banner data-state
-// shown | none; each switch data-state idle | saving | refused; #screenshot-lock-card data-polls (statuses answered).
+// shown | none; each switch data-state idle | saving | refused; #screenshot-lock-card data-polls (statuses answered); #columns data-whiteout
+// on | off and each cover's data-state shown | none.
 (() => {
   const by = (id) => document.getElementById(id);
-  const rows = by('chat-rows'), conversation = by('conversation'), transcript = by('transcript'), composer = by('composer');
+  const rows = by('chat-rows'), conversation = by('conversation'), transcript = by('transcript'), composer = by('composer'), columns = by('columns');
   const card = by('screenshot-lock-card'), title = by('screenshot-lock-title'), body = by('screenshot-lock-body'), banner = by('screenshot-banner');
   const direct = by('contact-profile-shots'), group = by('group-shots-switch'), groupBox = by('group-shots'), groupNote = by('group-shots-note');
   const bridge = window.msgr;
@@ -30,6 +40,46 @@
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
   const write = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
   let asks = 0, polls = 0, timer = null, shown = '', status = null;
+  // The white cover (MSGR-33.12-DESKTOP): `shielded` is the last valid answer's, `blurred` the window's focus, `held` the screenshot key down.
+  let shielded = false, blurred = typeof document.hasFocus === 'function' ? !document.hasFocus() : false, held = '';
+  const covers = new WeakMap();
+  const isRef = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
+  /** The open columns: the selected chat's section and every preview column that names its chat. */
+  const sections = () => [conversation, ...(columns ? Array.from(columns.children).filter((c) => c !== conversation && isRef(c.dataset?.ref)) : [])].filter((n) => n);
+  /** The refs of the OTHER columns' chats (at most three, distinct, never `ref`), space-joined. */
+  const openRefs = (ref) => {
+    const out = [];
+    for (const c of sections()) { const r = c.dataset?.ref; if (c !== conversation && r !== ref && !out.includes(r) && out.length < 3) out.push(r); }
+    return out.join(' ');
+  };
+  const headOf = (section) => Array.from(section.children).find((c) => String(c.className).split(' ').includes('conversation-head')) ?? null;
+  const coverOf = (section) => {
+    let node = covers.get(section);
+    if (!node) {
+      node = document.createElement('div'); node.className = 'screenshot-whiteout'; node.setAttribute('aria-hidden', 'true'); node.hidden = true; node.dataset.state = 'none';
+      section.append(node); covers.set(section, node);
+    }
+    return node;
+  };
+  const paintCover = () => {
+    const on = shielded && (blurred || held !== '');
+    for (const section of sections()) {
+      const node = coverOf(section), head = headOf(section);
+      if (on && head) node.style.top = `${(Number(head.offsetTop) || 0) + (Number(head.offsetHeight) || 0)}px`;
+      node.hidden = !on; node.dataset.state = on ? 'shown' : 'none';
+    }
+    if (columns) columns.dataset.whiteout = on ? 'on' : 'off';
+  };
+  // The keys a screenshot is taken with. Only a keydown / keyup of exactly these counts; any modifier release ends a held chord.
+  const chord = (e) => e.code === 'PrintScreen' || e.key === 'PrintScreen'
+    || (e.metaKey === true && e.shiftKey === true && (e.code === 'Digit3' || e.code === 'Digit4' || e.code === 'Digit5' || e.code === 'KeyS'));
+  const modifier = (e) => e.key === 'Meta' || e.key === 'Shift' || e.code === 'MetaLeft' || e.code === 'MetaRight' || e.code === 'ShiftLeft' || e.code === 'ShiftRight';
+  document.addEventListener('keydown', (e) => { if (chord(e)) { held = String(e.code || e.key); paintCover(); } });
+  document.addEventListener('keyup', (e) => { if (held !== '' && (chord(e) || modifier(e) || e.code === held || e.key === held)) { held = ''; paintCover(); } });
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('blur', () => { blurred = true; paintCover(); });
+    window.addEventListener('focus', () => { blurred = false; held = ''; paintCover(); });
+  }
 
   const cover = (on) => {
     if (on) { for (const node of covered) if (!node.hidden) { node.hidden = true; hiddenByUs.add(node); } return; }
@@ -57,21 +107,24 @@
     paintSwitch(group, found && a.kind === 'group' && a.required, mayGroup);
     if (!mayGroup && groupNote && group?.dataset.state !== 'refused') { groupNote.hidden = true; write(groupNote, ''); }
     shown = ref;
+    shielded = a !== null && a.shielded === true; paintCover();
   };
   const clear = () => { cover(false); paint('', null); };
   const arm = () => { if (timer === null && !document.hidden) timer = setTimeout(() => { timer = null; void ask(); }, pollMs); };
-  const valid = (a) => a && typeof a === 'object' && typeof a.found === 'boolean' && (a.found === false || a.kind === 'direct' || a.kind === 'group');
+  const valid = (a) => a && typeof a === 'object' && typeof a.found === 'boolean' && typeof a.shielded === 'boolean' && (a.found === false || a.kind === 'direct' || a.kind === 'group');
   const ask = async () => {
-    const ref = selectedRef(), mine = ++asks;
-    if (ref === '') { if (shown !== '') clear(); arm(); return; }
-    const a = await bridge.invoke('screenshots.status', { ref }).catch(() => null);
+    const ref = selectedRef(), open = openRefs(ref), mine = ++asks;
+    // Nothing shown and nothing protected: nothing to report. A previous shielded answer is still reported once, so main turns protection off.
+    if (ref === '' && open === '' && !shielded) { if (shown !== '') clear(); arm(); return; }
+    const a = await bridge.invoke('screenshots.status', { ref, open }).catch(() => null);
     if (mine !== asks || selectedRef() !== ref) return;
     // An answer this script cannot read keeps the chat as the main process last said it (never an invented unlock).
     if (valid(a)) { paint(ref, a); card.dataset.polls = String(++polls); }
     arm();
   };
   const restart = () => { if (timer !== null) { clearTimeout(timer); timer = null; } void ask(); };
-  rows.addEventListener('click', () => { if (selectedRef() !== shown) { status = null; } restart(); });
+  // A selection change removes the cover at once (the new chat is unknown until main answers); a protected one gets it back with its answer.
+  rows.addEventListener('click', () => { if (selectedRef() !== shown) { status = null; shielded = false; paintCover(); } restart(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && timer === null) void ask(); });
 
   /** A trusted click on a switch: ONE screenshots.set for the selected chat; the switch flips now and goes back unless it was applied. */

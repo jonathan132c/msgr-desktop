@@ -26,7 +26,7 @@ test('MSGR-33.11 AC9: driving the switch, a received policy and lock, the lock f
     await f.deliver([await f.frame(a1, { v: 1, kind: 'screenshotPolicy', timestamp: T, blockScreenshotters: true }, { timestamp: f.h.clock.now })]);
     await f.deliver([await f.frame(a1, { v: 1, kind: 'screenshotLock', timestamp: T, locked: true }, { timestamp: f.h.clock.now })]);
     await f.deliver([await f.frame(a1, { v: 1, kind: 'text', timestamp: T + 1, body: BODY, blockScreenshotters: true }, { timestamp: f.h.clock.now })]);
-    await g.call('screenshots.status', { ref }); await g.call('screenshots.status', { ref: groupRef });
+    await g.call('screenshots.status', { ref, open: '' }); await g.call('screenshots.status', { ref: groupRef, open: '' });
     g.groups.info(groupRef); await g.settled('group fetched');
     g.relay.groups.get(groupId).blockScreenshotters = true; g.relay.groups.get(groupId).revision += 1;
     g.advanceGroups(31_000); g.groups.info(groupRef); await g.settled('group changed');

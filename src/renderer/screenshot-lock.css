@@ -9,6 +9,16 @@
 .screenshot-banner { margin: 0 var(--space-6) var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-3); background: var(--color-surface);
   color: var(--color-text); line-height: 1.4; overflow-wrap: anywhere; }
 .screenshot-banner[hidden] { display: none; }
+/* The white cover (MSGR-33.12-DESKTOP): one per open column, below its header, over the transcript, banner and composer. "Opaque white" is
+   the ticket's literal copy and no token is theme-independent white (--color-surface is dark in the dark theme), so the CSS keyword `white`
+   (no raw hex outside tokens.css) is a named gap in docs/product/desktop-spec.md; no artboard draws it. screenshot-lock.js sets `top` (the
+   header's bottom edge) and toggles [hidden]. */
+.columns > .column { position: relative; }
+.screenshot-whiteout { position: absolute; left: 0; right: 0; bottom: 0; background: white; opacity: 1; z-index: 3; pointer-events: none; }
+.screenshot-whiteout[hidden] { display: none; }
+/* The image viewer (workspace.css .viewer) is a fixed full-window overlay after #columns at the same z-index, so it paints over every column
+   cover; while a cover is on (#columns data-whiteout, screenshot-lock.js) it is hidden instead, so a protected chat's photo is whited out too. */
+body:has(#columns[data-whiteout="on"]) #viewer { visibility: hidden; }
 button.shots-switch { width: 100%; min-height: var(--size-control); border: 0; background: none; color: var(--color-text); font: inherit; text-align: left;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 button.shots-switch:disabled { color: var(--color-muted); }

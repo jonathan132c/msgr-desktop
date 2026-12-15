@@ -23,19 +23,19 @@ const refused = /capability refused/;
 test('MSGR-33.11 capability shapes: screenshots.status / set answer exactly their reviewed fields; a malformed or forged ref, an extra field and a non-boolean refuse whole', async () => {
   const f = await messagesFixture();
   try {
-    assert.deepEqual(Object.keys(capabilities['screenshots.status'].response), ['schemaVersion', 'found', 'kind', 'required', 'settable', 'locked', 'lockTitle', 'lockBody', 'banner', 'revision']);
+    assert.deepEqual(Object.keys(capabilities['screenshots.status'].response), ['schemaVersion', 'found', 'kind', 'required', 'settable', 'locked', 'lockTitle', 'lockBody', 'banner', 'revision', 'shielded']);
     assert.deepEqual(Object.keys(capabilities['screenshots.set'].response), ['schemaVersion', 'done', 'state', 'note']);
-    const ref = await f.ref(ALICE), status = await f.call('screenshots.status', { ref });
-    assert.deepEqual(status, { schemaVersion: 1, found: true, kind: 'direct', required: false, settable: true, locked: false, lockTitle: '', lockBody: '', banner: '', revision: status.revision });
-    assert.deepEqual(await f.call('screenshots.status', { ref: 'a'.repeat(32) }), { schemaVersion: 1, found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0 });
-    for (const bad of [{ ref: 'nope' }, { ref: ref.toUpperCase() }, { ref, extra: 1 }, {}]) await assert.rejects(f.call('screenshots.status', bad), refused);
+    const ref = await f.ref(ALICE), status = await f.call('screenshots.status', { ref, open: '' });
+    assert.deepEqual(status, { schemaVersion: 1, found: true, kind: 'direct', required: false, settable: true, locked: false, lockTitle: '', lockBody: '', banner: '', revision: status.revision, shielded: false });
+    assert.deepEqual(await f.call('screenshots.status', { ref: 'a'.repeat(32), open: '' }), { schemaVersion: 1, found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0, shielded: false });
+    for (const bad of [{ ref: 'nope', open: '' }, { ref: ref.toUpperCase(), open: '' }, { ref, open: '', extra: 1 }, { ref }, {}]) await assert.rejects(f.call('screenshots.status', bad), refused);
     for (const bad of [{ ref, on: 'yes' }, { ref: 'nope', on: true }, { ref }, { ref, on: true, extra: 1 }]) await assert.rejects(f.call('screenshots.set', bad), refused);
     assert.deepEqual(await f.call('screenshots.set', { ref: 'b'.repeat(32), on: true }), { schemaVersion: 1, done: false, state: 'unavailable', note: '' });
     // The dispatcher re-derives every answer: a handler answering the wrong copy or a lock without its card is refused.
     const lie = (answer) => direct({ 'screenshots.status': () => ({ schemaVersion: 1, ...answer }) });
-    const base = { found: true, kind: 'direct', required: false, settable: true, locked: true, lockTitle: 'x', lockBody: 'y', banner: '', revision: 1 };
-    await assert.rejects(lie(base)('screenshots.status', { ref }), refused);
-    await assert.rejects(lie({ ...base, locked: false, lockTitle: '', lockBody: '', banner: 'anything' })('screenshots.status', { ref }), refused);
+    const base = { found: true, kind: 'direct', required: false, settable: true, locked: true, lockTitle: 'x', lockBody: 'y', banner: '', revision: 1, shielded: false };
+    await assert.rejects(lie(base)('screenshots.status', { ref, open: '' }), refused);
+    await assert.rejects(lie({ ...base, locked: false, lockTitle: '', lockBody: '', banner: 'anything' })('screenshots.status', { ref, open: '' }), refused);
     await assert.rejects(direct({ 'screenshots.set': () => ({ schemaVersion: 1, done: true, state: 'forbidden', note: '' }) })('screenshots.set', { ref, on: true }), refused);
   } finally { await f.cleanup(); }
 });
@@ -89,7 +89,7 @@ test('MSGR-33.11 AC4: for ONE locked chat holding a canary body, every content c
     // The requirement applies: the same chat now answers nothing of its content.
     calls.length = 0; opened.length = 0;
     f.h.clock.now += 1000; await deliverFrom(f, a1, policy(f.h.clock.now, true));
-    assert.equal((await f.call('screenshots.status', { ref })).locked, true);
+    assert.equal((await f.call('screenshots.status', { ref, open: '' })).locked, true);
     const locked = await sweep();
     assert.deepEqual(locked.open, { schemaVersion: 1, found: true, count: 0, focus: -1, revision: 'locked', sequence: 0 });
     assert.equal(locked.rows.length, 0); assert.equal(locked.results.length, 0, 'search.run drops the locked chat\'s results'); assert.equal(locked.pins.count, 0); assert.equal(locked.pins.found, false);
@@ -149,7 +149,7 @@ test('MSGR-33.11 AC3: a forged screenshots.set for a group from a member (not an
     assert.equal(g.relay.calls.length, before, 'no GET and no PATCH reached the relay');
     assert.equal(g.f.h.requests.length, requests, 'no request of any kind left');
     assert.deepEqual(g.f.screenshots.state.read().groups, {});
-    assert.equal((await g.call('screenshots.status', { ref })).settable, false, 'the switch is not offered to a member');
+    assert.equal((await g.call('screenshots.status', { ref, open: '' })).settable, false, 'the switch is not offered to a member');
     // Control: an admin's call is ONE PATCH at the stored revision with exactly {revision, blockScreenshotters}.
     await g.bookClubRole('admin', 3);
     const revision = g.group('44444444-4444-4444-8444-444444444444').revision;
