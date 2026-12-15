@@ -123,7 +123,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-23.19-DESKTOP: the My story row's script and theme file and the probe's driven flow over them.
   'src/renderer/story-media.js', 'src/renderer/story-media.css', 'test/layout/my-story.mjs',
   // MSGR-27.10-DESKTOP: the warn-fade measurement and its screenshots.
-  'test/layout/warn-fade.mjs']);
+  'test/layout/warn-fade.mjs',
+  // MSGR-33.11-DESKTOP: the screenshot requirement's lock card / banner / switches (script and theme file; no measured layout probe yet: a named gap).
+  'src/renderer/screenshot-lock.js', 'src/renderer/screenshot-lock.css']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.

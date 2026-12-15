@@ -245,6 +245,23 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
       if (id !== null) await ports.history?.recordMessageHistory([{ conversationId: id, id: systemTimerId(at, seconds), at, outgoing: false, text: '', expiresAt: null, system: seconds }]);
     });
   },
+  // MSGR-33.11-DESKTOP: this ACCOUNT's own screenshot requirement of one peer (the published sentSync content screenshotPolicy;
+  // this computer's own switch is applied through here first, so the phone's echo of the same change is a no-op): stored at a
+  // STRICTLY newer timestamp only (an equal one changes nothing, overriding the generic UTF-8 tie-break), under shotsreq:<peer>.
+  // It writes ONE "You required / stopped requiring screenshot blocking" notice row only when the stored value changes: a first-ever
+  // false (no stored value, off) is no change and adds no row. The PEER's requirement (screenshot-state.ts) is a separate direction and is never touched here.
+  screenshotPolicy: (state, e) => {
+    if (e.kind !== 'sentSync' || e.content.kind !== 'screenshotPolicy') return null;
+    const at = e.content.timestamp, on = e.content.blockScreenshotters, peer = e.destinationAci, stored = state.versions[shotsReqKey(peer)];
+    if (stored && at <= stored[0]) return null;
+    const changed = (stored?.[1] === '1') !== on;
+    return { set: { [shotsReqKey(peer)]: [at, on ? '1' : '0'] }, drop: [], effect: !changed ? null : async (ports) => {
+      if (at <= (directCutoff(ports.store, peer) ?? -1)) return;
+      const id = directWith(appliedOrNull(ports.store), peer)?.id ?? ports.drafts?.conversationFor('direct', peer) ?? null;
+      if (id !== null) await ports.history?.recordMessageHistory([{ conversationId: id, id: `system-shots-own:${peer}:${at}`, at, outgoing: false, text: '', expiresAt: null,
+        notice: on ? 'You required screenshot blocking' : 'You stopped requiring screenshot blocking' }]);
+    } };
+  },
   readSync: (state, e, own) => {
     if (e.kind !== 'readSync') return null;
     const set: Record<string, Version> = {};
@@ -382,6 +399,12 @@ export const conversationPinKey = (scope: DraftScope, target: string) => `chatpi
 export function conversationPins(store: AccountReader): ReadonlyMap<string, boolean> {
   try { return new Map(chatSelectors(store).pins); } catch { return new Map(); }
 }
+/** MSGR-33.11-DESKTOP: the account-state key of THIS account's screenshot requirement of one peer (account-wide, never evicted). */
+export const shotsReqKey = (peerAci: string) => `shotsreq:${peerAci}`;
+/** MSGR-33.11-DESKTOP: whether this account requires `peerAci` to block screenshots; an unreadable account state is false (nothing is stated). */
+export function ownShotsRequired(store: AccountReader, peerAci: string): boolean {
+  try { return readAccountState(store).versions[shotsReqKey(peerAci)]?.[1] === '1'; } catch { return false; }
+}
 /** MSGR-14.9-DESKTOP: the history id of the timer-change system row of one converged timerUpdate. */
 export const systemTimerId = (timestamp: number, seconds: number) => `system-timer:${timestamp}:${seconds}`;
 /** MSGR-14.9-DESKTOP: the converged per-chat timers (timer:<peer aci>, LWW), peer aci -> seconds; unreadable = none (fail closed). */
@@ -394,7 +417,7 @@ export const verifyKey = (peerAci: string) => `verify:${peerAci}`;
 export const draftKey = (scope: DraftScope, target: string) => `draft:${scope}:${target}`;
 
 const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:') || key.startsWith('verify:')
-  || key.startsWith('chatpin:');
+  || key.startsWith('chatpin:') || key.startsWith('shotsreq:');
 /** Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op. */
 export async function applyAccountEvent(ports: ReducerPorts, event: LinkedEvent): Promise<'applied' | 'unchanged'> {
   const state = readAccountState(ports.store);

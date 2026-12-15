@@ -383,6 +383,9 @@ A dark laptop and a light phone is a common setup, and messaging apps keep theme
 Stories on desktop
 Phase 1: view, reply and turn stories off. Phase 2: post text and image stories.
 Signal's own help describes posting only from the phone and puts the desktop control under Privacy (Signal support). Viewing covers most desktop use; posting follows later.
+Screenshot requirement (MSGR-33.11-DESKTOP)
+Decided: desktop can require screenshot blocking in a direct chat (a switch in the contact details; later texts restate it) and in a group (the same switch in the group details, group admins only, re-checked in the main process against the stored roster). It honours other people's requirement: a chat whose requirement applies is LOCKED on a computer that cannot block screenshots (every computer until MSGR-33.12-DESKTOP applies content protection on macOS and Windows): the header stays, the main process sends the renderer no message, preview, search hit, media or notification text for it (the chat list row reads "Locked: screenshots allowed", notifications "New message"), and the chat shows a card instead of messages and composer. A locked direct chat tells the peer once with a screenshotLock document, and a peer's report shows a banner above the composer, which still sends.
+The rule must hold on every device of the account, and a device that cannot honour it must not show the content. Named gaps: a group's flag is unknown (treated as off) until the group has been fetched from the relay; no desktop artboard draws the card, the banner or the switches (they reuse existing surfaces), and none was measured in Electron; the screenshotLock vector is the ticket's own (no msgr-ios vector yet); another own device's group screenshotPolicy sentSync is neither sent nor applied here.
 Next steps
 [ ] Record the Electron decision in the MSGR-10.1-XREPO ADR.
 [ ] Add a DESKTOP repo tag and repo description to the MSGR board config.

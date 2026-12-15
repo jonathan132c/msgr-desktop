@@ -84,6 +84,8 @@ export interface MessageSearch {
   transcript(chatRef: string, messageRef: string | null): Transcript | null;
   /** MSGR-14.4-DESKTOP: one LIVE (not deleted, pruned or expired), non-view-once message of the chat `chatRef` by its opaque ref, else null. */
   quotable(chatRef: string, messageRef: string): TranscriptMessage | null;
+  /** MSGR-33.11-DESKTOP: `messageRef` is a LIVE message of the chat `chatRef`, view-once and system rows included (the lock's lookup); builds no view. */
+  holds(chatRef: string, messageRef: string): boolean;
   /** Main-process only: identity of the current live derive (store, writes and natural expiry); builds no transcript window. */
   liveToken(chatRef: string): symbol | null;
   /** The typed production writer of message history and its index; resolves to how many messages were new. */

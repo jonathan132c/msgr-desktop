@@ -156,6 +156,64 @@ Group `00000000-0000-4000-8000-0000000000aa` disbanded at 1800000000000, in the 
 {"groupId":"00000000-0000-4000-8000-0000000000aa","kind":"groupDisband","timestamp":1800000000000,"v":1}
 ```
 
+## Screenshot requirement: `screenshotPolicy`, the text field and `screenshotLock` (MSGR-33.11-DESKTOP)
+
+Provenance: the `screenshotPolicy` and text-field contract and the three vectors `screenshot-policy`, `screenshot-text` and
+`screenshot-policy-sent-sync` below are copied VERBATIM from msgr-ios `docs/content-schema.md` (MSGR-33.10-IOS, "Screenshot policy";
+the contract of MSGR-33.9-ANDROID and MSGR-33.11-DESKTOP). `screenshotLock` is the ticket's own document (MSGR-33.11-DESKTOP part 6
+(c)); msgr-ios implements it in MSGR-33.16-IOS but publishes no vector yet, so the `screenshot-lock` vector is the ticket's, and byte
+parity with msgr-ios is a deferred observation (not passed). Desktop reads AND writes all four: `test/screenshot-contract.test.mjs`
+decodes each through the production codecs, encodes it back byte for byte and, when the msgr-ios checkout sits beside this repo,
+compares the three iOS lines to it.
+
+| `kind` | Fields |
+| --- | --- |
+| `screenshotPolicy` | `v`, `kind`, `timestamp` (a non-negative integer, ms), `blockScreenshotters` (a JSON boolean): the SENDER's requirement that the other person's devices block screenshots in this 1:1 chat (`true`), or its withdrawal (`false`); sorted keys |
+| `screenshotLock` | `v`, `kind`, `timestamp`, `locked` (a JSON boolean): one DEVICE's report that it shows this direct chat locked (`true`) or no longer does (`false`); sorted keys |
+| `text` (extended) | an optional `blockScreenshotters`, written ONLY as `true` while the sender's requirement is on |
+
+`screenshotPolicy` is always sent 1:1 (envelope type `ciphertext` / `prekey`, never a group fan-out) to every device of the peer and, as
+a `sentSync` (the nested `content` form, "Screenshot policy sent sync"), to the sender's own other devices only. A receiver keeps, per
+chat and PER DIRECTION, the requirement with the newest `timestamp`: an older or equal one changes nothing; the peer's document moves
+only the PEER's requirement, the own-device `sentSync` only this account's own requirement of the peer, so nothing one side sends can
+clear the other's. It is never an unread count, a conversation, a message request or a notification. While a requirement is on, every
+outgoing 1:1 text carries `"blockScreenshotters":true`, so a peer that lost its state relearns it: a text with the field raises the
+stored peer requirement to `true` when its `timestamp` is newer (and adds no row), a text WITHOUT it never clears it, and the field
+is read only from a JSON boolean (anything else is ignored and never costs the text). A group's requirement is not a document: the
+relay holds a plaintext `blockScreenshotters` boolean on the group (MSGR-33.18-SERVER, default false; `GET /v1/groups/{id}` always
+carries it, `POST` / `PATCH` set it for an admin only, 403 otherwise, and a change bumps the revision).
+
+`screenshotLock` is sent 1:1 to the peer's devices (never as a `sentSync`, never in a group) whenever this device's lock state of a
+direct chat differs from the last one it sent for that chat (the first evaluation after install included: an absent record counts as
+unlocked, so only an already-locked chat reports). A receiver keeps the newest by `timestamp` PER SENDING DEVICE; while any of the peer's
+devices last reported `locked: true` the chat shows the banner. It never shows a message row or a notification. Desktop's reading: a
+`screenshotPolicy` / `screenshotLock` whose flag is not a boolean or whose `timestamp` is not an integer is malformed; either inside a
+group-tagged envelope is `unsupported` and changes nothing.
+
+### `screenshot-policy`
+
+```json vector=screenshot-policy bytes=86 padded=160
+{"blockScreenshotters":true,"kind":"screenshotPolicy","timestamp":1800000000000,"v":1}
+```
+
+### `screenshot-text`
+
+```json vector=screenshot-text bytes=89 padded=160
+{"blockScreenshotters":true,"body":"hello","kind":"text","timestamp":1800000000000,"v":1}
+```
+
+### `screenshot-policy-sent-sync`
+
+```json vector=screenshot-policy-sent-sync bytes=204 padded=320
+{"content":{"blockScreenshotters":true,"kind":"screenshotPolicy","timestamp":1800000900000,"v":1},"destinationAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","kind":"sentSync","timestamp":1800000900000,"v":1}
+```
+
+### `screenshot-lock`
+
+```json vector=screenshot-lock bytes=71 padded=160
+{"kind":"screenshotLock","locked":true,"timestamp":1800000000000,"v":1}
+```
+
 ## `attachment`'s optional `groupId` (MSGR-6.13-DESKTOP)
 
 Provenance: the paragraph below and the `group-photo-attachment` vector are copied VERBATIM from msgr-ios

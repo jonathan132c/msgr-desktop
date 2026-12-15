@@ -179,7 +179,7 @@ test('main.ts wires recording and playback invalidation into the production comp
   assert.equal(main.split('changed: revalidateVoice').length - 1, 2, 'snapshot and account-state changes revalidate the active note directly');
   // History writes are the hot path (every receive, receipt, edit and import batch): coalesced per microtask turn.
   assert.equal(main.split('changed: () => voice.revalidateSoon()').length - 1, 1, 'history changes revalidate the active note');
-  assert.ok(main.includes('...voiceBoundary(() => voice)'), 'the voice capabilities are registered');
+  assert.ok(main.includes('...voiceBoundary(() => voice, screenshots.lockedRef)'), 'the voice capabilities are registered');
   assert.ok(main.includes('...voiceRecordBoundary(voiceRecorder)'));
   assert.ok(main.includes('bindWorkspaceCapabilities(handlers, { ipc: ipcMain, dialog, window: () => mainWindow, entrypoint, consent: confirmVoiceRecord,'),
     'the production window serves recording through the same native-confirmation handler as the Electron probe');

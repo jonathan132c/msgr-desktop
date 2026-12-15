@@ -1,0 +1,21 @@
+/* Require screenshot blocking (MSGR-33.11-DESKTOP): the locked-chat card, the peer's lock banner and the two "Require screenshot blocking"
+   switches. Tokens only (tokens.css); no design artboard draws any of them yet (a named gap in docs/product/desktop-spec.md), so they reuse
+   the safety-changed row's surface (the banner), the details rows (the switches) and the empty conversation's centred muted column (the card). */
+.screenshot-lock-card { flex: 1 1 auto; min-height: 0; margin: var(--space-6); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-2); padding: var(--space-6); border-radius: var(--radius-3); background: var(--color-surface); color: var(--color-text); text-align: center; }
+.screenshot-lock-card[hidden] { display: none; }
+.screenshot-lock-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-details-title); overflow-wrap: anywhere; }
+.screenshot-lock-body { margin: 0; color: var(--color-muted); line-height: 1.4; overflow-wrap: anywhere; }
+.screenshot-banner { margin: 0 var(--space-6) var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-3); background: var(--color-surface);
+  color: var(--color-text); line-height: 1.4; overflow-wrap: anywhere; }
+.screenshot-banner[hidden] { display: none; }
+button.shots-switch { width: 100%; min-height: var(--size-control); border: 0; background: none; color: var(--color-text); font: inherit; text-align: left;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+button.shots-switch:disabled { color: var(--color-muted); }
+/* The track and knob are the app's reference switch (workspace.css --ws-privacy-*, the Privacy switches' .privacy-track / .privacy-knob). */
+.shots-switch-track { flex-shrink: 0; width: var(--ws-privacy-track-w); height: var(--ws-privacy-track-h); box-sizing: border-box; padding: var(--ws-privacy-track-pad);
+  border-radius: var(--ws-privacy-track-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }
+.shots-switch-track::after { content: ''; width: var(--ws-privacy-knob); height: var(--ws-privacy-knob); border-radius: calc(var(--ws-privacy-knob) / 2); background: var(--color-muted); }
+button.shots-switch[aria-checked="true"] .shots-switch-track { background: var(--color-accent-fade); justify-content: flex-end; }
+button.shots-switch[aria-checked="true"] .shots-switch-track::after { background: var(--color-on-accent); }
+button.shots-switch:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }

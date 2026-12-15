@@ -86,6 +86,8 @@ export type RequestMember = Readonly<{ ref: string; title: string; kind: ChatKin
  * MAIN PROCESS ONLY: groups-members.ts resolves the renderer's opaque row ref to it; no boundary returns it.
  */
 export type ListedChat = Readonly<{ kind: ChatKind; groupId: string | null; group: AppliedState['groups'][number] | null;
+  /** MSGR-33.11-DESKTOP: a direct chat's peer aci (null otherwise), so the screenshot lock reads one chat without a row build. */
+  aci: string | null;
   names(acis: readonly string[]): ReadonlyMap<string, string> }>;
 export interface ChatsStore { get(namespace: Namespace, id: string): unknown; put(namespace: Namespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void> }
 import { displayName, phoneLabels } from './profile.js';
@@ -416,7 +418,7 @@ export function createChats(ports: ChatsPorts): Chats {
       const c = listedOf(v, new Map(v.activity.map((a) => [a.conversationId, a])), () => '').find((x) => chatRef(x.id) === ref);
       if (!c) return null;
       const groupId = c.kind === 'group' ? c.groupId : null;
-      return Object.freeze({ kind: c.kind, groupId, group: groupId ? v.applied?.groups.find((g) => g.groupId === groupId) ?? null : null,
+      return Object.freeze({ kind: c.kind, groupId, group: groupId ? v.applied?.groups.find((g) => g.groupId === groupId) ?? null : null, aci: c.kind === 'direct' ? c.aci : null,
         // The names of THIS read; never throws, as memberNames never does.
         names: (acis: readonly string[]) => { try { return namesIn(v, acis); } catch { return new Map<string, string>(); } } });
     }, null),

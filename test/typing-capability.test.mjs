@@ -12,7 +12,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('the registry gains exactly typing.set and typing.status: an opaque row ref + a flag in; a flag and one phrase out; no id, aci, text or key field', () => {
   // Followed only by MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs).
-  assert.deepEqual(Object.keys(capabilities).slice(-84, -82), ['typing.set', 'typing.status']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
+  assert.deepEqual(Object.keys(capabilities).slice(-86, -84), ['typing.set', 'typing.status']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* after them
   assert.deepEqual(capabilities['typing.set'], { request: { ref: 'string', active: 'boolean' }, response: { schemaVersion: 'number', signalled: 'boolean' } });
   assert.deepEqual(capabilities['typing.status'], { request: { ref: 'string' }, response: { schemaVersion: 'number', active: 'boolean', phrase: 'string' } });
   for (const c of ['typing.set', 'typing.status']) {
@@ -41,7 +41,7 @@ test('the production composition root (main.ts) gates typing on the synced switc
     'the privacy gate, the online check, the real timer, (MSGR-22.5-DESKTOP) the chat list\'s eligibility (MSGR-11.213-DESKTOP: batched) and (MSGR-22.3-DESKTOP) the group rows\' eligibility and member names');
   // MSGR-22.5-DESKTOP: chats.list reads that same typing service.
   // MSGR-30.3-DESKTOP: the same call also passes the safety numbers as its verified reader.
-  assert.match(main, /\.\.\.chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing, \(\) => safety, \(\) => profiles\)/);
+  assert.match(main, /\.\.\.chatsBoundary\(\(\) => chats, Date\.now, \(\) => profiles\.revision\(\), \(\) => typing, \(\) => safety, \(\) => profiles, \(\) => screenshots\.lockedMember\)/);
   assert.match(main, /typing: \(conversationId, aci, action, sentAt\) => typing\.received\(conversationId, aci, action, sentAt\)/, 'received typing reaches the service');
   assert.match(main, /sendNow: \(input\) => delivery\.sendNow\(input\)/, 'the ephemeral send port');
 });

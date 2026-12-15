@@ -6,7 +6,7 @@ import type { DraftPort } from './account-sync-reducers.js';
 import type { Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import type { PeerGroupDisband, PeerReaction, PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
+import type { PeerGroupDisband, PeerReaction, PeerScreenshotLock, PeerScreenshotPolicy, PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
 import type { LinkPreviews } from './link-preview.js';
 import type { Mailbox } from './outbox.js';
 import type { ReactResult } from './reactions.js';
@@ -170,6 +170,22 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
    * accepted or dropped; `unsupported` inside a group envelope). Absent = `unavailable`.
    */
   groupDisband?(): { received(senderAci: string, doc: PeerGroupDisband, groupTag: string | null): Promise<MessageRefusal | null> } | null;
+  /**
+   * MSGR-33.11-DESKTOP screenshot-compose.ts: REQUIRED (a composition that left it out would silently never apply a requirement, relay a
+   * lock or stamp a text; null = not available yet, which sends nothing and refuses a received document as `unavailable`).
+   */
+  screenshots(): ScreenshotsPort | null;
+}
+/**
+ * MSGR-33.11-DESKTOP: what messages.ts hands the screenshot service, all after authorize-before-decrypt. `received` / `lockReceived` take a
+ * 1:1 envelope's document only (messages-group.ts handOffDocument refuses a group-tagged one `unsupported` first); `relearn` is a text
+ * that restated the sender's requirement; `ownRequired(peer)` is whether this account requires the peer, stamped on every outgoing 1:1 text.
+ */
+export interface ScreenshotsPort {
+  received(aci: string, doc: PeerScreenshotPolicy): Promise<'applied' | 'unchanged'>;
+  lockReceived(aci: string, deviceId: number, doc: PeerScreenshotLock): Promise<'applied' | 'unchanged'>;
+  relearn(aci: string, timestamp: number): Promise<void>;
+  ownRequired(peerAci: string): boolean;
 }
 /**
  * Records one received attachment message's pointers under its opaque message ref (idempotent: a redelivery changes nothing).

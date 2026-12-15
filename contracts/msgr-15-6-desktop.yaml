@@ -36,6 +36,7 @@ dependsOn:
     - permissions
     - stateCiphertext
     - inviteLinkApproval
+    - blockScreenshotters
     wire:
       revision:
         name: revision
@@ -61,6 +62,7 @@ dependsOn:
     - permissions
     - stateCiphertext
     - inviteLinkApproval
+    - blockScreenshotters
 
 consumes:
   patchRules: 'msgr-server group-store.ts patch (MSGR-6.1): a members list is a FULL replacement roster; adding an aci needs permissions.addMembers (satisfies(callerRole, addMembers): an admin always, a member only at level members, a pending member never; adding an admin needs admin; a new member cannot be pending); the revision is checked first (409 REVISION_MISMATCH {revision}); routes.ts answers a refusal as 403 FORBIDDEN and an invalid change (an account the server does not know, a roster over 1,000) as 400 VALIDATION_FAILED'
