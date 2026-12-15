@@ -632,7 +632,7 @@ void app.whenReady().then(async () => {
     ...groupMembersBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupMembers : null)),
     ...groupDisbandBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupDisbander : null)),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
-      ownAci, () => profiles.revision(), screenshots.lockedRef), ...chatLayoutBoundary(() => chatLayout), ...screenshots.boundary,
+      ownAci, () => profiles.revision(), screenshots.searchLocks),...chatLayoutBoundary(() => chatLayout), ...screenshots.boundary,
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection, screenshots.lockedMessage), ...safetyBoundary(() => safety),
     ...voiceBoundary(() => voice, screenshots.lockedRef), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true),

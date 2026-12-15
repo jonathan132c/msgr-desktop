@@ -273,7 +273,7 @@ function compose(h, state) {
   const lockedRef = (ref) => screenshots?.lockedRef(ref) ?? false;
   const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing, () => safety, () => null, () => screenshots?.lockedMember ?? null), ...messageDeleteBoundary(() => deletes),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
-    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci, () => 0, lockedRef),
+    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci, () => 0, screenshots?.searchLocks),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now, lockedRef), ...(state.typing ? typingBoundary(() => typing) : {}),
     ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now, lockedRef) : {}),
     ...(screenshots ? screenshots.boundary : {}),

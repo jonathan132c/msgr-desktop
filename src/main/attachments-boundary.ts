@@ -51,8 +51,8 @@ const pixels = (rgba: Uint8Array) => Buffer.from(rgba.buffer, rgba.byteOffset, r
 const noFrames = (state: string) => ({ schemaVersion: 1, state, width: 0, height: 0, frames: 0, plays: 0, delays: '', rgba: '' });
 
 /**
- * MSGR-33.11-DESKTOP `locked(messageRef)`: the message belongs to a chat that is LOCKED now (screenshot-compose.ts, over the listed
- * locked chats' own indexed lookup). Its thumbnail, viewer picture, animation frames and video answer `protected` with no pixel or byte,
+ * MSGR-33.11-DESKTOP `locked(messageRef)`: the message belongs to a chat that is LOCKED now (screenshot-compose.ts: each locked chat's
+ * live history asked through search.ts holds(), view-once messages included; no messageRef index exists). Its thumbnail, viewer picture, animation frames and video answer `protected` with no pixel or byte,
  * and Save does nothing (saved false): the same refusal forms the window media protection already uses. Absent = nothing locked.
  */
 export function attachmentsBoundary(attachments: () => Attachments, protection: () => Pick<MediaProtection, 'revealAllowed'>,

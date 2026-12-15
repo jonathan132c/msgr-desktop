@@ -1,6 +1,6 @@
 import type { LinkedEvent } from './account-sync-codec.js';
 import type { EmitResult } from './account-sync.js';
-import type { ChatMember } from './chats.js';
+import type { ChatMember, Chats } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import type { GroupRecord } from './groups-codec.js';
 import type { GroupsClient } from './groups-ports.js';
@@ -18,7 +18,8 @@ import type { MessageSearch } from './search-api.js';
  * main.ts's ONE composition of the screenshot requirement (MSGR-33.11-DESKTOP), kept here so main.ts gains no logic: the sealed state
  * (screenshot-state.ts), the lock rule and its feedback (screenshot-lock.ts), the policy service (screenshot-policy.ts), the
  * messages.ts `screenshots` port, the screenshots.* handlers (only while linked) and the boundaries' injected lock readers:
- *   - lockedRef(chatRef) / lockedMessage(messageRef) / lockedMember(member): the ONE port every content boundary asks;
+ *   - lockedRef(chatRef) / lockedMessage(messageRef) / lockedMember(member): the ONE port every content boundary asks (searchLocks:
+ *     search-boundary.ts's form of it);
  *   - observed(groupId, record): groups-ports.ts httpsGroups' `seen` hook for EVERY decoded GET record (never awaited);
  *   - resume(): the first evaluation after link and initial state, and every reconnect (the lock reports; it adds no relay request).
  * Every dependency is a getter, so a wipe that recomposes messages / groups / accountSync is followed without recomposing this.
@@ -27,7 +28,7 @@ export interface ScreenshotComposeDeps {
   store(): DeviceStore | null;
   context(): LinkedDeviceContext;
   platform(): string;
-  chats(): { members(): readonly ChatMember[] };
+  chats(): Pick<Chats, 'members' | 'listedChat'>;
   search(): MessageSearch;
   lane(): PinLane | null;
   emit(event: LinkedEvent): Promise<EmitResult>;
@@ -38,7 +39,8 @@ export interface ScreenshotComposeDeps {
 }
 export function composeScreenshots(deps: ScreenshotComposeDeps) {
   const state = createScreenshotState({ store: () => deps.store() });
-  const lock = createScreenshotLock({ state, platform: () => deps.platform(), members: () => deps.chats().members(), history: () => deps.search(), lane: () => deps.lane() });
+  const lock = createScreenshotLock({ state, platform: () => deps.platform(), members: () => deps.chats().members(),
+    listed: (chatRef) => deps.chats().listedChat(chatRef), history: () => deps.search(), lane: () => deps.lane() });
   const policy = createScreenshotPolicy({ state, lock, store: () => deps.store(), context: () => deps.context(), members: () => deps.chats().members(),
     emit: (event) => deps.emit(event), lane: () => deps.lane(), client: () => deps.client(), exclusive: (work) => deps.exclusive(work), history: () => deps.search(),
     groups: () => deps.groups(), now: () => deps.now() });
@@ -57,6 +59,8 @@ export function composeScreenshots(deps: ScreenshotComposeDeps) {
     lockedRef: (chatRef: string) => lock.lockedRef(chatRef),
     lockedMessage: (messageRef: string) => lock.lockedMessage(messageRef),
     lockedMember: (member: ChatMember) => lock.lockedConversation(member),
+    /** search-boundary.ts's reader: one chat, the locked subset of a list already built, and the stamp its snapshots re-check against. */
+    searchLocks: Object.freeze({ ref: (chatRef: string) => lock.lockedRef(chatRef), among: (list: () => readonly ChatMember[]) => lock.among(list), stamp: () => lock.stamp() }),
     observed: (groupId: string, record: GroupRecord) => policy.observed(groupId, record),
     resume: () => { if (linked()) void lock.resume(); },
     settled: async () => { await policy.settled(); await lock.settled(); await state.settled(); },

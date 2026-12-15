@@ -1,4 +1,4 @@
-import type { ChatMember } from './chats.js';
+import type { ChatMember, ListedChat } from './chats.js';
 import { encodeScreenshotLock, type PeerScreenshotLock } from './messages-codec.js';
 import type { PinLane } from './pins.js';
 import { screenshotProtectionAvailable } from './screenshot-protection.js';
@@ -12,7 +12,10 @@ import type { MessageSearch } from './search-api.js';
  *     MSGR-33.12-DESKTOP). A record that cannot be read reads LOCKED for a direct or group chat (fail closed: nothing is shown
  *     until the state is trustworthy again). Note to Self and any other row are never locked. lockedRef / lockedMessage answer the
  *     same for an opaque chat ref and for a message ref (the boundaries' one injected port); each skips the chat-list build while
- *     nothing at all can be locked.
+ *     nothing at all can be locked. lockedRef reads ONE listed chat (chats.ts listedChat: no row built); lockedMessage asks the
+ *     history whether the message is live in a locked chat (search.ts holds(): view-once and system rows included, unlike quotable()).
+ *     among(list) is the locked subset of ONE chat-list build, made only when something can be locked (search.run: per call, not per hit),
+ *     and stamp() moves whenever the lock inputs may have (the validated record object), so a snapshot built before can re-check.
  *   - Feedback, DIRECT chats only: evaluate(peerAci) compares this computer's lock state of that chat with the last one it SENT
  *     (an absent record counts as unlocked, so only an already-locked chat reports at install) and, when they differ, queues ONE
  *     screenshotLock 1:1 to the peer's devices over messages.ts pinLane() (the outbox lane, never a sentSync, never to own devices,
@@ -29,8 +32,10 @@ export interface ScreenshotLockPorts {
   platform(): string;
   /** The chats listed now (chats.ts members()). */
   members(): readonly ChatMember[];
+  /** chats.ts listedChat(): one listed chat by its row ref, with no row built; null when it is not listed. */
+  listed(chatRef: string): Pick<ListedChat, 'kind' | 'aci' | 'groupId'> | null;
   /** The encrypted history (search.ts), for the message-ref form. */
-  history(): Pick<MessageSearch, 'quotable'> | null;
+  history(): Pick<MessageSearch, 'holds'> | null;
   /** messages.ts pinLane(), or null before the message path exists. */
   lane(): Pick<PinLane, 'ready' | 'stamp' | 'queue' | 'blocked'> | null;
 }
@@ -38,6 +43,10 @@ export interface ScreenshotLock {
   lockedConversation(member: ChatMember): boolean;
   lockedRef(chatRef: string): boolean;
   lockedMessage(messageRef: string): boolean;
+  /** The locked row refs among `list()`'s chats (one record read); `list` is called only when something can be locked. */
+  among(list: () => readonly ChatMember[]): ReadonlySet<string>;
+  /** An identity that moves whenever the lock inputs may have moved (a fresh one each call while the record is unreadable). */
+  stamp(): unknown;
   evaluate(peerAci: string): Promise<void>;
   resume(): Promise<void>;
   lockReceived(aci: string, deviceId: number, doc: PeerScreenshotLock): Promise<'applied' | 'unchanged'>;
@@ -53,23 +62,25 @@ export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock
   const available = () => { try { return screenshotProtectionAvailable(ports.platform()); } catch { return false; } };
   /** The record, or null when it cannot be trusted (off-schema). */
   const read = (): ShotState | null => { try { return ports.state.read(); } catch { return null; } };
-  const rule = (m: ChatMember, s: ShotState | null): boolean => {
-    if (m.row.kind === 'direct' && m.aci) return s === null || s.peers[m.aci]?.on === true;
-    if (m.row.kind === 'group' && m.groupId) return s === null || s.groups[m.groupId]?.on === true;
+  const ruleOf = (c: Pick<ListedChat, 'kind' | 'aci' | 'groupId'>, s: ShotState | null): boolean => {
+    if (c.kind === 'direct' && c.aci) return s === null || s.peers[c.aci]?.on === true;
+    if (c.kind === 'group' && c.groupId) return s === null || s.groups[c.groupId]?.on === true;
     return false;
   };
+  const rule = (m: ChatMember, s: ShotState | null): boolean => ruleOf({ kind: m.row.kind, aci: m.aci, groupId: m.groupId }, s);
   const lockedConversation = (m: ChatMember): boolean => !available() && rule(m, read());
   /** Nothing can be locked: protection is available, or the record is readable and no requirement is on. */
   const nothingLocked = (s: ShotState | null) => available() || (s !== null && !anyOn(s));
   const lockedMembers = (): ChatMember[] => { const s = read(); return nothingLocked(s) ? [] : ports.members().filter((m) => rule(m, s)); };
   const peerLocked = (s: ShotState, aci: string) => !available() && s.peers[aci]?.on === true;
-  async function send(aci: string): Promise<void> {
+  /** `listed`: the chats listed now, built at most once by the caller (resume() shares one build across every peer). */
+  async function send(aci: string, listed: () => readonly ChatMember[]): Promise<void> {
     const s = read();
     if (s === null) return; // an unreadable record is never overwritten, nothing is claimed
     const want = peerLocked(s, aci), sent = s.lockSent[aci], had = sent?.locked ?? false;
     if (want === had) return;
     const lane = ports.lane(), r = lane?.ready() ?? null;
-    if (!lane || !r || lane.blocked(r, aci) || !ports.members().some((m) => m.row.kind === 'direct' && m.aci === aci)) return;
+    if (!lane || !r || lane.blocked(r, aci) || !listed().some((m) => m.row.kind === 'direct' && m.aci === aci)) return;
     const timestamp = Math.max(lane.stamp(), (sent?.ts ?? -1) + 1), doc = encodeScreenshotLock(want, timestamp);
     let state: string;
     try { state = await lane.queue(r, { peerAci: aci, timestamp, doc: doc.toString('base64') }); } finally { doc.fill(0); }
@@ -82,19 +93,26 @@ export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock
       if (!isRef(chatRef)) return false;
       const s = read();
       if (nothingLocked(s)) return false;
-      const m = ports.members().find((x) => x.row.ref === chatRef);
-      return m ? rule(m, s) : false;
+      const c = ports.listed(chatRef);
+      return c ? ruleOf(c, s) : false;
     },
     lockedMessage: (messageRef: string) => {
       if (!isRef(messageRef)) return false;
       const history = ports.history(), locked = lockedMembers();
-      return history !== null && locked.some((m) => history.quotable(m.row.ref, messageRef) !== null);
+      return history !== null && locked.some((m) => history.holds(m.row.ref, messageRef));
     },
-    evaluate: (peerAci: string) => serial(async () => { try { await send(peerAci); } catch { /* a failed evaluation is retried by the next one */ } }),
+    among: (list: () => readonly ChatMember[]) => {
+      const s = read();
+      return nothingLocked(s) ? new Set<string>() : new Set(list().filter((m) => rule(m, s)).map((m) => m.row.ref));
+    },
+    stamp: () => { try { return ports.state.read(); } catch { return {}; } },
+    evaluate: (peerAci: string) => serial(async () => { try { await send(peerAci, () => ports.members()); } catch { /* a failed evaluation is retried by the next one */ } }),
     resume: () => serial(async () => {
       const s = read();
       if (s === null) return;
-      for (const aci of new Set([...Object.keys(s.peers), ...Object.keys(s.lockSent)])) { try { await send(aci); } catch { /* retried by the next evaluation */ } }
+      let built: readonly ChatMember[] | null = null;
+      const listed = () => (built ??= ports.members());
+      for (const aci of new Set([...Object.keys(s.peers), ...Object.keys(s.lockSent)])) { try { await send(aci, listed); } catch { /* retried by the next evaluation */ } }
     }),
     lockReceived: async (aci: string, deviceId: number, doc: PeerScreenshotLock) => {
       const device = String(deviceId);

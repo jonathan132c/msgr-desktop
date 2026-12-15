@@ -12,8 +12,10 @@
 button.shots-switch { width: 100%; min-height: var(--size-control); border: 0; background: none; color: var(--color-text); font: inherit; text-align: left;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 button.shots-switch:disabled { color: var(--color-muted); }
-.shots-switch-track { flex-shrink: 0; width: 40px; height: 24px; border-radius: 12px; background: var(--color-neutral-fade); position: relative; }
-.shots-switch-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--color-text); }
-button.shots-switch[aria-checked="true"] .shots-switch-track { background: var(--color-accent-fade); }
-button.shots-switch[aria-checked="true"] .shots-switch-track::after { left: 18px; }
+/* The track and knob are the app's reference switch (workspace.css --ws-privacy-*, the Privacy switches' .privacy-track / .privacy-knob). */
+.shots-switch-track { flex-shrink: 0; width: var(--ws-privacy-track-w); height: var(--ws-privacy-track-h); box-sizing: border-box; padding: var(--ws-privacy-track-pad);
+  border-radius: var(--ws-privacy-track-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }
+.shots-switch-track::after { content: ''; width: var(--ws-privacy-knob); height: var(--ws-privacy-knob); border-radius: calc(var(--ws-privacy-knob) / 2); background: var(--color-muted); }
+button.shots-switch[aria-checked="true"] .shots-switch-track { background: var(--color-accent-fade); justify-content: flex-end; }
+button.shots-switch[aria-checked="true"] .shots-switch-track::after { background: var(--color-on-accent); }
 button.shots-switch:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }

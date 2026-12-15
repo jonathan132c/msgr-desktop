@@ -68,7 +68,7 @@ test('the preload bridges messages.react; main.ts composes the boundary over the
   assert.deepEqual(preloadChannels(preload), expectedPreloadChannels);
   assert.match(main, /\.\.\.reactionsBoundary\(\(\) => messages\)/);
   assert.match(main, /const ownAci = \(\) => \{ const c = link\.context\(\); return c\.state === 'ready-for-initial-sync' \? c\.aci : null; \}/);
-  assert.match(main, /searchBoundary\(\(\) => search, \(\) => chats, Date\.now, \(\) => receipts, \(\) => attachments, \(\) => quoteAuthors,\n\s+ownAci, \(\) => profiles\.revision\(\), screenshots\.lockedRef\)/);
+  assert.match(main, /searchBoundary\(\(\) => search, \(\) => chats, Date\.now, \(\) => receipts, \(\) => attachments, \(\) => quoteAuthors,\n\s+ownAci, \(\) => profiles\.revision\(\), screenshots\.searchLocks\)/);
 });
 
 test('MSGR-11.109 AC1: the preload pin rejects an appended, an inserted or an unparsed channel; the old prefix-anchored pattern let an insertion through', async () => {
