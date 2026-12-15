@@ -49,11 +49,20 @@ const preview = (text: string) => {
   return line.length > maxPreview ? `${line.slice(0, maxPreview - 1)}…` : line;
 };
 type ListView = CapabilityContract['chats.list']['response'];
-const view = (r: ChatRow, now: number, activity: number, phrase: string | undefined, verified: boolean, allowsShots: boolean): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title,
-  kind: r.kind, onTop: r.pinned, timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: preview(r.draft), activity,
-  composing: phrase !== undefined, composingPhrase: phrase ?? '', verified, allowsShots });
+const view = (r: ChatRow, now: number, activity: number, phrase: string | undefined, verified: boolean, allowsShots: boolean, locked: boolean, redacted: boolean): ListView => ({ schemaVersion: 1, found: true, ref: r.ref, title: r.title,
+  kind: r.kind, onTop: r.pinned, timeLabel: timeLabel(r.lastActivityAt, now), unreadCount: r.unreadCount, mentioned: r.mentioned, draftPreview: locked || redacted ? '' : preview(r.draft), activity,
+  composing: phrase !== undefined, composingPhrase: phrase ?? '', verified, allowsShots, locked });
 const missing: ListView = Object.freeze({ schemaVersion: 1, found: false, ref: '', title: '', kind: '', onTop: false, timeLabel: '', unreadCount: 0,
-  mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false, allowsShots: false });
+  mentioned: false, draftPreview: '', activity: 0, composing: false, composingPhrase: '', verified: false, allowsShots: false, locked: false });
+/**
+ * MSGR-33.11-DESKTOP: screenshot-lock.ts lockedConversation() (main process only): whether a listed chat is LOCKED now (its requirement
+ * applies and this computer cannot block screenshots). Each row carries the REQUIRED boolean `locked` (false only when no reader is
+ * composed or a row has no member; a reader that throws reads LOCKED: fail closed), digested into the revision. A locked row's draft
+ * preview is withheld (''), so the renderer shows only its own "Locked: screenshots allowed" copy. MSGR-33.12-DESKTOP: the optional
+ * `redacted` reader (screenshot-lock.ts requires(): the requirement applies, locked OR protected) withholds the draft preview too, since
+ * the list stays visible while the window's content protection is off; a reader that throws withholds it (fail closed).
+ */
+export type ChatsLocked = (member: ChatMember) => boolean;
 /** MSGR-22.5-DESKTOP: the typing service's chat-list read (MSGR-22.3-DESKTOP: typing.ts rowViews(), ref -> group phrase or ''). */
 export type ChatsTyping = Readonly<{ rowViews(members?: readonly ChatMember[]): ReadonlyMap<string, string> }>;
 /** MSGR-30.3-DESKTOP: safety-numbers.ts verifiedPeers() (main process only): the subset of the asked acis whose safety number is marked verified now. */
@@ -73,7 +82,8 @@ type Snapshot = { linked: boolean; rows: readonly ListView[]; requests: number; 
 
 export function chatsBoundary(chats: () => Chats, now: () => number, profileRevision: () => number = () => 0,
   typing: () => ChatsTyping | null = () => null, verified: () => ChatsVerified | null = () => null,
-  shots: () => ChatsShots | null = () => null): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
+  shots: () => ChatsShots | null = () => null, locked: () => ChatsLocked | null = () => null,
+  redacted: () => ChatsLocked | null = () => null): CapabilityHandlersFor<'chats.status' | 'chats.list' | 'chats.contact' | 'chats.start'> {
   let snapshot: Snapshot | null = null, tokens = 0;
   // MSGR-19.3-DESKTOP: a row's `activity` is an opaque per-launch token, never a time: it takes the next number whenever
   // the row's latest activity time moves (rows that moved together numbered oldest first), so the renderer can see which
@@ -113,8 +123,11 @@ export function chatsBoundary(chats: () => Chats, now: () => number, profileRevi
       const answer = shots()?.allowsShots([...new Set([...listed.flatMap((_, i) => directAci(i) ?? []), ...contactAcis])]);
       if (answer instanceof Set) shotsAcis = answer;
     } catch { /* nobody shows the dot */ }
+    // MSGR-33.11-DESKTOP: each row's lock, from the main-process rule over the member the row was built from; a throwing rule reads LOCKED.
+    const ruleOf = (read: ChatsLocked | null, i: number): boolean => { const m = o.members[i]; if (!read || !m) return false; try { return read(m); } catch { return true; } };
+    const isLocked = locked(), isRedacted = redacted();
     const rows = listed.map((r, i) => { const aci = directAci(i);
-      return view(r, at, activity[i] ?? 0, typingViews.get(r.ref), aci !== null && verifiedAcis.has(aci), aci !== null && shotsAcis.has(aci)); }), requests = o.requests;
+      return view(r, at, activity[i] ?? 0, typingViews.get(r.ref), aci !== null && verifiedAcis.has(aci), aci !== null && shotsAcis.has(aci), ruleOf(isLocked, i), ruleOf(isRedacted, i)); }), requests = o.requests;
     const contacts = o.contacts.slice(0, maxPickerContacts).map((c, i): SnapshotContact =>
       Object.freeze({ ...c, verified: verifiedAcis.has(contactAcis[i] ?? ''), allowsShots: shotsAcis.has(contactAcis[i] ?? '') }));
     // MSGR-19.3-DESKTOP: rows carry the activity token, so a message that leaves a row looking the same (the same minute, an

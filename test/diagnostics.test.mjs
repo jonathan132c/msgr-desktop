@@ -476,7 +476,9 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-27.3-DESKTOP: the authority-free keyboard half of the shared press style (sorted before preview.js).
       '<script src="./press.js" defer>', '<script src="./preview.js" defer>',
       // MSGR-16.1-DESKTOP: the Settings > Privacy script; MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2 and Settings > Profile), sorted before profile.js.
-      '<script src="./privacy.js" defer>', '<script src="./profile-edit.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      '<script src="./privacy.js" defer>', '<script src="./profile-edit.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>',
+      // MSGR-33.11-DESKTOP: the screenshot requirement's locked-chat card, peer banner and switches (sorted between safety.js and search.js).
+      '<script src="./screenshot-lock.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
       // MSGR-33.8-DESKTOP: the authority-free screenshot dot component (sorted between settings.js and sounds-settings.js).
       '<script src="./shots-dot.js" defer>',
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
@@ -661,10 +663,13 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const callsRecord = await readFile(new URL('contracts/msgr-15-14-desktop.yaml', root), 'utf8');
   const callsList = [...(callsRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
   assert.deepEqual(callsList, ['calls.devices', 'calls.device', 'calls.allow', 'calls.choose']);
+  const shotsRecord = await readFile(new URL('contracts/msgr-33-11-desktop.yaml', root), 'utf8'); // MSGR-33.11-DESKTOP: the screenshot requirement's two channels
+  const shotsList = [...(shotsRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(shotsList, ['screenshots.status', 'screenshots.set']);
   assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
     ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList.slice(0, 4), ...videoList, ...attachmentsList.slice(4), ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
     ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...storyPostList, ...storyMediaList, ...storyListsList, ...storyGroupsList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...groupMembersList, ...groupDisbandList, ...groupAddList, ...callsList], Object.keys(capabilities));
+    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...storyPostList, ...storyMediaList, ...storyListsList, ...storyGroupsList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...groupMembersList, ...groupDisbandList, ...groupAddList, ...callsList, ...shotsList], Object.keys(capabilities));
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

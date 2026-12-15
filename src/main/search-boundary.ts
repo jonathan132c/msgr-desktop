@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Chats } from './chats.js';
+import type { ChatMember, Chats } from './chats.js';
 import { timeLabel } from './chats-boundary.js';
 import { noQuote, unavailable, type QuoteAuthors } from './quotes.js';
 import { editWindowMs } from './message-edit.js';
@@ -73,6 +73,16 @@ export interface AttachmentRows {
   /** Moves only when the attachment state of one of `messageRefs` changed. */
   revision(messageRefs: readonly string[]): number;
 }
+/** MSGR-33.11-DESKTOP: the screenshot lock as this boundary reads it (screenshot-compose.ts searchLocks). */
+export interface SearchLocks {
+  /** One listed chat is locked now (builds no chat list). */
+  ref(chatRef: string): boolean;
+  /** The locked row refs among the listed chats; `list` (one build) is called only when something can be locked. */
+  among(list: () => readonly ChatMember[]): ReadonlySet<string>;
+  /** Moves whenever the lock may have moved, so a snapshot built before re-checks. */
+  stamp(): unknown;
+}
+const noLocks: SearchLocks = Object.freeze({ ref: () => false, among: () => new Set<string>(), stamp: () => null });
 const isRef = (v: string) => /^[0-9a-f]{32}$/.test(v);
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
 const refused = () => new Error('search refused');
@@ -94,26 +104,52 @@ export function snippet(text: string, query: string): string {
 export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number,
   receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null,
   quotes: () => QuoteAuthors | null = () => null, own: () => string | null = () => null,
-  profileRevision: () => number = () => 0)
+  profileRevision: () => number = () => 0,
+  /** MSGR-33.11-DESKTOP: a listed chat LOCKED here (screenshot-lock.ts lockedConversation): no row, text or hit of it leaves this boundary. */
+  locks: SearchLocks = noLocks)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
+  // MSGR-33.11-DESKTOP: the lock stamp each snapshot was built under and the chat the transcript shows; a moved stamp re-checks the
+  // snapshot before serving it, so a chat that locked after its open / search serves no further row or result.
+  let resultsStamp: unknown = null, transcriptStamp: unknown = null, opened = '';
+  const freshResults = () => {
+    const s = locks.stamp();
+    if (s === resultsStamp) return;
+    resultsStamp = s;
+    const shut = results.length ? locks.among(() => chats().members()) : null;
+    if (shut?.size) results = results.map((r) => (shut.has(r.chatRef) ? missingResult : r)); // positions kept: the renderer indexes by them
+  };
+  const freshTranscript = () => {
+    const s = locks.stamp();
+    if (s === transcriptStamp) return;
+    transcriptStamp = s;
+    if (opened !== '' && locks.ref(opened)) { transcript = []; opened = ''; }
+  };
   let built: { key: string; rows: readonly MessageView[] } | null = null, attached: { key: string; refs: ReadonlySet<string> } | null = null;
   const view = (hit: SearchHit, title: string, query: string, at: number): ResultView => ({ schemaVersion: 1, found: true, chatRef: hit.chatRef,
     messageRef: hit.messageRef, title, snippet: snippet(hit.text, query), timeLabel: timeLabel(hit.at, at) });
   return Object.freeze({
     'search.run': ({ text, chatRef }: { text: string; chatRef: string }) => {
       if (text.length > maxQueryLength || (chatRef !== '' && !isRef(chatRef))) throw refused();
-      const titles = new Map(chats().rows().map((r) => [r.ref, r.title])), at = now();
+      // MSGR-33.11-DESKTOP: the chat list is built ONCE per call; the locked chats are worked out from it once, not per hit.
+      resultsStamp = locks.stamp();
+      let members: readonly ChatMember[] | null = null;
+      const shut = locks.among(() => (members = chats().members())); // builds only when something can be locked
+      const rows: readonly { ref: string; title: string }[] = members === null ? chats().rows() : (members as readonly ChatMember[]).map((m) => m.row);
+      const titles = new Map(rows.map((r) => [r.ref, r.title])), at = now();
       results = search().query(text, chatRef === '' ? {} : { chatRef }).flatMap((hit) => {
         const title = titles.get(hit.chatRef);
-        return title === undefined ? [] : [view(hit, title, text, at)];
+        return title === undefined || shut.has(hit.chatRef) ? [] : [view(hit, title, text, at)];
       }).slice(0, maxResults);
       return { schemaVersion: 1, count: results.length };
     },
-    'search.result': ({ index }: { index: number }) => (inRange(index, maxResults) ? results[index] : undefined) ?? missingResult,
+    'search.result': ({ index }: { index: number }) => { freshResults(); return (inRange(index, maxResults) ? results[index] : undefined) ?? missingResult; },
     'messages.open': ({ chatRef, messageRef }: { chatRef: string; messageRef: string }) => {
       if (!isRef(chatRef) || (messageRef !== '' && !isRef(messageRef))) throw refused();
-      transcript = [];
+      transcript = []; opened = ''; transcriptStamp = locks.stamp();
+      // MSGR-33.11-DESKTOP: a locked chat is answered found with NO row and no text; its revision moves with the lock, so the renderer re-asks.
+      if (locks.ref(chatRef)) return chats().rows().some((r) => r.ref === chatRef) ? { schemaVersion: 1, found: true, count: 0, focus: -1, revision: 'locked', sequence: 0 }
+        : { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '', sequence: 0 };
       // MSGR-11.89-DESKTOP: the chat list is built ONCE per call (this runs every second): with quote attribution on, the one
       // members() build gives the row and is handed to quotes.ts views() / authors(); without it, rows() alone.
       const q = quotes(), members = q ? chats().members() : null, member = members?.find((m) => m.row.ref === chatRef);
@@ -168,9 +204,9 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
             reactions: reactionsValue(summarize(m.reactions, me)), reactable, ...gap });
         })) };
       }
-      transcript = built.rows;
+      transcript = built.rows; opened = chatRef;
       return { schemaVersion: 1, found: true, count: transcript.length, focus: t.focus, revision, sequence: t.sequence };
     },
-    'messages.list': ({ index }: { index: number }) => (inRange(index, maxTranscript) ? transcript[index] : undefined) ?? missingMessage,
+    'messages.list': ({ index }: { index: number }) => { freshTranscript(); return (inRange(index, maxTranscript) ? transcript[index] : undefined) ?? missingMessage; },
   });
 }

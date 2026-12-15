@@ -1,0 +1,693 @@
+# MSGR-33.11-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: a69ade5 (git archive), overlaid with ONLY these test files: test/screenshot-policy.test.mjs, test/screenshot-policy-groups.test.mjs, test/screenshot-lock.test.mjs, test/screenshot-capability.test.mjs, test/screenshot-lock-ui.test.mjs, test/screenshot-settings-ui.test.mjs, test/screenshot-contract.test.mjs, test/screenshot-logs.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/groups/relay.mjs, test/fixtures/groups/state.mjs, test/fixtures/screenshot-policy/ui.mjs, contracts/msgr-33-11-desktop.yaml; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-33.11 test/screenshot-policy.test.mjs test/screenshot-policy-groups.test.mjs test/screenshot-lock.test.mjs test/screenshot-capability.test.mjs test/screenshot-lock-ui.test.mjs test/screenshot-settings-ui.test.mjs test/screenshot-contract.test.mjs test/screenshot-logs.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/screenshot-policy/prefix-red.mjs.
+✖ MSGR-33.11 capability shapes: screenshots.status / set answer exactly their reviewed fields; a malformed or forged ref, an extra field and a non-boolean refuse whole (2917.299667ms)
+✖ MSGR-33.11 AC4: for ONE locked chat holding a canary body, every content channel answers its empty, protected or refused form; the unlocked control answers fully (3179.537542ms)
+✖ MSGR-33.11 AC4: a peer reaction in the locked chat notifies with the body exactly "New message" (OS notification and the in-window item); an unlocked chat keeps its own copy (1531.894667ms)
+✖ MSGR-33.11 AC3: a forged screenshots.set for a group from a member (not an admin) is forbidden with ZERO network calls and changes nothing; an admin sends ONE PATCH at the stored revision and a relay 403 reverts it with the note (690.310875ms)
+✖ MSGR-33.11 docs/content-schema.md lists the kinds (table rows and section) and the four vectors, exactly, with their byte and padded lengths (2.361041ms)
+✖ MSGR-33.11 the codec decodes each peer vector to exactly its fields and encodes it back byte-for-byte at the stated padded length (0.231959ms)
+✖ MSGR-33.11 the sentSync vector decodes to the nested screenshotPolicy and encodes back byte-for-byte at 320 (0.161ms)
+✖ MSGR-33.11 refusals: a non-boolean flag or a non-integer / missing timestamp is malformed (null); a non-true text field is ignored and never costs the text (1.157ms)
+﹣ MSGR-33.11 the three iOS vector lines are byte-identical to msgr-ios' (MSGR-33.10-IOS), when that checkout is beside this repo (43.722625ms) # msgr-ios is not beside this repo (unproven here, not passed)
+✔ MSGR-33.11 the contract record pins the same vectors, the new channels and names the group-record fields (81.458625ms)
+✖ MSGR-33.11 AC4 (renderer): a locked chat hides #transcript and the composer, keeps the header, and the card shows the title and the 1:1 body; unlocked restores only what it hid (14.604333ms)
+✖ MSGR-33.11 AC4 (renderer): a locked group shows the group body; a found:false answer or an unreadable one leaves the page as the main process last said (22.305792ms)
+✖ MSGR-33.11 AC8 (renderer): the banner sits ABOVE the composer in DOM order and never hides it; an empty banner removes it; sending is not blocked (the composer stays shown) (1.185542ms)
+✖ MSGR-33.11 the script polls the SELECTED chat only, pauses while the page is hidden, and drops an answer for a chat that is no longer selected (5.732583ms)
+✖ MSGR-33.11 AC4 end to end: the words on the card are the main process's own (production dispatcher over the production service), and an unlocked chat shows none (3353.228209ms)
+✖ MSGR-33.11 AC4 end to end (group): a group whose flag is on shows the group card (1048.064458ms)
+✖ MSGR-33.11 AC4 (renderer): chats.js shows exactly "Locked: screenshots allowed" as a locked row's preview, over any draft (an unlocked row's draft stays chats.test.mjs's) (1369.096333ms)
+✖ MSGR-33.11 AC4(d): screenshotProtectionAvailable is false for every platform until MSGR-33.12-DESKTOP (107.573125ms)
+✖ MSGR-33.11 AC7: a direct chat that becomes locked sends exactly ONE screenshotLock true to the peer's devices, none to own devices or a group; unlocking sends ONE false; a re-evaluation sends none (3461.542875ms)
+✖ MSGR-33.11 AC7: the first evaluation after install reports an already-locked chat once (an absent record counts as unlocked) and nothing for an unlocked one or a locked group (1517.693916ms)
+✖ MSGR-33.11 AC8: a screenshotLock from one of the peer's devices shows the banner until EVERY device's newest report is unlocked; an older report is ignored; no row, unread or notification; the composer still sends (1381.9755ms)
+✖ MSGR-33.11 R7 / AC8: a screenshotLock in a group envelope changes no state (1536.675625ms)
+✖ MSGR-33.11 AC9: driving the switch, a received policy and lock, the lock feedback and the group flag writes nothing with a text, a name, an aci or a key to any log (3243.430625ms)
+✖ MSGR-33.11 AC9: the new modules contain no console.* and no diagnostic log call (40.777709ms)
+✖ MSGR-33.11 R1: a live-shaped GET record carrying blockScreenshotters decodes (the pre-fix exact-field decoder answered null for every live group GET); a record without it, or with a non-boolean, is refused (2.361625ms)
+✖ MSGR-33.11 AC6: a first fetch is a silent baseline; false -> true inserts ONE row, a second fetch of the same value none; true -> false inserts the lifted row (3021.096083ms)
+✖ MSGR-33.11 AC6: the admin's own successful PATCH writes the "You" row and the following fetch adds none; offline and forbidden fetches change nothing (1062.710209ms)
+✖ MSGR-33.11 AC1: the 1:1 switch on sends ONE screenshotPolicy to the peer's devices and ONE sentSync to own other devices; later texts carry the field, a group text and a text before it do not (4103.761417ms)
+✖ MSGR-33.11 AC5: switching off writes ONE "You stopped requiring" row, once; a first-ever off writes none; the own requirement never moves the peer one (R4) (1397.126666ms)
+✖ MSGR-33.11 AC5/AC2: a received policy true / false writes "<Name> requires / stopped requiring screenshot blocking"; stale, equal, same-value and text-restating documents add no row, notification or unread (1200.697541ms)
+✖ MSGR-33.11 AC5: a first-ever false from the peer stores the stamp and writes no row (787.545417ms)
+✖ MSGR-33.11 R4 / AC5(d): an own device's sentSync moves ONLY this account's requirement (the "You" row once, a replay none); the peer's document never moves it (848.961333ms)
+✖ MSGR-33.11 AC2 failure boundary: a tampered envelope, a non-boolean flag and a policy in a group envelope each leave the requirement untouched (decrypt, malformed and unsupported stay distinct) (1747.88725ms)
+✖ MSGR-33.11 AC1/AC2: the requirement is decided per chat (another peer's state is untouched) (749.068125ms)
+✖ MSGR-33.11 settings: the direct switch follows the status; a trusted click sends ONE screenshots.set {ref, on} and flips it; an untrusted click sends nothing (129.12375ms)
+✖ MSGR-33.11 settings: a failed or refused set puts the direct switch back (8.051291ms)
+✖ MSGR-33.11 settings: the group switch is shown only to an admin; a 403 reverts it and shows "Only admins can change this" (3.479292ms)
+✖ MSGR-33.11 settings: a status for another kind never drives the wrong switch (a group chat leaves the direct switch off) (2.215334ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 1
+ℹ fail 36
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 16181.382667
+
+✖ failing tests:
+
+test at test/screenshot-capability.test.mjs:23:1
+✖ MSGR-33.11 capability shapes: screenshots.status / set answer exactly their reviewed fields; a malformed or forged ref, an extra field and a non-boolean refuse whole (2917.299667ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'response')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-capability.test.mjs:26:69)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/screenshot-capability.test.mjs:43:1
+✖ MSGR-33.11 AC4: for ONE locked chat holding a canary body, every content channel answers its empty, protected or refused form; the unlocked control answers fully (3179.537542ms)
+  TypeError [Error]: Cannot read properties of null (reading 'lockedMessage')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-capability.test.mjs:64:105)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-capability.test.mjs:116:1
+✖ MSGR-33.11 AC4: a peer reaction in the locked chat notifies with the body exactly "New message" (OS notification and the in-window item); an unlocked chat keeps its own copy (1531.894667ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   body: 'Alice Liddell liked your comment',
+  -   body: 'New message',
+      title: 'Alice Liddell'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-capability.test.mjs:133:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { title: 'Alice Liddell', body: 'Alice Liddell liked your comment' },
+    expected: { title: 'Alice Liddell', body: 'New message' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-capability.test.mjs:142:1
+✖ MSGR-33.11 AC3: a forged screenshots.set for a group from a member (not an admin) is forbidden with ZERO network calls and changes nothing; an admin sends ONE PATCH at the stored revision and a relay 403 reverts it with the note (690.310875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-capability.test.mjs:147:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-contract.test.mjs:25:1
+✖ MSGR-33.11 docs/content-schema.md lists the kinds (table rows and section) and the four vectors, exactly, with their byte and padded lengths (2.361041ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^## Screenshot requirement: `screenshotPolicy`, the text field and `screenshotLock` \(MSGR-33\.11-DESKTOP\)$/m. Input:
+  
+  '# Content schema: the `story` kind (desktop copy)\n' +
+    '\n' +
+    'Provenance: copied VERBATIM from msgr-android `docs/content-schema.md` (MSGR-23.2-ANDROID, the producer of the `story` kind):\n' +
+    'its `story` table row and paragraph, and its four story vectors. Desktop (MSGR-23.4-DESKTOP) reads these bytes, and\n' +
+    "MSGR-23.20-DESKTOP writes text stories with these bytes (the producer's field order; `encodeStory` reproduces `story-text`). `test/story-contract.test.mjs` decodes every vector below through the production codec\n" +
+    '(`src/main/messages-codec.ts`) and checks that each vector line here is byte-identical to the retained iOS candidate below\n' +
+    "and to the Android producer's copy when that checkout is present. Everything else in the content schema (text, attachment,\n" +
+    'receipt, typing, edit, reaction, pin) is still\n' +
+    "read from msgr-ios `docs/content-schema.md`, as before, except `typing`'s optional `groupId` (MSGR-22.3-DESKTOP) and\n" +
+    "`attachment`'s optional `groupId` (MSGR-6.13-DESKTOP), each its own section below, and `groupDisband`\n" +
+    '(MSGR-33.14-DESKTOP, its own section below: copied from msgr-android `docs/content-schema.md` MSGR-33.13-ANDROID\n' +
+    'and msgr-ios "Group disband" MSGR-33.15-IOS).\n' +
+    '\n' +
+    'The iOS parity source is msgr-ios `docs/content-schema.md` at MSGR-23.3-IOS candidate commit\n' +
+    '`7fcc168494953eebd2c161ab1f289753c650808b` (retained by `refs/salvage/msgr-23-3-ios-20261114`), Git blob\n' +
+    '`9836bc9a9d16db9c823976d0de96b060cbb7b5d8`. Its complete, unmodified schema is retained in\n' +
+    '`test/fixtures/stories/ios-content-schema.md`. The contract test verifies that blob ID and compares all four vector lines\n' +
+    'and attributes without requiring another checkout. This pins byte parity with the iOS candidate; the iOS main checkout\n' +
+    'does not yet contain its Stories section, and this is not evidence that iOS Stories has shipped.\n' +
+    '\n' +
+    '## The `story` kind\n' +
+    '\n' +
+    '| `kind` | Fields |\n' +
+    '| --- | --- |\n' +
+    '| `story` | `timestamp`, exactly one of `text: {body, background, font}` or `attachment` (one pointer, below), optional `caption`, optional `link: {url}` (https only), optional `groupId` (as for `groupKey`) |\n' +
+    '\n' +
+    '`story` (MSGR-23.2-ANDROID; iOS MSGR-23.3-IOS and desktop MSGR-23.4-DESKTOP read the same bytes) is sent under envelope\n' +
+    "type **`story`** whatever libsignal's message type (a receiver reads either form by its bytes, as for `call`).\n" +
+    "`timestamp` with the author's aci identifies the story. `text.background` is one of `#3E6B14`, `#1F5F8B`, `#6B3FA0`,\n" +
+    '`#B4532A`, `#1C2226`, `#A8325E` (exactly these strings) and `text.font` one of `display`, `body`, `mono`; `attachment` is\n' +
+    "ONE pointer object shaped like an `attachment` kind's list entry, kept as the pointer only (the viewer downloads it).\n" +
+    'A document with both `text` and `attachment`, neither, a background or font outside its set, a non-https `link.url`, an\n' +
+    'unsafe `groupId` or a mistyped present field is rejected as a whole — and, unlike other kinds, a receiver stores\n' +
+    'NOTHING for it (no "Unsupported message" row): the envelope is acknowledged and dropped. A receiver keeps a story only\n' +
+    'from an account with an accepted, unblocked direct conversation, or, when `groupId` is present, from an active member\n' +
+    'of that group on record; it deletes it at `min(timestamp, received) + 24 h`. Nothing about a story is ever logged.\n' +
+    '\n' +
+    '## Vectors\n' +
+    '\n' +
+    "The `groupKey` rule referenced above is `groupId` = 1–128 of `A-Z a-z 0-9 _ -`, one path segment (the producer's table).\n" +
+    'Story decoding preserves that segment, including its case. Admission still requires membership in a group on record;\n' +
+    'the existing linked initial-state contract currently supplies lowercase UUID group IDs.\n' +
+    '\n' +
+    '### `story-text`\n' +
+    '\n' +
+    'A text story (MSGR-23.2-ANDROID; iOS MSGR-23.3-IOS and desktop MSGR-23.4-DESKTOP commit the same bytes) with a\n' +
+    'caption and a link, no group. 189 bytes of JSON, padded to 320 bytes (131 zero bytes; 640 hex characters).\n' +
+    '\n' +
+    '```json vector=story-text bytes=189 padded=320\n' +
+    '{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"Rally at noon","background":"#3E6B14","font":"display"},"caption":"See you there","link":{"url":"https://example.org/rally"}}\n' +
+    '```\n' +
+    '\n' +
+    '### `story-photo-group`\n' +
+    '\n' +
+    "A group photo story: the `attachment` object is one pointer, exactly as an `attachment` kind's list entry (filler key,\n" +
+    'nonce and digest as in `attachment-photo`), then `caption`, then `groupId`. 406 bytes of JSON, padded to 480 bytes\n' +
+    '(74 zero bytes; 960 hex characters).\n' +
+    '\n' +
+    '```json vector=story-photo-group bytes=406 padded=480\n' +
+    '{"v":1,"kind":"story","timestamp":1767225600000,"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false,"width":1080,"height":1920},"caption":"Tonight","groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}\n' +
+    '```\n' +
+    '\n' +
+    '### `story-text-and-attachment`\n' +
+    '\n' +
+    'A story carrying BOTH `text` and `attachment` (MSGR-23.2-ANDROID): the spec says exactly one, so it is rejected as a\n' +
+    'whole — and a receiver stores nothing for it (no story, no "Unsupported message" row).\n' +
+    '\n' +
+    '```json vector=story-text-and-attachment decode=unsupported kind=story\n' +
+    '{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false}}\n' +
+    '```\n' +
+    '\n' +
+    '### `story-http-link`\n' +
+    '\n' +
+    'A story whose `link.url` is not https (MSGR-23.2-ANDROID): rejected as a whole, never stored without its link.\n' +
+    '\n' +
+    '```json vector=story-http-link decode=unsupported kind=story\n' +
+    '{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"link":{"url":"http://example.org"}}\n' +
+    '```\n' +
+    '\n' +
+    "## `typing`'s optional `groupId` (MSGR-22.3-DESKTOP)\n" +
+    '\n' +
+    'Provenance: the `typing` table row, its paragraph and the two group vectors below are copied VERBATIM from msgr-android\n' +
+    '`docs/content-schema.md` (MSGR-22.1-ANDROID, the contract owner; msgr-ios carries the same bytes for MSGR-22.2-IOS).\n' +
+    'Desktop reads AND writes them. `test/message-contract.test.mjs` encodes both through the production codec\n' +
+    '(`src/main/messages-codec.ts` encodeTyping) and requires the bytes to equal each vector line here, decodes them back,\n' +
+    "and compares the lines to the Android producer's copy when that checkout is beside this repo.\n" +
+    '\n' +
+    '| `kind` | Fields |\n' +
+    '| --- | --- |\n' +
+    '| `typing` | `action` (`"started"` or `"stopped"`), `timestamp`, optional `groupId` (as for `groupKey`) |\n' +
+    '\n' +
+    "`typing`'s optional `groupId` (MSGR-22.1-ANDROID; iOS MSGR-22.2-IOS and desktop MSGR-22.3-DESKTOP read and write\n" +
+    'the same) names the group conversation the sender is typing in; a `typing` without it is a 1:1 signal, byte for byte\n' +
+    'the document it always was. A group typing document is sent through the group send path (sender-key encrypted, PUT\n' +
+    "/groups/{id}/messages) on the 1:1 composer's cadence: `started` at most once per 10 s while typing, `stopped` on send\n" +
+    "or when the field empties. A receiver applies it to that group's entry only when it holds the group and the sender is\n" +
+    "an active member — an unknown `groupId` changes nothing — and clears an entry on that member's `stopped`, on a message\n" +
+    "from that member in that conversation, or 15 s after the member's last `started`. A `groupId` that is present but not\n" +
+    'one safe id (the `groupKey` rule) makes the document Unsupported as a whole; it is never re-read as a 1:1 signal.\n' +
+    '\n' +
+    "Desktop's reading of it: a group typing document is written in the producer's field order `{v, kind, action,\n" +
+    "timestamp, groupId}` (not desktop's sorted-key canonical form, which a `typing` without `groupId` keeps byte for byte);\n" +
+    "every item of its PUT /v1/groups/{id}/messages batch carries envelope type `typing` (the relay's no-wake tag); it is\n" +
+    "accepted in a 1:1 envelope or inside that same group's envelope, never applied to the sender's 1:1 entry.\n" +
+    '\n' +
+    '### `typing-started-group`\n' +
+    '\n' +
+    'Typing started in a group (MSGR-22.1-ANDROID): the optional `groupId` follows `timestamp`. 117 bytes of JSON, padded to 160 bytes (43 zero bytes; 320 hex characters).\n' +
+    '\n' +
+    '```json vector=typing-started-group bytes=117 padded=160\n' +
+    '{"v":1,"kind":"typing","action":"started","timestamp":1700000000000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}\n' +
+    '```\n' +
+    '\n' +
+    '### `typing-stopped-group`\n' +
+    '\n' +
+    'Typing stopped in the same group. 117 bytes of JSON, padded to 160 bytes (43 zero bytes; 320 hex characters).\n' +
+    '\n' +
+    '```json vector=typing-stopped-group bytes=117 padded=160\n' +
+    '{"v":1,"kind":"typing","action":"stopped","timestamp":1700000002000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}\n' +
+    '```\n' +
+    '\n' +
+    '## `groupDisband` (MSGR-33.14-DESKTOP)\n' +
+    '\n' +
+    'Provenance: the `groupDisband` table row, its paragraph and the vector below are copied from msgr-android `docs/content-schema.md`\n' +
+    '(MSGR-33.13-ANDROID, the producer; msgr-ios carries the same bytes as "Group disband", MSGR-33.15-IOS; the server contract is\n' +
+    'MSGR-33.1-SERVER). Desktop reads AND writes them: `test/group-disband-contract.test.mjs` decodes the vector through the production\n' +
+    'codec (`src/main/messages-codec.ts` decodePeerDocument), encodes it back byte for byte (encodeGroupDisband), and compares the\n' +
+    "vector line to the Android producer's copy and the iOS copy when those checkouts are beside this repo.\n" +
+    '\n' +
+    '| `kind` | Fields |\n' +
+    '| --- | --- |\n' +
+    '| `groupDisband` | `groupId` (a lowercase uuid, the id the relay and the synced group use), `timestamp` (a non-negative integer, ms) — both required; a sorted-key document (`groupId`, `kind`, `timestamp`, `v`) |\n' +
+    '\n' +
+    "An admin's `DELETE /v1/groups/{id}` -> 204 deletes the group, its roster and its invite link, and from then on every group\n" +
+    "route answers 404 for that id. The admin's client then sends `groupDisband` 1:1 (envelope type `ciphertext`, `PUT\n" +
+    '/v1/messages/{aci}`) to every device of every member on its last-known roster but the sending device, its own other\n' +
+    'devices included (an own device receives it as an ordinary `'... 5568 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-contract.test.mjs:26:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '# Content schema: the `story` kind (desktop copy)\n\nProvenance: copied VERBATIM from msgr-android `docs/content-schema.md` (MSGR-23.2-ANDROID, the producer of the `story` kind):\nits `story` table row and paragraph, and its four story vectors. Desktop (MSGR-23.4-DESKTOP) reads these bytes, and\nMSGR-23.20-DESKTOP writes text stories with these bytes (the producer\'s field order; `encodeStory` reproduces `story-text`). `test/story-contract.test.mjs` decodes every vector below through the production codec\n(`src/main/messages-codec.ts`) and checks that each vector line here is byte-identical to the retained iOS candidate below\nand to the Android producer\'s copy when that checkout is present. Everything else in the content schema (text, attachment,\nreceipt, typing, edit, reaction, pin) is still\nread from msgr-ios `docs/content-schema.md`, as before, except `typing`\'s optional `groupId` (MSGR-22.3-DESKTOP) and\n`attachment`\'s optional `groupId` (MSGR-6.13-DESKTOP), each its own section below, and `groupDisband`\n(MSGR-33.14-DESKTOP, its own section below: copied from msgr-android `docs/content-schema.md` MSGR-33.13-ANDROID\nand msgr-ios "Group disband" MSGR-33.15-IOS).\n\nThe iOS parity source is msgr-ios `docs/content-schema.md` at MSGR-23.3-IOS candidate commit\n`7fcc168494953eebd2c161ab1f289753c650808b` (retained by `refs/salvage/msgr-23-3-ios-20261114`), Git blob\n`9836bc9a9d16db9c823976d0de96b060cbb7b5d8`. Its complete, unmodified schema is retained in\n`test/fixtures/stories/ios-content-schema.md`. The contract test verifies that blob ID and compares all four vector lines\nand attributes without requiring another checkout. This pins byte parity with the iOS candidate; the iOS main checkout\ndoes not yet contain its Stories section, and this is not evidence that iOS Stories has shipped.\n\n## The `story` kind\n\n| `kind` | Fields |\n| --- | --- |\n| `story` | `timestamp`, exactly one of `text: {body, background, font}` or `attachment` (one pointer, below), optional `caption`, optional `link: {url}` (https only), optional `groupId` (as for `groupKey`) |\n\n`story` (MSGR-23.2-ANDROID; iOS MSGR-23.3-IOS and desktop MSGR-23.4-DESKTOP read the same bytes) is sent under envelope\ntype **`story`** whatever libsignal\'s message type (a receiver reads either form by its bytes, as for `call`).\n`timestamp` with the author\'s aci identifies the story. `text.background` is one of `#3E6B14`, `#1F5F8B`, `#6B3FA0`,\n`#B4532A`, `#1C2226`, `#A8325E` (exactly these strings) and `text.font` one of `display`, `body`, `mono`; `attachment` is\nONE pointer object shaped like an `attachment` kind\'s list entry, kept as the pointer only (the viewer downloads it).\nA document with both `text` and `attachment`, neither, a background or font outside its set, a non-https `link.url`, an\nunsafe `groupId` or a mistyped present field is rejected as a whole — and, unlike other kinds, a receiver stores\nNOTHING for it (no "Unsupported message" row): the envelope is acknowledged and dropped. A receiver keeps a story only\nfrom an account with an accepted, unblocked direct conversation, or, when `groupId` is present, from an active member\nof that group on record; it deletes it at `min(timestamp, received) + 24 h`. Nothing about a story is ever logged.\n\n## Vectors\n\nThe `groupKey` rule referenced above is `groupId` = 1–128 of `A-Z a-z 0-9 _ -`, one path segment (the producer\'s table).\nStory decoding preserves that segment, including its case. Admission still requires membership in a group on record;\nthe existing linked initial-state contract currently supplies lowercase UUID group IDs.\n\n### `story-text`\n\nA text story (MSGR-23.2-ANDROID; iOS MSGR-23.3-IOS and desktop MSGR-23.4-DESKTOP commit the same bytes) with a\ncaption and a link, no group. 189 bytes of JSON, padded to 320 bytes (131 zero bytes; 640 hex characters).\n\n```json vector=story-text bytes=189 padded=320\n{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"Rally at noon","background":"#3E6B14","font":"display"},"caption":"See you there","link":{"url":"https://example.org/rally"}}\n```\n\n### `story-photo-group`\n\nA group photo story: the `attachment` object is one pointer, exactly as an `attachment` kind\'s list entry (filler key,\nnonce and digest as in `attachment-photo`), then `caption`, then `groupId`. 406 bytes of JSON, padded to 480 bytes\n(74 zero bytes; 960 hex characters).\n\n```json vector=story-photo-group bytes=406 padded=480\n{"v":1,"kind":"story","timestamp":1767225600000,"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false,"width":1080,"height":1920},"caption":"Tonight","groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}\n```\n\n### `story-text-and-attachment`\n\nA story carrying BOTH `text` and `attachment` (MSGR-23.2-ANDROID): the spec says exactly one, so it is rejected as a\nwhole — and a receiver stores nothing for it (no story, no "Unsupported message" row).\n\n```json vector=story-text-and-attachment decode=unsupported kind=story\n{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false}}\n```\n\n### `story-http-link`\n\nA story whose `link.url` is not https (MSGR-23.2-ANDROID): rejected as a whole, never stored without its link.\n\n```json vector=story-http-link decode=unsupported kind=story\n{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"link":{"url":"http://example.org"}}\n```\n\n## `typing`\'s optional `groupId` (MSGR-22.3-DESKTOP)\n\nProvenance: the `typing` table row, its paragraph and the two group vectors below are copied VERBATIM from msgr-android\n`docs/content-schema.md` (MSGR-22.1-ANDROID, the contract owner; msgr-ios carries the same bytes for MSGR-22.2-IOS).\nDesktop reads AND writes them. `test/message-contract.test.mjs` encodes both through the production codec\n(`src/main/messages-codec.ts` encodeTyping) and requires the bytes to equal each vector line here, decodes them back,\nand compares the lines to the Android producer\'s copy when that checkout is beside this repo.\n\n| `kind` | Fields |\n| --- | --- |\n| `typing` | `action` (`"started"` or `"stopped"`), `timestamp`, optional `groupId` (as for `groupKey`) |\n\n`typing`\'s optional `groupId` (MSGR-22.1-ANDROID; iOS MSGR-22.2-IOS and desktop MSGR-22.3-DESKTOP read and write\nthe same) names the group conversation the sender is typing in; a `typing` without it is a 1:1 signal, byte for byte\nthe document it always was. A group typing document is sent through the group send path (sender-key encrypted, PUT\n/groups/{id}/messages) on the 1:1 composer\'s cadence: `started` at most once per 10 s while typing, `stopped` on send\nor when the field empties. A receiver applies it to that group\'s entry only when it holds the group and the sender is\nan active member — an unknown `groupId` changes nothing — and clears an entry on that member\'s `stopped`, on a message\nfrom that member in that conversation, or 15 s after the member\'s last `started`. A `groupId` that is present but not\none safe id (the `groupKey` rule) makes the document Unsupported as a whole; it is never re-read as a 1:1 signal.\n\nDesktop\'s reading of it: a group typing document is written in the producer\'s field order `{v, kind, action,\ntimestamp, groupId}` (not desktop\'s sorted-key canonical form, which a `typing` without `groupId` keeps byte for byte);\nevery item of its PUT /v1/groups/{id}/messages batch carries envelope type `typing` (the relay\'s no-wake tag); it is\naccepted in a 1:1 envelope or inside that same group\'s envelope, never applied to the sender\'s 1:1 entry.\n\n### `typing-started-group`\n\nTyping started in a group (MSGR-22.1-ANDROID): the optional `groupId` follows `timestamp`. 117 bytes of JSON, padded to 160 bytes (43 zero bytes; 320 hex characters).\n\n```json vector=typing-started-group bytes=117 padded=160\n{"v":1,"kind":"typing","action":"started","timestamp":1700000000000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}\n```\n\n### `typing-stopped-group`\n\nTyping stopped in the same group. 117 bytes of JSON, padded to 160 bytes (43 zero bytes; 320 hex characters).\n\n```json vector=typing-stopped-group bytes=117 padded=160\n{"v":1,"kind":"typing","action":"stopped","timestamp":1700000002000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}\n```\n\n## `groupDisband` (MSGR-33.14-DESKTOP)\n\nProvenance: the `groupDisband` table row, its paragraph and the vector below are copied from msgr-android `docs/content-schema.md`\n(MSGR-33.13-ANDROID, the producer; msgr-ios carries the same bytes as "Group disband", MSGR-33.15-IOS; the server contract is\nMSGR-33.1-SERVER). Desktop reads AND writes them: `test/group-disband-contract.test.mjs` decodes the vector through the production\ncodec (`src/main/messages-codec.ts` decodePeerDocument), encodes it back byte for byte (encodeGroupDisband), and compares the\nvector line to the Android producer\'s copy and the iOS copy when those checkouts are beside this repo.\n\n| `kind` | Fields |\n| --- | --- |\n| `groupDisband` | `groupId` (a lowercase uuid, the id the relay and the synced group use), `timestamp` (a non-negative integer, ms) — both required; a sorted-key document (`groupId`, `kind`, `timestamp`, `v`) |\n\nAn admin\'s `DELETE /v1/groups/{id}` -> 204 deletes the group, its roster and its invite link, and from then on every group\nroute answers 404 for that id. The admin\'s client then sends `groupDisband` 1:1 (envelope type `ciphertext`, `PUT\n/v1/messages/{aci}`) to every device of every member on its last-known roster but the sending device, its own other\ndevices included (an own device receives it as an ordinary `'... 5568 more characters,
+    expected: /^## Screenshot requirement: `screenshotPolicy`, the text field and `screenshotLock` \(MSGR-33\.11-DESKTOP\)$/m,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/screenshot-contract.test.mjs:40:1
+✖ MSGR-33.11 the codec decodes each peer vector to exactly its fields and encodes it back byte-for-byte at the stated padded length (0.231959ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'line')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-contract.test.mjs:41:82)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/screenshot-contract.test.mjs:56:1
+✖ MSGR-33.11 the sentSync vector decodes to the nested screenshotPolicy and encodes back byte-for-byte at 320 (0.161ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'line')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-contract.test.mjs:57:88)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-contract.test.mjs:67:1
+✖ MSGR-33.11 refusals: a non-boolean flag or a non-integer / missing timestamp is malformed (null); a non-true text field is ignored and never costs the text (1.157ms)
+  AssertionError [ERR_ASSERTION]: policy flag true
+  + actual - expected
+  
+  + {
+  +   kind: 'other'
+  + }
+  - null
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-contract.test.mjs:70:60)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { kind: 'other' },
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-ui.test.mjs:19:1
+✖ MSGR-33.11 AC4 (renderer): a locked chat hides #transcript and the composer, keeps the header, and the card shows the title and the 1:1 body; unlocked restores only what it hid (14.604333ms)
+  AssertionError [ERR_ASSERTION]: screenshot-lock.js exists
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-ui.test.mjs:21:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: '',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-ui.test.mjs:38:1
+✖ MSGR-33.11 AC4 (renderer): a locked group shows the group body; a found:false answer or an unreadable one leaves the page as the main process last said (22.305792ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - "This group's admins only share it with devices that block screenshots."
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-ui.test.mjs:41:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: "This group's admins only share it with devices that block screenshots.",
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-ui.test.mjs:48:1
+✖ MSGR-33.11 AC8 (renderer): the banner sits ABOVE the composer in DOM order and never hides it; an empty banner removes it; sending is not blocked (the composer stays shown) (1.185542ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-ui.test.mjs:52:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-ui.test.mjs:61:1
+✖ MSGR-33.11 the script polls the SELECTED chat only, pauses while the page is hidden, and drops an answer for a chat that is no longer selected (5.732583ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-ui.test.mjs:64:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-ui.test.mjs:73:1
+✖ MSGR-33.11 AC4 end to end: the words on the card are the main process's own (production dispatcher over the production service), and an unlocked chat shows none (3353.228209ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - "This computer can't block screenshots"
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-ui.test.mjs:82:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: "This computer can't block screenshots",
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-ui.test.mjs:88:1
+✖ MSGR-33.11 AC4 end to end (group): a group whose flag is on shows the group card (1048.064458ms)
+  TypeError [Error]: Cannot read properties of null (reading 'state')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-ui.test.mjs:91:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-lock-ui.test.mjs:99:1
+✖ MSGR-33.11 AC4 (renderer): chats.js shows exactly "Locked: screenshots allowed" as a locked row's preview, over any draft (an unlocked row's draft stays chats.test.mjs's) (1369.096333ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Draft: secret draft'
+  - 'Locked: screenshots allowed'
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-ui.test.mjs:110:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Draft: secret draft',
+    expected: 'Locked: screenshots allowed',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock.test.mjs:26:1
+✖ MSGR-33.11 AC4(d): screenshotProtectionAvailable is false for every platform until MSGR-33.12-DESKTOP (107.573125ms)
+  AssertionError [ERR_ASSERTION]: darwin
+  + actual - expected
+  
+  + undefined
+  - false
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock.test.mjs:29:78)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock.test.mjs:32:1
+✖ MSGR-33.11 AC7: a direct chat that becomes locked sends exactly ONE screenshotLock true to the peer's devices, none to own devices or a group; unlocking sends ONE false; a re-evaluation sends none (3461.542875ms)
+  AssertionError [ERR_ASSERTION]: Alice device 1: exactly one screenshotLock
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock.test.mjs:40:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock.test.mjs:61:1
+✖ MSGR-33.11 AC7: the first evaluation after install reports an already-locked chat once (an absent record counts as unlocked) and nothing for an unlocked one or a locked group (1517.693916ms)
+  TypeError [Error]: Cannot read properties of null (reading 'state')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock.test.mjs:64:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-lock.test.mjs:79:1
+✖ MSGR-33.11 AC8: a screenshotLock from one of the peer's devices shows the banner until EVERY device's newest report is unlocked; an older report is ignored; no row, unread or notification; the composer still sends (1381.9755ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:284:26)
+      at banner (file://<base>/test/screenshot-lock.test.mjs:84:67)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock.test.mjs:85:24)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-lock.test.mjs:110:1
+✖ MSGR-33.11 R7 / AC8: a screenshotLock in a group envelope changes no state (1536.675625ms)
+  TypeError [Error]: Cannot read properties of null (reading 'state')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock.test.mjs:118:36)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-logs.test.mjs:15:1
+✖ MSGR-33.11 AC9: driving the switch, a received policy and lock, the lock feedback and the group flag writes nothing with a text, a name, an aci or a key to any log (3243.430625ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-logs.test.mjs:23:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/screenshot-logs.test.mjs:42:1
+✖ MSGR-33.11 AC9: the new modules contain no console.* and no diagnostic log call (40.777709ms)
+  AssertionError [ERR_ASSERTION]: the screenshot-*.ts modules exist (0)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-logs.test.mjs:45:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/screenshot-policy-groups.test.mjs:20:1
+✖ MSGR-33.11 R1: a live-shaped GET record carrying blockScreenshotters decodes (the pre-fix exact-field decoder answered null for every live group GET); a record without it, or with a non-boolean, is refused (2.361625ms)
+  AssertionError [ERR_ASSERTION]: MSGR-33.11 R1: the live record decodes
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy-groups.test.mjs:22:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/screenshot-policy-groups.test.mjs:32:1
+✖ MSGR-33.11 AC6: a first fetch is a silent baseline; false -> true inserts ONE row, a second fetch of the same value none; true -> false inserts the lifted row (3021.096083ms)
+  TypeError [Error]: Cannot read properties of null (reading 'state')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy-groups.test.mjs:37:38)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-policy-groups.test.mjs:54:1
+✖ MSGR-33.11 AC6: the admin's own successful PATCH writes the "You" row and the following fetch adds none; offline and forbidden fetches change nothing (1062.710209ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy-groups.test.mjs:59:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-policy.test.mjs:30:1
+✖ MSGR-33.11 AC1: the 1:1 switch on sends ONE screenshotPolicy to the peer's devices and ONE sentSync to own other devices; later texts carry the field, a group text and a text before it do not (4103.761417ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:284:26)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy.test.mjs:40:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/screenshot-policy.test.mjs:68:1
+✖ MSGR-33.11 AC5: switching off writes ONE "You stopped requiring" row, once; a first-ever off writes none; the own requirement never moves the peer one (R4) (1397.126666ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:552:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:284:26)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy.test.mjs:72:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-policy.test.mjs:82:1
+✖ MSGR-33.11 AC5/AC2: a received policy true / false writes "<Name> requires / stopped requiring screenshot blocking"; stale, equal, same-value and text-restating documents add no row, notification or unread (1200.697541ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + undefined
+  - {
+  -   on: true,
+  -   ts: 1800000000000
+  - }
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy.test.mjs:87:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { on: true, ts: 1800000000000 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-policy.test.mjs:114:1
+✖ MSGR-33.11 AC5: a first-ever false from the peer stores the stamp and writes no row (787.545417ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + undefined
+  - {
+  -   on: false,
+  -   ts: 1800000000000
+  - }
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy.test.mjs:118:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { on: false, ts: 1800000000000 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-policy.test.mjs:123:1
+✖ MSGR-33.11 R4 / AC5(d): an own device's sentSync moves ONLY this account's requirement (the "You" row once, a replay none); the peer's document never moves it (848.961333ms)
+  TypeError [Error]: Cannot read properties of null (reading 'policy')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy.test.mjs:127:32)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-policy.test.mjs:143:1
+✖ MSGR-33.11 AC2 failure boundary: a tampered envelope, a non-boolean flag and a policy in a group envelope each leave the requirement untouched (decrypt, malformed and unsupported stay distinct) (1747.88725ms)
+  AssertionError [ERR_ASSERTION]: malformed counted apart
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy.test.mjs:160:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/screenshot-policy.test.mjs:165:1
+✖ MSGR-33.11 AC1/AC2: the requirement is decided per chat (another peer's state is untouched) (749.068125ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'on')
+      at TestContext.<anonymous> (file://<base>/test/screenshot-policy.test.mjs:169:43)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-settings-ui.test.mjs:13:1
+✖ MSGR-33.11 settings: the direct switch follows the status; a trusted click sends ONE screenshots.set {ref, on} and flips it; an untrusted click sends nothing (129.12375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-settings-ui.test.mjs:21:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-settings-ui.test.mjs:32:1
+✖ MSGR-33.11 settings: a failed or refused set puts the direct switch back (8.051291ms)
+  AssertionError [ERR_ASSERTION]: and repainted from the status
+  + actual - expected
+  
+  + undefined
+  - 'idle'
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-settings-ui.test.mjs:37:78)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'idle',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-settings-ui.test.mjs:40:1
+✖ MSGR-33.11 settings: the group switch is shown only to an admin; a 403 reverts it and shows "Only admins can change this" (3.479292ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-settings-ui.test.mjs:50:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-settings-ui.test.mjs:63:1
+✖ MSGR-33.11 settings: a status for another kind never drives the wrong switch (a group chat leaves the direct switch off) (2.215334ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'false' !== 'true'
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-settings-ui.test.mjs:67:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'false',
+    expected: 'true',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

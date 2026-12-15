@@ -2,7 +2,7 @@ import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
 import { addRows, addRowSpec, groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js';
-import { storiesRequestOk, storiesResponseOk, storyCapabilities, type StoriesContract } from './stories-security.js'; import { timeGapsResponseOk } from './time-gaps.js'; import { callCapabilities, callsRequestOk, callsResponseOk, type CallsContract } from './call-devices-security.js'; // MSGR-34.3: messages.list gapAbove / dayLabel re-derived; MSGR-15.14: the calls.* channels
+import { storiesRequestOk, storiesResponseOk, storyCapabilities, type StoriesContract } from './stories-security.js'; import { timeGapsResponseOk } from './time-gaps.js'; import { callCapabilities, callsRequestOk, callsResponseOk, type CallsContract } from './call-devices-security.js'; import { screenshotCapabilities, screenshotsRequestOk, screenshotsResponseOk, type ScreenshotsContract } from './screenshot-security.js'; // MSGR-33.11: screenshots.status / set; MSGR-34.3: messages.list gapAbove / dayLabel re-derived; MSGR-15.14: the calls.* channels
 
 export function windowPreferences() {
   return { sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -181,6 +181,10 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * ref is re-derived against the rows listed now and the whole call refused on any doubt. messages.list rows gain the `kind`
  * value `system` for a timer-change row. No aci, conversation id or key crosses. MSGR-11.109-DESKTOP: chats.timer also answers
  * disappearing.ts's presets and their labels, and the two setters the exact sentence to announce, so the renderer holds no copy.
+ * screenshots.status and screenshots.set (MSGR-33.11-DESKTOP, screenshot-security.ts / screenshot-boundary.ts, newest last): a chat's
+ * "Require screenshot blocking" switch, its lock card and the peer's lock banner, by the chat list's opaque row ref only (shapes, bounds
+ * and every word of copy in screenshot-security.ts; a group toggle re-checks the admin role in the main process). chats.list rows gain
+ * the REQUIRED boolean `locked` (edited in place: this file sits just under the size gate), digested into the chats.status revision.
  * chats.report (MSGR-15.8-DESKTOP, chat-report-boundary.ts, newest last): Report on a direct message request, by the requests
  * list's opaque row ref only, sent only after the renderer's own confirm; re-derived against the requests listed now and the
  * whole call refused on any doubt. Applied locally (an on-device report record, this computer's copy of the request's messages
@@ -275,7 +279,7 @@ export const capabilities = Object.freeze({
     response: Object.freeze({ schemaVersion: 'number', linked: 'boolean', rows: 'number', requests: 'number', contacts: 'number', revision: 'number' }) as FieldSpec }),
   'chats.list': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', title: 'string', kind: 'string', onTop: 'boolean',
-      timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string', activity: 'number', composing: 'boolean', composingPhrase: 'string', verified: 'boolean', allowsShots: 'boolean' }) as FieldSpec }),
+      timeLabel: 'string', unreadCount: 'number', mentioned: 'boolean', draftPreview: 'string', activity: 'number', composing: 'boolean', composingPhrase: 'string', verified: 'boolean', allowsShots: 'boolean', locked: 'boolean' }) as FieldSpec }),
   'chats.contact': Object.freeze({ request: Object.freeze({ index: 'number' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', found: 'boolean', ref: 'string', name: 'string', verified: 'boolean', allowsShots: 'boolean' }) as FieldSpec }),
   'chats.start': Object.freeze({ request: Object.freeze({ ref: 'string' }) as FieldSpec,
@@ -420,7 +424,7 @@ export const capabilities = Object.freeze({
   'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
-  ...groupCapabilities, ...callCapabilities, // MSGR-15.14-DESKTOP: calls.devices / device / allow / choose (call-devices-security.ts)
+  ...groupCapabilities, ...callCapabilities, ...screenshotCapabilities, // MSGR-15.14-DESKTOP: calls.devices / device / allow / choose (call-devices-security.ts)
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -430,7 +434,7 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
-export interface CapabilityContract extends GroupsContract, StoriesContract, CallsContract {
+export interface CapabilityContract extends GroupsContract, StoriesContract, CallsContract, ScreenshotsContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
   'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
@@ -451,7 +455,7 @@ export interface CapabilityContract extends GroupsContract, StoriesContract, Cal
   'chats.status': { request: Record<string, never>; response: { schemaVersion: number; linked: boolean; rows: number; requests: number; contacts: number;
     revision: number } };
   'chats.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; title: string; kind: string; onTop: boolean;
-    timeLabel: string; unreadCount: number; mentioned: boolean; draftPreview: string; activity: number; composing: boolean; composingPhrase: string; verified: boolean; allowsShots: boolean } };
+    timeLabel: string; unreadCount: number; mentioned: boolean; draftPreview: string; activity: number; composing: boolean; composingPhrase: string; verified: boolean; allowsShots: boolean; locked: boolean } };
   'chats.contact': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; verified: boolean; allowsShots: boolean } };
   'chats.start': { request: { ref: string }; response: { schemaVersion: number; started: boolean; ref: string } };
   'search.run': { request: { text: string; chatRef: string }; response: { schemaVersion: number; count: number } };
@@ -638,7 +642,7 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
   if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
     || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
-  if ((Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) || !storiesRequestOk(known, payload) || !callsRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
+  if ((Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) || !storiesRequestOk(known, payload) || !callsRequestOk(known, payload) || !screenshotsRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
     || (known === 'voice.setSpeed' && ![1, 1.5, 2].includes(Number(payload.rate)))
@@ -685,7 +689,7 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
         && (typeof response.sequence !== 'number' || !Number.isSafeInteger(response.sequence) || response.sequence < 0))
       || !timeGapsResponseOk(verdict.channel, response) || (verdict.channel === 'profiles.view' && !boundedProfileView(response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
-      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response)) || !storiesResponseOk(verdict.channel, response) || !callsResponseOk(verdict.channel, response)
+      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response)) || !storiesResponseOk(verdict.channel, response) || !callsResponseOk(verdict.channel, response) || !screenshotsResponseOk(verdict.channel, response)
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
       || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||
         (response.entries as RecordDevice[]).length !== (response.refreshed ? response.devices : 0)))

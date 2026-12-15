@@ -1,0 +1,26 @@
+# Blackboard contract record for MSGR-33.12-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# This ticket adds no capability and no wire document: it WIDENS the one channel MSGR-33.11-DESKTOP owns (the same way MSGR-15.6-DESKTOP
+# widened MSGR-15.4's groups.members), so the capability ownership recorded in contracts/msgr-33-11-desktop.yaml and checked by
+# test/architecture-record.test.mjs is unchanged. test/screenshot-protection.test.mjs pins the main side (the window's content protection on a
+# fake window, the request grammar and the dispatcher's re-derivation) and test/screenshot-whiteout-ui.test.mjs the renderer's white cover.
+key: MSGR-33.12-DESKTOP
+
+# screenshots.status (owned by MSGR-33.11-DESKTOP, src/main/screenshot-security.ts) is widened:
+#   request  {ref, open}: `ref` is '' (no chat selected) or the selected chat's opaque 32-hex row ref; `open` is '' or 1..3 distinct
+#            32-hex row refs, space-joined, of the chats shown in the OTHER columns, never equal to `ref`. Anything else refuses the whole call.
+#            The renderer is a REPORTER only: main re-derives every ref against the chats listed now and decides protection from the stored
+#            rule, never from what the renderer says it shows.
+#   response gains the REQUIRED boolean `shielded` in every form (a found:false answer stays otherwise wholly empty, and may be true when only
+#            an `open` chat is protected): this window's content protection is on now. The dispatcher refuses a missing or non-boolean
+#            `shielded`, and `locked && shielded` (a chat is locked where protection is unavailable, shielded where it is).
+# No aci, group id, conversation id, key or device id is accepted or returned.
+behavior:
+  platform: 'screenshotProtectionAvailable is true on darwin and win32 and false on linux and every other platform (screenshot-protection.ts, the one place); a chat whose requirement applies is therefore PROTECTED (window content protection + white cover) on macOS and Windows and stays LOCKED (the 33.11 card, no content) on Linux'
+  contentProtection: 'screenshot-window.ts calls BrowserWindow.setContentProtection(on) only on a change per window object; on = the requirement applies to the selected chat or to any chat in another column (screenshot-lock.ts shields(): the peer''s requirement for a direct chat, the group''s last fetched flag, an unreadable record applies; never this account''s own requirement, never Note to Self); a missing, destroyed or throwing window changes nothing and answers shielded false; unlinked = off'
+  eagerOn: 'the one reader every content boundary asks (lockedRef) also turns protection ON before a protected chat''s content is answered; only the screenshots.status report turns it off'
+  whiteCover: 'renderer screenshot-lock.js: while shielded and (the window is blurred or PrintScreen / Meta+Shift+3 / 4 / 5 / S is held) one opaque white cover per open column below its header; ended only by window focus, a key release or an answer or selection saying the chat is not protected, never by a timer'
+  upgrade: 'a chat this computer reported locked before the upgrade sends ONE screenshotLock {locked:false} 1:1 to the peer on the next resume() (screenshot-lock.ts send(): its lock state is now false and differs from the last one sent); nothing goes to own devices or a group'
+
+localState:
+  stored: 'nothing new: no record, key or file is added; the window flag is in-memory per window'
+  noLog: 'screenshot-window.ts and the widened handlers log nothing (test/screenshot-logs.test.mjs scans every src/main/screenshot-*.ts module)'

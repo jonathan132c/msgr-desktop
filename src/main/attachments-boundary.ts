@@ -50,8 +50,13 @@ const noPixels = (state: string) => ({ schemaVersion: 1, state, width: 0, height
 const pixels = (rgba: Uint8Array) => Buffer.from(rgba.buffer, rgba.byteOffset, rgba.length).toString('base64');
 const noFrames = (state: string) => ({ schemaVersion: 1, state, width: 0, height: 0, frames: 0, plays: 0, delays: '', rgba: '' });
 
-export function attachmentsBoundary(attachments: () => Attachments, protection: () => Pick<MediaProtection, 'revealAllowed'>)
-  : CapabilityHandlersFor<'attachments.begin' | 'attachments.append' | 'attachments.send' | 'attachments.pick' | 'attachments.save' | 'attachments.retry'
+/**
+ * MSGR-33.11-DESKTOP `locked(messageRef)`: the message belongs to a chat that is LOCKED now (screenshot-compose.ts: each locked chat's
+ * live history asked through search.ts holds(), view-once messages included; no messageRef index exists). Its thumbnail, viewer picture, animation frames and video answer `protected` with no pixel or byte,
+ * and Save does nothing (saved false): the same refusal forms the window media protection already uses. Absent = nothing locked.
+ */
+export function attachmentsBoundary(attachments: () => Attachments, protection: () => Pick<MediaProtection, 'revealAllowed'>,
+  locked: (messageRef: string) => boolean = () => false): CapabilityHandlersFor<'attachments.begin' | 'attachments.append' | 'attachments.send' | 'attachments.pick' | 'attachments.save' | 'attachments.retry'
     | 'attachments.thumbnail' | 'attachments.image' | 'attachments.animation' | 'attachments.pickVideo' | 'attachments.video'> {
   let openingVideo = false;
   return Object.freeze({
@@ -81,7 +86,7 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       const unavailable = (state: string) => ({ schemaVersion: 1, state, mime: '', bytes: new Uint8Array() });
       if (!/^[0-9a-f]{32}$/.test(messageRef)) throw refused();
       const reveal = () => protection().revealAllowed();
-      if (!reveal()) return unavailable('protected');
+      if (!reveal() || locked(messageRef)) return unavailable('protected');
       if (openingVideo) return unavailable('busy');
       openingVideo = true;
       try {
@@ -93,7 +98,7 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
         } finally { result.bytes.fill(0); }
       } finally { openingVideo = false; }
     },
-    'attachments.save': async ({ messageRef }: { messageRef: string }) => ({ schemaVersion: 1, saved: await attachments().save(messageRef) }),
+    'attachments.save': async ({ messageRef }: { messageRef: string }) => ({ schemaVersion: 1, saved: !locked(messageRef) && await attachments().save(messageRef) }),
     'attachments.retry': async ({ messageRef }: { messageRef: string }) => {
       const state = await attachments().retry(messageRef);
       return { schemaVersion: 1, found: state !== null, state: state ?? '' };
@@ -102,6 +107,7 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       if (messageRef !== '' && !/^[0-9a-f]{32}$/.test(messageRef)) throw refused();
       if (!protection().revealAllowed()) return noPixels('protected');
       if (messageRef === '') return noPixels('none');
+      if (locked(messageRef)) return noPixels('protected');
       const t = attachments().thumbnail(messageRef);
       if (!t) return noPixels('none');
       return { schemaVersion: 1, state: 'ready', width: t.thumb.width, height: t.thumb.height, rgba: pixels(t.thumb.rgba) };
@@ -110,6 +116,7 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       if (messageRef !== '' && !/^[0-9a-f]{32}$/.test(messageRef)) throw refused();
       if (!protection().revealAllowed()) return noPixels('protected');
       if (messageRef === '') return noPixels('none');
+      if (locked(messageRef)) return noPixels('protected');
       const v = await attachments().image(messageRef);
       if (!protection().revealAllowed()) return noPixels('protected');
       if (v.state !== 'ready' || !v.view) return noPixels(v.state === 'ready' ? 'none' : v.state);
@@ -126,6 +133,7 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       if (cancel !== false || !(messageRef === '' && requestRef === '' || ref(messageRef) && ref(requestRef))) throw refused();
       if (!protection().revealAllowed()) return noFrames('protected');
       if (messageRef === '') return noFrames('none');
+      if (locked(messageRef)) return noFrames('protected');
       const a = await attachments().animation(messageRef, requestRef);
       try {
         if (a.state === 'cancelled') return noFrames('cancelled');

@@ -10,7 +10,7 @@ import { canonicalJson, isLowerUuid, pad, strictBase64, syncDocumentVersion, unp
  * Signal ciphertext inside an own-aci `sync` envelope. The inventory is CLOSED, at every level:
  *   - sentSync {v, kind, destinationAci, timestamp, content}: content is the exact nested document sent to the peer, one of
  *     text (MSGR-7.3-IOS, unchanged: body + optional expireTimerSeconds / profileKey / quote / linkPreview), reaction, edit,
- *     pin, timerUpdate;
+ *     pin, timerUpdate (MSGR-33.11-DESKTOP: and, kept apart below, msgr-ios MSGR-33.10-IOS's screenshotPolicy);
  *   - readSync (type delivery | read), deleteSync (account-scoped message deletion), blockSync, folderSync (the whole folder
  *     list: ids, names, array order, members), privacySync (read receipts, typing indicators, link previews, default timer).
  * There is no kind for per-device appearance, a local-only conversation deletion, drafts, unread counters or any key: such a
@@ -20,6 +20,13 @@ import { canonicalJson, isLowerUuid, pad, strictBase64, syncDocumentVersion, unp
  */
 export const accountEventKinds = Object.freeze(['sentSync', 'readSync', 'deleteSync', 'blockSync', 'folderSync', 'privacySync'] as const);
 export const sentContentKinds = Object.freeze(['text', 'reaction', 'edit', 'pin', 'timerUpdate'] as const);
+/**
+ * MSGR-33.11-DESKTOP: `screenshotPolicy` is a sentSync content of msgr-ios MSGR-33.10-IOS's content-schema.md (this sender's requirement of
+ * destinationAci; vector "Screenshot policy sent sync"), NOT of the published msgr-linked-account-state-v1 record, whose five-kind inventory
+ * above stays byte-for-byte as transcribed (the contract test pins it): kept apart exactly as the group sentSync is, read and written by the
+ * same decoder / encoder, counted among the extensions, and never in `accountFamilies`.
+ */
+export const screenshotPolicyContentKinds = Object.freeze(['screenshotPolicy'] as const);
 export const readTypes = Object.freeze(['delivery', 'read'] as const);
 /** Bounds a relay or a bug cannot exceed (the schema has none; these only refuse, never truncate). */
 export const maxReadTimestamps = 1000, maxFolders = 100, maxFolderMembers = 10_000, maxBodyLength = 65_536;
@@ -69,9 +76,10 @@ export type ReactionContent = Readonly<{ v: 1; kind: 'reaction'; timestamp: numb
 export type EditContent = Readonly<{ v: 1; kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
 export type PinContent = Readonly<{ v: 1; kind: 'pin'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; unpin: boolean }>;
 export type TimerContent = Readonly<{ v: 1; kind: 'timerUpdate'; timestamp: number; expireTimerSeconds: number }>;
+export type ScreenshotPolicyContent = Readonly<{ v: 1; kind: 'screenshotPolicy'; timestamp: number; blockScreenshotters: boolean }>;
 export type SentContent = TextContent | ReactionContent | EditContent | PinContent | TimerContent;
 export type Folder = Readonly<{ id: string; name: string; memberAcis: readonly string[]; memberGroupIds: readonly string[] }>;
-export type SentSync = Readonly<{ v: 1; kind: 'sentSync'; destinationAci: string; timestamp: number; content: SentContent }>;
+export type SentSync = Readonly<{ v: 1; kind: 'sentSync'; destinationAci: string; timestamp: number; content: SentContent | ScreenshotPolicyContent }>;
 export type ReadSync = Readonly<{ v: 1; kind: 'readSync'; timestamp: number; type: (typeof readTypes)[number]; targetAuthorAci: string; timestamps: readonly number[] }>;
 export type DeleteSync = Readonly<{ v: 1; kind: 'deleteSync'; timestamp: number; targetAuthorAci: string; targetTimestamp: number }>;
 export type BlockSync = Readonly<{ v: 1; kind: 'blockSync'; timestamp: number; peerAci: string; blocked: boolean }>;
@@ -262,7 +270,7 @@ export type GroupSentSync = Readonly<{ v: 1; kind: 'groupSentSync'; groupId: str
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
 export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync | UsernameLinkSync | BackupStatusSync
   | NumberPrivacySync | GroupSentSync;
-export type LinkedFamily = AccountFamily | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind']
+export type LinkedFamily = AccountFamily | ScreenshotPolicyContent['kind'] | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind']
   | UsernameLinkSync['kind'] | BackupStatusSync['kind'] | NumberPrivacySync['kind'] | GroupSentSync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
@@ -293,6 +301,8 @@ const content: Record<SentContent['kind'], (v: Record<string, unknown>) => boole
   pin: (v) => head(v, 'pin', ['targetTimestamp', 'targetAuthorAci', 'unpin']) && count(v.targetTimestamp) && isLowerUuid(v.targetAuthorAci) && bool(v.unpin),
   timerUpdate: (v) => head(v, 'timerUpdate', ['expireTimerSeconds']) && count(v.expireTimerSeconds),
 };
+/** MSGR-33.11-DESKTOP: the nested screenshotPolicy content {blockScreenshotters, kind, timestamp, v} (the screenshotPolicy peer document, nested). */
+const screenshotPolicyContent = (v: Record<string, unknown>) => head(v, 'screenshotPolicy', ['blockScreenshotters']) && bool(v.blockScreenshotters);
 /** A folder name: non-blank, already trimmed (docs/linked-account-state.md). */
 const folderName = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 256 && v.trim() === v;
 function folders(v: unknown): boolean {
@@ -343,7 +353,7 @@ function valid(v: unknown): v is LinkedEvent {
     if (Object.hasOwn(v, 'groupId')) return groupSent(v);
     const c = v.content;
     return head(v, 'sentSync', ['destinationAci', 'content']) && isLowerUuid(v.destinationAci) && isObject(c)
-      && (sentContentKinds as readonly unknown[]).includes(c.kind) && content[c.kind as SentContent['kind']](c);
+      && (((sentContentKinds as readonly unknown[]).includes(c.kind) && content[c.kind as SentContent['kind']](c)) || (c.kind === 'screenshotPolicy' && screenshotPolicyContent(c)));
   }
   return typeof v.kind === 'string' && Object.hasOwn(top, v.kind) && top[v.kind as keyof typeof top](v);
 }

@@ -51,6 +51,9 @@ const notifyBoundaryModule = await import('../../../dist/main/notify-boundary.js
 // MSGR-33.14-DESKTOP: likewise (a pre-fix base has neither module: no wipe, no disband port; retained red run fixtures/groups/prefix-red-msgr-33-14.mjs).
 const groupWipeModule = await import('../../../dist/main/group-wipe.js').catch(() => ({}));
 const groupDisbandModule = await import('../../../dist/main/group-disband.js').catch(() => ({}));
+// MSGR-33.11-DESKTOP: likewise (a pre-fix base has no screenshot composition: no `screenshots` port, no screenshots.* handlers; retained red run
+// fixtures/screenshot-policy/prefix-red.mjs).
+const screenshotComposeModule = await import('../../../dist/main/screenshot-compose.js').catch(() => ({}));
 
 export { alice, bob, entrypoint };
 export const groupId = '44444444-4444-4444-8444-444444444444', cara = '33333333-3333-4333-8333-333333333333';
@@ -167,7 +170,7 @@ function compose(h, state) {
   // may wait for the message path's NEXT job to be queued on it (laneQueued), e.g. behind a job holdLane() keeps on it.
   const laneWaiters = [];
   const exclusive = (work) => { const queued = h.sync.exclusive(work); for (const w of laneWaiters.splice(0)) w(); return queued; };
-  let messages = null;
+  let messages = null, screenshots = null;
   // MSGR-11.79-DESKTOP: every put the message path makes through its store port (messagePuts: namespace, id, JSON), over the SAME
   // store (an Object.create view: reads and every other method are the store's own).
   const messagePuts = [], recorders = new WeakMap();
@@ -212,9 +215,11 @@ function compose(h, state) {
   // osNotifications: every title/body main.ts would hand to Electron's Notification).
   // MSGR-33.14-DESKTOP: notify answers a handle like main.ts's Electron Notification; closedNotifications records every close().
   const notifyWindow = { focused: false }, osNotifications = [], closedNotifications = [];
+  // MSGR-33.11-DESKTOP: `locked` as main.ts passes it (the screenshot lock rule over the listed member); absent on a pre-fix base.
   const reactionNotes = reactionNotifyModule.createReactionNotifier?.({ members: () => h.chats.members(), history: () => h.search,
     attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
-    focused: () => notifyWindow.focused, notify: (title, body) => { osNotifications.push({ title, body }); return { close: () => { closedNotifications.push({ title, body }); } }; } }) ?? null;
+    focused: () => notifyWindow.focused, notify: (title, body) => { osNotifications.push({ title, body }); return { close: () => { closedNotifications.push({ title, body }); } }; },
+    locked: (member) => (screenshots?.redactedMember ?? screenshots?.lockedMember)?.(member) ?? false }) ?? null;
   if (reactionNotes) gate.reactionNotify = (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome);
   // MSGR-33.14-DESKTOP: the group wipe and the disband service composed as main.ts composes them (the same store, lane, search, chat
   // list, mailbox, stories and notifier; the group client is the production httpsGroups over the harness's http with its gone()
@@ -230,6 +235,17 @@ function compose(h, state) {
     gate.groupDisband = () => groupDisband; h.hooks.syncPorts.groupDisband = () => groupDisband; h.hooks.settled.push(() => groupDisband.settled());
     h.hooks.answered.push((entry, answer) => groupDisband.answered(entry, answer)); h.hooks.connected.push(() => { void groupDisband.resume(); });
   }
+  // MSGR-33.11-DESKTOP: the screenshot requirement composed as main.ts composes it: the same store, chat list, search, the message path's lane, the
+  // account sync's emit and the production group client over the harness's http (its `seen` observer = screenshots.observed); `groups` is the info()
+  // refresh port (`h.hooks.groups`, set by fixtures/groups/state.mjs when a group service exists; else none). `platform` defaults to 'linux' (MSGR-33.12-DESKTOP: darwin and win32
+  // can block screenshots, so the MSGR-33.11 lock suites are pinned to the platform where a requirement locks, whatever host runs them; a
+  // MSGR-33.12 test calls setPlatform('darwin' | 'win32') and setWindow(fake)).
+  const seenGroup = (id, record) => screenshots.observed(id, record);
+  screenshots = screenshotComposeModule.composeScreenshots?.({ store: () => h.store(), context: () => h.context(), platform: () => state.platform ?? 'linux', window: () => state.window ?? null,
+    chats: () => h.chats, search: () => h.search, lane: () => messages.pinLane(), emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
+    groups: () => h.hooks.groups?.() ?? { info: () => null }, now: () => h.clock.now,
+    client: () => httpsGroups(h.http, groupAuth, (id) => groupDisband?.gone(id), seenGroup) }) ?? null;
+  if (screenshots) { gate.screenshots = () => screenshots.port; h.hooks.settled.push(() => screenshots.settled()); h.hooks.connected.push(() => screenshots.resume()); }
   const memberReads = { count: 0 };
   const chatsPort = () => h.chats && Object.freeze({ ...h.chats, members: () => { memberReads.count++; return h.chats.members(); } });
   messages = createMessages({ context: () => h.context(), store: messageStore, peers, fetchBundle, ...gate,
@@ -255,11 +271,14 @@ function compose(h, state) {
   const pins = createPins({ members: () => h.chats.members(), lane: () => messages.pinLane(), emit: (event) => h.account.emit(event) });
   // MSGR-22.5-DESKTOP: chats.list reads the typing service's rows, as main.ts composes it.
   // MSGR-30.3-DESKTOP: and the safety numbers' verifiedPeers() for each row's `verified`, the same `() => safety` main.ts passes.
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing, () => safety), ...messageDeleteBoundary(() => deletes),
+  // MSGR-33.11-DESKTOP: the lock readers main.ts passes each content boundary (absent on a pre-fix base: nothing is ever locked).
+  const lockedRef = (ref) => screenshots?.lockedRef(ref) ?? false;
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing, () => safety, () => null, () => screenshots?.lockedMember ?? null, () => screenshots?.redactedMember ?? null), ...messageDeleteBoundary(() => deletes),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
-    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci),
-    ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now), ...(state.typing ? typingBoundary(() => typing) : {}),
-    ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now) : {}),
+    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci, () => 0, screenshots?.searchLocks),
+    ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now, lockedRef), ...(state.typing ? typingBoundary(() => typing) : {}),
+    ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now, lockedRef) : {}),
+    ...(screenshots ? screenshots.boundary : {}),
     ...(stories ? storiesBoundaryModule.storiesBoundary(() => stories) : {}),
     ...(reactionNotes && notifyBoundaryModule.notifyBoundary ? notifyBoundaryModule.notifyBoundary(() => reactionNotes) : {}) });
   const responses = [];
@@ -280,6 +299,8 @@ function compose(h, state) {
   const f = {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
     reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels,
+    /** MSGR-33.11-DESKTOP: the screenshot composition (null on a pre-fix base), the group GET observer the group clients pass as `seen`, and the platform seam. */
+    screenshots, seenGroup, setPlatform(platform) { state.platform = platform; }, setWindow(window) { state.window = window; },
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
     storyTimers: () => storyTimers.filter((t) => !t.cancelled),
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */
