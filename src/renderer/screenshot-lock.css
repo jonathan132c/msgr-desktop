@@ -22,10 +22,8 @@ body:has(#columns[data-whiteout="on"]) #viewer { visibility: hidden; }
 button.shots-switch { width: 100%; min-height: var(--size-control); border: 0; background: none; color: var(--color-text); font: inherit; text-align: left;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 button.shots-switch:disabled { color: var(--color-muted); }
-/* The track and knob are the app's reference switch (workspace.css --ws-privacy-*, the Privacy switches' .privacy-track / .privacy-knob). */
-.shots-switch-track { flex-shrink: 0; width: var(--ws-privacy-track-w); height: var(--ws-privacy-track-h); box-sizing: border-box; padding: var(--ws-privacy-track-pad);
-  border-radius: var(--ws-privacy-track-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }
-.shots-switch-track::after { content: ''; width: var(--ws-privacy-knob); height: var(--ws-privacy-knob); border-radius: calc(var(--ws-privacy-knob) / 2); background: var(--color-muted); }
-button.shots-switch[aria-checked="true"] .shots-switch-track { background: var(--color-accent-fade); justify-content: flex-end; }
-button.shots-switch[aria-checked="true"] .shots-switch-track::after { background: var(--color-on-accent); }
+/* The track and knob ARE the app's reference switch: workspace.css's .privacy-track / .privacy-knob rules (and their aria-checked states)
+   list .shots-switch-track and its ::after too (MSGR-11.269 nit 6), so only what the reference rules lack is declared here. */
+.shots-switch-track { flex-shrink: 0; }
+.shots-switch-track::after { content: ''; }
 button.shots-switch:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }

@@ -17,6 +17,7 @@ import { composeScreenshots } from '../dist/main/screenshot-compose.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
 import { dispatchCapability } from '../dist/main/security.js';
 import { alice, entrypoint, messagesFixture } from './fixtures/messages/harness.mjs';
+import { declsOf, loadCascade } from './fixtures/tokens/css-cascade.mjs';
 
 const ALICE = 'Alice Liddell', CANARY = 'canary-body-7f3';
 const policy = (timestamp, on) => ({ v: 1, kind: 'screenshotPolicy', timestamp, blockScreenshotters: on });
@@ -107,15 +108,22 @@ test('MSGR-33.11 R2 / R4: search.run, messages.open and resume() build the chat 
 });
 
 test('MSGR-33.11 R5: the screenshot switches take the reference switch tokens and colours, with no px literal of their own', async () => {
-  const css = await readFile(new URL('../src/renderer/screenshot-lock.css', import.meta.url), 'utf8');
-  const rule = (selector) => { const at = css.indexOf(`${selector} {`); assert.ok(at >= 0, `${selector} is declared`); return css.slice(at, css.indexOf('}', at)); };
-  const track = rule('.shots-switch-track'), knob = rule('.shots-switch-track::after');
-  const on = rule('button.shots-switch[aria-checked="true"] .shots-switch-track'), onKnob = rule('button.shots-switch[aria-checked="true"] .shots-switch-track::after');
-  for (const token of ['--ws-privacy-track-w', '--ws-privacy-track-h', '--ws-privacy-track-pad', '--ws-privacy-track-radius']) assert.match(track, new RegExp(`var\\(${token}\\)`), token);
-  assert.match(knob, /var\(--ws-privacy-knob\)/);
-  assert.match(track, /background: var\(--color-line\)/); assert.match(knob, /background: var\(--color-muted\)/);
-  assert.match(on, /background: var\(--color-accent-fade\)/); assert.match(onKnob, /background: var\(--color-on-accent\)/);
-  for (const [name, body] of [['track', track], ['knob', knob], ['on', on], ['on knob', onKnob]]) assert.doesNotMatch(body, /\d+px/, `${name}: no invented px value`);
+  // MSGR-11.269 nit 6: the track and knob are workspace.css's reference-switch rules (their selector lists name the shots selectors too),
+  // read through the production cascade reader; screenshot-lock.css keeps only what the reference rules lack.
+  const cascade = await loadCascade(new URL('../', import.meta.url));
+  const body = (selector) => {
+    const found = cascade.componentRules.filter((r) => r.file === 'workspace.css' && !r.context.media && r.selectors.includes(selector));
+    assert.equal(found.length, 1, `${selector} is declared once in workspace.css`);
+    return declsOf(found[0]);
+  };
+  const track = body('.shots-switch-track'), knob = body('.shots-switch-track::after');
+  const on = body('button.shots-switch[aria-checked="true"] .shots-switch-track'), onKnob = body('button.shots-switch[aria-checked="true"] .shots-switch-track::after');
+  for (const [prop, token] of [['width', '--ws-privacy-track-w'], ['height', '--ws-privacy-track-h'], ['padding', '--ws-privacy-track-pad'], ['border-radius', '--ws-privacy-track-radius']])
+    assert.equal(track[prop], `var(${token})`, token);
+  assert.equal(knob.width, 'var(--ws-privacy-knob)'); assert.equal(knob.height, 'var(--ws-privacy-knob)');
+  assert.equal(track.background, 'var(--color-line)'); assert.equal(knob.background, 'var(--color-muted)');
+  assert.equal(on.background, 'var(--color-accent-fade)'); assert.equal(onKnob.background, 'var(--color-on-accent)');
+  for (const [name, decls] of [['track', track], ['knob', knob], ['on', on], ['on knob', onKnob]]) assert.doesNotMatch(JSON.stringify(decls), /\d+px/, `${name}: no invented px value`);
   // The tokens are the workspace's reference switch (48 x 28 track, 3 px padding, 14 px radius, 22 px knob).
   const workspace = await readFile(new URL('../src/renderer/workspace.css', import.meta.url), 'utf8');
   for (const [token, value] of [['--ws-privacy-track-w', '48px'], ['--ws-privacy-track-h', '28px'], ['--ws-privacy-track-pad', '3px'], ['--ws-privacy-track-radius', '14px'], ['--ws-privacy-knob', '22px']])
