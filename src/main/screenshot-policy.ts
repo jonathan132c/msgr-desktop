@@ -39,6 +39,10 @@ import { readApplied, type SyncStore } from './sync.js';
  *     the chat is open; until a group has been fetched its flag is unknown and it counts as off (a named gap, not a lock). No GET is
  *     added to any reconnect: the existing disband / leave / add-members request counts stay exactly as they were.
  * Off-schema state fails closed (a refusal, never an overwrite).
+ * Lock order: the receive path awaits received() / relearn() ON the message lane (sync.ts exclusive), and set() waits on that same lane
+ * (emit, pinLane() queue, the applied-state write), so set() never holds the queue the receive lane waits on: it has a chain of its own.
+ * While this computer's group set() is in flight, observed() holds a fetch showing the value being set and replays it afterwards, so the
+ * admin's "You ..." row keeps its revision's id instead of the generic group row taking it first.
  */
 export type PolicyResult = 'applied' | 'unchanged';
 export interface ScreenshotPolicyPorts {
@@ -78,6 +82,15 @@ const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.len
 export function createScreenshotPolicy(ports: ScreenshotPolicyPorts): ScreenshotPolicy {
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
+  // set()'s own chain (two rapid set() calls never interleave); nothing on the message lane ever awaits it. Both chains write the record
+  // only through ports.state.update, which serializes the writes.
+  let setQueue: Promise<unknown> = Promise.resolve();
+  const serialSet = <T>(work: () => Promise<T>): Promise<T> => { const next = setQueue.then(work); setQueue = next.catch(() => undefined); return next; };
+  type Fetched = Pick<GroupRecord, 'revision' | 'blockScreenshotters'>;
+  // A group whose admin switch is in flight here (from before its PATCH until setGroup returns): a fetch showing the value being set is
+  // held, not turned into the generic row, and replayed once setGroup is done. Its own row then already owns the revision's id, or, if the
+  // PATCH did not apply, the held fetch is another admin's change and writes the group row as before.
+  const ownSets = new Map<string, { on: boolean; held: Fetched[] }>();
   const listed = (ref: unknown): ChatMember | null => { if (!isRef(ref)) throw refused(); return ports.members().find((m) => m.row.ref === ref) ?? null; };
   const nameOf = (m: ChatMember) => m.row.title || unknownLabel;
   const own = () => { const c = ports.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; };
@@ -116,7 +129,16 @@ export function createScreenshotPolicy(ports: ScreenshotPolicyPorts): Screenshot
     if (!isAdmin(groupId, me)) return { state: 'forbidden', note: adminsOnlyNote };
     const client = ports.client();
     if (!client) return { state: 'offline', note: '' };
-    const answer = await client.patch(groupId, encodeScreenshotPatchBody(group.revision, on));
+    const mine = { on, held: [] as Fetched[] };
+    ownSets.set(groupId, mine);
+    try { return await patchGroup(m, groupId, group.revision, on, client); } finally {
+      if (ownSets.get(groupId) === mine) ownSets.delete(groupId);
+      for (const r of mine.held) void observed(groupId, r);
+    }
+  }
+
+  async function patchGroup(m: ChatMember, groupId: string, revision: number, on: boolean, client: GroupsClient): Promise<Readonly<{ state: SetState; note: string }>> {
+    const answer = await client.patch(groupId, encodeScreenshotPatchBody(revision, on));
     if (answer.state === 'forbidden') return { state: 'forbidden', note: adminsOnlyNote };
     if (answer.state === 'offline') return { state: 'offline', note: '' };
     // group-store.ts refuses a change that changes nothing (400): the relay already holds this value; the one re-GET learns it (through `seen`).
@@ -130,11 +152,25 @@ export function createScreenshotPolicy(ports: ScreenshotPolicyPorts): Screenshot
       if (!applied || !current || current.revision >= answer.revision) return;
       await store.put('profile', 'linked-state', { ...applied, groups: applied.groups.map((g) => (g.groupId === groupId ? { ...current, revision: answer.revision } : g)) });
     });
-    // Already on the serial queue (set() is the only caller): never nested.
+    // On set()'s own chain (set() is the only caller); notice() takes no queue, so nothing is nested.
     await notice(m.id, `system-shots-group:${groupId}:${answer.revision}`, on ? 'You required screenshot blocking' : 'You stopped requiring screenshot blocking', ports.now());
     await ports.state.update((s) => ((s.groups[groupId]?.revision ?? 0) > answer.revision ? null : { ...s, groups: { ...s.groups, [groupId]: { on, revision: answer.revision } } }));
     return { state: 'applied', note: '' };
   }
+
+  const observed = (groupId: string, record: Fetched) => serial(async () => {
+    const pending = ownSets.get(groupId);
+    if (pending && pending.on === record.blockScreenshotters) { pending.held.push(record); return; } // replayed once this computer's set() is done
+    const group = groupChat(groupId), s = ports.state.read(), cur = s.groups[groupId];
+    if (cur && record.revision < cur.revision) return; // an older fetch changes nothing
+    const flip = cur !== undefined && cur.on !== record.blockScreenshotters;
+    if (cur && !flip && cur.revision === record.revision) return;
+    // The row first (idempotent by its id), then the state, so an interrupted write is repeated by the next fetch, never lost.
+    if (flip && group) await notice(group.id, `system-shots-group:${groupId}:${record.revision}`,
+      record.blockScreenshotters ? 'Screenshot blocking is now required in this group' : 'Screenshot blocking is no longer required in this group', ports.now());
+    await ports.state.update((x) => ((x.groups[groupId]?.revision ?? 0) > record.revision ? null
+      : { ...x, groups: { ...x.groups, [groupId]: { on: record.blockScreenshotters, revision: record.revision } } }));
+  }).catch(() => undefined);
 
   const refreshGroup = (ref: string) => { try { ports.groups()?.info(ref); } catch { /* a refresh that cannot start leaves the flag as it was */ } };
 
@@ -159,7 +195,7 @@ export function createScreenshotPolicy(ports: ScreenshotPolicyPorts): Screenshot
     set: (rowRef: string, on: boolean) => {
       if (typeof on !== 'boolean') throw refused();
       const m = listed(rowRef);
-      return serial(async (): Promise<Readonly<{ state: SetState; note: string }>> => {
+      return serialSet(async (): Promise<Readonly<{ state: SetState; note: string }>> => {
         if (!m || !own()) return { state: 'unavailable', note: '' };
         if (m.row.kind === 'direct') return { state: await setDirect(m, on), note: '' };
         if (m.row.kind === 'group') return setGroup(m, on);
@@ -191,17 +227,7 @@ export function createScreenshotPolicy(ports: ScreenshotPolicyPorts): Screenshot
       if (raised) void ports.lock.evaluate(aci); // as in received(): never awaited on the receive path
     }),
     ownRequired: (peerAci: string) => { const s = ports.store(); return s !== null && ownShotsRequired(s, peerAci); },
-    observed: (groupId: string, record: Pick<GroupRecord, 'revision' | 'blockScreenshotters'>) => serial(async () => {
-      const group = groupChat(groupId), s = ports.state.read(), cur = s.groups[groupId];
-      if (cur && record.revision < cur.revision) return; // an older fetch changes nothing
-      const flip = cur !== undefined && cur.on !== record.blockScreenshotters;
-      if (cur && !flip && cur.revision === record.revision) return;
-      // The row first (idempotent by its id), then the state, so an interrupted write is repeated by the next fetch, never lost.
-      if (flip && group) await notice(group.id, `system-shots-group:${groupId}:${record.revision}`,
-        record.blockScreenshotters ? 'Screenshot blocking is now required in this group' : 'Screenshot blocking is no longer required in this group', ports.now());
-      await ports.state.update((x) => ((x.groups[groupId]?.revision ?? 0) > record.revision ? null
-        : { ...x, groups: { ...x.groups, [groupId]: { on: record.blockScreenshotters, revision: record.revision } } }));
-    }).catch(() => undefined),
-    settled: async () => { await queue.catch(() => undefined); },
+    observed,
+    settled: async () => { await Promise.all([queue.catch(() => undefined), setQueue.catch(() => undefined)]); },
   });
 }

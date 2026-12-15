@@ -13,14 +13,17 @@ import { arch, platform } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
-const base = process.argv[2], pattern = 'MSGR-33.11';
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '')) { process.stderr.write('usage: node test/fixtures/screenshot-policy/prefix-red.mjs <base-commit>\n'); process.exit(2); }
-export const suites = ['test/screenshot-policy.test.mjs', 'test/screenshot-policy-groups.test.mjs', 'test/screenshot-lock.test.mjs', 'test/screenshot-capability.test.mjs',
-  'test/screenshot-lock-ui.test.mjs', 'test/screenshot-settings-ui.test.mjs', 'test/screenshot-contract.test.mjs', 'test/screenshot-logs.test.mjs'];
+// Review round 2: `<base-commit> R2-deadlock` runs ONLY test/screenshot-policy-deadlock.test.mjs (set() holding the queue the receive lane
+// waits on) against the pre-fix commit and writes retained/msgr-33-11-r2-deadlock-prefix-red.log; without it, the original run as above.
+const base = process.argv[2], round = process.argv[3] ?? '', deadlock = round === 'R2-deadlock';
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || (round && !deadlock)) { process.stderr.write('usage: node test/fixtures/screenshot-policy/prefix-red.mjs <base-commit> [R2-deadlock]\n'); process.exit(2); }
+const pattern = deadlock ? 'MSGR-33.11 R2-deadlock' : 'MSGR-33.11';
+export const suites = deadlock ? ['test/screenshot-policy-deadlock.test.mjs'] : ['test/screenshot-policy.test.mjs', 'test/screenshot-policy-groups.test.mjs', 'test/screenshot-lock.test.mjs',
+  'test/screenshot-capability.test.mjs', 'test/screenshot-lock-ui.test.mjs', 'test/screenshot-settings-ui.test.mjs', 'test/screenshot-contract.test.mjs', 'test/screenshot-logs.test.mjs'];
 /** The test-only files overlaid on the base. */
 const overlay = [...suites, 'test/fixtures/messages/harness.mjs', 'test/fixtures/groups/relay.mjs', 'test/fixtures/groups/state.mjs', 'test/fixtures/screenshot-policy/ui.mjs',
   'contracts/msgr-33-11-desktop.yaml'];
-const log = 'msgr-33-11-prefix-red.log';
+const log = deadlock ? 'msgr-33-11-r2-deadlock-prefix-red.log' : 'msgr-33-11-prefix-red.log';
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });

@@ -1,0 +1,39 @@
+# MSGR-33.11 R2-deadlock-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: e29b2fc078e997c5932e9fccc53d113f3f85a2c2 (git archive), overlaid with ONLY these test files: test/screenshot-policy-deadlock.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/groups/relay.mjs, test/fixtures/groups/state.mjs, test/fixtures/screenshot-policy/ui.mjs, contracts/msgr-33-11-desktop.yaml; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-33.11 R2-deadlock test/screenshot-policy-deadlock.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/screenshot-policy/prefix-red.mjs.
+✖ MSGR-33.11 R2-deadlock: an envelope holding the message lane while set() waits on it for emit settles (set() never holds the receive queue) (2004.049208ms)
+✖ MSGR-33.11 R2-deadlock: an envelope that reaches the lane between emit and the 1:1 queue settles (2001.23075ms)
+✔ MSGR-33.11 R2-deadlock: two rapid set() calls stay serialized, and the repeat is `unchanged` (the set queue still orders them) (0.98525ms)
+✖ MSGR-33.11 R2-deadlock: setGroup's applied-state write on the lane settles while a relearn() holds the lane (2193.660958ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6362.757583
+
+✖ failing tests:
+
+test at test/screenshot-policy-deadlock.test.mjs:44:1
+✖ MSGR-33.11 R2-deadlock: an envelope holding the message lane while set() waits on it for emit settles (set() never holds the receive queue) (2004.049208ms)
+  Error: deadlock: received() on the message lane never settled
+      at Timeout.<anonymous> (file://<base>/test/screenshot-policy-deadlock.test.mjs:25:106)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/screenshot-policy-deadlock.test.mjs:58:1
+✖ MSGR-33.11 R2-deadlock: an envelope that reaches the lane between emit and the 1:1 queue settles (2001.23075ms)
+  Error: deadlock: set() of the 1:1 switch never settled
+      at Timeout.<anonymous> (file://<base>/test/screenshot-policy-deadlock.test.mjs:25:106)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/screenshot-policy-deadlock.test.mjs:84:1
+✖ MSGR-33.11 R2-deadlock: setGroup's applied-state write on the lane settles while a relearn() holds the lane (2193.660958ms)
+  Error: deadlock: relearn() on the message lane never settled
+      at Timeout.<anonymous> (file://<base>/test/screenshot-policy-deadlock.test.mjs:25:106)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
