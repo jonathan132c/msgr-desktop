@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import * as boundaryModule from '../dist/main/username-boundary.js';
 import { capabilities } from '../dist/main/security.js';
 import { auth, ownAci, usernameFixture } from './fixtures/username/state.mjs';
+import { assertRegistryRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const refused = /capability refused/;
@@ -19,7 +20,7 @@ const credentialNeedles = (token) => [auth.password, auth.username, ownAci, `${a
 const leaks = (text, token) => credentialNeedles(token).filter((needle) => text.includes(needle));
 
 test('the registry gains exactly the five username.* channels, newest last: closed flat schemas, no key, aci, id or token field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-64, -59), channels);
+  assertRegistryRun(capabilities, channels);
   assert.deepEqual(capabilities['username.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', nickname: 'string', suffix: 'string', link: 'string', qr: 'string' } });
   assert.deepEqual(capabilities['username.check'], { request: { nickname: 'string' }, response: { schemaVersion: 'number', state: 'string', username: 'string' } });
   assert.deepEqual(capabilities['username.change'], { request: { username: 'string' }, response: { schemaVersion: 'number', state: 'string', username: 'string' } });

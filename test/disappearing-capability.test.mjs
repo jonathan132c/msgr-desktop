@@ -1,7 +1,6 @@
 // MSGR-14.9-DESKTOP: the timer capabilities (registry schemas, preload, main.ts wiring, the one renderer caller), whole-call
 // refusals through the production dispatcher, the no-identifier answers and the contract record's published field names
 // against the production codec and the retained MSGR-7.5-IOS producer bytes.
-// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -10,6 +9,7 @@ import * as boundaryModule from '../dist/main/disappearing-boundary.js';
 import * as disappearingApi from '../dist/main/disappearing.js';
 import { capabilities } from '../dist/main/security.js';
 import { ALICE, alice, disappearingFixture } from './fixtures/disappearing/state.mjs';
+import { assertRegistryRun, assertPreloadRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const channels = ['chats.timer', 'chats.setTimer', 'settings.setDefaultTimer'];
@@ -19,7 +19,7 @@ const { timerPresets, systemRowText, timerLabel } = disappearingApi;
 const presetLabels = disappearingApi.presetLabels ?? [], defaultTimerText = disappearingApi.defaultTimerText ?? (() => '');
 
 test('the registry gains exactly chats.timer, chats.setTimer and settings.setDefaultTimer, last: opaque row ref and preset seconds in; no id, aci or key field', () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-69, -66), channels); // then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.* (MSGR-15.6-DESKTOP appended two more)
+  assertRegistryRun(capabilities, channels);
   // MSGR-11.109-DESKTOP: chats.timer also answers the canonical presets + labels, each setter the sentence to announce.
   assert.deepEqual(capabilities['chats.timer'], { request: { ref: 'string' },
     response: { schemaVersion: 'number', found: 'boolean', seconds: 'number', label: 'string', settable: 'boolean', defaultSeconds: 'number', presets: 'string', presetLabels: 'string' } });
@@ -34,7 +34,7 @@ test('the registry gains exactly chats.timer, chats.setTimer and settings.setDef
 
 test('the preload bridges the three channels; main.ts composes the boundary over the one scheduler, starts it on an unref\'d interval and stops it on quit', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'messages\.react', 'messages\.pin', 'messages\.pins', 'chats\.timer', 'chats\.setTimer', 'settings\.setDefaultTimer', 'chats\.report', 'messages\.delete',\n {2}'username\.status', 'username\.check', 'username\.change', 'username\.copyLink', 'username\.resetLink',\n {2}'chats\.blockStatus', 'chats\.block', 'chats\.unblock', 'about\.status', 'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'voice\.recordStatus', 'voice\.recordList', 'voice\.recordDevice', 'voice\.recordChoose',\n {2}'voice\.recordStart', 'voice\.recordStop', 'voice\.recordCancel', 'voice\.recordSend',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled', 'stories\.post', 'stories\.postMedia', 'stories\.ownMedia',\n {2}'stories\.customLists', 'stories\.customList', 'stories\.listCandidates', 'stories\.listCandidate', 'stories\.createList', 'stories\.groupAudiences', 'stories\.groupAudience',\n {2}'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'profiles\.editView', 'profiles\.editSave', 'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband',\n {2}'groups\.addCandidates', 'groups\.addMembers',\n {2}'calls\.devices', 'calls\.device', 'calls\.allow', 'calls\.choose',\n {2}'screenshots\.status', 'screenshots\.set'\]\);/);
+  assertPreloadRun(preload, channels);
   assert.match(main, /\.\.\.disappearingBoundary\(\(\) => disappearing\)/);
   assert.match(main, /const disappearing = createDisappearing\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', now: Date\.now,\n\s+search: \(\) => search, chats: \(\) => chats, emit: \(event\) => accountSync\.emit\(event\) \}\);/);
   assert.match(main, /app\.on\('will-quit', \(\) => \{[^\n]*disappearing\.stop\(\);/);

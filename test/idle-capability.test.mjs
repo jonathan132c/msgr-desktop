@@ -12,6 +12,7 @@ import { createIdleExpiry, dayMs, idleUseFormat } from '../dist/main/idle-expiry
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { loadFooterUi } from './fixtures/unlink/footer-ui.mjs';
 import { within } from './fixtures/unlink/harness.mjs';
+import { assertRegistryRun } from './capability-pin.mjs';
 
 const { idleBoundary } = idleBoundaryModule;
 const entry = 'file:///app/dist/renderer/index.html';
@@ -37,26 +38,7 @@ function displayed(ui) {
 }
 
 test('the registry gains exactly idle.status: no input, a state and whole days left, no timestamp, id or key', () => {
-  // Followed only by MSGR-12.12-DESKTOP's read-only delivery.status (test/delivery-capability.test.mjs pins it) and
-  // MSGR-12.7-DESKTOP's read-only sync pair and MSGR-11.126-DESKTOP's sync.conversations (test/sync-capability.test.mjs), then
-  // MSGR-13.2-DESKTOP's chats.* channels (test/chats-capability.test.mjs).
-  const channels = Object.keys(capabilities), at = channels.indexOf('idle.status');
-  assert.deepEqual(channels.slice(at, at + 5), ['idle.status', 'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations']);
-  assert.deepEqual(channels.slice(at + 5), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
-    'chats.layout', 'chats.setLayout',
-    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
-    'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-    'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.pickVideo', 'attachments.video', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image', 'attachments.animation',
-    'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read',
-    'typing.set', 'typing.status', 'messages.edit', 'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete',
-    'chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband', 'preview.generate', 'preview.cancel', 'preview.card', 'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete', 'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink', 'chats.blockStatus', 'chats.block', 'chats.unblock', 'about.status', 'about.openLink', 'backups.status', 'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
-    'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
-    'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
-    'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post', 'stories.postMedia', 'stories.ownMedia', 'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList', 'stories.groupAudiences', 'stories.groupAudience', 'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
-    'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
-    'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-    'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband', 'groups.addCandidates', 'groups.addMembers',
-    'calls.devices', 'calls.device', 'calls.allow', 'calls.choose', 'screenshots.status', 'screenshots.set']);
+  assertRegistryRun(capabilities, ['idle.status']);
   assert.deepEqual(capabilities['idle.status'], { request: {}, response: { schemaVersion: 'number', state: 'string', daysLeft: 'number' } });
   assert.deepEqual(Object.keys(idleBoundaryModule), ['idleBoundary']);
   const handlers = idleBoundary(() => production(T0).idle);

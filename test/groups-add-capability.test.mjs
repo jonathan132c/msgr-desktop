@@ -9,20 +9,19 @@ import * as boundaryModule from '../dist/main/groups-members-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { alice, bob, bookClub, groupsFixture } from './fixtures/groups/state.mjs';
 import { GROUP, add, addDora, candidates, dora, pick, setStored, word } from './fixtures/groups/add-helpers.mjs';
+import { assertRegistryRun, assertPreloadRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const refused = /capability refused/;
 const entry = 'file:///app/dist/renderer/index.html';
 const people = { schemaVersion: 'number', found: 'boolean', allowed: 'boolean', count: 'number', rows: 'addRows' };
 
-test('registry gains groups.addCandidates and groups.addMembers right after groups.disband; the preload equals the registry; the record and main.ts compose them', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-9, -6), ['groups.disband', 'groups.addCandidates', 'groups.addMembers']);
+test('the registry and the preload list groups.addCandidates and groups.addMembers; the record and main.ts compose them', async () => {
+  assertRegistryRun(capabilities, ['groups.addCandidates', 'groups.addMembers']);
   assert.deepEqual(capabilities['groups.addCandidates'], { request: { ref: 'string' }, response: people });
   assert.deepEqual(capabilities['groups.addMembers'], { request: { ref: 'string', refs: 'string' }, response: { schemaVersion: 'number', state: 'string', notice: 'string' } });
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts'), record = await read('contracts/msgr-15-6-desktop.yaml');
-  const listed = [...preload.slice(preload.indexOf('const channels'), preload.indexOf('contextBridge.exposeInMainWorld')).matchAll(/'([a-zA-Z]+\.[a-zA-Z]+)'/g)].map((m) => m[1]);
-  assert.deepEqual([...listed].sort(), Object.keys(capabilities).sort(), 'the frozen allow-list is exactly the registry');
-  assert.deepEqual(listed.slice(-9, -6), ['groups.disband', 'groups.addCandidates', 'groups.addMembers'], 'and ends with the same newest channels');
+  assertPreloadRun(preload, ['groups.addCandidates', 'groups.addMembers']);
   assert.match(record, /capabilities:\n\s+- groups\.addCandidates\n\s+- groups\.addMembers\n/, 'the contract record owns exactly these channels');
   assert.match(main, /lane: \(\) => messages\.pinLane\(\), history: \(\) => search, now: \(\) => Date\.now\(\) \}\);/, 'main.ts composes the adder over the lane, the search history and the clock');
   assert.match(main, /connected: \(\) => \{[^\n]*void groupMembers\.resume\(\);/, 'a journalled add is settled on every authenticated (re)connect');
