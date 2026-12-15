@@ -8,6 +8,8 @@
 //   N5  the group note survives the one paint after a refusal and never carries over to another group;
 //   N6  the shots switch shares workspace.css's reference-switch rules (static cascade equivalence, not a measured layout).
 // Controls are named C*. Pre-fix red run: test/fixtures/screenshot-policy/prefix-red-msgr-11-269.mjs <base>.
+// MSGR-11.271-DESKTOP (the bottom section): N1 declined (the status poll's lookup cost, pinned), N2 the cover's colour token, N3 its z-index
+// under the details slide-over; N2 / N3 are static cascade proofs, not a measured paint. Red run: fixtures/screenshot-policy/prefix-red-msgr-11-271.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -265,4 +267,107 @@ test('MSGR-11.269 N6 the shots switch is the reference switch: workspace.css\'s 
     });
     assert.equal(norm(resolve('var(--color-accent-fade)', ctx.vars)), cascade.computed('workspace.css', pairs[2][1], 'background', ctx), `${ctx.name}: the on track keeps the accent fade`);
   }
+});
+
+// ---- MSGR-11.271-DESKTOP: the three review nits of MSGR-33.12-DESKTOP (call counts and the static cascade, not a measured paint).
+const hex32 = (c) => c.repeat(32), UNLISTED = ['d', 'e', 'f', '9'].map((c) => hex32(c));
+
+/** The production screenshots composition over a spy on the chat reads a status poll could make, and ONE fake window (the shield remembers per window object). */
+function counted(f, platform) {
+  const count = { lookups: 0, builds: 0 }, window = { calls: [], isDestroyed: () => false, setContentProtection(on) { window.calls.push(on); } };
+  const chats = () => Object.freeze({ ...f.h.chats, listedChat: (ref) => { count.lookups++; return f.h.chats.listedChat(ref); },
+    members: () => { count.builds++; return f.h.chats.members(); }, rows: () => { count.builds++; return f.h.chats.rows(); } });
+  const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => platform, window: () => window, chats, search: () => f.h.search,
+    lane: () => f.messages.pinLane(), emit: (event) => f.h.account.emit(event), exclusive: (work) => f.h.sync.exclusive(work), groups: () => ({ info: () => null }),
+    now: () => f.h.clock.now, client: () => null });
+  const call = direct(shots.boundary);
+  /** One status poll through the dispatcher: the chat lookups it made (listedChat) and what it answered. */
+  const poll = async (ref, ...open) => {
+    count.lookups = 0; count.builds = 0;
+    const answer = await call('screenshots.status', { ref, open: open.join(' ') });
+    return { lookups: count.lookups, builds: count.builds, shielded: answer.shielded };
+  };
+  return { poll };
+}
+
+test('MSGR-11.271 N1 (declined) the status poll looks a chat up only while a requirement is on: one lookup when the first shown chat is protected, one per distinct ref (4 at most) otherwise, never memoised', async () => {
+  const { f, a1, ref } = await aliceWithText();
+  try {
+    const darwin = counted(f, 'darwin'), linux = counted(f, 'linux');
+    for (let i = 0; i < 3; i++) assert.deepEqual([(await darwin.poll(ref, ...UNLISTED.slice(0, 3))).lookups], [0], 'nothing required: no chat lookup');
+    await setPolicy(f, a1, true);
+    const first = await darwin.poll(ref, ...UNLISTED.slice(0, 3));
+    assert.deepEqual([first.lookups, first.shielded], [1, true], 'the first shown chat is protected: the scan stops there');
+    for (let i = 0; i < 2; i++) {
+      const miss = await darwin.poll(UNLISTED[0], UNLISTED[1], UNLISTED[2], UNLISTED[3]);
+      assert.deepEqual([miss.lookups, miss.shielded], [4, false], `ref + 3 open refs, none listed: 4 lookups (poll ${i + 1}, no memo)`);
+    }
+    for (let i = 0; i < 2; i++) {
+      const last = await darwin.poll(UNLISTED[0], UNLISTED[1], UNLISTED[2], ref);
+      assert.deepEqual([last.lookups, last.shielded], [4, true], `the protected chat last: 4 lookups, shielded (poll ${i + 1}, no memo)`);
+    }
+    assert.deepEqual([(await darwin.poll(ref)).lookups], [1], 'one shown chat: one lookup, repeated polls the same');
+    // This computer cannot block screenshots, so the requirement never shields: no lookup at all.
+    const off = await linux.poll(ref, ...UNLISTED.slice(0, 3));
+    assert.deepEqual([off.lookups, off.shielded], [0, false]);
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-11.271 N1 (declined) a status poll builds no chat list for the shield (the lookup is one listing pass, not a members() build)', async () => {
+  const { f, a1, ref } = await aliceWithText();
+  try {
+    const shots = counted(f, 'darwin');
+    const idle = await shots.poll(UNLISTED[0], UNLISTED[1]);
+    await setPolicy(f, a1, true);
+    const requiring = await shots.poll(UNLISTED[0], UNLISTED[1], UNLISTED[2], UNLISTED[3]);
+    assert.equal(requiring.builds, idle.builds, 'four more lookups added no members() / rows() build');
+    assert.ok(requiring.lookups > idle.lookups);
+  } finally { await f.cleanup(); }
+});
+
+// ---- N2: the cover's colour is the mode-fixed light surface token.
+test('MSGR-11.271 N2 the white cover is var(--light-color-surface), #FFFFFF in every theme, declared once in the unconditional :root block; no keyword, no raw hex, no "no token" claim left', async () => {
+  const cascade = await loadCascade(new URL('../', import.meta.url));
+  assert.equal(cascade.contexts.length, 6);
+  const declared = cascade.declared('screenshot-lock.css', '.screenshot-whiteout', 'background');
+  assert.equal(norm(declared.value), 'var(--light-color-surface)', 'the token, not the `white` keyword and not a hex');
+  for (const ctx of cascade.contexts) {
+    assert.equal(cascade.computed('screenshot-lock.css', '.screenshot-whiteout', 'background', ctx), '#FFFFFF', `${ctx.name}: opaque white`);
+  }
+  const owners = cascade.tokenRules.filter((r) => declsOf(r)['--light-color-surface'] !== undefined);
+  assert.equal(owners.length, 1, 'the token is declared once');
+  assert.deepEqual([owners[0].selectors, owners[0].context], [[':root'], {}], 'in the rule every theme matches: no @media, no data-theme');
+  for (const path of ['src/renderer/screenshot-lock.css', 'docs/product/desktop-spec.md', 'CLAUDE.md']) {
+    assert.doesNotMatch(await read(path), /no (design )?token is theme-independent white/, `${path}: the claim the token disproves is gone`);
+  }
+});
+
+// ---- N3: the cover is under the details slide-over, over the column's own layers.
+test('MSGR-11.271 N3 the cover ties the details slide-over at z-index 2 and loses on tree order; the column makes no stacking context; nothing else at z >= 2 is a column layer', async () => {
+  const cascade = await loadCascade(new URL('../', import.meta.url));
+  const vars = cascade.contexts[0].vars;
+  const zOf = (rule) => { const d = rule.decls.find((x) => x.prop === 'z-index'); return d ? Number(norm(resolve(d.value, vars))) : null; };
+  const withZ = cascade.componentRules.filter((r) => zOf(r) !== null && !r.context.keyframes);
+  const cover = withZ.filter((r) => r.file === 'screenshot-lock.css' && r.selectors.includes('.screenshot-whiteout'));
+  assert.equal(cover.length, 1);
+  const z = zOf(cover[0]);
+  const details = withZ.filter((r) => r.file === 'workspace.css' && r.selectors.some((s) => /(^|\s)\.details$/.test(s)));
+  assert.deepEqual(details.map((r) => r.selectors.join(',')).sort(), ['.details', '.workspace[data-multi] .details'], 'the multi-column rule and the narrow-window one');
+  for (const r of details) assert.equal(zOf(r), z, `${r.selectors.join(',')} ties the cover, so tree order decides`);
+  const html = await read('src/renderer/index.html');
+  const at = (id) => html.indexOf(`id="${id}"`);
+  assert.ok(at('toasts') >= 0 && at('toasts') < at('columns') && at('columns') < at('details'), 'toasts, then #columns, then #details: the later sibling paints above at an equal z-index');
+  // A column is no stacking context, so the fixed menus and dialogs inside #conversation are not trapped under the details panel.
+  const own = cascade.componentRules.filter((r) => r.selectors.includes('.columns > .column'));
+  assert.deepEqual(own.map((r) => r.decls.map((d) => `${d.prop}: ${d.value}`)), [['position: relative']]);
+  const makers = /^(z-index|isolation|transform|filter|backdrop-filter|opacity|will-change|contain|perspective|mix-blend-mode)$/;
+  const columnRules = cascade.componentRules.filter((r) => r.selectors.some((s) => /\.column(\[[^\]]*\])?$/.test(s)));
+  assert.ok(columnRules.length >= 3, 'the sweep sees the column rules');
+  assert.deepEqual(columnRules.flatMap((r) => r.decls.filter((d) => makers.test(d.prop)).map((d) => `${r.selectors.join(',')} ${d.prop}`)), []);
+  // Every rule at z >= 2 is the cover, a details rule, or a fixed layer; every in-column layer (z 1) is under the cover.
+  const stray = withZ.filter((r) => zOf(r) >= 2 && !cover.includes(r) && !details.includes(r) && !r.decls.some((d) => d.prop === 'position' && d.value === 'fixed'));
+  assert.deepEqual(stray.map((r) => `${r.file} ${r.selectors.join(',')}`), []);
+  const layers = withZ.filter((r) => zOf(r) < 2);
+  assert.ok(layers.length >= 4, 'the in-column z-index 1 layers are seen (jump pill, hovered message, badges)');
+  for (const r of layers) assert.ok(zOf(r) < z, `${r.selectors.join(',')} is under the cover`);
 });
