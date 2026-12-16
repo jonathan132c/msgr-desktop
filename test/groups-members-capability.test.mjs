@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import * as boundaryModule from '../dist/main/groups-members-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { alice, bob, bookClub, groupsFixture } from './fixtures/groups/state.mjs';
+import { assertRegistryRun, assertPreloadRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const refused = /capability refused/;
@@ -17,7 +18,7 @@ const change = { schemaVersion: 'number', state: 'string' };
 const entry = 'file:///app/dist/renderer/index.html';
 
 test('the registry gains exactly the five member channels (MSGR-33.5-DESKTOP\'s groups.disband follows them): opaque refs and closed words in; display strings and words out', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-8), [...channels, 'groups.disband', 'groups.addCandidates', 'groups.addMembers']);
+  assertRegistryRun(capabilities, channels);
   // MSGR-15.6-DESKTOP widens the answer with the REQUIRED boolean `add` (this account may add members now).
   assert.deepEqual(capabilities['groups.members'], { request: { ref: 'string', stamp: 'string' }, response: { schemaVersion: 'number', found: 'boolean', count: 'number',
     manage: 'boolean', add: 'boolean', levels: 'string', stamp: 'string', rows: 'memberRows' } });
@@ -27,8 +28,8 @@ test('the registry gains exactly the five member channels (MSGR-33.5-DESKTOP\'s 
   assert.deepEqual(capabilities['groups.leave'], { request: { ref: 'string' }, response: change });
   assert.deepEqual(Object.keys(boundaryModule), ['groupMembersBoundary']);
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband',\n {2}'groups\.addCandidates', 'groups\.addMembers'\]\);/);
-  assert.match(main, /createGroupMembers\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats,\n {2}client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\)\) : null\), exclusive: \(work\) => initialSync\.exclusive\(work\), shots: \(\) => profiles, lane: \(\) => messages\.pinLane\(\), history: \(\) => search, now: \(\) => Date\.now\(\) \}\);/,
+  assertPreloadRun(preload, channels);
+  assert.match(main, /createGroupMembers\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats,\n {2}client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\), seenGroup\) : null\), exclusive: \(work\) => initialSync\.exclusive\(work\), shots: \(\) => profiles, lane: \(\) => messages\.pinLane\(\), history: \(\) => search, now: \(\) => Date\.now\(\) \}\);/,
     'the device-authed relay client (none unconfigured) and the initial sync\'s lane for the applied state; MSGR-15.6: and Add members\' key-hand-off lane, search history and clock; MSGR-33.8: the late-bound profile flag reader');
   assert.match(main, /\.\.\.groupMembersBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groupMembers : null\)\),\n/);
   assert.match(main, /connected: \(\) => \{[^\n]*void groupMembers\.resume\(\);/, 'a journalled leave is settled on every authenticated (re)connect');

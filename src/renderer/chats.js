@@ -126,14 +126,19 @@
     // activity token (never the day-relative time label, which a new day changes with no message), unread and mention.
     const token = count(r.activity, Number.MAX_SAFE_INTEGER);
     d.unread = String(unread); d.order = String(token); d.activity = `${token} ${unread} ${r.mentioned === true}`;
-    write(p.preview, draft !== '' ? `Draft: ${draft}` : '');
+    // MSGR-33.11-DESKTOP: a LOCKED chat (chats.list `locked`: its screenshot requirement applies and this computer cannot block screenshots;
+    // the kind is re-checked here) shows only "Locked: screenshots allowed", over any draft (the main process sends none for it).
+    const locked = r.locked === true && (d.kind === 'direct' || d.kind === 'group');
+    d.locked = String(locked);
+    write(p.preview, locked ? 'Locked: screenshots allowed' : draft !== '' ? `Draft: ${draft}` : '');
     p.mention.hidden = r.mentioned !== true;
     p.badge.hidden = unread === 0; write(p.badge, unread === 0 ? '' : String(unread));
     // MSGR-22.5-DESKTOP: the typing phrase joins the label as ONE more phrase while .row-typing shows (MSGR-22.3-DESKTOP: direct
     // and group rows; a group row's phrase is its composingPhrase, "Ines is typing" / "Ines and Jonas are typing" / "3 people are typing").
-    p.label = [title, verified ? 'verified' : '', shots ? 'allows screenshots' : '', time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
+    p.label = [title, verified ? 'verified' : '', shots ? 'allows screenshots' : '', locked ? 'locked' : '', time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
     const group = d.kind === 'group' && typeof r.composingPhrase === 'string' && r.composingPhrase !== '';
-    p.typing = r.composing === true && (d.kind === 'direct' || group);
+    // MSGR-11.269 nit 3: typing never replaces "Locked: screenshots allowed" (the main process withholds it for a locked row; re-checked here).
+    p.typing = !locked && r.composing === true && (d.kind === 'direct' || group);
     p.phrase = group ? r.composingPhrase : 'typing';
     swapTyping(p);
     p.row.setAttribute('aria-label', named(p));

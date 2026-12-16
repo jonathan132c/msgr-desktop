@@ -48,7 +48,6 @@ import { notifyBoundary } from '../dist/main/notify-boundary.js';
 import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
 import { groupsBoundary } from '../dist/main/groups-boundary.js';
-import { nicknameBoundary } from '../dist/main/nickname-boundary.js';
 import { groupMembersBoundary } from '../dist/main/groups-members-boundary.js';
 import { groupDisbandBoundary } from '../dist/main/group-disband-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
@@ -71,6 +70,10 @@ import { voiceBoundary } from '../dist/main/voice-boundary.js';
 import { createVoicePlayback } from '../dist/main/voice-playback.js';
 import { voiceRecordBoundary } from '../dist/main/voice-record-boundary.js';
 import { createVoiceRecorder } from '../dist/main/voice-record.js';
+import { callDevicesBoundary } from '../dist/main/call-devices-boundary.js'; // MSGR-15.14-DESKTOP
+import { screenshotBoundary } from '../dist/main/screenshot-boundary.js'; // MSGR-33.11-DESKTOP
+import { nicknameBoundary } from '../dist/main/nickname-boundary.js'; // MSGR-18.6-DESKTOP
+import { createCallDevices } from '../dist/main/call-devices.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
 const idle = { state: 'idle', reason: '', offeredVersion: '', notes: '' };
@@ -95,7 +98,7 @@ const foldersHandlers = chatFoldersBoundary(() => createChatFolders({ store: () 
 const requestsHandlers = chatRequestsBoundary(() => createChatRequests({ store: () => null, linked: () => false, pending: () => [], emit: refused, now: () => 0 }));
 // MSGR-14.1-DESKTOP: the composer channels over an unlinked message path (nothing to resolve, nothing to send).
 const messagesHandlers = messagesBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
-  received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
+  received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {}, screenshots: () => null }));
 // MSGR-14.10-DESKTOP: the attachment channels over an unlinked attachment path (no store, no auth: nothing to stage or send);
 // MSGR-14.20-DESKTOP: attachments.thumbnail behind the media protection (unlinked: protected), a decoder that must never run.
 const attachmentsHandlers = attachmentsBoundary(() => createAttachments({ store: () => null, auth: () => null, routes: { uploadTicket: refused, downloadUrl: refused },
@@ -119,7 +122,7 @@ const previewHandlers = linkPreviewBoundary(() => createLinkPreviews({ enabled: 
   () => createMessageSearch({ store: () => null, linked: () => false, now: () => 0 }), () => ({ rows: () => [] }), () => null, () => 0);
 // MSGR-14.5-DESKTOP: messages.react over the same unlinked message path (nothing listed, nothing written or sent).
 const reactionsHandlers = reactionsBoundary(() => createMessages({ context: unlinked, store: () => null, peers: () => null, fetchBundle: refused, enqueue: refused, sendNow: refused,
-  received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {} }));
+  received: () => [], now: () => 0, history: () => null, chats: () => null, mailbox: () => null, emit: refused, exclusive: (work) => work(), typing: () => {}, screenshots: () => null }));
 // MSGR-14.8-DESKTOP: messages.pin / messages.pins over no listed chat and no lane (every ref refused, nothing written or sent).
 const pinsHandlers = pinsBoundary(() => createPins({ members: () => [], lane: () => null, emit: refused }), () => 0);
 // MSGR-14.9-DESKTOP: the timer channels over an unlinked computer (nothing listed, nothing to sweep, set or send).
@@ -193,7 +196,6 @@ const profileHandlers = profileBoundary({ profiles: () => null, store: () => nul
 const profileEditHandlers = profileEditBoundary(() => null);
 // MSGR-15.3-DESKTOP: the group channels with no service composed (unlinked): unavailable / not found, nothing created or sent.
 const groupsHandlers = groupsBoundary(() => null);
-const nicknameHandlers = nicknameBoundary(() => null); // MSGR-18.6-DESKTOP
 // MSGR-15.4-DESKTOP: the member channels with no service composed (unlinked): not found / unavailable, nothing sent.
 const groupMembersHandlers = groupMembersBoundary(() => null);
 // MSGR-33.5-DESKTOP: Disband group with no service composed (unlinked): unavailable, nothing deleted or sent.
@@ -277,13 +279,6 @@ test('the native boundary module exports only its capability handler table, hold
   // (MSGR-14.15-DESKTOP, src/main/links-boundary.ts) or typing indicators (MSGR-14.3-DESKTOP, src/main/typing-boundary.ts) or
   // the attachments (MSGR-14.10-DESKTOP, src/main/attachments-boundary.ts); main.ts composes all seventeen tables.
   assert.deepEqual(Object.keys(boundaryModule.nativeBoundary), ['boundary.status']);
-  assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('update.') && !c.startsWith('diagnostics.')
-    && !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.')
-    && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.')
-    && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.')
-    && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.')
-    && !c.startsWith('nicknames.')), ['boundary.status']);
   assert.equal(Object.isFrozen(boundaryModule.nativeBoundary), true);
 });
 test('the boundary tables and inline disband handlers cover the capability registry exactly once', async () => {
@@ -292,7 +287,10 @@ test('the boundary tables and inline disband handlers cover the capability regis
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
     storiesHandlers, storyListsHandlers, storyGroupsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers,
-    nicknameHandlers].map((table) => Object.keys(table));
+    callDevicesBoundary(createCallDevices({ store: () => null, allowed: () => false, list: () => undefined, ask: async () => false,
+      acquire: () => ({ dispose: () => undefined }), timer: () => () => undefined }), () => false),
+    screenshotBoundary(() => null), // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set
+    nicknameBoundary(() => null)].map((table) => Object.keys(table)); // MSGR-18.6-DESKTOP: nicknames.status / nicknames.set
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   const disbandHandlers = Array.from(main.matchAll(/^\s+'([^']+)': (?:async )?\(\{ ref \}\) => .*conversationDisbands\./gm), (match) => match[1]);
   assert.deepEqual(disbandHandlers, ['chats.disbandAllowed', 'chats.disband']);

@@ -38,7 +38,7 @@ export async function previewUi({ empty = false, enabled = true, quotes = false,
   const messages = createMessages({ context: () => f.h.context(), store: () => f.h.store(), peers: () => null,
     fetchBundle: async () => null, enqueue: async () => {}, sendNow: async () => null, received: () => [], now: () => f.clock.now,
     history: () => f.search, chats: () => f.chats, mailbox: () => mailbox, emit: async () => 'refused', exclusive: (work) => work(),
-    previews: () => previews, typing: () => {}, timer: () => () => {} });
+    previews: () => previews, typing: () => {}, timer: () => () => {}, screenshots: () => null });
   const opened = [];
   f.handlers = { ...f.handlers, ...messagesBoundary(() => messages), ...linkPreviewBoundary(() => previews, () => f.search, () => f.chats, (ref) => messages.draft(ref), () => clock.now),
     ...linksBoundary(() => f.search, () => f.chats, async (url) => { opened.push(url); }, () => 10_000 + opened.length * 2000) };

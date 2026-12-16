@@ -1,0 +1,120 @@
+# Baseline bcf2a7fb163736c1b4eb241aaa7db1bcbd07ec94, built with only test/call-settings-ui.test.mjs, test/call-devices-capability.test.mjs, test/call-devices.test.mjs overlaid.
+# Host darwin-arm64, Node 26.13.1.
+# Command: node --test --test-reporter=tap "--test-name-pattern=^MSGR-11\\.257 N[1235] " test/call-settings-ui.test.mjs test/call-devices-capability.test.mjs test/call-devices.test.mjs
+# Expected exit 1. Worktree paths redacted.
+TAP version 13
+# Subtest: MSGR-11.257 N1 calls.choose is answered with the unchanged view and no write unless the main window is focused
+not ok 1 - MSGR-11.257 N1 calls.choose is answered with the unchanged view and no write unless the main window is focused
+  ---
+  duration_ms: 2.863292
+  type: 'test'
+  location: '<base>/test/call-devices-capability.test.mjs:146:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    an unfocused window seals nothing
+
+    1 !== 0
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/call-devices-capability.test.mjs:152:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.257 N2 digests: listing every row of a kind costs one digest per device, not one per device per row
+not ok 2 - MSGR-11.257 N2 digests: listing every row of a kind costs one digest per device, not one per device per row
+  ---
+  duration_ms: 3.856375
+  type: 'test'
+  location: '<base>/test/call-devices.test.mjs:322:1'
+  failureType: 'testCodeFailure'
+  error: '32 rows cost at most 32 digests, not 1024'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/call-devices.test.mjs:336:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.257 N2 renderer: every listed row is read at once, not one behind another, and the options keep their order and labels
+not ok 3 - MSGR-11.257 N2 renderer: every listed row is read at once, not one behind another, and the options keep their order and labels
+  ---
+  duration_ms: 5.898916
+  type: 'test'
+  location: '<base>/test/call-settings-ui.test.mjs:195:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    all four rows are in flight before any answer is delivered
+
+    1 !== 4
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 4
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/call-settings-ui.test.mjs:202:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.257 N3 poll stop: once every picker is closed the long-poll is not re-issued and the idle close ends the hosts
+not ok 4 - MSGR-11.257 N3 poll stop: once every picker is closed the long-poll is not re-issued and the idle close ends the hosts
+  ---
+  duration_ms: 2.611375
+  type: 'test'
+  location: '<base>/test/call-settings-ui.test.mjs:209:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    no further calls.devices after the last picker closed
+
+    5 !== 4
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 4
+  actual: 5
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/call-settings-ui.test.mjs:218:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.257 N5 double click: a second Choose while the ask is pending sends nothing, the row says it is busy, and the picker still opens
+not ok 5 - MSGR-11.257 N5 double click: a second Choose while the ask is pending sends nothing, the row says it is busy, and the picker still opens
+  ---
+  duration_ms: 1.280959
+  type: 'test'
+  location: '<base>/test/call-settings-ui.test.mjs:226:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    one ask in flight, the second press is ignored
+
+    2 !== 1
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/call-settings-ui.test.mjs:233:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 0
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 94.946334

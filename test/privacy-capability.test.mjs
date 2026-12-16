@@ -6,16 +6,12 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import * as boundaryModule from '../dist/main/privacy-boundary.js';
 import { capabilities } from '../dist/main/security.js';
+import { assertRegistryRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('MSGR-16.1 the registry gains exactly privacy.status and privacy.set, newest last: closed names and values in, four settings and synced out', () => {
-  // MSGR-19.6-DESKTOP appended notify.next after them.
-  assert.deepEqual(Object.keys(capabilities).slice(-21), ['privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
-    'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
-    'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-    'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband', 'groups.addCandidates', 'groups.addMembers',
-    'nicknames.status', 'nicknames.set']);
+  assertRegistryRun(capabilities, ['privacy.status', 'privacy.set']);
   assert.deepEqual(capabilities['privacy.status'], { request: {}, response: { schemaVersion: 'number', synced: 'boolean', readReceipts: 'boolean', indicators: 'boolean',
     numberVisibility: 'string', findByNumber: 'string' } });
   assert.deepEqual(capabilities['privacy.set'], { request: { setting: 'string', value: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });

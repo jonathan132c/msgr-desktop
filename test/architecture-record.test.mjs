@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { assertOwnedOnce } from './capability-pin.mjs';
 
 const record = await readFile(new URL('../docs/adr/0001-electron-architecture.md', import.meta.url), 'utf8');
 const section = (heading) => {
@@ -82,9 +83,13 @@ test('the contract record exposes exactly the registry capabilities and no regis
   // record (MSGR-12.6-DESKTOP) add. Together they must be the whole registry, with no overlap.
   // A record in the lane's published (yaml.safe_dump) form indents a list at its key's level, so items may sit at
   // the key's indent or two deeper (msgr-12-7-desktop.yaml is byte-identical to its published copy).
+  // Every record read here joins `ownedLists`, so the coverage check at the end names no feature (no shared line to append to).
+  const ownedLists = [items('capabilities')];
   const owned = async (file, indent = '  ') => {
     const text = await readFile(new URL(`../contracts/${file}`, import.meta.url), 'utf8');
-    return [...(text.match(new RegExp(`^${indent}capabilities:\\n((?:${indent}(?:  )?- .*\\n)+)`, 'm'))?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+    const list = [...(text.match(new RegExp(`^${indent}capabilities:\\n((?:${indent}(?:  )?- .*\\n)+)`, 'm'))?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+    ownedLists.push(list);
+    return list;
   };
   const diagnosticsOwned = await owned('msgr-16-15-desktop.yaml', '    ');
   assert.deepEqual(diagnosticsOwned, ['diagnostics.consent', 'diagnostics.setConsent']);
@@ -195,13 +200,10 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(groupDisbandOwned, ['groups.disband'], 'MSGR-33.5-DESKTOP owns disbanding a group');
   const groupAddOwned = await owned('msgr-15-6-desktop.yaml');
   assert.deepEqual(groupAddOwned, ['groups.addCandidates', 'groups.addMembers'], 'MSGR-15.6-DESKTOP owns Add members (and widens groups.members, owned by 15.4, with `add`)');
-  const nicknamesOwned = await owned('msgr-18-6-desktop.yaml');
-  assert.deepEqual(nicknamesOwned, ['nicknames.status', 'nicknames.set'], 'MSGR-18.6-DESKTOP owns a contact\'s private nickname');
-  assert.deepEqual([...items('capabilities'), ...diagnosticsOwned, ...updateOwned, ...linkOwned, ...unlinkOwned, ...idleOwned, ...deliveryOwned,
-    ...syncOwned, ...collectionOwned, ...chatsOwned, ...searchOwned, ...layoutOwned, ...foldersOwned, ...folderUndoOwned, ...requestsOwned, ...messagesOwned, ...attachmentsOwned.slice(0, 4), ...conversationVideoOwned, ...attachmentsOwned.slice(4), ...thumbsOwned, ...viewerOwned, ...animationOwned, ...safetyOwned, ...linksOwned,
-    ...receiptsOwned, ...typingOwned, ...editOwned, ...onboardingOwned, ...actionsOwned, ...previewOwned, ...reactionsOwned, ...pinsOwned, ...timersOwned, ...reportOwned,
-    ...deleteOwned, ...usernameOwned, ...blockOwned, ...aboutOwned, ...backupsOwned, ...appearanceOwned, ...voiceOwned, ...recordingOwned, ...storiesOwned, ...storyPostOwned, ...storyMediaOwned, ...storyListsOwned, ...storyGroupsOwned, ...privacyOwned, ...notifyOwned, ...profilesOwned, ...profileEditOwned, ...groupsOwned, ...groupMembersOwned, ...groupDisbandOwned, ...groupAddOwned,
-    ...nicknamesOwned], Object.keys(capabilities));
+  const callsOwned = await owned('msgr-15-14-desktop.yaml'); const shotsOwned = await owned('msgr-33-11-desktop.yaml'); assert.deepEqual(shotsOwned, ['screenshots.status', 'screenshots.set'], 'MSGR-33.11-DESKTOP owns the screenshot requirement switch and lock card');
+  assert.deepEqual(callsOwned, ['calls.devices', 'calls.device', 'calls.allow', 'calls.choose'], 'MSGR-15.14-DESKTOP owns the Settings > Calls device pickers');
+  assert.deepEqual(await owned('msgr-18-6-desktop.yaml'), ['nicknames.status', 'nicknames.set'], 'MSGR-18.6-DESKTOP owns a contact\'s private nickname');
+  assertOwnedOnce(capabilities, ownedLists);
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));
   for (const field of Object.keys(capabilities['boundary.status'].response)) {

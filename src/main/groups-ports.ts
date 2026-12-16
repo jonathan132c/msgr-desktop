@@ -50,7 +50,12 @@ const offline = Object.freeze({ state: 'offline' as const }), unconfirmed = Obje
  * 404 is not a disband). GET then answers `missing` with `noSuchGroup`; a PATCH keeps answering `offline`, so no caller applies a
  * change. An observer that throws or rejects never changes the answer; it is tolerated absent at runtime (older .mjs fixtures).
  */
-export function httpsGroups(send: Authed, auth: () => DeviceAuth | null, gone: (groupId: string) => void | Promise<void>): GroupsClient {
+/**
+ * MSGR-33.11-DESKTOP: `seen` (optional) observes EVERY decoded GET record (screenshot-policy.ts observed(): the group's plaintext
+ * blockScreenshotters), called before the answer returns and never awaited; a throw or rejection never changes the answer.
+ */
+export function httpsGroups(send: Authed, auth: () => DeviceAuth | null, gone: (groupId: string) => void | Promise<void>,
+  seen?: (groupId: string, record: GroupRecord) => void | Promise<void>): GroupsClient {
   const call = async (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: string) => {
     const a = auth();
     if (!a) return null;
@@ -79,6 +84,7 @@ export function httpsGroups(send: Authed, auth: () => DeviceAuth | null, gone: (
       if (answer.status === 403) return Object.freeze(decodeNotMember(answer.body) ? { state: 'forbidden', notMember: true } : { state: 'forbidden' });
       if (answer.status === 404) return Object.freeze(noSuchGroup(groupId, answer) ? { state: 'missing', noSuchGroup: true } : { state: 'missing' });
       const record = answer.status === 200 ? decodeGroupRecord(answer.body, groupId) : null;
+      if (record) { try { if (typeof seen === 'function') void Promise.resolve(seen(groupId, record)).catch(() => undefined); } catch { /* an observer failure never changes the answer */ } }
       return record ? Object.freeze({ state: 'found', record }) : offline;
     },
     patch: async (groupId: string, body: string): Promise<PatchAnswer> => {

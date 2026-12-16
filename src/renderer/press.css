@@ -9,7 +9,9 @@
    while Enter is held). The layer is ::after (the reference's ::before is .msg-actions' glyph), and it copies the control's
    border too, so a bordered control grows as a whole: press.js measures the control's border widths and corner radii into
    --ps-b* / --ps-r* as the press starts (the reference's per-control --pr, measured instead of hand-listed). A control with no
-   fill (rail icons, ghost and outlined buttons, an unselected chip) shows the raised colour while held, as .pg-ghost does.
+   fill of its own (rail icons, borderless ghost and icon buttons, unselected rows) shows the raised colour while held, as .pg-ghost
+   does; one resting on --color-neutral-fade (Multi, the unselected chip, the secondary and outlined buttons, since MSGR-27.6) inherits
+   the fade instead (MSGR-11.246-DESKTOP nit 2: this header once listed them in the raised subset).
    The spring: inset and radius 200 ms on the reference's overshooting curve, the fade-in 120 ms; under prefers-reduced-motion
    no transition at all (the held state still applies at once). A disabled control (the disabled attribute, or aria-disabled="true", which keeps focus) is never
    pressed (MSGR-11.237-DESKTOP nit 1; aria-disabled="false" still is). MSGR-27.6-DESKTOP: the same
@@ -29,13 +31,24 @@
 
 /* Every button, chip, tab and icon button: the press layer, its held state, the no-fill subset and the reduced-motion form,
    in ONE definition (nested; :where keeps the host part at zero specificity, so a control's own position, e.g. the absolute
-   .msg-actions / .toast-dismiss / .chat-row-add, still wins). Rows and cards: MSGR-27.6-DESKTOP, the last seven hosts. */
+   .msg-actions / .toast-dismiss / .chat-row-add, still wins). Rows and cards: MSGR-27.6-DESKTOP, the eight hosts .chat-row to .stories-mine.
+   MSGR-11.246-DESKTOP nit 1: the last eleven hosts (button.privacy-row ... .story-post) were the clickable buttons still without a
+   press; one with no fill of its own shows --raised, one resting on a fill (the timer option, the group-add and story-link-add
+   buttons, the Post button) inherits it. test/press.test.mjs reads every button of index.html and the scripts and requires it to
+   be a host or named here. MSGR-11.246-DESKTOP nit 1 declined, each a named gap that would take new behavior or a new token:
+   .story-audience-row is a div role=radio, which press.js (closest button) neither holds nor measures, so pressing it would
+   change press.js; .toast-open is its own overflow-y scroll box, and a layer 1px past its padding box would add a 1px scroll
+   range while held; .story-tool and .story-link-remove sit on the coloured story canvas under --sc-ink, where --raised is
+   illegible and no on-ink press token exists (the MSGR-11.237-DESKTOP nit 2 reason); #story-media-cancel, #story-media-post,
+   #story-own-previous, #story-own-next and #story-own-close are the unstyled buttons of the minimal photo / video and own-story
+   dialogs, which stay unstyled until MSGR-23.13-DESKTOP. */
 :where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,
   .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,
   .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,
   .reaction-more, .cp-action, .cp-block, .stories-settings, .toast-send, .toast-dismiss, #update-install, .settings-choice,
   .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo, .chat-row, .settings-nav-item, .story-row, .picker-option,
-  .group-person, button.details-row, .folder-menu-item, .stories-mine) {
+  .group-person, button.details-row, .folder-menu-item, .stories-mine, button.privacy-row, .timer-option, .story-audience-new,
+  .settings-switch, .group-add, .group-add-close, .group-add-tab, .group-add-remove, .story-compose-close, .story-link-add, .story-post) {
   position: relative; isolation: isolate;
   &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;
     inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));
@@ -51,7 +64,8 @@
     .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option:not([aria-pressed="true"]), .reaction-more,
     .toast-dismiss, .privacy-switch, .pinned-open, .chat-row:not([aria-selected="true"]), .settings-nav-item:not([aria-current="true"]),
     .story-row:not([aria-current="true"]), .picker-option:not([aria-selected="true"]), .group-person:not([aria-checked="true"]),
-    button.details-row, .folder-menu-item,
+    button.details-row, .folder-menu-item, button.privacy-row, .story-audience-new, .settings-switch,
+    .group-add-tab:not([aria-selected="true"]), .group-add-remove, .story-compose-close,
     .button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back))::after { background: var(--color-raised); }
   /* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on
      --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble.

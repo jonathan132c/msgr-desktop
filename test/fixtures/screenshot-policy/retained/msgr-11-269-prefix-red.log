@@ -1,0 +1,408 @@
+# MSGR-11.269-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 7f8e95303498426ea50482c5a965b2a8c01114f3 (git archive), overlaid with ONLY these test files: test/screenshot-lock-nits.test.mjs, test/fixtures/messages/harness.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-11\.269 N[13456] test/screenshot-lock-nits.test.mjs   (exit 1)
+# Red set (11, each an ERR_ASSERTION, none cancelled): MSGR-11.269 N1 image; MSGR-11.269 N1 animation; MSGR-11.269 N1 decrypt-lock; MSGR-11.269 N3 main; MSGR-11.269 N3 renderer; MSGR-11.269 N4 main; MSGR-11.269 N4 wiring; MSGR-11.269 N4 renderer; MSGR-11.269 N5 carry-over; MSGR-11.269 N5 refused; MSGR-11.269 N6.
+# Outside the red set, green before and after: N2 (the declined nit's cost pin) and the C1 controls.
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/screenshot-policy/prefix-red-msgr-11-269.mjs.
+✖ MSGR-11.269 N1 image: a lock that lands while the decode runs answers protected, with no pixel (559.198708ms)
+✖ MSGR-11.269 N1 animation: a lock that lands while the decode runs answers protected, no frame, and the stub's pixels are zeroed (471.217417ms)
+✖ MSGR-11.269 N1 decrypt-lock: a lock landing while the decode answers decrypt wins over the state (image and animation) (481.99225ms)
+✖ MSGR-11.269 N3 main: Alice's typing shows on her row; once her requirement locks the chat the row reads locked with no composing / composingPhrase (407.745833ms)
+✖ MSGR-11.269 N3 renderer: a forged locked + composing row (direct and group) shows no typing; the preview stays "Locked: screenshots allowed" (199.775542ms)
+✖ MSGR-11.269 N4 main: typing.status reads active while Alice types, inactive with an empty phrase while her chat is locked, active again once unlocked (366.7325ms)
+✖ MSGR-11.269 N4 wiring: main.ts hands the typing boundary the pure lock reader, in place on its one line (the file stays at 700 lines) (4.442209ms)
+✖ MSGR-11.269 N4 renderer: through typing.js a lock hides #typing and empties #typing-live; unlocked it shows the phrase again (388.653625ms)
+✖ MSGR-11.269 N5 carry-over: the note of a refused change in one group is gone once another group is chosen (2.690416ms)
+✖ MSGR-11.269 N5 refused: the note survives the one paint after a refusal that makes the switch unsettable, and goes with the next poll (1.157875ms)
+✖ MSGR-11.269 N6 the shots switch is the reference switch: workspace.css's rules name both, screenshot-lock.css keeps only flex-shrink and content, resolved values are equal in every theme (17.5355ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 0
+ℹ fail 11
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3057.373167
+
+✖ failing tests:
+
+test at test/screenshot-lock-nits.test.mjs:54:1
+✖ MSGR-11.269 N1 image: a lock that lands while the decode runs answers protected, with no pixel (559.198708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'ready',
+  +   1,
+  +   1,
+  +   'CQkJCQ=='
+  -   'protected',
+  -   0,
+  -   0,
+  -   ''
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:59:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'ready', 1, 1, 'CQkJCQ==' ],
+    expected: [ 'protected', 0, 0, '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:63:1
+✖ MSGR-11.269 N1 animation: a lock that lands while the decode runs answers protected, no frame, and the stub's pixels are zeroed (471.217417ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'ready',
+  +   1,
+  +   1,
+  +   1,
+  +   1,
+  +   '100',
+  +   'CQkJCQ=='
+  -   'protected',
+  -   0,
+  -   0,
+  -   0,
+  -   0,
+  -   '',
+  -   ''
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:69:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'ready', 1, 1, 1, 1, '100', 'CQkJCQ==' ],
+    expected: [ 'protected', 0, 0, 0, 0, '', '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:74:1
+✖ MSGR-11.269 N1 decrypt-lock: a lock landing while the decode answers decrypt wins over the state (image and animation) (481.99225ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'decrypt'
+  - 'protected'
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:78:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'decrypt',
+    expected: 'protected',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:128:1
+✖ MSGR-11.269 N3 main: Alice's typing shows on her row; once her requirement locks the chat the row reads locked with no composing / composingPhrase (407.745833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      true,
+  +   true,
+  -   false,
+      ''
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:137:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ true, true, '' ],
+    expected: [ true, false, '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:147:1
+✖ MSGR-11.269 N3 renderer: a forged locked + composing row (direct and group) shows no typing; the preview stays "Locked: screenshots allowed" (199.775542ms)
+  AssertionError [ERR_ASSERTION]: Alice Liddell: no .row-typing
+  
+  'typing' !== null
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:160:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'typing',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:169:1
+✖ MSGR-11.269 N4 main: typing.status reads active while Alice types, inactive with an empty phrase while her chat is locked, active again once unlocked (366.7325ms)
+  AssertionError [ERR_ASSERTION]: the lock hides it
+  + actual - expected
+  
+    {
+  +   active: true,
+  +   phrase: 'Alice Liddell is typing',
+  -   active: false,
+  -   phrase: '',
+      schemaVersion: 1
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:177:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, active: true, phrase: 'Alice Liddell is typing' },
+    expected: { schemaVersion: 1, active: false, phrase: '' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:183:1
+✖ MSGR-11.269 N4 wiring: main.ts hands the typing boundary the pure lock reader, in place on its one line (the file stays at 700 lines) (4.442209ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /\.\.\.typingBoundary\(\(\) => typing, screenshots\.lock\.lockedRef\)/. Input:
+  
+  "import { app, BrowserWindow, clipboard, dialog, ipcMain, MessageChannelMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, systemPreferences, utilityProcess } from 'electron';\n" +
+    "import { join } from 'node:path';\n" +
+    "import { performance } from 'node:perf_hooks';\n" +
+    "import { fileURLToPath, pathToFileURL } from 'node:url';\n" +
+    "import { aboutBoundary } from './about-boundary.js';\n" +
+    "import { backupsBoundary } from './backups-boundary.js';\n" +
+    "import { createAppearance, type AppearanceMode } from './appearance.js';\n" +
+    "import { appearanceBoundary } from './appearance-boundary.js';\n" +
+    "import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\n" +
+    "import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\n" +
+    "import { attachmentsBoundary } from './attachments-boundary.js';\n" +
+    "import { createChatActions } from './chat-actions.js';\n" +
+    "import { chatActionsBoundary } from './chat-actions-boundary.js';\n" +
+    "import { createChatFolders } from './chat-folders.js';\n" +
+    "import { chatFoldersBoundary } from './chat-folders-boundary.js';\n" +
+    "import { createChatLayout } from './chat-layout.js';\n" +
+    "import { chatLayoutBoundary } from './chat-layout-boundary.js';\n" +
+    "import { createChatRequests } from './chat-requests.js';\n" +
+    "import { chatRequestsBoundary } from './chat-requests-boundary.js';\n" +
+    "import { createChatReport } from './chat-report.js';\n" +
+    "import { chatReportBoundary } from './chat-report-boundary.js';\n" +
+    "import { createChatBlock } from './chat-block.js';\n" +
+    "import { chatBlockBoundary } from './chat-block-boundary.js';\n" +
+    "import { httpsChatBlocks } from './chat-block-ports.js';\n" +
+    "import { chatsBoundary } from './chats-boundary.js';\n" +
+    "import { createChats } from './chats.js';\n" +
+    "import { createDeliverySession } from './delivery.js';\n" +
+    "import { createConversationDisbands } from './conversation-disbands.js';\n" +
+    "import { deliveryBoundary } from './delivery-boundary.js';\n" +
+    "import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\n" +
+    "import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\n" +
+    "import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\n" +
+    "import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\n" +
+    "import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\n" +
+    "import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\n" +
+    "import { createHistoryImport, type HistoryImport } from './history-import.js';\n" +
+    "import { idleBoundary } from './idle-boundary.js';\n" +
+    "import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\n" +
+    "import { linkBoundary } from './link-boundary.js';\n" +
+    "import { linksBoundary } from './links-boundary.js';\n" +
+    "import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\n" +
+    "import { linkPreviewBoundary } from './link-preview-boundary.js';\n" +
+    "import { previewFetcher } from './link-preview-ports.js';\n" +
+    "import { linkNative } from './link-native.js';\n" +
+    "import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\n" +
+    "import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\n" +
+    "import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\n" +
+    "import { createVoicePlayback } from './voice-playback.js';\n" +
+    "import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\n" +
+    "import { voiceProtection } from './voice-lifecycle.js';\n" +
+    "import { electronVoiceOutput } from './voice-media-electron.js';\n" +
+    "import { createVoiceRecorder } from './voice-record.js';\n" +
+    "import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js'; import { callDevicesBoundary, composeCallDevices } from './call-devices-boundary.js'; // MSGR-15.14-DESKTOP\n" +
+    "import { electronCapture, electronMicrophones } from './voice-record-electron.js';\n" +
+    "import { nativeBoundary } from './native-boundary.js';\n" +
+    "import { createMessages, type Messages } from './messages.js';\n" +
+    "import { messagesBoundary } from './messages-boundary.js';\n" +
+    "import { createMessageDeletes } from './message-delete.js';\n" +
+    "import { messageDeleteBoundary } from './message-delete-boundary.js';\n" +
+    "import { createOnboarding } from './onboarding.js';\n" +
+    "import { onboardingBoundary } from './onboarding-boundary.js';\n" +
+    "import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\n" +
+    "import { createTyping, typingIndicatorsOn } from './typing.js';\n" +
+    "import { typingBoundary } from './typing-boundary.js';\n" +
+    "import { createMailbox } from './outbox.js';\n" +
+    "import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\n" +
+    "import { createReceipts } from './receipts.js';\n" +
+    "import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\n" +
+    "import { createPrekeyWorker } from './prekey-ports.js';\n" +
+    "import { createSafetyNumbers } from './safety-numbers.js';\n" +
+    "import { safetyBoundary } from './safety-boundary.js';\n" +
+    "import { electronSecretStore } from './secret-store.js';\n" +
+    'import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n' +
+    "  windowPreferences, type CapabilityHandlers } from './security.js';\n" +
+    "import { createQuoteAuthors } from './quotes.js';\n" +
+    "import { reactionsBoundary } from './reactions-boundary.js';\n" +
+    "import { createReactionNotifier } from './reaction-notify.js';\n" +
+    "import { notifyBoundary } from './notify-boundary.js';\n" +
+    "import { createPins } from './pins.js';\n" +
+    "import { pinsBoundary } from './pins-boundary.js';\n" +
+    "import { createMessageSearch } from './search.js';\n" +
+    "import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\n" +
+    "import { createDisappearing } from './disappearing.js'; import { composeScreenshots } from './screenshot-compose.js'; // MSGR-33.11-DESKTOP\n" +
+    "import { disappearingBoundary } from './disappearing-boundary.js';\n" +
+    "import { createStories } from './stories.js';\n" +
+    "import { storiesBoundary } from './stories-boundary.js';\n" +
+    "import { storyMedia } from './story-media.js';\n" +
+    "import { createStoryPoster } from './stories-post.js';\n" +
+    "import { createStoryLists } from './story-lists.js'; import { createStoryGroups } from './story-groups.js'; // MSGR-23.10-DESKTOP: group audiences\n" +
+    "import { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js';\n" +
+    "import { createPrivacy } from './privacy.js';\n" +
+    "import { privacyBoundary } from './privacy-boundary.js';\n" +
+    "import { searchBoundary } from './search-boundary.js';\n" +
+    "import { createAccountSync, type AccountSync } from './account-sync.js';\n" +
+    "import { createInitialSync, type InitialSync } from './sync.js';\n" +
+    "import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\n" +
+    "import { profileBoundary } from './profile-boundary.js';\n" +
+    "import { profileCodec } from './profile-codec.js';\n" +
+    "import { createProfileEdit, type ProfileEdit } from './profile-edit.js';\n" +
+    "import { profileEditBoundary } from './profile-edit-boundary.js';\n" +
+    "import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\n" +
+    "import { createGroups, type Groups } from './groups.js'; import type { GroupRecord } from './groups-codec.js';\n" +
+    "import { groupsBoundary } from './groups-boundary.js';\n" +
+    "import { createGroupMembers } from './groups-members.js';\n" +
+    "import { createGroupWipe } from './group-wipe.js';\n" +
+    "import { createGroupDisband, type GroupDisband } from './group-disband.js';\n" +
+    "import { groupDisbandBoundary } from './group-disband-boundary.js';\n" +
+    "import { createGroupDisbander } from './group-disband-send.js';\n" +
+    "import { groupMembersBoundary } from './groups-members-boundary.js';\n" +
+    "import { groupsResponseLimit, httpsGroups } from './groups-ports.js';\n" +
+    "import { syncBoundary } from './sync-boundary.js';\n" +
+    "import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\n" +
+    "import { unlinkBoundary } from './unlink-boundary.js';\n" +
+    "import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\n" +
+    "import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\n" +
+    "import { updateBoundary } from './update-boundary.js';\n" +
+    "import { createUsernames } from './username.js';\n" +
+    "import { usernameBoundary } from './username-boundary.js';\n" +
+    "import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\n" +
+    "import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\n" +
+    "import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n" +
+    '\n' +
+    'app.enableSandbox();\n' +
+    '// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n' +
+    '// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n' +
+    "// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n" +
+    '// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n' +
+    "// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n" +
+    '// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n' +
+    '// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n' +
+    '// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n' +
+    '// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\n' +
+    "const diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\n" +
+    'const earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\n' +
+    'let diagnostics: Promise<PrivateDiagnostics> | null = null;\n' +
+    'const withDiagnost'... 59206 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:185:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, clipboard, dialog, ipcMain, MessageChannelMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, systemPreferences, utilityProcess } from 'electron';\nimport { join } from 'node:path';\nimport { performance } from 'node:perf_hooks';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\nimport { aboutBoundary } from './about-boundary.js';\nimport { backupsBoundary } from './backups-boundary.js';\nimport { createAppearance, type AppearanceMode } from './appearance.js';\nimport { appearanceBoundary } from './appearance-boundary.js';\nimport { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\nimport { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\nimport { attachmentsBoundary } from './attachments-boundary.js';\nimport { createChatActions } from './chat-actions.js';\nimport { chatActionsBoundary } from './chat-actions-boundary.js';\nimport { createChatFolders } from './chat-folders.js';\nimport { chatFoldersBoundary } from './chat-folders-boundary.js';\nimport { createChatLayout } from './chat-layout.js';\nimport { chatLayoutBoundary } from './chat-layout-boundary.js';\nimport { createChatRequests } from './chat-requests.js';\nimport { chatRequestsBoundary } from './chat-requests-boundary.js';\nimport { createChatReport } from './chat-report.js';\nimport { chatReportBoundary } from './chat-report-boundary.js';\nimport { createChatBlock } from './chat-block.js';\nimport { chatBlockBoundary } from './chat-block-boundary.js';\nimport { httpsChatBlocks } from './chat-block-ports.js';\nimport { chatsBoundary } from './chats-boundary.js';\nimport { createChats } from './chats.js';\nimport { createDeliverySession } from './delivery.js';\nimport { createConversationDisbands } from './conversation-disbands.js';\nimport { deliveryBoundary } from './delivery-boundary.js';\nimport { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\nimport { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\nimport { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\nimport { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\nimport { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\nimport { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\nimport { createHistoryImport, type HistoryImport } from './history-import.js';\nimport { idleBoundary } from './idle-boundary.js';\nimport { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\nimport { linkBoundary } from './link-boundary.js';\nimport { linksBoundary } from './links-boundary.js';\nimport { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\nimport { linkPreviewBoundary } from './link-preview-boundary.js';\nimport { previewFetcher } from './link-preview-ports.js';\nimport { linkNative } from './link-native.js';\nimport { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\nimport { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\nimport { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\nimport { createVoicePlayback } from './voice-playback.js';\nimport { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\nimport { voiceProtection } from './voice-lifecycle.js';\nimport { electronVoiceOutput } from './voice-media-electron.js';\nimport { createVoiceRecorder } from './voice-record.js';\nimport { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js'; import { callDevicesBoundary, composeCallDevices } from './call-devices-boundary.js'; // MSGR-15.14-DESKTOP\nimport { electronCapture, electronMicrophones } from './voice-record-electron.js';\nimport { nativeBoundary } from './native-boundary.js';\nimport { createMessages, type Messages } from './messages.js';\nimport { messagesBoundary } from './messages-boundary.js';\nimport { createMessageDeletes } from './message-delete.js';\nimport { messageDeleteBoundary } from './message-delete-boundary.js';\nimport { createOnboarding } from './onboarding.js';\nimport { onboardingBoundary } from './onboarding-boundary.js';\nimport { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\nimport { createTyping, typingIndicatorsOn } from './typing.js';\nimport { typingBoundary } from './typing-boundary.js';\nimport { createMailbox } from './outbox.js';\nimport { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\nimport { createReceipts } from './receipts.js';\nimport { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\nimport { createPrekeyWorker } from './prekey-ports.js';\nimport { createSafetyNumbers } from './safety-numbers.js';\nimport { safetyBoundary } from './safety-boundary.js';\nimport { electronSecretStore } from './secret-store.js';\nimport { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n  windowPreferences, type CapabilityHandlers } from './security.js';\nimport { createQuoteAuthors } from './quotes.js';\nimport { reactionsBoundary } from './reactions-boundary.js';\nimport { createReactionNotifier } from './reaction-notify.js';\nimport { notifyBoundary } from './notify-boundary.js';\nimport { createPins } from './pins.js';\nimport { pinsBoundary } from './pins-boundary.js';\nimport { createMessageSearch } from './search.js';\nimport { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\nimport { createDisappearing } from './disappearing.js'; import { composeScreenshots } from './screenshot-compose.js'; // MSGR-33.11-DESKTOP\nimport { disappearingBoundary } from './disappearing-boundary.js';\nimport { createStories } from './stories.js';\nimport { storiesBoundary } from './stories-boundary.js';\nimport { storyMedia } from './story-media.js';\nimport { createStoryPoster } from './stories-post.js';\nimport { createStoryLists } from './story-lists.js'; import { createStoryGroups } from './story-groups.js'; // MSGR-23.10-DESKTOP: group audiences\nimport { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js';\nimport { createPrivacy } from './privacy.js';\nimport { privacyBoundary } from './privacy-boundary.js';\nimport { searchBoundary } from './search-boundary.js';\nimport { createAccountSync, type AccountSync } from './account-sync.js';\nimport { createInitialSync, type InitialSync } from './sync.js';\nimport { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\nimport { profileBoundary } from './profile-boundary.js';\nimport { profileCodec } from './profile-codec.js';\nimport { createProfileEdit, type ProfileEdit } from './profile-edit.js';\nimport { profileEditBoundary } from './profile-edit-boundary.js';\nimport { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\nimport { createGroups, type Groups } from './groups.js'; import type { GroupRecord } from './groups-codec.js';\nimport { groupsBoundary } from './groups-boundary.js';\nimport { createGroupMembers } from './groups-members.js';\nimport { createGroupWipe } from './group-wipe.js';\nimport { createGroupDisband, type GroupDisband } from './group-disband.js';\nimport { groupDisbandBoundary } from './group-disband-boundary.js';\nimport { createGroupDisbander } from './group-disband-send.js';\nimport { groupMembersBoundary } from './groups-members-boundary.js';\nimport { groupsResponseLimit, httpsGroups } from './groups-ports.js';\nimport { syncBoundary } from './sync-boundary.js';\nimport { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\nimport { unlinkBoundary } from './unlink-boundary.js';\nimport { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\nimport { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\nimport { updateBoundary } from './update-boundary.js';\nimport { createUsernames } from './username.js';\nimport { usernameBoundary } from './username-boundary.js';\nimport { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\nimport { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\nimport { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n\napp.enableSandbox();\n// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger, and crash reports are redacted\n// crash records in userData, written only while the persisted consent is an explicit opt-in (a change applies at once,\n// for main, renderer and child processes). Electron's crashReporter is never started: its minidumps are memory\n// snapshots that no redaction can scrub, so no crash payload ever holds message content, names, keys, SDP or ICE.\n// The diagnostics key's OS keychain unwrap does not hold up the first window: the composition is a promise that the\n// diagnostics.* capabilities await. The main-process uncaughtException / unhandledRejection handlers are installed\n// HERE, synchronously, before the startup wipe, capability serving and the first window: until the composition\n// attaches they log redacted (an uncaught exception exits(1)) and keep a bounded few, recorded (consent-gated) once it\n// has; the renderer / child-process callbacks are deferred to the composition through withDiagnostics.\nconst diagnosticsSink = (line: string): void => { process.stderr.write(line + '\\n'); };\nconst earlyGuard = guardProcessEarly({ proc: process, sink: diagnosticsSink, exit: (code) => app.exit(code) });\nlet diagnostics: Promise<PrivateDiagnostics> | null = null;\nconst withDiagnost"... 59206 more characters,
+    expected: /\.\.\.typingBoundary\(\(\) => typing, screenshots\.lock\.lockedRef\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:189:1
+✖ MSGR-11.269 N4 renderer: through typing.js a lock hides #typing and empties #typing-live; unlocked it shows the phrase again (388.653625ms)
+  AssertionError [ERR_ASSERTION]: the lock hid the row and emptied the live region
+  + actual - expected
+  
+    [
+  +   false,
+  +   'typing',
+  +   'Alice Liddell is typing'
+  -   true,
+  -   'idle',
+  -   ''
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:205:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ false, 'typing', 'Alice Liddell is typing' ],
+    expected: [ true, 'idle', '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:216:1
+✖ MSGR-11.269 N5 carry-over: the note of a refused change in one group is gone once another group is chosen (2.690416ms)
+  AssertionError [ERR_ASSERTION]: the other group is settable and shows no note
+  + actual - expected
+  
+    [
+      false,
+  +   false,
+  +   'Only admins can change this'
+  -   true,
+  -   ''
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:223:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ false, false, 'Only admins can change this' ],
+    expected: [ false, true, '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:226:1
+✖ MSGR-11.269 N5 refused: the note survives the one paint after a refusal that makes the switch unsettable, and goes with the next poll (1.157875ms)
+  AssertionError [ERR_ASSERTION]: the note is still shown after that paint
+  + actual - expected
+  
+    [
+  +   true,
+  +   ''
+  -   false,
+  -   'Only admins can change this'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:236:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ true, '' ],
+    expected: [ false, 'Only admins can change this' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:242:1
+✖ MSGR-11.269 N6 the shots switch is the reference switch: workspace.css's rules name both, screenshot-lock.css keeps only flex-shrink and content, resolved values are equal in every theme (17.5355ms)
+  AssertionError [ERR_ASSERTION]: .privacy-track and .shots-switch-track share one rule
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:250:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

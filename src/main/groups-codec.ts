@@ -27,9 +27,10 @@ import { canonicalJson, isLowerUuid, strictBase64 } from './sync-codec.js';
 export const groupsPath = '/v1/groups';
 export const groupPath = (groupId: string) => `${groupsPath}/${groupId}`;
 /** msgr-server routes.ts CREATE_GROUP_FIELDS / PATCH_GROUP_FIELDS / GROUP_RECORD_FIELDS, in schema order. */
-export const createGroupFields = Object.freeze(['members', 'stateCiphertext', 'permissions', 'inviteLinkApproval'] as const);
-export const patchGroupFields = Object.freeze(['revision', 'members', 'permissions', 'stateCiphertext', 'inviteLinkApproval'] as const);
-export const groupRecordFields = Object.freeze(['id', 'revision', 'members', 'permissions', 'stateCiphertext', 'inviteLinkApproval'] as const);
+export const createGroupFields = Object.freeze(['members', 'stateCiphertext', 'permissions', 'inviteLinkApproval', 'blockScreenshotters'] as const);
+export const patchGroupFields = Object.freeze(['revision', 'members', 'permissions', 'stateCiphertext', 'inviteLinkApproval', 'blockScreenshotters'] as const);
+/** MSGR-33.11-DESKTOP: the GET record always carries the plaintext `blockScreenshotters` (msgr-server MSGR-33.18, default false), so the exact-field decoder requires it. */
+export const groupRecordFields = Object.freeze(['id', 'revision', 'members', 'permissions', 'stateCiphertext', 'inviteLinkApproval', 'blockScreenshotters'] as const);
 /** routes.ts CREATE_MEMBER_ROLES / ROSTER_MEMBER_ROLES / PERMISSION_LEVELS; group-store.ts GROUP_PERMISSION_KEYS. */
 export const createMemberRoles = Object.freeze(['admin', 'member'] as const);
 export const rosterMemberRoles = Object.freeze(['admin', 'member', 'pending'] as const);
@@ -53,7 +54,7 @@ export type Permissions = Readonly<Record<(typeof permissionKeys)[number], Permi
 export type RosterMember = Readonly<{ aci: string; role: (typeof rosterMemberRoles)[number] }>;
 export type GroupState = Readonly<{ name: string; description: string; avatarAttachmentId: string | null; timerSeconds: number }>;
 export type GroupRecord = Readonly<{ id: string; revision: number; members: readonly RosterMember[]; permissions: Permissions;
-  stateCiphertext: Buffer; inviteLinkApproval: boolean }>;
+  stateCiphertext: Buffer; inviteLinkApproval: boolean; blockScreenshotters: boolean }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const exactly = (v: Record<string, unknown>, keys: readonly string[]) => Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
@@ -70,7 +71,9 @@ export function encodeCreateBody(members: readonly string[], stateCiphertext: Ui
   if (members.length + 1 > maxGroupMembers || new Set(members).size !== members.length || !members.every(isLowerUuid)
     || stateCiphertext.length < 1 || stateCiphertext.length > maxStateCiphertextBytes || !permissionsOf(permissions)) throw new Error('group create refused');
   return JSON.stringify({ members: members.map((aci) => ({ aci, role: 'member' })), stateCiphertext: Buffer.from(stateCiphertext).toString('base64'),
-    permissions: Object.fromEntries(permissionKeys.map((k) => [k, permissions[k]])), inviteLinkApproval: false });
+    permissions: Object.fromEntries(permissionKeys.map((k) => [k, permissions[k]])), inviteLinkApproval: false,
+    // MSGR-33.11-DESKTOP: a new group never requires screenshot blocking (the server default, written explicitly; the admin sets it later with a PATCH).
+    blockScreenshotters: false });
 }
 /** POST 200 {id, revision}, re-derived whole (a lowercase uuid id, a positive revision), else null. */
 export function decodeCreateAnswer(body: Uint8Array): Readonly<{ id: string; revision: number }> | null {
@@ -95,6 +98,11 @@ export function encodeMembersPatchBody(revision: number, members: readonly Roste
 export function encodePermissionsPatchBody(revision: number, permissions: Permissions): string {
   if (!revisionOk(revision) || !permissionsOf(permissions)) throw new Error('group patch refused');
   return JSON.stringify({ revision, permissions: Object.fromEntries(permissionKeys.map((k) => [k, permissions[k]])) });
+}
+/** MSGR-33.11-DESKTOP: the admin-only PATCH body setting the group's plaintext screenshot requirement at `revision`. */
+export function encodeScreenshotPatchBody(revision: number, on: boolean): string {
+  if (!revisionOk(revision) || typeof on !== 'boolean') throw new Error('group patch refused');
+  return JSON.stringify({ revision, blockScreenshotters: on });
 }
 /** PATCH 200 {revision} or 409 {error, revision}: the revision, else null. */
 export function decodeRevision(body: Uint8Array, conflict: boolean): number | null {
@@ -128,12 +136,13 @@ export function decodeNoSuchGroup(body: Uint8Array): boolean {
 export function decodeGroupRecord(body: Uint8Array, groupId: string): GroupRecord | null {
   const v = parse(body);
   if (!isObject(v) || !exactly(v, groupRecordFields) || v.id !== groupId || !revisionOk(v.revision) || typeof v.inviteLinkApproval !== 'boolean'
-    || !Array.isArray(v.members) || v.members.length > maxGroupMembers) return null;
+    || typeof v.blockScreenshotters !== 'boolean' || !Array.isArray(v.members) || v.members.length > maxGroupMembers) return null;
   const members = v.members.every((m) => isObject(m) && exactly(m, ['aci', 'role']) && isLowerUuid(m.aci) && (rosterMemberRoles as readonly unknown[]).includes(m.role))
     ? (v.members as RosterMember[]).map((m) => Object.freeze({ aci: m.aci, role: m.role })) : null;
   const permissions = permissionsOf(v.permissions), state = strictBase64(v.stateCiphertext);
   if (!members || new Set(members.map((m) => m.aci)).size !== members.length || !permissions || !state || state.length > maxStateCiphertextBytes) return null;
-  return Object.freeze({ id: groupId, revision: v.revision, members: Object.freeze(members), permissions, stateCiphertext: state, inviteLinkApproval: v.inviteLinkApproval });
+  return Object.freeze({ id: groupId, revision: v.revision, members: Object.freeze(members), permissions, stateCiphertext: state,
+    inviteLinkApproval: v.inviteLinkApproval, blockScreenshotters: v.blockScreenshotters });
 }
 
 const text = (v: unknown, empty: boolean): v is string => typeof v === 'string' && v.length <= maxGroupText && (empty || v.trim() !== '') && !v.includes('\0');

@@ -1,0 +1,105 @@
+# Blackboard contract record for MSGR-15.14-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in src/main/security.ts in
+# agreement; test/call-devices-capability.test.mjs pins the schemas and the refusals, test/call-devices.test.mjs the policy.
+# No wire kind, field or server route is added or consumed: the choice of call devices is per computer and never syncs (the published
+# msgr-linked-account-state-v1 inventory keeps no call-device kind, and the service holds no sender, outbox or account-sync port).
+key: MSGR-15.14-DESKTOP
+status: proposed
+provenance:
+  source: input/desktop-2026-10-23/original-spec.md
+  ownership: input/desktop-2026-10-23/coverage.md
+implementation:
+  service: src/main/call-devices.ts
+  boundary: src/main/call-devices-boundary.ts
+  shapes: src/main/call-devices-security.ts
+  privateChannel: src/main/call-devices-media.ts
+  host: src/main/call-devices-host.ts
+  hostPage: src/renderer/call-devices-media.html
+  settingsUi: src/renderer/call-settings.js
+  privateProtocol: msgr-call-devices/1
+  hostPartition: msgr-call-devices
+  wire: none
+  capabilities:
+    - calls.devices
+    - calls.device
+    - calls.allow
+    - calls.choose
+  publicView:
+  - schemaVersion
+  - microphoneState
+  - speakerState
+  - cameraState
+  - microphones
+  - speakers
+  - cameras
+  - microphone
+  - speaker
+  - camera
+  - notice
+  - revision
+  deviceView:
+  - schemaVersion
+  - found
+  - ref
+  - label
+  - selected
+  publicBounds:
+    schemaVersion: 1
+    kinds:
+    - microphone
+    - speaker
+    - camera
+    states:
+    - unasked
+    - ready
+    - denied
+    - unavailable
+    - protected
+    reference: empty-system-default-or-32-lowercase-hex-per-launch
+    devices: 0-to-32 per kind
+    selected: minus-two-off-(microphone-and-camera-only)-or-minus-one-system-default-or-index
+    label: at-most-96-characters-no-control-characters
+    notice: main's closed copy set only
+    revisionWaitMs: 1000
+  allowAnswers: calls.allow answers {schemaVersion, state}; it asks the OS consent (microphone and camera, macOS
+    askForMediaAccess) only for a trusted, focused main window and never at launch. It is bound only to the private IPC route
+    calls:trusted-allow, which the preload sends once, right after the user's own trusted click on that kind's Choose button
+    (window.msgr.invoke refuses it otherwise), and which main refuses unless the sender is the current, focused workspace window.
+storage:
+  record: 'inbox/call-devices in the encrypted device store, exactly {format: msgr-call-devices/1, salt, microphone, speaker, camera}
+    (keys in this order); each kind is empty (System default) or 64 hex = sha256(salt || kind || label); goes with the store on unlink
+    or idle expiry'
+  sync: 'none: never sent to the phone or another computer, never in renderer storage; neither a device ID nor a label is stored'
+  offSchema: 'fails closed (System default) and is never overwritten'
+fallback:
+  speaker: 'a chosen speaker that is gone (or whose label two devices share) falls back to the System default output, with a notice'
+  microphoneAndCamera: 'a chosen microphone or camera that is gone (or whose label two devices share) falls back to OFF (selected -2),
+    with a notice; never another capture device and never the system default'
+  keptPreference: 'the stored preference stays as it is while its device is absent, so replugging the same device restores it'
+  unset: 'with no stored record a microphone or camera is OFF for a call and the speaker the System default output, listed or not;
+    a stored empty kind is the System default, listed or not'
+  binding: 'a call resolves the selection once (CallDevices.forCall, async) and acquires exactly it; a kind whose stored preference
+    names a device but that is not listed now (after a relaunch or a hide) is enumerated once at that moment (first answer, then the
+    host is closed; a failure, protect or 5 s without an answer is no devices, the explicit fallback), so the sealed choice reaches the
+    call; a device change during the call is a device failure reported by the host, never a re-acquire or a switch'
+restrictions:
+- Nothing is listed, and no host is opened, for a kind until the user presses its Choose button, or a call needs that kind's stored
+  device (a one-shot enumeration closed at its first answer; nothing is shown in Settings). A listing host nobody reads for 5 s
+  (Settings left, the page hidden) is closed and its kind is unasked again.
+- The private host window lives in its own in-memory, cache-less partition; a listing host is granted permission checks only, an
+  acquiring host exactly its selection's media types; the voice-record host still refuses the camera and the main window still denies
+  every permission.
+- Hide, minimize, lock, unlink, revocation, idle expiry and quit dispose the listing hosts and any acquired devices at once.
+- 'Media never reaches the main process or the Settings renderer: only ids and labels cross the private channel, only opaque per-launch
+  refs and main''s copy cross to the renderer.'
+- Nothing logs; refusals are payload-free. Phone owns registration, link authorization and recovery keys.
+namedGaps:
+- "No call exists on this computer yet (MSGR-15.9 and MSGR-15.10 are unbuilt): 'use the chosen devices for a call' is proven at the
+  CallDevices.forCall seam only and is INCOMPLETE until a call consumes it."
+- The design of record has no calls-settings artboard; the section reuses the settings card and row vocabulary.
+- Real-hardware enumeration, unplug and macOS TCC denial, and Windows and Linux hosts, are attended proofs and remain incomplete.
+- Speaker labels and the `speaker-selection` permission name are unverified against Electron 45 hardware.
+- A system-default capture whose default device changes while the old one stays attached is not detected mid-call.
+evidence:
+  status: incomplete
+  reason: Controlled checks only; the Electron UI probe, native OS permission, physical device and call observations are outstanding.

@@ -1,7 +1,7 @@
 // MSGR-18.6-DESKTOP: the two nickname channels through the PRODUCTION dispatcher (security.ts dispatchCapability over
 // nickname-boundary.ts and the real nicknames.ts service on the account-sync harness): only the exact request shapes pass, a
 // malformed ref / group ref refuses whole, answers carry display strings and a closed state word only (no aci), and the
-// preload's channel list and the registry agree.
+// two channels are listed together, by name, in the registry and the preload.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -11,17 +11,18 @@ import { capabilities, dispatchCapability, validateCapabilityRequest } from '../
 import { linkedStateRecordId, syncNamespace } from '../dist/main/sync.js';
 import { pairedHarness } from './fixtures/account-sync/harness.mjs';
 import { alice } from './fixtures/account-sync/phone.mjs';
+import { assertPreloadRun, assertRegistryRun } from './capability-pin.mjs';
 
 const entrypoint = 'file:///app/dist/renderer/index.html';
 const REF = 'a'.repeat(32);
 
-test('MSGR-18.6 the registry declares exactly the two nickname shapes, and the preload exposes exactly the registry', async () => {
+test('MSGR-18.6 the registry declares exactly the two nickname shapes, listed together in the registry and the preload', async () => {
   assert.deepEqual(capabilities['nicknames.status'], { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', nickname: 'string', original: 'string', shown: 'string' } });
   assert.deepEqual(capabilities['nicknames.set'], { request: { ref: 'string', nickname: 'string' }, response: { schemaVersion: 'number', done: 'boolean', state: 'string' } });
+  // MSGR-17.15-DESKTOP: this feature's own run, by name, in the registry and the preload (capabilities.test.mjs pins preload == registry once).
   const preload = await readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8');
-  const listed = [...preload.slice(preload.indexOf('const channels'), preload.indexOf(']);', preload.indexOf('const channels'))).matchAll(/'([a-zA-Z.]+)'/g)].map((m) => m[1]);
-  assert.deepEqual([...listed].sort(), Object.keys(capabilities).sort(), 'the preload list is the registry');
-  assert.deepEqual(listed.slice(-2), ['nicknames.status', 'nicknames.set']);
+  assertRegistryRun(capabilities, ['nicknames.status', 'nicknames.set']);
+  assertPreloadRun(preload, ['nicknames.status', 'nicknames.set']);
   for (const channel of ['nicknames.status', 'nicknames.set']) {
     assert.ok(!Object.keys(capabilities[channel].response).some((f) => /aci|profile|pin|key/i.test(f)), `${channel}: no field names an aci, profile, pin or key`);
   }
