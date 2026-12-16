@@ -41,7 +41,10 @@
    range while held; .story-tool and .story-link-remove sit on the coloured story canvas under --sc-ink, where --raised is
    illegible and no on-ink press token exists (the MSGR-11.237-DESKTOP nit 2 reason); #story-media-cancel, #story-media-post,
    #story-own-previous, #story-own-next and #story-own-close are the unstyled buttons of the minimal photo / video and own-story
-   dialogs, which stay unstyled until MSGR-23.13-DESKTOP. */
+   dialogs, which stay unstyled until MSGR-23.13-DESKTOP. MSGR-23.13-DESKTOP's story viewer (story-viewer.css) landed beside this
+   rule and its buttons are declined the same way, a named gap for a follow-up: .dsv-control and .dsv-link sit on the story stage
+   in its white chrome, where --raised is illegible and no on-ink press token exists; .dsv-flank, .dsv-close and .dsv-menu-item keep
+   the DesktopStories artboard's resting look, since no press was specified for the viewer. */
 :where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,
   .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,
   .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,

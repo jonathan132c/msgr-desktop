@@ -1,0 +1,131 @@
+/* The story viewer's ONE theme file (MSGR-23.13-DESKTOP): the Stories view's main area, transcribed from the board's
+   design/msgr/DesktopStories.dc.html inline styles. Colours and type families are tokens.css var()s; every other value is a named
+   --dsv-* reference value from that artboard, so it can be swapped for a design-system token later. Named gaps (the artboard has
+   none): the link chip (it reuses the artboard's Reply field outline), the failure line (the caption's type), the photo / video
+   stage background (below), the body / mono story sizes (the display size), story-viewer.js's empty state (nothing selected:
+   the bare area). A text story's background is its content's own colour (one of the content schema's six, answered by main
+   and painted by story-viewer.js), so no colour value lives here: src/ keeps raw colour hex in tokens.css only (MSGR-27.16). */
+:root {
+  --dsv-gap: 18px;                       /* main: gap between the stage row and the hint row */
+  --dsv-flank-gap: 28px;                 /* the stage row: Previous / Next sit 28 px from the stage */
+  --dsv-flank: 48px;                     /* Previous / Next story: 48 px round */
+  --dsv-flank-radius: 24px;
+  --dsv-line: 1px;
+  --dsv-stage-width: 400px;
+  --dsv-stage-height: 700px;
+  --dsv-stage-radius: 24px;
+  --dsv-stage-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+  --dsv-stage-ink: rgb(255, 255, 255);   /* the stage's white chrome (the bars' white at full strength) */
+  /* Named gap: the photo / video letterbox. The artboard's .ds-stage gradient is its sample story's own background (a text
+     story paints its content's colour, story-viewer.js); no token or artboard names a media stage, so it is the deep ground. */
+  --dsv-media-stage: var(--color-bg-deep);
+  --dsv-inset: 12px;                     /* bars and header from the stage edges */
+  --dsv-bar: 3px;
+  --dsv-bar-gap: 4px;
+  --dsv-bar-radius: 2px;
+  --dsv-bar-seen: rgba(255, 255, 255, .95);
+  --dsv-bar-upcoming: rgba(255, 255, 255, .3);
+  --dsv-head-top: 24px;
+  --dsv-head-right: 6px;
+  --dsv-head-height: 48px;
+  --dsv-head-gap: 10px;
+  --dsv-avatar: 34px;
+  --dsv-avatar-radius: 12px;
+  /* Type sizes are rem at the 16 px base, so the OS text size scales them (MSGR-16.5 AC2): 13 / 14 / 12 px. */
+  --dsv-avatar-size: .8125rem;
+  --dsv-name-size: .875rem;
+  --dsv-subtitle-size: .75rem;
+  --dsv-subtitle-opacity: .75;
+  --dsv-control: 40px;                   /* Pause / Mute / More options */
+  --dsv-icon: 18px;
+  --dsv-flank-icon: 20px;
+  --dsv-text-inset: 32px;
+  --dsv-text-top: 230px;
+  --dsv-display-size: 2.125rem;          /* 34 px */
+  --dsv-display-leading: 1.12;
+  --dsv-display-tracking: -0.4px;
+  --dsv-caption-gap: 18px;
+  --dsv-caption-size: .875rem;           /* 14 px */
+  --dsv-caption-opacity: .7;
+  --dsv-chip-height: 44px;               /* the artboard's Reply field (named gap: the link chip) */
+  --dsv-chip-radius: 22px;
+  --dsv-chip-pad: 16px;
+  --dsv-chip-line: rgba(255, 255, 255, .35);
+  --dsv-hint-gap: 16px;
+  --dsv-hint-size: .8125rem;             /* 13 px */
+  --dsv-kbd-pad: 2px 6px;
+  --dsv-kbd-radius: 6px;
+  --dsv-kbd-size: .75rem;                /* 12 px */
+  --dsv-close: 44px;
+  --dsv-close-radius: 15px;
+  --dsv-close-inset: 20px;
+  --dsv-run: 5s;                         /* .ds-run: a text or photo story's bar (a video's is set per story by story-viewer.js) */
+}
+
+body[data-view="stories"] .stories-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--dsv-gap); position: relative; }
+#story-viewer[data-state="empty"] > * { display: none; }
+.dsv-row { display: flex; align-items: center; gap: var(--dsv-flank-gap); }
+.dsv-flank { width: var(--dsv-flank); height: var(--dsv-flank); box-sizing: border-box; padding: 0; border-radius: var(--dsv-flank-radius); background: var(--color-surface);
+  border: var(--dsv-line) solid var(--color-line); color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.dsv-flank .icon, .dsv-close .icon { width: var(--dsv-flank-icon); height: var(--dsv-flank-icon); }
+
+.dsv-stage { width: var(--dsv-stage-width); height: var(--dsv-stage-height); flex: 0 0 auto; border-radius: var(--dsv-stage-radius); position: relative; overflow: hidden;
+  color: var(--dsv-stage-ink); box-shadow: var(--dsv-stage-shadow); background: var(--dsv-media-stage); font-family: var(--font-body); }
+
+.dsv-bars { position: absolute; left: var(--dsv-inset); right: var(--dsv-inset); top: var(--dsv-inset); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  gap: var(--dsv-bar-gap); z-index: 1; }
+.dsv-bar { display: block; height: var(--dsv-bar); border-radius: var(--dsv-bar-radius); background: var(--dsv-bar-upcoming); overflow: hidden; }
+.dsv-bar[data-state="seen"] { background: var(--dsv-bar-seen); }
+.dsv-fill { display: block; height: 100%; background: var(--dsv-stage-ink); transform: scaleX(0); }
+.dsv-bar[data-state="seen"] .dsv-fill { transform: scaleX(1); }
+@keyframes ds-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ds-run { transform-origin: left; animation: ds-fill var(--dsv-run) linear forwards; }
+.dsv-bars[data-paused] .ds-run { animation-play-state: paused; }
+
+.dsv-head { position: absolute; left: var(--dsv-inset); right: var(--dsv-head-right); top: var(--dsv-head-top); height: var(--dsv-head-height);
+  display: flex; align-items: center; gap: var(--dsv-head-gap); z-index: 1; }
+.dsv-avatar { width: var(--dsv-avatar); height: var(--dsv-avatar); flex: 0 0 auto; border-radius: var(--dsv-avatar-radius); font-weight: 600; font-size: var(--dsv-avatar-size);
+  display: flex; align-items: center; justify-content: center; }
+:where(.dsv-avatar) { background: var(--color-raised); color: var(--color-text); }
+.dsv-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dsv-name { font-weight: 600; font-size: var(--dsv-name-size); }
+.dsv-subtitle { font-size: var(--dsv-subtitle-size); opacity: var(--dsv-subtitle-opacity); }
+.dsv-control { width: var(--dsv-control); height: var(--dsv-control); flex: 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--dsv-stage-ink);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.dsv-control .icon { width: var(--dsv-icon); height: var(--dsv-icon); }
+.dsv-control .dsv-solid { fill: currentColor; stroke: none; }
+.dsv-control[aria-disabled="true"] { cursor: default; }
+.dsv-menu { position: absolute; right: 0; top: var(--dsv-head-height); background: var(--color-surface); color: var(--color-text); border: var(--dsv-line) solid var(--color-line);
+  border-radius: var(--dsv-kbd-radius); }
+.dsv-menu[hidden] { display: none; }
+.dsv-menu-item { min-height: var(--dsv-control); padding: 0 var(--dsv-chip-pad); border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+
+.dsv-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.dsv-picture[hidden] { display: none; }
+.dsv-text { position: absolute; left: var(--dsv-text-inset); right: var(--dsv-text-inset); top: var(--dsv-text-top); text-align: center; }
+#story-viewer:not([data-kind="text"]) .dsv-text { top: auto; bottom: var(--dsv-text-inset); }
+.dsv-body { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--dsv-display-size); line-height: var(--dsv-display-leading);
+  letter-spacing: var(--dsv-display-tracking); overflow-wrap: anywhere; }
+.dsv-text[data-font="body"] .dsv-body { font-family: var(--font-body); font-weight: 600; letter-spacing: normal; }
+.dsv-text[data-font="mono"] .dsv-body { font-family: var(--font-mono); font-weight: 500; letter-spacing: normal; }
+.dsv-body:empty { display: none; }
+.dsv-caption { margin: var(--dsv-caption-gap) 0 0 0; font-size: var(--dsv-caption-size); opacity: var(--dsv-caption-opacity); }
+.dsv-body:empty + .dsv-caption { margin-top: 0; }
+.dsv-caption:empty { display: none; }
+.dsv-link { margin-top: var(--dsv-caption-gap); height: var(--dsv-chip-height); padding: 0 var(--dsv-chip-pad); border-radius: var(--dsv-chip-radius);
+  border: var(--dsv-line) solid var(--dsv-chip-line); background: transparent; color: var(--dsv-stage-ink); font: inherit; font-size: var(--dsv-caption-size); cursor: pointer; }
+.dsv-link[hidden], .dsv-failure[hidden] { display: none; }
+.dsv-failure { position: absolute; left: var(--dsv-text-inset); right: var(--dsv-text-inset); top: var(--dsv-text-top); margin: 0; text-align: center;
+  font-size: var(--dsv-caption-size); opacity: var(--dsv-caption-opacity); }
+
+.dsv-hints { display: flex; gap: var(--dsv-hint-gap); font-size: var(--dsv-hint-size); color: var(--color-muted); }
+.dsv-hints kbd { padding: var(--dsv-kbd-pad); border-radius: var(--dsv-kbd-radius); border: var(--dsv-line) solid var(--color-line); font-family: var(--font-mono);
+  font-size: var(--dsv-kbd-size); color: var(--color-text); }
+.dsv-close { position: absolute; top: var(--dsv-close-inset); right: var(--dsv-close-inset); width: var(--dsv-close); height: var(--dsv-close); box-sizing: border-box; padding: 0;
+  border-radius: var(--dsv-close-radius); background: var(--color-surface); border: var(--dsv-line) solid var(--color-line); color: var(--color-text);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+.dsv-flank:focus-visible, .dsv-control:focus-visible, .dsv-menu-item:focus-visible, .dsv-link:focus-visible, .dsv-close:focus-visible {
+  outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+
+@media (prefers-reduced-motion: reduce) { .ds-run { animation: none; transform: scaleX(.5); } }

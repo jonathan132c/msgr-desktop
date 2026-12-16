@@ -202,6 +202,8 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(groupAddOwned, ['groups.addCandidates', 'groups.addMembers'], 'MSGR-15.6-DESKTOP owns Add members (and widens groups.members, owned by 15.4, with `add`)');
   const callsOwned = await owned('msgr-15-14-desktop.yaml'); const shotsOwned = await owned('msgr-33-11-desktop.yaml'); assert.deepEqual(shotsOwned, ['screenshots.status', 'screenshots.set'], 'MSGR-33.11-DESKTOP owns the screenshot requirement switch and lock card');
   assert.deepEqual(callsOwned, ['calls.devices', 'calls.device', 'calls.allow', 'calls.choose'], 'MSGR-15.14-DESKTOP owns the Settings > Calls device pickers');
+  const storyViewerOwned = await owned('msgr-23-13-desktop.yaml');
+  assert.deepEqual(storyViewerOwned, ['stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink'], 'MSGR-23.13-DESKTOP owns the story viewer');
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));

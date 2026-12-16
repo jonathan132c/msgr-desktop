@@ -22,6 +22,7 @@ import { probePress } from './press.mjs';
 import { probeNeutralFade } from './neutral-fade.mjs';
 import { probeWarnFade } from './warn-fade.mjs';
 import { probeToasts } from './toasts.mjs';
+import { probeStoryViewer } from './stories-viewer.mjs';
 import { probeTextSize } from './text-size.mjs';
 import { probeShotsDot } from './shots-dot.mjs';
 import { probeVerifiedBadge } from './verified-badge.mjs';
@@ -362,6 +363,7 @@ async function probe(win) {
   await probeStoryCompose({ app, win, run, until, check, report }); // MSGR-23.20-DESKTOP: New story, by real input (test/layout/story-compose.mjs)
   await probeStoryLists({ app, win, run, until, check, report }); // MSGR-23.22-DESKTOP: the custom-list row and its dialog, controlled bridge + real input
   await probeMyStory({ app, win, run, until, check, report }); // MSGR-23.19-DESKTOP: post, then the My story row's ring / plus / preview / clicks, controlled bridge + real input
+  await probeStoryViewer({ win, run, until, check, report }); // MSGR-23.13-DESKTOP: the viewer in the same Stories view.
   await run("document.getElementById('rail-chats').click(); document.getElementById('rail').dataset.stories = 'disabled'; true", 'back to chats');
   await until("document.body.dataset.view === 'workspace'", 'workspace view again');
   // The toggle starts from the host's OS mode, so the probe flips from whichever it is and back; the page background is

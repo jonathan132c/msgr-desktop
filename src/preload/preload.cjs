@@ -65,6 +65,9 @@
 // only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
 // screenshots.status and screenshots.set are a chat's "Require screenshot blocking" switch and its lock card / banner state by the chat's
 // opaque row ref; every decision (the role of a group admin included) is re-checked in the main process (MSGR-33.11-DESKTOP).
+// stories.open, stories.view, stories.markViewed, stories.media and stories.openLink are the story viewer: a row's stories by the
+// list's opaque row ref, one story by an opaque story ref, its local viewed mark, a photo's protected pixels and its link opened
+// in the default browser; never an aci, timestamp, pointer, key or URL (MSGR-23.13-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -92,7 +95,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
   'groups.addCandidates', 'groups.addMembers',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
-  'screenshots.status', 'screenshots.set']);
+  'screenshots.status', 'screenshots.set',
+  'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink']);
 // calls.allow (the OS camera / microphone consent) leaves only on its private route, once, for the kind whose Choose button the
 // user's own trusted click (seen here first, in the capture phase) pressed while its picker was closed, within a second of it.
 let callsGesture = { kind: '', at: 0 };

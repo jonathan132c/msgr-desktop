@@ -1,0 +1,146 @@
+import { createHmac, randomBytes } from 'node:crypto';
+import { maxImageBytes } from './attachment-thumbs.js';
+import { decodeFile, openChunked, sealedDigest, sealedLength, type AttachmentFile } from './attachments-codec.js';
+import type { ChatMember } from './chats.js';
+import { allowedLinkUrl } from './links.js';
+import { imageKind, kindPrefix, type MediaDecoder, type MediaThumb } from './media-decoder.js';
+import { maxStoryDurationMs } from './stories-security.js';
+import { storyAge, type Stories, type StoredStory } from './stories.js';
+
+/**
+ * The story viewer's main-process side (MSGR-23.13-DESKTOP), reached only through stories-viewer-boundary.ts. It reads the
+ * stories stories.ts stores (MSGR-23.4-DESKTOP) through its row() seam and writes NOTHING of its own: viewing marks a story
+ * viewed through stories.ts markViewed(), the existing msgr-story/1 `viewed` boolean, and no receipt or other envelope is ever
+ * built or sent (this module holds no sender, outbox or relay port). Nothing about a story is logged.
+ *   - open(rowRef) / view(rowRef, index): the row's unexpired stories oldest first, the first unviewed one to start at; one
+ *     story's kind (text, or photo / video by its attachment pointer's contentType), the text story's body, background (its
+ *     stored wire value, one of messages-codec.ts storyBackgrounds, which the renderer paints as is) and font, its caption, the subtitle "<age> · <i> of <n>" on the injected
+ *     clock (stories.ts storyAge), how long its bar runs (storyBarMs for text and photo, a video's pointer duration), whether it
+ *     has a link, and the chat list's opaque row ref of that person's (or group's) chat for "Go to chat" ('' when not listed).
+ *     A story is named outward ONLY by an opaque per-launch story ref (HMAC under an in-memory key), resolved here.
+ *   - media(storyRef): a photo is fetched by the injected `download` port (main.ts: the MSGR-14.10-DESKTOP attachment routes'
+ *     download-url + the signed GET), its digest verified BEFORE any decryption, opened in memory with the chunked AEAD
+ *     (attachments-codec.ts), decoded by the isolated media worker's view() (media-decoder.ts; sanitized, long edge <= 1600) and
+ *     the plaintext zeroed at once; nothing is stored or cached. The window media protection (media-protection.ts) is consulted
+ *     before the fetch AND after the decode. Failures stay DISTINCT and carry no pixels: transport (the download failed),
+ *     decrypt (digest mismatch or a chunk that does not open), protected, failed (the worker), none (not a decodable image).
+ *     One media read at a time (single flight, as attachment-viewer.ts createImageViewer), so plaintext never piles up.
+ *     A video answers `video` with no pixels: NAMED GAP, the isolated media path decodes JPEG / PNG / GIF only and no video
+ *     decoder or playback host exists yet, so no video picture or audio is shown.
+ *   - openLink(storyRef): the story's stored https link re-checked by links.ts allowedLinkUrl(), then the injected opener
+ *     (main.ts: shell.openExternal, the MSGR-14.15-DESKTOP path), at most one open per storyLinkIntervalMs on the monotonic clock.
+ * A ref that names no row or no unexpired story throws (the boundary refuses the whole call).
+ */
+export const storyBarMs = 5000, storyLinkIntervalMs = 1000;
+export type StoryKind = 'text' | 'photo' | 'video';
+export type StoryMediaState = 'ready' | 'video' | 'transport' | 'decrypt' | 'protected' | 'failed' | 'none';
+export type StoryRowView = Readonly<{ name: string; count: number; start: number }>;
+export type StoryShown = Readonly<{ storyRef: string; kind: StoryKind; body: string; background: string; font: string; caption: string; subtitle: string;
+  position: number; total: number; duration: number; hasLink: boolean; viewed: boolean; chatRef: string }>;
+export type StoryMedia = Readonly<{ state: StoryMediaState; view: MediaThumb | null }>;
+export interface StoryViewerPorts {
+  stories(): Stories | null;
+  now(): number;
+  /** chats.ts's listed rows with their peer aci / groupId (main.ts: chats.members()); absent or throwing = no "Go to chat". */
+  members?(): readonly ChatMember[];
+  /** The sealed bytes of one story attachment (main.ts: attachment-ports.ts downloadUrl + signedTransfer get); throws on any transport failure. */
+  download(attachmentId: string, sealedSize: number): Promise<Uint8Array>;
+  media: Pick<MediaDecoder, 'view'>;
+  /** Whether media may be revealed now (main.ts: media-protection.ts revealAllowed(), the ONE implementation). */
+  allowed(): boolean;
+  /** The OS default browser (main.ts: shell.openExternal). */
+  open(url: string): Promise<void>;
+  /** A monotonic clock in ms (main.ts: performance.now()). */
+  monotonic(): number;
+}
+export interface StoryViewer {
+  open(rowRef: string): StoryRowView | null;
+  view(rowRef: string, index: number): StoryShown | null;
+  markViewed(storyRef: string): Promise<boolean>;
+  media(storyRef: string): Promise<StoryMedia>;
+  openLink(storyRef: string): Promise<boolean>;
+}
+const refused = () => new Error('story refused');
+const media = (state: StoryMediaState, view: MediaThumb | null = null): StoryMedia => Object.freeze({ state, view });
+const pointer = (e: StoredStory): AttachmentFile | null => (e.attachment ? decodeFile(e.attachment) : null);
+export const storyKind = (e: StoredStory): StoryKind => (e.text ? 'text' : pointer(e)?.contentType.toLowerCase().startsWith('video/') ? 'video' : 'photo');
+/** A video's bar runs over its pointer duration (ms) when the producer sent a usable one, else storyBarMs. */
+export function storyDuration(e: StoredStory): number {
+  const d = storyKind(e) === 'video' ? pointer(e)?.duration : null;
+  return typeof d === 'number' && Number.isSafeInteger(d) && d >= 1 && d <= maxStoryDurationMs ? d : storyBarMs;
+}
+
+export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
+  const key = randomBytes(32);
+  const storyRef = (e: StoredStory) => createHmac('sha256', key).update(`${e.authorAci}\0${e.timestamp}`, 'utf8').digest('hex').slice(0, 32);
+  const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
+  let last = Number.NEGATIVE_INFINITY, tail: Promise<unknown> = Promise.resolve();
+  const resolve = (ref: string): { stories: Stories; story: StoredStory } => {
+    const stories = ports.stories();
+    if (!isRef(ref) || !stories || !stories.enabled()) throw refused();
+    const now = ports.now(), story = (stories.stored() ?? []).find((e) => e.expiresAt > now && storyRef(e) === ref);
+    if (!story) throw refused();
+    return { stories, story };
+  };
+  const chatRef = (e: StoredStory) => {
+    try {
+      const m = ports.members?.().find((c) => (e.groupId !== null ? c.groupId === e.groupId : c.row.kind === 'direct' && c.aci === e.authorAci));
+      return m?.row.ref ?? '';
+    } catch { return ''; }
+  };
+  const read = async (story: StoredStory): Promise<StoryMedia> => {
+    const file = pointer(story);
+    if (!file) return media('none');
+    if (storyKind(story) === 'video') return media('video');
+    if (!ports.allowed()) return media('protected');
+    if (file.size > maxImageBytes) return media('none');
+    let sealed: Uint8Array;
+    try { sealed = await ports.download(file.attachmentId, sealedLength(file.size)); } catch { return media('transport'); }
+    // The digest is checked BEFORE any decryption; a mismatch never reaches openChunked.
+    try { if (!(await sealedDigest(sealed)).equals(file.digest)) return media('decrypt'); } catch { return media('decrypt'); }
+    let plain: Buffer;
+    try { plain = openChunked(file.key, file.nonce, sealed); } catch { return media('decrypt'); }
+    try {
+      const kind = imageKind(plain.subarray(0, kindPrefix));
+      if (kind !== 'jpeg' && kind !== 'png' && kind !== 'gif') return media('none');
+      let v: Awaited<ReturnType<MediaDecoder['view']>>;
+      try { v = await ports.media.view(plain); } catch { return media('failed'); }
+      if (!v.ok || !v.view) return media('none');
+      if (!ports.allowed()) { v.view.rgba.fill(0); return media('protected'); }
+      return media('ready', v.view);
+    } finally { plain.fill(0); }
+  };
+  return Object.freeze({
+    open: (rowRef: string) => {
+      const row = isRef(rowRef) ? ports.stories()?.row(rowRef) ?? null : null;
+      if (!row) return null;
+      const start = row.stories.findIndex((e) => !e.viewed);
+      return Object.freeze({ name: row.name, count: row.stories.length, start: start < 0 ? 0 : start });
+    },
+    view: (rowRef: string, index: number) => {
+      const row = isRef(rowRef) ? ports.stories()?.row(rowRef) ?? null : null;
+      const e = row && Number.isSafeInteger(index) && index >= 0 ? row.stories[index] : undefined;
+      if (!row || !e) return null;
+      const kind = storyKind(e), total = row.stories.length;
+      return Object.freeze({ storyRef: storyRef(e), kind, body: e.text?.body ?? '', background: e.text?.background ?? '',
+        font: e.text?.font ?? '', caption: e.caption ?? '', subtitle: `${storyAge(ports.now() - Math.min(e.timestamp, e.receivedAt))} · ${index + 1} of ${total}`,
+        position: index + 1, total, duration: storyDuration(e), hasLink: e.link !== null && allowedLinkUrl(e.link) !== null, viewed: e.viewed, chatRef: chatRef(e) });
+    },
+    markViewed: async (ref: string) => { const { stories, story } = resolve(ref); return story.viewed ? true : stories.markViewed(story.authorAci, story.timestamp); },
+    media: (ref: string) => {
+      const { story } = resolve(ref);
+      const run = tail.then(() => read(story));
+      tail = run.catch(() => undefined);
+      return run;
+    },
+    openLink: async (ref: string) => {
+      const { story } = resolve(ref);
+      const url = story.link === null ? null : allowedLinkUrl(story.link);
+      if (url === null) throw refused();
+      const at = ports.monotonic();
+      if (at - last < storyLinkIntervalMs) return false;
+      last = at;
+      try { await ports.open(url); return true; } catch { return false; }
+    },
+  });
+}

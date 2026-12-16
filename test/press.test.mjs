@@ -332,7 +332,11 @@ const declined11246 = {
   '.story-audience-row': 'a div role=radio: press.js (closest button) neither holds nor measures it', '.toast-open': 'its own overflow-y scroll box would gain a 1px scroll range',
   '.story-tool': 'on the story canvas under --sc-ink: no on-ink press token', '.story-link-remove': 'on the story canvas under --sc-ink: no on-ink press token',
   '#story-media-cancel': 'unstyled minimal photo/video dialog', '#story-media-post': 'unstyled minimal photo/video dialog',
-  '#story-own-previous': 'unstyled minimal own-story viewer', '#story-own-next': 'unstyled minimal own-story viewer', '#story-own-close': 'unstyled minimal own-story viewer' };
+  '#story-own-previous': 'unstyled minimal own-story viewer', '#story-own-next': 'unstyled minimal own-story viewer', '#story-own-close': 'unstyled minimal own-story viewer',
+  // MSGR-23.13-DESKTOP's story viewer, declined at its merge with this ticket (named in press.css's comment).
+  '.dsv-control': 'on the story stage in white chrome: no on-ink press token', '.dsv-link': 'on the story stage in white chrome: no on-ink press token',
+  '.dsv-flank': 'the DesktopStories artboard\'s resting look; no press specified', '.dsv-close': 'the DesktopStories artboard\'s resting look; no press specified',
+  '.dsv-menu-item': 'the DesktopStories artboard\'s resting look; no press specified' };
 const rendererJs = await Promise.all((await readdir(new URL('src/renderer/', root))).filter((f) => f.endsWith('.js')).sort().map((f) => read(`src/renderer/${f}`)));
 const buttons11246 = [ // every statically named renderer button: the class tokens and id of an index.html tag, or a script-made one's literal class
   ...[...html.matchAll(/<button\b([^>]*)>/g)].map((m) => ({ classes: (/class="([^"]*)"/.exec(m[1])?.[1] ?? '').split(/\s+/).filter(Boolean), id: /\bid="([^"]*)"/.exec(m[1])?.[1] ?? '' })),
