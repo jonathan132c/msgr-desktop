@@ -69,6 +69,8 @@
 // only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
 // screenshots.status and screenshots.set are a chat's "Require screenshot blocking" switch and its lock card / banner state by the chat's
 // opaque row ref; every decision (the role of a group admin included) is re-checked in the main process (MSGR-33.11-DESKTOP).
+// nicknames.status and nicknames.set read and save a direct contact's private nickname by its row ref; display strings and a state
+// word only, never an aci or key; the nickname syncs to this account's own devices only (MSGR-18.6-DESKTOP).
 // stories.open, stories.view, stories.markViewed, stories.media and stories.openLink are the story viewer: a row's stories by the
 // list's opaque row ref, one story by an opaque story ref, its local viewed mark, a photo's protected pixels and its link opened
 // in the default browser; never an aci, timestamp, pointer, key or URL (MSGR-23.13-DESKTOP).
@@ -101,6 +103,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
   'screenshots.status', 'screenshots.set',
+  'nicknames.status', 'nicknames.set',
   'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink']);
 // The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.

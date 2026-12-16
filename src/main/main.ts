@@ -10,18 +10,13 @@ import { appearanceBoundary } from './appearance-boundary.js';
 import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';
 import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';
 import { attachmentsBoundary } from './attachments-boundary.js';
-import { createChatActions } from './chat-actions.js';
-import { chatActionsBoundary } from './chat-actions-boundary.js';
-import { createChatFolders } from './chat-folders.js';
-import { chatFoldersBoundary } from './chat-folders-boundary.js';
-import { createChatLayout } from './chat-layout.js';
-import { chatLayoutBoundary } from './chat-layout-boundary.js';
-import { createChatRequests } from './chat-requests.js';
-import { chatRequestsBoundary } from './chat-requests-boundary.js';
-import { createChatReport } from './chat-report.js';
-import { chatReportBoundary } from './chat-report-boundary.js';
-import { createChatBlock } from './chat-block.js';
-import { chatBlockBoundary } from './chat-block-boundary.js';
+import { createChatActions } from './chat-actions.js'; import { chatActionsBoundary } from './chat-actions-boundary.js';
+import { createChatFolders } from './chat-folders.js'; import { chatFoldersBoundary } from './chat-folders-boundary.js';
+import { createChatLayout } from './chat-layout.js'; import { chatLayoutBoundary } from './chat-layout-boundary.js';
+import { createChatRequests } from './chat-requests.js'; import { chatRequestsBoundary } from './chat-requests-boundary.js';
+import { createChatReport } from './chat-report.js'; import { chatReportBoundary } from './chat-report-boundary.js';
+import { createChatBlock } from './chat-block.js'; import { chatBlockBoundary } from './chat-block-boundary.js';
+import { createNicknames } from './nicknames.js'; import { nicknameOf } from './account-sync-reducers.js'; import { nicknameBoundary } from './nickname-boundary.js';
 import { httpsChatBlocks } from './chat-block-ports.js';
 import { chatsBoundary } from './chats-boundary.js';
 import { createChats } from './chats.js';
@@ -265,7 +260,7 @@ function composeSync(): InitialSync {
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     account: (envelope, plaintext) => accountSync.apply(envelope, plaintext), changed: revalidateVoice, groupDisband: () => groupDisband,
     snapshotApplied: () => { void profiles.refreshKnown('snapshot'); }, profileRevision: () => profiles.revision(),
-    conversationTitle: conversationTitle((aci) => profiles.name(aci)) });
+    conversationTitle: conversationTitle(shownName) });
 }
 // The account-state sync (MSGR-12.11-DESKTOP): msgr-linked-account-state-v1 both ways over the same own-device sessions. The
 // initial sync stays the one decryptor of own-device `sync` envelopes and hands it every account document (`account` port);
@@ -518,6 +513,10 @@ const usernamesSettings = createUsernames({ store: () => openStore, linked: () =
 const blockClient = usernameSend ? httpsChatBlocks(usernameSend, deviceAuth) : null;
 const chatBlock = createChatBlock({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', members: () => chats.members(),
   pending: () => chats.pending(), client: () => blockClient, emit: (event) => accountSync.emit(event), now: Date.now });
+// Private nicknames (MSGR-18.6-DESKTOP; account state, ONE own-device nicknameSync, never the peer); shownName() for sync.ts / quotes.ts.
+const nicknames = createNicknames({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', listedChat: (ref) => chats.listedChat(ref),
+  profileName: (aci) => profiles.name(aci), emit: (event) => accountSync.emit(event), now: Date.now });
+function shownName(aci: string): string | undefined { return (openStore ? nicknameOf(openStore, aci) : '') || profiles.name(aci); }
 // Private link previews (MSGR-14.16-DESKTOP): built ONLY here on the sending computer, only on the user's explicit Generate
 // preview with the synced "Generate link previews" setting on, for a direct chat's first https link. The page is fetched in
 // this process over node:https with every hop's resolved address validated first (no private / local target, <= 3
@@ -548,7 +547,7 @@ const groupDisbander = createGroupDisbander({ store: () => openStore, context: (
   fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
   send: (input) => delivery.sendNow(input), timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 const quoteAuthors = createQuoteAuthors({ own: ownAci,
-  store: () => openStore, members: () => chats.members(), profileName: (aci) => profiles.name(aci) });
+  store: () => openStore, members: () => chats.members(), profileName: shownName });
 const call = composeCall({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync', members: () => chats.members(), // Voice calls (MSGR-15.9-DESKTOP; call-compose.ts)
   blocked: (aci) => { const c = link.context(); return !openStore || c.state !== 'ready-for-initial-sync' || blockedDirect({ ctx: c, store: openStore }, aci); }, send: (aci, doc) => messages.callSignal(aci, doc),
   turn: httpsTurn(observingCompat(httpsAuthed(deliveryOrigin, 20_000, turnResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)), () => deviceAuth(), Date.now) });
@@ -657,6 +656,7 @@ void app.whenReady().then(async () => {
     ...usernameBoundary(() => usernamesSettings),
     // MSGR-15.7-DESKTOP: Block / Unblock a direct chat or request by its opaque row ref (server first, then one own-device blockSync).
     ...chatBlockBoundary(() => chatBlock),
+    ...nicknameBoundary(() => nicknames),
     // MSGR-16.12-DESKTOP: Help and About: this app's version, and a fixed named link (never a renderer URL) in the OS default browser.
     ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
     // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).

@@ -1,7 +1,7 @@
 import type { RecordDevice, RecordList, RecordView } from './voice-record.js';
 import { boundedRecordDevice, boundedRecordView, integerBetween, recordDevices, voiceRef } from './voice-record-security.js';
 export { mayRecordMediaRequest, voiceRecordPermission } from './voice-record-security.js';
-import { addRows, addRowSpec, groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js';
+import { addRows, addRowSpec, groupCapabilities, groupRequestOk, groupResponseOk, memberRows, memberRowSpec, type GroupsContract } from './groups-security.js'; import { nicknameCapabilities, nicknameRequestOk, nicknameResponseOk, type NicknamesContract } from './nickname-security.js';
 import { callCapabilities, callRequestOk, callResponseOk, trustedCallOnly, type CallContract } from './call-security.js'; import { boundedProfileEdit, boundedProfileView, profileEditStates, profileMemberLimit } from './profile-security.js'; // MSGR-15.9: call.*
 import { storiesRequestOk, storiesResponseOk, storyCapabilities, storyViewerCapabilities, storyViewerRequestOk, storyViewerResponseOk, type StoriesContract, type StoryViewerContract } from './stories-security.js'; import { timeGapsResponseOk } from './time-gaps.js'; import { callCapabilities as callDeviceCapabilities, callsRequestOk, callsResponseOk, type CallsContract } from './call-devices-security.js'; import { screenshotCapabilities, screenshotsRequestOk, screenshotsResponseOk, type ScreenshotsContract } from './screenshot-security.js'; // MSGR-33.11: screenshots.status / set; MSGR-34.3: messages.list gapAbove / dayLabel re-derived; MSGR-15.14: the calls.* channels
 
@@ -240,6 +240,7 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * call.status / call.place / call.accept / call.end / call.mute / call.peer (MSGR-15.9-DESKTOP, call-boundary.ts, shapes in call-security.ts):
  * place a voice call to a listed direct chat by its opaque row ref, answer / end / mute the one current call, its state words,
  * and its peer as the profiles.view shape. No aci, call id, SDP, ICE candidate, TURN credential or key. place / accept need trustedCall.
+ * nicknames.status / nicknames.set (MSGR-18.6-DESKTOP, nickname-boundary.ts, shapes in nickname-security.ts): a direct contact's private nickname.
  */
 const consentResponse = Object.freeze({ schemaVersion: 'number', optIn: 'boolean', collectingThisSession: 'boolean' }) as FieldSpec;
 const linkResponse = Object.freeze({ schemaVersion: 'number', state: 'string', reason: 'string', qr: 'string' }) as FieldSpec;
@@ -428,7 +429,7 @@ export const capabilities = Object.freeze({
   'profiles.editSave': Object.freeze({ request: Object.freeze({ name: 'string', about: 'string', picture: 'string' }) as FieldSpec,
     response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
   'profiles.pickPicture': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number', state: 'string' }) as FieldSpec }),
-  ...groupCapabilities, ...callCapabilities, ...callDeviceCapabilities, ...screenshotCapabilities, ...storyViewerCapabilities, // MSGR-15.9-DESKTOP: call.* (call-security.ts); MSGR-15.14-DESKTOP: calls.devices / device / allow / choose (call-devices-security.ts); MSGR-23.13-DESKTOP: the story viewer (stories-security.ts)
+  ...groupCapabilities, ...callCapabilities, ...callDeviceCapabilities, ...screenshotCapabilities, ...nicknameCapabilities, ...storyViewerCapabilities, // MSGR-15.9-DESKTOP: call.* (call-security.ts); MSGR-15.14-DESKTOP: calls.devices / device / allow / choose (call-devices-security.ts); MSGR-18.6-DESKTOP: nicknames.status / set (nickname-security.ts); MSGR-23.13-DESKTOP: the story viewer (stories-security.ts)
 });
 export type Capability = keyof typeof capabilities;
 type ConsentState = { schemaVersion: number; optIn: boolean; collectingThisSession: boolean };
@@ -438,7 +439,7 @@ type TimerSet = { schemaVersion: number; done: boolean; announcement: string };
 type AttachmentSent = { schemaVersion: number; sent: boolean; state: string; messageRef: string };
 type ImagePixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 type VoiceView = { schemaVersion: number; state: string; messageRef: string; position: number; duration: number; rate: number; revision: number };
-export interface CapabilityContract extends GroupsContract, StoriesContract, CallContract, CallsContract, ScreenshotsContract, StoryViewerContract {
+export interface CapabilityContract extends GroupsContract, StoriesContract, CallContract, CallsContract, ScreenshotsContract, NicknamesContract, StoryViewerContract {
   'boundary.status': { request: Record<string, never>; response: { schemaVersion: number; boundary: string } };
   'diagnostics.consent': { request: Record<string, never>; response: ConsentState };
   'diagnostics.setConsent': { request: { optIn: boolean }; response: ConsentState };
@@ -621,7 +622,7 @@ export function validateCapabilityRequest(channel: unknown, payload: unknown): C
   // MSGR-15.1-DESKTOP: an IPC size bound only (the shared codec alone validates the text) and the closed picture choice.
   if (known === 'profiles.editSave' && ((payload.name as string).length > 4096 || (payload.about as string).length > 4096
     || !['keep', 'new', 'remove'].includes(payload.picture as string))) return { ok: false, reason: 'malformed-request' };
-  if ((Object.hasOwn(groupCapabilities, known) && !groupRequestOk(known, payload)) || !storiesRequestOk(known, payload) || !callsRequestOk(known, payload) || !screenshotsRequestOk(known, payload) || (Object.hasOwn(storyViewerCapabilities, known) && !storyViewerRequestOk(known, payload))) return { ok: false, reason: 'malformed-request' };
+  if ((Object.hasOwn(groupCapabilities, known) ? !groupRequestOk(known, payload) : Object.hasOwn(nicknameCapabilities, known) && !nicknameRequestOk(known, payload)) || !storiesRequestOk(known, payload) || !callsRequestOk(known, payload) || !screenshotsRequestOk(known, payload) || (Object.hasOwn(storyViewerCapabilities, known) && !storyViewerRequestOk(known, payload))) return { ok: false, reason: 'malformed-request' };
   if (Object.hasOwn(callCapabilities, known) && !callRequestOk(known, payload)) return { ok: false, reason: 'malformed-request' };
   if ((known === 'voice.play' && (!voiceRef(payload.chatRef) || !voiceRef(payload.messageRef)))
     || ((known === 'voice.pause' || known === 'voice.setSpeed') && !voiceRef(payload.messageRef))
@@ -670,7 +671,7 @@ export async function dispatchCapability(handlers: Partial<CapabilityHandlers>,
       || !timeGapsResponseOk(verdict.channel, response) || ((verdict.channel === 'profiles.view' || verdict.channel === 'call.peer') && !boundedProfileView(response))
       || (Object.hasOwn(callCapabilities, verdict.channel) && !callResponseOk(verdict.channel, response))
       || (Object.hasOwn(profileEditStates, verdict.channel) && !boundedProfileEdit(verdict.channel, response))
-      || (Object.hasOwn(groupCapabilities, verdict.channel) && !groupResponseOk(verdict.channel, response)) || !storiesResponseOk(verdict.channel, response) || !callsResponseOk(verdict.channel, response) || !screenshotsResponseOk(verdict.channel, response) || (Object.hasOwn(storyViewerCapabilities, verdict.channel) && !storyViewerResponseOk(verdict.channel, response))
+      || (Object.hasOwn(groupCapabilities, verdict.channel) ? !groupResponseOk(verdict.channel, response) : Object.hasOwn(nicknameCapabilities, verdict.channel) && !nicknameResponseOk(verdict.channel, response)) || !storiesResponseOk(verdict.channel, response) || !callsResponseOk(verdict.channel, response) || !screenshotsResponseOk(verdict.channel, response) || (Object.hasOwn(storyViewerCapabilities, verdict.channel) && !storyViewerResponseOk(verdict.channel, response))
       || (verdict.channel === 'voice.recordDevice' && !boundedRecordDevice(response))
       || (verdict.channel === 'voice.recordList' && (!boundedRecordView(response) ||
         (response.entries as RecordDevice[]).length !== (response.refreshed ? response.devices : 0)))
