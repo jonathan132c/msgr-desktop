@@ -1,5 +1,6 @@
 import type { BrowserWindow, Dialog, IpcMain } from 'electron';
 import { capabilities, dispatchCapability, validateCapabilityRequest, type CapabilityHandlers, type CapabilityHandlersFor } from './security.js';
+import { trustedCallOnly, trustedCallRoutes } from './call-security.js';
 import type { ChatBlock } from './chat-block.js';
 import type { Chats } from './chats.js';
 import type { VoiceRecorder } from './voice-record.js';
@@ -36,8 +37,10 @@ export function bindWorkspaceCapabilities(handlers: Partial<CapabilityHandlers>,
   window(): BrowserWindow | null; eligible(chat: string): boolean; consent: ReturnType<typeof createVoiceRecordConsent>;
 }) {
   for (const channel of Object.keys(capabilities)) {
+    // MSGR-15.9-DESKTOP: call.place / call.accept open the microphone too, so they are reachable only as their preload-owned trusted routes.
     const start = channel === 'voice.recordStart', allow = channel === 'calls.allow';
-    const route = start ? 'voice-record:trusted-start' : allow ? 'calls:trusted-allow' : channel;
+    const trustedCallRoute = trustedCallOnly(channel) ? trustedCallRoutes[channel] : undefined;
+    const route = start ? 'voice-record:trusted-start' : allow ? 'calls:trusted-allow' : trustedCallRoute ?? channel;
     ports.ipc.removeHandler(route);
     ports.ipc.handle(route, async (event, payload: unknown) => {
       const win = ports.window(), frame = event.senderFrame;
@@ -56,7 +59,9 @@ export function bindWorkspaceCapabilities(handlers: Partial<CapabilityHandlers>,
         }
       }
       if (channel === 'voice.recordCancel' && current() && validateCapabilityRequest(channel, payload).ok) ports.consent.invalidate();
-      return dispatchCapability(handlers, { senderUrl, entrypoint: ports.entrypoint, channel, payload, trustedRecord });
+      // The trusted call routes act only for the current, focused workspace window's own main frame on the bundled entrypoint.
+      const trustedCall = trustedCallRoute !== undefined && current() && win?.isFocused() === true && validateCapabilityRequest(channel, payload).ok;
+      return dispatchCapability(handlers, { senderUrl, entrypoint: ports.entrypoint, channel, payload, trustedRecord, trustedCall });
     });
   }
 }

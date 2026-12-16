@@ -138,6 +138,7 @@ const exceptions = {
   'screenshot-lock.css .screenshot-lock-card': 'MSGR-33.11-DESKTOP locked-chat card panel, not clickable', 'screenshot-lock.css .screenshot-banner': 'MSGR-33.11-DESKTOP peer lock banner panel, not clickable',
   'contact-profile.css .cp-block':'destructive label (--color-warn): its 4.5:1 on the fade is not part of the ticket, left flat (named gap)',
   'contact-profile.css .cp-sheet': 'MSGR-18.6-DESKTOP nickname sheet panel, not clickable (its buttons are the controls)',
+  'call.css .call-panel': 'call card panel (MSGR-15.9-DESKTOP; the in-window toast card\'s fill)', 'call.css .call-avatar': 'avatar tile',
 };
 const isNamed = (key) => Object.hasOwn(exceptions, key) || patterns.some(([re]) => re.test(key));
 test('MSGR-27.6 task 2: every remaining surface / surface-2 / raised fill is a named exception, and every converted control rests on the fade', () => {
