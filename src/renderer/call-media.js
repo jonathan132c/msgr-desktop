@@ -2,19 +2,37 @@
 // MSGR-15.9-DESKTOP: the private call media host (call-media.html, its own sandboxed window and partition; call-media-electron.ts).
 // ONE RTCPeerConnection per call over the main process's private port (msgr-call-media/1): iceTransportPolicy 'relay' ALWAYS
 // (only the TURN servers main hands in, never a host or reflexive path), bundle + rtcp-mux, DTLS-SRTP (WebRTC cannot turn it off),
-// Opus audio from getUserMedia({audio: true}) only (no camera). The local description is sent once ICE gathering completed (or
+// Opus audio from getUserMedia. The local description is sent once ICE gathering completed (or
 // after gatherMs), so every relay candidate travels inside the sealed offer / answer; the peer's trickled candidates arrive in
 // `candidates`. Received audio feeds an AnalyserNode that is NEVER connected to a hardware output (the synthetic sink the
 // launcher measures); production also plays it on the computer's speakers through one <audio> element, the launcher mutes it
 // (`output` 'analyser'). Nothing is logged, stored or fetched; SDP and candidates leave only through the port.
+// MSGR-15.10-DESKTOP: the devices are EXACTLY what main hands in from MSGR-15.14's CallDevices.forCall (`microphone` / `speaker`: a
+// device ID, or '' for the default): the microphone is opened with {deviceId: {exact}} and its track's own deviceId verified before
+// the description is sent (a different device is a failure, never a fallback), the speaker is set on the <audio> player with
+// setSinkId. A video call adds ONE sendrecv video transceiver (so the offer carries m=video) and renders the peer's track in
+// #remote-video; THIS call's camera is a separate getUserMedia({video: {deviceId: {exact}}, audio: false}), verified the same way
+// and attached with replaceTrack, so turning it on, off or switching never renegotiates and never touches the microphone. A switch
+// opens the new camera first, replaces the sender's track, and only then stops the OLD track (a failed switch keeps the old one).
+// `protect` (hide / minimize / lock) stops the camera and detaches every video sink at once and is never answered; an opening that
+// finishes after it is stopped. `reveal` re-attaches the REMOTE video only: a camera is never started again by itself. The self view
+// (#self-view in #self-tile) is draggable by pointer and by arrow keys, clamped inside this page, which is the video area.
 (() => {
-  const protocol = 'msgr-call-media/1', gatherMs = 10000, sinkName = 'synthetic-analyser-sink';
+  const protocol = 'msgr-call-media/1', gatherMs = 10000, sinkName = 'synthetic-analyser-sink', nudge = 16;
   let port = null, pc = null, stream = null, context = null, analyser = null, player = null, output = 'speaker';
+  let video = false, sender = null, camera = null, remoteTrack = null, epoch = 0, hidden = false;
+  const by = (id) => document.getElementById(id);
   const reply = (id, fields) => { if (port) port.postMessage({ v: protocol, id, ...fields }); };
   const servers = (list) => (Array.isArray(list) ? list.map((s) => ({ urls: [...s.urls], username: s.username, credential: s.credential })) : []);
-  function sink(remote) {
+  const denial = (error) => error && (error.name === 'NotAllowedError' || error.name === 'SecurityError');
+  const stopTrack = (track) => { try { track.onended = null; track.stop(); } catch { /* already gone */ } };
+  function ensurePlayer() {
     if (!player) { player = document.createElement('audio'); player.autoplay = true; document.body.appendChild(player); }
     player.muted = output !== 'speaker';
+    return player;
+  }
+  function sink(remote) {
+    ensurePlayer();
     player.srcObject = remote;
     void player.play?.()?.catch?.(() => undefined);
     if (!context) context = new AudioContext();
@@ -23,12 +41,46 @@
     analyser.fftSize = 4096;
     context.createMediaStreamSource(remote).connect(analyser); // never to context.destination
   }
+  /** The peer's video: shown while it is live and not hidden; the "Camera off" badge says it is not (Call.dc.html:53). */
+  function showRemote() {
+    const element = by('remote-video'), badge = by('remote-badge');
+    if (!element) return;
+    const live = !!remoteTrack && !remoteTrack.muted && remoteTrack.readyState === 'live' && !hidden;
+    element.srcObject = remoteTrack && !hidden ? new MediaStream([remoteTrack]) : null;
+    if (badge) badge.hidden = live;
+  }
+  function onRemoteVideo(track) {
+    remoteTrack = track;
+    const announce = () => { showRemote(); reply(0, { kind: 'video', remote: !track.muted && track.readyState === 'live' }); };
+    track.onmute = announce; track.onunmute = announce; track.onended = announce;
+    announce();
+  }
   async function open(message) {
     output = message.output === 'analyser' ? 'analyser' : 'speaker';
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch { return false; }
+    video = message.video === true;
+    const microphone = typeof message.microphone === 'string' ? message.microphone : '', speaker = typeof message.speaker === 'string' ? message.speaker : '';
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: microphone === '' ? true : { deviceId: { exact: microphone } }, video: false });
+    } catch (error) {
+      // A refused permission is `denied`; a chosen device that is not there is a failure (never another microphone).
+      if (microphone === '' || denial(error)) return false;
+      throw error;
+    }
+    const track = stream.getAudioTracks()[0];
+    if (microphone !== '' && !(track && track.getSettings().deviceId === microphone)) { for (const t of stream.getTracks()) stopTrack(t); stream = null; throw new Error('microphone'); }
+    if (track) track.onended = () => reply(0, { kind: 'state', state: 'failed' }); // the microphone was unplugged: the call fails, never another device
+    if (speaker !== '') {
+      const element = ensurePlayer();
+      if (typeof element.setSinkId !== 'function') throw new Error('speaker');
+      await element.setSinkId(speaker);
+    }
     pc = new RTCPeerConnection({ iceServers: servers(message.iceServers), iceTransportPolicy: 'relay', bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
-    for (const track of stream.getAudioTracks()) pc.addTrack(track, stream);
-    pc.ontrack = (event) => sink(event.streams[0] ?? new MediaStream([event.track]));
+    for (const t of stream.getAudioTracks()) pc.addTrack(t, stream);
+    if (video) sender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+    pc.ontrack = (event) => {
+      if (event.track.kind === 'video') onRemoteVideo(event.track);
+      else sink(event.streams[0] ?? new MediaStream([event.track]));
+    };
     pc.onconnectionstatechange = () => {
       const state = pc && pc.connectionState;
       if (state === 'connected' || state === 'disconnected' || state === 'failed') reply(0, { kind: 'state', state });
@@ -48,6 +100,54 @@
     await gathered();
     reply(id, { kind: 'sdp', sdp: pc.localDescription.sdp });
   }
+
+  // ---- THIS call's camera ----
+  const selfView = () => by('self-view'), selfTile = () => by('self-tile');
+  function showSelf(track) {
+    const element = selfView(), tile = selfTile();
+    if (element) element.srcObject = track && !hidden ? new MediaStream([track]) : null;
+    if (tile) tile.hidden = !(track && !hidden);
+  }
+  /** The camera goes: its track stopped, the sender emptied, the self view cleared. The microphone is never touched. */
+  async function cameraOff() {
+    const old = camera; camera = null;
+    if (old) stopTrack(old);
+    if (sender) { try { await sender.replaceTrack(null); } catch { /* the connection is going */ } }
+    showSelf(null);
+  }
+  async function cameraOn(id, message) {
+    if (!video || !sender || typeof message.device !== 'string' || message.device === '') { reply(id, { kind: 'camera', state: 'unavailable' }); return; }
+    const mine = epoch, device = message.device;
+    let opened;
+    try {
+      opened = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: device } }, audio: false });
+    } catch (error) { reply(id, { kind: 'camera', state: denial(error) ? 'denied' : 'unavailable' }); return; }
+    const track = opened.getVideoTracks()[0];
+    if (!track || mine !== epoch || track.getSettings().deviceId !== device) {
+      for (const t of opened.getTracks()) stopTrack(t); // a protect arrived while it opened, or it is another device: never kept
+      reply(id, { kind: 'camera', state: mine !== epoch ? 'off' : 'unavailable' });
+      return;
+    }
+    try { await sender.replaceTrack(track); } catch { stopTrack(track); reply(id, { kind: 'camera', state: 'unavailable' }); return; } // the old camera, if any, stays
+    if (mine !== epoch) { stopTrack(track); try { await sender.replaceTrack(null); } catch { /* going */ } reply(id, { kind: 'camera', state: 'off' }); return; }
+    const old = camera; camera = track;
+    track.onended = () => { if (camera === track) { camera = null; void sender.replaceTrack(null).catch(() => undefined); showSelf(null); reply(0, { kind: 'camera', state: 'unavailable' }); } };
+    hidden = false; showRemote(); showSelf(track);
+    if (old) stopTrack(old); // only now: the new camera is already sending
+    reply(id, { kind: 'camera', state: 'on' });
+  }
+  /** Hide / minimize / lock: the camera stops, every video sink is emptied. No reply; the microphone and the call go on. */
+  function protect() {
+    epoch++; hidden = true;
+    const old = camera; camera = null;
+    if (old) stopTrack(old);
+    if (sender) void sender.replaceTrack(null).catch(() => undefined);
+    showSelf(null);
+    const element = by('remote-video');
+    if (element) element.srcObject = null;
+  }
+  function reveal(id) { hidden = false; showRemote(); reply(id, { kind: 'done' }); }
+
   /** Payload-free evidence for the launcher: candidate TYPES, DTLS state, SRTP cipher, codec, packets and the sink's energy. */
   async function stats(id) {
     const report = pc ? await pc.getStats() : new Map();
@@ -73,21 +173,61 @@
     if (!message || message.v !== protocol || !Number.isSafeInteger(message.id) || message.id < 1) return;
     const id = message.id;
     try {
-      if (message.command === 'offer') await describe(id, message, null);
+      if (message.command === 'protect') protect();
+      else if (message.command === 'offer') await describe(id, message, null);
       else if (message.command === 'answer') await describe(id, message, String(message.sdp));
       else if (message.command === 'accept' && pc) { await pc.setRemoteDescription({ type: 'answer', sdp: String(message.sdp) }); reply(id, { kind: 'done' }); }
       else if (message.command === 'candidates' && pc && Array.isArray(message.candidates)) {
         for (const c of message.candidates) await pc.addIceCandidate({ candidate: c.candidate, sdpMLineIndex: c.sdpMLineIndex, sdpMid: c.sdpMid }).catch(() => undefined);
         reply(id, { kind: 'done' });
       } else if (message.command === 'mute' && stream) { for (const t of stream.getAudioTracks()) t.enabled = message.on !== true; reply(id, { kind: 'done' }); }
+      else if (message.command === 'camera' && pc) { if (message.on === true) await cameraOn(id, message); else { await cameraOff(); reply(id, { kind: 'camera', state: 'off' }); } }
+      else if (message.command === 'reveal' && pc) reveal(id);
       else if (message.command === 'stats') await stats(id);
       else reply(id, { kind: 'failed' });
     } catch { reply(id, { kind: 'failed' }); }
   }
+
+  // ---- the self view: draggable by pointer and keyboard, always inside this page (= the video area) ----
+  function clampSelf(tile, left, top) {
+    const area = document.documentElement;
+    tile.style.right = 'auto'; tile.style.bottom = 'auto';
+    tile.style.left = `${Math.min(Math.max(0, left), Math.max(0, area.clientWidth - tile.offsetWidth))}px`;
+    tile.style.top = `${Math.min(Math.max(0, top), Math.max(0, area.clientHeight - tile.offsetHeight))}px`;
+  }
+  function bindSelf() {
+    const tile = selfTile();
+    if (!tile) return;
+    let grab = null;
+    tile.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const box = tile.getBoundingClientRect();
+      grab = { id: event.pointerId, dx: event.clientX - box.left, dy: event.clientY - box.top };
+      try { tile.setPointerCapture(event.pointerId); } catch { /* a synthetic pointer */ }
+      event.preventDefault();
+    });
+    tile.addEventListener('pointermove', (event) => { if (grab && grab.id === event.pointerId) clampSelf(tile, event.clientX - grab.dx, event.clientY - grab.dy); });
+    const release = (event) => { if (grab && grab.id === event.pointerId) { grab = null; try { tile.releasePointerCapture(event.pointerId); } catch { /* released */ } } };
+    tile.addEventListener('pointerup', release); tile.addEventListener('pointercancel', release);
+    tile.addEventListener('keydown', (event) => {
+      const step = { ArrowLeft: [-nudge, 0], ArrowRight: [nudge, 0], ArrowUp: [0, -nudge], ArrowDown: [0, nudge] }[event.key];
+      if (!step) return;
+      const box = tile.getBoundingClientRect();
+      clampSelf(tile, box.left + step[0], box.top + step[1]);
+      event.preventDefault();
+    });
+    window.addEventListener('resize', () => { if (!tile.hidden) { const box = tile.getBoundingClientRect(); clampSelf(tile, box.left, box.top); } });
+  }
+  // The window is going: every track stops (the microphone too).
+  window.addEventListener('pagehide', () => {
+    for (const t of [camera, ...(stream ? stream.getTracks() : [])]) if (t) stopTrack(t);
+    camera = null;
+  });
   window.addEventListener('message', (event) => {
     if (event.source !== window || event.data !== 'msgr-call-port/1' || port || event.ports.length !== 1) return;
     port = event.ports[0];
     port.onmessage = (e) => { void handle(e.data); };
     port.start();
   });
+  bindSelf();
 })();

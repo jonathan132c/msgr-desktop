@@ -27,9 +27,13 @@ export function sdp({ byte = 'AB', candidates = ['relay'], profile = 'UDP/TLS/RT
 export function callPorts({ linked = true, peers = { [rowRef]: peerAci }, turn = turnCredential, sendOk = true } = {}) {
   const clock = { now: 1_800_000_000_000 }, timers = [], sent = [], legs = [];
   const state = { linked, peers, turn, sendOk, next: [] };
-  const media = (events) => {
+  const media = (events, video = false) => {
     const reply = state.next.shift() ?? { kind: 'sdp', sdp: sdp() };
-    const leg = { events, stopped: false, accepted: [], candidates: [], muted: null, servers: null, remote: null,
+    // MSGR-15.10-DESKTOP: a video call's leg also takes camera commands (`state.camera(on, ref)` answers them: the default is on / off with
+    // the camera ref 'a' x 32), a lock (protectCamera) and the video area; each is recorded.
+    const leg = { events, video, stopped: false, accepted: [], candidates: [], muted: null, servers: null, remote: null, cameraCalls: [], protects: 0, areas: [],
+      async camera(on, ref) { leg.cameraCalls.push([on, ref]); return state.camera ? state.camera(on, ref) : { state: on ? 'on' : 'off', ref: on ? ref ?? 'a'.repeat(32) : '' }; },
+      protectCamera() { leg.protects++; }, videoArea(area) { leg.areas.push(area); },
       async offer(servers) { leg.servers = servers; return answer(reply); },
       async answer(servers, remote) { leg.servers = servers; leg.remote = remote; return answer(reply); },
       async accept(remote) { leg.accepted.push(remote); }, async candidates(list) { leg.candidates.push(...list); },

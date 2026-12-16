@@ -1,8 +1,9 @@
 import type electron from 'electron';
-import type { Session, WebContents } from 'electron';
+import type { BrowserWindow, Session, WebContents, WebContentsView } from 'electron';
 import { fileURLToPath } from 'node:url';
-import type { IceServer, LegAnswer, MediaState } from './call.js';
-import { createCallMediaLeg, type CallMediaLeg, type CallOutput } from './call-media.js';
+import type { IceServer, LegAnswer, VideoArea } from './call.js';
+import { createCallMediaLeg, type CallMediaEvents, type CallOutput, type HostMedia } from './call-media.js';
+import type { HostLeg } from './call-video.js';
 import { callMediaPermission, mayCallMediaRequest } from './call-security.js';
 import { mayNavigate, windowOpenAction, windowPreferences } from './security.js';
 
@@ -10,38 +11,54 @@ import { mayNavigate, windowOpenAction, windowPreferences } from './security.js'
  * MSGR-15.9-DESKTOP: the production media host of ONE call: a hidden, sandboxed BrowserWindow (src/renderer/call-media.html +
  * src/preload/call-media.cjs, its own private MessageChannelMain port, never the workspace's preload or registry) in ONE
  * in-memory, cache-less partition `msgr-call-media` (Electron never destroys a partition's session, so it is configured once
- * and its storage cleared after every call). Its permission handlers grant ONLY an audio-only media request from its own
- * bundled entrypoint's main frame while that host's call is authorized (camera, combined audio/video, foreign frames, other
- * documents and stopped hosts refused); only its own entrypoint and script load; no store, key, path or account credential
- * reaches it, only the call's TURN credential inside the offer / answer request. stop() mutes and destroys it synchronously.
+ * and its storage cleared after every call). Its permission handlers grant ONLY a media request of its own bundled entrypoint's
+ * main frame while that host's call is authorized, one type at a time and only a type that call was granted (MSGR-15.10-DESKTOP:
+ * audio always, video only after THIS call's camera consent, speaker selection only with a chosen speaker; combined audio+video,
+ * foreign frames, other documents and stopped hosts refused); only its own entrypoint and the two theme files load; no store, key,
+ * path or account credential reaches it, only the call's TURN credential inside the offer / answer request. stop() mutes and
+ * destroys it synchronously.
+ *
+ * MSGR-15.10-DESKTOP: a VIDEO call hosts the same page in a WebContentsView of the same partition instead of the hidden window
+ * (a voice call is byte-for-byte what MSGR-15.9 shipped). The view is attached to the CURRENT main window's contentView only
+ * while the workspace reports a video area AND the window may reveal media (shown, unlocked, linked); its bounds are the reported
+ * rectangle times the window's zoom, clamped to the window's content and to maxVideoWidth / maxVideoHeight (a named gap: the board
+ * has no desktop call artboard, so the call card's own width bounds it). protect() hides it at once and stops the camera; stop()
+ * removes it, crashes a renderer that was granted capture (the call-devices-host.ts pattern: a granted renderer can still own a
+ * device after permission is revoked) and destroys it synchronously. macOS asks the OS camera permission when the user turns THIS
+ * call's camera on (the trusted click or the video place / accept, never at launch); a refusal is camera `denied`, voice goes on.
  */
 export const callMediaPartition = 'msgr-call-media';
-type Runtime = Pick<typeof electron, 'BrowserWindow' | 'MessageChannelMain' | 'session'>;
-export type CallHostOptions = Readonly<{ output?: CallOutput; microphone?: () => Promise<boolean> }>;
+export const maxVideoWidth = 480, maxVideoHeight = 360;
+type Runtime = Pick<typeof electron, 'BrowserWindow' | 'MessageChannelMain' | 'session'> & { WebContentsView?: typeof electron.WebContentsView };
+export type CallHostOptions = Readonly<{ output?: CallOutput; microphone?: () => Promise<boolean>; camera?: () => Promise<boolean>;
+  window?: () => BrowserWindow | null; allowed?: () => boolean }>;
 
 export function createElectronCallMedia(runtime: Runtime, options: CallHostOptions = {}) {
   const entry = new URL('../renderer/call-media.html', import.meta.url).href;
-  const authorized = new Set<WebContents>();
+  const authorized = new Set<WebContents>(), grants = new Map<WebContents, Set<string>>();
   let callSession: Session | null = null;
+  const granted = (contents: WebContents | null): readonly string[] => (contents ? [...(grants.get(contents) ?? [])] : []);
   const privateSession = (): Session => {
     if (callSession) return callSession;
     const s = runtime.session.fromPartition(callMediaPartition, { cache: false });
     s.setPermissionRequestHandler((contents, permission, callback, details) => {
       const media = details as Electron.MediaAccessPermissionRequest;
-      callback(callMediaPermission(authorized.has(contents) && contents.getURL() === entry, permission, entry, media.requestingUrl, media.isMainFrame === true, media.mediaTypes));
+      callback(callMediaPermission(authorized.has(contents) && contents.getURL() === entry, permission, entry, media.requestingUrl, media.isMainFrame === true, media.mediaTypes, granted(contents)));
     });
     s.setPermissionCheckHandler((contents, permission, _origin, details) => callMediaPermission(contents !== null && authorized.has(contents)
-      && contents.getURL() === entry, permission, entry, details.requestingUrl, details.isMainFrame === true, [details.mediaType]));
+      && contents.getURL() === entry, permission, entry, details.requestingUrl, details.isMainFrame === true, [details.mediaType], granted(contents)));
     s.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayCallMediaRequest(details.url, entry) }));
     return (callSession = s);
   };
-  return (events: { state(s: MediaState): void }): CallMediaLeg => {
+  return (events: CallMediaEvents, video = false): HostLeg => {
     const s = privateSession();
-    const win = new runtime.BrowserWindow({ show: false, webPreferences: { ...windowPreferences(), session: s,
-      preload: fileURLToPath(new URL('../preload/call-media.cjs', import.meta.url)), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } });
-    const contents = win.webContents;
+    const webPreferences = { ...windowPreferences(), session: s, preload: fileURLToPath(new URL('../preload/call-media.cjs', import.meta.url)),
+      backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' as const };
+    const view: WebContentsView | null = video && runtime.WebContentsView ? new runtime.WebContentsView({ webPreferences }) : null;
+    const win = view ? null : new runtime.BrowserWindow({ show: false, webPreferences });
+    const contents = (view ?? win as BrowserWindow).webContents;
     const { port1, port2 } = new runtime.MessageChannelMain();
-    let dead = false, delivered = false;
+    let dead = false, delivered = false, captured = false;
     const failures = new Set<() => void>(), queued: unknown[] = [];
     const fault = () => { if (!dead) for (const fn of failures) fn(); };
     contents.setWindowOpenHandler(() => windowOpenAction());
@@ -50,16 +67,45 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
     contents.on('will-attach-webview', (event) => event.preventDefault());
     contents.on('render-process-gone', fault);
     contents.on('did-fail-load', fault);
-    win.on('closed', fault);
+    win?.on('closed', fault);
+    grants.set(contents, new Set(['audio']));
+
+    // The video view: attached to the current main window only while a video area is reported and media may be revealed.
+    let area: VideoArea | null = null, attachedTo: BrowserWindow | null = null, shown = false, protectedNow = false;
+    const detach = () => {
+      const w = attachedTo; attachedTo = null; shown = false;
+      try { if (view && w && !w.isDestroyed()) w.contentView.removeChildView(view); } catch { /* the window is going */ }
+    };
+    const hide = () => { if (view && shown) { try { view.setVisible(false); } catch { /* destroyed */ } shown = false; } };
+    const layout = (): void => {
+      if (!view || dead) return;
+      const w = options.window?.() ?? null;
+      if (!area || !w || w.isDestroyed() || options.allowed?.() !== true) { hide(); return; }
+      const zoom = w.webContents.getZoomFactor(), size = w.getContentSize(), width = size[0] ?? 0, height = size[1] ?? 0;
+      const x = Math.min(Math.max(0, Math.round(area.x * zoom)), width), y = Math.min(Math.max(0, Math.round(area.y * zoom)), height);
+      const bounds = { x, y, width: Math.max(0, Math.min(Math.round(area.width * zoom), maxVideoWidth, width - x)),
+        height: Math.max(0, Math.min(Math.round(area.height * zoom), maxVideoHeight, height - y)) };
+      if (attachedTo !== w) { detach(); w.contentView.addChildView(view); attachedTo = w; }
+      view.setBounds(bounds);
+      if (!shown) {
+        view.setVisible(true); shown = true;
+        if (protectedNow) { protectedNow = false; void leg.reveal().catch(() => undefined); } // the remote video only; never a camera
+      }
+    };
+
     const leg = createCallMediaLeg({
       post: (value) => { if (delivered) port1.postMessage(value); else queued.push(value); },
       onMessage: (fn) => { port1.on('message', (event) => fn(event.data)); port1.start(); },
       onFailure: (fn) => { failures.add(fn); },
       stop: () => {
         if (dead) return;
-        dead = true; authorized.delete(contents);
+        dead = true; authorized.delete(contents); grants.delete(contents);
         try {
-          if (!win.isDestroyed()) { try { if (!contents.isDestroyed()) contents.setAudioMuted(true); } finally { win.destroy(); } }
+          detach();
+          if (win) { if (!win.isDestroyed()) { try { if (!contents.isDestroyed()) contents.setAudioMuted(true); } finally { win.destroy(); } } }
+          else if (!contents.isDestroyed()) {
+            try { contents.setAudioMuted(true); if (captured && !contents.isCrashed()) contents.forcefullyCrashRenderer(); } finally { contents.close({ waitForBeforeUnload: false }); }
+          }
         } finally { port1.close(); port2.close(); failures.clear(); queued.length = 0; void s.clearStorageData().catch(() => undefined); }
       },
     }, (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, events, options.output ?? 'speaker');
@@ -71,12 +117,26 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
       delivered = true;
       for (const value of queued.splice(0)) port1.postMessage(value);
     });
-    void win.loadURL(entry).catch(fault);
+    void contents.loadURL(entry).catch(fault);
     // The OS microphone permission (macOS TCC) is asked before the host opens the microphone; refused = mic-denied, nothing opened.
     const microphone = options.microphone ?? (() => Promise.resolve(true));
     const guarded = async <T>(work: () => Promise<T>, denied: T): Promise<T> => ((await microphone().catch(() => false)) ? work() : denied);
+    const chosen = (media?: HostMedia) => { captured = true; if (media && media.speaker !== '') grants.get(contents)?.add('speaker'); };
     return Object.freeze({ ...leg,
-      offer: (servers: readonly IceServer[]) => guarded<LegAnswer>(() => leg.offer(servers), { kind: 'denied' }),
-      answer: (servers: readonly IceServer[], sdp: string) => guarded<LegAnswer>(() => leg.answer(servers, sdp), { kind: 'denied' }) });
+      offer: (servers: readonly IceServer[], media?: HostMedia) => guarded<LegAnswer>(() => { chosen(media); return leg.offer(servers, media); }, { kind: 'denied' }),
+      answer: (servers: readonly IceServer[], sdp: string, media?: HostMedia) => guarded<LegAnswer>(() => { chosen(media); return leg.answer(servers, sdp, media); }, { kind: 'denied' }),
+      /** On: the OS camera consent in context, then THIS call's video grant, then the host opens `device`; a refusal is `denied`. */
+      camera: async (on: boolean, device: string) => {
+        if (!on) return leg.camera(false, '');
+        const consent = options.camera ?? (() => Promise.resolve(true));
+        if (!await consent().catch(() => false)) return 'denied' as const;
+        if (dead) return 'unavailable' as const;
+        grants.get(contents)?.add('video'); captured = true;
+        return leg.camera(true, device);
+      },
+      // The video grant goes with the camera: only the user's next camera-on (above) grants it again.
+      protect: () => { protectedNow = true; hide(); grants.get(contents)?.delete('video'); leg.protect(); },
+      videoArea: (next: VideoArea) => { area = Object.freeze({ x: next.x, y: next.y, width: next.width, height: next.height }); layout(); },
+    });
   };
 }

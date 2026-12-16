@@ -1,0 +1,88 @@
+// MSGR-15.10-DESKTOP: msgr-call-media/1 widened in place (dist/main/call-media.js) over a controlled channel and timer, and the media
+// host's per-call permission set (dist/main/call-security.js). Every wait is a promise the code under test resolves; nothing sleeps.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { callMediaProtocol, callMediaReply, createCallMediaLeg } from '../dist/main/call-media.js';
+import { callMediaPermission, mayCallMediaRequest } from '../dist/main/call-security.js';
+
+function channel() {
+  const posted = [], timers = [], states = [], cameras = [], remote = [];
+  let receive = null, failure = null;
+  const c = { posted, timers, states, cameras, remote, stopped: 0,
+    post: (v) => posted.push(v), onMessage: (fn) => { receive = fn; }, onFailure: (fn) => { failure = fn; }, stop: () => { c.stopped++; } };
+  const timer = (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return () => { t.cancelled = true; }; };
+  const leg = createCallMediaLeg(c, timer, { state: (s) => states.push(s), camera: (s) => cameras.push(s), remoteVideo: (on) => remote.push(on) }, 'speaker');
+  return { c, leg, reply: (v) => receive({ v: callMediaProtocol, ...v }), fail: () => failure() };
+}
+const servers = [{ urls: ['turn:t.example.test:3478'], username: 'u', credential: 'p' }];
+
+test('MSGR-15.10 an offer carries the chosen microphone, speaker and video exactly when the call names them; a voice offer is the MSGR-15.9 request', () => {
+  const video = channel();
+  void video.leg.offer(servers, { microphone: 'raw-mic-b', speaker: 'raw-spk-b', video: true });
+  assert.deepEqual(video.c.posted, [{ v: callMediaProtocol, id: 1, command: 'offer', iceServers: servers, output: 'speaker', microphone: 'raw-mic-b', speaker: 'raw-spk-b', video: true }]);
+  const voice = channel();
+  void voice.leg.offer(servers);
+  assert.deepEqual(voice.c.posted, [{ v: callMediaProtocol, id: 1, command: 'offer', iceServers: servers, output: 'speaker' }]);
+});
+
+test('MSGR-15.10 the camera command posts {on, device}, resolves the host\'s camera word, and an off request names no device', async () => {
+  const { c, leg, reply } = channel();
+  const on = leg.camera(true, 'raw-cam-b');
+  assert.deepEqual(c.posted[0], { v: callMediaProtocol, id: 1, command: 'camera', on: true, device: 'raw-cam-b' });
+  reply({ id: 1, kind: 'camera', state: 'denied' });
+  assert.equal(await on, 'denied');
+  const off = leg.camera(false, 'raw-cam-b');
+  assert.deepEqual(c.posted[1], { v: callMediaProtocol, id: 2, command: 'camera', on: false, device: '' });
+  reply({ id: 2, kind: 'camera', state: 'off' });
+  assert.equal(await off, 'off');
+});
+
+test('MSGR-15.10 the unsolicited camera and video events reach the call; a mistyped one terminates the host', () => {
+  const { c, leg, reply } = channel();
+  assert.ok(leg);
+  reply({ id: 0, kind: 'camera', state: 'unavailable' });
+  reply({ id: 0, kind: 'video', remote: true });
+  assert.deepEqual([c.cameras, c.remote, c.stopped], [['unavailable'], [true], 0]);
+  for (const bad of [{ id: 0, kind: 'camera', state: 'protected' }, { id: 0, kind: 'camera', state: 'on', extra: 1 }, { id: 0, kind: 'video', remote: 'yes' }, { id: 3, kind: 'video', remote: true }, { id: 0, kind: 'done' }]) {
+    assert.equal(callMediaReply({ v: callMediaProtocol, ...bad }), null, JSON.stringify(bad));
+  }
+  const dead = channel();
+  dead.reply({ id: 0, kind: 'camera', state: 'sleeping' });
+  assert.deepEqual([dead.c.stopped, dead.c.states], [1, ['failed']]);
+});
+
+test('MSGR-15.10 AC2 protect is posted at once, never queued behind a request in flight and never answered; a stray reply to it terminates the host', () => {
+  const { c, leg, reply } = channel();
+  void leg.camera(true, 'raw-cam-b').catch(() => undefined);
+  leg.protect();
+  assert.deepEqual(c.posted.map((p) => p.command), ['camera', 'protect'], 'it did not wait for the camera request');
+  reply({ id: 2, kind: 'done' });
+  assert.deepEqual([c.stopped, c.states], [1, ['failed']], 'protect has no reply: an answer to it is unsolicited');
+  const after = channel();
+  after.leg.stop();
+  after.leg.protect();
+  assert.equal(after.c.posted.length, 0, 'a stopped host takes nothing more');
+});
+
+test('MSGR-15.10 the media host\'s permission is per call: audio by default, video only after this call\'s camera consent, speaker selection only with a chosen speaker, never combined', () => {
+  const entry = 'file:///app/dist/renderer/call-media.html';
+  const ask = (permission, media, granted) => callMediaPermission(true, permission, entry, entry, true, media, granted);
+  assert.equal(ask('media', ['audio']), true, 'the MSGR-15.9 default');
+  assert.equal(ask('media', ['video']), false, 'no consent yet');
+  assert.equal(ask('media', ['video'], ['audio', 'video']), true);
+  assert.equal(ask('media', ['audio', 'video'], ['audio', 'video']), false, 'combined is refused');
+  assert.equal(ask('media', ['audio'], ['video']), false, 'audio needs its own grant');
+  assert.equal(ask('speaker-selection', undefined), false);
+  assert.equal(ask('speaker-selection', undefined, ['audio', 'speaker']), true);
+  assert.equal(callMediaPermission(true, 'media', entry, 'file:///app/dist/renderer/index.html', true, ['video'], ['video']), false, 'a foreign frame');
+  assert.equal(callMediaPermission(true, 'media', entry, entry, false, ['video'], ['video']), false, 'a subframe');
+  assert.equal(callMediaPermission(false, 'media', entry, entry, true, ['video'], ['video']), false, 'a stopped host');
+  assert.equal(callMediaPermission(true, 'geolocation', entry, entry, true, ['video'], ['video']), false);
+});
+
+test('MSGR-15.10 the media host loads exactly its entrypoint, script and the two theme files', () => {
+  const entry = 'file:///app/dist/renderer/call-media.html';
+  for (const file of ['call-media.html', 'call-media.js', 'tokens.css', 'call.css']) assert.equal(mayCallMediaRequest(`file:///app/dist/renderer/${file}`, entry), true, file);
+  for (const url of ['file:///app/dist/renderer/index.html', 'file:///app/dist/renderer/workspace.css', 'file:///app/dist/renderer/call-settings.css', 'https://turn.example.test/call.css',
+    'file:///app/dist/preload/call-media.cjs', 'file:///app/dist/renderer/call.css?x=1']) assert.equal(mayCallMediaRequest(url, entry), false, url);
+});

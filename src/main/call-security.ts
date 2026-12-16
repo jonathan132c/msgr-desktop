@@ -1,4 +1,4 @@
-import { callEndReasons, callStates } from './call.js';
+import { callEndReasons, callStates, cameraStates } from './call.js';
 
 /**
  * MSGR-15.9-DESKTOP: the call channels' reviewed shapes and bounds, split out of security.ts for its size gate and spread into its
@@ -9,22 +9,36 @@ import { callEndReasons, callStates } from './call.js';
  * bounded RGBA, validated by profile-security.ts's boundedProfileView): no aci, call id, SDP, ICE candidate, TURN credential or key.
  */
 const s = 'string', n = 'number', b = 'boolean';
-const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, revision: n });
+/*
+ * MSGR-15.10-DESKTOP widens call.status IN PLACE with video:b, camera:s (a closed word), remoteVideo:b and cameraRef:s ('' or the
+ * opaque 32-hex camera ref shown checked), and call.place with video:b; it adds call.camera {on} / call.switchCamera {ref} (both open
+ * the camera, so IPC reaches them only as call:trusted-camera / call:trusted-switch-camera) and call.videoArea {x, y, width, height}
+ * (the rectangle of the workspace the video shows in; no capture, so an ordinary channel). No device ID, label or frame crosses.
+ */
+const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, revision: n, video: b, camera: s, remoteVideo: b, cameraRef: s });
 export const callCapabilities = Object.freeze({
   'call.status': Object.freeze({ request: Object.freeze({}), response: callView }),
-  'call.place': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, placed: b, state: s }) }),
+  'call.place': Object.freeze({ request: Object.freeze({ ref: s, video: b }), response: Object.freeze({ schemaVersion: n, placed: b, state: s }) }),
   'call.accept': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, accepted: b, state: s }) }),
   'call.end': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, done: b, state: s }) }),
   'call.mute': Object.freeze({ request: Object.freeze({ on: b }), response: Object.freeze({ schemaVersion: n, done: b, muted: b }) }),
   'call.peer': Object.freeze({ request: Object.freeze({}),
     response: Object.freeze({ schemaVersion: n, state: s, width: n, height: n, rgba: s, found: b, name: s, about: s, members: n, sharedName: s, username: s, allowsShots: b, revision: n }) }),
+  // MSGR-15.10-DESKTOP: appended AFTER the six MSGR-15.9 channels, which stay one contiguous run.
+  'call.camera': Object.freeze({ request: Object.freeze({ on: b }), response: Object.freeze({ schemaVersion: n, done: b, camera: s }) }),
+  'call.switchCamera': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, done: b, camera: s }) }),
+  'call.videoArea': Object.freeze({ request: Object.freeze({ x: n, y: n, width: n, height: n }), response: Object.freeze({ schemaVersion: n, done: b }) }),
 } as const);
-type CallStatusView = { schemaVersion: number; state: string; reason: string; incoming: boolean; muted: boolean; revision: number };
+type CallStatusView = { schemaVersion: number; state: string; reason: string; incoming: boolean; muted: boolean; revision: number;
+  video: boolean; camera: string; remoteVideo: boolean; cameraRef: string };
 export type CallPeerView = { schemaVersion: number; state: string; width: number; height: number; rgba: string; found: boolean; name: string; about: string;
   members: number; sharedName: string; username: string; allowsShots: boolean; revision: number };
 export interface CallContract {
   'call.status': { request: Record<string, never>; response: CallStatusView };
-  'call.place': { request: { ref: string }; response: { schemaVersion: number; placed: boolean; state: string } };
+  'call.place': { request: { ref: string; video: boolean }; response: { schemaVersion: number; placed: boolean; state: string } };
+  'call.camera': { request: { on: boolean }; response: { schemaVersion: number; done: boolean; camera: string } };
+  'call.switchCamera': { request: { ref: string }; response: { schemaVersion: number; done: boolean; camera: string } };
+  'call.videoArea': { request: { x: number; y: number; width: number; height: number }; response: { schemaVersion: number; done: boolean } };
   'call.accept': { request: Record<string, never>; response: { schemaVersion: number; accepted: boolean; state: string } };
   'call.end': { request: Record<string, never>; response: { schemaVersion: number; done: boolean; state: string } };
   'call.mute': { request: { on: boolean }; response: { schemaVersion: number; done: boolean; muted: boolean } };
@@ -36,30 +50,49 @@ export interface CallContract {
  * #call-accept; voice-record-boundary.ts bindWorkspaceCapabilities sets dispatchCapability's trustedCall for them alone, from the
  * focused workspace window's main frame, and security.ts refuses either channel without it.
  */
-export const trustedCallRoutes: Readonly<Record<string, string>> = Object.freeze({ 'call.place': 'call:trusted-place', 'call.accept': 'call:trusted-accept' });
+export const trustedCallRoutes: Readonly<Record<string, string>> = Object.freeze({ 'call.place': 'call:trusted-place', 'call.accept': 'call:trusted-accept',
+  'call.camera': 'call:trusted-camera', 'call.switchCamera': 'call:trusted-switch-camera' });
 export const trustedCallOnly = (channel: unknown): channel is string => typeof channel === 'string' && Object.hasOwn(trustedCallRoutes, channel);
 const rowRef = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const word = (v: unknown) => (callStates as readonly unknown[]).includes(v);
-/** Request bounds beyond the field types (an IPC bound only; call.ts re-derives the ref against the listed chats). */
+/** The largest rectangle edge or offset the workspace may report (a window is never wider; a bound, not a layout). */
+export const maxVideoEdge = 16_384;
+const edge = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0 && Number(v) <= maxVideoEdge;
+/** Request bounds beyond the field types (an IPC bound only; call.ts re-derives the ref against the listed chats / cameras). */
 export function callRequestOk(channel: string, payload: Record<string, unknown>): boolean {
-  return channel !== 'call.place' || rowRef(payload.ref);
+  if (channel === 'call.place') return rowRef(payload.ref);
+  if (channel === 'call.switchCamera') return rowRef(payload.ref);
+  if (channel === 'call.videoArea') return edge(payload.x) && edge(payload.y) && edge(payload.width) && edge(payload.height);
+  return true;
 }
 /** Response bounds: schema version 1, a closed state word, a reason exactly when ended. call.peer is bounded by profile-security.ts. */
 export function callResponseOk(channel: string, value: Record<string, unknown>): boolean {
   if (value.schemaVersion !== 1 || channel === 'call.peer') return value.schemaVersion === 1;
-  if (channel === 'call.mute') return true;
+  if (channel === 'call.mute' || channel === 'call.videoArea') return true;
+  if (channel === 'call.camera' || channel === 'call.switchCamera') return (cameraStates as readonly unknown[]).includes(value.camera);
   if (!word(value.state)) return false;
   if (channel !== 'call.status') return true;
   return Number.isSafeInteger(value.revision) && Number(value.revision) >= 0
-    && (value.state === 'ended' ? (callEndReasons as readonly unknown[]).includes(value.reason) : value.reason === '');
+    && (value.state === 'ended' ? (callEndReasons as readonly unknown[]).includes(value.reason) : value.reason === '')
+    && (cameraStates as readonly unknown[]).includes(value.camera) && (value.cameraRef === '' || rowRef(value.cameraRef))
+    && (value.camera === 'on' || value.cameraRef === '') && (value.video === true || (value.camera === 'off' && value.remoteVideo === false));
 }
 
-/** The private media host loads ONLY its own bundled entrypoint and script (no other file, no network URL). */
+/** The private media host loads ONLY its own bundled entrypoint, script and the two theme files (no other file, no network URL). */
 export function mayCallMediaRequest(url: string, entry: string): boolean {
-  return entry.startsWith('file:///') && entry.endsWith('/call-media.html') && [entry, new URL('./call-media.js', entry).href].includes(url);
+  return entry.startsWith('file:///') && entry.endsWith('/call-media.html')
+    && [entry, ...['./call-media.js', './tokens.css', './call.css'].map((file) => new URL(file, entry).href)].includes(url);
 }
-/** Only an audio-only media request from the host's own main frame, while its call is authorized. */
+/**
+ * The media host's permission (a request or a check), from its own main frame while its call is authorized, and only for `granted`
+ * (MSGR-15.10-DESKTOP, the call-devices-security.ts form): 'audio' always for an authorized host (the default), 'video' only while
+ * THIS call's camera consent was given, and 'speaker-selection' only with a chosen speaker. ONE media type per request: the host
+ * opens the microphone and the camera in separate requests, so a combined audio+video request, a foreign frame and every other
+ * permission stay refused.
+ */
 export function callMediaPermission(active: boolean, permission: string, entry: string, url: string | undefined, mainFrame: boolean,
-  media: readonly unknown[] | undefined): boolean {
-  return active && permission === 'media' && mainFrame && url === entry && mayCallMediaRequest(entry, entry) && media?.length === 1 && media[0] === 'audio';
+  media: readonly unknown[] | undefined, granted: readonly string[] = ['audio']): boolean {
+  if (!active || !mainFrame || url !== entry || !mayCallMediaRequest(entry, entry)) return false;
+  if (permission === 'speaker-selection') return granted.includes('speaker');
+  return permission === 'media' && media?.length === 1 && (media[0] === 'audio' || media[0] === 'video') && granted.includes(media[0]);
 }

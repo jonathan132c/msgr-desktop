@@ -77,6 +77,37 @@ A headless run, or a host whose audio capture is unavailable, writes `status: in
 incomplete evidence, never a failed criterion. Record the date, host (`<os>-<arch>`), Electron version and result here, then
 change the status to PASSED or FAILED.
 
+## MSGR-15.10-DESKTOP — Video call, camera and self view
+
+Status: **PENDING (attended; nothing here was run on real hardware).** The controlled proofs are
+`test/call-video.test.mjs` (the real call-device service and the call state machine over a recording media host),
+`test/call-media-host.test.mjs` (the production `call-media.js` over fake tracks and senders: switch, lock, unlink, unplug and the
+self view's drag), `test/call-video-media.test.mjs`, `test/call-video-ui.test.mjs` and `test/call-video-public.test.mjs` (pre-fix
+red run retained in `test/fixtures/calls/retained/msgr-15-10-prefix-red.log`). No `npm run call:video` launcher, measured Electron
+layout of the video card or real-camera report exists yet: those need the pinned Electron runtime
+(`node node_modules/electron/install.js`) and a machine with a camera, and stay INCOMPLETE until an operator records them.
+
+On macOS 13+, Windows 10/11 and Linux, each with a real camera, a microphone and a second camera if available, signed in to a
+phone-linked account, choose a microphone, a speaker and a camera in Settings > Calls first:
+
+1. Select a direct chat and press Video call. The OS camera prompt appears only now (macOS: the TCC prompt), never at launch or
+   when placing a voice call. Expect: the self view shows your camera, the peer sees you, Mute and End stay under the video.
+2. Refuse the camera prompt (or turn the camera permission off in the system settings and place a call). Expect "Camera access
+   is off", the call goes on and Mute works; unplug the camera mid-call: "Camera unavailable", the call goes on.
+3. Drag the self view with the pointer to every corner and past the edges, then move it with the arrow keys. Expect it stays inside
+   the video area and no control (Mute, Turn camera off, Choose camera, End) is covered.
+4. Turn the camera off and on; Choose camera lists the cameras for this call with this call's camera checked (not Settings'
+   choice); pick the other one. Expect the first camera's indicator light goes off the moment the second is on, and Settings > Calls
+   still shows your original choice after the call ends and for the next call.
+5. Lock the screen (and minimize, and hide the window) during a video call. Expect the camera indicator goes out at once, the call
+   and your microphone continue, the video shows nothing while locked, and after unlock the peer's video returns but your camera
+   stays off until you press Turn camera on.
+6. Unlink this computer from the phone during a video call. Expect the call ends, every indicator goes out and nothing is sent.
+7. With nothing chosen in Settings > Calls, press Call: expect "No microphone is chosen", nothing sent.
+
+Record the date, OS, camera model and result here, then change the status to PASSED or FAILED. Windows, Linux, two real cameras
+and a desktop <-> iOS video call (m=video interop) are not covered by anything above.
+
 ## MSGR-33.12-DESKTOP — Screenshot a protected chat
 
 Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.

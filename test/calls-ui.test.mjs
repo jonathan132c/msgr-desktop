@@ -32,7 +32,7 @@ test('MSGR-15.9 #call-place shows only for the selected DIRECT chat; a script-ma
   await u.click(u.by('call-place'), { untrusted: true });
   assert.deepEqual(u.calls.filter((c) => c.channel === 'call.place'), [], 'a script-made click places nothing');
   await u.click(u.by('call-place'));
-  assert.deepEqual(u.calls.filter((c) => c.channel === 'call.place').map((c) => c.payload), [{ ref: rowRef }]);
+  assert.deepEqual(u.calls.filter((c) => c.channel === 'call.place').map((c) => c.payload), [{ ref: rowRef, video: false }]);
   assert.equal(f.sent.length, 1, 'ONE sealed offer');
   assert.deepEqual(u.shows(), { place: 'disabled', panel: true, peer: 'Mara Okafor', initials: 'MO', picture: false, state: 'Calling…', accept: false, mute: null,
     end: 'End', live: 'Calling…' });

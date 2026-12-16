@@ -138,6 +138,11 @@ const exceptions = {
   'screenshot-lock.css .screenshot-lock-card': 'MSGR-33.11-DESKTOP locked-chat card panel, not clickable', 'screenshot-lock.css .screenshot-banner': 'MSGR-33.11-DESKTOP peer lock banner panel, not clickable',
   'contact-profile.css .cp-block':'destructive label (--color-warn): its 4.5:1 on the fade is not part of the ticket, left flat (named gap)',
   'call.css .call-panel': 'call card panel (MSGR-15.9-DESKTOP; the in-window toast card\'s fill)', 'call.css .call-avatar': 'avatar tile',
+  // MSGR-15.10-DESKTOP: video. The area, the peer's tile and the self view are picture tiles (Call.dc.html's participant tiles), the media host page's
+  // backdrop is the same tile colour, and the card's camera list is a menu surface like the card itself: none is a control.
+  'call.css .call-video-area': 'video area tile (MSGR-15.10-DESKTOP; Call.dc.html participant tile)', 'call.css .call-cameras': 'the call card\'s camera list surface (MSGR-15.10-DESKTOP)',
+  'call.css .call-media-host': 'the private media host page backdrop (MSGR-15.10-DESKTOP)', 'call.css .call-remote': 'the peer\'s video tile (MSGR-15.10-DESKTOP)',
+  'call.css .call-self': 'the self view tile (MSGR-15.10-DESKTOP)',
 };
 const isNamed = (key) => Object.hasOwn(exceptions, key) || patterns.some(([re]) => re.test(key));
 test('MSGR-27.6 task 2: every remaining surface / surface-2 / raised fill is a named exception, and every converted control rests on the fade', () => {
