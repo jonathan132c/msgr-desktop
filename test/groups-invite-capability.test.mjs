@@ -42,7 +42,7 @@ test('the preload lists them as one run, main.ts composes ONE service statement 
   assert.match(main, /connected: \(\) => \{[^\n]*void groupInvites\.resume\(\); void groupJoins\.resume\(\);/, 'journalled hand-offs and joins are retried on every authenticated (re)connect');
   assert.match(main, /stories: \(\) => stories, groupDisband: \(\) => groupDisband, groupJoins: \(\) => groupJoins,/, 'messages.ts reads the joiner\'s journal through the one port');
   assert.match(main, /await groupMembers\.settled\(\); await groupJoins\.settled\(\);/, 'drained before the wipe closes the store');
-  assert.match(messages, /authorizeEnvelope\(r, e, members, ports\.groupJoins\?\.\(\)\?\.pending\(\) \?\? \[\]\)/);
+  assert.match(messages, /authorizeEnvelope\(r, e, members, \(\) => ports\.groupJoins\?\.\(\)\?\.pending\(e\.sourceAci as string\) \?\? \[\]\)/);
   assert.match(messages, /verdict\.joinOnly \? doc\?\.kind !== 'groupKey'/, 'under joinOnly only a groupKey is read');
 });
 

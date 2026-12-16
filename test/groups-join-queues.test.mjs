@@ -74,7 +74,25 @@ test('MSGR-15.5 a join older than joinTtlMs closes the joinOnly window: pending(
   assert.deepEqual(h.gets, [], 'no GET for an expired join');
 });
 
-test('MSGR-15.5 one candidate slot per offering aci: forged offers from one account cannot evict the admin\'s key', async () => {
+test('MSGR-15.5 review round 3: an open join admits at most maxJoinOnlySenders distinct unknown senders to decryption, an admitted one stays admitted', async () => {
+  const h = harness(), cap = joinsModule.maxJoinOnlySenders ?? 8, strangers = Array.from({ length: cap + 5 }, () => randomUUID());
+  assert.equal(await h.joins.join(link), 'pending');
+  const admitted = strangers.filter((aci) => h.joins.pending(aci).length > 0);
+  assert.deepEqual(admitted, strangers.slice(0, cap), `the first ${cap} distinct senders only; later strangers are refused before decrypt (unknown-sender)`);
+  assert.deepEqual(h.joins.pending(strangers[0]), [gid], 'a sender already admitted (the admin\'s later envelopes) stays admitted');
+  assert.deepEqual(h.joins.pending(strangers[cap]), [], 'a refused stranger stays refused while the window is open');
+  h.clock.now += joinTtlMs;
+  assert.deepEqual(h.joins.pending(strangers[0]), [], 'the TTL still closes the window for everyone');
+});
+
+test('MSGR-15.5 review round 3: messages.ts asks pending() for the sender only when authorizeEnvelope reaches the unknown-sender branch', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const messages = await readFile(new URL('../src/main/messages.ts', import.meta.url), 'utf8'), policy = await readFile(new URL('../src/main/messages-policy.ts', import.meta.url), 'utf8');
+  assert.match(messages, /authorizeEnvelope\(r, e, members, \(\) => ports\.groupJoins\?\.\(\)\?\.pending\(e\.sourceAci as string\) \?\? \[\]\)/, 'a thunk naming the sender, not a list read for every envelope');
+  assert.match(policy, /return joining\(\)\.length > 0 \? \{ conversation: null, group: null, timer: 0, trusted: false, joinOnly: true \} : 'unknown-sender';/, 'evaluated only for a sender with no chat and no shared active group');
+});
+
+test('MSGR-15.5 one candidate slot per offering aci:forged offers from one account cannot evict the admin\'s key', async () => {
   const h = harness(), real = randomBytes(32);
   h.release(forbidden); // still pending: every GET answers 403
   await h.joins.join(link);

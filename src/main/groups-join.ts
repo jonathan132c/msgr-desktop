@@ -17,8 +17,10 @@ import { readApplied, type SyncStore } from './sync.js';
  *     its key answers `joined` and writes nothing.
  *   - PENDING BEFORE CONTENT: nothing about the group is written into profile/linked-state, the chat list or search while there
  *     is no VERIFIED key: no conversation, roster, name or key, so no group content can be listed, opened, sent to or typed in.
- *   - pending(): the journalled groups younger than joinTtlMs (24 h from the join); an older entry admits nobody and resume() /
- *     the verification drop it, so a refused or never-keyed join cannot keep authorize-before-decrypt open for strangers.
+ *   - pending(senderAci): the journalled groups younger than joinTtlMs (24 h from the join); an older entry admits nobody and resume() /
+ *     the verification drop it, so a refused or never-keyed join cannot keep authorize-before-decrypt open for strangers. Within that
+ *     window at most maxJoinOnlySenders distinct unknown senders are admitted (an admitted one stays so); any other answers none.
+ *     Residual: strangers who use up that budget before the admin's groupKey arrives strand it (refused before decryption).
  *   - keyOffered(senderAci, doc): messages.ts hands a decrypted 1:1 groupKey here (messages-group.ts handOffDocument), only
  *     for a live journalled group (messages-policy.ts admits an unknown sender only while pending() is non-empty). The candidate
  *     {aci, key} is journalled FIRST (one slot per offering aci, its newest; at most maxCandidates per group: once full, a NEW
@@ -65,6 +67,13 @@ const byId = <T>(rows: readonly T[], next: T, id: (r: T) => string) =>
 export const joinTtlMs = 24 * 60 * 60 * 1000;
 /** After a verifying GET answered 403 (still pending or refused), no detached verification of that group for this long; resume() ignores it. */
 export const verifyBackoffMs = 60_000;
+/**
+ * While any join is open, at most this many DISTINCT unknown senders are admitted to decryption (joinOnly), per launch; a sender once
+ * admitted stays admitted (the admin's later envelopes), a new one past it is refused before decryption, and the budget renews only
+ * once the window closed. It bounds the peer state (pinned identity, sessions, consumed one-time prekeys) strangers can make this
+ * client write. Not a time window: an admin may approve hours later, and its groupKey must still be read.
+ */
+export const maxJoinOnlySenders = 2 * maxCandidates;
 
 export function createGroupJoins(ports: GroupJoinPorts) {
   let queue: Promise<unknown> = Promise.resolve(), verifyQueue: Promise<unknown> = Promise.resolve(), stopped = false;
@@ -75,6 +84,7 @@ export function createGroupJoins(ports: GroupJoinPorts) {
   const onVerify = <T>(work: () => Promise<T>): Promise<T> => { const next = verifyQueue.then(work); verifyQueue = next.catch(() => undefined); return next; };
   const timer = ports.timer ?? ((fn: () => void, ms: number) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); });
   const verifying = new Set<string>(), again = new Set<string>(), forbiddenAt = new Map<string, number>(), armed = new Set<string>();
+  const admitted = new Set<string>(); // the distinct unknown senders pending(senderAci) admitted while the window is open (this launch)
   const live = (e: JoinEntry) => now() - e.at < joinTtlMs;
   async function settled(): Promise<void> {
     for (;;) {
@@ -193,11 +203,21 @@ export function createGroupJoins(ports: GroupJoinPorts) {
         });
       } catch { return 'unavailable'; }
     },
-    /** The journalled group ids younger than joinTtlMs: messages-policy.ts admits an unknown sender's 1:1 groupKey only while this is non-empty. Unreadable = none. */
-    pending(): readonly string[] {
+    /**
+     * The journalled group ids younger than joinTtlMs: messages-policy.ts admits an unknown sender's 1:1 envelope to decryption only while
+     * this is non-empty for that sender. With `senderAci` (messages.ts, unknown-sender branch only) a sender is admitted when it already
+     * was or fewer than maxJoinOnlySenders distinct senders were; otherwise none. No argument: the ids, admitting nobody. Unreadable = none.
+     */
+    pending(senderAci?: string): readonly string[] {
       const store = ports.store();
       if (stopped || !store) return [];
-      try { return readJoins(store).filter(live).map((e) => e.groupId); } catch { return []; }
+      let ids: string[];
+      try { ids = readJoins(store).filter(live).map((e) => e.groupId); } catch { return []; }
+      if (ids.length === 0) { admitted.clear(); return []; } // the window closed: the next join opens a fresh budget
+      if (senderAci === undefined || admitted.has(senderAci)) return ids;
+      if (admitted.size >= maxJoinOnlySenders) return []; // a new stranger past the budget: refused before decryption
+      admitted.add(senderAci);
+      return ids;
     },
     /** A decrypted groupKey from `senderAci` (after authorize-before-decrypt): journalled first, then a detached verification (see verifySoon). */
     async keyOffered(senderAci: string, doc: KeyOffer): Promise<MessageRefusal | null> {

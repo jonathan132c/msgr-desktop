@@ -188,6 +188,31 @@ test('MSGR-15.5 UI review round 2: Enter in the link field joins (trusted only, 
   } finally { await x.cleanup(); }
 });
 
+test('MSGR-15.5 UI review round 3: Create declares its dialog; the confirm button is named for its action (destructive only for Reset / Turn off); a Join during a panel action is not dropped and shows its in-flight state', async () => {
+  const x = await groupsFixture();
+  try {
+    const invite = x.seedInviteGroup({ approval: true }), ui = await opened(x), ok = ui.by('group-invite-confirm-ok'), create = ui.by('group-invite-create');
+    assert.deepEqual([create.getAttribute('aria-haspopup'), create.getAttribute('aria-controls')], ['dialog', 'group-invite-confirm'], 'Create opens the confirm, like its siblings');
+    ui.click(create);
+    assert.deepEqual([ok.textContent, ok.className.split(' ').includes('unlink-confirm')], ['Create link', false], 'Create: named, not destructive');
+    ui.click('group-invite-confirm-ok'); await ui.idle('created');
+    ui.click('group-invite-reset');
+    assert.deepEqual([ok.textContent, ok.className.split(' ').includes('unlink-confirm')], ['Reset link', true]);
+    ui.click('group-invite-confirm-cancel'); ui.click('group-invite-disable');
+    assert.deepEqual([ok.textContent, ok.className.split(' ').includes('unlink-confirm')], ['Turn off link', true]);
+    ui.click('group-invite-confirm-cancel');
+    // The approval switch's call is in flight (the panel's busy flag) when the user joins.
+    ui.click('group-invite-approval');
+    ui.click('group-join'); ui.type('group-join-link', invite.link); ui.click('group-join-ok');
+    const dialog = ui.by('group-join-dialog'), note = ui.by('group-join-note');
+    assert.deepEqual([ui.by('group-join-ok').disabled, dialog.getAttribute('aria-busy'), note.textContent, note.hidden], [true, 'true', 'Joining…', false], 'the join shows it is in flight');
+    await ui.idle('both settled');
+    assert.deepEqual(sent(ui).map((c) => c.channel).slice(-2).sort(), ['groups.inviteApproval', 'groups.join'], 'the Join was sent, not swallowed by the panel action');
+    assert.deepEqual([ui.by('group-join-ok').disabled, dialog.getAttribute('aria-busy'), note.textContent], [false, null, 'Waiting for an admin to approve']);
+    await x.settled('joined');
+  } finally { await x.cleanup(); }
+});
+
 test('MSGR-15.5 UI: nothing is asked while the page is hidden; the shipped markup carries the artboard row and the script is the only caller of the invite channels', async () => {
   const x = await groupsFixture();
   try {

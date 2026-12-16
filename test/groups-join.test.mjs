@@ -177,3 +177,25 @@ test('MSGR-15.5 R-e: under a pending join an unknown sender\'s text, typing and 
     assert.equal(candidates(g), 0, 'and no candidate was recorded');
   }, { extraMembers: 1 });
 });
+
+test('MSGR-15.5 review round 3 (PRRT_kwDOVVY93c7FRmEW): through the production receive path a pending join admits at most maxJoinOnlySenders distinct strangers to decryption', async () => {
+  const cap = 8; // groups-join.ts maxJoinOnlySenders
+  await withJoin(async (g, invite) => {
+    const strangers = extraMemberAcis(cap + 1).map((aci) => g.f.device(aci));
+    await g.f.h.sync.exclusive(async () => { // none of them is a member of a synced group: each is a sender this computer knows nothing about
+      const applied = readApplied(store(g)), out = new Set(strangers.map((s) => s.aci));
+      await store(g).put('profile', 'linked-state', { ...applied, groups: applied.groups.map((x) => ({ ...x, members: x.members.filter((m) => !out.has(m.aci)) })) });
+    });
+    for (const s of strangers) await paired(g, s);
+    await join(g, invite.link);
+    const decryptsOf = async (s, i) => {
+      const before = g.f.decrypts.length;
+      await g.f.deliver([await g.f.frame(s, textDoc(g.f.h.clock.now + i, `quartz-budget-${i}`))]);
+      return g.f.decrypts.length - before;
+    };
+    for (const [i, s] of strangers.slice(0, cap).entries()) assert.ok(await decryptsOf(s, i) > 0, `stranger ${i} is within the budget: admitted to decryption`);
+    assert.equal(await decryptsOf(strangers[cap], cap), 0, `stranger ${cap} is past the budget: refused as unknown-sender before decrypt`);
+    assert.ok(await decryptsOf(strangers[0], cap + 1) > 0, 'an already admitted sender (the admin\'s later envelopes) stays admitted');
+    assert.equal(g.group(invite.gid), undefined);
+  }, { extraMembers: cap + 1 });
+});

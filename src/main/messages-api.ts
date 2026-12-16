@@ -175,11 +175,11 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   groupDisband?(): { received(senderAci: string, doc: PeerGroupDisband, groupTag: string | null): Promise<MessageRefusal | null> } | null;
   /**
    * MSGR-15.5-DESKTOP groups-join.ts: a link joiner's journal. keyOffered() takes a decrypted 1:1 groupKey (messages-group.ts
-   * handOffDocument; it journals the candidate and verifies it against the relay record before anything is applied), pending() names
-   * the journalled groups: messages-policy.ts authorizeEnvelope admits an otherwise unknown sender's 1:1 envelope ONLY while it is
-   * non-empty (and then only for a groupKey). Absent = `unavailable` / nobody admitted.
+   * handOffDocument; it journals the candidate and verifies it against the relay record before anything is applied), pending(senderAci)
+   * names the journalled groups for that sender (none past maxJoinOnlySenders distinct senders): messages-policy.ts authorizeEnvelope
+   * admits an otherwise unknown sender's 1:1 envelope ONLY while it is non-empty (and then only for a groupKey). Absent = `unavailable` / nobody admitted.
    */
-  groupJoins?(): { keyOffered(senderAci: string, doc: PeerGroupKey): Promise<MessageRefusal | null>; pending(): readonly string[] } | null;
+  groupJoins?(): { keyOffered(senderAci: string, doc: PeerGroupKey): Promise<MessageRefusal | null>; pending(senderAci?: string): readonly string[] } | null;
   /**
    * MSGR-33.11-DESKTOP screenshot-compose.ts: REQUIRED (a composition that left it out would silently never apply a requirement, relay a
    * lock or stamp a text; null = not available yet, which sends nothing and refuses a received document as `unavailable`).

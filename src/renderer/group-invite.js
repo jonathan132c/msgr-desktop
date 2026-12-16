@@ -38,7 +38,7 @@
     invalid: 'That isn’t a group invite link', offline: 'Couldn’t join. Try again.', unavailable: common.unavailable, failed: 'Couldn’t join. Try again.',
     joined: 'You joined the group. It appears here once a member sends you its key.' });
   const pollMs = 3000;
-  let ref = '', busy = false, timerId = null, polls = 0, current = { found: false, manage: false, enabled: false, approval: false, link: '' }, pendingAction = '';
+  let ref = '', busy = false, joining = false, timerId = null, polls = 0, current = { found: false, manage: false, enabled: false, approval: false, link: '' }, pendingAction = '';
 
   const selected = () => { const r = Array.from(rows.children).find((x) => x.getAttribute('aria-selected') === 'true'); return r && r.dataset.kind === 'group' ? r.dataset.ref ?? '' : ''; };
   const paint = (a) => {
@@ -94,10 +94,11 @@
   // Create link (a link made on another computer stops working), Reset link and Turn off link share one confirm (modal rules as
   // groups-members.js's Leave group).
   const buttonOf = (action) => (action === 'disable' ? disable : action === 'create' ? create : reset);
+  // [title, copy, the confirm button's name, its class: destructive styling only for Reset and Turn off].
   const confirmText = Object.freeze({
-    create: ['Create an invite link?', 'If another of your computers made a link for this group, that link stops working.'],
-    reset: ['Reset the invite link?', 'The current link stops working and a new one is shown here.'],
-    disable: ['Turn off the invite link?', 'The current link stops working, and no new link is shown until you create one.'] });
+    create: ['Create an invite link?', 'If another of your computers made a link for this group, that link stops working.', 'Create link', 'devices-button'],
+    reset: ['Reset the invite link?', 'The current link stops working and a new one is shown here.', 'Reset link', 'devices-button unlink-confirm'],
+    disable: ['Turn off the invite link?', 'The current link stops working, and no new link is shown until you create one.', 'Turn off link', 'devices-button unlink-confirm'] });
   const closeConfirm = (restore) => {
     const back = buttonOf(pendingAction);
     pendingAction = ''; confirm.hidden = true; confirm.dataset.state = 'closed';
@@ -106,7 +107,7 @@
   const openConfirm = (action) => (event) => {
     if (event.isTrusted !== true || busy || ref === '' || !current.manage) return;
     pendingAction = action;
-    [confirmTitle.textContent, confirmCopy.textContent] = confirmText[action];
+    [confirmTitle.textContent, confirmCopy.textContent, confirmOk.textContent, confirmOk.className] = confirmText[action];
     confirm.hidden = false; confirm.dataset.state = 'open'; confirmCancel.focus();
   };
   create.addEventListener('click', openConfirm('create'));
@@ -137,11 +138,13 @@
   });
   joinCancel.addEventListener('click', () => closeJoin(true));
   /** ONE groups.join for the typed link (a trusted Join click or a trusted Enter in the field; nothing once a join was answered). */
+  // Its own in-flight flag (never the panel's `busy`, so a panel action never swallows a Join): Join disabled, the dialog aria-busy
+  // and "Joining…" shown while the call is in flight.
   const submitJoin = async () => {
-    if (busy || joinOk.hidden) return;
-    busy = true;
+    if (joining || joinOk.hidden) return;
+    joining = true; joinOk.disabled = true; joinDialog.setAttribute('aria-busy', 'true'); show(joinNote, 'Joining…', false);
     const r = await bridge.invoke('groups.join', { link: joinLink.value.trim() }).catch(() => null);
-    busy = false;
+    joining = false; joinOk.disabled = false; joinDialog.removeAttribute('aria-busy');
     const state = r && Object.hasOwn(toldJoin, r.state) ? r.state : 'failed';
     say(toldJoin[state]); joinDialog.dataset.answer = state;
     if (state === 'pending' || state === 'joined') {

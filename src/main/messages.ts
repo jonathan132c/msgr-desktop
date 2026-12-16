@@ -389,7 +389,7 @@ export function createMessages(ports: MessagePorts): Messages {
     let progress: Progress;
     try { progress = readMessagesProgress(r.store); } catch { counts.unavailable++; gap = true; return; }
     if (progress.processed.includes(e.guid)) { if (!gap) handled = e.guid; return; }
-    const verdict = authorizeEnvelope(r, e, members, ports.groupJoins?.()?.pending() ?? []); // messages-policy.ts: decided BEFORE anything is decrypted
+    const verdict = authorizeEnvelope(r, e, members, () => ports.groupJoins?.()?.pending(e.sourceAci as string) ?? []); // messages-policy.ts: decided BEFORE anything is decrypted
     // Refused before decryption: only the in-memory cursor, except stories also retain the handled guid for restart replay.
     if (typeof verdict === 'string') { counts[verdict]++; if (!gap) handled = e.guid; if (e.type === 'story') await save(r, processedEnvelope(r.store, e.guid, gap ? null : e.guid, rememberedEnvelopes)); return; }
     const peers = ports.peers(r);
