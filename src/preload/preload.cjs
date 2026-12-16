@@ -71,6 +71,8 @@
 // only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
 // screenshots.status and screenshots.set are a chat's "Require screenshot blocking" switch and its lock card / banner state by the chat's
 // opaque row ref; every decision (the role of a group admin included) is re-checked in the main process (MSGR-33.11-DESKTOP).
+// nicknames.status and nicknames.set read and save a direct contact's private nickname by its row ref; display strings and a state
+// word only, never an aci or key; the nickname syncs to this account's own devices only (MSGR-18.6-DESKTOP).
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -100,7 +102,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join',
   'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
-  'screenshots.status', 'screenshots.set']);
+  'screenshots.status', 'screenshots.set',
+  'nicknames.status', 'nicknames.set']);
 // The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.
 const trustedOnly = Object.freeze(['voice.recordStart', 'call.place', 'call.accept']);

@@ -426,7 +426,8 @@ async function linkProbe() {
     inputs.link === 0 && inputs.foldersHidden && inputs.onboardingHidden && inputs.usernameHidden && inputs.profileHidden && inputs.recorderHidden && JSON.stringify(inputs.page) === JSON.stringify(['picker-filter:text',
       // MSGR-15.3-DESKTOP: New group's name / filter and a group's edit fields, workspace-only (inside hidden panels).
       'group-create-name:text', 'group-create-filter:search', 'search-field:search',
-      'chat-search-field:search', 'voice-record-device:select-one', 'composer-field:textarea', 'group-edit-name:text', 'group-edit-about:text',
+      // MSGR-18.6-DESKTOP: the contact profile's nickname field, inside the hidden #nickname-sheet of the hidden #contact-profile.
+      'chat-search-field:search', 'voice-record-device:select-one', 'composer-field:textarea', 'nickname-field:text', 'group-edit-name:text', 'group-edit-about:text',
       // MSGR-15.5-DESKTOP: the invite link's read-only field (hidden #group-invite) and Join with link's field (hidden #group-join-dialog).
       'group-invite-link:text', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
       'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',

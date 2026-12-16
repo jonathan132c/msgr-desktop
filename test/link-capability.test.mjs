@@ -116,8 +116,9 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
   assert.doesNotMatch(linkScreen, /<input\b|<textarea\b|<select\b|contenteditable|<form\b/i);
   assert.deepEqual([...html.matchAll(/<input\b[^>]*>/gi)].map((m) => m[0].match(/id="([^"]+)"/)[1]),
     // MSGR-15.3-DESKTOP: New group's name / filter and a group's edit fields, workspace-only (shown once linked).
+    // MSGR-18.6-DESKTOP: the contact profile's nickname field, workspace-only (in the details, shown once linked).
     // MSGR-15.6-DESKTOP: Add members' name filter ('group-add-filter', below, in the page-level dialog hidden in the markup) filters already-offered names locally.
-    ['picker-filter', 'group-create-name', 'group-create-filter', 'search-field', 'chat-search-field', 'group-edit-name', 'group-edit-about',
+    ['picker-filter', 'group-create-name', 'group-create-filter', 'search-field', 'chat-search-field', 'nickname-field', 'group-edit-name', 'group-edit-about',
       // MSGR-15.5-DESKTOP: the admin-only invite link's readonly, selectable display field (no typed text), inside the details panel.
       'group-invite-link', 'onboarding-name',
       // MSGR-15.1-DESKTOP: onboarding step 2's profile fields, inside the hidden #onboarding section (asserted below).
