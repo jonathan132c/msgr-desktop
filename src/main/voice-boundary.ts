@@ -21,9 +21,14 @@ export function findVoiceTarget(chats: Pick<Chats, 'rows'>, search: Pick<Message
 }
 
 /** Opaque refs and bounded state only. No media bytes, paths, keys, credentials or network authority cross. */
-export function voiceBoundary(voice: () => VoicePlayback): CapabilityHandlersFor<'voice.play' | 'voice.pause' | 'voice.setSpeed' | 'voice.stop' | 'voice.status'> {
+/** `locked` (MSGR-33.11-DESKTOP): playing a note of a LOCKED chat is refused whole, before anything is opened. */
+export function voiceBoundary(voice: () => VoicePlayback, locked: (chatRef: string) => boolean = () => false)
+  : CapabilityHandlersFor<'voice.play' | 'voice.pause' | 'voice.setSpeed' | 'voice.stop' | 'voice.status'> {
   return Object.freeze({
-    'voice.play': ({ chatRef, messageRef }: { chatRef: string; messageRef: string }) => voice().play(chatRef, messageRef),
+    'voice.play': ({ chatRef, messageRef }: { chatRef: string; messageRef: string }) => {
+      if (locked(chatRef)) throw new Error('voice refused');
+      return voice().play(chatRef, messageRef);
+    },
     'voice.pause': ({ messageRef }: { messageRef: string }) => voice().pause(messageRef),
     'voice.setSpeed': ({ messageRef, rate }: { messageRef: string; rate: number }) => voice().setSpeed(messageRef, rate),
     'voice.stop': () => voice().stop(),

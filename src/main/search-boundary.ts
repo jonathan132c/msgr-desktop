@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import type { Chats } from './chats.js';
+import type { ChatMember, Chats } from './chats.js';
 import { timeLabel } from './chats-boundary.js';
 import { noQuote, unavailable, type QuoteAuthors } from './quotes.js';
 import { editWindowMs } from './message-edit.js';
 import { systemRowText } from './disappearing.js';
 import { reactionsValue, summarize } from './reactions.js';
+import { timeGapRows } from './time-gaps.js';
 import { maxQueryLength, maxResults, maxTranscript, type MessageSearch, type SearchHit } from './search.js';
 import type { Receipts } from './receipts.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
@@ -54,6 +55,10 @@ import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
  *     token). `sequence` is the immutable per-chat append position; it keeps
  *     older window backfill behind the arrival baseline even when sender timestamps arrive out of order or are equal.
  *     messages.open also returns the whole chat's sequence frontier, including history outside the 200-row window.
+ *     MSGR-34.3-DESKTOP: every row also carries `gapAbove` (default | wide | pause; '' only on found: false) and `dayLabel`
+ *     (non-empty exactly for `pause`: the day-and-time separator text), computed here by time-gaps.ts from the row's send time
+ *     and the previous message's (Transcript.before for row 0); still no raw timestamp. The revision needs no new part: the
+ *     tiers depend on the window's times and `before` (both move the derive's revision) and the label on the local day.
  * Each run / open derives ONCE, so reading N rows costs one derivation, not N.
  */
 export const maxSnippet = 120;
@@ -61,13 +66,23 @@ type ResultView = CapabilityContract['search.result']['response'];
 type MessageView = CapabilityContract['messages.list']['response'];
 const missingResult: ResultView = Object.freeze({ schemaVersion: 1, found: false, chatRef: '', messageRef: '', title: '', snippet: '', timeLabel: '' });
 const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: false, messageRef: '', text: '', timeLabel: '', sequence: 0, outgoing: false, state: '',
-  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false, reactions: '', reactable: false });
+  kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false, reactions: '', reactable: false, gapAbove: '', dayLabel: '' });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
   row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string; voice?: boolean; video?: boolean }> | null;
   /** Moves only when the attachment state of one of `messageRefs` changed. */
   revision(messageRefs: readonly string[]): number;
 }
+/** MSGR-33.11-DESKTOP: the screenshot lock as this boundary reads it (screenshot-compose.ts searchLocks). */
+export interface SearchLocks {
+  /** One listed chat is locked now (builds no chat list). */
+  ref(chatRef: string): boolean;
+  /** The locked row refs among the listed chats; `list` (one build) is called only when something can be locked. */
+  among(list: () => readonly ChatMember[]): ReadonlySet<string>;
+  /** Moves whenever the lock may have moved, so a snapshot built before re-checks. */
+  stamp(): unknown;
+}
+const noLocks: SearchLocks = Object.freeze({ ref: () => false, among: () => new Set<string>(), stamp: () => null });
 const isRef = (v: string) => /^[0-9a-f]{32}$/.test(v);
 const inRange = (index: number, max: number) => Number.isInteger(index) && index >= 0 && index < max;
 const refused = () => new Error('search refused');
@@ -89,26 +104,52 @@ export function snippet(text: string, query: string): string {
 export function searchBoundary(search: () => MessageSearch, chats: () => Chats, now: () => number,
   receipts: () => Pick<Receipts, 'states' | 'revision'> | null = () => null, attachments: () => AttachmentRows | null = () => null,
   quotes: () => QuoteAuthors | null = () => null, own: () => string | null = () => null,
-  profileRevision: () => number = () => 0)
+  profileRevision: () => number = () => 0,
+  /** MSGR-33.11-DESKTOP: a listed chat LOCKED here (screenshot-lock.ts lockedConversation): no row, text or hit of it leaves this boundary. */
+  locks: SearchLocks = noLocks)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
+  // MSGR-33.11-DESKTOP: the lock stamp each snapshot was built under and the chat the transcript shows; a moved stamp re-checks the
+  // snapshot before serving it, so a chat that locked after its open / search serves no further row or result.
+  let resultsStamp: unknown = null, transcriptStamp: unknown = null, opened = '';
+  const freshResults = () => {
+    const s = locks.stamp();
+    if (s === resultsStamp) return;
+    resultsStamp = s;
+    const shut = results.length ? locks.among(() => chats().members()) : null;
+    if (shut?.size) results = results.map((r) => (shut.has(r.chatRef) ? missingResult : r)); // positions kept: the renderer indexes by them
+  };
+  const freshTranscript = () => {
+    const s = locks.stamp();
+    if (s === transcriptStamp) return;
+    transcriptStamp = s;
+    if (opened !== '' && locks.ref(opened)) { transcript = []; opened = ''; }
+  };
   let built: { key: string; rows: readonly MessageView[] } | null = null, attached: { key: string; refs: ReadonlySet<string> } | null = null;
   const view = (hit: SearchHit, title: string, query: string, at: number): ResultView => ({ schemaVersion: 1, found: true, chatRef: hit.chatRef,
     messageRef: hit.messageRef, title, snippet: snippet(hit.text, query), timeLabel: timeLabel(hit.at, at) });
   return Object.freeze({
     'search.run': ({ text, chatRef }: { text: string; chatRef: string }) => {
       if (text.length > maxQueryLength || (chatRef !== '' && !isRef(chatRef))) throw refused();
-      const titles = new Map(chats().rows().map((r) => [r.ref, r.title])), at = now();
+      // MSGR-33.11-DESKTOP: the chat list is built ONCE per call; the locked chats are worked out from it once, not per hit.
+      resultsStamp = locks.stamp();
+      let members: readonly ChatMember[] | null = null;
+      const shut = locks.among(() => (members = chats().members())); // builds only when something can be locked
+      const rows: readonly { ref: string; title: string }[] = members === null ? chats().rows() : (members as readonly ChatMember[]).map((m) => m.row);
+      const titles = new Map(rows.map((r) => [r.ref, r.title])), at = now();
       results = search().query(text, chatRef === '' ? {} : { chatRef }).flatMap((hit) => {
         const title = titles.get(hit.chatRef);
-        return title === undefined ? [] : [view(hit, title, text, at)];
+        return title === undefined || shut.has(hit.chatRef) ? [] : [view(hit, title, text, at)];
       }).slice(0, maxResults);
       return { schemaVersion: 1, count: results.length };
     },
-    'search.result': ({ index }: { index: number }) => (inRange(index, maxResults) ? results[index] : undefined) ?? missingResult,
+    'search.result': ({ index }: { index: number }) => { freshResults(); return (inRange(index, maxResults) ? results[index] : undefined) ?? missingResult; },
     'messages.open': ({ chatRef, messageRef }: { chatRef: string; messageRef: string }) => {
       if (!isRef(chatRef) || (messageRef !== '' && !isRef(messageRef))) throw refused();
-      transcript = [];
+      transcript = []; opened = ''; transcriptStamp = locks.stamp();
+      // MSGR-33.11-DESKTOP: a locked chat is answered found with NO row and no text; its revision moves with the lock, so the renderer re-asks.
+      if (locks.ref(chatRef)) return chats().rows().some((r) => r.ref === chatRef) ? { schemaVersion: 1, found: true, count: 0, focus: -1, revision: 'locked', sequence: 0 }
+        : { schemaVersion: 1, found: false, count: 0, focus: -1, revision: '', sequence: 0 };
       // MSGR-11.89-DESKTOP: the chat list is built ONCE per call (this runs every second): with quote attribution on, the one
       // members() build gives the row and is handed to quotes.ts views() / authors(); without it, rows() alone.
       const q = quotes(), members = q ? chats().members() : null, member = members?.find((m) => m.row.ref === chatRef);
@@ -146,22 +187,26 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
         // MSGR-14.2-DESKTOP: an outgoing row's receipt state (sent / delivered / read); '' for incoming rows.
         const own = t.messages.filter((m) => m.outgoing), states = r?.states(own.map((m) => m.id)) ?? own.map(() => 'sent' as const);
         const stateOf = new Map(own.map((m, i) => [m.messageRef, states[i] ?? 'sent']));
+        // MSGR-34.3-DESKTOP: each row's gap tier and day label (time-gaps.ts), once per build: they depend only on the window's
+        // send times, the message before it and the label day (all already in the revision).
+        const gaps = timeGapRows(t.messages, t.before, at);
         built = { key, rows: Object.freeze(t.messages.map((m, i): MessageView => {
+          const gap = gaps[i] as { gapAbove: string; dayLabel: string };
           // MSGR-14.9-DESKTOP: a timer-change system row: kind `system`, its sentence as the text, nothing to quote, edit or react to.
           // MSGR-15.6-DESKTOP: a notice row ("You added Mara") is the same kind, its stored sentence the text.
           const sentence = typeof m.system === 'number' ? systemRowText(m.system) : typeof m.notice === 'string' ? m.notice : null;
-          if (sentence !== null) return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: sentence, timeLabel: timeLabel(m.at, at), sequence: m.sequence, kind: 'system' });
+          if (sentence !== null) return Object.freeze({ ...missingMessage, found: true, messageRef: m.messageRef, text: sentence, timeLabel: timeLabel(m.at, at), sequence: m.sequence, kind: 'system', ...gap });
           const file = files?.row(m.messageRef) ?? null, receiptState = stateOf.get(m.messageRef) ?? 'sent';
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), sequence: m.sequence, outgoing: m.outgoing,
             state: m.outgoing ? (m.sending === true && receiptState === 'sent' ? 'sending' : receiptState) : '',
             kind: file?.voice && m.quotable && (!m.outgoing || file.state === 'sent') ? 'voice' : file?.video ? 'video' : file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
             editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
-            reactions: reactionsValue(summarize(m.reactions, me)), reactable });
+            reactions: reactionsValue(summarize(m.reactions, me)), reactable, ...gap });
         })) };
       }
-      transcript = built.rows;
+      transcript = built.rows; opened = chatRef;
       return { schemaVersion: 1, found: true, count: transcript.length, focus: t.focus, revision, sequence: t.sequence };
     },
-    'messages.list': ({ index }: { index: number }) => (inRange(index, maxTranscript) ? transcript[index] : undefined) ?? missingMessage,
+    'messages.list': ({ index }: { index: number }) => { freshTranscript(); return (inRange(index, maxTranscript) ? transcript[index] : undefined) ?? missingMessage; },
   });
 }

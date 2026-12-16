@@ -56,8 +56,8 @@ import type { RecordPorts } from './voice-record.js';
  * record per message, inbox/attachment-thumb/<messageRef> (msgr-attachment-thumb/1); a received image's is derived only after
  * its download verified AND opened (`ready`), from a sanitized copy of the plaintext (the stored file stays the peer's).
  * The published attachment document is unchanged (width/height stay null): thumbnails are local derivations on each side.
- * Named gaps: an attachment leaves no own-device copy (no published sentSync carries one; msgr-ios's MSGR-6.19-IOS group
- * sentSync is not emitted here either) and this device's sender key never reaches this account's other devices; a voice note
+ * A 1:1 attachment leaves no own-device copy (no published sentSync carries one); a group one does (MSGR-6.20-DESKTOP, the group
+ * sentSync, key only on a receiver: no row). Named gap: this device's sender key never reaches this account's other devices; a voice note
  * to a group is not offered (the recorder is direct-only); images are not re-encoded (a sanitized JPEG/PNG keeps its stored pixels and
  * orientation); a disappearing attachment message's stored ciphertext stays until the wipe. Nothing here logs.
  * MSGR-14.12-DESKTOP: a GIF (GIF87a / GIF89a signature) takes exactly the JPEG/PNG path: buffered whole (maxImageBytes),

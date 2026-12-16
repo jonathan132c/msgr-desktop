@@ -117,7 +117,7 @@ export async function linkPreviewProbe({ check, within, wc, dir }) {
     messages = createMessages({ context: () => h.context(), store: () => h.store(), peers: () => null, fetchBundle: async () => null,
       enqueue: async () => {}, sendNow: async () => null, received: () => [], now: () => T, history: () => search, chats: () => chats,
       mailbox: () => h.mailbox, emit: async () => 'refused', exclusive: (work) => h.sync.exclusive(work), previews: () => previews,
-      typing: () => {}, timer: () => () => {} });
+      typing: () => {}, timer: () => () => {}, screenshots: () => null });
     const previewHandlers = linkPreviewBoundary(() => previews, () => search, () => chats, (ref) => messages.draft(ref), () => performance.now());
     const onboarding = createOnboarding({ store: () => h.store(), linked: () => true, usernames: () => null, now: () => T });
     serveCapabilities({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow), ...syncBoundary(() => h.sync),

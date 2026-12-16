@@ -22,7 +22,8 @@
 //     data-lists is their count), then (MSGR-23.10-DESKTOP) one row per group the account is an active member of (stories.groupAudiences,
 //     then stories.groupAudience per index, the same row as a list's: the group's name over the main process's "Group story · N members"
 //     line; #story-audience data-groups is their count, a miss drops only the group rows). A click or the arrow keys (wrapping; Home /
-//     End) select, roving tabindex, selection follows focus; closing reselects My story. Post sends the selected row's data-audience:
+//     End) select, roving tabindex, selection follows focus; closing reselects My story. The row calls of each list go at most 8
+//     at a time per list (MSGR-11.244-DESKTOP nit 3; lists and groups are asked together, so at most 16 in flight). Post sends the selected row's data-audience:
 //     'my-story' or the list's / group's opaque ref; a `refused` answer to a list or group (a ref the main process no longer knows)
 //     fetches the rows again.
 //   - New custom list (#story-audience-new) opens the #story-list-new dialog on a trusted click: a name field and one checkbox row
@@ -134,12 +135,21 @@
     row.addEventListener('click', (event) => { if (event.isTrusted) chooseRow(row, true); });
     return row;
   };
-  /** Every row of a main-process list: the count call, then one row call per index. Any miss drops the whole answer (never a partial list). */
+  /**
+   * Every row of a main-process list: the count call, then one row call per index, at most rowWindow at a time (MSGR-11.244-DESKTOP nit 3: one
+   * slice after another, in index order, never one IPC per row all at once). Any miss drops the whole answer (never a partial list) and no
+   * slice after the one holding it is asked.
+   */
+  const rowWindow = 8;
   const fetchRows = async (count, row) => {
     try {
-      const head = await count();
-      const found = await Promise.all(Array.from({ length: head.count }, (_, index) => row(index)));
-      return found.every((r) => r && r.found === true) ? found : [];
+      const head = await count(), found = [];
+      for (let start = 0; start < head.count; start += rowWindow) {
+        const slice = await Promise.all(Array.from({ length: Math.min(rowWindow, head.count - start) }, (_, i) => row(start + i)));
+        found.push(...slice);
+        if (!slice.every((r) => r && r.found === true)) return [];
+      }
+      return found;
     } catch { return []; }
   };
   const loadLists = async (want = null) => {

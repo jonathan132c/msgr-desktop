@@ -15,6 +15,7 @@ import vm from 'node:vm';
 import * as diagnostics from '../dist/main/diagnostics.js';
 import * as rawStore from '../dist/main/diagnostics-store.js';
 import { cipher } from './fixtures/diagnostics/cipher.mjs';
+import { assertOwnedOnce } from './capability-pin.mjs';
 const store = { ...rawStore,
   loadConsent: (dir) => rawStore.loadConsent(dir, cipher),
   saveConsent: (dir, value) => rawStore.saveConsent(dir, value, cipher),
@@ -466,7 +467,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     // MSGR-15.7-DESKTOP: the Block / Unblock script.
     // MSGR-16.12-DESKTOP: the Settings list, Appearance / Privacy, the generated license list and release notes and Help and About.
     // MSGR-16.5-DESKTOP: appearance.js, the per-device appearance.
-    ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
+    ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./call-settings.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
       // MSGR-18.3-DESKTOP: the contact profile in the details panel.
       '<script src="./contact-profile.js" defer>', '<script src="./conversation-video.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">',
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.
@@ -476,13 +477,18 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-27.3-DESKTOP: the authority-free keyboard half of the shared press style (sorted before preview.js).
       '<script src="./press.js" defer>', '<script src="./preview.js" defer>',
       // MSGR-16.1-DESKTOP: the Settings > Privacy script; MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2 and Settings > Profile), sorted before profile.js.
-      '<script src="./privacy.js" defer>', '<script src="./profile-edit.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      '<script src="./privacy.js" defer>', '<script src="./profile-edit.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>',
+      // MSGR-33.11-DESKTOP: the screenshot requirement's locked-chat card, peer banner and switches (sorted between safety.js and search.js).
+      '<script src="./screenshot-lock.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      // MSGR-33.8-DESKTOP: the authority-free screenshot dot component (sorted between settings.js and sounds-settings.js).
+      '<script src="./shots-dot.js" defer>',
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
       '<script src="./sounds-settings.js" defer>', '<script src="./sounds.js" defer>',
       // MSGR-23.4-DESKTOP: the Stories list and its Settings > Privacy switch.
       '<script src="./stories.js" defer>', '<script src="./story-compose.js" defer>', '<script src="./story-media.js" defer>', // MSGR-23.20-DESKTOP: New story (stories.post)
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
-      '<script src="./sync.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update-offer.js" defer>', '<script src="./update.js" defer>',
+      // MSGR-34.3-DESKTOP: the authority-free time-gap separator placement (sorted between sync.js and timer.js).
+      '<script src="./sync.js" defer>', '<script src="./time-gaps.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update-offer.js" defer>', '<script src="./update.js" defer>',
       // MSGR-16.4-DESKTOP: Settings > Username.
       // MSGR-30.3-DESKTOP: the authority-free verified badge component (sorted between username.js and viewer.js).
       '<script src="./username.js" defer>', '<script src="./verified-badge.js" defer>', '<script src="./viewer.js" defer>',
@@ -523,145 +529,152 @@ test('contract: the record states the exact log-record and crash-extra fields th
 test('contract: the record lists the diagnostics capabilities, which with MSGR-12.1, MSGR-16.17 and MSGR-12.6 cover the whole registry', async () => {
   assert.match(contract, /^key: MSGR-16\.15-DESKTOP$/m);
   assert.deepEqual(listed('capabilities'), ['diagnostics.consent', 'diagnostics.setConsent']);
+  // Every record read below goes through own(), so the coverage check at the end names no feature (no shared line).
+  const ownedLists = [listed('capabilities')];
+  const own = (list) => (ownedLists.push(list), list);
   assert.match(contract, /registrationApi: false\n/); assert.match(contract, /recoveryKeyApi: false\n/);
   assert.deepEqual(listed('fields'), Object.keys(capabilities['diagnostics.consent'].response));
   const base = await readFile(new URL('contracts/msgr-12-1-desktop.yaml', root), 'utf8');
-  const baseList = [...base.match(/^  exposedSurface:\n    capabilities:\n((?:    - .*\n)+)/m)[1].matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const baseList = own([...base.match(/^  exposedSurface:\n    capabilities:\n((?:    - .*\n)+)/m)[1].matchAll(/- (\S+)/g)].map((m) => m[1]));
   const update = await readFile(new URL('contracts/msgr-16-17-desktop.yaml', root), 'utf8');
-  const updateList = [...(update.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const updateList = own([...(update.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const link = await readFile(new URL('contracts/msgr-12-6-desktop.yaml', root), 'utf8');
-  const linkList = [...(link.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const linkList = own([...(link.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const unlink = await readFile(new URL('contracts/msgr-12-9-desktop.yaml', root), 'utf8');
-  const unlinkList = [...(unlink.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const unlinkList = own([...(unlink.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const idle = await readFile(new URL('contracts/msgr-12-10-desktop.yaml', root), 'utf8');
-  const idleList = [...(idle.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const idleList = own([...(idle.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const delivery = await readFile(new URL('contracts/msgr-12-12-desktop.yaml', root), 'utf8');
-  const deliveryList = [...(delivery.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const deliveryList = own([...(delivery.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const sync = await readFile(new URL('contracts/msgr-12-7-desktop.yaml', root), 'utf8');
-  const syncList = [...(sync.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const syncList = own([...(sync.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const collection = await readFile(new URL('contracts/msgr-11-126-desktop.yaml', root), 'utf8');
-  const collectionList = [...(collection.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const collectionList = own([...(collection.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(collectionList, ['sync.conversations']);
   const chats = await readFile(new URL('contracts/msgr-13-2-desktop.yaml', root), 'utf8');
-  const chatsList = [...(chats.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const chatsList = own([...(chats.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const search = await readFile(new URL('contracts/msgr-13-3-desktop.yaml', root), 'utf8');
-  const searchList = [...(search.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const searchList = own([...(search.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const layout = await readFile(new URL('contracts/msgr-13-8-desktop.yaml', root), 'utf8');
-  const layoutList = [...(layout.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const layoutList = own([...(layout.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const folders = await readFile(new URL('contracts/msgr-13-4-desktop.yaml', root), 'utf8');
-  const foldersList = [...(folders.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const foldersList = own([...(folders.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const folderUndo = await readFile(new URL('contracts/msgr-13-5-desktop.yaml', root), 'utf8');
-  const folderUndoList = [...(folderUndo.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const folderUndoList = own([...(folderUndo.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const requests = await readFile(new URL('contracts/msgr-13-6-desktop.yaml', root), 'utf8');
-  const requestsList = [...(requests.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const requestsList = own([...(requests.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const messages = await readFile(new URL('contracts/msgr-14-1-desktop.yaml', root), 'utf8');
-  const messagesList = [...(messages.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const messagesList = own([...(messages.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const attachments = await readFile(new URL('contracts/msgr-14-10-desktop.yaml', root), 'utf8');
-  const attachmentsList = [...(attachments.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const attachmentsList = own([...(attachments.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const video = await readFile(new URL('contracts/conversation-video-capabilities.yaml', root), 'utf8');
-  const videoList = [...(video.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const videoList = own([...(video.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const thumbs = await readFile(new URL('contracts/msgr-14-20-desktop.yaml', root), 'utf8');
-  const thumbsList = [...(thumbs.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const thumbsList = own([...(thumbs.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const viewer = await readFile(new URL('contracts/msgr-14-11-desktop.yaml', root), 'utf8');
-  const viewerList = [...(viewer.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const viewerList = own([...(viewer.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const animation = await readFile(new URL('contracts/msgr-14-12-desktop.yaml', root), 'utf8');
-  const animationList = [...(animation.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const animationList = own([...(animation.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const links = await readFile(new URL('contracts/msgr-14-15-desktop.yaml', root), 'utf8');
-  const linksList = [...(links.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const linksList = own([...(links.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const typing = await readFile(new URL('contracts/msgr-14-3-desktop.yaml', root), 'utf8');
-  const typingList = [...(typing.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const typingList = own([...(typing.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const receipts = await readFile(new URL('contracts/msgr-14-2-desktop.yaml', root), 'utf8');
-  const receiptsList = [...(receipts.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const receiptsList = own([...(receipts.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const edit = await readFile(new URL('contracts/msgr-14-6-desktop.yaml', root), 'utf8');
-  const editList = [...(edit.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const editList = own([...(edit.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const safety = await readFile(new URL('contracts/msgr-15-2-desktop.yaml', root), 'utf8');
-  const safetyList = [...(safety.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const safetyList = own([...(safety.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const onboarding = await readFile(new URL('contracts/msgr-12-13-desktop.yaml', root), 'utf8');
-  const onboardingList = [...(onboarding.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const onboardingList = own([...(onboarding.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const actions = await readFile(new URL('contracts/msgr-13-7-desktop.yaml', root), 'utf8');
-  const actionsList = [...(actions.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const actionsList = own([...(actions.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const preview = await readFile(new URL('contracts/msgr-14-16-desktop.yaml', root), 'utf8');
-  const previewList = [...(preview.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const previewList = own([...(preview.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const reactions = await readFile(new URL('contracts/msgr-14-5-desktop.yaml', root), 'utf8');
-  const reactionsList = [...(reactions.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const reactionsList = own([...(reactions.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const pins = await readFile(new URL('contracts/msgr-14-8-desktop.yaml', root), 'utf8');
-  const pinsList = [...(pins.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const pinsList = own([...(pins.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const timers = await readFile(new URL('contracts/msgr-14-9-desktop.yaml', root), 'utf8');
-  const timersList = [...(timers.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const timersList = own([...(timers.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const report = await readFile(new URL('contracts/msgr-15-8-desktop.yaml', root), 'utf8');
-  const reportList = [...(report.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const reportList = own([...(report.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const deletes = await readFile(new URL('contracts/msgr-14-7-desktop.yaml', root), 'utf8');
-  const deleteList = [...(deletes.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const deleteList = own([...(deletes.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const username = await readFile(new URL('contracts/msgr-16-4-desktop.yaml', root), 'utf8');
-  const usernameList = [...(username.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const usernameList = own([...(username.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const block = await readFile(new URL('contracts/msgr-15-7-desktop.yaml', root), 'utf8');
-  const blockList = [...(block.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const blockList = own([...(block.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   // MSGR-16.12-DESKTOP: Settings > Help and About.
   const about = await readFile(new URL('contracts/msgr-16-12-desktop.yaml', root), 'utf8');
-  const aboutList = [...(about.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const aboutList = own([...(about.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   // MSGR-16.9-DESKTOP: Settings > Secure backups (read-only).
   const backups = await readFile(new URL('contracts/msgr-16-9-desktop.yaml', root), 'utf8');
-  const backupsList = [...(backups.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const backupsList = own([...(backups.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   // MSGR-16.5-DESKTOP: the per-device appearance.
   const appearance = await readFile(new URL('contracts/msgr-16-5-desktop.yaml', root), 'utf8');
-  const appearanceList = [...(appearance.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const appearanceList = own([...(appearance.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   // MSGR-14.24-DESKTOP: received voice-note playback.
   const voice = await readFile(new URL('contracts/msgr-14-24-desktop.yaml', root), 'utf8');
-  const voiceList = [...(voice.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const voiceList = own([...(voice.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const recording = await readFile(new URL('contracts/msgr-14-13-desktop.yaml', root), 'utf8');
-  const recordList = [...(recording.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const recordList = own([...(recording.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   // MSGR-23.4-DESKTOP: the Stories list and its local switch.
   const stories = await readFile(new URL('contracts/msgr-23-4-desktop.yaml', root), 'utf8');
-  const storiesList = [...(stories.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const storiesList = own([...(stories.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   // MSGR-23.20-DESKTOP: posting a text story to My story, right after the Stories list's channels.
   const storyPost = await readFile(new URL('contracts/msgr-23-20-desktop.yaml', root), 'utf8');
-  const storyPostList = [...(storyPost.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const storyPostList = own([...(storyPost.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(storyPostList, ['stories.post']);
   // MSGR-23.22-DESKTOP: the story custom lists, right after posting.
   const storyMedia = await readFile(new URL('contracts/story-media-capabilities.yaml', root), 'utf8');
-  const storyMediaList = [...(storyMedia.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const storyMediaList = own([...(storyMedia.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(storyMediaList, ['stories.postMedia', 'stories.ownMedia']);
   const storyLists = await readFile(new URL('contracts/msgr-23-22-desktop.yaml', root), 'utf8');
-  const storyListsList = [...(storyLists.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const storyListsList = own([...(storyLists.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(storyListsList, ['stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList']);
-  const storyGroupsList = [...((await readFile(new URL('contracts/msgr-23-10-desktop.yaml', root), 'utf8')).match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]); // MSGR-23.10-DESKTOP
+  const storyGroupsList = own([...((await readFile(new URL('contracts/msgr-23-10-desktop.yaml', root), 'utf8')).match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])); // MSGR-23.10-DESKTOP
   assert.deepEqual(storyGroupsList, ['stories.groupAudiences', 'stories.groupAudience']);
   // MSGR-16.1-DESKTOP: the Privacy screen.
   const privacy = await readFile(new URL('contracts/msgr-16-1-desktop.yaml', root), 'utf8');
-  const privacyList = [...(privacy.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const privacyList = own([...(privacy.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   // MSGR-19.6-DESKTOP: the in-window reaction notification feed.
   const notify = await readFile(new URL('contracts/msgr-19-6-desktop.yaml', root), 'utf8');
-  const notifyList = [...(notify.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const notifyList = own([...(notify.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   const profiles = await readFile(new URL('contracts/msgr-15-18-desktop.yaml', root), 'utf8');
-  const profilesList = [...(profiles.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const profilesList = own([...(profiles.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   // MSGR-15.1-DESKTOP: the own-profile editor's three channels.
   const profileEdit = await readFile(new URL('contracts/msgr-15-1-desktop.yaml', root), 'utf8');
-  const profileEditList = [...(profileEdit.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const profileEditList = own([...(profileEdit.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(profileEditList, ['profiles.editView', 'profiles.editSave', 'profiles.pickPicture']);
   // MSGR-15.3-DESKTOP: creating a group and a group chat's info / edit.
   const groups = await readFile(new URL('contracts/msgr-15-3-desktop.yaml', root), 'utf8');
-  const groupsList = [...(groups.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const groupsList = own([...(groups.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(groupsList, ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit']);
   // MSGR-15.4-DESKTOP: a group's members, roles, permissions and Leave.
   const groupMembers = await readFile(new URL('contracts/msgr-15-4-desktop.yaml', root), 'utf8');
-  const groupMembersList = [...(groupMembers.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const groupMembersList = own([...(groupMembers.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(groupMembersList, ['groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave']);
   // MSGR-33.5-DESKTOP: disbanding a group, last in the registry.
   const groupDisband = await readFile(new URL('contracts/msgr-33-5-desktop.yaml', root), 'utf8');
-  const groupDisbandList = [...(groupDisband.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const groupDisbandList = own([...(groupDisband.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(groupDisbandList, ['groups.disband']);
   // MSGR-15.6-DESKTOP: Add members' people and Confirm, appended after groups.disband.
   const groupAdd = await readFile(new URL('contracts/msgr-15-6-desktop.yaml', root), 'utf8');
-  const groupAddList = [...(groupAdd.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const groupAddList = own([...(groupAdd.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(groupAddList, ['groups.addCandidates', 'groups.addMembers']);
-  // MSGR-15.5-DESKTOP: invite links, approval and joining by link, last in the registry.
+  // MSGR-15.5-DESKTOP: invite links, approval and joining by link.
   const groupInvite = await readFile(new URL('contracts/msgr-15-5-desktop.yaml', root), 'utf8');
-  const groupInviteList = [...(groupInvite.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  const groupInviteList = own([...(groupInvite.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(groupInviteList, ['groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join']);
-  assert.deepEqual([...baseList, ...listed('capabilities'), ...updateList, ...linkList, ...unlinkList, ...idleList, ...deliveryList, ...syncList, ...collectionList,
-    ...chatsList, ...searchList, ...layoutList, ...foldersList, ...folderUndoList, ...requestsList, ...messagesList, ...attachmentsList.slice(0, 4), ...videoList, ...attachmentsList.slice(4), ...thumbsList, ...viewerList, ...animationList, ...safetyList, ...linksList, ...receiptsList,
-    ...typingList, ...editList, ...onboardingList, ...actionsList, ...previewList, ...reactionsList, ...pinsList, ...timersList, ...reportList, ...deleteList, ...usernameList,
-    ...blockList, ...aboutList, ...backupsList, ...appearanceList, ...voiceList, ...recordList, ...storiesList, ...storyPostList, ...storyMediaList, ...storyListsList, ...storyGroupsList, ...privacyList, ...notifyList, ...profilesList, ...profileEditList, ...groupsList, ...groupMembersList, ...groupDisbandList, ...groupAddList, ...groupInviteList], Object.keys(capabilities));
+  // MSGR-15.14-DESKTOP: Settings > Calls' device pickers, appended after them.
+  const callsRecord = await readFile(new URL('contracts/msgr-15-14-desktop.yaml', root), 'utf8');
+  const callsList = own([...(callsRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
+  assert.deepEqual(callsList, ['calls.devices', 'calls.device', 'calls.allow', 'calls.choose']);
+  const shotsRecord = await readFile(new URL('contracts/msgr-33-11-desktop.yaml', root), 'utf8'); // MSGR-33.11-DESKTOP: the screenshot requirement's two channels
+  const shotsList = own([...(shotsRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
+  assert.deepEqual(shotsList, ['screenshots.status', 'screenshots.set']);
+  assertOwnedOnce(capabilities, ownedLists);
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });
 test('contract: the canary fixture digest is pinned so the proof inputs cannot drift silently', async () => {

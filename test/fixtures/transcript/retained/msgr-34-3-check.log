@@ -1,0 +1,27 @@
+# MSGR-34.3-DESKTOP: npm run check, whole, on darwin-arm64 (exit 0), after `node scripts/source-evidence.mjs` healed every stale digest set
+
+> msgr-desktop@0.1.0 check
+> npm run typecheck && npm run lint && npm test
+
+> msgr-desktop@0.1.0 typecheck
+> tsc --noEmit
+
+> msgr-desktop@0.1.0 lint
+> node scripts/check-syntax.mjs
+
+node --check: 601/601 files passed
+
+> msgr-desktop@0.1.0 test
+> npm run build && node tools/node-test.mjs
+
+TAP summary of node tools/node-test.mjs (the per-test lines are omitted):
+ℹ tests 3306
+ℹ suites 0
+ℹ pass 3303
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 2
+ℹ duration_ms 955078.561167
+
+Source size at this run: src/renderer/search.js 700 lines (limit 700), src/main/security.ts 696 lines.

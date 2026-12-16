@@ -319,8 +319,14 @@ def supervised_run(argv, *, cwd=None, env=None, timeout=900, mode='read', phase=
     ui = ui_producer = None
     ui_refusal = []  # why a canonical UI runner could not be pinned -> receipt `uiRefusal`
     if resource == 'device' and mode == 'read':
-        from test_ui import prepare_ui
-        argv, ui = prepare_ui(argv, cwd, workspace, env, ui_refusal)
+        import test_ui
+        try:
+            argv, ui = test_ui.prepare_ui(argv, cwd, workspace, env, ui_refusal)
+        except getattr(test_ui, 'NarrowRefusal', ()) as refused:  # never unpinned: an incomplete naming why
+            return _finish(argv, dict(outcome='incomplete', complete=False, exitCode=125, reason=str(refused),
+                                      uiRefusal=str(refused), executionStarted=False, workspace=workspace,
+                                      phase=phase, mode=mode, timings={}),
+                           result_path, [b'', str(refused).encode() + b'\n'], capture_output, text)
         if ui and ui.get('version') == 4:
             ui_producer, ui = ui, None  # execution proof; keep opaque device admission
     # A device reservation is exclusive (both units of the pool). A workspace that cannot boot a
@@ -432,6 +438,10 @@ def supervised_run(argv, *, cwd=None, env=None, timeout=900, mode='read', phase=
     if ui_refusal and not result.get('uiRefusal'):  # as observed by THIS controller (a joined unpinned
         # producer has the same post-prepare command key, so it was unpinned in the same window)
         result['uiRefusal'] = '; '.join(ui_refusal)
+    return _finish(argv, result, result_path, output, capture_output, text)
+
+
+def _finish(argv, result, result_path, output, capture_output, text):
     if result_path:
         atomic(Path(result_path), result)
     completed = subprocess.CompletedProcess(argv, result['exitCode'],

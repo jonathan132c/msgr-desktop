@@ -198,8 +198,8 @@ test('MSGR-15.5 UI: nothing is asked while the page is hidden; the shipped marku
     assert.equal(ui.used('groups.invite').length, before + 1);
     const html = await read('src/renderer/index.html'), script = await read('src/renderer/group-invite.js'), css = await read('src/renderer/groups.css');
     assert.match(html, /<div id="group-invite-row" class="details-row"><span>Invite link<\/span><span id="group-invite-value" class="details-value"><\/span><\/div>/);
-    // MSGR-15.6-DESKTOP's groups-add.js sits between groups-members.js and group-invite.js.
-    assert.match(html, /<script src="\.\/groups-members\.js" defer><\/script>(<script src="\.\/groups-add\.js" defer><\/script>)?<script src="\.\/group-invite\.js" defer><\/script><\/body>/);
+    // MSGR-15.6-DESKTOP's groups-add.js sits between groups-members.js and group-invite.js (later features' scripts may follow it).
+    assert.match(html, /<script src="\.\/groups-members\.js" defer><\/script>(<script src="\.\/groups-add\.js" defer><\/script>)?<script src="\.\/group-invite\.js" defer><\/script>/);
     assert.deepEqual([...new Set([...script.matchAll(/'(groups\.[a-zA-Z]+)'/g)].map((m) => m[1]))].sort(), ['groups.inviteApproval', 'groups.inviteSet', 'groups.invite', 'groups.join'].sort());
     assert.doesNotMatch(script, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|Function\(|require\(|import\(/, 'text is written with textContent only');
     assert.doesNotMatch(css.slice(css.lastIndexOf('/* MSGR-15.5-DESKTOP: the invite link panel'), css.lastIndexOf('.group-live {')).replace(/^\/\*[\s\S]*?\*\//, ''),/#[0-9a-fA-F]{3,8}\b|\b\d+(?:\.\d+)?(?:px|rem|em)\b/, 'groups.css gained no literal colour or length');

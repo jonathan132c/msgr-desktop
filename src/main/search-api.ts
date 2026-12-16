@@ -59,8 +59,10 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
   notice: string | null }>;
 /** `sequence` is the whole chat's append frontier, including slots outside the window and tombstones. `focus` is the
  * index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
- * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed). */
-export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string; sequence: number }>;
+ * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed).
+ * MSGR-34.3-DESKTOP: `before` is the send time of the live message just before the window (null = the window starts at the
+ * conversation's first message), the previous message of row 0 for the time-gap rule (time-gaps.ts). */
+export type Transcript = Readonly<{ messages: readonly TranscriptMessage[]; focus: number; revision: string; sequence: number; before: number | null }>;
 export interface SearchStore {
   get(namespace: Namespace, id: string): unknown;
   put(namespace: Namespace, id: string, value: unknown, batch?: RecordingBatch): Promise<void>;
@@ -82,6 +84,8 @@ export interface MessageSearch {
   transcript(chatRef: string, messageRef: string | null): Transcript | null;
   /** MSGR-14.4-DESKTOP: one LIVE (not deleted, pruned or expired), non-view-once message of the chat `chatRef` by its opaque ref, else null. */
   quotable(chatRef: string, messageRef: string): TranscriptMessage | null;
+  /** MSGR-33.11-DESKTOP: `messageRef` is a LIVE message of the chat `chatRef`, view-once and system rows included (the lock's lookup); builds no view. */
+  holds(chatRef: string, messageRef: string): boolean;
   /** Main-process only: identity of the current live derive (store, writes and natural expiry); builds no transcript window. */
   liveToken(chatRef: string): symbol | null;
   /** The typed production writer of message history and its index; resolves to how many messages were new. */

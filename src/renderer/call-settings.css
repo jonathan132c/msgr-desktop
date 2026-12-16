@@ -1,0 +1,19 @@
+/* Settings > Calls (MSGR-15.14-DESKTOP): the ONE place for this section's visual values. Named gap: the design of record has no
+   calls-settings artboard (Desktop.dc.html and DesktopSettings.dc.html carry no microphone, speaker or camera row), so nothing here
+   invents a layout: the three rows are the existing settings card and its 52 px row (settings.css .settings-card / .settings-row),
+   the Choose button is the shared .devices-button, and only the named values below are added, each swappable for a design-system
+   token later. Every colour and space is a var() from tokens.css. */
+:root {
+  --call-target: var(--size-control); /* the minimum target of a button and a picker (tokens.css's shared 44 px control) */
+  --call-controls-gap: var(--space-3);
+  --call-picker-min: 12rem;     /* a picker never collapses below a readable device name */
+}
+.call-row { flex-wrap: wrap; }
+.call-name { font-weight: 600; }
+.call-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--call-controls-gap); min-width: 0; }
+.call-choose, .call-device { min-height: var(--call-target); box-sizing: border-box; }
+.call-device { min-width: var(--call-picker-min); max-width: 100%; padding: 0 var(--space-3); border: 1px solid var(--color-line); border-radius: var(--settings-item-radius);
+  background: var(--color-neutral-fade); color: inherit; font: inherit; }
+.call-device[hidden] { display: none; }
+.call-device:focus-visible, .call-choose:focus-visible { outline: var(--settings-focus-ring) solid var(--color-accent); outline-offset: var(--settings-focus-offset); }
+#calls[data-state="denied"] #calls-status, #calls[data-state="unavailable"] #calls-status { color: var(--color-text); }

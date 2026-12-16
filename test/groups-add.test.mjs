@@ -8,12 +8,14 @@
 // revocation stored locally, answered 403 or answered 409 adds nobody. Every wait is on a production settled() signal, bounded and named.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { accountNamespace, accountStateFormat, accountStateRecordId, readAccountState } from '../dist/main/account-sync-reducers.js';
+import { blockDecides } from '../dist/main/messages-policy.js';
 import { readApplied } from '../dist/main/sync.js';
 import { alice, bob, bookClub, groupsFixture } from './fixtures/groups/state.mjs';
-import { GROUP, add, addDora, addPeople, candidates, chatOf, countLinkedReads, dora, keysFor, laneLog, local, noticeRows, pick, setStored, word } from './fixtures/groups/add-helpers.mjs';
+import { GROUP, add, addDora, addPeople, candidates, chatOf, countConversationReads, countLinkedReads, dora, keysFor, laneLog, local, noticeRows, pick, setStored, word } from './fixtures/groups/add-helpers.mjs';
 
 // Loaded dynamically so the pre-fix base (no groups-add module) still loads this file and each test goes red on its own (fixtures/groups/prefix-red-msgr-15-6.mjs).
-const { addRecordId, addedRowText, mayAdd, readAddRecord, recency } = await import('../dist/main/groups-add.js').catch(() => ({}));
+const { addRecordId, addedRowText, maxAddRows, mayAdd, readAddRecord, recency } = await import('../dist/main/groups-add.js').catch(() => ({}));
 const refused = /capability refused|group refused/;
 
 test('MSGR-15.6 text rules: first names joined as the phone says them; recency on the injected local clock, weeks Monday to Sunday', () => {
@@ -351,5 +353,78 @@ test('MSGR-15.6 AC2: a revocation stored after the dialog opened refuses Confirm
     await x.settled('409');
     assert.deepEqual([x.group(bookClub).members.some((m) => m.aci === alice), x.group(bookClub).permissions.addMembers, noticeRows(x).length, items.length], [false, 'admins', 0, 0]);
     assert.deepEqual([(await x.call('groups.members', { ref, stamp: '' })).add, (await candidates(x, ref)).allowed], [false, false], 'and the dialog now says so');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.247 N1: the disband wipe clears a group-add journal naming the disbanded group, and resume() asks the relay nothing after it', async () => {
+  const x = await groupsFixture();
+  try {
+    const store = x.f.h.store(), ref = await x.ref(GROUP), before = x.group(bookClub), answer = await candidates(x, ref);
+    x.relay.mode.patch = 'lost';
+    assert.equal((await add(x, ref, pick(answer, 'recent', 'Alice Liddell'))).state, 'offline');
+    assert.deepEqual(readAddRecord(store), { format: 'msgr-group-add/1', groupId: bookClub, revision: before.revision, added: [alice] }, 'journalled, kept on no answer');
+    assert.equal(await x.f.groupWipe.wipe(bookClub), 'wiped');
+    assert.equal(readAddRecord(store), null, 'the journal naming the wiped group is gone');
+    assert.equal(store.get('inbox', 'group-add'), null);
+    const gets = x.relay.used('GET').length;
+    assert.equal(await x.members.resume(), null, 'nothing to settle');
+    await x.settled('resumed after the wipe');
+    assert.equal(x.relay.used('GET').length, gets, 'resume asked the relay nothing');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.247 control: a group-add journal naming ANOTHER group survives the disbanded group\'s wipe', async () => {
+  const y = await groupsFixture();
+  try {
+    const store = y.f.h.store(), other = { format: 'msgr-group-add/1', groupId: '0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00', revision: 1, added: [alice] };
+    await store.put('inbox', 'group-add', other);
+    assert.equal(await y.f.groupWipe.wipe(bookClub), 'wiped');
+    assert.deepEqual(store.get('inbox', 'group-add'), other);
+  } finally { await y.cleanup(); }
+});
+
+test('MSGR-11.247 N2: the block check is linear in the conversations, not people x conversations', async () => {
+  const x = await groupsFixture();
+  try {
+    await addPeople(x, Array.from({ length: 40 }, (_, i) => `Person ${i}`));
+    const ref = await x.ref(GROUP), counter = countConversationReads(x), length = readApplied(x.f.h.store()).conversations.length;
+    const answer = await candidates(x, ref);
+    assert.equal(answer.rows.filter((r) => r.tab === 'recent' && r.name.startsWith('Person ')).length, 40, 'every person offered');
+    assert.ok(counter.n > 0, 'the counter sees the reads');
+    assert.ok(counter.n <= 3 * length, `${counter.n} conversation reads for ${length} conversations and 40 people`);
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.247 N2 cap: the cap comes before the work, so only the people the dialog offers are asked about (the shots read)', async () => {
+  const x = await groupsFixture();
+  try {
+    // Unpadded names sort as the conversation ids do, so both tabs drop the same last few people.
+    const total = maxAddRows + 5;
+    await addPeople(x, Array.from({ length: total }, (_, i) => `Person ${i}`));
+    const asked = [];
+    x.dialog.shots = { allowsShots: (list) => { asked.push([...list]); return new Set(); } };
+    const ref = await x.ref(GROUP), answer = await candidates(x, ref), offered = new Set(answer.rows.map((r) => r.ref));
+    const persons = new Set(answer.rows.filter((r) => r.name.startsWith('Person ')).map((r) => r.ref));
+    assert.equal(answer.rows.filter((r) => r.tab === 'recent').length, maxAddRows, 'Recent chats is capped, as before');
+    assert.ok(persons.size < total, `the cap dropped someone (${persons.size} of ${total} offered)`);
+    assert.equal(asked.length, 1, 'ONE shots read');
+    assert.equal(asked[0].length, offered.size, 'asked about exactly the people offered, nobody the cap dropped');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-11.247 control: the block decisions are the shared rule\'s (the account state\'s key decides when it exists, else the conversation flag)', async () => {
+  const x = await groupsFixture();
+  try {
+    const store = x.f.h.store(), ref = await x.ref(GROUP);
+    for (const [flag, key] of [[false, undefined], [true, undefined], [true, '0'], [false, '1'], [false, '0']]) {
+      const a = readApplied(store);
+      await store.put('profile', 'linked-state', { ...a, conversations: a.conversations.map((c) => (c.id === 'conv-alice' ? { ...c, blocked: flag } : c)) });
+      const versions = { ...readAccountState(store).versions };
+      if (key === undefined) delete versions[`block:${alice}`]; else versions[`block:${alice}`] = [1, key];
+      await store.put(accountNamespace, accountStateRecordId, { format: accountStateFormat, versions });
+      const offered = !blockDecides(readAccountState(store).versions, readApplied(store).conversations, alice);
+      const rows = (await candidates(x, ref)).rows.filter((r) => r.name === 'Alice Liddell');
+      assert.deepEqual(rows.map((r) => r.tab).sort(), offered ? ['contacts', 'recent'] : [], `flag ${flag}, key ${key}`);
+    }
   } finally { await x.cleanup(); }
 });

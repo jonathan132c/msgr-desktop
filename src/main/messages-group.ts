@@ -1,7 +1,7 @@
 import { maxBatchMessages, type SendAnswer } from './delivery-codec.js';
 import type { PeerSessions } from './link-native.js';
 import type { MessagePorts, MessageRefusal } from './messages-api.js';
-import type { PeerGroupDisband, PeerGroupKey, PeerStory } from './messages-codec.js';
+import type { PeerGroupDisband, PeerGroupKey, PeerScreenshotLock, PeerScreenshotPolicy, PeerStory } from './messages-codec.js';
 import { device, type Progress } from './messages-progress.js';
 import { readApplied, type Ready } from './sync.js';
 
@@ -14,10 +14,19 @@ import { readApplied, type Ready } from './sync.js';
  * (MSGR-23.4-DESKTOP), a groupDisband to group-disband.ts received(). A refusal word, or null (kept or dropped silently); a missing port
  * or a rejection is `unavailable`. Writes no history, activity or receipt itself. MSGR-15.5-DESKTOP: a groupKey goes to the link joiner's
  * journal (groups-join.ts keyOffered), only from a 1:1 envelope (inside a group envelope it is `unsupported`).
+ * MSGR-33.11-DESKTOP: a screenshotPolicy / screenshotLock goes to the `screenshots` port ONLY from a 1:1 envelope (a group tag is `unsupported`,
+ * nothing changes); a lock is the sending DEVICE's report, so `deviceId` (the envelope's source device) rides with it.
  */
-export async function handOffDocument(ports: Pick<MessagePorts, 'stories' | 'groupDisband' | 'groupJoins'>, aci: string, doc: PeerStory | PeerGroupDisband | PeerGroupKey,
-  groupTag: string | null): Promise<MessageRefusal | null> {
+export async function handOffDocument(ports: Pick<MessagePorts, 'stories' | 'groupDisband' | 'groupJoins' | 'screenshots'>, aci: string,
+  doc: PeerStory | PeerGroupDisband | PeerGroupKey | PeerScreenshotPolicy | PeerScreenshotLock, groupTag: string | null, deviceId = 0): Promise<MessageRefusal | null> {
   try {
+    if (doc.kind === 'screenshotPolicy' || doc.kind === 'screenshotLock') {
+      if (groupTag !== null) return 'unsupported';
+      const screenshots = ports.screenshots();
+      if (!screenshots) return 'unavailable';
+      if (doc.kind === 'screenshotPolicy') await screenshots.received(aci, doc); else await screenshots.lockReceived(aci, deviceId, doc);
+      return null;
+    }
     if (doc.kind === 'groupKey' && groupTag !== null) return 'unsupported';
     const result = doc.kind === 'story' ? await ports.stories?.()?.accept(aci, doc, groupTag) : doc.kind === 'groupKey' ? await ports.groupJoins?.()?.keyOffered(aci, doc)
       : await ports.groupDisband?.()?.received(aci, doc, groupTag);
@@ -31,11 +40,25 @@ export async function windowed<T, R>(items: readonly T[], limit: number, fn: (it
   return out;
 }
 export type Applied = ReturnType<typeof readApplied>;
+type AppliedGroup = NonNullable<Applied>['groups'][number];
+type AppliedConversation = NonNullable<Applied>['conversations'][number];
+/** THE active-member rule (one definition, so activeIn and activeGroupIndex cannot drift): the group and its unblocked conversation exist and `aci` is a non-pending member. */
+const activeMember = (group: AppliedGroup | undefined, conv: AppliedConversation | undefined, aci: string): boolean =>
+  !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
 /** `aci` is an active (not pending) member of the synced group `groupId`, whose conversation is not blocked. */
-export const activeIn = (applied: Applied, groupId: string | null | undefined, aci: string): boolean => {
-  const group = applied?.groups.find((g) => g.groupId === groupId), conv = applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId);
-  return !!group && !!conv && !conv.blocked && group.members.some((m) => m.aci === aci && m.role !== 'pending');
-};
+export const activeIn = (applied: Applied, groupId: string | null | undefined, aci: string): boolean =>
+  activeMember(applied?.groups.find((g) => g.groupId === groupId), applied?.conversations.find((c) => c.kind === 'group' && c.groupId === groupId), aci);
+/**
+ * MSGR-11.244-DESKTOP nit 2: activeIn / the group lookup for MANY groups over one applied state: the groups and the group conversations
+ * are indexed ONCE (first one wins, as Array.find does, so a duplicate id answers what activeIn answers), then each question is two map
+ * reads and the shared rule, not a scan of both arrays.
+ */
+export function activeGroupIndex(applied: NonNullable<Applied>): Readonly<{ group(groupId: string): AppliedGroup | undefined; active(groupId: string, aci: string): boolean }> {
+  const groups = new Map<string, AppliedGroup>(), conversations = new Map<string, AppliedConversation>();
+  for (const g of applied.groups) if (!groups.has(g.groupId)) groups.set(g.groupId, g);
+  for (const c of applied.conversations) if (c.kind === 'group' && typeof c.groupId === 'string' && !conversations.has(c.groupId)) conversations.set(c.groupId, c);
+  return Object.freeze({ group: (groupId: string) => groups.get(groupId), active: (groupId: string, aci: string) => activeMember(groups.get(groupId), conversations.get(groupId), aci) });
+}
 /**
  * MSGR-22.3-DESKTOP: the conversation a received typing naming `groupId` goes to: the synced group's own conversation, only when
  * the sender `aci` is an active member of that synced, unblocked group and, for a group envelope (`envelopeGroup`), the envelope

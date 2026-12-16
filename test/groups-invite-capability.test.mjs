@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import * as boundaryModule from '../dist/main/groups-invite-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { alice, bookClub, groupsFixture } from './fixtures/groups/state.mjs';
+import { assertPreloadRun, assertRegistryRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const refused = /capability refused/;
@@ -17,8 +18,9 @@ const change = { schemaVersion: 'number', state: 'string' };
 const entry = 'file:///app/dist/renderer/index.html';
 const lines = async (path) => (await read(path)).split('\n').length - 1;
 
-test('the registry gains exactly the six invite channels LAST: opaque refs and closed words in, words and one bounded link out; no identifier-shaped field', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-6), channels);
+test('the registry gains exactly the six invite channels, together and in order: opaque refs and closed words in, words and one bounded link out; no identifier-shaped field', async () => {
+  // MSGR-17.15-DESKTOP: pinned by name as one run (capability-pin.mjs), never by position from the registry's end.
+  assertRegistryRun(capabilities, channels, 'the six invite channels');
   assert.deepEqual(capabilities['groups.invite'], { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', manage: 'boolean', enabled: 'boolean', approval: 'boolean', link: 'string' } });
   assert.deepEqual(capabilities['groups.inviteSet'], { request: { ref: 'string', action: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.inviteApproval'], { request: { ref: 'string', on: 'boolean' }, response: change });
@@ -33,9 +35,9 @@ test('the registry gains exactly the six invite channels LAST: opaque refs and c
   assert.deepEqual(Object.keys(boundaryModule), ['groupInviteBoundary']);
 });
 
-test('the preload lists them last, main.ts composes ONE service statement over the one lane and origin, and the connect, settle and boundary lines carry them', async () => {
+test('the preload lists them as one run, main.ts composes ONE service statement over the one lane and origin, and the connect, settle and boundary lines carry them', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts'), messages = await read('src/main/messages.ts');
-  assert.match(preload, /'groups\.disband',\n {2}'groups\.addCandidates', 'groups\.addMembers',\n {2}'groups\.invite', 'groups\.inviteSet', 'groups\.inviteApproval', 'groups\.approve', 'groups\.refuse', 'groups\.join'\]\);/);
+  assertPreloadRun(preload, channels, 'the preload bridges the six invite channels together, in registry order');
   assert.match(main, /const \{ members: groupMembers, invites: groupInvites, joins: groupJoins \} = createGroupServices\(/);
   assert.match(main, /connected: \(\) => \{[^\n]*void groupInvites\.resume\(\); void groupJoins\.resume\(\);/, 'journalled hand-offs and joins are retried on every authenticated (re)connect');
   assert.match(main, /stories: \(\) => stories, groupDisband: \(\) => groupDisband, groupJoins: \(\) => groupJoins,/, 'messages.ts reads the joiner\'s journal through the one port');

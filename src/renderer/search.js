@@ -404,10 +404,10 @@
       emojiMark(n, m); return n; // after an edit or a taken send's first quote, the tag follows the current text
     }).filter((n) => n !== null);
     // Only unanswered bubbles stay after the authoritative rows. A confirmed absent row is gone, including its text.
-    const ordered = own ? [...nodes, ...pendingFor(shownRef)] : nodes, wanted = new Set(ordered);
+    const ordered = window.msgrTimeGaps.place(own ? [...nodes, ...pendingFor(shownRef)] : nodes, answers, log), wanted = new Set(ordered); // MSGR-34.3: + a separator above each `pause` row
     for (const n of Array.from(log.children)) if (!wanted.has(n)) { n.remove(); changed = true; }
     ordered.forEach((n, i) => { if (log.children[i] !== n) { log.insertBefore(n, log.children[i] ?? null); changed = true; } });
-    return changed;
+    return changed || ordered.changed === true;
   };
   // MSGR-21.3-DESKTOP arrivals: a row new to a re-derive of the SAME live, visible window read at the newest (arrivalsIn) gets
   // data-arrived + data-arrive-delay (0 / 70 / 140 ms; workspace.css reads it with attr()), after this chat's #typing data-out (kept
@@ -452,9 +452,9 @@
     if (failed) { transcript.replaceChildren(); transcript.dataset.state = 'unavailable'; transcript.dataset.live = 'false'; transcript.dataset.load = String(mine); return; }
     const newest = newestOwn(answers), group = rowFor(chatRef)?.dataset.kind === 'group'; // MSGR-6.11: chats.js paints chats.list `kind` on the row
     if (messageRef === '') { transcript.replaceChildren(...new Set([...keptSends, ...pendingFor(chatRef)])); reconcile(answers); }
-    else transcript.replaceChildren(...answers.map((m, i) => bubble(m, i === newest, group)));
+    else transcript.replaceChildren(...window.msgrTimeGaps.place(answers.map((m, i) => bubble(m, i === newest, group)), answers, transcript));
     applied = seen;
-    const target = messageRef !== '' && Number.isInteger(o.focus) && o.focus >= 0 ? transcript.children[o.focus] ?? null : null;
+    const target = messageRef !== '' && Number.isInteger(o.focus) && o.focus >= 0 ? Array.from(transcript.children).find((n) => n.dataset.messageRef === str(answers[o.focus]?.messageRef)) ?? null : null; // by ref: separators shift indices
     if (target !== null) {
       target.dataset.highlighted = 'true';
       target.scrollIntoView({ block: 'center' });

@@ -10,6 +10,9 @@ import assert from 'node:assert/strict';
 import { contrastRatio } from '../design/tokens/validate.mjs';
 import { loadCascade, norm, resolve, topSplit } from './fixtures/tokens/css-cascade.mjs';
 import { accentFadeExpected } from './layout/accent-fade.mjs';
+import { layoutDigest, reportsDir as reportsBase } from './layout/evidence.mjs';
+import { digestDir } from './evidence-dir.mjs';
+import { readFile, readdir } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const cascade = await loadCascade(root);
@@ -22,16 +25,16 @@ const bgOf = (file, selector, ctx) => computed(file, selector, 'background', ctx
 
 // Every control, chip, card and bubble that now rests on the fade: [file, selector, the token its label is painted in (null = inherited)].
 const converted = [
-  ['workspace.css', '.multi-toggle', 'text'], ['workspace.css', '.chip', 'text'], ['workspace.css', '.msg-bubble', null], ['workspace.css', '.button-icon', 'text'],
+  ['workspace.css', '.multi-toggle', 'text'], ['workspace.css', '.chip', 'text'], ['workspace.css', '.button-icon', 'text'],
   ['workspace.css', '.pinned', 'text'], ['workspace.css', '.chat-requests', 'text'], ['workspace.css', '.stories-mine', null], ['workspace.css', '.chat-row-add', 'accent'],
   ['workspace.css', '.composer-preview-generate', 'text'], ['workspace.css', '.stories-settings', 'text'], ['username.css', '.username-reset', 'text'],
   ['settings.css', '.settings-choice', 'text'], ['link.css', '.devices-button', 'text'], ['contact-profile.css', '.cp-action', 'accent'],
   ['workspace.css', '.composer-cancel', 'text'], ['workspace.css', '.msg-voice-speed', 'text'], ['workspace.css', '.timer-option', 'text'], ['story-compose.css', '.story-link-add', 'text']];
 
-test('MSGR-27.6 AC1: the Multi button, an unselected folder chip and a received message bubble resolve to --neutral-fade in every System / Light / Dark context', () => {
+test('MSGR-27.6 AC1: the Multi button and an unselected folder chip resolve to --neutral-fade in every System / Light / Dark context (MSGR-27.15: the received bubble is the recv fade, test/received-bubble.test.mjs)', () => {
   assert.equal(contexts.length, 6);
   for (const ctx of contexts) {
-    for (const [file, selector] of [['workspace.css', '.multi-toggle'], ['workspace.css', '.chip'], ['workspace.css', '.msg-bubble']]) {
+    for (const [file, selector] of [['workspace.css', '.multi-toggle'], ['workspace.css', '.chip']]) {
       assert.equal(bgOf(file, selector, ctx), fadeOf(ctx), `${ctx.name}: ${selector} is the theme's neutral-1 to neutral-2 fade`);
       assert.equal(fadeOf(ctx), stops[ctx.mode]);
     }
@@ -72,12 +75,41 @@ test('MSGR-27.6 AC2: primary and muted text meet 4.5:1 against both stops of the
     assert.equal(computed(file, selector, 'color', ctx), norm(hexOf(ctx, token)), `${ctx.name}: ${selector} label colour`);
     for (const stop of ['neutral-1', 'neutral-2']) assert.ok(contrastRatio(hexOf(ctx, token), hexOf(ctx, stop)) >= 4.5, `${ctx.name}: ${selector} ${token} on ${stop}`);
   }
-  // Inherited / meta inks on the received bubble and My story card: the bubble declares no colour of its own (page text), meta and sub lines are muted.
+  // Inherited / meta inks: the received bubble (now the recv fade, MSGR-27.15) declares no colour of its own and its meta is recv-muted;
+  // the plain meta and My story card's sub line are muted. The author line and mention inks are checked below on the recv stops.
   assert.equal(declared('workspace.css', '.msg-bubble', 'color'), null);
+  assert.match(declared('workspace.css', '.msg-bubble .msg-meta', 'color').value, /var\(--color-recv-muted\)/);
   assert.match(declared('workspace.css', '.msg-meta', 'color').value, /var\(--color-muted\)/);
   assert.match(declared('workspace.css', '.stories-mine-sub', 'color').value, /var\(--color-muted\)/);
-  for (const ctx of contexts) for (const name of ['ink-blue', 'accent']) for (const stop of ['neutral-1', 'neutral-2'])
-    assert.ok(contrastRatio(ctx.vars[`--color-${name}`], ctx.vars[`--color-${stop}`]) >= 4.5, `${ctx.name}: ${name} (author line, mention) on ${stop}`);
+  // MSGR-11.256-DESKTOP nit 3: the author line (ink-blue) and the mention (accent) sit on the RECEIVED bubble, so they are judged on
+  // its recv-1 / recv-2 stops (read from the bubble's declared fade, never the neutral ones, which no bubble rests on since MSGR-27.15).
+  assert.deepEqual(authorInkFindings(cascade), []);
+});
+
+/** The author-line and mention inks on the stops of the surface they sit on, as a list of failures (empty = green). */
+function authorInkFindings(c) {
+  const bubble = c.declared('workspace.css', '.msg-bubble', 'background')?.value ?? '';
+  const fadeName = /^var\(--color-([\w-]+)\)$/.exec(bubble)?.[1];
+  const stopNames = (artifact.gradient[fadeName]?.stops ?? []).map((s) => /^\{color\.([\w-]+)\}$/.exec(s.ref)?.[1]);
+  if (stopNames.length !== 2 || stopNames.some((n) => !n)) return [`the received bubble background ${bubble} names no two-stop fade`];
+  const out = [], hexOf = (ctx, name) => norm(resolve(`var(--color-${name})`, ctx.vars));
+  for (const ctx of c.contexts) for (const [selector, token] of [['.msg-author', 'ink-blue'], ['.mention', 'accent']]) {
+    const ink = c.computed('workspace.css', selector, 'color', ctx);
+    if (ink !== hexOf(ctx, token)) out.push(`${ctx.name}: ${selector} color ${ink}, not --color-${token}`);
+    for (const stop of stopNames) {
+      const ratio = ink ? contrastRatio(ink, hexOf(ctx, stop)) : 0;
+      if (ratio < 4.5) out.push(`${ctx.name}: ${selector} on ${stop} is ${ratio}`);
+    }
+  }
+  return out;
+}
+test('MSGR-11.256 N3: the author line and mention inks meet 4.5:1 on the received bubble\'s recv stops, and a muted author line is refused', async () => {
+  assert.deepEqual(authorInkFindings(cascade), []);
+  assert.equal(contexts.length, 6);
+  // Broken candidate (the red proof: production already complies): the author line on --color-muted is below 4.5:1 on dark recv-1.
+  const css = sheets['workspace.css'], muted = css.replace(/(\.msg-author \{[^}]*?color: )var\(--color-ink-blue\)/, '$1var(--color-muted)');
+  assert.notEqual(muted, css, 'the mutation applied');
+  assert.ok(authorInkFindings(await loadCascade(root, { 'workspace.css': muted })).length > 0, 'a muted author line is refused');
 });
 
 // The inventory sweep (task 2): every plain rule filling a surface / surface-2 / raised background is either converted to the fade
@@ -103,6 +135,7 @@ const exceptions = {
   'workspace.css .msg-thumb': 'image placeholder behind a thumbnail',
   'groups.css .group-add-panel': 'Add members dialog panel', 'groups.css .group-add-tile': 'avatar tile', 'groups.css .group-add-chip-tile': 'avatar tile',
   'groups.css .group-add-selected': 'Add members Selected pane container (its chips are not controls; their Remove buttons are ghost)',
+  'screenshot-lock.css .screenshot-lock-card': 'MSGR-33.11-DESKTOP locked-chat card panel, not clickable', 'screenshot-lock.css .screenshot-banner': 'MSGR-33.11-DESKTOP peer lock banner panel, not clickable',
   'contact-profile.css .cp-block':'destructive label (--color-warn): its 4.5:1 on the fade is not part of the ticket, left flat (named gap)',
 };
 const isNamed = (key) => Object.hasOwn(exceptions, key) || patterns.some(([re]) => re.test(key));
@@ -197,8 +230,8 @@ test('MSGR-27.6 AC4: a disabled neutral-fade control resolves to the flat --rais
   const notList = rule?.selectors.find((s) => s.startsWith('.button-icon:not('));
   assert.ok(notList && ['.chat-search *', '.composer-quote-cancel', '.composer-preview-remove', '.cp-back'].every((s) => notList.includes(s)), 'the ghost variants are excluded');
   assert.match(declared('workspace.css', '.button-accent:disabled', 'background').value, /var\(--color-raised\)/);
-  // press.css still never presses a disabled control (the layer needs :not(:disabled)), and press.js skips it.
-  assert.match(pressCss, /&:is\(:active, \[data-pressed="true"\]\):not\(:disabled\)::after/);
+  // press.css still never presses a disabled control (the layer needs :not(:disabled, [aria-disabled="true"]), MSGR-11.237), and press.js skips it.
+  assert.match(pressCss, /&:is\(:active, \[data-pressed="true"\]\):not\(:disabled, \[aria-disabled="true"\]\)::after/);
 });
 test('MSGR-27.6 AC4: a disabled destructive confirm (.unlink-confirm: Unlink, Leave, Disband, Delete, Report, Block, Discard) keeps its warn fade under on-warn text', () => {
   // No component rule that can reach a disabled .devices-button.unlink-confirm sets its background, so link.css's .unlink-confirm wins.
@@ -246,8 +279,8 @@ skip('MSGR-27.6 AC1: the rest verdict accepts the two stops and refuses a flat b
   for (const theme of ['dark', 'light']) {
     const m = { ...good(theme), selectedChip: accentFadeExpected[theme].image };
     assert.equal(layout.neutralFadeVerdict(theme, m), true);
-    assert.equal(layout.neutralFadeVerdict(theme, { ...m, rows: m.rows.map((r) => (r.name === 'bubble' ? { ...r, image: 'none' } : r)) }), false, 'a flat bubble');
-    assert.equal(layout.neutralFadeVerdict(theme, { ...m, rows: m.rows.slice(0, 3) }), false, 'a control is missing');
+    assert.equal(layout.neutralFadeVerdict(theme, { ...m, rows: m.rows.map((r) => (r.name === 'multi' ? { ...r, image: 'none' } : r)) }), false, 'a flat Multi button');
+    assert.equal(layout.neutralFadeVerdict(theme, { ...m, rows: m.rows.slice(0, 2) }), false, 'a control is missing');
     assert.equal(layout.neutralFadeVerdict(theme, { ...m, system: m.system.map((s) => ({ ...s, images: s.images.map(() => layout.neutralFadeExpected.dark) })) }), false, 'System ignores the OS scheme');
     assert.equal(layout.neutralFadeVerdict(theme, { ...m, selectedChip: layout.neutralFadeExpected[theme] }), false, 'the selected chip lost the accent fade');
   }
@@ -263,5 +296,79 @@ skip('MSGR-27.6 AC4: the disabled verdict accepts a flat, inert button and refus
     assert.equal(layout.disabledCaseVerdict(theme, { ...c, during: flat({ dataPressed: 'true' }) }), false, 'held');
     assert.equal(layout.disabledCaseVerdict(theme, { ...c, signal: false }), false, 'the input never arrived');
     assert.equal(layout.disabledCaseVerdict(theme, { ...c, input: 'mouse', pixels: [{ band: 12, beyond: 0 }, { band: 0, beyond: 0 }, { band: 0, beyond: 0 }, { band: 0, beyond: 0 }] }), false, 'a band painted');
+  }
+});
+skip('MSGR-11.237 N1: the aria-disabled verdict accepts an inert, focused aria-disabled="true" button and refuses a layer, a held state, a band, a silent input and a non-aria case', () => {
+  for (const theme of ['dark', 'light']) {
+    // Unlike a disabled button it keeps focus (the ring is in both readings), so `focused` is not part of the verdict.
+    const inert = (o = {}) => measure(theme, { disabled: false, ariaDisabled: 'true', focused: true, outline: 'auto 1px rgb(1, 2, 3)', image: layout.neutralFadeExpected[theme], ...o });
+    const c = { name: 'multi', input: 'space', signal: true, before: inert(), during: inert() };
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, c), true);
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, input: 'mouse', pixels: [0, 1, 2, 3].map(() => ({ band: 0, beyond: 0 })) }), true);
+    const ring = { outline: 'auto 1px rgb(9, 9, 9)' };
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, during: inert(ring) }), true, 'a key press switches on the UA focus ring: not a press effect');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, input: 'mouse', pixels: [0, 1, 2, 3].map(() => ({ band: 0, beyond: 0 })), during: inert(ring) }), false, 'a mouse press changes no outline');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, during: inert({ layer: layer({ opacity: '1' }) }) }), false, 'a layer drawn');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, during: inert({ dataPressed: 'true' }) }), false, 'held');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, during: inert({ rect: [0, 100, 300, 52] }) }), false, 'a box moved');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, input: 'mouse', pixels: [{ band: 12, beyond: 0 }, { band: 0, beyond: 0 }, { band: 0, beyond: 0 }, { band: 0, beyond: 0 }] }), false, 'a band painted');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, signal: false }), false, 'the input never arrived');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, before: inert({ ariaDisabled: null }) }), false, 'not aria-disabled at all');
+    assert.equal(layout.ariaDisabledCaseVerdict(theme, { ...c, before: inert({ disabled: true }) }), false, 'a `disabled` button is the other case');
+  }
+});
+skip('MSGR-11.237 N1 measured: the current layout digest\'s retained report carries a passing aria-disabled press check, re-derived here for both themes', async () => {
+  const dir = digestDir(reportsBase, await layoutDigest());
+  const names = (await readdir(dir).catch(() => [])).filter((n) => n.endsWith('.json')).sort();
+  assert.ok(names.length > 0, 'no retained layout report for the current layout sources: run `node scripts/source-evidence.mjs`');
+  for (const name of names) {
+    const report = JSON.parse(await readFile(new URL(name, dir), 'utf8'));
+    assert.equal(report.checks.find((c) => c.name === layout.ariaDisabledPressCheck)?.pass, true, `${name}: the aria-disabled press check ran and passed`);
+    for (const theme of ['dark', 'light']) assert.equal(layout.ariaDisabledVerdict(theme, report.measurements.ariaDisabledPress?.[theme]), true, `${name} ${theme}`);
+  }
+});
+
+// ---- MSGR-11.256-DESKTOP nit 1: the received bubble's rest, System mode included, is measured again (recvBubbleCheck). ----
+const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+skip('MSGR-11.256 N1: the expected recv literals are the artifact\'s recv-1 / recv-2 / recv-muted / muted, converted to rgb()', () => {
+  for (const mode of ['dark', 'light']) {
+    const c = (name) => rgbOf(artifact.color[name][mode]);
+    assert.equal(layout.recvFadeExpected[mode], `linear-gradient(135deg, ${c('recv-1')} 0%, ${c('recv-2')} 100%)`, `${mode}: recv fade`);
+    assert.equal(layout.recvMutedExpected[mode], c('recv-muted'), `${mode}: recv-muted`);
+    assert.equal(layout.mutedExpected[mode], c('muted'), `${mode}: muted`);
+  }
+  assert.equal(layout.recvBubbleTarget.selector, '#transcript .msg:not(.msg-own) .msg-bubble');
+  assert.ok(!layout.neutralFadeTargets.some((t) => t.name === layout.recvBubbleTarget.name), 'the neutral matrix keeps the bubble out (MSGR-27.15)');
+});
+skip('MSGR-11.256 N1: the received-bubble verdict accepts a good measurement and refuses the 27.15-era bubble, a System that ignores the OS, a missing entry, a muted voice ink, a border that does not follow, a changed control and a running animation', () => {
+  const good = (theme) => ({ theme, probe: layout.recvFadeExpected[theme], bubble: { image: layout.recvFadeExpected[theme], border: '0px', running: 0 },
+    voice: { ink: layout.recvMutedExpected[theme], border: layout.recvMutedExpected[theme] }, ownVoice: { ink: layout.mutedExpected[theme], border: layout.mutedExpected[theme] },
+    system: ['dark', 'light'].map((os) => ({ os, probe: layout.recvFadeExpected[os], image: layout.recvFadeExpected[os], voiceInk: layout.recvMutedExpected[os] })) });
+  for (const theme of ['dark', 'light']) {
+    const m = good(theme), other = theme === 'dark' ? 'light' : 'dark';
+    assert.equal(layout.recvBubbleVerdict(theme, m), true);
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, bubble: { ...m.bubble, image: layout.neutralFadeExpected[theme] } }), false, 'the bubble on the neutral fade');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, bubble: { ...m.bubble, image: layout.recvFadeExpected[other] } }), false, 'the other theme\'s fade');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, system: m.system.map((s) => ({ ...s, image: layout.recvFadeExpected.dark })) }), false, 'System ignores the OS scheme');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, system: m.system.map((s) => ({ ...s, voiceInk: layout.mutedExpected[s.os] })) }), false, 'System voice ink on --color-muted');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, system: m.system.slice(0, 1) }), false, 'a System entry is missing');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, system: undefined }), false, 'no System entries');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, voice: { ...m.voice, ink: layout.mutedExpected[theme] } }), false, 'the voice ink on --color-muted (nit 2 regression)');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, voice: { ...m.voice, border: layout.mutedExpected[theme] } }), false, 'the border does not follow the ink');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, ownVoice: { ...m.ownVoice, ink: layout.recvMutedExpected[theme] } }), false, 'the sent-bubble control changed');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, bubble: { ...m.bubble, running: 1 } }), false, 'an animation is still running');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, bubble: { ...m.bubble, border: '1px' } }), false, 'a bubble border');
+    assert.equal(layout.recvBubbleVerdict(theme, { ...m, theme: other }), false, 'the wrong theme');
+    assert.equal(layout.recvBubbleVerdict(theme, undefined), false, 'nothing measured');
+  }
+});
+skip('MSGR-11.256 N1 measured: the current layout digest\'s retained report carries a passing received-bubble check, re-derived here for both themes', async () => {
+  const dir = digestDir(reportsBase, await layoutDigest());
+  const names = (await readdir(dir).catch(() => [])).filter((n) => n.endsWith('.json')).sort();
+  assert.ok(names.length > 0, 'no retained layout report for the current layout sources: run `node scripts/source-evidence.mjs`');
+  for (const name of names) {
+    const report = JSON.parse(await readFile(new URL(name, dir), 'utf8'));
+    assert.equal(report.checks.find((c) => c.name === layout.recvBubbleCheck)?.pass, true, `${name}: the received-bubble check ran and passed`);
+    for (const theme of ['dark', 'light']) assert.equal(layout.recvBubbleVerdict(theme, report.measurements.recvBubble?.[theme]), true, `${name} ${theme}`);
   }
 });

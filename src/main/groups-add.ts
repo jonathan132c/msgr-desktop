@@ -9,7 +9,7 @@ import type { LinkedDeviceContext } from './identity-adapter.js';
 import { blockDecides } from './messages-policy.js';
 import type { PinLane } from './pins.js';
 import type { MessageSearch } from './search.js';
-import { isLowerUuid, type SyncedGroup } from './sync-codec.js';
+import { isLowerUuid, type SyncedConversation, type SyncedGroup } from './sync-codec.js';
 import { readApplied, type SyncStore } from './sync.js';
 
 /**
@@ -24,7 +24,8 @@ import { readApplied, type SyncStore } from './sync.js';
  *     last week | a while ago" on the injected clock; Contacts = the picker contacts offered now ("In your contacts"). A person on the
  *     stored roster (any role, pending included) is `member`, "Already in this group". Each PERSON has ONE opaque per-launch ref
  *     (HMAC-SHA256 of groupId + aci under an in-memory key), the SAME on both tabs, so the dialog's one selection survives a tab
- *     switch; only the ref and display strings cross, never an aci.
+ *     switch; only the ref and display strings cross, never an aci. MSGR-33.8-DESKTOP: each row also carries `allowsShots` (the optional
+ *     shots port's ONE read per call; a throw or a non-Set answer marks nobody).
  *   - add(ref, refs): THE privileged check comes first, from the STORED roster at Confirm time (never the dialog's snapshot): a
  *     caller who may not add answers `forbidden` with ZERO network calls and nothing written, forged IPC included. Every relayed
  *     ref is then re-derived against the candidates computed NOW (an unknown, now-blocked or no-longer-offered ref refuses the call
@@ -40,12 +41,15 @@ import { readApplied, type SyncStore } from './sync.js';
  *     key handed over, the journal ended; a record without them (or 404, or the handler's own not-a-member 403) ends it adding
  *     nothing; unanswered or any other 403 keeps it. An add finding a pending journal settles it first and is `unavailable` when it
  *     cannot. An off-schema journal fails closed and is never overwritten.
+ * MSGR-11.247-DESKTOP nit 2: derive() checks the block rule in O(1) per person (the flagged direct conversations indexed by peer once per
+ * derive, blockDecides unchanged) and stops each tab at maxAddRows, so the work is linear in the conversations and bounded by the rows
+ * offered. Nit 1: group-wipe.ts's wipe also clears this journal when it names the wiped group.
  * Named residual: a crash after the key was queued but before the journal ended re-sends the key once on resume (harmless).
  * Nothing logs; group keys are zeroed after use.
  */
 export const addRecordId = 'group-add', addFormat = 'msgr-group-add/1';
 export type AddState = 'added' | 'forbidden' | 'stale' | 'invalid' | 'offline' | 'unavailable';
-export type AddRow = Readonly<{ ref: string; name: string; line: string; tab: 'recent' | 'contacts'; member: boolean }>;
+export type AddRow = Readonly<{ ref: string; name: string; line: string; tab: 'recent' | 'contacts'; member: boolean; allowsShots: boolean }>;
 export type AddCandidates = Readonly<{ found: boolean; allowed: boolean; rows: readonly AddRow[] }>;
 export type AddAnswer = Readonly<{ state: AddState; notice: string }>;
 type AddRecord = Readonly<{ format: typeof addFormat; groupId: string; revision: number; added: readonly string[] }>;
@@ -65,6 +69,8 @@ export interface GroupAddPorts {
   history(): Pick<MessageSearch, 'recordMessageHistory'> | null;
   now(): number;
   timer?(fn: () => void, ms: number): () => void;
+  /** MSGR-33.8-DESKTOP: profile.ts allowsShots() (main.ts `() => profiles`); absent, throwing or not answering a Set = nobody. */
+  shots?(): { allowsShots(acis: readonly string[]): ReadonlySet<string> } | null;
 }
 
 export const maxAddRows = 1000, alreadyMember = 'Already in this group', inContacts = 'In your contacts';
@@ -124,15 +130,29 @@ export function createGroupAdder(ports: GroupAddPorts) {
     if (m.kind !== 'group' || !m.groupId) throw refused();
     return m.group ? { group: m.group, names: m.names } : null;
   };
-  /** The shared block rule over ONE read of the account state and the linked state; an unreadable state blocks everyone (fail closed). */
+  /**
+   * The shared block rule over ONE read of the account state and the linked state; an unreadable state blocks everyone (fail closed).
+   * MSGR-11.247-DESKTOP nit 2: blockDecides reads only the direct conversations naming the asked aci, so each peer's flagged ones are
+   * grouped once per derive and every check is O(1) with the very same answer (not O(conversations) per person).
+   */
   const blockReader = (r: Ready): ((aci: string) => boolean) => {
     try {
-      const versions = readAccountState(r.store).versions, conversations = readApplied(r.store)?.conversations ?? [];
-      return (aci) => { try { return blockDecides(versions, conversations, aci); } catch { return true; } };
+      const versions = readAccountState(r.store).versions, flagged = new Map<string, SyncedConversation[]>();
+      for (const c of readApplied(r.store)?.conversations ?? []) {
+        if (c.kind !== 'direct' || !c.blocked || c.recipientAci === undefined) continue;
+        const peers = flagged.get(c.recipientAci);
+        if (peers) peers.push(c); else flagged.set(c.recipientAci, [c]);
+      }
+      return (aci) => { try { return blockDecides(versions, flagged.get(aci) ?? [], aci); } catch { return true; } };
     } catch { return () => true; }
   };
   type Person = { ref: string; aci: string; name: string };
-  /** The people the dialog offers NOW (one entry per person): the recent direct chats, newest first, then the offered contacts. */
+  /**
+   * The people the dialog offers NOW (one entry per person): the recent direct chats, newest first, then the offered contacts.
+   * MSGR-11.247-DESKTOP nit 2: each tab stops at maxAddRows, the rows candidates() offers, so nobody past the cap is checked,
+   * ref'd, asked about (the shots read) or accepted by add(): a ref for a person ranked past it on BOTH tabs was never handed out
+   * and is now refused whole like any no-longer-offered ref.
+   */
   function derive(r: Ready, group: SyncedGroup) {
     const recent: (Person & { at: number | null })[] = [], contacts: Person[] = [], seen = new Set<string>();
     const refOf = (aci: string) => personRef(group.groupId, aci);
@@ -140,6 +160,7 @@ export function createGroupAdder(ports: GroupAddPorts) {
     const direct = ports.chats().members().filter((m) => m.row.kind === 'direct' && m.aci !== null && m.aci !== r.aci)
       .sort((a, b) => (b.row.lastActivityAt ?? -1) - (a.row.lastActivityAt ?? -1));
     for (const m of direct) {
+      if (recent.length >= maxAddRows) break;
       const aci = m.aci as string;
       if (seen.has(aci) || blocked(aci)) continue;
       seen.add(aci);
@@ -148,12 +169,13 @@ export function createGroupAdder(ports: GroupAddPorts) {
     const offered = ports.chats().contacts(), acis = ports.chats().offeredAcis(offered.map((c) => c.ref));
     if (acis) {
       const done = new Set<string>();
-      offered.forEach((c, i) => {
+      for (const [i, c] of offered.entries()) {
+        if (contacts.length >= maxAddRows) break;
         const aci = acis[i] as string;
-        if (aci === r.aci || done.has(aci) || blocked(aci)) return;
+        if (aci === r.aci || done.has(aci) || blocked(aci)) continue;
         done.add(aci);
         contacts.push({ ref: refOf(aci), aci, name: clamp(c.name) });
-      });
+      }
     }
     const byRef = new Map<string, string>();
     for (const p of [...recent, ...contacts]) byRef.set(p.ref, p.aci);
@@ -237,11 +259,17 @@ export function createGroupAdder(ports: GroupAddPorts) {
       if (!mayAdd(group, r.aci)) return Object.freeze({ found: true, allowed: false, rows: Object.freeze([]) });
       const roster = new Set(group.members.map((m) => m.aci)), now = ports.now();
       const { recent, contacts } = derive(r, group);
+      // MSGR-33.8-DESKTOP: ONE allowsShots() read over the deduped people (chats-boundary.ts's rule); only a Set answer marks anyone.
+      let shots: ReadonlySet<string> = new Set();
+      try {
+        const answer = ports.shots?.()?.allowsShots([...new Set([...recent, ...contacts].map((p) => p.aci))]);
+        if (answer instanceof Set) shots = answer;
+      } catch { /* nobody shows the dot */ }
       const rows: AddRow[] = [
         ...recent.slice(0, maxAddRows).map((p) => ({ ref: p.ref, name: p.name, tab: 'recent' as const, member: roster.has(p.aci),
-          line: roster.has(p.aci) ? alreadyMember : recency(p.at, now) })),
+          line: roster.has(p.aci) ? alreadyMember : recency(p.at, now), allowsShots: shots.has(p.aci) })),
         ...contacts.slice(0, maxAddRows).map((p) => ({ ref: p.ref, name: p.name, tab: 'contacts' as const, member: roster.has(p.aci),
-          line: roster.has(p.aci) ? alreadyMember : inContacts })),
+          line: roster.has(p.aci) ? alreadyMember : inContacts, allowsShots: shots.has(p.aci) })),
       ].map((row) => Object.freeze(row));
       return Object.freeze({ found: true, allowed: true, rows: Object.freeze(rows) });
     },

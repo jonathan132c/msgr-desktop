@@ -104,6 +104,8 @@
     if (to !== ref) return;
     renderName(p && p.found === true ? p.name : row?.dataset.title || 'Unknown');
     renderRows(p); renderTimer();
+    // MSGR-33.8-DESKTOP: the large avatar wears the screenshot dot when profiles.view says this person allows screenshots.
+    window.msgrShotsDot?.mark(avatar, p !== null && p.found === true && p.allowsShots === true, displayed, 'hidden');
     if (screen() === 'profile') paint(p); else release();
     panel.dataset.loads = String(++loads);
   };

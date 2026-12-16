@@ -41,7 +41,7 @@ export function groupRelay(f, { own, accounts }) {
       if (!b.members.every((m) => accounts.includes(m.aci))) return json(400, error('VALIDATION_FAILED'));
       const id = randomUUID();
       relay.groups.set(id, { revision: 1, members: [{ aci: own, role: 'admin' }, ...b.members], permissions: b.permissions,
-        stateCiphertext: b.stateCiphertext, inviteLinkApproval: b.inviteLinkApproval ?? false });
+        stateCiphertext: b.stateCiphertext, inviteLinkApproval: b.inviteLinkApproval ?? false, blockScreenshotters: b.blockScreenshotters ?? false });
       f.rosters.set(id, [own, ...b.members.map((m) => m.aci)]);
       if (relay.mode.create === 'lost') return Promise.reject(new Error('request failed'));
       if (relay.mode.create === 'error') return json(500, error('INTERNAL'));
@@ -125,11 +125,15 @@ export function groupRelay(f, { own, accounts }) {
       if ((!role || role === 'pending') && !(method === 'GET' && relay.mode.get === 'any')) {
         return json(403, method === 'GET' ? { error: { code: 'FORBIDDEN', message: 'not a member of this group', requestId: 'req-1' } } : error('FORBIDDEN'));
       }
-      if (method === 'GET') return json(200, { id: m[1], revision: g.revision, members: g.members, permissions: g.permissions, stateCiphertext: g.stateCiphertext, inviteLinkApproval: g.inviteLinkApproval });
+      if (method === 'GET') return json(200, { id: m[1], revision: g.revision, members: g.members, permissions: g.permissions, stateCiphertext: g.stateCiphertext, inviteLinkApproval: g.inviteLinkApproval,
+        // MSGR-33.11-DESKTOP: msgr-server MSGR-33.18 always returns the plaintext flag (default false); `mode.get` 'no-flag' models a pre-33.18 relay (the field omitted).
+        ...(relay.mode.get === 'no-flag' ? {} : { blockScreenshotters: g.blockScreenshotters === true }) });
       if (relay.mode.patch === 'down') return Promise.reject(unsentError('request failed'));
       if (relay.mode.patch === 'lost') return Promise.reject(new Error('request failed'));
       if (relay.mode.patch === 'invalid') return json(400, error('VALIDATION_FAILED'));
       if (relay.mode.patch === 'forbidden' || (b.stateCiphertext !== undefined && role !== 'admin' && g.permissions.editInfo === 'admins')) return json(403, error('FORBIDDEN'));
+      // MSGR-33.11-DESKTOP: msgr-server MSGR-33.18: blockScreenshotters is settable by an ADMIN only (403 for anyone else, whatever editInfo says).
+      if (b.blockScreenshotters !== undefined && role !== 'admin') return json(403, error('FORBIDDEN'));
       if (b.revision !== g.revision) return json(409, { ...error('REVISION_MISMATCH'), revision: g.revision });
       // MSGR-15.4-DESKTOP: group-store.ts patch's member / permission rules (full-replacement roster; self-removal for any role).
       if (b.members !== undefined) {
@@ -156,6 +160,7 @@ export function groupRelay(f, { own, accounts }) {
       if (b.stateCiphertext !== undefined) g.stateCiphertext = b.stateCiphertext;
       if (b.members !== undefined) { g.members = b.members; f.rosters.set(m[1], b.members.filter((x) => x.role !== 'pending').map((x) => x.aci)); }
       if (b.permissions !== undefined) g.permissions = b.permissions;
+      if (b.blockScreenshotters !== undefined) g.blockScreenshotters = b.blockScreenshotters;
       g.revision += 1;
       return json(200, { revision: g.revision });
     }
@@ -176,7 +181,7 @@ export function groupRelay(f, { own, accounts }) {
     /** The object store's signed PUT (the attachment-ports signedTransfer seam): records exactly what was put. */
     transfer: { put: async (url, headers, bytes) => { relay.uploads.push({ url, headers: { ...headers }, bytes: Buffer.from(bytes) }); } },
     /** Seeds a group the relay already holds (the phone created it). */
-    seed(id, record) { relay.groups.set(id, { inviteLinkApproval: false, ...record }); },
+    seed(id, record) { relay.groups.set(id, { inviteLinkApproval: false, blockScreenshotters: false, ...record }); },
     /** MSGR-33.14-DESKTOP: the admin's DELETE /v1/groups/<id> -> 204: the group and its roster are gone, so every group route answers 404 for it. */
     disband(id) { relay.groups.delete(id); f.rosters.delete(id); for (const [link, gid] of relay.invites) if (gid === id) relay.invites.delete(link); },
     /** Resolves once a create is parked unanswered (mode.create 'hold'). */

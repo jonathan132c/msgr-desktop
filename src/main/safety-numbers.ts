@@ -30,8 +30,8 @@ import type { DeviceAuth } from './unlink.js';
  *   - verify(ref, digits): Mark as verified, only for the PINNED key whose number is `digits`, with no change open: ONE
  *     verifySync {peerAci, identityKey} through account-sync.ts emit (applied locally first, then one sealed own-device send).
  *   - verifiedPeers(acis) (MSGR-30.3-DESKTOP): the chat list's verified badge. It answers the subset of `acis` whose status() would be
- *     'verified' right now, by the SAME rule (stateOf), from one account-state read and without the chat list; a peer it cannot read
- *     is simply not verified.
+ *     'verified' right now, by the SAME rule (stateOf), from ONE account-state read and without the chat list; the peer layer is built
+ *     only once a candidate has a verify key (MSGR-11.243-DESKTOP nits 1 + 2); a peer it cannot read is simply not verified.
  * No camera, no scan input: comparing is the phone's (it scans this QR). Refs are the chat list's opaque row refs, direct
  * chats only, refused whole on doubt. Nothing logs; no key, aci or conversation id leaves through status().
  */
@@ -67,7 +67,8 @@ export interface SafetyNumbers extends SafetyGate {
   /**
    * MSGR-30.3-DESKTOP (main process only; the chat list's verified badge): the subset of `acis` whose status() is 'verified' now:
    * a lowercase-uuid peer other than this account, with a pinned key, no change open and verify:<aci> equal to that key. ONE
-   * account-state read and no chat list (never ports.members()); each peer fails closed on its own (an off-schema change record
+   * account-state read per call (the candidates' verify keys come from it) and no chat list (never ports.members()); the peer layer
+   * (ports.peers) is built only once a candidate has a verify key, so a poll with nobody verified builds none (MSGR-11.243-DESKTOP); each peer fails closed on its own (an off-schema change record
    * unverifies that peer only), and an unready store or unreadable account state verifies nobody.
    */
   verifiedPeers(acis: readonly string[]): ReadonlySet<string>;
@@ -95,8 +96,9 @@ export function createSafetyNumbers(ports: SafetyPorts): SafetyNumbers {
   const verifiedKey = (r: Ready, aci: string) => readAccountState(r.store).versions[verifyKey(aci)]?.[1] ?? '';
   const put = (r: Ready, aci: string, value: Change | null) => r.store.put(changeNamespace, changeRecordId(aci), value);
   /** THE state rule status() answers and the chat list's badge (verifiedPeers) reads, so the two can never disagree. */
-  const stateOf = (r: Ready, aci: string, pinned: Uint8Array | null, change: Change | null): SafetyState =>
-    change ? 'changed' : !pinned ? 'unavailable' : verifiedKey(r, aci) === b64(pinned) ? 'verified' : 'unverified';
+  // `verified` is read lazily: only when no change is open and a key is pinned (an unreadable account state never hides a change).
+  const stateOf = (verified: () => string, pinned: Uint8Array | null, change: Change | null): SafetyState =>
+    change ? 'changed' : !pinned ? 'unavailable' : verified() === b64(pinned) ? 'verified' : 'unverified';
   const peerOf = (ref: string): string => {
     const m = typeof ref === 'string' && /^[0-9a-f]{32}$/.test(ref) ? ports.members().find((x) => x.row.ref === ref) : undefined;
     if (!m || m.row.kind !== 'direct' || !isLowerUuid(m.aci)) throw refused();
@@ -154,20 +156,25 @@ export function createSafetyNumbers(ports: SafetyPorts): SafetyNumbers {
       if (!r) return none;
       const pinned = ports.peers(r)?.pinnedIdentity(aci) ?? null, change = readChange(r.store, aci);
       const shown = change ? strictBase64(change.candidate, 33) : pinned;
-      const state = stateOf(r, aci, pinned, change);
+      const state = stateOf(() => verifiedKey(r, aci), pinned, change);
       const f = shown ? fingerprint(r, aci, shown) : null;
       return Object.freeze({ state, digits: f?.digits ?? '', qr: f?.qr ?? '' });
     },
     verifiedPeers(acis: readonly string[]): ReadonlySet<string> {
       const out = new Set<string>(), r = ports.ready();
       if (!r) return out;
-      let versions: ReturnType<typeof readAccountState>['versions'], peers: ReturnType<SafetyPorts['peers']>;
-      try { versions = readAccountState(r.store).versions; peers = ports.peers(r); } catch { return out; }
-      if (!peers) return out;
+      let versions: ReturnType<typeof readAccountState>['versions'], peers: ReturnType<SafetyPorts['peers']> | undefined;
+      try { versions = readAccountState(r.store).versions; } catch { return out; }
       for (const aci of acis) {
         // Only a peer with a verify:<aci> key can be verified; skipping the rest keeps an idle poll to the account-state read.
-        if (!isLowerUuid(aci) || aci === r.ctx.aci || !versions[verifyKey(aci)]?.[1]) continue;
-        try { if (stateOf(r, aci, peers.pinnedIdentity(aci), readChange(r.store, aci)) === 'verified') out.add(aci); } catch { /* fail closed for this peer only */ }
+        // MSGR-11.243-DESKTOP nits 1 + 2: that key is the value already read (never a second account-state read per candidate), and
+        // the peer layer is built on the FIRST such candidate, so a poll with nobody verified builds none. `out` is still empty at
+        // that point, so a layer that is missing or throws answers exactly what it did before (nobody).
+        const key = isLowerUuid(aci) && aci !== r.ctx.aci ? versions[verifyKey(aci)]?.[1] : undefined;
+        if (!key) continue;
+        if (peers === undefined) { try { peers = ports.peers(r); } catch { return out; } }
+        if (!peers) return out;
+        try { if (stateOf(() => key, peers.pinnedIdentity(aci), readChange(r.store, aci)) === 'verified') out.add(aci); } catch { /* fail closed for this peer only */ }
       }
       return out;
     },

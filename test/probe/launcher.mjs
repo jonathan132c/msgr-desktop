@@ -419,6 +419,7 @@ async function linkProbe() {
     storyHidden: document.getElementById('story-compose')?.hidden === true,
     inviteHidden: document.getElementById('group-invite')?.hidden === true && document.getElementById('group-join-dialog')?.hidden === true,
     groupAddHidden: document.getElementById('group-add-dialog')?.hidden === true,
+    callsHidden: document.getElementById('calls')?.hidden === true,
     storyMediaHidden: document.getElementById('story-media-file')?.hidden === true &&
       document.getElementById('story-media-compose')?.open === false })`, 'input scan'));
   check('link screen has no text input of any kind',
@@ -429,12 +430,14 @@ async function linkProbe() {
       // MSGR-15.5-DESKTOP: the invite link's read-only field (hidden #group-invite) and Join with link's field (hidden #group-join-dialog).
       'group-invite-link:text', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
       'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',
-      'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text', 'group-join-link:text',
+      'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text',
+      // MSGR-15.14-DESKTOP: Settings > Calls' device pickers (no typed text), in the data-settings-only #calls section.
+      'calls-microphone-device:select-one', 'calls-speaker-device:select-one', 'calls-camera-device:select-one', 'group-join-link:text',
       // MSGR-15.6-DESKTOP: the Add members dialog's search field, inside its hidden dialog.
       'group-add-filter:search',
       // MSGR-23.20-DESKTOP: New story's text area and link field, inside its closed (hidden) dialog.
       // MSGR-23.22-DESKTOP: and the New custom list dialog's name field, inside that same hidden dialog.
-      'story-media-file:file', 'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden && inputs.inviteHidden && inputs.storyMediaHidden && inputs.groupAddHidden, inputs);
+      'story-media-file:file', 'story-text:textarea', 'story-link-input:url', 'story-list-name:text']) && inputs.storyHidden && inputs.inviteHidden && inputs.storyMediaHidden && inputs.groupAddHidden && inputs.callsHidden, inputs);
 
   const limited = await freshStore();
   const linked = await freshStore();

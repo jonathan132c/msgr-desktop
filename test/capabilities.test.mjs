@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { capabilities, validateCapabilityRequest, dispatchCapability } from '../dist/main/security.js';
+import { assertPreloadIsRegistry } from './capability-pin.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html';
 const status = { schemaVersion: 1, boundary: 'native-stub' };
@@ -19,81 +20,8 @@ const malformed = () => {
     ['own __proto__ key', JSON.parse('{"__proto__":{"admin":true}}')]];
 };
 
-test('the registry holds exactly the reviewed capabilities and is frozen', () => {
-  // boundary.status (MSGR-12.1-DESKTOP); the diagnostics consent pair (MSGR-16.15-DESKTOP); update.status and
-  // update.install (MSGR-16.17-DESKTOP); link.status and link.newCode (MSGR-12.6-DESKTOP); settings.devices and
-  // unlink.confirm (MSGR-12.9-DESKTOP); idle.status (MSGR-12.10-DESKTOP); delivery.status (MSGR-12.12-DESKTOP);
-  // sync.status and sync.conversation (MSGR-12.7-DESKTOP); chats.status, chats.list, chats.contact and chats.start (MSGR-13.2-DESKTOP);
-  // search.run, search.result, messages.open and messages.list (MSGR-13.3-DESKTOP); chats.layout and chats.setLayout (MSGR-13.8-DESKTOP);
-  // the seven chats.folder* channels (MSGR-13.4-DESKTOP); chats.requests, chats.request and chats.accept (MSGR-13.6-DESKTOP);
-  // messages.send, drafts.get and drafts.set (MSGR-14.1-DESKTOP); the six attachments.* channels (MSGR-14.10-DESKTOP);
-  // messages.openUrl (MSGR-14.15-DESKTOP); messages.read (MSGR-14.2-DESKTOP); typing.set and typing.status (MSGR-14.3-DESKTOP);
-  // attachments.thumbnail (MSGR-14.20-DESKTOP) and attachments.image (MSGR-14.11-DESKTOP), kept beside the other attachments.* channels;
-  // messages.edit (MSGR-14.6-DESKTOP), last; safety.status, safety.verify and safety.accept (MSGR-15.2-DESKTOP) after attachments.image.
-  assert.deepEqual(Object.keys(capabilities),
-    ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install', 'link.status', 'link.newCode',
-      'settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations',
-      'chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
-      'chats.layout', 'chats.setLayout',
-      'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove',
-      // MSGR-13.5-DESKTOP: the folder delete's Undo, kept beside the other chats.folder* channels.
-      'chats.folderUndo',
-      'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-      'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.pickVideo', 'attachments.video', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image',
-      // MSGR-14.12-DESKTOP: the inline GIF player's frames, right after the viewer's picture.
-      'attachments.animation',
-      'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl',
-      'messages.read', 'typing.set', 'typing.status', 'messages.edit',
-      // MSGR-12.13-DESKTOP: onboarding for a linked account without a username, newest last.
-      'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete',
-      // MSGR-13.7-DESKTOP: the chat row menu's Pin / Unpin and Delete (this device only), newest last.
-      'chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband',
-      // MSGR-14.16-DESKTOP: the composer's Generate preview / Remove and a stored card's text, newest last.
-      'preview.generate', 'preview.cancel', 'preview.card',
-      // MSGR-14.5-DESKTOP: a reaction to one live message by opaque refs.
-      'messages.react',
-      // MSGR-14.8-DESKTOP: pin / unpin one live message by opaque refs and a chat's pinned banner.
-      'messages.pin', 'messages.pins',
-      // MSGR-14.9-DESKTOP: a chat's disappearing-message timer and the default for new chats.
-      'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report',
-      // MSGR-14.7-DESKTOP: Delete for me of one message.
-      'messages.delete',
-      // MSGR-16.4-DESKTOP: Settings > Username, newest last.
-      'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink', 'chats.blockStatus', 'chats.block', 'chats.unblock',
-      // MSGR-16.12-DESKTOP: Settings > Help and About (the version and a fixed named link), newest last.
-      'about.status', 'about.openLink',
-      // MSGR-16.9-DESKTOP: Settings > Secure backups, the phone-synced status, read-only (the only backup channel).
-      'backups.status',
-      // MSGR-16.5-DESKTOP: this computer's System / Light / Dark appearance (a mode word only, never synced).
-      'appearance.status', 'appearance.set',
-      // MSGR-14.24-DESKTOP: received voice-note playback controls by opaque refs.
-      'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
-      'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
-      'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
-      // MSGR-23.4-DESKTOP: the Stories rail entry's list and the local Settings > Privacy Stories switch, newest last.
-      'stories.status', 'stories.list', 'stories.setEnabled',
-      // MSGR-23.20-DESKTOP: posting a text story to My story, right after them.
-      'stories.post',
-      'stories.postMedia',
-      'stories.ownMedia',
-      // MSGR-23.22-DESKTOP: the custom lists a story can go to (list / row, candidates / row, save), right after it.
-      'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList', 'stories.groupAudiences', 'stories.groupAudience',
-      // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change, newest last.
-      'privacy.status', 'privacy.set',
-      // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref).
-      'notify.next', 'profiles.view',
-      // MSGR-15.1-DESKTOP: the own-profile editor's prefill, main-process picker and publish, newest last.
-      'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
-      // MSGR-15.3-DESKTOP: create a group of picker contacts and a group chat's info / edit, newest last.
-      'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-      // MSGR-15.4-DESKTOP: a group's roster rows, admin-only role / removal / permission changes and Leave, newest last.
-      'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave',
-      // MSGR-33.5-DESKTOP: an admin's Disband group, newest last.
-      'groups.disband',
-      // MSGR-15.6-DESKTOP: Add members' people and Confirm.
-      'groups.addCandidates', 'groups.addMembers',
-      // MSGR-15.5-DESKTOP: the invite link row, create / reset / disable, the approval switch, Approve / Refuse and Join with link, newest last.
-      'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join']);
+test('the diagnostics consent specs are exact, and the registry and every spec are frozen', () => {
+  // MSGR-17.15-DESKTOP: no ordered list of every channel here. Each feature test pins its own run (capability-pin.mjs) and the preload-vs-registry boundary is pinned once, below, so adding a channel moves no other test.
   assert.deepEqual(capabilities['diagnostics.setConsent'].request, { optIn: 'boolean' });
   assert.deepEqual(capabilities['diagnostics.consent'].request, {});
   for (const channel of ['diagnostics.consent', 'diagnostics.setConsent']) {
@@ -195,9 +123,8 @@ test('recording status and device replies reject private fields and out-of-contr
 });
 test('the sandboxed preload bridges exactly the registry channels', async () => {
   const source = await readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8');
-  const list = source.match(/const channels = Object\.freeze\((\[[^\]]*\])\);/);
-  assert.ok(list, 'preload declares its frozen channel list');
-  assert.deepEqual(JSON.parse(list[1].replaceAll("'", '"')), Object.keys(capabilities));
+  // MSGR-17.15-DESKTOP: THE one full preload-vs-registry pin (capability-pin.test.mjs scans that no other test repeats it).
+  assertPreloadIsRegistry(source, capabilities);
   assert.match(source, /exposeInMainWorld\('msgr', Object\.freeze\(\{ invoke:/);
   assert.doesNotMatch(source, /ipcRenderer\.(send|on|once|sendSync|postMessage)\b/);
 });

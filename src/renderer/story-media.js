@@ -8,8 +8,9 @@
   const thumbnail = by('story-own-thumbnail');
   const info = mine?.querySelector('.stories-mine-sub');
   const emptyInfo = info?.textContent;
-  const bridge = window.msgr;
-  if (!pick || !input || !mine || !compose || !viewer || !thumbnail || !info || !bridge) return;
+  // MSGR-23.19-DESKTOP: window.msgr is read at each call (as story-compose.js does), never captured once at load.
+  const bridge = { invoke: async (...args) => window.msgr.invoke(...args) };
+  if (!pick || !input || !mine || !compose || !viewer || !thumbnail || !info) return;
   const sizeCap = 100 * 1024 * 1024, chunk = 3 * 1024 * 1024;
   let selected = null, staged = '', posting = false, count = 0, index = 0, version = 0, thumbnailRevision = null;
   const urls = new Map();
@@ -34,6 +35,17 @@
     else media.alt = 'Story photo';
     container.appendChild(media);
   };
+  // A text story is a tile (textContent only: the body is never markup); a media story goes through render().
+  const show = (container, answer, controls) => {
+    if (answer.kind !== 'text') { render(container, answer.bytes, answer.mime, controls); return; }
+    clear(container);
+    const tile = document.createElement('div');
+    tile.className = 'story-own-tile';
+    tile.dataset.background = answer.background;
+    tile.dataset.font = answer.font;
+    tile.textContent = answer.text;
+    container.appendChild(tile);
+  };
   const visible = () => !document.hidden && document.body.dataset.view === 'stories';
   const clearThumbnail = () => { thumbnailRevision = null; clear(thumbnail); };
   const refreshCount = async () => {
@@ -41,15 +53,25 @@
     const result = await bridge.invoke('stories.ownMedia', { index: 0, includeMedia: false }).catch(() => null);
     if (!visible()) return;
     count = result?.count ?? 0;
+    // MSGR-23.19-DESKTOP: the row's state on EVERY answer, a failed call and a count back at 0 (expiry, deletion) included: fail toward none.
+    mine.dataset.ownStory = count ? 'active' : 'none';
     info.textContent = count ? (count === 1 ? '1 update' : `${count} updates`) : emptyInfo;
     if (!count) {
       clearThumbnail();
       if (viewer.open) viewer.close();
     } else if (!viewer.open && result.revision !== thumbnailRevision) {
-      const latest = await bridge.invoke('stories.ownMedia', { index: 0, includeMedia: true }).catch(() => null);
-      if (visible() && !viewer.open && latest?.state === 'ready') {
-        render(thumbnail, latest.bytes, latest.mime, false);
-        thumbnailRevision = latest.revision;
+      // The preview is the most recent story: own stories count oldest first, so it is the last index.
+      const latest = await bridge.invoke('stories.ownMedia', { index: count - 1, includeMedia: true }).catch(() => null);
+      if (visible() && !viewer.open) {
+        if (latest?.state === 'ready') {
+          show(thumbnail, latest, false);
+          thumbnailRevision = latest.revision;
+        } else if (latest?.state === 'none') {
+          // Only a definitive none (story-media.ts) is cached until the store revision moves; a busy main-process read or a
+          // protection change mid-read answers protected, which, like a failed call, stays transient and is asked again next poll.
+          clear(thumbnail);
+          thumbnailRevision = latest.revision;
+        } else clearThumbnail();
       }
       latest?.bytes?.fill(0);
     }
@@ -123,15 +145,19 @@
       stage.textContent = 'Story unavailable';
       return;
     }
-    render(stage, result.bytes, result.mime, true);
+    show(stage, result, true);
     result.bytes.fill(0);
     count = result.count;
     index = at;
     previous.disabled = index === 0;
     next.disabled = index + 1 >= count;
   };
+  // MSGR-23.19-DESKTOP: with a story, a click on the profile image, or a keyboard / assistive-technology activation of the row (detail 0:
+  // Enter / Space), opens the viewer on the first story in recipient order; a pointer click anywhere else on the row falls through to
+  // story-compose.js's opener (New story), which the header's #stories-compose button also opens.
   mine.addEventListener('click', (event) => {
     if (!event.isTrusted || !count) return;
+    if (event.detail !== 0 && !event.target.closest?.('.story-avatar')) return;
     event.stopImmediatePropagation();
     viewer.showModal();
     void showOwn(0);
@@ -139,7 +165,7 @@
   previous.addEventListener('click', () => { if (index > 0) void showOwn(index - 1); });
   next.addEventListener('click', () => { if (index + 1 < count) void showOwn(index + 1); });
   by('story-own-close').addEventListener('click', () => viewer.close());
-  viewer.addEventListener('close', () => { version++; clear(stage); });
+  viewer.addEventListener('close', () => { version++; clear(stage); mine.focus(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { viewer.close(); clearThumbnail(); clear(preview); }
     else {

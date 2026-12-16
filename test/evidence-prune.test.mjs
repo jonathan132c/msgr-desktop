@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { currentSets, pruneStale } from '../scripts/evidence-prune.mjs';
 import { dropBranchLocalStale, evidenceDirt, evidenceSets, heal, healClean, heldOutsideBranch, restoreEvidence, staleProducers } from '../scripts/source-evidence.mjs';
+import * as edit from './fixtures/profile-edit/evidence.mjs';
 import { digestDir, digestName, finishProbe, heldByMain, makeDigestDir, reportFailed, writeEvidence } from './evidence-dir.mjs';
 
 test('prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings', async () => {
@@ -74,10 +75,10 @@ test('writeEvidence refuses to rewrite a file main holds, allows new and branch-
 test('the gate heals exactly the producers whose current-digest sentinel is missing', async () => {
   const sets = await evidenceSets();
   assert.deepEqual(sets.map(([label]) => label), ['launch probe', 'layout', 'voice playback', 'voice recording', 'profile',
-    'transcript bench', 'search bench', 'messages latency'], 'every converted set (scripts/evidence-prune.mjs) is healed');
+    'profile edit', 'transcript bench', 'search bench', 'messages latency'], 'every converted set (scripts/evidence-prune.mjs) is healed');
   const all = await staleProducers(sets, { exists: () => false, fresh: async () => false, failed: () => false });
   assert.deepEqual(all, ['probe', 'layout', 'voice:evidence', 'voice:ui-evidence', 'voice:record-ui-evidence', 'profile:evidence',
-    'profile:ui-evidence', 'bench:transcript', 'bench:search', 'messages:evidence'], 'each producer once, voice:evidence deduplicated');
+    'profile:ui-evidence', 'profile:edit-evidence', 'bench:transcript', 'bench:search', 'messages:evidence'], 'each producer once, voice:evidence deduplicated');
   assert.deepEqual(await staleProducers(sets, { exists: () => true, fresh: async () => true, failed: () => false }), [], 'nothing stale, nothing runs');
   assert.deepEqual(await staleProducers(sets, { exists: () => true, fresh: async () => false, failed: () => false }), ['probe'], 'an unfresh probe report re-runs the probe');
   const missingUi = (url) => !url.href.endsWith(`/record-ui-${process.platform}-${process.arch}.json`);
@@ -136,6 +137,32 @@ test('voice:evidence skips a set whose report main already holds, before running
   assert.ok(body.indexOf('heldByMain(') > 0 && body.indexOf('heldByMain(') < body.indexOf('spawn('), 'the held check runs before the suites');
   const guard = body.slice(body.indexOf('heldByMain('), body.indexOf('spawn('));
   assert.match(guard, /^heldByMain\(new URL\(reportName, digestDir\(retained, sourceDigest\)\)\)/); assert.match(guard, /\breturn;/);
+});
+
+// MSGR-11.234-DESKTOP: the profile editor's proof set is digest-keyed (test/fixtures/profile-edit/evidence.mjs), so BOTH scripts
+// must list it with its CURRENT digest: the setup phase heals it, the weekly prune keeps it and deletes only its stale directories.
+test('MSGR-11.234 N1: evidenceSets() and currentSets() register the profile-edit set at its current digest', async () => {
+  const d = await edit.digest(), current = digestDir(edit.retained, d);
+  const rows = (await evidenceSets()).filter(([, base]) => base.href === edit.retained.href);
+  assert.equal(rows.length, 1, 'exactly one healed set under the editor\'s base');
+  assert.equal(rows[0][0], 'profile edit'); assert.equal(rows[0][2], d);
+  assert.deepEqual(rows[0][3], [['profile:edit-evidence', 'evidence.json']]);
+  assert.deepEqual(await staleProducers(await evidenceSets(), { exists: (u) => !u.href.startsWith(current.href), fresh: async () => true, failed: () => false }),
+    ['profile:edit-evidence'], 'with only the editor\'s sentinel missing the setup phase heals exactly it');
+  const keep = (await currentSets()).filter(([base]) => base.href === edit.retained.href);
+  assert.deepEqual(keep.map(([, digests]) => digests), [[d]], 'the prune keeps the editor\'s current digest');
+  const root = await mkdtemp(join(tmpdir(), 'msgr-profile-edit-prune-'));
+  try {
+    const base = pathToFileURL(`${root}/`);
+    await makeDigestDir(base, d); await makeDigestDir(base, 'e'.repeat(64)); await writeFile(new URL('static.log', base), '');
+    assert.deepEqual(await pruneStale(base, keep[0][1].map(digestName)), ['eeeeeeeeeeeeeeee'], 'only the stale 16-hex directory goes');
+    assert.deepEqual((await readdir(base)).sort(), [digestName(d), 'static.log'].sort());
+  } finally { await rm(root, { recursive: true, force: true }); }
+  const own = fileURLToPath(edit.retained), dir = (name) => ({ name, isDirectory: () => true }), removed = [];
+  const out = dropBranchLocalStale(await evidenceSets(), { list: (p) => (p === own ? [dir(digestName(d)), dir('eeeeeeeeeeeeeeee')] : []),
+    held: () => false, restore: () => assert.fail('nothing main holds'), remove: (p) => removed.push(p) });
+  assert.deepEqual(removed, [`${own}eeeeeeeeeeeeeeee`], 'a branch-local stale editor directory is dropped, never the current one');
+  assert.deepEqual(out.restored, []);
 });
 
 const enotempty = () => Promise.reject(Object.assign(new Error('ENOTEMPTY: directory not empty'), { code: 'ENOTEMPTY' }));

@@ -38,6 +38,7 @@ dependsOn:
     - permissions
     - stateCiphertext
     - inviteLinkApproval
+    - blockScreenshotters
     wire:
       revision:
         name: revision
@@ -64,6 +65,7 @@ dependsOn:
     - permissions
     - stateCiphertext
     - inviteLinkApproval
+    - blockScreenshotters
 
 # The invite-link routes are NOT in msgr-server's published contracts/msgr-1-14-server.yaml (a named gap below): they are TRANSCRIBED from
 # src/groups/routes.ts (216-218, 534-609) and group-store.ts (mintInviteLink, join) into src/main/groups-codec.ts and src/main/groups-ports.ts.

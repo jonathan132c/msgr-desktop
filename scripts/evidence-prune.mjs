@@ -29,9 +29,10 @@ export async function currentSets() {
   const probe = await import('../test/probe/evidence.mjs'), layout = await import('../test/layout/evidence.mjs');
   const voice = await import('../test/fixtures/voice-notes/evidence.mjs'), profile = await import('../test/fixtures/profile/evidence.mjs');
   const transcript = await import('../test/fixtures/transcript/bench-evidence.mjs'), search = await import('../test/fixtures/search/bench-evidence.mjs');
-  const messages = await import('../test/fixtures/messages/latency-evidence.mjs');
+  const messages = await import('../test/fixtures/messages/latency-evidence.mjs'), edit = await import('../test/fixtures/profile-edit/evidence.mjs');
   return [[probe.reportsDir, [await probe.launchDigest()]], [layout.reportsDir, [await layout.layoutDigest()]],
     [voice.retained, [await voice.digest(), await voice.digest(voice.recordingSources)]], [profile.retained, [await profile.digest()]],
+    [edit.retained, [await edit.digest()]],
     [transcript.retainedDir, [await transcript.benchDigest()]], [search.retainedDir, [await search.benchDigest()]],
     [messages.retainedDir, [await messages.latencyDigest()]]];
 }

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, MessageChannelMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, systemPreferences, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -50,7 +50,7 @@ import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';
 import { voiceProtection } from './voice-lifecycle.js';
 import { electronVoiceOutput } from './voice-media-electron.js';
 import { createVoiceRecorder } from './voice-record.js';
-import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js';
+import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js'; import { callDevicesBoundary, composeCallDevices } from './call-devices-boundary.js'; // MSGR-15.14-DESKTOP
 import { electronCapture, electronMicrophones } from './voice-record-electron.js';
 import { nativeBoundary } from './native-boundary.js';
 import { createMessages, type Messages } from './messages.js';
@@ -80,7 +80,7 @@ import { createPins } from './pins.js';
 import { pinsBoundary } from './pins-boundary.js';
 import { createMessageSearch } from './search.js';
 import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';
-import { createDisappearing } from './disappearing.js';
+import { createDisappearing } from './disappearing.js'; import { composeScreenshots } from './screenshot-compose.js'; // MSGR-33.11-DESKTOP
 import { disappearingBoundary } from './disappearing-boundary.js';
 import { createStories } from './stories.js';
 import { storiesBoundary } from './stories-boundary.js';
@@ -99,7 +99,7 @@ import { profileCodec } from './profile-codec.js';
 import { createProfileEdit, type ProfileEdit } from './profile-edit.js';
 import { profileEditBoundary } from './profile-edit-boundary.js';
 import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';
-import { createGroups, type Groups } from './groups.js';
+import { createGroups, type Groups } from './groups.js'; import type { GroupRecord } from './groups-codec.js';
 import { groupsBoundary } from './groups-boundary.js';
 import { createGroupServices } from './groups-members.js';
 import { createGroupWipe } from './group-wipe.js';
@@ -251,7 +251,7 @@ const delivery = createDeliverySession({ context: () => link.context(), mailbox,
   update: () => { void updater.check(); },
   received: (envelope) => { initialSync.received(envelope); messages.received(envelope); void initialSync.settled().then(() => historyImport.resume()); },
   answered: (entry, answer) => { initialSync.answered(entry, answer); accountSync.answered(entry, answer); messages.answered(entry, answer); groupDisband.answered(entry, answer); },
-  connected: () => { void accountSync.resume(); void conversationDisbands.sync().then(() => messages.resume()); void groups.resume(); void groupMembers.resume(); void groupInvites.resume(); void groupJoins.resume(); typing.reset(); void historyImport.resume(); void profiles.refreshKnown('reconnect'); void groupDisband.resume(); } });
+  connected: () => { void accountSync.resume(); void conversationDisbands.sync().then(() => messages.resume()); void groups.resume(); void groupMembers.resume(); void groupInvites.resume(); void groupJoins.resume(); typing.reset(); void historyImport.resume(); void profiles.refreshKnown('reconnect'); void groupDisband.resume(); screenshots.resume(); } });
 // The initial linked-device sync (MSGR-12.7-DESKTOP): main-process only, over the same store, outbox and inbox. The phone's
 // snapshot arrives as own-device Signal ciphertext in `sync` envelopes; a session to each own device is installed only from
 // a GET /v1/keys bundle under this account's identity key, and the request (one batch to every other own device, the set
@@ -291,7 +291,7 @@ function composeMessages(): Messages {
     attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories, groupDisband: () => groupDisband, groupJoins: () => groupJoins,
     learnedProfile: (aci, key) => profiles.learned(aci, key),
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt),
-    reactionNotify: (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome) });
+    reactionNotify: (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome), screenshots: () => screenshots.port });
 }
 // Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
 // uploaded as ciphertext to the relay-minted signed URL (POST /v1/attachments/upload-url over device auth, then a bare PUT,
@@ -342,7 +342,7 @@ let profileEdit = composeProfileEdit();
 // MSGR-15.3-DESKTOP: create / details / edit of groups over msgr-server's MSGR-6.1 routes (device auth); state sealed under the group key.
 function composeGroups(): Groups {
   const send = observingCompat(httpsAuthed(deliveryOrigin, 20_000, groupsResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice));
-  return createGroups({ store: () => openStore, context: () => link.context(), chats: () => chats, client: () => (deliveryOrigin ? httpsGroups(send, deviceAuth, (id) => groupDisband.gone(id)) : null),
+  return createGroups({ store: () => openStore, context: () => link.context(), chats: () => chats, client: () => (deliveryOrigin ? httpsGroups(send, deviceAuth, (id) => groupDisband.gone(id), seenGroup) : null),
     exclusive: (work) => initialSync.exclusive(work), lane: () => messages.pinLane(), media, pick: () => electronDialogs(dialog).pick(), read: readPicked,
     attachments: () => attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
     transfer: signedTransfer(), now: Date.now });
@@ -350,8 +350,9 @@ function composeGroups(): Groups {
 let groups = composeGroups();
 // MSGR-15.4-DESKTOP: roles / removal / permissions / leave (MSGR-15.6-DESKTOP: and Add members, over the lane / search); reads the open store each call, so it outlives a wipe (settled in closeStore).
 const groupsSend = observingCompat(httpsAuthed(deliveryOrigin, 20_000, groupsResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice));
+const seenGroup = (id: string, record: GroupRecord): Promise<void> => screenshots.observed(id, record); // MSGR-33.11-DESKTOP: every group GET record (any client) is observed by the screenshot policy; never awaited by the client
 const { members: groupMembers, invites: groupInvites, joins: groupJoins } = createGroupServices({ store: () => openStore, context: () => link.context(), chats: () => chats,
-  client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id)) : null), exclusive: (work) => initialSync.exclusive(work), lane: () => messages.pinLane(), history: () => search, now: () => Date.now(), origin: deliveryOrigin });
+  client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id), seenGroup) : null), exclusive: (work) => initialSync.exclusive(work), shots: () => profiles, lane: () => messages.pinLane(), history: () => search, now: () => Date.now(), origin: deliveryOrigin });
 function composeAttachments(): Attachments {
   return createAttachments({ store: () => openStore, auth: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; },
     routes: attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
@@ -383,7 +384,7 @@ const chats = createChats({ store: () => openStore, linked: () => link.context()
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
 const chatLayout = createChatLayout({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   rows: () => chats.rows().map((r) => r.ref) });
-const appearance = createAppearance({ store: () => openStore }); // MSGR-16.5-DESKTOP: this computer's sealed inbox/appearance; never synced, wiped with the store.
+const appearance = createAppearance({ store: () => openStore }); const callDevices = composeCallDevices({ BrowserWindow, MessageChannelMain, session, systemPreferences }, { store: () => openStore, allowed: () => !voiceSuspended && protection.revealAllowed() }); // MSGR-16.5-DESKTOP: this computer's sealed inbox/appearance; never synced, wiped with the store. MSGR-15.14-DESKTOP: callDevices = Settings > Calls' sealed inbox/call-devices (same rules) over its private host window.
 // MSGR-16.5-DESKTOP: the session theme is nativeTheme.themeSource, which every window's prefers-color-scheme (so tokens.css
 // without html[data-theme]) follows. Set from the restored record before the first window opens, so a saved Light / Dark is
 // the FIRST paint; then from every appearance.set (saved or not), and back to Match system by a wipe.
@@ -433,19 +434,20 @@ const voiceRecorder = createVoiceRecorder({
   now: () => performance.now(),
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
 });
-function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); }
-function revalidateVoice(): void { voiceRecorder.revalidate(); voice.revalidate(); }
+function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); callDevices.protect(); }
+function revalidateVoice(): void { voiceRecorder.revalidate(); voice.revalidate(); callDevices.revalidate(); }
 // Disappearing messages (MSGR-14.9-DESKTOP): the ONE expiry scheduler, at launch (composeLink awaits it BEFORE the link flow exists,
 // so nothing reports linked, and no workspace, chat list or transcript shows, until what expired while closed is purged) and every minute on
 // an unref'd interval: each expired message's history slot, search postings, attachment pointer and thumbnail, and its share
 // of the chat's unread badge, go. Timer changes apply locally (one system row) and sync as one sealed own-device document.
 const disappearing = createDisappearing({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
   search: () => search, chats: () => chats, emit: (event) => accountSync.emit(event) });
+const screenshots = composeScreenshots({ store: () => openStore, context: () => link.context(), platform: () => process.platform, chats: () => chats, search: () => search, lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work), groups: () => groups, now: Date.now, window: () => mainWindow, client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id), seenGroup) : null) }); // MSGR-33.11-DESKTOP: screenshot-compose.ts (the requirement, the lock, the feedback, the two switches; MSGR-33.12: window = content protection)
 const stories = createStories({ store: () => openStore, ownAci, now: Date.now, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, members: () => chats.members() });
 const storyLists = createStoryLists({ store: () => openStore, ownAci, members: () => chats.members(), now: Date.now }), storyGroups = createStoryGroups({ store: () => openStore, ownAci, members: () => chats.members() });
 const ownStoryMedia = storyMedia(() => openStore, ownAci, () => stories, Date.now);
 const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members(), lists: () => storyLists, groups: () => storyGroups,
-  media: { upload: (ref) => attachments.storyUpload(ref), save: ownStoryMedia.save },
+  media: { upload: (ref) => attachments.storyUpload(ref), save: ownStoryMedia.save, saveText: ownStoryMedia.saveText },
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 // The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
 // ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
@@ -527,7 +529,7 @@ const linkPreviews = createLinkPreviews({ enabled: () => linkPreviewsOn(openStor
 const pins = createPins({ members: () => chats.members(), lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event) });
 // Reaction notifications (MSGR-19.6-DESKTOP): composed here from the decrypted reaction and the encrypted history; window
 // unfocused = ONE main-process OS Notification (no renderer permission), focused = ONE pending in-window toast (notify.next).
-const reactionNotes = createReactionNotifier({ members: () => chats.members(), history: () => search,
+const reactionNotes = createReactionNotifier({ members: () => chats.members(), history: () => search, locked: (member) => screenshots.redactedMember(member), // MSGR-33.11/33.12-DESKTOP: a locked or protected chat's notification body is "New message"
   attachmentKind: (ref) => (openStore ? attachmentKind(openStore, ref) : null),
   focused: () => mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused(),
   notify: (title, body) => { if (!Notification.isSupported()) return undefined; const n = new Notification({ title, body }); n.show(); return n; } });
@@ -535,12 +537,12 @@ const reactionNotes = createReactionNotifier({ members: () => chats.members(), h
 const groupWipe = createGroupWipe({ store: () => openStore, exclusive: (work) => initialSync.exclusive(work), search: () => search, chats: () => chats,
   mailbox: () => mailbox, stories: () => stories, cancel: (refs) => reactionNotes.cancel(refs), now: Date.now });
 const groupDisband: GroupDisband = createGroupDisband({ store: () => openStore, context: () => link.context(), wipe: groupWipe,
-  client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id)) : null) });
+  client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id), seenGroup) : null) });
 const conversationDisbands = createConversationDisbands({ store: () => openStore, auth: deviceAuth, ownAci, chats,
   actions: chatActions, groups: groupWipe, mailbox, exclusive: (work) => initialSync.exclusive(work), send: groupsSend });
 // An admin's disband (MSGR-33.5-DESKTOP): the DELETE, the 1:1 groupDisband to every other roster device (messages.pinLane()) and to this account's other devices (sendNow), then THE wipe above.
 const groupDisbander = createGroupDisbander({ store: () => openStore, context: () => link.context(), chats: () => chats, wipe: groupWipe, exclusive: (work) => initialSync.exclusive(work),
-  client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id)) : null), lane: () => messages.pinLane(), sessions: syncSessions,
+  client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id), seenGroup) : null), lane: () => messages.pinLane(), sessions: syncSessions,
   fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
   send: (input) => delivery.sendNow(input), timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 const quoteAuthors = createQuoteAuthors({ own: ownAci,
@@ -557,7 +559,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
     // MSGR-15.18-DESKTOP: the profile resolver is stopped (its transfers aborted) once the store is unreachable, and drained before it closes.
-    closeStore: async () => { stories.stop(); openStore = null; await storyPoster.clear(); await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); const groupsStopped = groups.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await storyLists.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; await groupsStopped; await groupMembers.settled(); await groupJoins.settled(); await groupDisband.settled(); await groupDisbander.settled(); await conversationDisbands.settled(); search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); groups = composeGroups(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { stories.stop(); openStore = null; await storyPoster.clear(); await voice.settled(); await prekeys.stop(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); const groupsStopped = groups.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await storyLists.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; await groupsStopped; await groupMembers.settled(); await groupJoins.settled(); await groupDisband.settled(); await groupDisbander.settled(); await conversationDisbands.settled(); await screenshots.settled(); search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); groups = composeGroups(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -625,26 +627,24 @@ void app.whenReady().then(async () => {
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
-    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing, () => safety),
-    ...profileBoundary({ profiles: () => profiles, store: () => openStore, chats: () => chats, own: ownAci, protection }),
+    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing, () => safety, () => profiles, () => screenshots.lockedMember, () => screenshots.redactedMember), ...profileBoundary({ profiles: () => profiles, store: () => openStore, chats: () => chats, own: ownAci, protection }),
     ...profileEditBoundary(() => profileEdit), ...groupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groups : null)),
     ...groupMembersBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupMembers : null)), ...groupInviteBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupInvites : null), () => (link.context().state === 'ready-for-initial-sync' ? groupJoins : null)),
     ...groupDisbandBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupDisbander : null)),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
-      ownAci, () => profiles.revision()), ...chatLayoutBoundary(() => chatLayout),
+      ownAci, () => profiles.revision(), screenshots.searchLocks),...chatLayoutBoundary(() => chatLayout), ...screenshots.boundary,
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
-    ...typingBoundary(() => typing), ...attachmentsBoundary(() => attachments, () => protection), ...safetyBoundary(() => safety),
-    ...voiceBoundary(() => voice), ...voiceRecordBoundary(voiceRecorder),
+    ...typingBoundary(() => typing, screenshots.lock.lockedRef),...attachmentsBoundary(() => attachments, () => protection, screenshots.lockedMessage), ...safetyBoundary(() => safety),
+    ...voiceBoundary(() => voice, screenshots.lockedRef), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     'chats.disbandAllowed': ({ ref }) => ({ schemaVersion: 1, done: conversationDisbands.allowed(ref) }),
     'chats.disband': async ({ ref }) => ({ schemaVersion: 1, done: await conversationDisbands.disband(ref) }),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.
-    ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now()),
-    ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats, (ref) => messages.draft(ref), () => performance.now()),
+    ...linksBoundary(() => search, () => chats, (url) => shell.openExternal(url), () => performance.now(), screenshots.lockedRef), ...linkPreviewBoundary(() => linkPreviews, () => search, () => chats, (ref) => messages.draft(ref), () => performance.now(), screenshots.lockedRef),
     // MSGR-14.5-DESKTOP: reactions by opaque refs, re-derived in the main process, applied locally, sealed 1:1 + the sentSync.
     ...reactionsBoundary(() => messages),
     // MSGR-14.8-DESKTOP: pin / unpin by opaque refs (three at most, a fourth only by explicit replacement) and the pinned banner.
-    ...pinsBoundary(() => pins, Date.now),
+    ...pinsBoundary(() => pins, Date.now, screenshots.lockedRef),
     // MSGR-14.9-DESKTOP: a chat's timer and the default for new chats, by opaque row ref and preset seconds only.
     ...disappearingBoundary(() => disappearing),
     // MSGR-15.8-DESKTOP: Report on a direct message request by its opaque row ref (local report + purge, one own-device blockSync).

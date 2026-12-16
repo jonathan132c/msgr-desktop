@@ -10,6 +10,7 @@ import { createGroupFields, decodeGroupState, defaultPermissions, encodeCreateBo
   permissionLevels, createMemberRoles, rosterMemberRoles, sealGroupState, stateNonceBytes, stateTagBytes } from '../dist/main/groups-codec.js';
 import { decodeGroupKeyDocument, decodeInviteLinkAnswer, decodeJoinAnswer, decodeNoSuchLink, encodeApprovalPatchBody, inviteLinkIdBytes, inviteLinkIdHexLength, inviteLinkPath, joinPath } from '../dist/main/groups-codec.js';
 import { capabilities } from '../dist/main/security.js';
+import { assertRegistryRun } from './capability-pin.mjs';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -88,7 +89,7 @@ const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-2
 test('MSGR-15.4: the proposal exposes only the five member channels and no wire or account-sync kind; its PATCH facts are the codec\'s', () => {
   assert.equal(members.key, 'MSGR-15.4-DESKTOP');
   assert.deepEqual(members.exposedSurface, { capabilities: ['groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave'], registrationApi: false, recoveryKeyApi: false });
-  assert.deepEqual(Object.keys(capabilities).slice(-14, -9), members.exposedSurface.capabilities, 'then groups.disband, MSGR-15.6-DESKTOP\'s two and MSGR-15.5-DESKTOP\'s six');
+  assertRegistryRun(capabilities, members.exposedSurface.capabilities, 'the five member channels are one run of the registry');
   assert.deepEqual(members.exposes, []);
   assert.deepEqual(members.dependsOn.map((d) => d.name), ['msgr-server-patch-group-request-v1', 'msgr-server-group-record-response-v1']);
   const [patch, get] = members.dependsOn;
@@ -134,7 +135,9 @@ const link = 'a1'.repeat(16), gid = '0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00';
 
 test('MSGR-15.5: the proposal exposes only the six invite channels, no wire or account-sync kind; its PATCH facts are the codec\'s and its gaps are named', () => {
   assert.equal(invite.key, 'MSGR-15.5-DESKTOP');
-  assert.deepEqual(invite.exposedSurface, { capabilities: Object.keys(capabilities).slice(-6), registrationApi: false, recoveryKeyApi: false });
+  const inviteChannels = ['groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join'];
+  assert.deepEqual(invite.exposedSurface, { capabilities: inviteChannels, registrationApi: false, recoveryKeyApi: false });
+  assertRegistryRun(capabilities, inviteChannels, 'the six invite channels are one run of the registry');
   assert.deepEqual(invite.exposes, []);
   assert.deepEqual(invite.dependsOn.map((d) => d.name), ['msgr-server-patch-group-request-v1', 'msgr-server-group-record-response-v1']);
   const [patch, get] = invite.dependsOn;

@@ -82,8 +82,8 @@ const emojiScan = `(() => { const t = document.getElementById('transcript'), el 
       meta: cs(parts[1]).color, metaSize: parseFloat(cs(parts[1]).fontSize) }; };
   const rows = [row(true, '\\u{1F44D}'), row(false, '\\u{1F602}\\u{1F602}'), row(true, 'Yes, see you there'), row(false, 'On my way'),
     row(false, '\\u{1F602}\\u{1F602}\\u{1F602}'), row(true, '\\u{1F44D} ok')];
-  const out = { rows, tokens: { ...Object.fromEntries(['color-raised', 'color-text', 'color-muted', 'color-on-accent-muted'].map((n) => [n, resolve('--' + n)])),
-    'color-accent-fade': image('--color-accent-fade'), 'color-neutral-fade': image('--color-neutral-fade') } };
+  const out = { rows, tokens: { ...Object.fromEntries(['color-raised', 'color-text', 'color-muted', 'color-on-accent-muted', 'color-recv-muted'].map((n) => [n, resolve('--' + n)])),
+    'color-accent-fade': image('--color-accent-fade'), 'color-recv-fade': image('--color-recv-fade') } };
   for (const n of [...t.children].slice(-rows.length)) n.remove(); probe.remove(); return out; })()`;
 
 /** MSGR-22.5-DESKTOP: a chat row built as chats.js builds it (button.chat-row > span.chat-row-text > top + bottom, the bottom

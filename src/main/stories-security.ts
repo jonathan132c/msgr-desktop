@@ -22,6 +22,8 @@ import { httpsUrl, maxStoryBodyLength, storyFonts } from './messages-codec.js';
  *     meta} (MSGR-23.10-DESKTOP, story-groups.ts): the groups a story may be posted to as ONE group send. `ref` is 'group-' + 32 hex, an
  *     opaque per-launch handle (stories.post's audience also admits it; stories.postMedia does NOT), `name` the group chat's own title,
  *     `meta` the main process's "Group story · N members" line. No group id, member or aci crosses.
+ *   - stories.ownMedia (MSGR-23.19-DESKTOP) answers {kind, text, background, font} besides the media: index counts own stories OLDEST first
+ *     (story-media.ts ownStoryOrder, the order a recipient receives them); a ready answer is kind 'media' or 'text' (ownMediaOk).
  */
 const s = 'string', n = 'number', b = 'boolean';
 export const storyCapabilities = Object.freeze({
@@ -34,7 +36,7 @@ export const storyCapabilities = Object.freeze({
   'stories.postMedia': Object.freeze({ request: Object.freeze({ ref: s, audience: s }),
     response: Object.freeze({ schemaVersion: n, state: s, note: s }) }),
   'stories.ownMedia': Object.freeze({ request: Object.freeze({ index: n, includeMedia: b }),
-    response: Object.freeze({ schemaVersion: n, count: n, revision: n, state: s, mime: s, bytes: 'mediaBytes' as const }) }),
+    response: Object.freeze({ schemaVersion: n, count: n, revision: n, state: s, mime: s, bytes: 'mediaBytes' as const, kind: s, text: s, background: s, font: s }) }),
   'stories.customLists': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, count: n, revision: n }) }),
   'stories.customList': Object.freeze({ request: Object.freeze({ index: n }),
     response: Object.freeze({ schemaVersion: n, found: b, ref: s, name: s, meta: s }) }),
@@ -51,7 +53,7 @@ export interface StoriesContract {
   'stories.setEnabled': { request: { on: boolean }; response: { schemaVersion: number; done: boolean } };
   'stories.post': { request: { text: string; background: string; font: string; link: string; audience: string }; response: { schemaVersion: number; state: string; note: string } };
   'stories.postMedia': { request: { ref: string; audience: string }; response: { schemaVersion: number; state: string; note: string } };
-  'stories.ownMedia': { request: { index: number; includeMedia: boolean }; response: { schemaVersion: number; count: number; revision: number; state: string; mime: string; bytes: Uint8Array } };
+  'stories.ownMedia': { request: { index: number; includeMedia: boolean }; response: { schemaVersion: number; count: number; revision: number; state: string; mime: string; bytes: Uint8Array; kind: string; text: string; background: string; font: string } };
   'stories.customLists': { request: Record<string, never>; response: { schemaVersion: number; count: number; revision: number } };
   'stories.customList': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string } };
   'stories.listCandidates': { request: Record<string, never>; response: { schemaVersion: number; count: number } };
@@ -92,6 +94,18 @@ const refsOk = (refs: unknown) => {
   const tokens = refs.split(' ');
   return tokens.length >= 1 && tokens.length <= maxStoryListMembers && tokens.every((t) => storyListRef.test(t)) && new Set(tokens).size === tokens.length;
 };
+/**
+ * MSGR-23.19-DESKTOP: stories.ownMedia's answer, re-derived by shape. `ready` is a media story (an image / video mime, bytes, kind
+ * 'media', no text / background / font) or a text story (kind 'text', no bytes or mime, a non-blank body of at most maxStoryBodyLength,
+ * a storyBackgroundNames word, a storyFonts word). `none` / `protected` carry nothing, not even a kind.
+ */
+const ownMediaOk = (v: Record<string, unknown>, bytes: Uint8Array) => {
+  if (v.state === 'none' || v.state === 'protected') return v.mime === '' && bytes.byteLength === 0 && v.kind === '' && v.text === '' && v.background === '' && v.font === '';
+  if (v.state !== 'ready' || v.count === 0) return false;
+  if (v.kind === 'media') return bytes.byteLength > 0 && typeof v.mime === 'string' && /^(image|video)\//.test(v.mime) && v.text === '' && v.background === '' && v.font === '';
+  return v.kind === 'text' && bytes.byteLength === 0 && v.mime === '' && typeof v.text === 'string' && v.text.trim() !== '' && v.text.length <= maxStoryBodyLength
+    && (storyBackgroundNames as readonly unknown[]).includes(v.background) && (storyFonts as readonly unknown[]).includes(v.font);
+};
 /** Request bounds beyond the field types (stories-post.ts re-validates the whole input again; the link by messages-codec.ts httpsUrl). */
 export function storiesRequestOk(channel: string, p: Record<string, unknown>): boolean {
   if (channel === 'stories.createList') return storyListNameOk(p.name) && refsOk(p.refs);
@@ -113,9 +127,7 @@ export function storiesResponseOk(channel: string, v: Record<string, unknown>): 
   switch (channel) {
     case 'stories.postMedia':
     case 'stories.post': return v.schemaVersion === 1 && (storyPostStates as readonly unknown[]).includes(v.state) && v.note === (v.state === 'failed' ? storyPostFailedNote : '');
-    case 'stories.ownMedia': return v.schemaVersion === 1 && natural(v.count) && natural(v.revision) && v.bytes instanceof Uint8Array &&
-      (v.state === 'ready' ? v.count !== 0 && v.bytes.byteLength > 0 && typeof v.mime === 'string' && /^(image|video)\//.test(v.mime)
-        : (v.state === 'none' || v.state === 'protected') && v.mime === '' && v.bytes.byteLength === 0);
+    case 'stories.ownMedia': return v.schemaVersion === 1 && natural(v.count) && natural(v.revision) && v.bytes instanceof Uint8Array && ownMediaOk(v, v.bytes);
     case 'stories.createList': return v.schemaVersion === 1 && (storyListStates as readonly unknown[]).includes(v.state)
       && (v.state === 'saved' ? typeof v.ref === 'string' && storyListRef.test(v.ref) : v.ref === '');
     case 'stories.customLists': return v.schemaVersion === 1 && natural(v.count, maxStoryLists) && natural(v.revision);

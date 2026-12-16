@@ -7,11 +7,15 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
 import { linkWidthChecks } from './link-width.mjs';
+import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
-import { disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
+import { ariaDisabledPressCheck, disabledPressCheck, neutralFadeCheck, recvBubbleCheck, rowPressCheck } from './neutral-fade.mjs';
 import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
+import { shotsDotChecks } from './shots-dot.mjs';
 import { verifiedBadgeChecks } from './verified-badge.mjs';
+import { timeGapsChecks } from './time-gaps.mjs';
+import { warnFadeCheck } from './warn-fade.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
@@ -35,7 +39,17 @@ import { verifiedBadgeChecks } from './verified-badge.mjs';
 // MSGR-6.11-DESKTOP with a group chat's incoming rows and their author line measured in both themes (text-size.mjs authorScan);
 // MSGR-30.3-DESKTOP with the verified badge on a verified direct row's avatar, in the header and in the contact profile's title
 // measured in both themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/verified-badge.mjs).
-export const ticket = 'MSGR-30.3-DESKTOP';
+// MSGR-33.8-DESKTOP with the screenshot dot on a flagged direct row's 44 px avatar (and the header's and a member's), measured in both
+// themes (boxes, computed paint, captured pixels, the real accessibility tree; test/layout/shots-dot.mjs).
+// MSGR-34.3-DESKTOP with the transcript's time gaps: the gaps between rows (12 px default and wide, 20 px above a separator) and the
+// separator's computed style, measured in both themes over rows placed by the production time-gaps.js (test/layout/time-gaps.mjs).
+// MSGR-23.19-DESKTOP with two text stories posted through New story by real input and the My story row's ring, plus badge, preview and
+// click targets measured before and after, from a controlled bridge (test/layout/my-story.mjs).
+// MSGR-27.10-DESKTOP with the folder delete confirmation's warn-fade Delete button and the folder menu's flat-warn Delete text measured
+// in both themes with their screenshots (test/layout/warn-fade.mjs).
+// MSGR-11.256-DESKTOP with the received bubble's recv fade (explicit and System under each OS scheme) and an aria-disabled voice action's
+// recv-muted ink measured in both themes (test/layout/neutral-fade.mjs recvBubbleCheck).
+export const ticket = 'MSGR-27.10-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -100,7 +114,18 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-23.20-DESKTOP: New story's script and theme file and the probe's measurement of it.
   'src/renderer/story-compose.js', 'src/renderer/story-compose.css', 'test/layout/story-compose.mjs',
   // MSGR-30.3-DESKTOP: the verified badge component and theme file, and the probe's measurement of it.
-  'src/renderer/verified-badge.js', 'src/renderer/verified-badge.css', 'test/layout/verified-badge.mjs']);
+  'src/renderer/verified-badge.js', 'src/renderer/verified-badge.css', 'test/layout/verified-badge.mjs',
+  // MSGR-33.8-DESKTOP: the screenshot dot component and theme file, and the probe's measurement of it.
+  'src/renderer/shots-dot.js', 'src/renderer/shots-dot.css', 'test/layout/shots-dot.mjs',
+  // MSGR-34.3-DESKTOP: the gap rule and its day formatter (the production module the probe feeds the page from), the placement script and
+  // theme file, and the probe's measurement of them.
+  'src/main/time-gaps.ts', 'src/main/calendar-days.ts', 'src/main/search-boundary.ts', 'src/renderer/time-gaps.js', 'src/renderer/time-gaps.css', 'test/layout/time-gaps.mjs',
+  // MSGR-23.19-DESKTOP: the My story row's script and theme file and the probe's driven flow over them.
+  'src/renderer/story-media.js', 'src/renderer/story-media.css', 'test/layout/my-story.mjs',
+  // MSGR-27.10-DESKTOP: the warn-fade measurement and its screenshots.
+  'test/layout/warn-fade.mjs',
+  // MSGR-33.11-DESKTOP: the screenshot requirement's lock card / banner / switches (script and theme file; no measured layout probe yet: a named gap).
+  'src/renderer/screenshot-lock.js', 'src/renderer/screenshot-lock.css']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -144,9 +169,10 @@ export function emojiOnlyVerdict({ rows, tokens }) {
   return {
     size: ownEmoji.size === 2 * own.size && recvEmoji.size === 2 * recv.size && three.size === recv.size && mixed.size === own.size && own.size === recv.size,
     bubbles: ownEmoji.tag === '1' && recvEmoji.tag === '2' && three.tag === null && mixed.tag === null && ownEmoji.bg === none && recvEmoji.bg === none
-      && own.bg === tokens['color-accent-fade'] && mixed.bg === tokens['color-accent-fade'] && recv.bg === tokens['color-neutral-fade'] && three.bg === tokens['color-neutral-fade'],
+      && own.bg === tokens['color-accent-fade'] && mixed.bg === tokens['color-accent-fade'] && recv.bg === tokens['color-recv-fade'] && three.bg === tokens['color-recv-fade'],
+    // MSGR-27.15: a received bubble's time is recv-muted (on the recv fade); a bubble-less emoji-only row keeps the page muted.
     meta: ownEmoji.color === tokens['color-text'] && ownEmoji.meta === tokens['color-muted'] && recvEmoji.meta === tokens['color-muted']
-      && own.meta === tokens['color-on-accent-muted'] && ownEmoji.metaSize === own.metaSize,
+      && own.meta === tokens['color-on-accent-muted'] && recv.meta === tokens['color-recv-muted'] && three.meta === tokens['color-recv-muted'] && ownEmoji.metaSize === own.metaSize,
   };
 }
 
@@ -170,8 +196,9 @@ export const fixtureRows = Object.freeze([
   { title: 'Mara Okafor', initials: 'MO', tint: 'green', kind: 'direct', time: '14:06', preview: 'Call me when you’re free', unread: '1', verified: 'true' },
   { title: 'Note to Self', initials: 'NS', tint: '', kind: 'direct', time: 'Pinned', preview: 'Boarding pass.pdf' },
   { title: 'Dad', initials: 'DK', tint: 'blue', kind: 'direct', time: '11:15', preview: 'Voice message · 0:42' },
-  { title: 'Family', initials: 'FA', tint: 'purple', kind: 'group', time: 'Yesterday', preview: 'Sofia sent 6 photos' },
-  { title: 'Jonas Reyes', initials: 'JR', tint: '', kind: 'direct', time: 'Yesterday', preview: 'Missed voice call' },
+  // MSGR-33.8-DESKTOP: Jonas Reyes is the flagged DIRECT contact (the dot on his avatar); Family, a GROUP, is flagged too, to prove a group never wears it.
+  { title: 'Family', initials: 'FA', tint: 'purple', kind: 'group', time: 'Yesterday', preview: 'Sofia sent 6 photos', shots: 'true' },
+  { title: 'Jonas Reyes', initials: 'JR', tint: '', kind: 'direct', time: 'Yesterday', preview: 'Missed voice call', shots: 'true' },
   { title: 'Priya Lal', initials: 'PL', tint: '', kind: 'direct', time: 'Mon', preview: 'Draft: I can cover Thursday if' }]);
 /** Controlled transcript and details content from the same artboard. */
 export const fixtureTranscript = Object.freeze({ system: 'Ines Vidal added Priya Lal',
@@ -213,6 +240,7 @@ export const requiredChecks = Object.freeze([
   '1280: the details toggle collapses the details and returns their width to the conversation',
   '1280: the details toggle restores the details column',
   '1280: the chat header exposes avatar, name, verified state, timer, call and search',
+  '1280: MSGR-27.22 the header actions sit 3 px apart and keep their 44 px click targets and 20 px icons',
   '1280: header, pinned banner, transcript and composer keep their order, composer at the bottom',
   '1280: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it',
   'MSGR-11.110 the always-present polite pin live region is visually clipped by the shared rule',
@@ -227,6 +255,7 @@ export const requiredChecks = Object.freeze([
   ...storyComposeChecks,
   ...storyListsChecks,
   ...storyGroupsChecks,
+  ...myStoryChecks,
   'the theme toggle switches the shared tokens to light and back',
   accentFadeCheck,
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',
@@ -236,9 +265,14 @@ export const requiredChecks = Object.freeze([
   pressCheck,
   pressMotionCheck,
   neutralFadeCheck,
+  recvBubbleCheck,
   rowPressCheck,
   disabledPressCheck,
+  ariaDisabledPressCheck,
+  warnFadeCheck,
   ...verifiedBadgeChecks,
+  ...shotsDotChecks,
+  ...timeGapsChecks,
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',

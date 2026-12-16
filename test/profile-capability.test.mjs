@@ -12,7 +12,7 @@ test('profiles.view is one closed capability over listed refs and exact bounded 
   for (const payload of [{ ref: alice, index: -1 }, { ref, index: -2 }, { ref, index: 0.5 }, { ref, index: 1000 }, { ref, index: -1, aci: alice }]) {
     assert.equal(validateCapabilityRequest('profiles.view', payload).ok, false);
   }
-  const response = { schemaVersion: 1, state: 'ready', found: true, name: 'Synthetic', about: '', members: 0, sharedName: 'Synthetic', username: 'synthetic.01',
+  const response = { schemaVersion: 1, state: 'ready', found: true, name: 'Synthetic', about: '', members: 0, sharedName: 'Synthetic', username: 'synthetic.01', allowsShots: false,
     revision: 1, width: 1, height: 1, rgba: 'AQIDBA==' };
   const call = (result, senderUrl = entrypoint) => dispatchCapability({ 'profiles.view': () => result }, {
     channel: 'profiles.view', payload: { ref, index: -1 }, entrypoint, senderUrl,
@@ -20,15 +20,27 @@ test('profiles.view is one closed capability over listed refs and exact bounded 
   assert.deepEqual(await call(response), response);
   for (const bad of [{ width: 161 }, { rgba: 'AQI=' }, { rgba: 'AQIDBB==' }, { state: 'protected' }, { url: 'https://synthetic.example' }, { key: 'test' },
     // MSGR-18.3-DESKTOP: the two contact-profile strings are required, bounded, and empty on a not-found answer.
-    { sharedName: undefined }, { username: 7 }, { sharedName: 'x'.repeat(4097) }]) {
+    { sharedName: undefined }, { username: 7 }, { sharedName: 'x'.repeat(4097) },
+    { allowsShots: undefined }]) {
     await assert.rejects(call({ ...response, ...bad }), { message: 'capability refused' });
   }
-  const none = { schemaVersion: 1, state: 'none', found: false, name: '', about: '', members: 0, sharedName: '', username: '', revision: 1, width: 0, height: 0, rgba: '' };
+  const none = { schemaVersion: 1, state: 'none', found: false, name: '', about: '', members: 0, sharedName: '', username: '', allowsShots: false, revision: 1, width: 0, height: 0, rgba: '' };
   assert.deepEqual(await call(none), none);
   await assert.rejects(call({ ...none, username: 'leak.01' }), { message: 'capability refused' });
   await assert.rejects(call(response, 'file:///other/index.html'), { message: 'capability refused' });
   const contract = await readFile(new URL('../contracts/msgr-15-18-desktop.yaml', import.meta.url), 'utf8');
   for (const entry of ['profiles.view', 'profile-cipher-v1', 'content-profile-key', 'msgr-server-profile-get-response-v1']) assert.match(contract, new RegExp(entry.replace('.', '\\.')));
+});
+
+test('MSGR-33.8 R8: allowsShots is a REQUIRED boolean of profiles.view, and a found:false answer carrying true is refused by the dispatcher', async () => {
+  const ref = 'ab'.repeat(16), entrypoint = 'file:///app/index.html';
+  const found = { schemaVersion: 1, state: 'none', found: true, name: 'Synthetic', about: '', members: 0, sharedName: '', username: '', allowsShots: true, revision: 1, width: 0, height: 0, rgba: '' };
+  const none = { ...found, found: false, name: '', allowsShots: false };
+  const call = (result) => dispatchCapability({ 'profiles.view': () => result }, { channel: 'profiles.view', payload: { ref, index: -1 }, entrypoint, senderUrl: entrypoint });
+  assert.equal((await call(found)).allowsShots, true);
+  assert.equal((await call(none)).allowsShots, false);
+  await assert.rejects(call({ ...none, allowsShots: true }), { message: 'capability refused' });
+  for (const bad of [undefined, 'true', 1, null]) await assert.rejects(call({ ...found, allowsShots: bad }), { message: 'capability refused' });
 });
 
 test('the current active roster authorizes member indices, and delisting, block and protection withdraw pixels', async () => {
@@ -62,7 +74,7 @@ test('the current active roster authorizes member indices, and delisting, block 
     assert.equal(answer.state, 'ready');
     assert.doesNotMatch(JSON.stringify(answer), new RegExp(bob + '|https:|profileKey'));
     f.protection.screenLocked(true);
-    assert.deepEqual(await view(groupRow.row.ref, index), { schemaVersion: 1, found: false, name: '', about: '', members: 0, sharedName: '', username: '',
+    assert.deepEqual(await view(groupRow.row.ref, index), { schemaVersion: 1, found: false, name: '', about: '', members: 0, sharedName: '', username: '', allowsShots: false,
       state: 'protected', width: 0, height: 0, rgba: '', revision: answer.revision });
     f.protection.screenLocked(false);
     const unlocked = await view(groupRow.row.ref, index);

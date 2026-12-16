@@ -63,8 +63,12 @@ test('MSGR-27.16: accent-fade is a sourced gradient of the two accent stops, ren
     source: { export: 'DesignSystemMonochrome', line: 23 } },
   // MSGR-27.6-DESKTOP: the secondary controls' neutral fade, authored on line 31 of the same export.
   'neutral-fade': { angle: 135, stops: [{ ref: '{color.neutral-1}', at: '0%' }, { ref: '{color.neutral-2}', at: '100%' }],
-    source: { export: 'DesignSystemMonochrome', line: 31 } } });
+    source: { export: 'DesignSystemMonochrome', line: 31 } },
+  // MSGR-27.15-DESKTOP: the received bubble's recv fade, authored on line 23 beside the accent and warn fades.
+  'recv-fade': { angle: 135, stops: [{ ref: '{color.recv-1}', at: '0%' }, { ref: '{color.recv-2}', at: '100%' }],
+    source: { export: 'DesignSystemMonochrome', line: 23 } } });
   assert.match(exportsText.DesignSystemMonochrome.split('\n')[30], /--neutral-fade:linear-gradient\(135deg,var\(--neutral-1\) 0%,var\(--neutral-2\) 100%\)/);
+  assert.match(exportsText.DesignSystemMonochrome.split('\n')[22], /--recv-fade:linear-gradient\(135deg,var\(--recv-1\) 0%,var\(--recv-2\) 100%\)/);
   assert.match(exportsText.DesignSystemMonochrome.split('\n')[22], /--accent-fade:linear-gradient\(135deg,var\(--accent-1\) 0%,var\(--accent-2\) 100%\)/);
   for (const mode of artifact.modes) {
     assert.match(renderCss(artifact, mode), /\n {2}--color-accent-fade: linear-gradient\(135deg, var\(--color-accent-1\) 0%, var\(--color-accent-2\) 100%\);/);
@@ -226,12 +230,12 @@ test('contrast uses unrounded WCAG values and rejects the pair immediately below
 for (const mode of ['dark', 'light']) {
   // MSGR-27.16: the current artboard's seven single-colour rows, its two `on fade` rows each checked on BOTH accent stops
   // and its `on-warn on warn fade` row on BOTH warn stops (the destructive button's fill; white on-warn on the flat warn
-  // text colour fails, so that pair is not the button's).
-  test(`AC3: ${mode} evaluates all thirteen canvas text pairs at >=4.5:1`, () => {
+  // text colour fails, so that pair is not the button's). MSGR-27.15: `recv-muted on recv fade` adds both recv stops (15).
+  test(`AC3: ${mode} evaluates all fifteen canvas text pairs at >=4.5:1`, () => {
     const result = checkContrast(artifact, mode);
-    assert.deepEqual(result.unevaluated, []); assert.equal(result.evaluated.length, 13); assert.deepEqual(result.failures, []);
+    assert.deepEqual(result.unevaluated, []); assert.equal(result.evaluated.length, 15); assert.deepEqual(result.failures, []);
     for (const role of ['on-accent on accent-1', 'on-accent on accent-2', 'on-accent-muted on accent-1', 'on-accent-muted on accent-2',
-      'on-warn on warn-1', 'on-warn on warn-2']) {
+      'on-warn on warn-1', 'on-warn on warn-2', 'recv-muted on recv-1', 'recv-muted on recv-2']) {
       assert.ok(result.evaluated.some((p) => p.role === role), role);
     }
   });

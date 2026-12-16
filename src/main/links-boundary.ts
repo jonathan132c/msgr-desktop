@@ -23,13 +23,14 @@ export const minOpenIntervalMs = 1000;
 const isRef = (v: string) => /^[0-9a-f]{32}$/.test(v);
 const refused = () => new Error('links refused');
 
-export function linksBoundary(search: () => MessageSearch, chats: () => Chats, open: (url: string) => Promise<void>, now: () => number)
-  : CapabilityHandlersFor<'messages.openUrl'> {
+/** `locked` (MSGR-33.11-DESKTOP): a link of a LOCKED chat's message is refused whole, like an unknown one (its text is never read). */
+export function linksBoundary(search: () => MessageSearch, chats: () => Chats, open: (url: string) => Promise<void>, now: () => number,
+  locked: (chatRef: string) => boolean = () => false): CapabilityHandlersFor<'messages.openUrl'> {
   let last = Number.NEGATIVE_INFINITY;
   return Object.freeze({
     'messages.openUrl': async ({ chatRef, messageRef, index }: { chatRef: string; messageRef: string; index: number }) => {
       if (!isRef(chatRef) || !isRef(messageRef) || !Number.isSafeInteger(index) || index < 0) throw refused();
-      if (!chats().rows().some((r) => r.ref === chatRef)) throw refused();
+      if (!chats().rows().some((r) => r.ref === chatRef) || locked(chatRef)) throw refused();
       const t = search().transcript(chatRef, messageRef);
       const m = t !== null && t.focus >= 0 ? t.messages[t.focus] : undefined;
       if (m === undefined || m.messageRef !== messageRef) throw refused();

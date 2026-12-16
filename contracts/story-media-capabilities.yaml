@@ -1,3 +1,10 @@
+# MSGR-23.19-DESKTOP widens the stories.ownMedia answer (the My story row's profile image; src/main/stories-security.ts ownMediaOk):
+#   stories.ownMedia {index, includeMedia} -> {schemaVersion, count, revision, state ready | none | protected, mime, bytes,
+#                                              kind '' | media | text, text, background, font}
+#   index counts the account's own unexpired stories OLDEST first (story-media.ts ownStoryOrder, the order a recipient receives them).
+#   ready + media: an image/video mime and bytes, kind 'media', text/background/font ''.
+#   ready + text: kind 'text', no bytes or mime, a non-blank body (<= 700), a background word (moss ocean plum clay ink rose), a font word.
+#   none / protected: everything empty, kind ''. No aci, timestamp, key or wire hex crosses.
 component: Desktop Story media
 exposedSurface:
   capabilities:

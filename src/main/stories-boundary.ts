@@ -53,7 +53,7 @@ export function storiesBoundary(service: () => Stories | null, poster: () => Sto
       return { schemaVersion: 1, state, note: state === 'failed' ? storyPostFailedNote : '' };
     },
     'stories.ownMedia': async ({ index, includeMedia }) => media?.own(index, includeMedia, reveal) ??
-      { schemaVersion: 1, state: 'none', count: 0, revision: 0, mime: '', bytes: new Uint8Array() },
+      { schemaVersion: 1, state: 'none', count: 0, revision: 0, mime: '', bytes: new Uint8Array(), kind: '', text: '', background: '', font: '' },
     'stories.post': async ({ text, background, font, link, audience }) => {
       const p = poster(), state = p ? await p.post({ text, background, font, link, audience }) : 'unavailable';
       return { schemaVersion: 1, state, note: state === 'failed' ? storyPostFailedNote : '' };

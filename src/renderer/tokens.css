@@ -37,6 +37,7 @@
   --color-accent-fade: linear-gradient(135deg, var(--color-accent-1) 0%, var(--color-accent-2) 100%);
   --color-warn-fade: linear-gradient(135deg, var(--color-warn-1) 0%, var(--color-warn-2) 100%);
   --color-neutral-fade: linear-gradient(135deg, var(--color-neutral-1) 0%, var(--color-neutral-2) 100%);
+  --color-recv-fade: linear-gradient(135deg, var(--color-recv-1) 0%, var(--color-recv-2) 100%);
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-body: 'Hanken Grotesk', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -125,6 +126,7 @@
     --color-accent-fade: linear-gradient(135deg, var(--color-accent-1) 0%, var(--color-accent-2) 100%);
     --color-warn-fade: linear-gradient(135deg, var(--color-warn-1) 0%, var(--color-warn-2) 100%);
     --color-neutral-fade: linear-gradient(135deg, var(--color-neutral-1) 0%, var(--color-neutral-2) 100%);
+    --color-recv-fade: linear-gradient(135deg, var(--color-recv-1) 0%, var(--color-recv-2) 100%);
     --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
     --font-body: 'Hanken Grotesk', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -213,6 +215,7 @@
   --color-accent-fade: linear-gradient(135deg, var(--color-accent-1) 0%, var(--color-accent-2) 100%);
   --color-warn-fade: linear-gradient(135deg, var(--color-warn-1) 0%, var(--color-warn-2) 100%);
   --color-neutral-fade: linear-gradient(135deg, var(--color-neutral-1) 0%, var(--color-neutral-2) 100%);
+  --color-recv-fade: linear-gradient(135deg, var(--color-recv-1) 0%, var(--color-recv-2) 100%);
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-body: 'Hanken Grotesk', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -300,6 +303,7 @@
   --dark-color-accent-fade: linear-gradient(135deg, var(--dark-color-accent-1) 0%, var(--dark-color-accent-2) 100%);
   --dark-color-warn-fade: linear-gradient(135deg, var(--dark-color-warn-1) 0%, var(--dark-color-warn-2) 100%);
   --dark-color-neutral-fade: linear-gradient(135deg, var(--dark-color-neutral-1) 0%, var(--dark-color-neutral-2) 100%);
+  --dark-color-recv-fade: linear-gradient(135deg, var(--dark-color-recv-1) 0%, var(--dark-color-recv-2) 100%);
   --light-color-bg: #F7F8F4;
   --light-color-bg-deep: #EEF0EA;
   --light-color-surface: #FFFFFF;
@@ -336,4 +340,5 @@
   --light-color-accent-fade: linear-gradient(135deg, var(--light-color-accent-1) 0%, var(--light-color-accent-2) 100%);
   --light-color-warn-fade: linear-gradient(135deg, var(--light-color-warn-1) 0%, var(--light-color-warn-2) 100%);
   --light-color-neutral-fade: linear-gradient(135deg, var(--light-color-neutral-1) 0%, var(--light-color-neutral-2) 100%);
+  --light-color-recv-fade: linear-gradient(135deg, var(--light-color-recv-1) 0%, var(--light-color-recv-2) 100%);
 }

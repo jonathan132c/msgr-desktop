@@ -18,7 +18,8 @@ const story = [['Linked devices', 'devices'], ['Chat folders', 'folders'], ['Use
 // MSGR-16.1-DESKTOP: Privacy is no longer an unavailable, read-only section: privacy.js (test/privacy-ui.test.mjs) shows its four
 // changeable settings (#privacy-synced) once synced; only its read-only link previews value is settings-sections.js's. The section
 // itself stays data-settings-only (it also holds MSGR-23.4-DESKTOP's local Stories switch).
-const unavailable = ['notifications', 'calls', 'backups'];
+// MSGR-15.14-DESKTOP: Calls is no longer an unavailable section either: call-settings.js (test/call-settings-ui.test.mjs) lists the pickers.
+const unavailable = ['notifications', 'backups'];
 const synced = (state = 'applied', readReceipts = true, linkPreviews = false) => syncBoundary(() => ({
   status: () => ({ state, contacts: 0, groups: 0, conversations: 0, requests: 0, readReceipts, linkPreviews, revision: 0 }), conversations: () => [] }));
 
@@ -239,7 +240,7 @@ test('MSGR-16.12 AC1: the settings column stays in view (sticky, its 1 px border
   assert.match(html, /Follows your computer’s setting/, 'the design\'s typographic apostrophe');
 });
 
-test('MSGR-16.12 AC1: Notifications, Calls and Secure backups are honest unavailable states: no enabled control, a stated status, the named gap recorded', async () => {
+test('MSGR-16.12 AC1: Notifications and Secure backups are honest unavailable states: no enabled control, a stated status, the named gap recorded', async () => {
   const ui = await loadSettingsUi();
   await ui.idle('settings scripts loaded (no bridge)');
   const html = await read('src/renderer/index.html');
@@ -252,7 +253,6 @@ test('MSGR-16.12 AC1: Notifications, Calls and Secure backups are honest unavail
     assert.ok(status && section.contains(status) && status.getAttribute('role') === 'status' && status.textContent.length > 0, `#${id} states its status`);
   }
   assert.match(ui.by('notifications-status').textContent, /not available on this computer/);
-  assert.match(ui.by('calls-status').textContent, /not available on this computer/);
   assert.match(ui.by('backups').textContent, /Recovery key Kept on your phone/);
   // MSGR-16.9-DESKTOP: #backups-status is now the live status line (unavailable here: no bridge); the recovery-key line stays.
   assert.match(ui.by('backups-key').textContent, /never creates or holds a recovery key/);

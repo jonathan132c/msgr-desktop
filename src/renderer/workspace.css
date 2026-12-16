@@ -27,6 +27,7 @@
   --ws-avatar-sm: var(--size-control-sm); /* reference transcript avatar (36 px) */
   --ws-gap: 10px;
   --ws-gap-xs: 2px;
+  --ws-head-action-gap: 3px;            /* MSGR-27.22-DESKTOP: conversation header actions, one third of the former --space-2 (8 px / 3 = 2.67, rounded); named gap: no artboard value */
   --ws-title-size: 1.75rem;
   --ws-title-tracking: -0.5px;
   --ws-name-size: 1.0625rem;
@@ -199,6 +200,12 @@ body[data-view="settings"] .link-layout { display: none; }
 .folder-menu-item:hover, .folder-menu-item:focus { background: var(--color-raised); }
 .folder-menu-item[aria-checked="true"] { font-weight: 600; color: var(--color-accent); }
 .folder-menu-item:disabled { color: var(--color-muted); cursor: default; }
+/* MSGR-27.10-DESKTOP: a destructive menu item is the theme's flat warn TEXT on the menu's own background (design/exports/
+   DesktopFolderMenu.dc.html:53: Delete folder is color var(--warn) on background none); the flat warn is text only, never a fill
+   (the filled destructive buttons are .unlink-confirm's warn fade, link.css). The ID selectors beat .folder-menu-item's text
+   colour and leave its hover / focus raised background and press.css's layer alone. Block (#row-menu-block) is not listed: the
+   export draws no Block item, so it keeps the neutral text until design review asks for it. */
+#folder-menu-delete, #row-menu-delete, #row-menu-disband, #quote-menu-delete, #message-menu-delete { color: var(--color-warn); }
 .folders-item { flex-wrap: wrap; }
 .folders-item[draggable="true"] { cursor: grab; }
 .folders-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
@@ -306,7 +313,7 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .conversation-name { display: flex; align-items: center; gap: var(--space-1); font-weight: 600; font-size: var(--ws-name-size); }
 .verified { color: var(--color-accent); display: inline-flex; }
 .conversation-timer { display: flex; align-items: center; gap: var(--space-1); font-size: var(--ws-meta-size); color: var(--color-muted); }
-.conversation-actions { display: flex; gap: var(--space-2); }
+.conversation-actions { display: flex; gap: var(--ws-head-action-gap); }
 .pinned { display: flex; align-items: center; gap: var(--ws-gap); min-height: var(--size-control); margin: var(--space-3) var(--space-6) 0;
   padding: 0; border: 0; border-radius: var(--radius-2); background: var(--color-neutral-fade); color: var(--color-text);
   font: inherit; text-align: left; }
@@ -344,9 +351,10 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .msg-system { align-self: center; font-size: var(--ws-meta-size); color: var(--color-muted); }
 .msg { display: flex; gap: var(--ws-gap); max-width: var(--ws-bubble-max); }
 .msg-bubble { padding: var(--space-3) var(--space-4); border-radius: var(--ws-tail-radius) var(--radius-5) var(--radius-5) var(--radius-5);
-  background: var(--color-neutral-fade); display: flex; flex-direction: column; gap: var(--space-1); }
+  background: var(--color-recv-fade); display: flex; flex-direction: column; gap: var(--space-1); }
 .msg-author { order: -3; font-size: var(--ws-meta-size); font-weight: 600; color: var(--color-ink-blue); overflow-wrap: anywhere; }
 .msg-meta { align-self: flex-end; font-size: var(--ws-time-size); color: var(--color-muted); }
+.msg-bubble .msg-meta { color: var(--color-recv-muted); } /* MSGR-27.15: the timestamp on the received fade */
 .mention { color: var(--color-accent); font-weight: 600; }
 .msg-own { align-self: flex-end; max-width: var(--ws-own-max); padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-5) var(--ws-tail-radius) var(--radius-5) var(--radius-5); background: var(--color-accent-fade);
@@ -362,6 +370,7 @@ body[data-view="workspace"] #sync-list, body[data-view="workspace"] #sync[data-s
 .msg[data-emoji-only] .msg-bubble > .msg-author + span { font-size: calc(var(--ws-emoji-scale) * 1em); }
 .msg-own[data-emoji-only] { color: var(--color-text); }
 .msg-own[data-emoji-only] .msg-meta { color: var(--color-muted); }
+.msg[data-emoji-only] .msg-bubble .msg-meta { color: var(--color-muted); } /* MSGR-27.15: bubble-less, so not recv-muted */
 .msg-own[data-emoji-only] .msg-actions:focus-visible { outline-color: var(--color-accent); }
 /* MSGR-14.15-DESKTOP message links (search.js a.msg-link, href-less, focusable). The design of record's only anchor rule
    (Desktop.dc.html: a { color: inherit; text-decoration: none } a:hover { accent }) is kept for color and hover; named gaps
@@ -509,6 +518,7 @@ textarea.composer-field:focus-visible { outline: var(--ws-focus-ring) solid var(
 .msg-file { order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--ws-gap); }
 .msg-file-name { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
 .msg-file-size, .msg-file-state { font-size: var(--ws-meta-size); color: var(--color-muted); }
+.msg-bubble .msg-file-size, .msg-bubble .msg-file-state { color: var(--color-recv-muted); }
 .msg-own .msg-file-size, .msg-own .msg-file-state { color: var(--color-on-accent-muted); }
 /* MSGR-14.12-DESKTOP: a playing GIF's Play / Pause (gif.js) is the same 44 px quiet file-block button (no GIF artboard in
    Desktop.dc.html, named gap: the file block's own vocabulary, no new value). MSGR-11.101-DESKTOP: ONE shared definition. */
@@ -526,6 +536,11 @@ button:disabled { cursor: default; }
 /* aria-disabled (never `disabled`, which would drop keyboard focus): muted and inert-looking, still focusable. */
 .msg-voice .msg-file-action[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
 .msg-voice-speed[aria-disabled="true"] { cursor: default; color: var(--color-muted); }
+/* MSGR-11.256-DESKTOP nit 2: inside a RECEIVED bubble the voice action rests on the recv fade, where --color-muted measures under
+   4.5:1 (dark recv-1), so it takes --color-recv-muted like the bubble's meta, file size and file state; its border follows through
+   currentColor. The sent bubble keeps --color-muted (a named gap). The speed select is deliberately NOT remapped (declined): it rests on
+   its own flat --color-raised fill (the flat-fill rule below, MSGR-27.6), where --color-muted already meets 4.5:1. */
+.msg-bubble .msg-voice .msg-file-action[aria-disabled="true"] { color: var(--color-recv-muted); }
 /* MSGR-11.70-DESKTOP: a disabled accent or icon button (New message, Search in chat, Add attachment, Send until their scripts
    enable them) is muted like the existing disabled controls (shell.css #update-install:disabled, .chat-search / .viewer-head
    .button-icon:disabled). No new value, keyed off :disabled alone, so a script enabling a control lifts it. */
@@ -851,11 +866,11 @@ button.privacy-row { width: 100%; cursor: pointer; }
 .privacy-options { padding: 0 var(--space-4) var(--space-3); }
 .privacy-options[hidden] { display: none !important; }
 .privacy-switch { font: inherit; flex-shrink: 0; width: var(--ws-privacy-track-w); height: var(--size-control); padding: 0; border: 0; background: none; display: flex; align-items: center; cursor: pointer; }
-.privacy-track { width: var(--ws-privacy-track-w); height: var(--ws-privacy-track-h); box-sizing: border-box; padding: var(--ws-privacy-track-pad);
+.privacy-track, .shots-switch-track { width: var(--ws-privacy-track-w); height: var(--ws-privacy-track-h); box-sizing: border-box; padding: var(--ws-privacy-track-pad);
   border-radius: var(--ws-privacy-track-radius); background: var(--color-line); display: flex; align-items: center; justify-content: flex-start; }
-.privacy-knob { width: var(--ws-privacy-knob); height: var(--ws-privacy-knob); border-radius: calc(var(--ws-privacy-knob) / 2); background: var(--color-muted); }
-.privacy-switch[aria-checked="true"] .privacy-track { background: var(--color-accent-fade); justify-content: flex-end; }
-.privacy-switch[aria-checked="true"] .privacy-knob { background: var(--color-on-accent); }
+.privacy-knob, .shots-switch-track::after { width: var(--ws-privacy-knob); height: var(--ws-privacy-knob); border-radius: calc(var(--ws-privacy-knob) / 2); background: var(--color-muted); }
+.privacy-switch[aria-checked="true"] .privacy-track, button.shots-switch[aria-checked="true"] .shots-switch-track { background: var(--color-accent-fade); justify-content: flex-end; }
+.privacy-switch[aria-checked="true"] .privacy-knob, button.shots-switch[aria-checked="true"] .shots-switch-track::after { background: var(--color-on-accent); }
 .privacy-row:focus-visible, .privacy-switch:focus-visible, .privacy-options .timer-option:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }
 .privacy-live { position: absolute; width: var(--ws-clip); height: var(--ws-clip); margin: calc(-1 * var(--ws-clip)); padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -11,6 +11,7 @@ import { pendingRevocationFile, readPendingRevocation } from '../dist/main/wipe.
 import { snapshotTree } from './fixtures/fake-secret-store.mjs';
 import { unlinkHarness, within } from './fixtures/unlink/harness.mjs';
 import { drain, loadSettingsUi } from './fixtures/unlink/settings-ui.mjs';
+import { assertRegistryRun } from './capability-pin.mjs';
 
 const { unlinkBoundary } = unlinkBoundaryModule;
 const entry = 'file:///app/dist/renderer/index.html';
@@ -20,38 +21,7 @@ const call = (handlers, channel, ...args) => dispatchCapability(handlers,
 const boundaryFor = (h, pending = false) => unlinkBoundary({ context: () => h.link().context(), unlink: () => h.service, pendingRevocation: async () => pending });
 
 test('AC3: the registry gains exactly a read-only devices view and the unlink confirm; nothing can mint a code or link another device', () => {
-  // Followed only by MSGR-12.10-DESKTOP's read-only idle.status, MSGR-12.12-DESKTOP's read-only delivery.status and
-  // MSGR-12.7-DESKTOP's read-only sync pair and MSGR-11.126-DESKTOP's read-only sync.conversations, then MSGR-13.2-DESKTOP's
-  // chats.* channels (none links or names a device).
-  const channels = Object.keys(capabilities), at = channels.indexOf('settings.devices');
-  assert.deepEqual(channels.slice(at, at + 7), ['settings.devices', 'unlink.confirm', 'idle.status', 'delivery.status', 'sync.status', 'sync.conversation', 'sync.conversations']);
-  assert.deepEqual(channels.slice(at + 7), ['chats.status', 'chats.list', 'chats.contact', 'chats.start', 'search.run', 'search.result', 'messages.open', 'messages.list',
-    'chats.layout', 'chats.setLayout',
-    'chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder', 'chats.folderDelete', 'chats.folderMove', 'chats.folderUndo',
-    'chats.requests', 'chats.request', 'chats.accept', 'messages.send', 'drafts.get', 'drafts.set',
-    'attachments.begin', 'attachments.append', 'attachments.send', 'attachments.pick', 'attachments.pickVideo', 'attachments.video', 'attachments.save', 'attachments.retry', 'attachments.thumbnail', 'attachments.image', 'attachments.animation',
-    'safety.status', 'safety.verify', 'safety.accept', 'messages.openUrl', 'messages.read',
-    'typing.set', 'typing.status', 'messages.edit', 'onboarding.status', 'onboarding.username', 'onboarding.claim', 'onboarding.complete',
-    'chats.pin', 'chats.delete', 'chats.disbandAllowed', 'chats.disband', 'preview.generate', 'preview.cancel', 'preview.card', 'messages.react', 'messages.pin', 'messages.pins', 'chats.timer', 'chats.setTimer', 'settings.setDefaultTimer', 'chats.report', 'messages.delete', 'username.status', 'username.check', 'username.change', 'username.copyLink', 'username.resetLink', 'chats.blockStatus', 'chats.block', 'chats.unblock',
-    // MSGR-16.12-DESKTOP: Help and About (the app version, a fixed named external link; no device, code or provisioning).
-    'about.status', 'about.openLink',
-    // MSGR-16.9-DESKTOP: Secure backups' read-only status (no device, code or provisioning).
-    'backups.status',
-    // MSGR-16.5-DESKTOP: this computer's appearance (a mode word only, never synced).
-    'appearance.status', 'appearance.set',
-    // MSGR-14.24-DESKTOP: received voice-note playback controls (opaque refs; no device, code or provisioning).
-    'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
-    'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
-    'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
-    // MSGR-23.4-DESKTOP: the Stories list and its local switch (no device, code or provisioning).
-    'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post', 'stories.postMedia', 'stories.ownMedia', 'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList', 'stories.groupAudiences', 'stories.groupAudience',
-    // MSGR-16.1-DESKTOP: the Privacy screen's settings (no device, code or provisioning).
-    'privacy.status', 'privacy.set',
-    // MSGR-19.6-DESKTOP: the in-window reaction notification feed (no device, code or provisioning).
-    'notify.next', 'profiles.view', 'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
-    'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
-    'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband', 'groups.addCandidates', 'groups.addMembers',
-    'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join']);
+  assertRegistryRun(capabilities, ['settings.devices', 'unlink.confirm']);
   assert.deepEqual(capabilities['settings.devices'], { request: {}, response: { schemaVersion: 'number', state: 'string', deviceName: 'string', remoteRevocationPending: 'boolean' } });
   assert.deepEqual(capabilities['unlink.confirm'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
   // The only link channels are this computer's own code (12.6); none takes input, so none could carry another device.
@@ -60,7 +30,9 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
   // namespace, so any later link / device / code channel still has to be reviewed here.
   // MSGR-16.12-DESKTOP adds one more reviewed exemption by NAME: about.openLink opens a fixed external web link (the AGPL text) by a
   // closed name; it takes no device, code or provisioning input and returns a flag.
-  const usernameLinkChannels = ['username.copyLink', 'username.resetLink', 'about.openLink'];
+  // MSGR-15.14-DESKTOP: calls.devices / calls.device list this computer's microphones, speakers and cameras by opaque refs (hardware, never a
+  // linked device): two more reviewed exemptions by NAME.
+  const usernameLinkChannels = ['username.copyLink', 'username.resetLink', 'about.openLink', 'calls.devices', 'calls.device'];
   assert.deepEqual(Object.keys(capabilities).filter((c) => /link|device|code|provision/i.test(c) && c !== 'voice.recordDevice' && !usernameLinkChannels.includes(c)), ['link.status', 'link.newCode', 'settings.devices', 'unlink.confirm']);
   for (const channel of ['settings.devices', 'unlink.confirm', 'link.newCode']) assert.deepEqual(capabilities[channel].request, {}, channel);
   assert.deepEqual(Object.keys(unlinkBoundaryModule), ['unlinkBoundary']);

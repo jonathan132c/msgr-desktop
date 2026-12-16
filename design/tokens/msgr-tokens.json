@@ -182,6 +182,23 @@
         "export": "DesignSystemMonochrome",
         "line": 31
       }
+    },
+    "recv-fade": {
+      "angle": 135,
+      "stops": [
+        {
+          "ref": "{color.recv-1}",
+          "at": "0%"
+        },
+        {
+          "ref": "{color.recv-2}",
+          "at": "100%"
+        }
+      ],
+      "source": {
+        "export": "DesignSystemMonochrome",
+        "line": 23
+      }
     }
   },
   "font": {
@@ -517,6 +534,16 @@
       "role": "on-accent-muted on accent-2",
       "fg": "{color.on-accent-muted}",
       "bg": "{color.accent-2}"
+    },
+    {
+      "role": "recv-muted on recv-1",
+      "fg": "{color.recv-muted}",
+      "bg": "{color.recv-1}"
+    },
+    {
+      "role": "recv-muted on recv-2",
+      "fg": "{color.recv-muted}",
+      "bg": "{color.recv-2}"
     },
     {
       "role": "ink-blue on tint-blue",

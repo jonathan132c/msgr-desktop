@@ -1,0 +1,450 @@
+# MSGR-6.20-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 974155d (git archive), overlaid with ONLY: test/group-sent-sync-contract.test.mjs, test/group-sent-sync.test.mjs, test/group-sent-sync-send.test.mjs, test/messages.test.mjs, test/fixtures/account-sync/group-sent-harness.mjs, test/fixtures/account-sync/ios-group-sent-sync.json; built with the base sources.
+# Command: node --test --test-reporter=tap test/group-sent-sync-contract.test.mjs test/group-sent-sync.test.mjs test/group-sent-sync-send.test.mjs test/messages.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/account-sync/prefix-red-msgr-6-20.mjs.
+# as expected: test/group-sent-sync-contract.test.mjs is red (want red)
+# as expected: MSGR-6.20 AC1: the pinned iOS vector is red (want red)
+# as expected: MSGR-6.20 AC1: a redelivered guid is red (want red)
+# as expected: MSGR-6.20 AC1: this computer's own group send is red (want red)
+# as expected: MSGR-6.20 AC2: the same copy naming an unknown is red (want red)
+# as expected: MSGR-6.20 R3: is red (want red)
+# as expected: MSGR-6.20 AC3: is red (want red)
+# as expected: MSGR-6.20 AC4: is red (want red)
+# as expected: MSGR-6.20 task 2: is red (want red)
+# as expected: AC1 group send: this device's sender key reaches each member device is red (want red)
+# as expected: MSGR-6.20 AC2: a group sentSync from another aci is green (want green)
+# as expected: MSGR-6.20 R2: is green (want green)
+# as expected: MSGR-6.20 R4: is green (want green)
+TAP version 13
+# file://<base>/test/group-sent-sync-contract.test.mjs:8
+# import { accountEventKinds, accountFamilies, accountStateWire, decodeAccountDocument, encodeAccountDocument, groupSentContentKinds, groupSentSyncOptional,
+#                                                                                                              ^^^^^^^^^^^^^^^^^^^^^
+# SyntaxError: The requested module '../dist/main/account-sync-codec.js' does not provide an export named 'groupSentContentKinds'
+#     at \#asyncInstantiate (node:internal/modules/esm/module_job:463:21)
+#     at async ModuleJob.run (node:internal/modules/esm/module_job:561:5)
+#     at async node:internal/modules/esm/loader:650:26
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+# Node.js v26.13.1
+# Subtest: test/group-sent-sync-contract.test.mjs
+not ok 1 - test/group-sent-sync-contract.test.mjs
+  ---
+  duration_ms: 126.3125
+  type: 'test'
+  location: '<base>/test/group-sent-sync-contract.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: MSGR-6.20 AC3: an accepted group text sends ONE own-device sentSync batch naming the group, to every other own device and never this one
+not ok 2 - MSGR-6.20 AC3: an accepted group text sends ONE own-device sentSync batch naming the group, to every other own device and never this one
+  ---
+  duration_ms: 4671.17525
+  type: 'test'
+  location: '<base>/test/group-sent-sync-send.test.mjs:27:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    ONE accepted own-aci sync entry
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-sent-sync-send.test.mjs:36:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-6.20 R4: a group send the lane refuses (left, pending or blocked) sends no sentSync
+ok 3 - MSGR-6.20 R4: a group send the lane refuses (left, pending or blocked) sends no sentSync
+  ---
+  duration_ms: 540.850208
+  type: 'test'
+  ...
+# Subtest: MSGR-6.20 AC4: nothing on the group sentSync receive or send path logs text, names, ids or keys
+not ok 4 - MSGR-6.20 AC4: nothing on the group sentSync receive or send path logs text, names, ids or keys
+  ---
+  duration_ms: 1829.332666
+  type: 'test'
+  location: '<base>/test/group-sent-sync-send.test.mjs:68:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the flows really ran
+    + actual - expected
+    
+    + []
+    - [
+    -   'see you at 7'
+    - ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'see you at 7'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-sent-sync-send.test.mjs:76:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.20 task 2: an accepted group attachment sends one own-device copy; a received attachment copy records its key only
+not ok 5 - MSGR-6.20 task 2: an accepted group attachment sends one own-device copy; a received attachment copy records its key only
+  ---
+  duration_ms: 1123.497083
+  type: 'test'
+  location: '<base>/test/group-sent-sync-send.test.mjs:89:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'kind')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-sent-sync-send.test.mjs:101:27)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.20 AC1: the pinned iOS vector from the own aci lands as ONE outgoing sent row in that group chat
+not ok 6 - MSGR-6.20 AC1: the pinned iOS vector from the own aci lands as ONE outgoing sent row in that group chat
+  ---
+  duration_ms: 4182.317791
+  type: 'test'
+  location: '<base>/test/group-sent-sync.test.mjs:19:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+    + []
+    - [
+    -   [
+    -     'see you at 7',
+    -     true,
+    -     'sent'
+    -   ]
+    - ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      0: 'see you at 7'
+      1: true
+      2: 'sent'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-sent-sync.test.mjs:25:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-6.20 AC1: a redelivered guid, the same copy under a new guid, a relaunch and this computer's own send give one row
+not ok 7 - MSGR-6.20 AC1: a redelivered guid, the same copy under a new guid, a relaunch and this computer's own send give one row
+  ---
+  duration_ms: 793.228583
+  type: 'test'
+  location: '<base>/test/group-sent-sync.test.mjs:38:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+    + []
+    - [
+    -   [
+    -     'see you at 7',
+    -     true,
+    -     'sent'
+    -   ]
+    - ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      0: 'see you at 7'
+      1: true
+      2: 'sent'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-sent-sync.test.mjs:45:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.20 AC1: this computer's own group send, then the same copy from another own device, is one row
+not ok 8 - MSGR-6.20 AC1: this computer's own group send, then the same copy from another own device, is one row
+  ---
+  duration_ms: 1378.728792
+  type: 'test'
+  location: '<base>/test/group-sent-sync.test.mjs:59:1'
+  failureType: 'testCodeFailure'
+  error: 'The first argument must be of type string or an instance of Buffer, ArrayBuffer, or Array or an Array-like Object. Received undefined'
+  code: 'ERR_INVALID_ARG_TYPE'
+  name: 'TypeError'
+  stack: |-
+    Buffer.from (node:buffer:378:9)
+    Object.seal (file://<base>/test/fixtures/sync/phone.mjs:105:54)
+    Object.frames (file://<base>/test/fixtures/sync/harness.mjs:182:101)
+    Object.phoneFrames (file://<base>/test/fixtures/account-sync/harness.mjs:33:49)
+    Object.phoneSends (file://<base>/test/fixtures/account-sync/harness.mjs:35:63)
+    TestContext.<anonymous> (file://<base>/test/group-sent-sync.test.mjs:66:15)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.20 AC2: a group sentSync from another aci (or this device) is refused undecrypted, writing nothing
+ok 9 - MSGR-6.20 AC2: a group sentSync from another aci (or this device) is refused undecrypted, writing nothing
+  ---
+  duration_ms: 1154.331667
+  type: 'test'
+  ...
+# Subtest: MSGR-6.20 AC2: the same copy naming an unknown or disbanded group writes nothing while the held group's lands
+not ok 10 - MSGR-6.20 AC2: the same copy naming an unknown or disbanded group writes nothing while the held group's lands
+  ---
+  duration_ms: 798.772875
+  type: 'test'
+  location: '<base>/test/group-sent-sync.test.mjs:86:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    undefined !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-sent-sync.test.mjs:95:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.20 R3: the phone's deleteSync for a group copy purges that row, and no later copy brings it back
+not ok 11 - MSGR-6.20 R3: the phone's deleteSync for a group copy purges that row, and no later copy brings it back
+  ---
+  duration_ms: 769.393375
+  type: 'test'
+  location: '<base>/test/group-sent-sync.test.mjs:112:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+    + []
+    - [
+    -   [
+    -     'see you at 7',
+    -     true,
+    -     'sent'
+    -   ]
+    - ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      0: 'see you at 7'
+      1: true
+      2: 'sent'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-sent-sync.test.mjs:116:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-6.20 R2: a non-UUID groupId beside a valid destinationAci is refused whole and files no 1:1 row
+ok 12 - MSGR-6.20 R2: a non-UUID groupId beside a valid destinationAci is refused whole and files no 1:1 row
+  ---
+  duration_ms: 518.6515
+  type: 'test'
+  ...
+# Subtest: MSGR-11.122 peer consumption deletes persisted EC record
+    # Subtest: MSGR-11.122 consumed EC record stays absent after reload (peer)
+    ok 1 - MSGR-11.122 consumed EC record stays absent after reload (peer)
+      ---
+      duration_ms: 7.496208
+      type: 'test'
+      ...
+    # Subtest: MSGR-11.122 fresh session cannot reuse consumed EC prekey (peer)
+    ok 2 - MSGR-11.122 fresh session cannot reuse consumed EC prekey (peer)
+      ---
+      duration_ms: 4.354167
+      type: 'test'
+      ...
+    # Subtest: MSGR-11.122 consumption preserves unrelated keys and sessions (peer)
+    ok 3 - MSGR-11.122 consumption preserves unrelated keys and sessions (peer)
+      ---
+      duration_ms: 826.521708
+      type: 'test'
+      ...
+    1..3
+ok 13 - MSGR-11.122 peer consumption deletes persisted EC record
+  ---
+  duration_ms: 5521.491625
+  type: 'test'
+  ...
+# Subtest: AC1 send: sealed only to the devices of Alice's server-corrected set, each decrypts the exact text once; the phone gets its sentSync
+ok 14 - AC1 send: sealed only to the devices of Alice's server-corrected set, each decrypts the exact text once; the phone gets its sentSync
+  ---
+  duration_ms: 1739.49075
+  type: 'test'
+  ...
+# Subtest: AC1 receive renders once: a redelivered guid, the same text re-sent under a new guid and a relaunch replay give one row
+ok 15 - AC1 receive renders once: a redelivered guid, the same text re-sent under a new guid and a relaunch replay give one row
+  ---
+  duration_ms: 1227.6715
+  type: 'test'
+  ...
+# Subtest: AC1 authorization before decryption: own aci, a blocked requester, a stranger and a non-member group sender are refused undecrypted, writing nothing
+ok 16 - AC1 authorization before decryption: own aci, a blocked requester, a stranger and a non-member group sender are refused undecrypted, writing nothing
+  ---
+  duration_ms: 763.192334
+  type: 'test'
+  ...
+# Subtest: AC1 a blocked direct contact is never sent to, blocked by the account-state key block:<aci> (blockSync): unsupported, no request, write or sentSync
+ok 17 - AC1 a blocked direct contact is never sent to, blocked by the account-state key block:<aci> (blockSync): unsupported, no request, write or sentSync
+  ---
+  duration_ms: 502.386125
+  type: 'test'
+  ...
+# Subtest: AC1 a blocked direct contact is never sent to, blocked by the synced direct conversation's blocked flag: unsupported, no request, write or sentSync
+ok 18 - AC1 a blocked direct contact is never sent to, blocked by the synced direct conversation's blocked flag: unsupported, no request, write or sentSync
+  ---
+  duration_ms: 374.836584
+  type: 'test'
+  ...
+# Subtest: AC1 a changed identity under a pinned peer is refused as identity, tampered ciphertext as decrypt: two distinct refusals, nothing stored
+ok 19 - AC1 a changed identity under a pinned peer is refused as identity, tampered ciphertext as decrypt: two distinct refusals, nothing stored
+  ---
+  duration_ms: 983.836458
+  type: 'test'
+  ...
+# Subtest: AC1 group receive: a member's 1:1 sender-key hand-off, then its group message lands once in the group chat
+ok 20 - AC1 group receive: a member's 1:1 sender-key hand-off, then its group message lands once in the group chat
+  ---
+  duration_ms: 860.509084
+  type: 'test'
+  ...
+# Subtest: AC1 a group member blocked only by its synced direct conversation's flag has its group text refused undecrypted, writing nothing
+ok 21 - AC1 a group member blocked only by its synced direct conversation's flag has its group text refused undecrypted, writing nothing
+  ---
+  duration_ms: 471.9675
+  type: 'test'
+  ...
+# Subtest: AC1 group send: this device's sender key reaches each member device 1:1 first, then ONE group batch only member devices open
+not ok 22 - AC1 group send: this device's sender key reaches each member device 1:1 first, then ONE group batch only member devices open
+  ---
+  duration_ms: 665.897208
+  type: 'test'
+  location: '<base>/test/messages.test.mjs:252:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        '/v1/messages/22222222-2222-4222-8222-222222222222',
+        '/v1/groups/44444444-4444-4444-8444-444444444444/messages',
+    -   '/v1/messages/6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: '/v1/messages/22222222-2222-4222-8222-222222222222'
+    1: '/v1/groups/44444444-4444-4444-8444-444444444444/messages'
+    2: '/v1/messages/6f1a2b3c-4d5e-4f60-8172-8394a5b6c7d8'
+  actual:
+    0: '/v1/messages/22222222-2222-4222-8222-222222222222'
+    1: '/v1/groups/44444444-4444-4444-8444-444444444444/messages'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/messages.test.mjs:263:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: AC1 group send corrected by the server: a synced member's device (409) gets the hand-off and the batch; an aci the synced group lacks never does; a re-registered device (410) is re-handed-off
+ok 23 - AC1 group send corrected by the server: a synced member's device (409) gets the hand-off and the batch; an aci the synced group lacks never does; a re-registered device (410) is re-handed-off
+  ---
+  duration_ms: 1423.320667
+  type: 'test'
+  ...
+# Subtest: AC1 group send offline: the text waits in the encrypted record and leaves once, hand-off first, on the next authenticated connect
+ok 24 - AC1 group send offline: the text waits in the encrypted record and leaves once, hand-off first, on the next authenticated connect
+  ---
+  duration_ms: 906.070791
+  type: 'test'
+  ...
+# Subtest: AC1 group send to a large roster keeps at most bundleConcurrency key-bundle fetches in flight (RED against the unbounded prefetch)
+ok 25 - AC1 group send to a large roster keeps at most bundleConcurrency key-bundle fetches in flight (RED against the unbounded prefetch)
+  ---
+  duration_ms: 13580.858416
+  type: 'test'
+  ...
+# Subtest: AC1 an unreachable member costs at most one window of bundles, and the retained group text does not refetch on every 200 until its cool-down passed (RED against the per-200 burst)
+ok 26 - AC1 an unreachable member costs at most one window of bundles, and the retained group text does not refetch on every 200 until its cool-down passed (RED against the per-200 burst)
+  ---
+  duration_ms: 11746.597959
+  type: 'test'
+  ...
+# Subtest: MSGR-11.161 N3 a text's relay 200 drains the retained queue while its history re-seal is still held (RED against ack-before-drain on the lane)
+ok 27 - MSGR-11.161 N3 a text's relay 200 drains the retained queue while its history re-seal is still held (RED against ack-before-drain on the lane)
+  ---
+  duration_ms: 582.922334
+  type: 'test'
+  ...
+# Subtest: AC1 persists encrypted and the relay holds no plaintext or key: byte scans of the store and of everything sent
+ok 28 - AC1 persists encrypted and the relay holds no plaintext or key: byte scans of the store and of everything sent
+  ---
+  duration_ms: 1984.212167
+  type: 'test'
+  ...
+# Subtest: AC1 a group envelope opens only under the group it is tagged with: a member's ciphertext for another group, re-tagged by the relay, is refused
+ok 29 - AC1 a group envelope opens only under the group it is tagged with: a member's ciphertext for another group, re-tagged by the relay, is refused
+  ---
+  duration_ms: 605.561583
+  type: 'test'
+  ...
+# Subtest: AC1 a sender-key hand-off is stored only for a synced, unblocked group the sender is an active member of
+ok 30 - AC1 a sender-key hand-off is stored only for a synced, unblocked group the sender is an active member of
+  ---
+  duration_ms: 601.222209
+  type: 'test'
+  ...
+# Subtest: AC1 a retained text that can never go (the peer's identity changed) is retired, so the texts behind it still leave
+ok 31 - AC1 a retained text that can never go (the peer's identity changed) is retired, so the texts behind it still leave
+  ---
+  duration_ms: 1623.669375
+  type: 'test'
+  ...
+# Subtest: AC1 offline: a text waits sealed-to-nobody in the encrypted record and leaves once on the next authenticated connect
+ok 32 - AC1 offline: a text waits sealed-to-nobody in the encrypted record and leaves once on the next authenticated connect
+  ---
+  duration_ms: 770.625834
+  type: 'test'
+  ...
+# Subtest: peer state write cost is flat: each session, identity and sender-key save seals ONE small inbox record, never the protocol namespace, however many peers (RED against one rewritten protocol map)
+ok 33 - peer state write cost is flat: each session, identity and sender-key save seals ONE small inbox record, never the protocol namespace, however many peers (RED against one rewritten protocol map)
+  ---
+  duration_ms: 2402.55325
+  type: 'test'
+  ...
+# Subtest: peer state from the single-record layout (protocol/peer-sessions, peer-identities) is still read, and a new save never rewrites it
+ok 34 - peer state from the single-record layout (protocol/peer-sessions, peer-identities) is still read, and a new save never rewrites it
+  ---
+  duration_ms: 225.287584
+  type: 'test'
+  ...
+1..34
+# tests 37
+# suites 0
+# pass 27
+# fail 10
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 49867.095167

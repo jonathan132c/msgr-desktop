@@ -1,0 +1,54 @@
+# MSGR-11.271-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: bdb7f6a (git archive), overlaid with ONLY these test files: test/screenshot-lock-nits.test.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-11\.271 N[23] test/screenshot-lock-nits.test.mjs   (exit 1)
+# Red set (2, each an ERR_ASSERTION, none cancelled): MSGR-11.271 N2; MSGR-11.271 N3.
+# Outside the red set, green before and after: N1 (the declined nit's cost pin).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/screenshot-policy/prefix-red-msgr-11-271.mjs.
+✖ MSGR-11.271 N2 the white cover is var(--light-color-surface), #FFFFFF in every theme, declared once in the unconditional :root block; no keyword, no raw hex, no "no token" claim left (17.175ms)
+✖ MSGR-11.271 N3 the cover ties the details slide-over at z-index 2 and loses on tree order; the column makes no stacking context; nothing else at z >= 2 is a column layer (19.431167ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 166.8095
+
+✖ failing tests:
+
+test at test/screenshot-lock-nits.test.mjs:329:1
+✖ MSGR-11.271 N2 the white cover is var(--light-color-surface), #FFFFFF in every theme, declared once in the unconditional :root block; no keyword, no raw hex, no "no token" claim left (17.175ms)
+  AssertionError [ERR_ASSERTION]: the token, not the `white` keyword and not a hex
+  + actual - expected
+  
+  + 'white'
+  - 'var(--light-color-surface)'
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:333:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'white',
+    expected: 'var(--light-color-surface)',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-lock-nits.test.mjs:346:1
+✖ MSGR-11.271 N3 the cover ties the details slide-over at z-index 2 and loses on tree order; the column makes no stacking context; nothing else at z >= 2 is a column layer (19.431167ms)
+  AssertionError [ERR_ASSERTION]: .workspace[data-multi] .details ties the cover, so tree order decides
+  
+  2 !== 3
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock-nits.test.mjs:356:35)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

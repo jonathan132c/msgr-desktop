@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { ChatMember } from './chats.js';
-import { activeIn } from './messages-group.js';
+import { activeGroupIndex } from './messages-group.js';
 import type { StoriesStore } from './stories.js';
 import { maxStoryGroupName, maxStoryGroups, storyGroupMeta, storyGroupRef } from './stories-security.js';
 import { readApplied } from './sync.js';
@@ -17,7 +17,9 @@ import { readApplied } from './sync.js';
  *   - resolve(ref): re-derives the ref against the groups listed NOW and answers {groupId} (null for an unknown or stale ref, a ref of an
  *     earlier launch or one that no longer qualifies); throws on an unreadable state, so stories-post.ts can tell `refused` from
  *     `unavailable`.
- * Each call reads the linked state once. No aci, group id or key ever leaves this module toward the renderer. Nothing logs.
+ * Each call reads the linked state once. MSGR-11.244-DESKTOP nit 2: and indexes its groups and group conversations once (messages-group.ts
+ * activeGroupIndex, the SAME active-member rule as activeIn), so the cost is the group count, not chats x groups; resolve() stops at the
+ * first listed group whose ref matches and builds no meta for any other. No aci, group id or key ever leaves this module toward the renderer. Nothing logs.
  */
 export type StoryGroupEntry = Readonly<{ ref: string; name: string; meta: string }>;
 /** A frozen answer, the digest of what it shows and whether it is still the current one (same open store). */
@@ -40,32 +42,36 @@ const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.len
 export function createStoryGroups(ports: StoryGroupsPorts): StoryGroups {
   const key = randomBytes(32);
   const refOf = (groupId: string) => `group-${createHmac('sha256', key).update(`story-group\0${groupId}`, 'utf8').digest('hex').slice(0, 32)}`;
-  /** The offered groups with their ids (main process only; the public view drops the id). Throws on an unreadable state. */
-  function offered(store: StoriesStore, own: string): { groupId: string; entry: StoryGroupEntry }[] {
-    const applied = readApplied(store), found: { groupId: string; entry: StoryGroupEntry }[] = [], seen = new Set<string>();
-    if (!applied) return found;
+  /**
+   * MSGR-11.244-DESKTOP nit 2: walks the listed chats in order, calling `take(groupId, name, group)` for each OFFERED group (the group and
+   * conversation indexed once, not scanned per chat; maxStoryGroups at most); `take` answers true to stop. Throws on an unreadable state.
+   */
+  function walk(store: StoriesStore, own: string, take: (groupId: string, name: string, group: { members: readonly { role: string }[] }) => boolean): void {
+    const applied = readApplied(store);
+    if (!applied) return;
+    const index = activeGroupIndex(applied), seen = new Set<string>();
+    let offeredSoFar = 0;
     for (const m of ports.members()) {
       const groupId = m.groupId;
-      if (m.row.kind !== 'group' || !groupId || seen.has(groupId) || !activeIn(applied, groupId, own)) continue;
-      const name = m.row.title.slice(0, maxStoryGroupName), group = applied.groups.find((g) => g.groupId === groupId);
+      if (m.row.kind !== 'group' || !groupId || seen.has(groupId) || !index.active(groupId, own)) continue;
+      const name = m.row.title.slice(0, maxStoryGroupName), group = index.group(groupId);
       if (!group || name.trim() === '') continue;
       seen.add(groupId);
-      found.push({ groupId, entry: { ref: refOf(groupId), name, meta: storyGroupMeta(group.members.filter((x) => x.role !== 'pending').length) } });
-      if (found.length >= maxStoryGroups) break;
+      if (take(groupId, name, group) || ++offeredSoFar >= maxStoryGroups) return;
     }
-    return found;
   }
   return Object.freeze({
     groups: (): StoryGroupsView => {
-      const store = ports.store(), own = ports.ownAci();
-      const rows = store && own ? offered(store, own).map((o) => Object.freeze(o.entry)) : [];
+      const store = ports.store(), own = ports.ownAci(), rows: StoryGroupEntry[] = [];
+      if (store && own) walk(store, own, (groupId, name, group) => { rows.push(Object.freeze({ ref: refOf(groupId), name, meta: storyGroupMeta(group.members.filter((x) => x.role !== 'pending').length) })); return false; });
       return Object.freeze({ rows: Object.freeze(rows), revision: fnv(JSON.stringify(rows)), current: () => store !== null && ports.store() === store });
     },
     resolve: (ref: string) => {
       const store = ports.store(), own = ports.ownAci();
       if (!store || !own || typeof ref !== 'string' || !storyGroupRef.test(ref)) return null;
-      const hit = offered(store, own).find((o) => o.entry.ref === ref);
-      return hit ? Object.freeze({ groupId: hit.groupId }) : null;
+      const hit: { groupId: string | null } = { groupId: null }; // stops at the first group whose ref matches: no later group is visited, no meta is built
+      walk(store, own, (groupId) => { if (refOf(groupId) === ref) hit.groupId = groupId; return hit.groupId !== null; });
+      return hit.groupId === null ? null : Object.freeze({ groupId: hit.groupId });
     },
   });
 }

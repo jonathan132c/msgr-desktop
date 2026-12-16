@@ -72,6 +72,12 @@ import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './s
  *     encodeGroupDisband() in the contract's SORTED-key form (groupId, kind, timestamp, v), which canonicalJson produces. Read
  *     strictly: a groupId that is not a lowercase uuid or a timestamp that is not a non-negative integer is null (malformed);
  *     unknown fields are ignored (the producer's reading rule). The document alone never deletes anything (group-disband.ts).
+ *   - screenshotPolicy {blockScreenshotters, kind, timestamp, v} and screenshotLock {kind, locked, timestamp, v} (MSGR-33.11-DESKTOP; the
+ *     producers are msgr-ios MSGR-33.10-IOS / msgr-android MSGR-33.9-ANDROID, vectors in docs/content-schema.md): the sender's requirement
+ *     of the other person, and a device's report that it shows this chat locked. Always 1:1, written by encodeScreenshotPolicy() /
+ *     encodeScreenshotLock() in the contract's SORTED-key form padded to 160. Read strictly: a non-boolean flag or a non-integer timestamp
+ *     is null (malformed). The text document's optional `blockScreenshotters: true` (encodeText's `shots`) restates the requirement;
+ *     decode keeps it only when it is the JSON boolean true and ignores anything else (never makes the text null).
  * Every other kind is `other` (calls ...: their tickets apply them); nothing here logs.
  */
 export const textKind = 'text', distributionKind = 'senderKeyDistribution', typingKind = 'typing', receiptKind = 'receipt', editKind = 'edit', reactionKind = 'reaction';
@@ -142,7 +148,9 @@ export type PeerLinkPreview = Readonly<{ url: string; title: string | null; desc
 /** `quote` / `linkPreview` are present only when the document carries one. */
 import { profileKey } from './profile-codec.js';
 
-export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview; profileKey?: string }>;
+export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview; profileKey?: string;
+  /** MSGR-33.11-DESKTOP: present (true) only when the sender's text restated its screenshot requirement. */
+  blockScreenshotters?: true }>;
 /** MSGR-22.3-DESKTOP: `groupId` present only when the document names a group (a safe groupKey segment). */
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number; groupId?: string }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
@@ -155,7 +163,11 @@ export const groupDisbandWire = Object.freeze({ v: 'v', kind: 'kind', groupId: '
 export type PeerGroupDisband = Readonly<{ kind: 'groupDisband'; groupId: string; timestamp: number }>;
 /** MSGR-15.5-DESKTOP: the 1:1 groupKey document (msgr-ios content-schema.md; groups-codec.ts groupKeyOfValue: exactly {v, kind, groupId, key, revision}), the key kept as base64. */
 export type PeerGroupKey = Readonly<{ kind: 'groupKey'; groupId: string; key: string; revision: number }>;
-export type PeerDocument = PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | PeerGroupDisband | PeerGroupKey | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+/** MSGR-33.11-DESKTOP: the sender's screenshot requirement of the other person, and a device's lock report (both 1:1 only). */
+export const screenshotPolicyKind = 'screenshotPolicy', screenshotLockKind = 'screenshotLock';
+export type PeerScreenshotPolicy = Readonly<{ kind: 'screenshotPolicy'; blockScreenshotters: boolean; timestamp: number }>;
+export type PeerScreenshotLock = Readonly<{ kind: 'screenshotLock'; locked: boolean; timestamp: number }>;
+export type PeerDocument = PeerScreenshotPolicy | PeerScreenshotLock | PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | PeerGroupDisband | PeerGroupKey | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -236,13 +248,26 @@ export function encodeMediaStory(timestamp: number, file: AttachmentFile): Buffe
  * The padded canonical bytes of one outgoing text (MSGR-14.4-DESKTOP: optionally quoting one; MSGR-14.16-DESKTOP: optionally
  * carrying a link preview card); throws on an empty or oversized body, a bad timer, quote or card.
  */
-export function encodeText(timestamp: number, body: string, expireTimerSeconds = 0, quote: PeerQuote | null = null, linkPreview: PeerLinkPreview | null = null): Buffer {
+export function encodeText(timestamp: number, body: string, expireTimerSeconds = 0, quote: PeerQuote | null = null, linkPreview: PeerLinkPreview | null = null,
+  shots = false): Buffer {
   if (!count(timestamp) || typeof body !== 'string' || body.trim() === '' || body.length > maxSendLength || !count(expireTimerSeconds)) throw new Error('text refused');
   const q = quote === null ? null : asQuote(quote);
   if (quote !== null && (q === null || q.text.length > maxSendLength)) throw new Error('text refused');
   const doc = { v: syncDocumentVersion, kind: textKind, timestamp, body, ...(expireTimerSeconds > 0 ? { expireTimerSeconds } : {}),
-    ...(q ? { quote: { timestamp: q.timestamp, authorAci: q.authorAci, text: q.text } } : {}), ...(linkPreview ? { linkPreview: linkPreviewValue(linkPreview) } : {}) };
+    ...(q ? { quote: { timestamp: q.timestamp, authorAci: q.authorAci, text: q.text } } : {}), ...(linkPreview ? { linkPreview: linkPreviewValue(linkPreview) } : {}),
+    ...(shots ? { blockScreenshotters: true } : {}) };
   return pad(Buffer.from(canonicalJson(doc), 'utf8'));
+}
+
+/** MSGR-33.11-DESKTOP: the padded sorted-key bytes of one screenshotPolicy (this sender's requirement of the peer); throws on a non-boolean or bad time. */
+export function encodeScreenshotPolicy(blockScreenshotters: boolean, timestamp: number): Buffer {
+  if (typeof blockScreenshotters !== 'boolean' || !count(timestamp)) throw new Error('screenshotPolicy refused');
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: screenshotPolicyKind, timestamp, blockScreenshotters }), 'utf8'));
+}
+/** MSGR-33.11-DESKTOP: the padded sorted-key bytes of one screenshotLock (this device's lock state of a direct chat); throws on a non-boolean or bad time. */
+export function encodeScreenshotLock(locked: boolean, timestamp: number): Buffer {
+  if (typeof locked !== 'boolean' || !count(timestamp)) throw new Error('screenshotLock refused');
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: screenshotLockKind, timestamp, locked }), 'utf8'));
 }
 
 /** The padded canonical bytes of this device's senderKeyDistribution for `groupId` (sent 1:1 before its group messages). */
@@ -314,7 +339,16 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     const linkPreview = value.linkPreview === undefined ? null : readLinkPreview(value.linkPreview);
     const key = profileKey(value.profileKey);
     return Object.freeze({ kind: 'text', timestamp: value.timestamp, body: value.body, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer,
-      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(key ? { profileKey: key } : {}) });
+      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(key ? { profileKey: key } : {}),
+      ...(value.blockScreenshotters === true ? { blockScreenshotters: true as const } : {}) });
+  }
+  if (value.kind === screenshotPolicyKind) {
+    if (typeof value.blockScreenshotters !== 'boolean' || !count(value.timestamp)) return null;
+    return Object.freeze({ kind: 'screenshotPolicy', blockScreenshotters: value.blockScreenshotters, timestamp: value.timestamp });
+  }
+  if (value.kind === screenshotLockKind) {
+    if (typeof value.locked !== 'boolean' || !count(value.timestamp)) return null;
+    return Object.freeze({ kind: 'screenshotLock', locked: value.locked, timestamp: value.timestamp });
   }
   if (value.kind === typingKind) {
     // MSGR-22.3-DESKTOP: a present groupId must be the groupKey grammar, else the document is unreadable WHOLE (never a 1:1 signal).
