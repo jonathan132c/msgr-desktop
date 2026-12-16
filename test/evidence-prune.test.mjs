@@ -171,21 +171,27 @@ test('MSGR-660: the profile probe finishes through finishProbe with its temp pro
 });
 
 // A ticket that regenerates and then changes sources again (a repair round, a merge of main) left its first set behind, so
-// every such PR carried two copies of each set. The heal drops a stale directory only this branch ever had; one main holds,
-// the current one, and anything that is not a 16-hex directory are never touched.
-test('the heal drops stale digest directories only this branch had, never main\'s, the current one, or other names', () => {
+// every such PR carried two copies of each set. The heal drops a stale directory only this branch ever had; one main holds is
+// never deleted (MSGR-11.233: it is restored to its merge-base copy, test/evidence-heal-restore.test.mjs); the current one and
+// anything that is not a 16-hex directory are never touched.
+test('the heal drops stale digest directories only this branch had, restores main\'s, and never touches the current one or other names', () => {
   const base = new URL('file:///repo/test/layout/reports/'), other = new URL('file:///repo/test/probe/reports/');
   const cur = 'c'.repeat(64), cur2 = 'd'.repeat(64);
   const sets = [['layout', base, cur, []], ['probe', other, cur2, []]];
   const dir = (name) => ({ name, isDirectory: () => true }), file = (name) => ({ name, isDirectory: () => false });
   const tree = { '/repo/test/layout/reports/': [dir('cccccccccccccccc'), dir('1111111111111111'), dir('2222222222222222'), dir('notes'), file('3333333333333333')],
     '/repo/test/probe/reports/': [dir('dddddddddddddddd'), dir('4444444444444444')] };
-  const onMain = new Set(['/repo/test/layout/reports/2222222222222222']), removed = [];
-  const out = dropBranchLocalStale(sets, { list: (d) => tree[d], held: (d) => onMain.has(d), remove: (d) => removed.push(d) });
+  const onMain = new Set(['/repo/test/layout/reports/2222222222222222']), removed = [], asked = [];
+  const answer = (verdict) => (d) => { asked.push(d); return verdict; };
+  const out = dropBranchLocalStale(sets, { cwd: '/repo/', list: (d) => tree[d], held: (d) => onMain.has(d), restore: answer('restored'), remove: (d) => removed.push(d) });
   assert.deepEqual(removed, ['/repo/test/layout/reports/1111111111111111', '/repo/test/probe/reports/4444444444444444']);
-  assert.equal(out.length, 2);
-  assert.deepEqual(dropBranchLocalStale(sets, { list: (d) => tree[d], held: () => true, remove: () => assert.fail('held dirs stay') }), []);
-  assert.deepEqual(dropBranchLocalStale(sets, { list: () => { throw new Error('ENOENT'); }, held: () => false, remove: () => assert.fail() }), [], 'a missing base drops nothing');
+  assert.deepEqual(out, { dropped: ['test/layout/reports/1111111111111111', 'test/probe/reports/4444444444444444'], restored: ['test/layout/reports/2222222222222222'] });
+  assert.deepEqual(asked, ['/repo/test/layout/reports/2222222222222222'], 'only the held stale directory is restored: not the current sets, 1111, notes or a file');
+  const held = (verdict) => dropBranchLocalStale(sets, { cwd: '/repo/', list: (d) => tree[d], held: () => true, restore: answer(verdict), remove: () => assert.fail('held dirs stay') });
+  assert.deepEqual(held('restored').restored, ['test/layout/reports/1111111111111111', 'test/layout/reports/2222222222222222', 'test/probe/reports/4444444444444444']);
+  for (const verdict of ['none', 'unchanged', 'refused']) assert.deepEqual(held(verdict), { dropped: [], restored: [] }, `${verdict}: the directory is kept and not listed`);
+  assert.deepEqual(dropBranchLocalStale(sets, { cwd: '/repo/', list: () => { throw new Error('ENOENT'); }, held: () => false, restore: () => assert.fail(), remove: () => assert.fail() }),
+    { dropped: [], restored: [] }, 'a missing base drops and restores nothing');
 });
 
 // The real predicate behind the drop, on a temp repo: only a directory this branch alone ever had may go. Deleting one main
