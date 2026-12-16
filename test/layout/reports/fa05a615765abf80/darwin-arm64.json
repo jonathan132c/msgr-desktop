@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "44730584566ff32ed33a50fc978a4151e226eb2f298c69686a7d733c6a82468e",
-  "startedAt": "2026-12-16T21:25:07.295Z",
+  "sourceDigest": "fa05a615765abf80dd5ed90b927cf6c535d36ef4600523f29544997b3a4b96e1",
+  "startedAt": "2026-12-16T22:44:34.618Z",
   "result": "pass",
   "checks": [
     {
@@ -4316,7 +4316,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.003442, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0031934, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -7924,25 +7924,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 98,
+                  "band": 94,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 98,
+                  "band": 94,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 98,
+                  "band": 94,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 98,
+                  "band": 94,
                   "beyond": 0
                 }
               ],
@@ -8652,25 +8652,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 683,
+                  "band": 686,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 683,
+                  "band": 686,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 683,
+                  "band": 686,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 683,
+                  "band": 686,
                   "beyond": 0
                 }
               ],
@@ -33550,7 +33550,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.003442, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0031934, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -36779,25 +36779,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 98,
+                "band": 94,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 98,
+                "band": 94,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 98,
+                "band": 94,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 98,
+                "band": 94,
                 "beyond": 0
               }
             ],
@@ -37507,25 +37507,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 683,
+                "band": 686,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 683,
+                "band": 686,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 683,
+                "band": 686,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 683,
+                "band": 686,
                 "beyond": 0
               }
             ],

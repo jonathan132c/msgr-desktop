@@ -24,7 +24,9 @@ import { storyAge, type Stories, type StoredStory } from './stories.js';
  *     the plaintext zeroed at once; nothing is stored or cached. The window media protection (media-protection.ts) is consulted
  *     before the fetch AND after the decode. Failures stay DISTINCT and carry no pixels: transport (the download failed),
  *     decrypt (digest mismatch or a chunk that does not open), protected, failed (the worker), none (not a decodable image).
- *     One media read at a time (single flight, as attachment-viewer.ts createImageViewer), so plaintext never piles up.
+ *     One media read at a time (single flight, as attachment-viewer.ts createImageViewer), so plaintext never piles up, and
+ *     latest-wins (MSGR-23.13 round 2): a queued ask a newer one superseded answers `none` with no download, and a superseded
+ *     read in flight stops after its download, before any decryption or decode.
  *     A video answers `video` with no pixels: NAMED GAP, the isolated media path decodes JPEG / PNG / GIF only and no video
  *     decoder or playback host exists yet, so no video picture or audio is shown.
  *   - openLink(storyRef): the story's stored https link re-checked by links.ts allowedLinkUrl(), then the injected opener
@@ -74,7 +76,8 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
   const key = randomBytes(32);
   const storyRef = (e: StoredStory) => createHmac('sha256', key).update(`${e.authorAci}\0${e.timestamp}`, 'utf8').digest('hex').slice(0, 32);
   const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
-  let last = Number.NEGATIVE_INFINITY, tail: Promise<unknown> = Promise.resolve();
+  // `latest` numbers every media ask: only the newest one is read (latest-wins, below).
+  let last = Number.NEGATIVE_INFINITY, tail: Promise<unknown> = Promise.resolve(), latest = 0;
   const resolve = (ref: string): { stories: Stories; story: StoredStory } => {
     const stories = ports.stories();
     if (!isRef(ref) || !stories || !stories.enabled()) throw refused();
@@ -88,7 +91,7 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       return m?.row.ref ?? '';
     } catch { return ''; }
   };
-  const read = async (story: StoredStory): Promise<StoryMedia> => {
+  const read = async (story: StoredStory, mine: number): Promise<StoryMedia> => {
     const file = pointer(story);
     if (!file) return media('none');
     if (storyKind(story) === 'video') return media('video');
@@ -96,6 +99,8 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
     if (file.size > maxImageBytes) return media('none');
     let sealed: Uint8Array;
     try { sealed = await ports.download(file.attachmentId, sealedLength(file.size)); } catch { return media('transport'); }
+    // Superseded while downloading (the viewer moved on): never decrypted or decoded (the download itself has no abort).
+    if (mine !== latest) return media('none');
     // The digest is checked BEFORE any decryption; a mismatch never reaches openChunked.
     try { if (!(await sealedDigest(sealed)).equals(file.digest)) return media('decrypt'); } catch { return media('decrypt'); }
     let plain: Buffer;
@@ -129,7 +134,10 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
     markViewed: async (ref: string) => { const { stories, story } = resolve(ref); return story.viewed ? true : stories.markViewed(story.authorAci, story.timestamp); },
     media: (ref: string) => {
       const { story } = resolve(ref);
-      const run = tail.then(() => read(story));
+      // Latest-wins: the renderer asks for every photo it shows and auto-advances, so an ask queued behind the one in flight
+      // that a newer ask has superseded answers `none` without any I/O (the renderer already drops a stale answer).
+      const mine = ++latest;
+      const run = tail.then(() => (mine !== latest ? media('none') : read(story, mine)));
       tail = run.catch(() => undefined);
       return run;
     },

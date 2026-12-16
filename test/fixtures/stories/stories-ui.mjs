@@ -71,8 +71,9 @@ export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_0
   const clearTimeoutFake = (t) => { if (t) t.cancelled = true; };
   const window = { matchMedia: (query) => ({ matches: reduced && query === '(prefers-reduced-motion: reduce)', addEventListener: () => {} }) };
   if (bridge) window.msgr = Object.freeze({ invoke });
+  // atob / ImageData: the browser globals story-viewer.js paints a ready photo with (a test stubs the canvas's getContext).
   const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, setTimeout: setTimeoutFake, clearTimeout: clearTimeoutFake, Promise,
-    performance: { now: () => renderer.now } });
+    performance: { now: () => renderer.now }, atob, ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } } });
   for (const script of ['ui.js', 'settings-nav.js', 'stories.js', ...(viewer ? ['story-viewer.js'] : [])]) vm.runInContext(await read(`src/renderer/${script}`), context, { filename: script });
 
   const by = (id) => dom.byId.get(id) ?? null;
@@ -112,9 +113,16 @@ export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_0
   };
   /** The Conversations region shows (linked): ui.js opens the workspace. */
   const link = async () => { by('sync').hidden = false; await idle('linked'); };
+  /** MSGR-23.13-DESKTOP round 2: the page is hidden (minimized, another window over it) or shown again: document.hidden, then
+   * the document's visibilitychange listeners, then idle. */
+  const visibility = async (hidden) => {
+    dom.document.hidden = hidden;
+    for (const fn of documentListeners.visibilitychange ?? []) fn({ type: 'visibilitychange', isTrusted: true });
+    await idle(`page ${hidden ? 'hidden' : 'shown'}`);
+  };
   const click = (node, { untrusted = false } = {}) => dom.dispatch(node, 'click', { isTrusted: !untrusted });
   const rows = (id) => by(id).children;
   const text = (node) => node.textContent;
   return { dom, by, idle, tick, link, click, rows, text, calls, stories, store, clock, advance, failPut, body: dom.body, visible: dom.visible, document: dom.document,
-    elapse, key, fire, timers };
+    elapse, key, fire, timers, visibility };
 }

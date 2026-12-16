@@ -295,7 +295,7 @@ test('MSGR-11.237 N2: the --raised list no longer names .username-copy / .msg-ac
   assert.deepEqual(ghostList, ['.rail-item:not([aria-current="page"])', '.link-new-code', '.onboarding-skip', '.column-close', '.msg-reply', '.msg-react', '.msg-delete',
     '.msg-file-action', '.msg-gif-play', '.reaction-option:not([aria-pressed="true"])', '.reaction-more', '.toast-dismiss', '.privacy-switch', '.pinned-open',
     '.chat-row:not([aria-selected="true"])', '.settings-nav-item:not([aria-current="true"])', '.story-row:not([aria-current="true"])', '.picker-option:not([aria-selected="true"])',
-    '.group-person:not([aria-checked="true"])', 'button.details-row', '.folder-menu-item', ...noFill11246,
+    '.group-person:not([aria-checked="true"])', 'button.details-row', '.folder-menu-item', ...noFill11246, '.dsv-menu-item',
     '.button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back)']);
   for (const g of ['.username-copy', '.msg-actions']) assert.ok(!ghostList.includes(g), `${g} is not a --raised control`);
   const tintPrelude = '&:where(.username-copy, .msg-actions, .msg-own .msg-file-action, .msg-own .msg-gif-play)::after';
@@ -333,10 +333,9 @@ const declined11246 = {
   '.story-tool': 'on the story canvas under --sc-ink: no on-ink press token', '.story-link-remove': 'on the story canvas under --sc-ink: no on-ink press token',
   '#story-media-cancel': 'unstyled minimal photo/video dialog', '#story-media-post': 'unstyled minimal photo/video dialog',
   '#story-own-previous': 'unstyled minimal own-story viewer', '#story-own-next': 'unstyled minimal own-story viewer', '#story-own-close': 'unstyled minimal own-story viewer',
-  // MSGR-23.13-DESKTOP's story viewer, declined at its merge with this ticket (named in press.css's comment).
-  '.dsv-control': 'on the story stage in white chrome: no on-ink press token', '.dsv-link': 'on the story stage in white chrome: no on-ink press token',
-  '.dsv-flank': 'the DesktopStories artboard\'s resting look; no press specified', '.dsv-close': 'the DesktopStories artboard\'s resting look; no press specified',
-  '.dsv-menu-item': 'the DesktopStories artboard\'s resting look; no press specified' };
+  // MSGR-23.13-DESKTOP's story viewer: only its on-ink stage controls are declined (named in press.css's comment); its surface
+  // buttons (.dsv-flank, .dsv-close, .dsv-menu-item) are press hosts (MSGR-23.13 round 2 nit, below).
+  '.dsv-control': 'on the story stage in white chrome: no on-ink press token', '.dsv-link': 'on the story stage in white chrome: no on-ink press token' };
 const rendererJs = await Promise.all((await readdir(new URL('src/renderer/', root))).filter((f) => f.endsWith('.js')).sort().map((f) => read(`src/renderer/${f}`)));
 const buttons11246 = [ // every statically named renderer button: the class tokens and id of an index.html tag, or a script-made one's literal class
   ...[...html.matchAll(/<button\b([^>]*)>/g)].map((m) => ({ classes: (/class="([^"]*)"/.exec(m[1])?.[1] ?? '').split(/\s+/).filter(Boolean), id: /\bid="([^"]*)"/.exec(m[1])?.[1] ?? '' })),
@@ -367,6 +366,18 @@ test('MSGR-11.246 N1 subset: the added no-fill hosts show --raised; those restin
   for (const own of ['.timer-option', '.group-add-close', '.story-link-add', '.group-add', '.story-post']) assert.ok(!bases.includes(own), `${own} rests on its own fill`);
   for (const g of ghostList) assert.ok(hostList.includes(base(g)), `${g} is one of the pressed controls`);
   for (const name of Object.keys(declined11246)) assert.ok(!hostList.includes(name) && !hostList.includes(`button${name}`), `${name} is declined, not a host`);
+});
+
+test('MSGR-23.13 round 2 nit: the story viewer\'s surface buttons meet the press check; .dsv-menu-item (no fill) shows --raised, .dsv-flank / .dsv-close keep their surface fill', async () => {
+  for (const h of ['.dsv-flank', '.dsv-close', '.dsv-menu-item']) {
+    assert.ok(hostList.includes(h), `${h} is a press host`);
+    assert.ok(!(h in declined11246), `${h} is no longer declined`);
+  }
+  assert.ok(ghostList.includes('.dsv-menu-item'), '.dsv-menu-item has no fill of its own (background: none), so it shows --raised');
+  for (const own of ['.dsv-flank', '.dsv-close']) assert.ok(!ghostList.includes(own), `${own} rests on --color-surface, which its layer inherits`);
+  const viewerCss = await read('src/renderer/story-viewer.css');
+  for (const own of ['.dsv-flank', '.dsv-close']) assert.match(viewerCss, new RegExp(`\\${own} \\{[^}]*background: var\\(--color-surface\\)`), `${own}'s own fill`);
+  assert.deepEqual(Object.keys(declined11246).filter((k) => k.startsWith('.dsv-')), ['.dsv-control', '.dsv-link'], 'only the on-ink stage controls stay declined');
 });
 
 test('MSGR-11.246 N2: the header comment no longer says ghost/outlined buttons and an unselected chip show --raised', () => {

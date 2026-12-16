@@ -16,9 +16,11 @@
   --dsv-stage-radius: 24px;
   --dsv-stage-shadow: 0 24px 60px rgba(0, 0, 0, .35);
   --dsv-stage-ink: rgb(255, 255, 255);   /* the stage's white chrome (the bars' white at full strength) */
-  /* Named gap: the photo / video letterbox. The artboard's .ds-stage gradient is its sample story's own background (a text
-     story paints its content's colour, story-viewer.js); no token or artboard names a media stage, so it is the deep ground. */
-  --dsv-media-stage: var(--color-bg-deep);
+  /* Named gap: the photo / video / failure letterbox. The artboard's .ds-stage gradient is its sample story's own background (a
+     text story paints its content's colour, story-viewer.js); no token or artboard names a media stage, so it is the deep ground,
+     theme-independent (tokens.css's mode-fixed dark value, as the screenshot cover takes the light one): it always carries the
+     white stage ink, which the light theme's --color-bg-deep would make unreadable. */
+  --dsv-media-stage: var(--dark-color-bg-deep);
   --dsv-inset: 12px;                     /* bars and header from the stage edges */
   --dsv-bar: 3px;
   --dsv-bar-gap: 4px;

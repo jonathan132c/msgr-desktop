@@ -110,6 +110,30 @@ test('MSGR-23.13: protection that starts during the decode withholds the pixels'
   assert.equal((await v.call('stories.media', { storyRef: s.storyRef })).state, 'protected');
 });
 
+test('MSGR-23.13 round 2 R2: stories.media is latest-wins: a queued read the viewer has left fetches nothing, the one in flight stops before its decrypt and decode', async () => {
+  const photo = sealedPhoto();
+  const v = viewerState({ now, seed: [0, 1, 2].map((i) => stored({ authorAci: mara, timestamp: now - (3 - i) * hour, attachment: photo.pointer })) });
+  let started, release;
+  const begun = new Promise((resolve) => { started = resolve; }), held = new Promise((resolve) => { release = resolve; });
+  const fetched = [], decoded = [];
+  // The first download is held open (a slow relay) until the newer asks are queued behind it; the worker answers a 1 x 1 rendition.
+  const viewer = createStoryViewer({ stories: () => v.stories, now: () => v.clock.now,
+    download: async () => { fetched.push(fetched.length); if (fetched.length === 1) { started(); await held; } return Buffer.from(photo.sealed); },
+    media: { view: async (bytes) => { decoded.push(bytes.length); return { ok: true, view: { width: 1, height: 1, rgba: new Uint8Array(4) } }; } },
+    allowed: () => true, open: async () => {}, monotonic: () => 0 });
+  const ref = v.stories.list()[0].ref, [a, b, c] = [0, 1, 2].map((i) => viewer.view(ref, i).storyRef);
+  const first = viewer.media(a);
+  await begun; // A's download is in flight
+  const second = viewer.media(b), third = viewer.media(c); // the viewer moved on twice (5 s timer, or → → on a slow relay)
+  release();
+  const states = (await Promise.all([first, second, third])).map((m) => m.state);
+  assert.deepEqual(states, ['none', 'none', 'ready'], 'only the newest ask is answered with pixels');
+  assert.equal(fetched.length, 2, 'the queued, superseded ask (B) never downloaded: only A (already in flight) and C');
+  assert.equal(decoded.length, 1, 'the superseded in-flight read (A) stopped before its decrypt and decode: only C reached the worker');
+  // Single flight still holds: a lone ask after the queue drained is served as before.
+  assert.equal((await viewer.media(b)).state, 'ready');
+});
+
 test('MSGR-23.13 AC8: the link chip opens the stored https link through links.ts and the opener, at most once per second', async () => {
   const v = viewerState({ now, seed: [stored({ authorAci: mara, timestamp: now - hour, link: 'https://example.org/rally' }), stored({ authorAci: mara, timestamp: now - 2 * hour })] });
   const ref = v.stories.list()[0].ref;

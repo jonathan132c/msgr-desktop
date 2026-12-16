@@ -2,7 +2,8 @@
 // Story viewer (MSGR-23.13-DESKTOP): the Stories view's main area (design/msgr/DesktopStories.dc.html; story-viewer.css). A classic
 // deferred script wrapped so it adds no global; text is written with textContent only and every pointer and key action fires
 // only on a trusted event. Its only authority is the frozen window.msgr.invoke bridge over stories.open / view / markViewed / media / openLink
-// (opaque row and story refs; every word it shows is the main process's: name, subtitle, body, caption).
+// (opaque row and story refs; every word it shows is the main process's: name, subtitle, body, caption) and the existing
+// attachments.thumbnail protection-only form (messageRef '': a state word, never pixels).
 //   - Selection handshake with stories.js, which stays the ONE owner of the list's selection: stories.js writes the selected row's
 //     ref to #stories[data-selected] ('' for none); this script asks for a change by writing #stories[data-select-request]
 //     "<n>:<ref>" ("<n>:" = nothing selected), which stories.js applies. A row is played oldest first from its first unviewed story.
@@ -10,7 +11,11 @@
 //     (the current bar's .ds-run fills over that time). Space / Pause holds it until Space again; a hidden page holds it too;
 //     (prefers-reduced-motion: reduce) arms nothing (story-viewer.css stops .ds-run at half). A story is marked viewed (locally,
 //     stories.markViewed) when it is shown. A photo's pixels come from stories.media (painted with putImageData, no URL); any
-//     failure shows "Couldn't load this story" and moves on after 5 s. A video shows no picture (named gap: no isolated video decoder).
+//     failure shows "Couldn't load this story" alone and moves on after 5 s (a pause or hide during it holds those 5 s, never
+//     drops them). A video shows no picture (named gap: no isolated video decoder).
+//   - Media protection (MSGR-23.13 round 2): the photo canvas is wiped (pixels and backing store) whenever it is not shown, the
+//     page is hidden, or the once-a-second protection-only ask (attachments.thumbnail messageRef '', media-protection.ts) answers
+//     protected (screen locked, computer unlinked); it is painted again only from a fresh stories.media `ready` answer.
 //   - Navigation: ArrowLeft / ArrowRight and the Previous / Next buttons move between stories and on to the previous / next row
 //     in the list order captured when viewing began (the selection follows); a trusted click on the stage's left third goes back,
 //     its right two thirds forward. After the last row the viewer empties and nothing is selected. Esc and Close stories return to
@@ -28,6 +33,9 @@
   const prevButton = by('story-prev'), nextButton = by('story-next'), close = by('story-close');
   const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // MSGR-23.13 round 2 nit declined: the tints, initials() and the tint-from-ref rule mirror stories.js / chats.js. Each renderer
+  // script is a self-contained classic IIFE with no shared module to load them from; a fourth script only for three lines would
+  // add a global, which these scripts avoid. The three copies must stay identical (the row's avatar colour matches the header's).
   const tints = ['', 'orange', 'green', 'blue', 'purple'];
   const initials = (title) => {
     const words = title.split(/\s+/).filter((w) => w !== ''), first = (w) => (w === undefined ? '' : Array.from(w)[0].toUpperCase());
@@ -36,7 +44,8 @@
   const say = (t) => { if (live && live.textContent !== t) live.textContent = t; };
 
   let rowRef = null, rowName = '', count = 0, index = 0, story = null, order = [], seq = 0, generation = 0;
-  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false;
+  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, guard = null, asks = 0;
+  const guardMs = 1000;
   const listed = () => [...by('stories-new').children, ...by('stories-viewed').children].map((n) => n.dataset.ref);
   const request = (ref) => { list.dataset.selectRequest = `${++seq}:${ref ?? ''}`; };
   const disarm = () => { if (timer !== null) clearTimeout(timer); timer = null; };
@@ -47,17 +56,33 @@
     timer = setTimeout(() => { timer = null; next(); }, ms);
   };
   const hold = () => { if (timer !== null) { remaining = Math.max(0, remaining - (clock() - startedAt)); disarm(); } };
+  // A timer is owed while a story or a failure is on screen (a "not found" failure has no story, yet still moves on after 5 s).
+  const owed = () => rowRef !== null && (story !== null || root.dataset.state === 'failed');
   const setPaused = (on) => {
     if (paused === on) return;
-    if (on) { hold(); paused = true; } else { paused = false; if (story) arm(remaining); }
+    if (on) { hold(); paused = true; } else { paused = false; if (owed()) arm(remaining); }
     pause.setAttribute('aria-pressed', String(on));
     if (on) bars.dataset.paused = 'true'; else delete bars.dataset.paused;
   };
+  const stopGuard = () => { if (guard !== null) clearTimeout(guard); guard = null; };
+  // Wipes the photo: its pixels AND the canvas's backing store (width 0, as viewer.js / call.js do), then hides it.
+  const scrub = () => {
+    stopGuard(); asks++;
+    const ctx = picture.getContext ? picture.getContext('2d') : null;
+    if (ctx) ctx.clearRect(0, 0, picture.width, picture.height);
+    picture.width = 0; picture.height = 0; picture.hidden = true;
+  };
+  // Nothing of the previous story stays on the stage (its text, bars, colour, kind, accessible name, link or menu).
+  const resetStage = () => {
+    scrub(); bars.textContent = ''; stage.setAttribute('aria-label', ''); if (stage.style) stage.style.backgroundColor = '';
+    for (const n of [subtitle, body, caption]) n.textContent = '';
+    delete root.dataset.kind; link.hidden = true; menu.hidden = true; more.setAttribute('aria-expanded', 'false');
+  };
   const clear = () => {
     generation++; disarm(); rowRef = null; story = null; count = 0;
-    root.dataset.state = 'empty'; bars.textContent = ''; stage.setAttribute('aria-label', ''); if (stage.style) stage.style.backgroundColor = '';
-    for (const n of [name, subtitle, body, caption, avatar]) n.textContent = '';
-    failure.hidden = true; link.hidden = true; picture.hidden = true; menu.hidden = true; more.setAttribute('aria-expanded', 'false');
+    resetStage(); root.dataset.state = 'empty';
+    for (const n of [name, avatar]) n.textContent = '';
+    failure.hidden = true;
   };
   const paintBars = (s) => {
     bars.textContent = '';
@@ -76,13 +101,34 @@
     for (let i = 0; i < raw.length; i++) px[i] = raw.charCodeAt(i);
     picture.width = m.width; picture.height = m.height; ctx.putImageData(new ImageData(px, m.width, m.height), 0, 0); px.fill(0);
   };
-  const fail = () => { failure.hidden = false; picture.hidden = true; root.dataset.state = 'failed'; say("Couldn't load this story"); arm(5000); };
+  const fail = () => { scrub(); failure.hidden = false; root.dataset.state = 'failed'; say("Couldn't load this story"); arm(5000); };
+  // While a photo is painted, the protection-only ask once a second (attachments.thumbnail messageRef '': media-protection.ts,
+  // no pixels, as viewer.js asks): protected (locked / unlinked) or no answer wipes it; once protection lifts, the photo is
+  // asked afresh and painted only from a new `ready` answer.
+  const watch = (token, s) => {
+    stopGuard();
+    guard = setTimeout(async () => {
+      guard = null;
+      if (token !== generation || document.hidden) return;
+      const t = await bridge.invoke('attachments.thumbnail', { messageRef: '' }).catch(() => null);
+      if (token !== generation || document.hidden) return;
+      if (t === null || t.state === 'protected') { scrub(); watch(token, s); return; }
+      if (picture.hidden) void loadPhoto(token, s); else watch(token, s);
+    }, guardMs);
+  };
+  const loadPhoto = async (token, s) => {
+    stopGuard();
+    const mine = ++asks;
+    const m = await bridge.invoke('stories.media', { storyRef: s.storyRef }).catch(() => null);
+    if (token !== generation || mine !== asks || document.hidden) return; // superseded, or hidden meanwhile (shown again asks afresh)
+    if (m && m.state === 'ready') { paintPicture(m); picture.hidden = false; watch(token, s); } else fail();
+  };
   const show = async (i) => {
     const token = ++generation;
     disarm();
     const s = await bridge.invoke('stories.view', { ref: rowRef, index: i }).catch(() => null);
     if (token !== generation) return;
-    if (!s || s.found !== true) { story = null; index = i; fail(); return; } // a gone index fails once; next() then moves past it
+    if (!s || s.found !== true) { story = null; index = i; resetStage(); fail(); return; } // a gone index fails once; next() then moves past it
     story = s; index = i; count = s.total;
     root.dataset.state = 'showing'; root.dataset.kind = s.kind; delete root.dataset.muted; mute.setAttribute('aria-pressed', 'false');
     mute.setAttribute('aria-disabled', String(s.kind !== 'video'));
@@ -94,16 +140,13 @@
     const tint = tints[parseInt(rowRef.slice(-2), 16) % tints.length] || '';
     avatar.textContent = initials(rowName); avatar.className = tint ? `dsv-avatar tint-${tint}` : 'dsv-avatar';
     stage.setAttribute('aria-label', s.kind === 'text' ? s.body : `${s.kind === 'photo' ? 'Photo' : 'Video'}${s.caption ? `, ${s.caption}` : ''}`);
-    failure.hidden = true; link.hidden = !s.hasLink; picture.hidden = true; menu.hidden = true; more.setAttribute('aria-expanded', 'false');
+    scrub(); failure.hidden = true; link.hidden = !s.hasLink; menu.hidden = true; more.setAttribute('aria-expanded', 'false');
     goChat.disabled = s.chatRef === '';
     paintBars(s);
     say(`${rowName}, ${s.position} of ${s.total}`);
     if (!s.viewed) void bridge.invoke('stories.markViewed', { storyRef: s.storyRef }).catch(() => null);
     arm(s.duration);
-    if (s.kind !== 'photo') return;
-    const m = await bridge.invoke('stories.media', { storyRef: s.storyRef }).catch(() => null);
-    if (token !== generation) return;
-    if (m && m.state === 'ready') { paintPicture(m); picture.hidden = false; } else fail();
+    if (s.kind === 'photo' && !document.hidden) await loadPhoto(token, s);
   };
   const openRow = async (ref, at) => {
     const token = ++generation;
@@ -176,7 +219,11 @@
     else if (event.key === 'm' || event.key === 'M') toggleMute();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { held = true; hold(); } else { held = false; if (story && !paused) arm(remaining); }
+    // Hidden: the timer holds and a painted photo is wiped at once; shown again: the timer resumes and a photo is asked afresh.
+    if (document.hidden) { held = true; hold(); scrub(); return; }
+    held = false;
+    if (owed() && !paused) arm(remaining);
+    if (story && story.kind === 'photo' && root.dataset.state === 'showing') void loadPhoto(generation, story);
   });
   clear();
 })();

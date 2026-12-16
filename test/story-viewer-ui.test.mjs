@@ -28,26 +28,33 @@ const seed = [
   stored({ authorAci: ines, groupId: tenants, timestamp: NOW - 4 * hour, body: 'Bring chairs.' }),
 ];
 
-async function viewing({ stories = seed, reduced = false, sealed = null } = {}) {
+// `view`: the isolated worker's answer (absent = a controlled crash); `reveal`: the window media protection (media-protection.ts
+// revealAllowed()), read by the viewer's media path and by the protection-only attachments.thumbnail form (messageRef '').
+async function viewing({ stories = seed, reduced = false, sealed = null, view = null, reveal = () => true } = {}) {
   const opened = [], views = [];
   // The conversation header ui.js writes when a chat row opens ("Go to chat").
   const workspaceIds = ['conversation-avatar', 'conversation-name', 'conversation-verified', 'conversation-timer-line', 'conversation-timer', 'conversation-call',
     'conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'composer-field', 'details-title'];
-  const ui = await loadStoriesUi({ seed: stories, titles, now: NOW, reduced, workspaceIds, viewer: ({ stories: service, clock }) => storyViewerBoundary(((one) => () => one)(createStoryViewer({
+  const ui = await loadStoriesUi({ seed: stories, titles, now: NOW, reduced, workspaceIds, viewer: ({ stories: service, clock }) => ({ ...storyViewerBoundary(((one) => () => one)(createStoryViewer({
     stories: () => service, now: () => clock.now, members: () => [{ row: { ref: maraChat, kind: 'direct' }, aci: mara, groupId: null }],
     download: async () => { if (!sealed) throw new Error('controlled transport failure'); return Buffer.from(sealed); },
-    // The isolated worker is not in this harness: a reached worker is recorded and answers a controlled crash (`failed`).
-    media: { view: async (bytes) => { views.push(bytes.length); throw new Error('controlled worker crash'); } }, allowed: () => true,
-    open: async (url) => { opened.push(url); }, monotonic: () => 0 }))) }); // ONE viewer (its per-launch ref key), as main.ts composes it
+    // The isolated worker is not in this harness: a reached worker is recorded and answers `view` or a controlled crash (`failed`).
+    media: { view: async (bytes) => { views.push(bytes.length); if (!view) throw new Error('controlled worker crash'); return view(); } }, allowed: () => reveal(),
+    open: async (url) => { opened.push(url); }, monotonic: () => 0 }))), // ONE viewer (its per-launch ref key), as main.ts composes it
+  // attachments-boundary.ts's protection-only form (messageRef ''), over the same protection fake: protected / none, no pixels.
+  'attachments.thumbnail': async () => ({ schemaVersion: 1, state: reveal() ? 'none' : 'protected', width: 0, height: 0, rgba: '' }) }) });
   // The Chats view's one row for Mara's conversation ("Go to chat"), as chats.js renders a row (ui.js reads closest()).
   const row = ui.dom.element('button', { role: 'option', 'aria-selected': 'false', 'data-ref': maraChat, 'data-title': 'Mara Okafor' });
   row.closest = () => row; ui.by('chat-rows').appendChild(row);
   // The stage's CSSOM style (its painted background) and measured box (the real one is 400 px wide; the layout probe measures it).
   ui.by('story-stage').style = {};
   ui.by('story-stage').getBoundingClientRect = () => ({ left: 100, top: 0, width: 400, height: 700, right: 500, bottom: 700 });
+  // The photo canvas's 2D context (the DOM fake has none): every paint and wipe is recorded.
+  const painted = [], wiped = [];
+  ui.by('story-picture').getContext = () => ({ putImageData: (img) => painted.push([...img.data]), clearRect: (...box) => wiped.push(box) });
   await ui.link();
   ui.click(ui.by('rail-stories')); await ui.idle('Stories opened');
-  return { ui, opened, views, chatRow: row };
+  return { ui, opened, views, chatRow: row, painted, wiped };
 }
 const subtitle = (ui) => ui.by('story-subtitle').textContent;
 const current = (ui) => [...ui.rows('stories-new'), ...ui.rows('stories-viewed')].filter((b) => b.getAttribute('aria-current') === 'true')
@@ -265,4 +272,91 @@ test('MSGR-23.13 AC6 regression: a story that left its row while viewed shows "C
   await ui.elapse(5000);
   assert.equal(missing(), 1, 'the failed index is not asked again');
   assert.notEqual(ui.by('story-viewer').dataset.state, 'failed', '5 s later the viewer has moved on');
+});
+
+// ---- MSGR-23.13 round 2 (review round 1): the four important threads and the failure-state nit. ----
+const failedOn = async () => {
+  const { ui } = await viewing();
+  // Mara's third story leaves the row while her second is on screen: index 2 then answers found: false ("not found").
+  await ui.store.put(storiesNamespace, storyRecordId(mara, NOW - hour), null);
+  await ui.elapse(5000);
+  assert.equal(ui.by('story-viewer').dataset.state, 'failed');
+  return ui;
+};
+
+test('MSGR-23.13 round 2 R4: a pause during a "not found" failure resumes its 5 s on Space again, and the stage keeps none of the previous story', async () => {
+  const ui = await failedOn();
+  // Nit: the failure line is drawn alone, not over the previous story's text, bars, colour, kind and accessible name.
+  assert.deepEqual([ui.by('story-body').textContent, ui.by('story-caption').textContent, subtitle(ui)], ['', '', '']);
+  assert.equal(ui.by('story-bars').children.length, 0, 'no bar of the previous story keeps running');
+  assert.equal(ui.by('story-stage').style.backgroundColor, '', 'the previous text story\'s colour is gone');
+  assert.equal(ui.by('story-viewer').dataset.kind, undefined);
+  assert.equal(ui.by('story-stage').getAttribute('aria-label'), '');
+  await ui.elapse(2000);
+  await ui.key(' ');
+  await ui.elapse(10_000);
+  assert.equal(ui.by('story-viewer').dataset.state, 'failed', 'paused: nothing moves');
+  await ui.key(' ');
+  await ui.elapse(2999);
+  assert.equal(ui.by('story-viewer').dataset.state, 'failed', 'resumed with the 3 s that were left');
+  await ui.elapse(1);
+  assert.equal(ui.by('story-name').textContent, 'Tenants Union', 'the failure moved on once its 5 s ran out');
+});
+
+test('MSGR-23.13 round 2 R4: hiding the page during a "not found" failure resumes its 5 s when the page shows again', async () => {
+  const ui = await failedOn();
+  await ui.elapse(1000);
+  await ui.visibility(true);
+  await ui.elapse(10_000);
+  assert.equal(ui.by('story-viewer').dataset.state, 'failed', 'hidden: nothing moves');
+  await ui.visibility(false);
+  await ui.elapse(4000);
+  assert.equal(ui.by('story-name').textContent, 'Tenants Union', 'shown again: the 4 s that were left ran out and it moved on');
+});
+
+test('MSGR-23.13 round 2 R1: a painted photo is wiped on hide, on protection (lock / unlink) while visible, and painted again only from a fresh ready answer', async () => {
+  const photo = sealedPhoto();
+  let reveal = true;
+  const { ui, painted, wiped } = await viewing({ sealed: photo.sealed, reveal: () => reveal, view: () => ({ ok: true, view: { width: 1, height: 1, rgba: new Uint8Array([1, 2, 3, 4]) } }),
+    stories: [stored({ authorAci: mara, timestamp: NOW - 2 * hour, attachment: photo.pointer }), stored({ authorAci: mara, timestamp: NOW - hour, body: 'after the photo' })] });
+  const picture = ui.by('story-picture'), media = () => ui.calls.filter((c) => c.channel === 'stories.media').length;
+  const guards = () => ui.calls.filter((c) => c.channel === 'attachments.thumbnail').map((c) => c.payload.messageRef);
+  const wipedNow = () => picture.hidden === true && picture.width === 0 && picture.height === 0;
+  assert.deepEqual([picture.hidden, picture.width, painted.length], [false, 1, 1], 'the ready photo is painted');
+  // The page is hidden: the pixels go at once (the canvas's backing store too), and nothing is asked while hidden.
+  await ui.visibility(true);
+  assert.equal(wipedNow(), true, 'hidden: canvas wiped and hidden');
+  assert.ok(wiped.length >= 1, 'the canvas was cleared');
+  await ui.visibility(false);
+  assert.equal(media(), 2, 'shown again: the photo is asked afresh');
+  assert.deepEqual([picture.hidden, painted.length], [false, 2], 'and painted only from that fresh ready answer');
+  // While visible, a once-a-second protection-only ask: the screen locks (or the computer is unlinked) -> wiped within a second.
+  await ui.elapse(1000);
+  assert.deepEqual(guards(), [''], 'the protection-only form (messageRef \'\', no pixels)');
+  assert.equal(picture.hidden, false);
+  reveal = false;
+  await ui.elapse(1000);
+  assert.equal(wipedNow(), true, 'protected: canvas wiped and hidden while the window stays visible');
+  assert.equal(media(), 2, 'no repaint while protected');
+  reveal = true;
+  await ui.elapse(1000);
+  assert.equal(media(), 3, 'protection lifted: asked afresh');
+  assert.deepEqual([picture.hidden, painted.length], [false, 3]);
+  // Moving on wipes the canvas too, and the ask stops with it.
+  await ui.key('ArrowRight');
+  assert.equal(ui.by('story-body').textContent, 'after the photo');
+  assert.equal(wipedNow(), true, 'a text story keeps no photo pixels behind it');
+  const asked = guards().length;
+  await ui.elapse(3000);
+  assert.equal(guards().length, asked, 'no protection ask without a painted photo');
+});
+
+test('MSGR-23.13 round 2 R3: the photo / video / failure stage is the theme-independent dark ground the white stage ink needs, from tokens.css only', async () => {
+  const css = await readFile(new URL('../src/renderer/story-viewer.css', import.meta.url), 'utf8');
+  const tokens = await readFile(new URL('../src/renderer/tokens.css', import.meta.url), 'utf8');
+  const stageVar = /--dsv-media-stage: var\((--[\w-]+)\);/.exec(css)?.[1];
+  assert.equal(stageVar, '--dark-color-bg-deep', 'the mode-fixed dark token, never the theme-switching --color-bg-deep');
+  assert.equal([...tokens.matchAll(new RegExp(`${stageVar}:`, 'g'))].length, 1, 'defined once, in the mode-fixed block, so no theme overrides it');
+  assert.match(css, /--dsv-stage-ink: rgb\(255, 255, 255\);/, 'the ink it carries is white in every theme');
+  assert.doesNotMatch(css, /#[0-9A-Fa-f]{3,8}\b/, 'no raw hex outside tokens.css (MSGR-27.16)');
 });
