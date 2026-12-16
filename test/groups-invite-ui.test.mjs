@@ -128,7 +128,7 @@ test('MSGR-15.5 UI: a pending joiner gets "Approve: <name>" / "Refuse: <name>" f
   } finally { await y.cleanup(); }
 });
 
-test('MSGR-15.5 UI: Join with link opens a labelled dialog; only a trusted Join sends ONE groups.join; each answer is said once and shown (pending closes the dialog)', async () => {
+test('MSGR-15.5 UI: Join with link opens a labelled dialog; only a trusted Join sends ONE groups.join; each answer is said once and shown (pending stays shown until Close)', async () => {
   const x = await groupsFixture();
   try {
     const invite = x.seedInviteGroup({ approval: true }), ui = await opened(x), dialog = ui.by('group-join-dialog'), note = ui.by('group-join-note');
@@ -155,11 +155,35 @@ test('MSGR-15.5 UI: Join with link opens a labelled dialog; only a trusted Join 
     ui.click('group-join-ok'); await ui.idle('offline'); assert.equal(note.textContent, 'Couldn’t join. Try again.');
     x.relay.mode.join = 'ok';
     ui.click('group-join-ok'); await ui.idle('pending');
-    assert.deepEqual([ui.said.at(-1), dialog.hidden, focused(ui)], ['Waiting for an admin to approve', true, 'group-join'], 'pending is said and closes the dialog');
+    assert.deepEqual([ui.said.at(-1), dialog.hidden, note.textContent, note.hidden, note.dataset.warn], ['Waiting for an admin to approve', false, 'Waiting for an admin to approve', false, undefined],
+      'pending is said once and SHOWN in the open dialog (not an error)');
     assert.equal(field.getAttribute('aria-invalid'), null, 'success clears aria-invalid');
+    const close = ui.by('group-join-cancel');
+    assert.deepEqual([ui.by('group-join-ok').hidden, field.disabled, close.textContent, focused(ui)], [true, true, 'Close', 'group-join-cancel'], 'nothing more to send: Close is focused');
+    ui.key('group-join-link', 'Enter'); ui.click('group-join-ok');
+    assert.equal(sent(ui).length, 5, 'a settled join sends nothing more');
+    ui.click(close);
+    assert.deepEqual([dialog.hidden, focused(ui)], [true, 'group-join'], 'Close closes and returns focus');
     assert.deepEqual(sent(ui).map((c) => Object.keys(c.payload)), Array(5).fill(['link']), 'every send is {link} only');
-    ui.click('group-join'); ui.key('group-join-dialog', 'Escape');
+    ui.click('group-join');
+    assert.deepEqual([ui.by('group-join-ok').hidden, field.disabled, close.textContent, note.hidden], [false, false, 'Cancel', true], 'reopened fresh');
+    ui.key('group-join-dialog', 'Escape');
     assert.deepEqual([dialog.hidden, sent(ui).length], [true, 5], 'Escape sends nothing');
+    await x.settled('joined');
+  } finally { await x.cleanup(); }
+});
+
+test('MSGR-15.5 UI review round 2: Enter in the link field joins (trusted only, ONE groups.join); joined is shown in the open dialog', async () => {
+  const x = await groupsFixture();
+  try {
+    const invite = x.seedInviteGroup({ approval: false }), ui = await opened(x), dialog = ui.by('group-join-dialog'), note = ui.by('group-join-note');
+    ui.click('group-join'); ui.type('group-join-link', invite.link);
+    ui.key('group-join-link', 'Enter', { untrusted: true }); await ui.idle('untrusted Enter');
+    assert.equal(sent(ui).length, 0, 'a script-made Enter sends nothing');
+    ui.key('group-join-link', 'Enter'); ui.key('group-join-link', 'Enter'); await ui.idle('joined');
+    assert.deepEqual(sent(ui).map((c) => c.channel), ['groups.join'], 'a trusted Enter sends ONE groups.join (one call in flight)');
+    assert.deepEqual([ui.said.at(-1), note.textContent, note.hidden, dialog.hidden], ['You joined the group. It appears here once a member sends you its key.',
+      'You joined the group. It appears here once a member sends you its key.', false, false], 'joined is said once and shown');
     await x.settled('joined');
   } finally { await x.cleanup(); }
 });
@@ -174,7 +198,8 @@ test('MSGR-15.5 UI: nothing is asked while the page is hidden; the shipped marku
     assert.equal(ui.used('groups.invite').length, before + 1);
     const html = await read('src/renderer/index.html'), script = await read('src/renderer/group-invite.js'), css = await read('src/renderer/groups.css');
     assert.match(html, /<div id="group-invite-row" class="details-row"><span>Invite link<\/span><span id="group-invite-value" class="details-value"><\/span><\/div>/);
-    assert.match(html, /<script src="\.\/groups-members\.js" defer><\/script><script src="\.\/group-invite\.js" defer><\/script><\/body>/);
+    // MSGR-15.6-DESKTOP's groups-add.js sits between groups-members.js and group-invite.js.
+    assert.match(html, /<script src="\.\/groups-members\.js" defer><\/script>(<script src="\.\/groups-add\.js" defer><\/script>)?<script src="\.\/group-invite\.js" defer><\/script><\/body>/);
     assert.deepEqual([...new Set([...script.matchAll(/'(groups\.[a-zA-Z]+)'/g)].map((m) => m[1]))].sort(), ['groups.inviteApproval', 'groups.inviteSet', 'groups.invite', 'groups.join'].sort());
     assert.doesNotMatch(script, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|Function\(|require\(|import\(/, 'text is written with textContent only');
     assert.doesNotMatch(css.slice(css.lastIndexOf('/* MSGR-15.5-DESKTOP: the invite link panel'), css.lastIndexOf('.group-live {')).replace(/^\/\*[\s\S]*?\*\//, ''),/#[0-9a-fA-F]{3,8}\b|\b\d+(?:\.\d+)?(?:px|rem|em)\b/, 'groups.css gained no literal colour or length');

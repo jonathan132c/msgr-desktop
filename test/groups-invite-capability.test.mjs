@@ -35,7 +35,7 @@ test('the registry gains exactly the six invite channels LAST: opaque refs and c
 
 test('the preload lists them last, main.ts composes ONE service statement over the one lane and origin, and the connect, settle and boundary lines carry them', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts'), messages = await read('src/main/messages.ts');
-  assert.match(preload, /'groups\.disband',\n {2}'groups\.invite', 'groups\.inviteSet', 'groups\.inviteApproval', 'groups\.approve', 'groups\.refuse', 'groups\.join'\]\);/);
+  assert.match(preload, /'groups\.disband',\n {2}'groups\.addCandidates', 'groups\.addMembers',\n {2}'groups\.invite', 'groups\.inviteSet', 'groups\.inviteApproval', 'groups\.approve', 'groups\.refuse', 'groups\.join'\]\);/);
   assert.match(main, /const \{ members: groupMembers, invites: groupInvites, joins: groupJoins \} = createGroupServices\(/);
   assert.match(main, /connected: \(\) => \{[^\n]*void groupInvites\.resume\(\); void groupJoins\.resume\(\);/, 'journalled hand-offs and joins are retried on every authenticated (re)connect');
   assert.match(main, /stories: \(\) => stories, groupDisband: \(\) => groupDisband, groupJoins: \(\) => groupJoins,/, 'messages.ts reads the joiner\'s journal through the one port');

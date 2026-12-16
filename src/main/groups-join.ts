@@ -21,12 +21,15 @@ import { readApplied, type SyncStore } from './sync.js';
  *     the verification drop it, so a refused or never-keyed join cannot keep authorize-before-decrypt open for strangers.
  *   - keyOffered(senderAci, doc): messages.ts hands a decrypted 1:1 groupKey here (messages-group.ts handOffDocument), only
  *     for a live journalled group (messages-policy.ts admits an unknown sender only while pending() is non-empty). The candidate
- *     {aci, key} is journalled FIRST (one slot per offering aci, its newest; at most maxCandidates per group, the oldest dropped),
- *     then a DETACHED GET verifies it: at most one in flight per group (offers meanwhile coalesce into ONE re-run), none within
- *     verifyBackoffMs of a 403 for that group (resume() ignores the backoff).
- *   - Two queues: `serial` holds only the journal's read-modify-writes and never wraps a GET or `exclusive`, so the message lane
- *     (which runs on sync.ts's `exclusive` and awaits keyOffered's write) never waits behind a verification; the verifications
- *     (GET, then the apply on `exclusive`) run on their own queue, taking `serial` only around each journal write.
+ *     {aci, key} is journalled FIRST (one slot per offering aci, its newest; at most maxCandidates per group: once full, a NEW
+ *     sender's offer is dropped unrecorded and evicts nothing, so the approving admin's earlier candidate stays; residual: senders
+ *     that fill every slot before the admin's offer arrives strand it until they are verified as forged), then a DETACHED GET
+ *     verifies it: at most one in flight per group (offers meanwhile coalesce into ONE re-run), none within verifyBackoffMs of a
+ *     403 for that group, ONE timer (the `timer` port) running the deferred verification when the backoff ends (resume() ignores it).
+ *   - Two queues: `serial` holds only the journal's read-modify-writes and never wraps a network call (a join's POST included) or
+ *     `exclusive`, so the message lane (which runs on sync.ts's `exclusive` and awaits keyOffered's write) never waits behind a
+ *     relay round trip; the verifications (GET, then the apply on `exclusive`) run on their own queue, taking `serial` only around
+ *     each journal write. join() reads the journal on `serial`, POSTs outside it, then re-reads and writes on `serial`.
  *   - verify: the key is applied ONLY when the relay's own record shows this account as member | admin (not pending), the
  *     offering sender an ACTIVE member of that record, and the record's sealed state AUTHENTICATES under the offered key. Then,
  *     on sync.ts's queue, the SyncedGroup (name / description / timer from the opened state, permissions, approval, roster at the
@@ -49,6 +52,8 @@ export interface GroupJoinPorts {
   origin: string;
   /** The clock a join's journalled-at time and the 403 backoff read (ms); Date.now when absent. */
   now?: () => number;
+  /** The shared timer port (fn once after ms; answers a cancel): the verification a 403 backoff deferred. An unref'd setTimeout when absent. */
+  timer?: (fn: () => void, ms: number) => () => void;
 }
 export type KeyOffer = Readonly<{ groupId: string; key: string; revision: number }>;
 type Ready = { store: SyncStore; aci: string };
@@ -64,11 +69,12 @@ export const verifyBackoffMs = 60_000;
 export function createGroupJoins(ports: GroupJoinPorts) {
   let queue: Promise<unknown> = Promise.resolve(), verifyQueue: Promise<unknown> = Promise.resolve(), stopped = false;
   const now = ports.now ?? Date.now;
-  /** Journal read-modify-writes only: never wraps a network GET or `exclusive`, so the message lane awaiting it cannot deadlock. */
+  /** Journal read-modify-writes only: never wraps a network call (GET or join POST) or `exclusive`, so the message lane awaiting it cannot deadlock or wait on the relay. */
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   /** The verifications (GET, then the apply on `exclusive`): never awaited by the message lane. */
   const onVerify = <T>(work: () => Promise<T>): Promise<T> => { const next = verifyQueue.then(work); verifyQueue = next.catch(() => undefined); return next; };
-  const verifying = new Set<string>(), again = new Set<string>(), forbiddenAt = new Map<string, number>();
+  const timer = ports.timer ?? ((fn: () => void, ms: number) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); });
+  const verifying = new Set<string>(), again = new Set<string>(), forbiddenAt = new Map<string, number>(), armed = new Set<string>();
   const live = (e: JoinEntry) => now() - e.at < joinTtlMs;
   async function settled(): Promise<void> {
     for (;;) {
@@ -138,6 +144,12 @@ export function createGroupJoins(ports: GroupJoinPorts) {
       ? { ...e, candidates: e.candidates.filter((c) => !tried.some((t) => t.aci === c.aci && t.key === c.key)) } : e))));
   }
 
+  /** A verification the 403 backoff deferred runs once it ends (ONE armed timer per group), so a real offer is never stranded. */
+  function verifyAfter(groupId: string, ms: number): void {
+    if (armed.has(groupId)) return;
+    armed.add(groupId);
+    timer(() => { armed.delete(groupId); if (!stopped) verifySoon(groupId); }, ms);
+  }
   /** The detached verification of one group: at most one in flight per group (later offers coalesce into ONE re-run), none within the 403 backoff. */
   function verifySoon(groupId: string): void {
     if (verifying.has(groupId)) { again.add(groupId); return; }
@@ -146,7 +158,8 @@ export function createGroupJoins(ports: GroupJoinPorts) {
       do {
         again.delete(groupId);
         const r = ready(), at = forbiddenAt.get(groupId);
-        if (!r || (at !== undefined && now() - at < verifyBackoffMs)) return;
+        if (!r) return;
+        if (at !== undefined && now() - at < verifyBackoffMs) { verifyAfter(groupId, verifyBackoffMs - (now() - at)); return; }
         await verifyOne(r, groupId);
       } while (again.has(groupId));
     }).catch(() => undefined).finally(() => { verifying.delete(groupId); again.delete(groupId); });
@@ -154,18 +167,22 @@ export function createGroupJoins(ports: GroupJoinPorts) {
 
   return Object.freeze({
     /** Joins the group behind a pasted invite link (see the header). A malformed link refuses nothing: it answers `invalid`. */
-    join(link: string): Promise<JoinState> {
-      return serial(async (): Promise<JoinState> => {
-        const r = ready();
-        if (!r) return 'unavailable';
-        const linkId = linkIdOf(link);
-        if (!linkId) return 'invalid';
-        try {
-          const journal = readJoins(r.store); // off-schema: refused before any request
-          const client = ports.client();
-          if (!client) return 'offline';
-          const answer = await client.join(linkId);
-          if (answer.state !== 'joined') return answer.state;
+    async join(link: string): Promise<JoinState> {
+      const r = ready();
+      if (!r) return 'unavailable';
+      const linkId = linkIdOf(link);
+      if (!linkId) return 'invalid';
+      try {
+        await serial(async () => { readJoins(r.store); }); // off-schema: refused before any request
+        const client = ports.client();
+        if (!client) return 'offline';
+        // The relay POST runs OUTSIDE `serial`, so keyOffered's journal write on the message lane never waits behind it. Two joins of
+        // the same link may both POST (the relay's join is idempotent); each writes the entry below from a fresh read.
+        const answer = await client.join(linkId);
+        if (answer.state !== 'joined') return answer.state;
+        return await serial(async (): Promise<JoinState> => {
+          if (!ready()) return 'unavailable';
+          const journal = readJoins(r.store); // RE-READ: an offer may have been journalled while the POST was in flight
           const held = readApplied(r.store)?.groups.find((g) => g.groupId === answer.id);
           if (held && answer.role !== 'pending') return 'joined'; // already held with its key: nothing is written
           const existing = journal.find((e) => e.groupId === answer.id);
@@ -173,8 +190,8 @@ export function createGroupJoins(ports: GroupJoinPorts) {
           const entry: JoinEntry = Object.freeze({ groupId: answer.id, role: answer.role, revision: answer.revision, at: now(), candidates: existing?.candidates ?? [] });
           await writeJoins(r.store, [...journal.filter((e) => e.groupId !== answer.id), entry]);
           return answer.role === 'pending' ? 'pending' : 'joined';
-        } catch { return 'unavailable'; }
-      });
+        });
+      } catch { return 'unavailable'; }
     },
     /** The journalled group ids younger than joinTtlMs: messages-policy.ts admits an unknown sender's 1:1 groupKey only while this is non-empty. Unreadable = none. */
     pending(): readonly string[] {
@@ -185,19 +202,21 @@ export function createGroupJoins(ports: GroupJoinPorts) {
     /** A decrypted groupKey from `senderAci` (after authorize-before-decrypt): journalled first, then a detached verification (see verifySoon). */
     async keyOffered(senderAci: string, doc: KeyOffer): Promise<MessageRefusal | null> {
       // Only the journal write is awaited here, on `serial`, which never waits for a GET or for `exclusive` (the lane this runs on).
-      const outcome = await serial(async (): Promise<MessageRefusal | null> => {
+      const outcome = await serial(async (): Promise<MessageRefusal | 'recorded' | 'full'> => {
         const r = ready();
         if (!r) return 'unavailable';
         const journal = readJoins(r.store), entry = journal.find((e) => e.groupId === doc.groupId);
         if (!entry || !live(entry)) return 'unknown-sender';
         const offered: Candidate = Object.freeze({ aci: senderAci, key: doc.key });
-        // One slot per offering aci (its newest offer), so one account's offers can never evict another's.
-        const candidates = [...entry.candidates.filter((c) => c.aci !== offered.aci), offered].slice(-maxCandidates);
-        await writeJoins(r.store, journal.map((e) => (e.groupId === doc.groupId ? { ...e, candidates } : e))); // BEFORE anything else
-        return null;
+        // One slot per offering aci (its newest offer). Full slots take no new sender: an earlier candidate (the approving admin's
+        // among them) is never evicted; the new offer is dropped unrecorded and verifies nothing.
+        const others = entry.candidates.filter((c) => c.aci !== offered.aci);
+        if (others.length >= maxCandidates) return 'full';
+        await writeJoins(r.store, journal.map((e) => (e.groupId === doc.groupId ? { ...e, candidates: [...others, offered] } : e))); // BEFORE anything else
+        return 'recorded';
       }).catch((): MessageRefusal => 'unavailable');
-      if (outcome === null) verifySoon(doc.groupId);
-      return outcome;
+      if (outcome === 'recorded') verifySoon(doc.groupId);
+      return outcome === 'recorded' || outcome === 'full' ? null : outcome;
     },
     /** Drops expired joins, then verifies every live entry that has candidates (every authenticated reconnect; the 403 backoff does not apply). */
     resume(): Promise<void> {

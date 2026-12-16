@@ -11,9 +11,10 @@
 //     computer, Create link (no link here) / Reset link / Turn off link, and the Admin approval switch (role=switch, aria-checked).
 //     Create, Reset and Turn off open the modal #group-invite-confirm first (Cancel focused, Tab kept inside; Cancel, Escape and an
 //     untrusted OK send nothing); every other action acts only on a trusted click, ONE call at a time.
-//   - #group-join (beside New group) opens #group-join-dialog: a labelled link field, Cancel and Join; only a trusted Join sends ONE
-//     groups.join. The answer is said once in #group-live and shown in #group-join-note (pending closes the dialog); a failure sets
-//     the field's aria-invalid (its aria-describedby is the note), cleared on input and on success.
+//   - #group-join (beside New group) opens #group-join-dialog: a labelled link field, Cancel and Join; only a trusted Join click or a
+//     trusted Enter in the field sends ONE groups.join. The answer is said once in #group-live and shown in #group-join-note; pending
+//     and joined stay shown in the open dialog (field disabled, Join hidden, Cancel relabelled Close and focused) until it is closed;
+//     a failure sets the field's aria-invalid (its aria-describedby is the note), cleared on input and on success.
 // Every answer is said once in #group-live (page level) and a failure also SHOWN in the non-live #group-invite-note until the next
 // answer or chat switch. Signals: #group-invite data-state (none | ready), #group-invite-value data-polls.
 (() => {
@@ -131,28 +132,34 @@
   joinButton.addEventListener('click', (event) => {
     if (event.isTrusted !== true) return;
     joinLink.value = ''; show(joinNote, ''); joinLink.removeAttribute('aria-invalid');
+    joinLink.disabled = false; joinOk.hidden = false; joinCancel.textContent = 'Cancel';
     joinDialog.hidden = false; joinDialog.dataset.state = 'open'; joinLink.focus();
   });
   joinCancel.addEventListener('click', () => closeJoin(true));
-  joinDialog.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { event.preventDefault(); closeJoin(true); return; }
-    if (event.key === 'Enter' && event.target === joinLink && event.isTrusted === true) { event.preventDefault(); joinOk.click(); return; }
-    if (event.key === 'Tab') {
-      const order = [joinLink, joinCancel, joinOk], at = order.indexOf(document.activeElement), step = event.shiftKey ? -1 : 1;
-      event.preventDefault(); order[(Math.max(at, 0) + step + order.length) % order.length].focus();
-    }
-  });
-  joinOk.addEventListener('click', async (event) => {
-    if (event.isTrusted !== true || busy) return; // only a trusted Join joins, ONE call at a time
+  /** ONE groups.join for the typed link (a trusted Join click or a trusted Enter in the field; nothing once a join was answered). */
+  const submitJoin = async () => {
+    if (busy || joinOk.hidden) return;
     busy = true;
     const r = await bridge.invoke('groups.join', { link: joinLink.value.trim() }).catch(() => null);
     busy = false;
     const state = r && Object.hasOwn(toldJoin, r.state) ? r.state : 'failed';
     say(toldJoin[state]); joinDialog.dataset.answer = state;
     if (state === 'pending' || state === 'joined') {
-      show(joinNote, ''); joinLink.removeAttribute('aria-invalid'); closeJoin(true); rows.dispatchEvent(new CustomEvent('msgr:chats-refresh'));
+      // The answer stays SHOWN in the open dialog (not an error) until it is closed; nothing more to send, so Close is focused.
+      show(joinNote, toldJoin[state], false); joinLink.removeAttribute('aria-invalid');
+      joinLink.disabled = true; joinOk.hidden = true; joinCancel.textContent = 'Close'; joinCancel.focus();
+      rows.dispatchEvent(new CustomEvent('msgr:chats-refresh'));
     } else { show(joinNote, toldJoin[state]); joinLink.setAttribute('aria-invalid', 'true'); joinLink.focus(); } // the note is the field's description
+  };
+  joinDialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); closeJoin(true); return; }
+    if (event.key === 'Enter' && event.target === joinLink && event.isTrusted === true) { event.preventDefault(); void submitJoin(); return; }
+    if (event.key === 'Tab') {
+      const order = [joinLink, joinCancel, joinOk].filter((n) => !n.hidden && !n.disabled), at = order.indexOf(document.activeElement), step = event.shiftKey ? -1 : 1;
+      event.preventDefault(); order[(Math.max(at, 0) + step + order.length) % order.length].focus();
+    }
   });
+  joinOk.addEventListener('click', (event) => { if (event.isTrusted === true) void submitJoin(); }); // only a trusted Join joins, ONE call at a time
   joinLink.addEventListener('input', () => joinLink.removeAttribute('aria-invalid'));
   rows.addEventListener('click', () => follow());
   rows.addEventListener('keydown', () => follow());

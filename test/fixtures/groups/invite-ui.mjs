@@ -14,6 +14,7 @@ export async function loadInviteUi(handlers) {
   const panel = () => ({ hidden: ui.by('group-invite').hidden, link: ui.by('group-invite-link').hidden ? '' : ui.by('group-invite-link').value,
     create: !ui.by('group-invite-create').hidden, reset: !ui.by('group-invite-reset').hidden, disable: !ui.by('group-invite-disable').hidden,
     approval: ui.by('group-invite-approval').getAttribute('aria-checked') });
-  const key = (node, k) => ui.dom.dispatch(typeof node === 'string' ? ui.by(node) : node, 'keydown', { key: k });
+  /** A keydown, trusted unless `untrusted` (a script-made event, as click's). */
+  const key = (node, k, { untrusted = false } = {}) => ui.dom.dispatch(typeof node === 'string' ? ui.by(node) : node, 'keydown', { key: k, isTrusted: !untrusted });
   return { ...ui, row, panel, key };
 }

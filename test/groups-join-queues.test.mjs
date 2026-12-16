@@ -3,13 +3,14 @@
 // (sync.ts's own shape). Every wait is bounded and named (within()); none sleeps.
 //   - a groupKey on the message lane (inside `exclusive`) never waits behind a verification that itself waits for that lane (deadlock);
 //   - a join journalled longer than joinTtlMs no longer opens the joinOnly window and is dropped by resume();
-//   - one candidate slot per offering aci, so forged offers from one account cannot evict the admin's key;
-//   - at most one verifying GET in flight per group, and none again within the 403 backoff.
+//   - one candidate slot per offering aci, and full slots refuse a new sender instead of evicting, so forged offers cannot evict the admin's key;
+//   - at most one verifying GET in flight per group, none again within the 403 backoff, and ONE deferred verification when it ends;
+//   - review round 2: a join's relay POST runs outside the journal queue, so keyOffered never waits behind it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import * as joinsModule from '../dist/main/groups-join.js';
-import { joinRecordId } from '../dist/main/groups-invite-records.js';
+import { joinRecordId, maxCandidates } from '../dist/main/groups-invite-records.js';
 import { defaultPermissions, sealGroupState } from '../dist/main/groups-codec.js';
 
 const day = 86_400_000;
@@ -23,18 +24,21 @@ function within(promise, ms, what) {
   return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
 }
 function harness() {
-  const records = new Map(), clock = { now: 1_700_000_000_000 }, gets = [];
+  const records = new Map(), clock = { now: 1_700_000_000_000 }, gets = [], timers = [];
   const store = { get: (ns, id) => records.get(`${ns}/${id}`), put: async (ns, id, v) => { records.set(`${ns}/${id}`, v); } };
-  let lane = Promise.resolve();
+  let lane = Promise.resolve(), applies = 0;
   const exclusive = (work) => { const next = lane.then(work); lane = next.catch(() => undefined); return next; }; // sync.ts: plain, non-reentrant
-  let release, gate = new Promise((resolve) => { release = resolve; }), started, getStarted = new Promise((resolve) => { started = resolve; });
+  // Only the verification's apply takes `exclusive` from inside the joins service: counting those calls counts the authenticated candidates applied.
+  const counted = (work) => { applies++; return exclusive(work); };
+  let current, release, gate = new Promise((resolve) => { release = resolve; }), started, getStarted = new Promise((resolve) => { started = resolve; });
   const client = {
     join: async () => ({ state: 'joined', id: gid, role: 'pending', revision: 1 }),
-    get: async (groupId) => { gets.push(groupId); started(); return (await gate)(); },
+    get: async (groupId) => { gets.push(groupId); started(); await gate; return current(); },
   };
   const joins = joinsModule.createGroupJoins({ store: () => store, context: () => ({ state: 'ready-for-initial-sync', aci: own }), client: () => client,
-    exclusive, origin, now: () => clock.now });
-  return { joins, store, clock, gets, exclusive, getStarted, release: (answer) => release(answer), journal: () => store.get('inbox', joinRecordId) ?? null };
+    exclusive: counted, origin, now: () => clock.now, timer: (fire, ms) => { timers.push({ ms, fire }); return () => undefined; } });
+  return { joins, store, clock, gets, exclusive, getStarted, client, timers, applies: () => applies,
+    release: (answer) => { current = answer; release(); }, journal: () => store.get('inbox', joinRecordId) ?? null };
 }
 const offer = (key) => ({ groupId: gid, key: key.toString('base64'), revision: 2 });
 const forbidden = () => ({ state: 'forbidden' });
@@ -100,4 +104,43 @@ test('MSGR-15.5 at most one verifying GET in flight per group, and none again wi
   assert.equal(h.gets.length, after403 + 1, 'after the backoff ONE GET');
   await within(h.joins.resume(), 2000, 'resume'); await within(h.joins.settled(), 2000, 'settled');
   assert.equal(h.gets.length, after403 + 2, 'resume() (an authenticated reconnect) verifies whatever the backoff');
+});
+
+test('MSGR-15.5 review round 2: a join POST in flight never holds the journal queue, so a groupKey on the message lane does not wait for it', async () => {
+  const h = harness(), other = randomUUID();
+  h.release(forbidden);
+  assert.equal(await h.joins.join(link), 'pending');
+  let answer;
+  h.client.join = () => new Promise((resolve) => { answer = resolve; }); // the next POST /v1/groups/join/<id> is stalled
+  const second = h.joins.join(`${origin}/g/${'b'.repeat(32)}`);
+  assert.equal(await within(h.exclusive(() => h.joins.keyOffered(admin, offer(randomBytes(32)))), 2000, 'keyOffered while another join POST is in flight'), null);
+  answer({ state: 'joined', id: other, role: 'pending', revision: 1 });
+  assert.equal(await within(second, 2000, 'the stalled join answered'), 'pending');
+  await within(h.joins.settled(), 2000, 'settled');
+  const pending = h.journal().pending;
+  assert.deepEqual(pending.map((e) => e.groupId).sort(), [gid, other].sort(), 'both joins are journalled');
+  assert.equal(pending.find((e) => e.groupId === gid).candidates.length, 1, 'the join re-read the journal: the candidate journalled meanwhile was kept');
+});
+
+test('MSGR-15.5 review round 2: full candidate slots never evict the admin\'s key, and an offer deferred by the 403 backoff is verified once it ends', async () => {
+  const h = harness(), real = randomBytes(32), strangers = Array.from({ length: maxCandidates }, () => randomUUID());
+  h.release(forbidden); // still pending: the first verification answers 403 and arms the backoff
+  await h.joins.join(link);
+  assert.equal(await within(h.joins.keyOffered(admin, offer(real)), 2000, 'the admin\'s key'), null);
+  await within(h.joins.settled(), 2000, 'the first verification (403)');
+  const after403 = h.gets.length;
+  for (const [i, aci] of strangers.entries()) assert.equal(await within(h.joins.keyOffered(aci, offer(randomBytes(32))), 2000, `stranger offer ${i}`), null);
+  await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.gets.length, after403, 'inside the backoff no GET');
+  const candidates = h.journal().pending[0].candidates;
+  assert.ok(candidates.some((c) => c.aci === admin && c.key === real.toString('base64')), `the admin's candidate survives ${maxCandidates} more distinct senders`);
+  assert.ok(candidates.length <= maxCandidates, 'never more than maxCandidates slots');
+  // The admin approves: the relay record now lists this account. The deferred verification runs when the backoff ends, with no new offer.
+  h.release(found(real));
+  assert.equal(h.timers.length, 1, 'ONE timer armed for the end of the backoff');
+  assert.ok(h.timers[0].ms > 0 && h.timers[0].ms <= verifyBackoffMs);
+  h.clock.now += verifyBackoffMs; h.timers[0].fire();
+  await within(h.joins.settled(), 2000, 'the deferred verification');
+  assert.equal(h.gets.length, after403 + 1, 'ONE GET once the backoff ended');
+  assert.equal(h.applies(), 1, 'the admin\'s authenticated key reached the apply');
 });

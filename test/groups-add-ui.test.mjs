@@ -244,7 +244,7 @@ test('the shipped markup, script order and styles: the dialog is an aria-modal d
   assert.match(html, /<button id="group-add" class="group-add" type="button" aria-haspopup="dialog" aria-controls="group-add-dialog" hidden>/);
   assert.match(html, /<p id="group-add-note" class="group-note group-add-note" hidden><\/p>/, 'a non-live failure line');
   assert.doesNotMatch(html, /id="group-add-note"[^>]*aria-live/);
-  assert.match(html, /<script src="\.\/groups-members\.js" defer><\/script><script src="\.\/groups-add\.js" defer><\/script><\/body>/, 'loaded after groups-members.js, deferred, from self');
+  assert.match(html, /<script src="\.\/groups-members\.js" defer><\/script><script src="\.\/groups-add\.js" defer><\/script>(<script src="\.\/group-invite\.js" defer><\/script>)?<\/body>/, 'loaded after groups-members.js, deferred, from self (MSGR-15.5-DESKTOP\'s group-invite.js after it)');
   assert.match(html, /http-equiv="Content-Security-Policy"[^>]*script-src 'self'/);
   assert.doesNotMatch(html.slice(html.indexOf('<script src="./groups-add.js"')), /<script src="https?:/);
   for (const rule of ['.group-add[hidden]', '.group-add-dialog[hidden]', '.group-add-person[aria-disabled="true"]']) assert.ok(css.includes(rule), rule);
