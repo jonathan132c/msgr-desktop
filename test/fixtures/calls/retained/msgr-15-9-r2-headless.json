@@ -1,0 +1,28 @@
+{
+  "ticket": "MSGR-15.9-DESKTOP",
+  "command": "npm run call:media",
+  "platform": "darwin",
+  "arch": "arm64",
+  "electron": "45.0.0",
+  "output": "synthetic-analyser-sink",
+  "requiredChecks": [
+    "relay-to-relay pair",
+    "DTLS connected with an SRTP cipher",
+    "Opus packets with non-zero energy",
+    "tone heard",
+    "clean end"
+  ],
+  "window": {
+    "width": 1120,
+    "height": 760
+  },
+  "status": "incomplete",
+  "missing": "headless host: no interactive desktop session, so no host audio capture",
+  "checks": [],
+  "toneReadable": false,
+  "callPlaceVisible": false,
+  "callPlace": null,
+  "turn": null,
+  "failure": "",
+  "generatedAt": "2026-12-07T18:05:07.007Z"
+}
