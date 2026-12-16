@@ -45,5 +45,5 @@ test('MSGR-27.22 AC3: the header actions keep their order', async () => {
   const html = await read('src/renderer/index.html');
   const actions = html.match(/<div class="conversation-actions">(.*?)<\/div>/s)?.[1] ?? '';
   assert.deepEqual([...actions.matchAll(/<button id="([^"]+)"/g)].map((match) => match[1]),
-    ['conversation-call', 'conversation-timer-button', 'conversation-search', 'details-toggle']);
+    ['call-place', 'conversation-call', 'conversation-timer-button', 'conversation-search', 'details-toggle']); // MSGR-15.9-DESKTOP's Call control (#call-place) leads
 });

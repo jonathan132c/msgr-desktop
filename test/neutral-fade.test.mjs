@@ -140,6 +140,7 @@ const exceptions = {
   'story-viewer.css .dsv-flank': 'MSGR-23.13-DESKTOP Previous / Next story: the DesktopStories artboard\'s surface fill, kept (named gap)',
   'story-viewer.css .dsv-close': 'MSGR-23.13-DESKTOP Close: the DesktopStories artboard\'s surface fill, kept (named gap)',
   'contact-profile.css .cp-block':'destructive label (--color-warn): its 4.5:1 on the fade is not part of the ticket, left flat (named gap)',
+  'call.css .call-panel': 'call card panel (MSGR-15.9-DESKTOP; the in-window toast card\'s fill)', 'call.css .call-avatar': 'avatar tile',
 };
 const isNamed = (key) => Object.hasOwn(exceptions, key) || patterns.some(([re]) => re.test(key));
 test('MSGR-27.6 task 2: every remaining surface / surface-2 / raised fill is a named exception, and every converted control rests on the fade', () => {

@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
+import { callPlaceCheck } from './call-place.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
@@ -49,8 +50,9 @@ import { storyViewerChecks } from './stories-viewer.mjs';
 // MSGR-27.10-DESKTOP with the folder delete confirmation's warn-fade Delete button and the folder menu's flat-warn Delete text measured
 // in both themes with their screenshots (test/layout/warn-fade.mjs).
 // MSGR-11.256-DESKTOP with the received bubble's recv fade (explicit and System under each OS scheme) and an aria-disabled voice action's
-// recv-muted ink measured in both themes (test/layout/neutral-fade.mjs recvBubbleCheck).
-export const ticket = 'MSGR-27.10-DESKTOP';
+// recv-muted ink measured in both themes (test/layout/neutral-fade.mjs recvBubbleCheck);
+// MSGR-15.9-DESKTOP with the header's Call control measured at the media-leg launcher's window size (test/layout/call-place.mjs).
+export const ticket = 'MSGR-15.9-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
 export const reportName = (platform, arch) => `${platform}-${arch}.json`;
@@ -127,6 +129,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'test/layout/warn-fade.mjs',
   // MSGR-33.11-DESKTOP: the screenshot requirement's lock card / banner / switches (script and theme file; no measured layout probe yet: a named gap).
   'src/renderer/screenshot-lock.js', 'src/renderer/screenshot-lock.css',
+  // MSGR-15.9-DESKTOP: the call script and theme (the header's #call-place) and its launcher-size measurement and visibility rule.
+  'src/renderer/call.js', 'src/renderer/call.css', 'test/layout/call-place.mjs', 'test/call-media/evidence.mjs',
   // MSGR-23.13-DESKTOP: the story viewer's script and its theme file (the viewer measured by test/layout/stories-viewer.mjs).
   'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css', 'test/layout/stories-viewer.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
@@ -309,6 +313,7 @@ export const requiredChecks = Object.freeze([
   'anchor: a column handed back keeps its own position and anchor',
   'anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing',
   ...toastChecks,
+  callPlaceCheck,
   'MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element\'s type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion',
   'MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
   'MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',
