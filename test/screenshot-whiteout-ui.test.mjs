@@ -170,7 +170,7 @@ test('MSGR-33.12 AC2: a window that starts blurred covers a protected chat as so
 test('MSGR-33.12 AC2: the cover is opaque white over the column below its header, reuses no content, and the script adds no global and no new channel', async () => {
   const css = await readFile(new URL('../src/renderer/screenshot-lock.css', import.meta.url), 'utf8'), js = await readFile(new URL('../src/renderer/screenshot-lock.js', import.meta.url), 'utf8');
   const rule = css.match(/\.screenshot-whiteout\s*\{([^}]*)\}/)?.[1] ?? '';
-  assert.match(rule, /position:\s*absolute/); assert.match(rule, /background:\s*white\b/); assert.match(rule, /opacity:\s*1\b/); assert.match(rule, /pointer-events:\s*none/);
+  assert.match(rule, /position:\s*absolute/); assert.match(rule, /background:\s*var\(--light-color-surface\)/); assert.match(rule, /opacity:\s*1\b/); assert.match(rule, /pointer-events:\s*none/);
   assert.match(css, /\.columns > \.column\s*\{\s*position:\s*relative/);
   assert.deepEqual([...js.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]).sort(), ['screenshots.set', 'screenshots.status']);
   assert.equal(/\bwindow\.[A-Za-z_]+\s*=[^=]/.test(js), false, 'no global assigned');

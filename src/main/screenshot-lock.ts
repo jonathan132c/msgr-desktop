@@ -116,6 +116,7 @@ export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock
       const c = ports.listed(chatRef);
       return c ? ruleOf(c, s) : false;
     },
+    // MSGR-11.271 nit 1: the per-poll lookup cost is a declined nit (screenshot-boundary.ts).
     shields: (chatRef: string) => {
       if (!isRef(chatRef) || !capable()) return false;
       const s = read();
@@ -128,6 +129,13 @@ export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock
       const s = read();
       return nothingRequired(s) ? new Set<string>() : new Set(list().filter((m) => rule(m, s)).map((m) => m.row.ref));
     },
+    // MSGR-11.269 nit 2, DECLINED (cost kept, fail-open memo refused): (a) no messageRef -> chat index exists (search.ts holds() is per
+    // chat; chats.ts listedChat(ref) has no reverse lookup). (b) A memo of the locked set keyed on the record (stamp()) fails OPEN for a
+    // chat whose requirement is already on and that is listed LATER (a local start, an accepted request, a synced conversation): its media
+    // would be served until the record moved; keying on the chat list too needs a chat-list revision chats.ts does not expose. (c) The
+    // cost is already bounded: nothingLocked() skips members() entirely unless a requirement is on AND this computer cannot block
+    // screenshots, then it is ONE chat-list build per call plus holds() over search.ts's cached derive. (d) The after-decode re-check
+    // (nit 1) adds one call per completed decode, not per poll.
     lockedMessage: (messageRef: string) => {
       if (!isRef(messageRef)) return false;
       const history = ports.history(), locked = lockedMembers();

@@ -10,10 +10,17 @@ import type { Typing } from './typing.js';
  *   - typing.status {ref}: whether someone is typing in that chat now and the one phrase to show and announce
  *     ("<Name> is typing", '' when not); a ref no chat is listed under answers inactive.
  * Neither returns or accepts an aci, number, hash, conversation id or key, nor anything the user typed.
+ * MSGR-11.269 nit 4: `locked(chatRef)` (main.ts: screenshot-lock.ts lockedRef, the PURE lock rule; screenshots.lockedRef would also turn the
+ * window's content protection on, which is beyond this nit) answers typing.status inactive with phrase '' for a LOCKED chat, so typing.js hides
+ * #typing and empties #typing-live under the lock card. typing.set is unchanged. Absent = nothing locked.
  */
-export function typingBoundary(typing: () => Typing): CapabilityHandlersFor<'typing.set' | 'typing.status'> {
+export function typingBoundary(typing: () => Typing, locked: (chatRef: string) => boolean = () => false): CapabilityHandlersFor<'typing.set' | 'typing.status'> {
   return Object.freeze({
     'typing.set': async ({ ref, active }: { ref: string; active: boolean }) => ({ schemaVersion: 1, signalled: await typing().local(ref, active) }),
-    'typing.status': ({ ref }: { ref: string }) => { const s = typing().status(ref); return { schemaVersion: 1, active: s.active, phrase: s.phrase }; },
+    'typing.status': ({ ref }: { ref: string }) => {
+      if (locked(ref)) return { schemaVersion: 1, active: false, phrase: '' };
+      const s = typing().status(ref);
+      return { schemaVersion: 1, active: s.active, phrase: s.phrase };
+    },
   });
 }

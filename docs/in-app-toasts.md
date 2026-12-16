@@ -40,7 +40,7 @@ existing `messages.send` with the toast's opaque ref and `quoteRef: ''`; it acce
 (a held one clears the field but keeps the card with the composer's held copy), and retains text plus a polite failure
 message otherwise. It never selects a column or writes a composer draft. The placeholder cuts only a direct chat's name to
 its first word. Escape skips an event another surface already handled; the stack (z-index 3, first in body) sits above the
-details slide-over and below the viewer, menus and modal confirms.
+details slide-over and a column's screenshot cover (z-index 2; MSGR-11.271-DESKTOP) and below the viewer, menus and modal confirms.
 
 Cards aggregate by chat, newest first, with a three-chat cap. A scan publishes its batched arrivals oldest first so
 prepending, eviction and Escape keep the newest-message order even when several chats arrive between polls. Each has six

@@ -29,7 +29,8 @@ import type { CapabilityHandlersFor } from './security.js';
  *   - MSGR-14.11-DESKTOP attachments.image {messageRef} -> {state ready | none | protected | transport | decrypt | failed, width,
  *     height, rgba}: the image viewer's picture, under the SAME protection, unchanged (media-protection.ts is consulted FIRST,
  *     after only the ref's shape, and AGAIN once the decode returned, so a window hidden, a screen locked or an unlink while
- *     it ran still crosses no pixel). `ready` carries the viewer rendition (long edge <= viewEdge, so one answer is bounded:
+ *     it ran still crosses no pixel; MSGR-11.269 nit 1: the chat lock below is consulted before AND after the decode too, ahead
+ *     of the transport / decrypt mapping). `ready` carries the viewer rendition (long edge <= viewEdge, so one answer is bounded:
  *     at most 1600 x 1600 x 4 bytes of RGBA) decoded in the isolated worker from the sanitized image; every other state
  *     carries width 0, height 0 and rgba ''. messageRef '' is the protection-only form (protected | none). Nothing is stored.
  *   - MSGR-14.12-DESKTOP / MSGR-11.130 attachments.animation {messageRef, requestRef, cancel} ->
@@ -54,6 +55,8 @@ const noFrames = (state: string) => ({ schemaVersion: 1, state, width: 0, height
  * MSGR-33.11-DESKTOP `locked(messageRef)`: the message belongs to a chat that is LOCKED now (screenshot-compose.ts: each locked chat's
  * live history asked through search.ts holds(), view-once messages included; no messageRef index exists). Its thumbnail, viewer picture, animation frames and video answer `protected` with no pixel or byte,
  * and Save does nothing (saved false): the same refusal forms the window media protection already uses. Absent = nothing locked.
+ * MSGR-11.269 nit 1: image and animation ask it again after their decode returned (a lock that lands meanwhile wins over every
+ * state, cancellation excepted); video and thumbnail are unchanged.
  */
 export function attachmentsBoundary(attachments: () => Attachments, protection: () => Pick<MediaProtection, 'revealAllowed'>,
   locked: (messageRef: string) => boolean = () => false): CapabilityHandlersFor<'attachments.begin' | 'attachments.append' | 'attachments.send' | 'attachments.pick' | 'attachments.save' | 'attachments.retry'
@@ -119,6 +122,7 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       if (locked(messageRef)) return noPixels('protected');
       const v = await attachments().image(messageRef);
       if (!protection().revealAllowed()) return noPixels('protected');
+      if (locked(messageRef)) return noPixels('protected');
       if (v.state !== 'ready' || !v.view) return noPixels(v.state === 'ready' ? 'none' : v.state);
       if (v.view.width > viewEdge || v.view.height > viewEdge || v.view.rgba.length !== v.view.width * v.view.height * 4) throw refused();
       return { schemaVersion: 1, state: 'ready', width: v.view.width, height: v.view.height, rgba: pixels(v.view.rgba) };
@@ -138,6 +142,7 @@ export function attachmentsBoundary(attachments: () => Attachments, protection: 
       try {
         if (a.state === 'cancelled') return noFrames('cancelled');
         if (!protection().revealAllowed()) return noFrames('protected');
+        if (locked(messageRef)) return noFrames('protected');
         if (a.state !== 'ready' || !a.frames) return noFrames(a.state === 'ready' ? 'none' : a.state);
         const f = a.frames, n = f.delays.length;
         if (f.width > animEdge || f.height > animEdge || n < 1 || n > gifMaxFrames || f.rgba.length !== f.width * f.height * 4 * n || f.rgba.length > animBudget) throw refused();
