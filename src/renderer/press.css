@@ -34,7 +34,8 @@
    .msg-actions / .toast-dismiss / .chat-row-add, still wins). Rows and cards: MSGR-27.6-DESKTOP, the eight hosts .chat-row to .stories-mine.
    MSGR-11.246-DESKTOP nit 1: the last eleven hosts (button.privacy-row ... .story-post) were the clickable buttons still without a
    press; one with no fill of its own shows --raised, one resting on a fill (the timer option, the group-add and story-link-add
-   buttons, the Post button) inherits it. test/press.test.mjs reads every button of index.html and the scripts and requires it to
+   buttons, the Post button) inherits it. MSGR-15.9-DESKTOP's call card buttons (.call-button: Mute, End) rest on their own fade
+   fill and inherit it. test/press.test.mjs reads every button of index.html and the scripts and requires it to
    be a host or named here. MSGR-11.246-DESKTOP nit 1 declined, each a named gap that would take new behavior or a new token:
    .story-audience-row is a div role=radio, which press.js (closest button) neither holds nor measures, so pressing it would
    change press.js; .toast-open is its own overflow-y scroll box, and a layer 1px past its padding box would add a 1px scroll
@@ -48,7 +49,8 @@
   .reaction-more, .cp-action, .cp-block, .stories-settings, .toast-send, .toast-dismiss, #update-install, .settings-choice,
   .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo, .chat-row, .settings-nav-item, .story-row, .picker-option,
   .group-person, button.details-row, .folder-menu-item, .stories-mine, button.privacy-row, .timer-option, .story-audience-new,
-  .settings-switch, .group-add, .group-add-close, .group-add-tab, .group-add-remove, .story-compose-close, .story-link-add, .story-post) {
+  .settings-switch, .group-add, .group-add-close, .group-add-tab, .group-add-remove, .story-compose-close, .story-link-add, .story-post,
+  .call-button) {
   position: relative; isolation: isolate;
   &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;
     inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));

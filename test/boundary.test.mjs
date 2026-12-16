@@ -45,6 +45,7 @@ import { createPins } from '../dist/main/pins.js';
 import { createPrivacy } from '../dist/main/privacy.js';
 import { privacyBoundary } from '../dist/main/privacy-boundary.js';
 import { notifyBoundary } from '../dist/main/notify-boundary.js';
+import { callBoundary } from '../dist/main/call-boundary.js';
 import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
 import { groupsBoundary } from '../dist/main/groups-boundary.js';
@@ -199,6 +200,21 @@ const groupsHandlers = groupsBoundary(() => null);
 const groupMembersHandlers = groupMembersBoundary(() => null);
 // MSGR-33.5-DESKTOP: Disband group with no service composed (unlinked): unavailable, nothing deleted or sent.
 const groupDisbandHandlers = groupDisbandBoundary(() => null);
+// MSGR-15.9-DESKTOP: the call channels with no call service composed (unlinked): nothing placed, answered or sent; no peer.
+const callHandlers = callBoundary(() => null, () => { throw new Error('unused'); });
+
+test('MSGR-15.9-DESKTOP: on an unlinked computer call.status is unlinked, place / accept / end / mute do nothing, no peer; a malformed ref refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  // trustedCall: call.place / call.accept as the preload's trusted routes deliver them (calls-capability.test.mjs pins the refusal).
+  const call = (channel, payload) => dispatchCapability(callHandlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall: true });
+  assert.deepEqual(await call('call.status', {}), { schemaVersion: 1, state: 'unlinked', reason: '', incoming: false, muted: false, revision: 0 });
+  assert.deepEqual(await call('call.place', { ref: 'a'.repeat(32) }), { schemaVersion: 1, placed: false, state: 'unlinked' });
+  assert.deepEqual(await call('call.accept', {}), { schemaVersion: 1, accepted: false, state: 'unlinked' });
+  assert.deepEqual(await call('call.end', {}), { schemaVersion: 1, done: false, state: 'unlinked' });
+  assert.deepEqual(await call('call.mute', { on: true }), { schemaVersion: 1, done: false, muted: false });
+  assert.equal((await call('call.peer', {})).found, false);
+  await assert.rejects(call('call.place', { ref: 'nope' }), /capability refused/);
+});
 
 test('MSGR-33.5-DESKTOP: on an unlinked computer groups.disband answers unavailable; a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -286,7 +302,7 @@ test('the boundary tables and inline disband handlers cover the capability regis
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
     storiesHandlers, storyListsHandlers, storyGroupsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers,
-    callDevicesBoundary(createCallDevices({ store: () => null, allowed: () => false, list: () => undefined, ask: async () => false,
+    callHandlers, callDevicesBoundary(createCallDevices({ store: () => null, allowed: () => false, list: () => undefined, ask: async () => false,
       acquire: () => ({ dispose: () => undefined }), timer: () => () => undefined }), () => false),
     screenshotBoundary(() => null)].map((table) => Object.keys(table)); // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');

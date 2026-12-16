@@ -37,10 +37,16 @@ test('MSGR-27.10 AC1 token: the warn fade is warn-1 to warn-2 at 135 degrees and
   assert.equal(artifact.gradient['warn-fade'].angle, 135);
 });
 
-test('MSGR-27.10 AC1 named gap: no call bar exists on desktop, so there is no Leave / mic / Hand raised control yet; link.css names the owners', () => {
-  // Calls are unbuilt (MSGR-15.9 / MSGR-15.11-DESKTOP). The shared fill those controls must use is the proven .unlink-confirm below.
-  assert.doesNotMatch(html, /call-bar|hand[- ]raised|call-leave|call-mute|mic-toggle/i, 'no call bar markup');
-  for (const [file, css] of Object.entries(sheets)) assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /call-bar|hand-raised|call-leave|call-mute/, `${file}: no call bar rule`);
+test('MSGR-27.10 AC1 named gap: MSGR-15.9-DESKTOP\'s call card ends a call on the warn fade; no call bar (Leave / Hand raised) exists yet; link.css names the owners', () => {
+  // MSGR-15.9-DESKTOP built the 1:1 call card: its End is the warn fade with on-warn ink. The call bar (MSGR-15.11-DESKTOP) is unbuilt;
+  // the shared fill its Leave must use is the proven .unlink-confirm below.
+  assert.match(html, /<button id="call-end" class="call-button call-end" type="button">End<\/button>/, 'the call card\'s End');
+  for (const ctx of contexts) {
+    assert.equal(computed('call.css', '.call-end', 'background', ctx), fade, `${nameOf(ctx)}: .call-end fill`);
+    assert.equal(computed('call.css', '.call-end', 'color', ctx), expected[ctx.mode]['on-warn'], `${nameOf(ctx)}: .call-end ink`);
+  }
+  assert.doesNotMatch(html, /call-bar|hand[- ]raised|call-leave|mic-toggle/i, 'no call bar markup');
+  for (const [file, css] of Object.entries(sheets)) assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /call-bar|hand-raised|call-leave/, `${file}: no call bar rule`);
   assert.ok(/MSGR-27\.10-DESKTOP[\s\S]*?MSGR-15\.9[\s\S]*?MSGR-15\.11-DESKTOP/.test(sheets['link.css']), 'link.css names the call bar tickets (MSGR-15.9 / 15.11-DESKTOP) that must apply the fade');
 });
 

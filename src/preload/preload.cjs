@@ -60,6 +60,10 @@
 // groups.disband disbands a group by its row ref (an admin only, re-checked in main from the stored roster; MSGR-33.5-DESKTOP).
 // groups.addCandidates and groups.addMembers list the Add members dialog's people by opaque per-launch person refs and add the picked
 // ones (re-checked in main against the stored roster: a caller who may not add is refused with no request; MSGR-15.6-DESKTOP).
+// call.status, call.place, call.accept, call.end, call.mute and call.peer place a voice call to a listed direct chat by its row ref,
+// answer / end / mute the one current call and show its state and peer: never an aci, call id, SDP, ICE candidate or key (MSGR-15.9-DESKTOP);
+// call.place and call.accept open the microphone, so invoke refuses them: only this preload's trusted listeners on #call-place /
+// #call-accept reach their routes call:trusted-place / call:trusted-accept.
 // calls.devices, calls.device, calls.allow and calls.choose are Settings > Calls: the microphone, speaker and camera lists by opaque
 // per-launch refs, the in-context permission ask and the user's explicit choice (never a device ID; MSGR-15.14-DESKTOP); calls.allow
 // only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
@@ -91,8 +95,12 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
   'groups.addCandidates', 'groups.addMembers',
+  'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
   'screenshots.status', 'screenshots.set']);
+// The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
+// call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.
+const trustedOnly = Object.freeze(['voice.recordStart', 'call.place', 'call.accept']);
 // calls.allow (the OS camera / microphone consent) leaves only on its private route, once, for the kind whose Choose button the
 // user's own trusted click (seen here first, in the capture phase) pressed while its picker was closed, within a second of it.
 let callsGesture = { kind: '', at: 0 };
@@ -107,11 +115,55 @@ const allowCalls = (payload) => {
     ? ipcRenderer.invoke('calls:trusted-allow', payload) : Promise.reject(new Error('capability refused'));
 };
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channel === 'calls.allow' ? allowCalls(payload)
-  : channels.includes(channel) && channel !== 'voice.recordStart'
+  : channels.includes(channel) && !trustedOnly.includes(channel)
     ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
+
+// A trusted primary-button press or Enter / Space on `control` itself, then its trusted click: `run` (the voice listener's rule).
+function trustedActivation(control, run) {
+  let pressed = '';
+  document.addEventListener('pointerdown', (event) => {
+    pressed = event.isTrusted && event.button === 0 && event.composedPath()[0] === control ? 'pointer' : '';
+  }, true);
+  document.addEventListener('pointerup', (event) => {
+    if (pressed === 'pointer') pressed = event.isTrusted && event.composedPath()[0] === control ? 'click' : '';
+  }, true);
+  document.addEventListener('keydown', (event) => {
+    pressed = event.isTrusted && event.target === control && (event.key === 'Enter' || event.key === ' ') ? 'click' : '';
+  }, true);
+  document.addEventListener('pointercancel', () => { pressed = ''; }, true);
+  control.addEventListener('blur', () => { pressed = ''; });
+  control.addEventListener('click', (event) => {
+    if (!event.isTrusted || pressed !== 'click') return;
+    pressed = '';
+    if (control.hidden || control.disabled || document.hidden) return;
+    run();
+  }, true);
+}
+
+// MSGR-15.9-DESKTOP: call:trusted-place / call:trusted-accept are reachable only from these listeners; call.js refreshes on
+// the `call-trusted` event each dispatches once the main process answered. Place: the workspace's selected DIRECT row only
+// (call.js selectedDirect's rule). Accept: while the call card shows (an incoming call shows in any view).
+function bindCalls() {
+  const place = document.getElementById('call-place'), accept = document.getElementById('call-accept');
+  const panel = document.getElementById('call-panel'), rows = document.getElementById('chat-rows');
+  if (!place || !accept || !panel || !rows) return;
+  const answered = (control) => () => control.dispatchEvent(new Event('call-trusted'));
+  trustedActivation(place, () => {
+    if (document.body.dataset.view !== 'workspace') return;
+    const selected = Array.from(rows.children).find((row) => row.getAttribute('aria-selected') === 'true');
+    const ref = selected?.dataset.ref;
+    if (selected?.dataset.kind !== 'direct' || !/^[0-9a-f]{32}$/.test(ref || '')) return;
+    void ipcRenderer.invoke('call:trusted-place', { ref }).then(answered(place), answered(place));
+  });
+  trustedActivation(accept, () => {
+    if (panel.hidden) return;
+    void ipcRenderer.invoke('call:trusted-accept', {}).then(answered(accept), answered(accept));
+  });
+}
 
 // This IPC route is reachable only from the isolated preload's listener on the shipped control.
 document.addEventListener('DOMContentLoaded', () => {
+  bindCalls();
   const record = document.getElementById('voice-record-start');
   const controls = document.getElementById('voice-record');
   const rows = document.getElementById('chat-rows');
