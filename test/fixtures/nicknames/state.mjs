@@ -23,7 +23,7 @@ export async function nicknameFixture() {
     const profileName = (aci) => (aci === alice ? PROFILE_NAME : undefined);
     const chats = createChats({ store: () => h.store(), linked: () => true, drafts: () => h.mailbox.drafts(), now: () => h.clock.now, profileName });
     const profiles = { revision: () => 0, display: (aci) => (aci === alice ? { name: PROFILE_NAME, about: '', avatar: null } : null) };
-    const nicknames = createNicknames({ store: () => h.store(), linked: () => true, members: () => chats.members(), profileName,
+    const nicknames = createNicknames({ store: () => h.store(), linked: () => true, listedChat: (r) => chats.listedChat(r), profileName,
       emit: (change) => h.account.emit(change), now: () => h.clock.now, log: (event) => events.push(event) });
     const handlers = Object.freeze({ ...x.handlers, ...chatsBoundary(() => chats, () => h.clock.now),
       ...profileBoundary({ profiles: () => profiles, store: () => h.store(), chats: () => chats, own: () => h.ctx.aci,

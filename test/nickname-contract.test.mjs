@@ -13,6 +13,7 @@ import { accountFamilies, decodeAccountDocument, encodeAccountDocument, nickname
 import { capabilities } from '../dist/main/security.js';
 import { unpad } from '../dist/main/sync-codec.js';
 import { consumerMutations, upstream, upstreamMutations } from '../scripts/nickname-contract-receipts.mjs';
+import { redactHostPaths } from '../scripts/quote-contract-receipts.mjs';
 import { parseYamlSubset } from './fixtures/contracts/yaml-subset.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -88,4 +89,12 @@ test('MSGR-18.6 AC8 the retained contract_gate.py receipts are bound to this pro
   assert.equal(noop.consumers['msgr-nickname-sync-v1'].some((c) => c.key === 'MSGR-18.6-DESKTOP'), false);
   assert.ok(receipts.isolatedStore.publishedRecords.every((r) => r.key !== 'MSGR-18.6-DESKTOP'), 'a candidate, never relabelled as registered');
   assert.doesNotMatch(JSON.stringify(receipts), /\/Users\/|\/home\//, 'no host path retained');
+  // Review round (receipts nit): the gate's stderr names directories outside the scrubbed prefixes; none is retained.
+  for (const s of receipts.scenarios) assert.doesNotMatch(s.stderr ?? '', /(?:^|[\s'"(=:])\/[^\s'"]/m, `${s.scenario}: no absolute host path in stderr`);
+});
+
+test('MSGR-18.6 review: the collector redacts every absolute path left in the gate\'s stderr, and nothing else', () => {
+  assert.equal(redactHostPaths("fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file\n/var/folders/x/y gone"),
+    "fatal: cannot change to '<host-path>': No such file\n<host-path> gone");
+  assert.equal(redactHostPaths('<isolated>/instance and <gantry>/.claude stay; a/b is relative'), '<isolated>/instance and <gantry>/.claude stay; a/b is relative');
 });

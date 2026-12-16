@@ -49,7 +49,7 @@ test('MSGR-18.6 review nit: nicknames.status on the 3 s polls decodes the linked
       }
       return wrapped;
     };
-    const service = createNicknames({ store: port, linked: () => true, members: () => h.chats.members(), profileName: () => undefined,
+    const service = createNicknames({ store: port, linked: () => true, listedChat: (r) => h.chats.listedChat(r), profileName: () => undefined,
       emit: (change) => h.account.emit(change), now: () => h.clock.now });
     const ref = h.chats.members().find((m) => m.row.kind === 'direct' && m.aci === alice).row.ref;
     const first = service.status(ref);
@@ -63,7 +63,7 @@ test('MSGR-18.6 review nit: nicknames.status on the 3 s polls decodes the linked
 test('MSGR-18.6 the real service through the dispatcher: status / set / remove by row ref, a group ref and an unknown ref refused or not found, no aci out', async () => {
   const h = await pairedHarness();
   try {
-    const service = createNicknames({ store: () => h.store(), linked: () => true, members: () => h.chats.members(), profileName: () => undefined,
+    const service = createNicknames({ store: () => h.store(), linked: () => true, listedChat: (r) => h.chats.listedChat(r), profileName: () => undefined,
       emit: (change) => h.account.emit(change), now: () => h.clock.now });
     const handlers = nicknameBoundary(() => service);
     const call = (channel, payload) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });

@@ -680,7 +680,7 @@
         "published": false,
         "reasons": []
       },
-      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-android': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-ios': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-desktop': No such file or directory\n",
+      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\n",
       "pass": true
     },
     {
@@ -730,7 +730,7 @@
         "published": false,
         "reasons": []
       },
-      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-android': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-ios': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-desktop': No such file or directory\n",
+      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\n",
       "pass": true
     },
     {
@@ -780,7 +780,7 @@
         "published": false,
         "reasons": []
       },
-      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-android': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-ios': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-desktop': No such file or directory\n",
+      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\n",
       "pass": true
     },
     {
@@ -830,7 +830,7 @@
         "published": false,
         "reasons": []
       },
-      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-android': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-ios': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-desktop': No such file or directory\n",
+      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\n",
       "pass": true
     },
     {
@@ -880,7 +880,7 @@
         "published": false,
         "reasons": []
       },
-      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-android': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-ios': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-desktop': No such file or directory\n",
+      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\n",
       "pass": true
     },
     {
@@ -931,7 +931,7 @@
         "published": false,
         "reasons": []
       },
-      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-android': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-ios': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-desktop': No such file or directory\n",
+      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\n",
       "pass": true
     },
     {
@@ -982,7 +982,7 @@
         "published": false,
         "reasons": []
       },
-      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-android': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-ios': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-desktop': No such file or directory\n",
+      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\n",
       "pass": true
     },
     {
@@ -1031,7 +1031,7 @@
         "published": false,
         "reasons": []
       },
-      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-android': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-ios': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-desktop': No such file or directory\n",
+      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\n",
       "pass": true
     },
     {
@@ -1070,7 +1070,7 @@
         "published": false,
         "reasons": []
       },
-      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-server': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-android': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-ios': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '/private/tmp/subprojects/repos/msgr-desktop': No such file or directory\n",
+      "stderr": "hosted-ci adjustment off for SERVER: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for ANDROID: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for IOS: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\nhosted-ci adjustment off for DESKTOP: repo or CI policy unreadable: local CI cannot read git rev-parse: fatal: cannot change to '<host-path>': No such file or directory\n",
       "pass": true
     }
   ],

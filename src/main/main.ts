@@ -513,7 +513,7 @@ const blockClient = usernameSend ? httpsChatBlocks(usernameSend, deviceAuth) : n
 const chatBlock = createChatBlock({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', members: () => chats.members(),
   pending: () => chats.pending(), client: () => blockClient, emit: (event) => accountSync.emit(event), now: Date.now });
 // Private nicknames (MSGR-18.6-DESKTOP; account state, ONE own-device nicknameSync, never the peer); shownName() for sync.ts / quotes.ts.
-const nicknames = createNicknames({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', members: () => chats.members(),
+const nicknames = createNicknames({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', listedChat: (ref) => chats.listedChat(ref),
   profileName: (aci) => profiles.name(aci), emit: (event) => accountSync.emit(event), now: Date.now });
 function shownName(aci: string): string | undefined { return (openStore ? nicknameOf(openStore, aci) : '') || profiles.name(aci); }
 // Private link previews (MSGR-14.16-DESKTOP): built ONLY here on the sending computer, only on the user's explicit Generate

@@ -60,13 +60,14 @@ test('MSGR-18.6 AC1 boundaries: nullable, extra, uppercase or non-uuid peer, unt
 async function nicknameHarness() {
   const h = await pairedHarness();
   try {
-    const logs = [];
-    const service = createNicknames({ store: () => h.store(), linked: () => true, members: () => h.chats.members(), profileName: () => undefined,
-      emit: (change) => h.account.emit(change), now: () => h.clock.now, log: (event) => logs.push(event) });
+    const logs = [], lookups = { count: 0 };
+    // The service gets ONE chat lookup port (chats.ts listedChat), never the whole chat list (members()).
+    const service = createNicknames({ store: () => h.store(), linked: () => true, listedChat: (r) => { lookups.count += 1; return h.chats.listedChat(r); },
+      profileName: () => undefined, emit: (change) => h.account.emit(change), now: () => h.clock.now, log: (event) => logs.push(event) });
     const ref = h.chats.members().find((m) => m.row.kind === 'direct' && m.aci === alice)?.row.ref;
     assert.ok(ref, 'alice is a listed direct chat');
     await h.phoneReads();
-    return { h, service, ref, logs };
+    return { h, service, ref, logs, lookups };
   } catch (error) { await h.cleanup(); throw error; }
 }
 const paths = (h) => h.requests.filter((r) => r.method === 'PUT').map((r) => r.path);
@@ -112,6 +113,23 @@ test('MSGR-18.6 AC4 boundaries: a 33-character or whitespace-only nickname and a
     const group = h.chats.members().find((m) => m.row.kind === 'group')?.row.ref;
     if (group) await assert.rejects(service.set(group, 'Club'), /refused/);
     await assert.rejects(service.set('not-a-ref', 'Mars'), /refused/);
+  } finally { await h.cleanup(); }
+});
+
+test('MSGR-18.6 review: nicknames.status (the 3 s safety / profile poll) resolves its chat with ONE listedChat lookup, no chat-list build', async () => {
+  const { h, service, ref, lookups } = await nicknameHarness();
+  try {
+    const before = lookups.count;
+    const view = service.status(ref);
+    assert.equal(view.found, true, 'the direct chat resolves through the one-lookup port alone');
+    assert.equal(view.nickname, '');
+    assert.equal(lookups.count, before + 1, 'exactly one lookup per status call');
+    assert.equal(await service.set(ref, 'Mars'), 'saved');
+    await service.settled(); await h.settled('nickname saved');
+    assert.deepEqual([service.status(ref).nickname, service.status(ref).shown], ['Mars', 'Mars']);
+    assert.notEqual(service.status(ref).original, 'Mars', 'the name it replaces is never the nickname itself');
+    const group = h.chats.members().find((m) => m.row.kind === 'group')?.row.ref;
+    if (group) assert.equal(service.status(group).found, false, 'a group is never a nickname target');
   } finally { await h.cleanup(); }
 });
 

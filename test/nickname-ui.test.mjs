@@ -122,6 +122,37 @@ test('MSGR-18.6 AC3 33 characters leave 32 in the field and the counter at 32/32
   } finally { await u.cleanup(); }
 });
 
+test('MSGR-18.6 review: past 32 the NEW input is refused (mid-text, paste at the start, IME composition), never what is already typed', async () => {
+  const u = await nicknameUi();
+  try {
+    const { c } = u, field = c.by('nickname-field'), a = (n) => 'a'.repeat(n);
+    await u.open();
+    trusted(c.by('contact-profile-nickname'));
+    // The platform's caret: selectionStart / selectionEnd and setSelectionRange, as an <input> has them.
+    field.setSelectionRange = (start, end) => { field.selectionStart = start; field.selectionEnd = end; };
+    /** One user edit as the platform delivers it: beforeinput (field as it was), the new value, then input. */
+    const edit = (from, caret, to, init = {}) => {
+      field.value = from; field.setSelectionRange(caret, caret);
+      field.dispatch('beforeinput', init); field.value = to; field.dispatch('input', init);
+    };
+    edit(a(32), 16, `${a(16)}Z${a(16)}`);
+    assert.equal(field.value, a(32), 'a character typed mid-text into a full field is refused; the last character is kept');
+    assert.deepEqual([field.selectionStart, field.selectionEnd], [16, 16], 'the caret stays where the user typed');
+    assert.equal(c.by('nickname-count').textContent, '32/32');
+    edit(a(30), 0, `XYZ${a(30)}`);
+    assert.equal(field.value, `XY${a(30)}`, 'a paste keeps only what fits at the caret');
+    assert.deepEqual([field.selectionStart, field.selectionEnd], [2, 2], 'the caret follows the kept text');
+    // IME: nothing is cut mid-composition; the committed text is held to what fits.
+    field.value = a(31); field.setSelectionRange(31, 31);
+    field.dispatch('compositionstart');
+    field.dispatch('beforeinput', { isComposing: true }); field.value = `${a(31)}にほ`; field.dispatch('input', { isComposing: true });
+    assert.equal(field.value, `${a(31)}にほ`, 'the composition is never overwritten while it is in progress');
+    field.dispatch('compositionend');
+    assert.equal(field.value, `${a(31)}に`, 'once committed, only what fits is kept');
+    assert.equal(c.by('nickname-count').textContent, '32/32');
+  } finally { await u.cleanup(); }
+});
+
 test('MSGR-18.6 review: the sheet preview tile is the chat list row\'s avatar (first + last word initials, the row\'s tint) and the header avatar follows a rename', async () => {
   const u = await nicknameUi();
   try {

@@ -1,7 +1,7 @@
 import { graphemeCount, maxNicknameGraphemes, validNickname, type NicknameSync } from './account-sync-codec.js';
 import { nicknameOf, storedNickname } from './account-sync-reducers.js';
 import type { EmitResult } from './account-sync.js';
-import type { ChatMember } from './chats.js';
+import type { ListedChat } from './chats.js';
 import { displayName } from './profile.js';
 import { isLowerUuid } from './sync-codec.js';
 import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
@@ -11,7 +11,7 @@ import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, typ
  * contact; only this account sees it, on all of its linked devices, and the contact is never told.
  *   - Stored in the existing encrypted account state (profile/account-state, account-sync-reducers.ts nickname:<peerAci> =
  *     [timestamp of the last change, nickname], '' once removed): no record or migration of its own.
- *   - set(ref, text) re-derives the opaque row ref NOW against chats.ts members() (a DIRECT chat only; a group / Note to Self or
+ *   - set(ref, text) re-derives the opaque row ref NOW through chats.ts listedChat() (a DIRECT chat only; a group / Note to Self or
  *     a malformed ref refuses whole), trims leading / trailing whitespace and admits '' (remove) or 1..32 user-perceived
  *     characters (grapheme clusters, the codec's validNickname); then ONE msgr-nickname-sync-v1 nicknameSync at
  *     max(now, stored + 1) through account-sync.ts emit(): applied locally FIRST (the reducer), then sealed as one own-aci `sync`
@@ -19,8 +19,9 @@ import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, typ
  *     the peer and nothing leaves in plaintext. The same value again sends and writes nothing ('unchanged'); serialized.
  *   - status(ref) is what the contact profile shows: the nickname ('' none), the name it replaces (the decrypted profile name,
  *     else the known username, else the synced title, else Unknown; never an aci or number) and the displayed name. The applied
- *     snapshot is decoded once per committed record (appliedOf); the ref is still re-derived against members() on every call,
- *     since that live listing is the call's authorization (a keyed chats.ts lookup would change another module's port: declined).
+ *     snapshot is decoded once per committed record (appliedOf); the ref is still re-derived on every call, since that live listing
+ *     is the call's authorization, but through ONE listedChat() lookup (members()'s listing rule over one view, no row built,
+ *     titled, sorted or drafted), so the profile's and safety's 3 s polls never build the whole chat list.
  * The optional `log` receives closed event names only, never the nickname or anything naming the contact (AC6).
  */
 export const nicknameEvents = Object.freeze(['nickname.saved', 'nickname.removed', 'nickname.unchanged', 'nickname.refused', 'nickname.unavailable'] as const);
@@ -30,8 +31,8 @@ export type NicknameView = Readonly<{ found: boolean; nickname: string; original
 export interface NicknamePorts {
   store(): Pick<SyncStore, 'get' | 'recordToken'> | null;
   linked(): boolean;
-  /** chats.ts members(): the listed chats with their peer (main process only). */
-  members(): readonly ChatMember[];
+  /** chats.ts listedChat(): the chat members() lists under the opaque row ref NOW (its kind and direct peer), null when none. */
+  listedChat(ref: string): Pick<ListedChat, 'kind' | 'aci'> | null;
   /** The contact's decrypted profile name (profile.ts name()), or undefined. */
   profileName(aci: string): string | undefined;
   /** account-sync.ts emit(): local apply first, then one sealed own-device send. Its ONLY account-state port. */
@@ -74,31 +75,31 @@ export function createNicknames(ports: NicknamePorts): Nicknames {
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   const say = (event: NicknameEvent) => { try { ports.log?.(event); } catch { /* a failing logger never changes the outcome */ } };
   const store = () => { try { return ports.linked() ? ports.store() : null; } catch { return null; } };
-  /** The listed DIRECT chat under `ref` NOW (its peer and synced title), null when not listed; throws for a group / Note to Self. */
-  const peerOf = (ref: string): ChatMember | null => {
-    let member: ChatMember | undefined;
-    try { member = ports.members().find((m) => m.row.ref === ref); } catch { return null; }
-    if (!member) return null;
-    if (member.row.kind !== 'direct' || !isLowerUuid(member.aci)) throw refused();
-    return member;
+  /** The listed DIRECT chat's peer under `ref` NOW, null when not listed; throws for a group / Note to Self. */
+  const peerOf = (ref: string): string | null => {
+    let chat: Pick<ListedChat, 'kind' | 'aci'> | null;
+    try { chat = ports.listedChat(ref); } catch { return null; }
+    if (!chat) return null;
+    if (chat.kind !== 'direct' || !isLowerUuid(chat.aci)) throw refused();
+    return chat.aci;
   };
   return Object.freeze({
     status(ref: string): NicknameView {
       if (!isRef(ref)) throw refused();
       const s = store();
-      let member: ChatMember | null = null;
-      try { member = s ? peerOf(ref) : null; } catch { member = null; }
-      if (!s || !member?.aci) return none;
-      const aci = member.aci;
+      let aci: string | null = null;
+      try { aci = s ? peerOf(ref) : null; } catch { aci = null; }
+      if (!s || !aci) return none;
+      const peer = aci;
       try {
-        const nickname = nicknameOf(s, aci);
-        const applied = appliedOf(s), contact = applied?.contacts.find((c) => c.aci === aci);
+        const nickname = nicknameOf(s, peer);
+        const applied = appliedOf(s), contact = applied?.contacts.find((c) => c.aci === peer);
         let profile: string | undefined;
-        try { profile = ports.profileName(aci); } catch { profile = undefined; }
-        // The name the nickname replaces: never the row title while a nickname is set (that title IS the nickname), but the synced
-        // direct conversation's own title (a locally started chat has none: its row title is the username, already above).
-        const synced = applied?.conversations.find((c) => c.kind === 'direct' && c.recipientAci === aci)?.title;
-        const original = displayName(profile, contact?.username, synced || (nickname ? undefined : member.row.title));
+        try { profile = ports.profileName(peer); } catch { profile = undefined; }
+        // The name the nickname replaces, never the nickname itself: the profile name, the username, else the phone's own title for
+        // this peer's direct conversation (the first titled one, profile.ts phoneLabels' rule, as the chat row falls back to it).
+        const synced = applied?.conversations.find((c) => c.kind === 'direct' && c.recipientAci === peer && c.title)?.title;
+        const original = displayName(profile, contact?.username, synced || undefined);
         return Object.freeze({ found: true, nickname, original, shown: nickname || original });
       } catch { return none; }
     },
@@ -107,9 +108,9 @@ export function createNicknames(ports: NicknamePorts): Nicknames {
       const nickname = nicknameInput(text);
       if (nickname === null) { say('nickname.refused'); return 'refused'; }
       const s = store();
-      const member = s ? peerOf(ref) : null;
-      if (!s || !member?.aci) { say('nickname.unavailable'); return 'unavailable'; }
-      const aci = member.aci;
+      const peer = s ? peerOf(ref) : null;
+      if (!s || !peer) { say('nickname.unavailable'); return 'unavailable'; }
+      const aci = peer;
       // Built on the account-sync lane: the stamp is past the stored change, and the same value again is no change at all.
       let emitted: EmitResult;
       try {

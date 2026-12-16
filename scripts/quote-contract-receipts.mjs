@@ -30,6 +30,11 @@ const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const wire = (field, name, nullable = false, optional = false) =>
   `      ${field}:\n        name: ${name}\n        nullable: ${nullable}\n        optional: ${optional}\n`;
 const name = consumedNames[0];
+/**
+ * MSGR-18.6-DESKTOP: every absolute path still left in a gate's stderr after the known prefixes were scrubbed (the gate names
+ * sibling repo checkouts under wherever it ran, e.g. a TMPDIR), so no host path is retained; placeholders and relative paths stay.
+ */
+export const redactHostPaths = (text) => text.replace(/(^|[\s'"(=:])\/[^\s'"]+/gm, '$1<host-path>');
 
 /** Mutations of the published producer record: each must break this consumer (exit 1, naming it). */
 export const upstreamMutations = Object.freeze([
@@ -72,7 +77,7 @@ export async function collectConsumerReceipts({ kit, instance, ticket, proposalF
     const gateRun = (instanceDir, worktree) => {
       const r = run('python3', [gate, instanceDir, upstream.key, '--worktree', worktree]);
       let verdict = null; try { verdict = JSON.parse(r.stdout); } catch { verdict = null; }
-      return { exit: r.exit, verdict: verdict && JSON.parse(scrub(JSON.stringify(verdict))), stderr: scrub(r.stderr).slice(0, 2000) };
+      return { exit: r.exit, verdict: verdict && JSON.parse(scrub(JSON.stringify(verdict))), stderr: redactHostPaths(scrub(r.stderr)).slice(0, 2000) };
     };
     const worktreeWith = async (label, text) => {
       const wt = join(tmp, label); await mkdir(join(wt, 'contracts'), { recursive: true });

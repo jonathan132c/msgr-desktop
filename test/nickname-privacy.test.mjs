@@ -20,7 +20,7 @@ test('MSGR-18.6 AC6 a nickname saved, removed, saved offline and failing is neve
   process.stdout.write = function (chunk, ...rest) { logged.push(String(chunk)); return out.call(this, chunk, ...rest); };
   process.stderr.write = function (chunk, ...rest) { logged.push(String(chunk)); return err.call(this, chunk, ...rest); };
   try {
-    const ports = { store: () => h.store(), linked: () => true, members: () => h.chats.members(), profileName: () => undefined,
+    const ports = { store: () => h.store(), linked: () => true, listedChat: (r) => h.chats.listedChat(r), profileName: () => undefined,
       emit: (change) => h.account.emit(change), now: () => h.clock.now, log: (event, ...extra) => events.push([event, ...extra]) };
     const service = createNicknames(ports);
     const ref = h.chats.members().find((m) => m.row.kind === 'direct' && m.aci === alice).row.ref;

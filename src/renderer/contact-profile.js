@@ -134,11 +134,33 @@
     write(nickText, text); nickRow?.setAttribute('aria-label', `${text}, Only you see this`);
     if (subtitle) { subtitle.hidden = nick.nickname === ''; write(subtitle, nick.nickname === '' ? '' : `Nickname · profile name ${nick.original}`); }
   };
-  /** The field held to 32 user-perceived characters, the counter, the preview and Save's disabled rule. */
-  const updateSheet = () => {
+  // The field as it was just before the user's edit (beforeinput / compositionstart), so an edit past 32 refuses only the NEW text.
+  let before = null;
+  const remember = () => { before = nickField ? { value: nickField.value, start: nickField.selectionStart, end: nickField.selectionEnd } : null; };
+  /** Past 32: keeps only the inserted characters that fit at the caret (nothing already typed is cut; the caret follows them). */
+  const fit = () => {
+    const value = nickField.value, b = before;
+    before = null;
+    if (clusters(value).length <= maxNickname) return;
+    if (b && Number.isInteger(b.start) && Number.isInteger(b.end) && b.start <= b.end && b.end <= b.value.length) {
+      const head = b.value.slice(0, b.start), tail = b.value.slice(b.end);
+      if (value.length >= head.length + tail.length && value.startsWith(head) && value.endsWith(tail)) {
+        const room = Math.max(0, maxNickname - clusters(head + tail).length);
+        const kept = clusters(value.slice(head.length, value.length - tail.length)).slice(0, room).join(''), next = head + kept + tail;
+        if (clusters(next).length <= maxNickname) {
+          nickField.value = next;
+          if (typeof nickField.setSelectionRange === 'function') nickField.setSelectionRange(head.length + kept.length, head.length + kept.length);
+          return;
+        }
+      }
+    }
+    nickField.value = clusters(value).slice(0, maxNickname).join(''); // no edit to compare (a scripted value): the end goes
+  };
+  /** The field held to 32 user-perceived characters (never mid-composition), the counter, the preview and Save's disabled rule. */
+  const updateSheet = (composing = false) => {
     if (!nickField) return;
+    if (composing !== true) fit();
     const parts = clusters(nickField.value);
-    if (parts.length > maxNickname) nickField.value = parts.slice(0, maxNickname).join('');
     const count = Math.min(parts.length, maxNickname), trimmed = nickField.value.trim(), shown = trimmed || nick.original || displayed;
     write(counter, `${count}/${maxNickname}`);
     const tile = avatarOf(shown);
@@ -156,7 +178,7 @@
     const name = nick.original || displayed || 'Unknown', first = name.trim().split(/\s+/u)[0] || name;
     write(sheetTitle, `Nickname for ${name}`);
     write(sheetCopy, `Only you see this. It replaces their profile name and username everywhere in the app, on all your linked devices. ${first} is never told.`);
-    prefill = nick.nickname; nickField.value = nick.nickname;
+    prefill = nick.nickname; nickField.value = nick.nickname; before = null;
     if (remove) remove.hidden = nick.nickname === '';
     say(''); sheet.hidden = false; updateSheet(); nickField.focus();
   };
@@ -174,7 +196,12 @@
     await load();
   };
   if (nickRow) nickRow.addEventListener('click', (event) => { if (event.isTrusted === true) openSheet(); });
-  if (nickField) nickField.addEventListener('input', updateSheet);
+  if (nickField) {
+    nickField.addEventListener('beforeinput', (event) => { if (event.isComposing !== true) remember(); });
+    nickField.addEventListener('compositionstart', remember);
+    nickField.addEventListener('input', (event) => updateSheet(event.isComposing === true));
+    nickField.addEventListener('compositionend', () => updateSheet());
+  }
   if (save) save.addEventListener('click', (event) => { if (nickField && !save.disabled) void send(event, nickField.value.trim()); });
   if (remove) remove.addEventListener('click', (event) => { if (!remove.hidden) void send(event, ''); });
   if (cancel) cancel.addEventListener('click', () => closeSheet());
