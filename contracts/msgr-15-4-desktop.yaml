@@ -40,6 +40,7 @@ dependsOn:
     - permissions
     - stateCiphertext
     - inviteLinkApproval
+    - blockScreenshotters
     wire:
       revision:
         name: revision
@@ -74,6 +75,7 @@ dependsOn:
     - permissions
     - stateCiphertext
     - inviteLinkApproval
+    - blockScreenshotters
 
 consumes:
   patchRules: 'msgr-server group-store.ts patch (MSGR-6.1): a members list is a FULL replacement roster; removing yourself is always allowed (any role); promoting, demoting, approving or removing anyone else needs admin; changing permissions needs admin; a roster with active members and no admin is invalid; a change that changes nothing is invalid; checked after the revision (409 REVISION_MISMATCH {revision}); routes.ts answers invalid as 400 VALIDATION_FAILED and a refusal as 403 FORBIDDEN'

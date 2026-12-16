@@ -4,7 +4,6 @@
 // opaque refs, titles, snippets, time labels, per-chat sequences and the outgoing flag cross IPC (no conversation id, message id, aci,
 // hash or timestamp; MSGR-11.163-DESKTOP: "time labels", the timeLabel strings, not timestamps).
 process.env.TZ = 'UTC';
-// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -12,6 +11,7 @@ import { chatRef } from '../dist/main/chats.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { acis, hashes } from './fixtures/chats/state.mjs';
 import { searchFixture, history, entry, T } from './fixtures/search/state.mjs';
+import { assertRegistryRun, assertPreloadRun } from './capability-pin.mjs';
 
 const channels = ['search.run', 'search.result', 'messages.open', 'messages.list'];
 
@@ -23,7 +23,7 @@ test('the registry gains exactly search.run, search.result, messages.open and me
   // MSGR-15.2-DESKTOP's three safety.* channels, MSGR-14.15-DESKTOP's messages.openUrl, MSGR-14.2-DESKTOP's messages.read
   // (test/receipts-capability.test.mjs) and MSGR-14.3-DESKTOP's typing pair; MSGR-14.6-DESKTOP's messages.edit (test/message-edit-capability.test.mjs), last.
   // ... and MSGR-14.9-DESKTOP's three timer channels after them.
-  assert.deepEqual(Object.keys(capabilities).slice(-126, -120), [...channels, 'chats.layout', 'chats.setLayout']); // MSGR-15.14-DESKTOP appended four calls.*; MSGR-15.9-DESKTOP appended six call.*; MSGR-15.6-DESKTOP appended two more; MSGR-23.20-DESKTOP stories.post moved it one more; MSGR-14.8-DESKTOP appended messages.pin / messages.pins, then MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*
+  assertRegistryRun(capabilities, channels);
   assert.deepEqual(capabilities['search.run'], { request: { text: 'string', chatRef: 'string' }, response: { schemaVersion: 'number', count: 'number' } });
   assert.deepEqual(capabilities['search.result'], { request: { index: 'number' }, response: { schemaVersion: 'number', found: 'boolean', chatRef: 'string',
     messageRef: 'string', title: 'string', snippet: 'string', timeLabel: 'string' } });
@@ -45,7 +45,7 @@ test('the registry gains exactly search.run, search.result, messages.open and me
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.start',\n {2}'search\.run', 'search\.result', 'messages\.open', 'messages\.list',\n/);
+  assertPreloadRun(await read('src/preload/preload.cjs'), channels);
 });
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 

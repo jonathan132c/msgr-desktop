@@ -10,6 +10,7 @@ import * as updateBoundaryModule from '../dist/main/update-boundary.js';
 import { createUpdater } from '../dist/main/updater.js';
 import { currentVersion, feedUrl, platform, trusted, updateCases } from './fixtures/update/make-fixtures.mjs';
 import { fakeTimer, fixtureFetch } from './fixtures/update/run-case.mjs';
+import { assertRegistryRun } from './capability-pin.mjs';
 
 const { updateBoundary } = updateBoundaryModule;
 const entry = 'file:///app/dist/renderer/index.html';
@@ -22,12 +23,8 @@ const call = (handlers, channel, ...args) => dispatchCapability(handlers,
 const handlersFor = (updater) => ({ ...nativeBoundary, ...updateBoundary(updater) });
 
 test('the update capabilities are registered with flat, key-free schemas', () => {
-  assert.deepEqual(Object.keys(capabilities).filter((c) => !c.startsWith('link.') && !c.startsWith('settings.') && !c.startsWith('unlink.')
-    && !c.startsWith('idle.') && !c.startsWith('delivery.') && !c.startsWith('sync.') && !c.startsWith('chats.') && !c.startsWith('search.')
-    && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.') && !c.startsWith('safety.')
-    && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-    && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.') && !c.startsWith('call.') && !c.startsWith('calls.')),
-    ['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent', 'update.status', 'update.install']);
+  assert.deepEqual(Object.keys(capabilities).filter((c) => c.startsWith('update.')), ['update.status', 'update.install']);
+  assertRegistryRun(capabilities, ['update.status', 'update.install']);
   assert.deepEqual(capabilities['update.status'].request, {});
   assert.deepEqual(capabilities['update.status'].response,
     { schemaVersion: 'number', state: 'string', reason: 'string', offeredVersion: 'string', notes: 'string' });
@@ -44,12 +41,9 @@ test('the update boundary module exports only its handler factory and serves exa
   // the idle-expiry view (MSGR-12.10-DESKTOP) by idle-boundary.ts; the delivery status (MSGR-12.12-DESKTOP) by
   // delivery-boundary.ts; the synced conversation list (MSGR-12.7-DESKTOP) by sync-boundary.ts; test/boundary.test.mjs pins
   // that all eight tables main.ts composes are disjoint and cover the whole registry.
-  assert.deepEqual(Object.keys(handlersFor(updaterFor(updateCases()[0]))).sort(),
-    Object.keys(capabilities).filter((c) => !c.startsWith('diagnostics.') && !c.startsWith('link.') && !c.startsWith('settings.')
-      && !c.startsWith('unlink.') && !c.startsWith('idle.') && !c.startsWith('delivery.') && !c.startsWith('sync.') && !c.startsWith('chats.')
-      && !c.startsWith('search.') && !c.startsWith('messages.') && !c.startsWith('drafts.') && !c.startsWith('typing.') && !c.startsWith('attachments.')
-      && !c.startsWith('safety.') && !c.startsWith('onboarding.') && !c.startsWith('preview.') && !c.startsWith('username.') && !c.startsWith('about.') && !c.startsWith('backups.')
-      && !c.startsWith('appearance.') && !c.startsWith('voice.') && !c.startsWith('stories.') && !c.startsWith('privacy.') && !c.startsWith('notify.') && !c.startsWith('profiles.') && !c.startsWith('groups.') && !c.startsWith('call.') && !c.startsWith('calls.')).sort());
+  const served = Object.keys(handlersFor(updaterFor(updateCases()[0]))).sort();
+  assert.deepEqual(served, ['boundary.status', 'update.install', 'update.status']);
+  for (const channel of served) assert.ok(channel in capabilities, channel);
 });
 test('a verified offer round-trips its version and signed notes through the dispatcher', async () => {
   const trustedCase = updateCases().find((c) => c.name === 'trusted');

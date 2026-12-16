@@ -2,7 +2,6 @@
 // chat-folders-boundary.ts, chat-folders.ts and chats.ts on state written only by production writers
 // (fixtures/folders/state.mjs): the registry entries and their exact flat schemas, malformed / foreign-sender refusals, the
 // per-launch opaque folder refs, and the rule that no aci, groupId, conversation id or synced folder id ever crosses.
-// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -10,20 +9,14 @@ import { accountView } from '../dist/main/account-sync-reducers.js';
 import { chatFoldersBoundary } from '../dist/main/chat-folders-boundary.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { alice, composeFolders, entrypoint, foldersFixture, groupId, refs } from './fixtures/folders/state.mjs';
+import { assertRegistryRun, assertPreloadRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const folderChannels = Object.freeze(['chats.folders', 'chats.folder', 'chats.folderCreate', 'chats.folderRename', 'chats.folderReorder',
   'chats.folderDelete', 'chats.folderMove']);
 
 test('the registry gains exactly the seven chats.folder* channels: typed, flat, no id, aci, group, hash or key field', async () => {
-  // Followed only by the three MSGR-13.6-DESKTOP request channels (test/chat-requests-capability.test.mjs pins them).
-  // (Then the composer three, the six attachments, MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's
-  // attachments.image, MSGR-14.12-DESKTOP's attachments.animation, MSGR-15.2-DESKTOP's three safety.* channels, messages.openUrl,
-  // MSGR-14.2-DESKTOP's messages.read, the MSGR-14.3-DESKTOP typing pair, MSGR-14.6-DESKTOP's messages.edit and MSGR-12.13-DESKTOP's
-  // four onboarding.* channels.) MSGR-13.5-DESKTOP's chats.folderUndo directly follows them (the test below pins it);
-  // MSGR-13.7-DESKTOP's chats.pin / chats.delete, then MSGR-14.16-DESKTOP's three preview.* channels come last.
-  assert.deepEqual(Object.keys(capabilities).slice(-120, -113), folderChannels); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*, then MSGR-16.12-DESKTOP about.* after them
-  assert.equal(Object.keys(capabilities).at(-113), 'chats.folderUndo'); // MSGR-15.9-DESKTOP's six call.* channels, then MSGR-15.14-DESKTOP's four calls.* close the registry; MSGR-15.6-DESKTOP appended two more; MSGR-23.20-DESKTOP stories.post moved it one more; MSGR-15.3-DESKTOP's four groups.* channels, then MSGR-15.4-DESKTOP's five, last // MSGR-16.9-DESKTOP appended backups.status, then MSGR-16.5-DESKTOP appearance.*, then MSGR-14.24-DESKTOP voice.*, then MSGR-23.4-DESKTOP the stories trio, then MSGR-16.1-DESKTOP privacy.*, then MSGR-19.6-DESKTOP notify.next, then MSGR-15.18-DESKTOP profiles.view and MSGR-15.1-DESKTOP's three profile editor channels
+  assertRegistryRun(capabilities, [...folderChannels, 'chats.folderUndo']);
   const done = { schemaVersion: 'number', done: 'boolean' };
   assert.deepEqual(Object.fromEntries(folderChannels.map((c) => [c, capabilities[c]])), {
     'chats.folders': { request: {}, response: { schemaVersion: 'number', linked: 'boolean', tabs: 'number', revision: 'number' } },
@@ -38,14 +31,14 @@ test('the registry gains exactly the seven chats.folder* channels: typed, flat, 
       assert.doesNotMatch(field, /aci|group|hash|number|phone|uuid|guid|key|^id$|conversation|member/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.layout', 'chats\.setLayout',\n {2}'chats\.folders', 'chats\.folder', 'chats\.folderCreate', 'chats\.folderRename', 'chats\.folderReorder', 'chats\.folderDelete', 'chats\.folderMove', 'chats\.folderUndo',\n/);
+  assertPreloadRun(await read('src/preload/preload.cjs'), [...folderChannels, 'chats.folderUndo']);
   assert.match(await read('src/main/main.ts'), /\.\.\.chatFoldersBoundary\(\(\) => chatFolders\), \.\.\.messagesBoundary\(\(\) => messages, \(\) => receipts\),/, 'main.ts serves the folder table');
 });
 
 // MSGR-13.5-DESKTOP: chats.folderUndo, the one new channel (the slot it restores lives in the main process only).
 test('MSGR-13.5 chats.folderUndo: {} in, {schemaVersion, done} out, both REQUIRED; a response without done is refused, not relayed', async () => {
   assert.deepEqual(capabilities['chats.folderUndo'], { request: {}, response: { schemaVersion: 'number', done: 'boolean' } });
-  assert.match(await read('src/preload/preload.cjs'), /'chats\.folderDelete', 'chats\.folderMove', 'chats\.folderUndo',\n/);
+  assertPreloadRun(await read('src/preload/preload.cjs'), ['chats.folderDelete', 'chats.folderMove', 'chats.folderUndo']);
   const call = (response) => dispatchCapability({ 'chats.folderUndo': () => response }, { senderUrl: entrypoint, entrypoint, channel: 'chats.folderUndo', payload: {} });
   assert.deepEqual(await call({ schemaVersion: 1, done: false }), { schemaVersion: 1, done: false });
   for (const off of [{ schemaVersion: 1 }, { schemaVersion: 1, done: 'false' }, { schemaVersion: 1, done: null }, { schemaVersion: 1, done: true, ref: 'x' }]) {

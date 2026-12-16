@@ -10,6 +10,7 @@ import { callBoundary } from '../dist/main/call-boundary.js';
 import { bindWorkspaceCapabilities, createVoiceRecordConsent } from '../dist/main/voice-record-boundary.js';
 import { callEndReasons, callStates } from '../dist/main/call.js';
 import { capabilities, dispatchCapability, validateCapabilityRequest } from '../dist/main/security.js';
+import { assertPreloadRun, assertRegistryRun } from './capability-pin.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
 const channels = ['call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer'];
@@ -24,7 +25,8 @@ test('MSGR-15.9 the registry\'s call channels: exact shapes, no secret-shaped fi
     ['call.accept', [], ['schemaVersion', 'accepted', 'state']],
     ['call.end', [], ['schemaVersion', 'done', 'state']],
     ['call.mute', ['on'], ['schemaVersion', 'done', 'muted']],
-    ['call.peer', [], ['schemaVersion', 'state', 'width', 'height', 'rgba', 'found', 'name', 'about', 'members', 'sharedName', 'username', 'revision']]]);
+    ['call.peer', [], ['schemaVersion', 'state', 'width', 'height', 'rgba', 'found', 'name', 'about', 'members', 'sharedName', 'username', 'allowsShots', 'revision']]]);
+  assertRegistryRun(capabilities, channels, 'MSGR-17.15: the six call.* channels, contiguous and in order, wherever the registry puts them');
   for (const c of channels) for (const field of [...Object.keys(capabilities[c].request), ...Object.keys(capabilities[c].response)]) {
     assert.doesNotMatch(field, /aci|callId|sdp|ice|candidate|turn|credential|password|key|pin/i, `${c}.${field}`);
   }
@@ -56,7 +58,7 @@ test('MSGR-15.9 responses re-derived: every state word with its reason passes; a
 test('MSGR-15.9 call.peer: the current call\'s row as profiles.view shows it; no call = an empty view; an over-long or mismatched picture refuses whole', async () => {
   const view = { state: 'in-call', reason: '', peerRef: ref, incoming: false, muted: false, revision: 1 };
   const asked = [];
-  const ready = { schemaVersion: 1, state: 'ready', width: 1, height: 1, rgba: Buffer.from([1, 2, 3, 4]).toString('base64'), found: true, name: 'Mara Okafor', about: '', members: 0, sharedName: '', username: '', revision: 7 };
+  const ready = { schemaVersion: 1, state: 'ready', width: 1, height: 1, rgba: Buffer.from([1, 2, 3, 4]).toString('base64'), found: true, name: 'Mara Okafor', about: '', members: 0, sharedName: '', username: '', allowsShots: false, revision: 7 };
   const handlers = callBoundary(() => fakeCall(view), (r) => { asked.push(r); return ready; });
   assert.deepEqual(await dispatch(handlers, 'call.peer', {}), ready);
   assert.deepEqual(asked, [ref], 'asked for exactly the call\'s row ref');
@@ -68,7 +70,7 @@ test('MSGR-15.9 call.peer: the current call\'s row as profiles.view shows it; no
 
 test('MSGR-15.9 the preload bridges the six call channels and nothing call-shaped beyond them', async () => {
   const preload = await readFile(new URL('../src/preload/preload.cjs', import.meta.url), 'utf8');
-  for (const c of channels) assert.ok(preload.includes(`'${c}'`), c);
+  assertPreloadRun(preload, channels, 'MSGR-17.15: the six call.* channels, contiguous and in order (the full list is pinned once, by capabilities.test.mjs)');
   const media = await readFile(new URL('../src/preload/call-media.cjs', import.meta.url), 'utf8');
   assert.doesNotMatch(media, /contextBridge|exposeInMainWorld|invoke\(/, 'the media host\'s preload exposes no bridge');
 });

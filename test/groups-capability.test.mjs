@@ -11,6 +11,7 @@ import * as portsModule from '../dist/main/groups-ports.js';
 import { capabilities } from '../dist/main/security.js';
 import { httpsAuthed, unsentError } from '../dist/main/unlink-ports.js';
 import { alice, bob, bookClub, groupsFixture } from './fixtures/groups/state.mjs';
+import { assertRegistryRun, assertPreloadRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const refused = /capability refused/;
@@ -18,7 +19,7 @@ const channels = ['groups.create', 'groups.info', 'groups.pickPicture', 'groups.
 const GID = '6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f';
 
 test('the registry gains exactly the four group channels, newest last: opaque refs and text in; state words and display strings out', async () => {
-  assert.deepEqual(Object.keys(capabilities).slice(-22, -18), channels, 'MSGR-15.4-DESKTOP\'s five member channels follow them (then groups.disband and MSGR-15.6-DESKTOP\'s two, then MSGR-15.9-DESKTOP\'s six call.* and MSGR-15.14-DESKTOP\'s four calls.* channels)');
+  assertRegistryRun(capabilities, channels);
   assert.deepEqual(capabilities['groups.create'], { request: { refs: 'string', name: 'string' }, response: { schemaVersion: 'number', created: 'boolean', state: 'string', ref: 'string' } });
   assert.deepEqual(capabilities['groups.info'], { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', name: 'string', about: 'string',
     picture: 'string', membersLabel: 'string', role: 'string', canEdit: 'boolean', timerLabel: 'string' } });
@@ -27,8 +28,8 @@ test('the registry gains exactly the four group channels, newest last: opaque re
   assert.deepEqual(Object.keys(boundaryModule), ['groupsBoundary']);
   assert.deepEqual(Object.keys(portsModule).sort(), ['createNeverRan', 'groupsResponseLimit', 'httpsGroups']);
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
-  assert.match(preload, /'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n/); // MSGR-15.4-DESKTOP's member channels, then MSGR-15.9-DESKTOP's call.* follow
-  assert.match(main, /client: \(\) => \(deliveryOrigin \? httpsGroups\(send, deviceAuth, \(id\) => groupDisband\.gone\(id\)\) : null\),\n {4}exclusive: \(work\) => initialSync\.exclusive\(work\), lane: \(\) => messages\.pinLane\(\)/,
+  assertPreloadRun(preload, channels);
+  assert.match(main, /client: \(\) => \(deliveryOrigin \? httpsGroups\(send, deviceAuth, \(id\) => groupDisband\.gone\(id\), seenGroup\) : null\),\n {4}exclusive: \(work\) => initialSync\.exclusive\(work\), lane: \(\) => messages\.pinLane\(\)/,
     'the device-authed relay client (none unconfigured), the initial sync\'s lane for the applied state and the message path\'s lane for the key');
   assert.match(main, /\.\.\.groupsBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groups : null\)\),\n/);
   assert.match(main, /const groupsStopped = groups\.stop\(\);[^\n]*await groupsStopped;[^\n]*groups = composeGroups\(\);/, 'reset with the wipe / unlink / idle-expiry closeStore');

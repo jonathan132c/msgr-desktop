@@ -1,0 +1,486 @@
+# MSGR-33.12-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: add55bdb1780e3c857aa15b0a2fc41a9cab40f30 (git archive), overlaid with ONLY these test files: test/screenshot-protection.test.mjs, test/screenshot-whiteout-ui.test.mjs, test/screenshot-lock.test.mjs, test/screenshot-capability.test.mjs, test/screenshot-lock-review.test.mjs, test/screenshot-lock-ui.test.mjs, test/screenshot-settings-ui.test.mjs, test/screenshot-policy.test.mjs, test/screenshot-logs.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/groups/relay.mjs, test/fixtures/groups/state.mjs, test/fixtures/screenshot-policy/ui.mjs, contracts/msgr-33-12-desktop.yaml; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-33.12 test/screenshot-protection.test.mjs test/screenshot-whiteout-ui.test.mjs test/screenshot-lock.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/screenshot-policy/prefix-red-msgr-33-12.mjs.
+✖ MSGR-33.12 AC3 (supersedes MSGR-33.11 AC4(d)): screenshotProtectionAvailable is false on linux and every other platform, true on darwin and win32 (0.825458ms)
+✖ MSGR-33.12 AC1 (darwin): setContentProtection(true) when a protected chat is open, false when it is closed or an unprotected chat is chosen; one call per change (228.226541ms)
+✖ MSGR-33.12 AC1 (win32): setContentProtection(true) when a protected chat is open, false when it is closed or an unprotected chat is chosen; one call per change (185.974333ms)
+✖ MSGR-33.12 AC1 failure boundary: a chat is protected by the PEER's requirement or the group's flag, never by this account's own requirement (366.413042ms)
+✖ MSGR-33.12 R11 multi-chat: a protected chat in another column keeps protection on while the active chat is unprotected; closing that column turns it off (381.580667ms)
+✖ MSGR-33.12 R12 eager on: opening a protected chat's content turns protection on BEFORE the content answer, with no status call made (458.274875ms)
+✖ MSGR-33.12 R5: an unreadable screenshot record shields on macOS (fail closed); an unlisted or malformed ref never shields (200.388875ms)
+✖ MSGR-33.12 R6: a missing, destroyed or throwing window answers status normally with shielded false and no throw (362.272833ms)
+✖ MSGR-33.12 R1: on Linux the same chat stays locked (card, no rows) and no setContentProtection call is ever made (402.971709ms)
+✖ MSGR-33.12 AC3 consequence: on macOS the peer's requirement no longer locks the chat (row unlocked, rows served); Linux keeps the card (475.535334ms)
+✖ MSGR-33.12 R3: a chat locked on this computer before the upgrade sends exactly ONE screenshotLock false to the peer on resume, and nothing else (398.129792ms)
+✖ MSGR-33.12 R7: the dispatcher refuses a locked-and-shielded answer, a found:false answer with any non-empty field and a missing shielded field (180.205667ms)
+✖ MSGR-33.12 R14: the status request grammar refuses whole: a malformed ref or open, more than 3 refs, a duplicate, open containing ref, upper case, a stray space (166.331916ms)
+✖ MSGR-33.12 R4: screenshot-window.ts calls setContentProtection only on a change per window, starts a new window unprotected, and a throwing or destroyed window changes nothing (2.997083ms)
+✖ MSGR-33.12 AC4: docs/manual-tests.md carries "MSGR-33.12-DESKTOP — Screenshot a protected chat" with macOS and Windows steps and the record line, PENDING, never claimed as run (0.392416ms)
+✖ MSGR-33.12 AC2 (2a, 2b): a protected chat blurs to a white cover and the window's focus removes it (4.538791ms)
+✖ MSGR-33.12 AC2 (2c, 2d): a PrintScreen keydown shows the cover and its keyup removes it (1.135791ms)
+✖ MSGR-33.12 AC2 (2e): Meta+Shift+3 / 4 / 5 / S show the cover and their keyup (or a modifier's) removes it; other chords and bare keys do not (0.855667ms)
+✖ MSGR-33.12 AC2 (2f): an unprotected chat never shows the cover, whatever blurs or is pressed (0.904ms)
+✔ MSGR-33.12 AC2: a LOCKED chat (Linux; locked, never shielded) shows its card and no cover on blur or PrintScreen (0.902ms)
+✖ MSGR-33.12 AC2 (2g): the cover is created once per open column, sits after the header in DOM order, starts below the header and never covers it (0.768958ms)
+✖ MSGR-33.12 AC2 (2h): the cover ends only on an explicit event, never on a timer; a poll that still says protected keeps it (1.041958ms)
+✖ MSGR-33.12 AC2 (2i): switching to an unprotected chat while blurred removes the cover at once, before main answers (0.879291ms)
+✖ MSGR-33.12 AC2: an answer that says the chat is no longer protected removes the cover; an unreadable answer keeps the last state (1.242167ms)
+✖ MSGR-33.12 AC2: the report carries {ref, open} (the other columns' chats, at most three, never the selected one) and every open column gets its own cover (1.015958ms)
+✖ MSGR-33.12 AC2: with no chat selected the report is still sent once while protection was on (so main turns it off), then nothing more (1.01325ms)
+✖ MSGR-33.12 AC2: a window that starts blurred covers a protected chat as soon as main says so, and a plain focus removes it (0.682625ms)
+✖ MSGR-33.12 AC2: the cover is opaque white over the column below its header, reuses no content, and the script adds no global and no new channel (0.600042ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 1
+ℹ fail 27
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3963.819958
+
+✖ failing tests:
+
+test at test/screenshot-lock.test.mjs:26:1
+✖ MSGR-33.12 AC3 (supersedes MSGR-33.11 AC4(d)): screenshotProtectionAvailable is false on linux and every other platform, true on darwin and win32 (0.825458ms)
+  AssertionError [ERR_ASSERTION]: darwin
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-lock.test.mjs:30:54)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-protection.test.mjs:39:3
+✖ MSGR-33.12 AC1 (darwin): setContentProtection(true) when a protected chat is open, false when it is closed or an unprotected chat is chosen; one call per change (228.226541ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at status (file://<base>/test/screenshot-protection.test.mjs:32:64)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:43:21)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/screenshot-protection.test.mjs:39:3
+✖ MSGR-33.12 AC1 (win32): setContentProtection(true) when a protected chat is open, false when it is closed or an unprotected chat is chosen; one call per change (185.974333ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at status (file://<base>/test/screenshot-protection.test.mjs:32:64)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:43:21)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-protection.test.mjs:67:1
+✖ MSGR-33.12 AC1 failure boundary: a chat is protected by the PEER's requirement or the group's flag, never by this account's own requirement (366.413042ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at status (file://<base>/test/screenshot-protection.test.mjs:32:64)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:72:21)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-protection.test.mjs:79:1
+✖ MSGR-33.12 R11 multi-chat: a protected chat in another column keeps protection on while the active chat is unprotected; closing that column turns it off (381.580667ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at status (file://<base>/test/screenshot-protection.test.mjs:32:64)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:83:21)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-protection.test.mjs:92:1
+✖ MSGR-33.12 R12 eager on: opening a protected chat's content turns protection on BEFORE the content answer, with no status call made (458.274875ms)
+  AssertionError [ERR_ASSERTION]: requested by the content boundary itself
+  + actual - expected
+  
+  + []
+  - [
+  -   true
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:104:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-protection.test.mjs:111:1
+✖ MSGR-33.12 R5: an unreadable screenshot record shields on macOS (fail closed); an unlisted or malformed ref never shields (200.388875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at status (file://<base>/test/screenshot-protection.test.mjs:32:64)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:115:21)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-protection.test.mjs:122:1
+✖ MSGR-33.12 R6: a missing, destroyed or throwing window answers status normally with shielded false and no throw (362.272833ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at status (file://<base>/test/screenshot-protection.test.mjs:32:64)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:127:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-protection.test.mjs:135:1
+✖ MSGR-33.12 R1: on Linux the same chat stays locked (card, no rows) and no setContentProtection call is ever made (402.971709ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:95:26)
+      at Object.call (file://<base>/test/fixtures/groups/state.mjs:122:95)
+      at status (file://<base>/test/screenshot-protection.test.mjs:32:64)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:139:21)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-protection.test.mjs:147:1
+✖ MSGR-33.12 AC3 consequence: on macOS the peer's requirement no longer locks the chat (row unlocked, rows served); Linux keeps the card (475.535334ms)
+  AssertionError [ERR_ASSERTION]: darwin
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:158:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-protection.test.mjs:166:1
+✖ MSGR-33.12 R3: a chat locked on this computer before the upgrade sends exactly ONE screenshotLock false to the peer on resume, and nothing else (398.129792ms)
+  AssertionError [ERR_ASSERTION]: device 1
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:176:72)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-protection.test.mjs:184:1
+✖ MSGR-33.12 R7: the dispatcher refuses a locked-and-shielded answer, a found:false answer with any non-empty field and a missing shielded field (180.205667ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at file://<base>/test/screenshot-protection.test.mjs:19:52
+      at answers (file://<base>/test/screenshot-protection.test.mjs:190:106)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:191:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-protection.test.mjs:204:1
+✖ MSGR-33.12 R14: the status request grammar refuses whole: a malformed ref or open, more than 3 refs, a duplicate, open containing ref, upper case, a stray space (166.331916ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:286:26)
+      at ok (file://<base>/test/screenshot-protection.test.mjs:207:51)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:208:171)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/screenshot-protection.test.mjs:216:1
+✖ MSGR-33.12 R4: screenshot-window.ts calls setContentProtection only on a change per window, starts a new window unprotected, and a throwing or destroyed window changes nothing (2.997083ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:218:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-protection.test.mjs:234:1
+✖ MSGR-33.12 AC4: docs/manual-tests.md carries "MSGR-33.12-DESKTOP — Screenshot a protected chat" with macOS and Windows steps and the record line, PENDING, never claimed as run (0.392416ms)
+  AssertionError [ERR_ASSERTION]: the heading is present
+      at TestContext.<anonymous> (file://<base>/test/screenshot-protection.test.mjs:237:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:26:1
+✖ MSGR-33.12 AC2 (2a, 2b): a protected chat blurs to a white cover and the window's focus removes it (4.538791ms)
+  AssertionError [ERR_ASSERTION]: focused: no cover
+  + actual - expected
+  
+  + []
+  - [
+  -   'none'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:30:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'none' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:39:1
+✖ MSGR-33.12 AC2 (2c, 2d): a PrintScreen keydown shows the cover and its keyup removes it (1.135791ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'shown'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:43:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'shown' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:50:1
+✖ MSGR-33.12 AC2 (2e): Meta+Shift+3 / 4 / 5 / S show the cover and their keyup (or a modifier's) removes it; other chords and bare keys do not (0.855667ms)
+  AssertionError [ERR_ASSERTION]: Digit3 down
+  + actual - expected
+  
+  + []
+  - [
+  -   'shown'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:54:53)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'shown' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:64:1
+✖ MSGR-33.12 AC2 (2f): an unprotected chat never shows the cover, whatever blurs or is pressed (0.904ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== 'off'
+  
+      at check (file://<base>/test/screenshot-whiteout-ui.test.mjs:68:146)
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:69:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'off',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:83:1
+✖ MSGR-33.12 AC2 (2g): the cover is created once per open column, sits after the header in DOM order, starts below the header and never covers it (0.768958ms)
+  AssertionError [ERR_ASSERTION]: created once, never duplicated
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:90:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:100:1
+✖ MSGR-33.12 AC2 (2h): the cover ends only on an explicit event, never on a timer; a poll that still says protected keeps it (1.041958ms)
+  AssertionError [ERR_ASSERTION]: poll 1
+  + actual - expected
+  
+  + []
+  - [
+  -   'shown'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:106:57)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'shown' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:112:1
+✖ MSGR-33.12 AC2 (2i): switching to an unprotected chat while blurred removes the cover at once, before main answers (0.879291ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'shown'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:117:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'shown' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:126:1
+✖ MSGR-33.12 AC2: an answer that says the chat is no longer protected removes the cover; an unreadable answer keeps the last state (1.242167ms)
+  AssertionError [ERR_ASSERTION]: an unreadable answer never invents an unprotected chat
+  + actual - expected
+  
+  + []
+  - [
+  -   'shown'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:130:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'shown' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:137:1
+✖ MSGR-33.12 AC2: the report carries {ref, open} (the other columns' chats, at most three, never the selected one) and every open column gets its own cover (1.015958ms)
+  AssertionError [ERR_ASSERTION]: distinct, not the selected chat, three at most
+  + actual - expected
+  
+    {
+  -   open: 'cccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb dddddddddddddddddddddddddddddddd',
+      ref: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:141:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { ref: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+    expected: { ref: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', open: 'cccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb dddddddddddddddddddddddddddddddd' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:153:1
+✖ MSGR-33.12 AC2: with no chat selected the report is still sent once while protection was on (so main turns it off), then nothing more (1.01325ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   ref: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  -   open: '',
+  -   ref: ''
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:158:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { ref: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+    expected: { ref: '', open: '' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:163:1
+✖ MSGR-33.12 AC2: a window that starts blurred covers a protected chat as soon as main says so, and a plain focus removes it (0.682625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'shown'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:166:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'shown' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/screenshot-whiteout-ui.test.mjs:170:1
+✖ MSGR-33.12 AC2: the cover is opaque white over the column below its header, reuses no content, and the script adds no global and no new channel (0.600042ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /position:\s*absolute/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file://<base>/test/screenshot-whiteout-ui.test.mjs:173:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /position:\s*absolute/,
+    operator: 'match',
+    diff: 'simple'
+  }

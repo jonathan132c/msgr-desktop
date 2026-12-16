@@ -10,7 +10,7 @@ import { callPlaceCheck } from './call-place.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
-import { ariaDisabledPressCheck, disabledPressCheck, neutralFadeCheck, rowPressCheck } from './neutral-fade.mjs';
+import { ariaDisabledPressCheck, disabledPressCheck, neutralFadeCheck, recvBubbleCheck, rowPressCheck } from './neutral-fade.mjs';
 import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 import { shotsDotChecks } from './shots-dot.mjs';
@@ -47,7 +47,9 @@ import { warnFadeCheck } from './warn-fade.mjs';
 // MSGR-23.19-DESKTOP with two text stories posted through New story by real input and the My story row's ring, plus badge, preview and
 // click targets measured before and after, from a controlled bridge (test/layout/my-story.mjs).
 // MSGR-27.10-DESKTOP with the folder delete confirmation's warn-fade Delete button and the folder menu's flat-warn Delete text measured
-// in both themes with their screenshots (test/layout/warn-fade.mjs);
+// in both themes with their screenshots (test/layout/warn-fade.mjs).
+// MSGR-11.256-DESKTOP with the received bubble's recv fade (explicit and System under each OS scheme) and an aria-disabled voice action's
+// recv-muted ink measured in both themes (test/layout/neutral-fade.mjs recvBubbleCheck);
 // MSGR-15.9-DESKTOP with the header's Call control measured at the media-leg launcher's window size (test/layout/call-place.mjs).
 export const ticket = 'MSGR-15.9-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
@@ -124,6 +126,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/story-media.js', 'src/renderer/story-media.css', 'test/layout/my-story.mjs',
   // MSGR-27.10-DESKTOP: the warn-fade measurement and its screenshots.
   'test/layout/warn-fade.mjs',
+  // MSGR-33.11-DESKTOP: the screenshot requirement's lock card / banner / switches (script and theme file; no measured layout probe yet: a named gap).
+  'src/renderer/screenshot-lock.js', 'src/renderer/screenshot-lock.css',
   // MSGR-15.9-DESKTOP: the call script and theme (the header's #call-place) and its launcher-size measurement and visibility rule.
   'src/renderer/call.js', 'src/renderer/call.css', 'test/layout/call-place.mjs', 'test/call-media/evidence.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
@@ -240,6 +244,7 @@ export const requiredChecks = Object.freeze([
   '1280: the details toggle collapses the details and returns their width to the conversation',
   '1280: the details toggle restores the details column',
   '1280: the chat header exposes avatar, name, verified state, timer, call and search',
+  '1280: MSGR-27.22 the header actions sit 3 px apart and keep their 44 px click targets and 20 px icons',
   '1280: header, pinned banner, transcript and composer keep their order, composer at the bottom',
   '1280: MSGR-11.110 the whole pinned surface is a >=44 px button; glyph, text, count and both padded edges hit it',
   'MSGR-11.110 the always-present polite pin live region is visually clipped by the shared rule',
@@ -264,6 +269,7 @@ export const requiredChecks = Object.freeze([
   pressCheck,
   pressMotionCheck,
   neutralFadeCheck,
+  recvBubbleCheck,
   rowPressCheck,
   disabledPressCheck,
   ariaDisabledPressCheck,

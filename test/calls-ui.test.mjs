@@ -13,7 +13,7 @@ import { loadCallUi } from './fixtures/calls/call-ui.mjs';
 import { callFixture, peerAci, rowRef, sdp } from './fixtures/calls/state.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html', callId = '3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e';
-const peerView = { schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: true, name: 'Mara Okafor', about: '', members: 0, sharedName: '', username: '', revision: 1 };
+const peerView = { schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: true, name: 'Mara Okafor', about: '', members: 0, sharedName: '', username: '', allowsShots: false, revision: 1 };
 async function ui() {
   const f = callFixture();
   const handlers = callBoundary(() => f.call, () => peerView);
@@ -92,8 +92,9 @@ test('MSGR-15.9 the shipped CSS keeps a hidden #call-place and card hidden, and 
   assert.match(css, /\.call-panel \{[^}]*border: var\(--toast-border\) solid var\(--color-line\);/, 'the toast\'s drawn border (a width alone draws nothing)');
   assert.match(css, /@media \(max-width: 1111px\) \{ \.call-panel \{ left: var\(--toast-inset\); transform: none; \} \}/, 'narrower than 1112 px the card leaves the centre for the top left, clear of #toasts');
   assert.match(css, /@media \(max-width: 767px\) \{ \.call-panel \{ top: auto; bottom: var\(--toast-inset\); \} \}/, 'narrower than 768 px it takes the bottom left');
-  assert.match(css, /\.call-button\[aria-pressed="true"\] \{ background: var\(--color-accent\); color: var\(--color-on-accent\); \}/,
-    'a pressed Mute is the solid accent, not accent-soft (a few RGB steps from --color-raised)');
+  assert.match(css, /\.call-button\[aria-pressed="true"\] \{ background: var\(--color-accent-fade\); color: var\(--color-on-accent\); \}/,
+    'a pressed Mute is the accent fade (MSGR-27.16), not accent-soft (a few RGB steps from the resting fill)');
+  assert.match(css, /\.call-button \{[^}]*background: var\(--color-neutral-fade\);/, 'a resting call button rests on the neutral fade (MSGR-27.6)');
   assert.match(css, /\.call-text \{ flex: 1 1 8rem; min-width: 0;/, 'the peer name keeps a real minimum width');
   assert.match(css, /\.call-actions \{ display: flex; flex: 1 0 100%; justify-content: flex-end;/, 'the actions take their own row');
   const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');

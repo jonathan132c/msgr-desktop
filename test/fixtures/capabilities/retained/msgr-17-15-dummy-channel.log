@@ -1,0 +1,128 @@
+# MSGR-17.15-DESKTOP dummy-channel proof (the signal before the diff; fix-cause rubric).
+# Command: node test/fixtures/capabilities/dummy-channel.mjs 521bbc60ff9232f62839d1856374887c19dd34b4
+# Base: 521bbc60ff9232f62839d1856374887c19dd34b4
+# HEAD: 521bbc60ff9232f62839d1856374887c19dd34b4
+# Working-tree status digest: b61626df8b6a4699 (40 entries)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/capabilities/dummy-channel.mjs.
+
+## A. candidate: dummy appended to the end of the registry AND the preload
+dummy path: emitted registry (dist/main/security.js): tsc rejected the extra key in src/main/security.ts (src/main/main.ts(627,21): error TS2740: Type 'Function' is missing the following properties from type 'CapabilityHandlers': "about.openLink", "about.status", "appearance.set", "appearance.status", and 137 more.)
+registry (src/main/security.ts, after `...screenshotCapabilities,`):
++  'dummy.probe': Object.freeze({ request: Object.freeze({}) as FieldSpec, response: Object.freeze({ schemaVersion: 'number' }) as FieldSpec }),
+preload (src/preload/preload.cjs, before the closing `]);`):
++  , 'dummy.probe'
+command: node --test --test-reporter=tap <46 files: capabilities.test.mjs, capability-pin.test.mjs, every *-capability.test.mjs>
+exit: 0
+# tests 356
+# pass 356
+# fail 0
+failing tests (0):
+TAP excerpt (redacted):
+  # tests 356
+  # suites 0
+  # pass 356
+  # fail 0
+  # cancelled 0
+  # skipped 0
+  # todo 0
+
+## B1. AC2 control, registry only: dummy.probe added
+command: node --test --test-reporter=tap <46 files: capabilities.test.mjs, capability-pin.test.mjs, every *-capability.test.mjs>
+exit: 1
+# tests 356
+# pass 354
+# fail 2
+failing tests (2):
+  - the sandboxed preload bridges exactly the registry channels
+  - MSGR-11.109 AC1 carried forward: the one full pin rejects an appended, an inserted or a smuggled preload channel; the parser refuses a spread
+TAP excerpt (redacted):
+  not ok 57 - the sandboxed preload bridges exactly the registry channels
+  not ok 61 - MSGR-11.109 AC1 carried forward: the one full pin rejects an appended, an inserted or a smuggled preload channel; the parser refuses a spread
+  # tests 356
+  # suites 0
+  # pass 354
+  # fail 2
+  # cancelled 0
+  # skipped 0
+  # todo 0
+
+## B2. AC2 control, preload only: dummy.probe added
+command: node --test --test-reporter=tap <46 files: capabilities.test.mjs, capability-pin.test.mjs, every *-capability.test.mjs>
+exit: 1
+# tests 356
+# pass 354
+# fail 2
+failing tests (2):
+  - the sandboxed preload bridges exactly the registry channels
+  - MSGR-11.109 AC1 carried forward: the one full pin rejects an appended, an inserted or a smuggled preload channel; the parser refuses a spread
+TAP excerpt (redacted):
+  not ok 57 - the sandboxed preload bridges exactly the registry channels
+  not ok 61 - MSGR-11.109 AC1 carried forward: the one full pin rejects an appended, an inserted or a smuggled preload channel; the parser refuses a spread
+  # tests 356
+  # suites 0
+  # pass 354
+  # fail 2
+  # cancelled 0
+  # skipped 0
+  # todo 0
+
+## B3. AC2 control, preload only: about.status removed
+command: node --test --test-reporter=tap <46 files: capabilities.test.mjs, capability-pin.test.mjs, every *-capability.test.mjs>
+exit: 1
+# tests 356
+# pass 352
+# fail 4
+failing tests (4):
+  - MSGR-16.12 AC2: main.ts serves the about pair over app.getVersion(), shell.openExternal and the monotonic clock; the preload bridges both channels
+  - the sandboxed preload bridges exactly the registry channels
+  - MSGR-11.109 AC1 carried forward: the one full pin rejects an appended, an inserted or a smuggled preload channel; the parser refuses a spread
+  - a channel added to or removed from only ONE of the registry and the preload fails the full pin
+TAP excerpt (redacted):
+  not ok 9 - MSGR-16.12 AC2: main.ts serves the about pair over app.getVersion(), shell.openExternal and the monotonic clock; the preload bridges both channels
+  not ok 57 - the sandboxed preload bridges exactly the registry channels
+  not ok 61 - MSGR-11.109 AC1 carried forward: the one full pin rejects an appended, an inserted or a smuggled preload channel; the parser refuses a spread
+  not ok 62 - a channel added to or removed from only ONE of the registry and the preload fails the full pin
+  # tests 356
+  # suites 0
+  # pass 352
+  # fail 4
+  # cancelled 0
+  # skipped 0
+  # todo 0
+
+## B4. AC2 control, registry only: about.status removed
+command: node --test --test-reporter=tap <46 files: capabilities.test.mjs, capability-pin.test.mjs, every *-capability.test.mjs>
+exit: 1
+# tests 356
+# pass 349
+# fail 7
+failing tests (7):
+  - MSGR-16.12 AC2: the registry holds about.status {} -> {version} and about.openLink {link} -> {opened}, exactly
+  - MSGR-16.12 AC2: about.status answers the main process's own version, exactly, and refuses a value outside the version grammar
+  - MSGR-11.171 AC1: about.status accepts a hyphenated pre-release version (1.2.0-rc-1), the grammar the release-notes build step shares
+  - MSGR-16.12 AC2: no account or device secret can cross: closed field names, answers carry only the version / flag, the boundary holds no store or link port
+  - the sandboxed preload bridges exactly the registry channels
+  - MSGR-11.109 AC1 carried forward: the one full pin rejects an appended, an inserted or a smuggled preload channel; the parser refuses a spread
+  - a channel added to or removed from only ONE of the registry and the preload fails the full pin
+TAP excerpt (redacted):
+  not ok 1 - MSGR-16.12 AC2: the registry holds about.status {} -> {version} and about.openLink {link} -> {opened}, exactly
+  not ok 2 - MSGR-16.12 AC2: about.status answers the main process's own version, exactly, and refuses a value outside the version grammar
+  not ok 3 - MSGR-11.171 AC1: about.status accepts a hyphenated pre-release version (1.2.0-rc-1), the grammar the release-notes build step shares
+  not ok 8 - MSGR-16.12 AC2: no account or device secret can cross: closed field names, answers carry only the version / flag, the boundary holds no store or link port
+  not ok 57 - the sandboxed preload bridges exactly the registry channels
+  not ok 61 - MSGR-11.109 AC1 carried forward: the one full pin rejects an appended, an inserted or a smuggled preload channel; the parser refuses a spread
+  not ok 62 - a channel added to or removed from only ONE of the registry and the preload fails the full pin
+  # tests 356
+  # suites 0
+  # pass 349
+  # fail 7
+  # cancelled 0
+  # skipped 0
+  # todo 0
+
+## Revert receipt
+src/main/security.ts sha256 before 163e06c2ee2273b4ce29d8324ad32f657ebec9d9cc600e733d3567596917e271 after 163e06c2ee2273b4ce29d8324ad32f657ebec9d9cc600e733d3567596917e271
+src/preload/preload.cjs sha256 before 8d146aec7d59fae87b673222f37239eb4806213f77935cd1a744f67ccb38424a after 8d146aec7d59fae87b673222f37239eb4806213f77935cd1a744f67ccb38424a
+git diff --exit-code -- src/main/security.ts src/preload/preload.cjs: exit 0 (the dummy only ever lived in the scratch copies, removed on exit)
+
+RESULT: as expected

@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { alice, bob, bookClub, groupsFixture } from './fixtures/groups/state.mjs';
 import { controls, held, noDirectSideEffects, seedBookClub } from './fixtures/groups/disband.mjs';
+import { assertRegistryRun, assertPreloadRun } from './capability-pin.mjs';
 
 // Loaded through import().catch so this suite still loads on a pre-fix base (no such module), where its tests go red one by one, not as one load error
 // (the retained pre-fix run: fixtures/groups/retained/msgr-33-5-prefix-red.log).
@@ -20,18 +21,17 @@ const entry = 'file:///app/dist/renderer/index.html';
 const word = (state) => ({ schemaVersion: 1, state });
 
 test('the registry gains groups.disband LAST: an opaque ref in, a closed state word out; the preload, the record and main.ts compose it', async () => {
-  // MSGR-15.6-DESKTOP: every later piece appends (this pin used to say LAST): groups.disband is followed only by Add members' two channels.
-  assert.deepEqual(Object.keys(capabilities).slice(-7, -4), ['groups.disband', 'groups.addCandidates', 'groups.addMembers']); // MSGR-15.14-DESKTOP appended the four calls.* channels
+  assertRegistryRun(capabilities, ['groups.disband']);
   assert.deepEqual(capabilities['groups.disband'], { request: { ref: 'string' }, response: { schemaVersion: 'number', state: 'string' } });
   assert.deepEqual(Object.keys(boundaryModule), ['groupDisbandBoundary']);
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts'), record = await read('contracts/msgr-33-5-desktop.yaml');
-  assert.match(preload, /'groups\.setPermission', 'groups\.leave', 'groups\.disband',\n {2}'groups\.addCandidates', 'groups\.addMembers',\n {2}'calls\.devices', 'calls\.device', 'calls\.allow', 'calls\.choose'\]\);/, 'the frozen allow-list names it, then only Add members\' two');
+  assertPreloadRun(preload, ['groups.disband']);
   assert.equal(preload.match(/'groups\.disband'/g).length, 1);
   assert.match(record, /capabilities:\n\s+- groups\.disband\n/, 'the contract record owns exactly this channel');
   assert.match(main, /const groupDisbander = createGroupDisbander\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats, wipe: groupWipe,/);
   assert.match(main, /lane: \(\) => messages\.pinLane\(\), sessions: syncSessions,/, 'the peers ride the message path\'s lane, the own devices the production own-device sessions');
   assert.match(main, /send: \(input\) => delivery\.sendNow\(input\)/, 'own devices through the ephemeral sendNow');
-  assert.match(main, /client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\)\) : null\), lane:/, 'the device-authed client with the wipe\'s observer');
+  assert.match(main, /client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\), seenGroup\) : null\), lane:/, 'the device-authed client with the wipe\'s observer');
   assert.match(main, /\.\.\.groupDisbandBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groupDisbander : null\)\),\n/);
   assert.match(main, /await groupDisband\.settled\(\); await groupDisbander\.settled\(\);/, 'drained before the wipe closes the store');
 });

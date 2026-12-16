@@ -2,6 +2,8 @@
 // listed and when, the sealed per-computer preference, the explicit fallback when a chosen device is gone, and the bound call.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { syncBuiltinESMExports } from 'node:module';
 import { callCopy, callRecordFormat, resolveSelection, digestOf, watcherIdleMs } from '../dist/main/call-devices.js';
 import { device, harness, relaunch, standard, within } from './fixtures/call-devices/harness.mjs';
 
@@ -315,4 +317,23 @@ test('MSGR-15.14 the long-poll returns on a change at once and on its own timer 
   h.state.allowed = false;
   h.service.protect();
   assert.equal((await guarded).microphoneState, 'protected');
+});
+
+test('MSGR-11.257 N2 digests: listing every row of a kind costs one digest per device, not one per device per row', async () => {
+  const present = standard();
+  present.microphone = Array.from({ length: 32 }, (_, index) => device(`raw-mic-${index}`, `Microphone ${index}`));
+  const h = harness({ present });
+  await h.open('microphone');
+  await h.pick('microphone', 5);
+  h.change('microphone', present.microphone.map((entry) => ({ ...entry }))); // a device-change report: a new list, so nothing is cached yet
+  const real = crypto.createHash;
+  let digests = 0;
+  crypto.createHash = (algorithm, ...rest) => { if (algorithm === 'sha256') digests++; return real.call(crypto, algorithm, ...rest); };
+  syncBuiltinESMExports(); // the service's named `createHash` import now reads the counting wrapper
+  let rows;
+  try { rows = Array.from({ length: 32 }, (_, index) => h.service.device('microphone', index)); } finally { crypto.createHash = real; syncBuiltinESMExports(); }
+  assert.ok(digests > 0, 'the counter saw the service hash (the wrapper reached its import)');
+  assert.ok(digests <= 32, `32 rows cost at most 32 digests, not ${digests}`);
+  assert.deepEqual(rows.flatMap((row, index) => (row.selected ? [index] : [])), [5], 'exactly the chosen row is selected');
+  assert.ok(rows.every((row, index) => row.found && row.label === `Microphone ${index}`));
 });

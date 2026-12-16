@@ -6,8 +6,8 @@
    (Desktop.dc.html:60-61, --radius-control), the 17 px / 600 peer name and the 13 px muted state line (Desktop.dc.html:56-57). The
    header's Call control (#call-place) is the artboard's accent call button itself (Desktop.dc.html:60, workspace.css
    .button-accent, its disabled look workspace.css .button-accent:disabled); End is the destructive warn fade (tokens.css
-   --color-warn-fade, the iOS call's End); a pressed Mute takes the solid accent fill with its on-accent ink (tokens.css: far from
-   --color-raised in both themes, so a sighted user sees Mute is on; accent-soft sat a few RGB steps from the unpressed fill). */
+   --color-warn-fade, the iOS call's End); a resting Mute rests on --color-neutral-fade (MSGR-27.6-DESKTOP) and a pressed Mute takes the
+   accent fade with its on-accent ink (MSGR-27.16-DESKTOP; far from the neutral fade in both themes, so a sighted user sees Mute is on). */
 :root {
   --call-name-size: 1.0625rem;  /* Desktop.dc.html:56 the header title (17 px at the 16 px base, so it follows the OS text size) */
   --call-state-size: 0.8125rem; /* Desktop.dc.html:57 the header subtitle (13 px at the 16 px base) */
@@ -33,8 +33,8 @@
 .call-state { font-size: var(--call-state-size); color: var(--color-muted); }
 .call-actions { display: flex; flex: 1 0 100%; justify-content: flex-end; gap: var(--space-2); }
 .call-button { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-control);
-  background: var(--color-raised); color: var(--color-text); font: inherit; font-weight: var(--call-name-weight); cursor: pointer; }
-.call-button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); }
+  background: var(--color-neutral-fade); color: var(--color-text); font: inherit; font-weight: var(--call-name-weight); cursor: pointer; }
+.call-button[aria-pressed="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
 .call-end { background: var(--color-warn-fade); color: var(--color-on-warn); }
 .call-place { flex-shrink: 0; }
 /* The always-present polite status region: read, never seen (clipped, as the workspace's other live regions). */

@@ -259,7 +259,8 @@ test('AC1 group send: this device\'s sender key reaches each member device 1:1 f
     // The hand-off left 1:1 to Bob (a PreKeySignalMessage from a session installed from his bundle), before the group batch.
     assert.deepEqual(f.puts(bob).map((p) => [p.status, p.body.messages.map((m) => [m.destinationDeviceId, m.type])]), [[200, [[1, 'prekey']]]]);
     const order = f.h.requests.slice(earlier).filter((r) => r.method === 'PUT').map((r) => r.path);
-    assert.deepEqual(order, [`/v1/messages/${bob}`, `/v1/groups/${groupId}/messages`]);
+    // MSGR-6.20-DESKTOP: after the accepted batch, ONE own-aci sentSync entry for the phone (never a 1:1 copy to Bob).
+    assert.deepEqual(order, [`/v1/messages/${bob}`, `/v1/groups/${groupId}/messages`, `/v1/messages/${own}`]);
     // ONE batch: every device of every active member (the phone too, as the server requires; this computer omitted), the
     // same sender-key ciphertext for each, at the message timestamp.
     const [batch, ...more] = f.groupPuts();
@@ -273,8 +274,9 @@ test('AC1 group send: this device\'s sender key reaches each member device 1:1 f
     // Not authorized: Alice is no member: nothing addressed to her, and the group ciphertext does not open without the hand-off.
     assert.deepEqual(f.puts(alice), []);
     await assert.rejects(a1.groupOpen(f.me(), batch.body.messages[0].content));
-    // Named gap: no group sentSync exists in the published inventory, so the phone gets no own copy.
-    assert.deepEqual(await f.h.phoneReads(), []);
+    // MSGR-6.20-DESKTOP (flipped from the named gap): the phone gets the published group sentSync, with the groupId and no destinationAci.
+    assert.deepEqual(await f.h.phoneReads(), [canonical({ v: 1, kind: 'sentSync', groupId, timestamp: T,
+      content: { v: 1, kind: 'text', timestamp: T, body: 'quartz-lantern-to-group', expireTimerSeconds: 86400 } })]);
     assert.deepEqual((await f.transcript(GROUP)).map((r) => [r.text, r.outgoing, r.messageRef]), [['quartz-lantern-to-group', true, sent.messageRef]]);
     // A second text reuses the held sender key: no second hand-off, one more batch Bob opens (the chain moves).
     f.h.clock.now += 1000;

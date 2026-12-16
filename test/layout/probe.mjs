@@ -257,6 +257,14 @@ async function probe(win) {
     // MSGR-30.3-DESKTOP: Tenants Union is a GROUP whose row says verified; its header shows no badge (the host keeps its name, hidden).
     avatar: ['Tenants Union', 'TU', true], name: ['Tenants Union', true], verified: ['Verified', false], timer: ['248 members · disappears after 4 weeks', true],
     call: ['Join call · 12', true], search: ['Search in chat', true] }), header);
+  // MSGR-27.22-DESKTOP: the header actions sit 3 px apart (one third of the former 8 px) and keep their 44 px targets and 20 px icons.
+  const headerActions = await run(`(() => { const L = window.__layout, host = document.querySelector('.conversation-actions');
+    const buttons = [...host.querySelectorAll('button')].map((b) => ({ id: b.id, box: L.box(b), svg: L.box(b.querySelector('svg')) })).filter((b) => b.box.shown);
+    return { columnGap: getComputedStyle(host).columnGap, buttons, gaps: buttons.slice(1).map((b, i) => b.box.x - buttons[i].box.right) }; })()`, 'header actions scan');
+  report.measurements.headerActions = headerActions;
+  check('1280: MSGR-27.22 the header actions sit 3 px apart and keep their 44 px click targets and 20 px icons', headerActions.columnGap === '3px'
+    && headerActions.buttons.length >= 2 && headerActions.gaps.every((g) => near(g, 3, 0.5)) && headerActions.buttons.every((b) => b.box.h === 44 && b.box.w >= 44
+    && (b.id === 'conversation-call' || b.box.w === 44) && (!b.svg || (b.svg.w === 20 && b.svg.h === 20))), headerActions);
   const places = (r) => r['conversation-header'].shown && r.pinned.shown && r.transcript.shown && r.composer.shown && r['conversation-header'].bottom <= r.pinned.y
     && r.pinned.bottom <= r.transcript.y && r.transcript.bottom <= r.composer.y && near(r.composer.bottom, contentHeight, tolerance.edge)
     && near(r.composer.bottom, r.conversation.bottom, tolerance.edge);

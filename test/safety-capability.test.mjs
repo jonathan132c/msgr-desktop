@@ -7,14 +7,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { capabilities } from '../dist/main/security.js';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
+import { assertRegistryRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const channels = Object.freeze(['safety.status', 'safety.verify', 'safety.accept']);
 
 test('the registry gains exactly safety.status, safety.verify and safety.accept, after attachments.image: typed, flat, no aci, key or id field', () => {
-  const keys = Object.keys(capabilities), at = keys.indexOf('safety.status');
-  // MSGR-14.12-DESKTOP's attachments.animation sits between attachments.image and these.
-  assert.deepEqual(keys.slice(at - 2, at + 4), ['attachments.image', 'attachments.animation', ...channels, 'messages.openUrl']);
+  assertRegistryRun(capabilities, channels);
   assert.deepEqual(Object.fromEntries(channels.map((c) => [c, capabilities[c]])), {
     'safety.status': { request: { ref: 'string' }, response: { schemaVersion: 'number', state: 'string', digits: 'string', qr: 'string' } },
     'safety.verify': { request: { ref: 'string', digits: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } },

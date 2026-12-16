@@ -442,6 +442,9 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         return m && m.viewOnce !== true && !isSystem(m) ? view(d, m, focusRef) : null;
       } catch { return null; }
     },
+    holds: (ref: string, focusRef: string) => {
+      try { const d = isRef(focusRef) ? derive(ref) : null; return d !== null && d !== 'empty' && d.byRef.has(focusRef); } catch { return false; }
+    },
     liveToken: (ref: string) => {
       try { const d = derive(ref); return d === null ? null : d === 'empty' ? null : d.token; } catch { return null; }
     },

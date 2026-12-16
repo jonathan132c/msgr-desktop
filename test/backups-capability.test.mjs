@@ -11,6 +11,7 @@ import { backupStatusKey } from '../dist/main/account-sync-reducers.js';
 import { backupsBoundary } from '../dist/main/backups-boundary.js';
 import { backupCopy, staleAfterMs, timeLabel } from '../dist/main/backups.js';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
+import { assertPreloadRun } from './capability-pin.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -104,6 +105,6 @@ test('MSGR-16.9 AC2: main.ts serves backups.status over the open store, the link
   assert.match(main, /\.\.\.backupsBoundary\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', now: Date\.now \}\)/);
   assert.equal([...main.matchAll(/backupsBoundary\(/g)].length, 1, 'composed once');
   const preload = await read('src/preload/preload.cjs');
-  assert.match(preload, /'about\.openLink', 'backups\.status',\n {2}'appearance\.status', 'appearance\.set', 'voice\.play', 'voice\.pause', 'voice\.setSpeed', 'voice\.stop', 'voice\.status',\n {2}'voice\.recordStatus', 'voice\.recordList', 'voice\.recordDevice', 'voice\.recordChoose',\n {2}'voice\.recordStart', 'voice\.recordStop', 'voice\.recordCancel', 'voice\.recordSend',\n {2}'stories\.status', 'stories\.list', 'stories\.setEnabled', 'stories\.post', 'stories\.postMedia', 'stories\.ownMedia',\n {2}'stories\.customLists', 'stories\.customList', 'stories\.listCandidates', 'stories\.listCandidate', 'stories\.createList', 'stories\.groupAudiences', 'stories\.groupAudience',\n {2}'privacy\.status', 'privacy\.set', 'notify\.next', 'profiles\.view',\n {2}'profiles\.editView', 'profiles\.editSave', 'profiles\.pickPicture',\n {2}'groups\.create', 'groups\.info', 'groups\.pickPicture', 'groups\.edit',\n {2}'groups\.members', 'groups\.setRole', 'groups\.remove', 'groups\.setPermission', 'groups\.leave', 'groups\.disband',\n {2}'groups\.addCandidates', 'groups\.addMembers',\n {2}'call\.status', 'call\.place', 'call\.accept', 'call\.end', 'call\.mute', 'call\.peer',\n {2}'calls\.devices', 'calls\.device', 'calls\.allow', 'calls\.choose'\]\);/); // MSGR-16.5-DESKTOP appended appearance.* after it, then MSGR-14.24-DESKTOP voice.*, then MSGR-23.4-DESKTOP's stories trio MSGR-16.1-DESKTOP then privacy.*.
+  assertPreloadRun(preload, ['backups.status']);
   assert.deepEqual([...preload.matchAll(/'(backup[^']*|[^']*\.(?:restore|archive|recover)[^']*)'/gi)].map((m) => m[1]), ['backups.status']);
 });

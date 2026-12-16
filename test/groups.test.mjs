@@ -34,7 +34,7 @@ test('MSGR-15.3 AC1: Create with the selected members yields ONE authenticated e
     assert.equal(posts.length, 1, 'exactly ONE POST /v1/groups');
     assert.deepEqual(posts[0].body.members, [{ aci: alice, role: 'member' }, { aci: bob, role: 'member' }], 'the selected contacts re-derived in main, role member');
     assert.deepEqual(posts[0].body.permissions, defaultPermissions);
-    assert.deepEqual(Object.keys(posts[0].body), ['members', 'stateCiphertext', 'permissions', 'inviteLinkApproval']);
+    assert.deepEqual(Object.keys(posts[0].body), ['members', 'stateCiphertext', 'permissions', 'inviteLinkApproval', 'blockScreenshotters']);
     for (const r of x.f.h.requests) assert.ok(!String(r.body ?? '').includes(NAME), `${r.method} ${r.path}: no plaintext name reaches the relay`);
     const id = groupIdOf(x), group = x.group(id), key = Buffer.from(group.key, 'base64');
     assert.equal(key.length, 32);

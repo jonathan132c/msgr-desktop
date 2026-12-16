@@ -4,7 +4,6 @@
 // registry entries, the exact schemas, malformed / foreign-sender refusals, and the relay rule: every ref chats.setLayout
 // carries is re-derived against the rows listed NOW, so an unknown, duplicate or malformed ref refuses the whole write.
 process.env.TZ = 'UTC';
-// MSGR-16.5-DESKTOP appended appearance.* last; the registry tail offsets below include both new channels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -13,6 +12,7 @@ import { chatRef } from '../dist/main/chats.js';
 import { capabilities } from '../dist/main/security.js';
 import { snapshot } from './fixtures/chats/state.mjs';
 import { multichatFixture } from './fixtures/multichat/multichat-ui.mjs';
+import { assertRegistryRun, assertPreloadRun } from './capability-pin.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [mara, self, jonas, priya, quiet] = ['conv-mara', 'conv-self', 'conv-jonas', 'conv-priya', 'conv-quiet'].map(chatRef);
@@ -23,7 +23,7 @@ test('the registry gains exactly chats.layout and chats.setLayout: typed, flat, 
   // (Then the composer three, the six attachments, MSGR-14.20-DESKTOP's attachments.thumbnail, MSGR-14.11-DESKTOP's
   // attachments.image, MSGR-14.12-DESKTOP's attachments.animation, MSGR-15.2's three safety.* channels, messages.openUrl,
   // MSGR-14.2-DESKTOP's messages.read, the MSGR-14.3 typing pair and MSGR-14.6's messages.edit.)
-  assert.deepEqual(Object.keys(capabilities).slice(-122, -120), ['chats.layout', 'chats.setLayout']); // MSGR-14.8-DESKTOP appended messages.pin / messages.pins, MSGR-14.9-DESKTOP the three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*, then MSGR-16.12-DESKTOP about.* after them
+  assertRegistryRun(capabilities, ['chats.layout', 'chats.setLayout']);
   assert.deepEqual(capabilities['chats.layout'], { request: {}, response: { schemaVersion: 'number', multi: 'boolean', refs: 'string', activeIndex: 'number' } });
   assert.deepEqual(capabilities['chats.setLayout'], { request: { multi: 'boolean', activeIndex: 'number', refs: 'string' },
     response: { schemaVersion: 'number', saved: 'boolean' } });
@@ -32,7 +32,7 @@ test('the registry gains exactly chats.layout and chats.setLayout: typed, flat, 
       assert.doesNotMatch(field, /aci|hash|number|phone|uuid|guid|key|^id$|conversation/i, `${channel}.${field}`);
     }
   }
-  assert.match(await read('src/preload/preload.cjs'), /'messages\.list',\n {2}'chats\.layout', 'chats\.setLayout',/);
+  assertPreloadRun(await read('src/preload/preload.cjs'), ['chats.layout', 'chats.setLayout']);
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.chatLayoutBoundary\(\(\) => chatLayout\),/, 'main.ts serves the layout table');
 });

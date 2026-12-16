@@ -1,0 +1,118 @@
+# MSGR-17.15-DESKTOP dummy-channel proof (the signal before the diff; fix-cause rubric).
+# Command: node test/fixtures/capabilities/dummy-channel.mjs 521bbc60ff9232f62839d1856374887c19dd34b4
+# Base: 521bbc60ff9232f62839d1856374887c19dd34b4
+# HEAD: 521bbc60ff9232f62839d1856374887c19dd34b4
+# Working-tree status digest: b61626df8b6a4699 (40 entries)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/capabilities/dummy-channel.mjs.
+
+# Expected RED: the base capability tests, whose tail-anchored pins fail on the appended dummy.
+
+## C. BASE (pre-fix): the same dummy appended, the base capability tests
+base: 521bbc60ff9232f62839d1856374887c19dd34b4 (git archive), overlaid with ONLY test/capability-pin.mjs and test/capability-pin.test.mjs
+dummy path: emitted registry (dist/main/security.js): tsc rejected the extra key in src/main/security.ts (src/main/main.ts(627,21): error TS2740: Type 'Function' is missing the following properties from type 'CapabilityHandlers': "about.openLink", "about.status", "appearance.set", "appearance.status", and 137 more.)
+command: node --test --test-reporter=tap <46 files: capabilities.test.mjs, capability-pin.test.mjs, every *-capability.test.mjs>
+exit: 1
+# tests 357
+# pass 312
+# fail 45
+failing tests (45):
+  - MSGR-16.12 AC2: main.ts serves the about pair over app.getVersion(), shell.openExternal and the monotonic clock; the preload bridges both channels
+  - the registry gains exactly appearance.status and appearance.set, appended after backups.status (then MSGR-14.24-DESKTOP voice.*, MSGR-23.4-DESKTOP stories.* and MSGR-16.1-DESKTOP privacy.*): a mode word in, a mode word / saved flag out; no id, aci or key field
+  - the preload bridges exactly the attachment channels (with the registry), and compose.js holds no storage, network or logging call
+  - MSGR-16.9 AC2: main.ts serves backups.status over the open store, the link state and Date.now; the preload bridges exactly it
+  - the registry holds exactly the reviewed capabilities and is frozen
+  - the preload == registry equality is asserted in exactly one test file (capabilities.test.mjs)
+  - no capability test pins the registry's or the preload's tail, where every feature appends
+  - row-action capabilities accept a row ref and return a done flag
+  - the registry gains exactly the three block channels, newest last: a row ref in; flags and a state word out; no id, aci or key field
+  - the preload bridges the three channels; main.ts composes the service over the production client and emit, and the boundary into the one table
+  - the registry gains exactly the seven chats.folder* channels: typed, flat, no id, aci, group, hash or key field
+  - the registry gains exactly chats.layout and chats.setLayout: typed, flat, no id, aci, hash or key field
+  - the registry gains exactly chats.report (followed only by MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*): a row ref in, a done flag out, no id, aci or key field
+  - the preload bridges the channel; main.ts composes the service over the production ports and the boundary into the one table
+  - the registry gains exactly chats.requests, chats.request and chats.accept: typed, flat, no id, aci, hash, number or key field
+  - the registry gains exactly chats.status, chats.list, chats.contact and chats.start: typed, no aci, hash, number or key field
+  - the registry gains exactly delivery.status: no input; a state and two counts; no message, recipient, guid or key
+  - the registry gains exactly chats.timer, chats.setTimer and settings.setDefaultTimer, last: opaque row ref and preset seconds in; no id, aci or key field
+  - the preload bridges the three channels; main.ts composes the boundary over the one scheduler, starts it on an unref'd interval and stops it on quit
+  - the registry gains groups.disband LAST: an opaque ref in, a closed state word out; the preload, the record and main.ts compose it
+  - registry gains groups.addCandidates and groups.addMembers right after groups.disband; the preload equals the registry; the record and main.ts compose them
+  - the registry gains exactly the four group channels, newest last: opaque refs and text in; state words and display strings out
+  - the registry gains exactly the five member channels (MSGR-33.5-DESKTOP's groups.disband follows them): opaque refs and closed words in; display strings and words out
+  - the registry gains exactly idle.status: no input, a state and whole days left, no timestamp, id or key
+  - the registry gains exactly preview.generate, preview.cancel and preview.card (followed only by MSGR-14.5-DESKTOP messages.react, MSGR-14.8-DESKTOP messages.pin / messages.pins, MSGR-14.9-DESKTOP's three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*); no URL, host or key field either way
+  - the registry gains exactly messages.openUrl: opaque refs + an index in, an opened flag out, NO url field
+  - the registry gains exactly messages.delete (after MSGR-14.5-DESKTOP messages.react, MSGR-14.8-DESKTOP messages.pin / messages.pins, the MSGR-14.9-DESKTOP timer channels and MSGR-15.8-DESKTOP chats.report; followed only by MSGR-16.4-DESKTOP username.*): opaque row + message refs in; a flag and a state out; no id, aci or key field
+  - the registry gains exactly messages.edit, last: opaque row + message refs and the text in; a flag and a state out; no id, aci or key field
+  - the registry gains exactly notify.next, newest last: nothing in; a flag, an opaque row ref, a title and a body out
+  - the preload bridges notify.next and main.ts serves it over the one notifier, whose OS sender is the main-process Notification
+  - the registry carries exactly the four reviewed onboarding channels and their typed fields
+  - the registry gains exactly messages.pin and messages.pins (followed only by MSGR-14.9-DESKTOP's three timer channels): opaque refs + flags / an index in; a flag + state, or a count, revision and one row out; no id, aci or key field
+  - the preload bridges both channels; main.ts composes pins over the listed chats, the one message path's lane and the account sync, and serves the boundary
+  - MSGR-16.1 the registry gains exactly privacy.status and privacy.set, newest last: closed names and values in, four settings and synced out
+  - the registry gains exactly messages.react (followed only by MSGR-14.8-DESKTOP messages.pin / messages.pins, MSGR-14.9-DESKTOP's three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*): opaque row + message refs, the emoji and a remove flag in; a flag and a state out; no id, aci or key field
+  - the preload bridges messages.react; main.ts composes the boundary over the one message path and gives the list view this account's aci
+  - MSGR-11.109 AC1: the preload pin rejects an appended, an inserted or an unparsed channel; the old prefix-anchored pattern let an insertion through
+  - the registry gains exactly messages.read {chatRef} -> {done}, after messages.openUrl, typed, no id, aci, hash or key field; the preload lists it
+  - the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field
+  - MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field
+  - the registry gains exactly typing.set and typing.status: an opaque row ref + a flag in; a flag and one phrase out; no id, aci, text or key field
+  - AC3: the registry gains exactly a read-only devices view and the unlink confirm; nothing can mint a code or link another device
+  - the update capabilities are registered with flat, key-free schemas
+  - the update boundary module exports only its handler factory and serves exactly the update channels
+  - the registry gains exactly the five username.* channels, newest last: closed flat schemas, no key, aci, id or token field
+TAP excerpt (redacted):
+  not ok 9 - MSGR-16.12 AC2: main.ts serves the about pair over app.getVersion(), shell.openExternal and the monotonic clock; the preload bridges both channels
+  not ok 10 - the registry gains exactly appearance.status and appearance.set, appended after backups.status (then MSGR-14.24-DESKTOP voice.*, MSGR-23.4-DESKTOP stories.* and MSGR-16.1-DESKTOP privacy.*): a mode word in, a mode word / saved flag out; no id, aci or key field
+  not ok 18 - the preload bridges exactly the attachment channels (with the registry), and compose.js holds no storage, network or logging call
+  not ok 34 - MSGR-16.9 AC2: main.ts serves backups.status over the open store, the link state and Date.now; the preload bridges exactly it
+  not ok 45 - the registry holds exactly the reviewed capabilities and is frozen
+  not ok 64 - the preload == registry equality is asserted in exactly one test file (capabilities.test.mjs)
+  not ok 65 - no capability test pins the registry's or the preload's tail, where every feature appends
+  not ok 66 - row-action capabilities accept a row ref and return a done flag
+  not ok 74 - the registry gains exactly the three block channels, newest last: a row ref in; flags and a state word out; no id, aci or key field
+  not ok 75 - the preload bridges the three channels; main.ts composes the service over the production client and emit, and the boundary into the one table
+  not ok 80 - the registry gains exactly the seven chats.folder* channels: typed, flat, no id, aci, group, hash or key field
+  not ok 88 - the registry gains exactly chats.layout and chats.setLayout: typed, flat, no id, aci, hash or key field
+  not ok 91 - the registry gains exactly chats.report (followed only by MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*): a row ref in, a done flag out, no id, aci or key field
+  not ok 92 - the preload bridges the channel; main.ts composes the service over the production ports and the boundary into the one table
+  not ok 96 - the registry gains exactly chats.requests, chats.request and chats.accept: typed, flat, no id, aci, hash, number or key field
+  not ok 100 - the registry gains exactly chats.status, chats.list, chats.contact and chats.start: typed, no aci, hash, number or key field
+  not ok 112 - the registry gains exactly delivery.status: no input; a state and two counts; no message, recipient, guid or key
+  not ok 124 - the registry gains exactly chats.timer, chats.setTimer and settings.setDefaultTimer, last: opaque row ref and preset seconds in; no id, aci or key field
+  not ok 125 - the preload bridges the three channels; main.ts composes the boundary over the one scheduler, starts it on an unref'd interval and stops it on quit
+  not ok 132 - the registry gains groups.disband LAST: an opaque ref in, a closed state word out; the preload, the record and main.ts compose it
+  not ok 143 - registry gains groups.addCandidates and groups.addMembers right after groups.disband; the preload equals the registry; the record and main.ts compose them
+  not ok 150 - the registry gains exactly the four group channels, newest last: opaque refs and text in; state words and display strings out
+  not ok 158 - the registry gains exactly the five member channels (MSGR-33.5-DESKTOP's groups.disband follows them): opaque refs and closed words in; display strings and words out
+  not ok 164 - the registry gains exactly idle.status: no input, a state and whole days left, no timestamp, id or key
+  not ok 194 - the registry gains exactly preview.generate, preview.cancel and preview.card (followed only by MSGR-14.5-DESKTOP messages.react, MSGR-14.8-DESKTOP messages.pin / messages.pins, MSGR-14.9-DESKTOP's three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*); no URL, host or key field either way
+  not ok 202 - the registry gains exactly messages.openUrl: opaque refs + an index in, an opened flag out, NO url field
+  not ok 209 - the registry gains exactly messages.delete (after MSGR-14.5-DESKTOP messages.react, MSGR-14.8-DESKTOP messages.pin / messages.pins, the MSGR-14.9-DESKTOP timer channels and MSGR-15.8-DESKTOP chats.report; followed only by MSGR-16.4-DESKTOP username.*): opaque row + message refs in; a flag and a state out; no id, aci or key field
+  not ok 218 - the registry gains exactly messages.edit, last: opaque row + message refs and the text in; a flag and a state out; no id, aci or key field
+  not ok 228 - the registry gains exactly notify.next, newest last: nothing in; a flag, an opaque row ref, a title and a body out
+  not ok 229 - the preload bridges notify.next and main.ts serves it over the one notifier, whose OS sender is the main-process Notification
+  not ok 232 - the registry carries exactly the four reviewed onboarding channels and their typed fields
+  not ok 236 - the registry gains exactly messages.pin and messages.pins (followed only by MSGR-14.9-DESKTOP's three timer channels): opaque refs + flags / an index in; a flag + state, or a count, revision and one row out; no id, aci or key field
+  not ok 237 - the preload bridges both channels; main.ts composes pins over the listed chats, the one message path's lane and the account sync, and serves the boundary
+  not ok 241 - MSGR-16.1 the registry gains exactly privacy.status and privacy.set, newest last: closed names and values in, four settings and synced out
+  not ok 254 - the registry gains exactly messages.react (followed only by MSGR-14.8-DESKTOP messages.pin / messages.pins, MSGR-14.9-DESKTOP's three timer channels, MSGR-15.8-DESKTOP chats.report and MSGR-14.7-DESKTOP messages.delete, then MSGR-16.4-DESKTOP username.*): opaque row + message refs, the emoji and a remove flag in; a flag and a state out; no id, aci or key field
+  not ok 255 - the preload bridges messages.react; main.ts composes the boundary over the one message path and gives the list view this account's aci
+  not ok 256 - MSGR-11.109 AC1: the preload pin rejects an appended, an inserted or an unparsed channel; the old prefix-anchored pattern let an insertion through
+  not ok 262 - the registry gains exactly messages.read {chatRef} -> {done}, after messages.openUrl, typed, no id, aci, hash or key field; the preload lists it
+  not ok 273 - the registry gains exactly search.run, search.result, messages.open and messages.list: typed, no id, aci, hash or key field
+  not ok 282 - MSGR-23.4: the registry gains exactly stories.status, stories.list and stories.setEnabled (then MSGR-16.1-DESKTOP privacy.*), with no id, aci or key field
+  not ok 306 - the registry gains exactly typing.set and typing.status: an opaque row ref + a flag in; a flag and one phrase out; no id, aci, text or key field
+  not ok 310 - AC3: the registry gains exactly a read-only devices view and the unlink confirm; nothing can mint a code or link another device
+  not ok 326 - the update capabilities are registered with flat, key-free schemas
+  not ok 327 - the update boundary module exports only its handler factory and serves exactly the update channels
+  not ok 339 - the registry gains exactly the five username.* channels, newest last: closed flat schemas, no key, aci, id or token field
+  # tests 357
+  # suites 0
+  # pass 312
+  # fail 45
+  # cancelled 0
+  # skipped 0
+  # todo 0
+
+RESULT: red as expected

@@ -76,3 +76,41 @@ root after `npm ci --ignore-scripts` and `node node_modules/electron/install.js`
 A headless run, or a host whose audio capture is unavailable, writes `status: incomplete` with the missing capability named:
 incomplete evidence, never a failed criterion. Record the date, host (`<os>-<arch>`), Electron version and result here, then
 change the status to PASSED or FAILED.
+
+## MSGR-33.12-DESKTOP — Screenshot a protected chat
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/screenshot-protection.test.mjs` (the window's content protection requested
+on a fake window: on when a protected chat is open, off when it is closed or an unprotected chat is
+chosen, per platform) and `test/screenshot-whiteout-ui.test.mjs` (the white cover's triggers over the
+production script and a fake DOM; presence and DOM order only, no measured geometry). Neither can show
+what the operating system actually captures: the real capture, and the cover's painted size and colour
+in a live window, are only observed here. Known limits to confirm or refute: ScreenCaptureKit-based
+capturers on newer macOS may ignore the window's sharing flag; macOS system shortcuts normally never
+reach the app, so content protection (not the white cover) is what covers them; Windows often delivers
+only the PrintScreen key-up; Windows before 10 version 2004 shows a black window instead of excluding it.
+
+Set up: `npm run build`, start the app against a linked test account on each OS. Use one chat whose peer
+requires screenshot blocking (the peer turned on Require screenshot blocking; on Linux the same chat is
+locked instead and shows the card) and one chat that does not.
+
+macOS 13 or later:
+
+1. Open the protected chat. Press Cmd+Shift+3 and open the saved file: the window area is captured
+   without the chat's content (the window is absent or blank).
+2. Press Cmd+Shift+5 and keep the toolbar focused: the chat pane (below the header) turns white while the
+   window is not focused, and the composer keeps its draft. Start a screen recording: the window is
+   absent or blank in the recording.
+3. Click back into the window: the white cover is gone at once. Switch to the unprotected chat and repeat
+   steps 1 and 2: the content is captured and the pane never turns white.
+
+Windows 10 version 2004 or later, and Windows 11:
+
+4. Open the protected chat. Press PrintScreen, then Win+Shift+S, then open the Snipping Tool: the window
+   is excluded or shown black in each capture, and the chat pane goes white while another window has
+   focus.
+5. Focus the window again: the white cover is gone at once. Switch to the unprotected chat and repeat step
+   4: the content is captured and the pane never turns white.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED.

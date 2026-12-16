@@ -1,0 +1,56 @@
+# Blackboard contract record for MSGR-6.20-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/group-sent-sync-contract.test.mjs pins the retained producer vector (test/fixtures/account-sync/ios-group-sent-sync.json, copied
+# from msgr-ios docs/content-schema.md "Group sent sync", MSGR-6.19-IOS, msgr-ios commit 2f7b7027) to src/main/account-sync-codec.ts
+# decodeAccountDocument / encodeAccountDocument; test/group-sent-sync.test.mjs and test/group-sent-sync-send.test.mjs prove the receive
+# and send behavior through the production paths and the production dispatcher. contracts/msgr-12-11-desktop.yaml and
+# contracts/msgr-6-13-desktop.yaml are NOT edited (their sha256 are pinned by retained receipts); this record supersedes
+# msgr-6-13-desktop.yaml's namedGaps.ownDevices (desktop emits the group sentSync now).
+key: MSGR-6.20-DESKTOP
+
+# A published content-schema extension, NOT part of msgr-linked-account-state-v1 (the iOS schema and vectors have no groupId) and NOT
+# desktop-proposed: msgr-ios owns the bytes. The published inventory constants of msgr-12-11-desktop.yaml are unchanged.
+contentDocument:
+  kind: sentSync
+  addedField: groupId
+  replaces: destinationAci
+  vectors:
+    group-sent-sync: '{"content":{"body":"see you at 7","kind":"text","timestamp":1800000780000,"v":1},"groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","kind":"sentSync","timestamp":1800000780000,"v":1}'
+  vectorSource: 'msgr-ios docs/content-schema.md "Group sent sync (MSGR-6.19-IOS)" (180 bytes, padded 320), msgr-ios commit 2f7b7027'
+  fieldOrder: 'sorted canonical keys: content, groupId, kind, timestamp, v; no destinationAci is ever written'
+  reading:
+    groupId: 'one UUID string, read case-insensitively and kept lowercase; a present groupId that is not one UUID string makes the WHOLE document Unsupported, never re-read as a 1:1 copy, even beside a valid destinationAci'
+    destinationAci: 'ignored whenever a valid groupId is present (any value)'
+    content: 'a group text (the 1:1 text rules) or a group attachment whose own groupId names the SAME group; every other nested kind (reaction, edit, pin, timerUpdate, sentSync) is refused whole'
+
+# Inbound: same channel and authorization as every own-device document.
+applyPath:
+  authorization: 'an envelope of type sync whose source is this account''s own aci and not this device; any other source is refused BEFORE decryption (sync.ts), nothing written'
+  heldGroup: 'a copy naming a group this computer does not hold (never synced, or wiped by a disband) is refused AFTER decryption and BEFORE any write (the groupId exists only inside the own-device ciphertext, so no earlier refusal exists): counted `unknown-group`, no row, no placeholder, no conversation, no account-state / history / activity / linked-state write; only sync.ts''s transport guid is recorded'
+  text: 'ONE outgoing sent row in that group''s chat, never unread; one account-state key groupsent:<own aci>:<timestamp> per copy, so a replay under a new guid, a relaunch and this computer''s own send add nothing; a deleted message (delete:<own>:<ts>) is not re-added'
+  attachment: 'the key is recorded only: no row, no attachment pointer, no download (iOS stores only the text copy)'
+  notAKey: 'the key is deliberately not sent:<...>, so deleteSync candidates, receipts and accountView().sent keep their 1:1-only meaning'
+
+# Outbound: after an ACCEPTED group text or group attachment (the lane answered anything but unsupported / unavailable).
+sendPath:
+  route: 'one own-aci PUT /v1/messages/<own aci> entry of envelope type sync (id prefix account-sync-) to every OTHER own device through account-sync.ts emit; never to the sending device'
+  content: 'the exact group text document, or the exact group attachment document (its own groupId), as the group batch carries it'
+  never: 'a left, pending or blocked group, Note to Self, typing and stories send no copy; no 1:1 copy goes to any member'
+
+exposedSurface:
+  capabilities: []
+  registrationApi: false
+  recoveryKeyApi: false
+
+consumes:
+  groupSentSync: 'msgr-ios docs/content-schema.md "Group sent sync" and its vector; contracts/msgr-12-11-desktop.yaml for the 1:1 sentSync and every other account-state document, unchanged'
+
+localState:
+  stored: 'one groupsent:<own aci>:<timestamp> key per copy in profile/account-state; a text copy also writes one history row and the chat activity of the held group'
+  noLog: 'nothing in group-sent-sync.ts, account-sync.ts, account-sync-codec.ts or messages.ts logs'
+
+namedGaps:
+  acceptedTiming: 'the copy is sent when the group send is accepted into the durable lane (the same timing as the 1:1 copy), not on the relay''s 2xx: a group entry later parked (403 / 404 at the relay) may still have produced a phone copy'
+  ownDevices: 'this device''s sender key still never reaches this account''s other devices, so they cannot open the group batch itself, only this copy'
+  attachmentRow: 'an attachment copy writes no row on a receiver'
+  unknownGroup: 'a group created on another device and not yet synced here: its copy is refused and never replayed later (iOS semantics)'
+  liveCanary: 'the two-device iPhone + desktop observation is a live canary at the declared verification stage; local tests prove both halves against real libsignal and the retained iOS vector'
