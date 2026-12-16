@@ -1,0 +1,139 @@
+# MSGR-18.6-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 6a6dc202b485456b50bd73ad0e54b46c2dfb1b3b (git archive), overlaid with ONLY these test files: test/nickname-sync.test.mjs, test/nickname-privacy.test.mjs, test/nickname-capability.test.mjs, test/nickname-ui.test.mjs, test/contact-profile-ui.test.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/contact-profile/dom.mjs, test/fixtures/nicknames/state.mjs, test/fixtures/nicknames/vectors.json; built with the base sources.
+# Command: node --test test/nickname-sync.test.mjs test/nickname-privacy.test.mjs test/nickname-capability.test.mjs test/nickname-ui.test.mjs test/contact-profile-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/nicknames/prefix-red.mjs.
+✖ MSGR-18.3 AC1 the header name opens the contact profile: name, Profile name + Username, the three actions and the rows in order; Verify safety number NOT shown (1332.578458ms)
+✔ MSGR-18.3 AC1 boundaries: no shared profile name hides its row, an unknown username hides its row, re-read on the poll (699.091542ms)
+✔ MSGR-18.3 AC3 picking 1 week from Disappearing messages sends ONE chats.setTimer and the row reads 1 week on return (no poll ticked) (1073.191958ms)
+✔ MSGR-18.3 AC4 Block <first name> confirms through the ONE existing dialog, blocks once against the relay, then reads Unblock <first name> (790.832125ms)
+✔ MSGR-18.3 AC5 a group header opens Group info as before: the details open, no contact profile, no profile read (1156.291958ms)
+✔ MSGR-18.3 navigation: Enter opens, Back and Message close (Message returns to the conversation), a chat switch closes (662.679625ms)
+✔ MSGR-18.3 Voice and Video follow the header: disabled while its call is, and under a changed safety number (849.808625ms)
+✔ MSGR-18.3 every row and button is 44 px tall with an accessible name, and every visual value lives in contact-profile.css (3.497584ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/nickname-boundary.js' imported from <base>/test/nickname-capability.test.mjs
+Did you mean to import "../../dist/main/nickname-boundary.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/nickname-boundary.js'
+}
+
+Node.js v26.13.1
+✖ test/nickname-capability.test.mjs (262.7125ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/nicknames.js' imported from <base>/test/nickname-privacy.test.mjs
+Did you mean to import "../../dist/main/nicknames.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/nicknames.js'
+}
+
+Node.js v26.13.1
+✖ test/nickname-privacy.test.mjs (228.750209ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/nicknames.js' imported from <base>/test/nickname-sync.test.mjs
+Did you mean to import "../../dist/main/nicknames.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/nicknames.js'
+}
+
+Node.js v26.13.1
+✖ test/nickname-sync.test.mjs (291.47025ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/nickname-boundary.js' imported from <base>/test/fixtures/nicknames/state.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/nickname-boundary.js'
+}
+
+Node.js v26.13.1
+✖ test/nickname-ui.test.mjs (610.10175ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 7
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7392.140083
+
+✖ failing tests:
+
+test at test/contact-profile-ui.test.mjs:48:1
+✖ MSGR-18.3 AC1 the header name opens the contact profile: name, Profile name + Username, the three actions and the rows in order; Verify safety number NOT shown (1332.578458ms)
+  AssertionError [ERR_ASSERTION]: every row in the shipped section
+      at TestContext.<anonymous> (file://<base>/test/contact-profile-ui.test.mjs:78:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/nickname-capability.test.mjs:1:1
+✖ test/nickname-capability.test.mjs (262.7125ms)
+  'test failed'
+
+test at test/nickname-privacy.test.mjs:1:1
+✖ test/nickname-privacy.test.mjs (228.750209ms)
+  'test failed'
+
+test at test/nickname-sync.test.mjs:1:1
+✖ test/nickname-sync.test.mjs (291.47025ms)
+  'test failed'
+
+test at test/nickname-ui.test.mjs:1:1
+✖ test/nickname-ui.test.mjs (610.10175ms)
+  'test failed'

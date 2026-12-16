@@ -73,6 +73,7 @@ import { voiceRecordBoundary } from '../dist/main/voice-record-boundary.js';
 import { createVoiceRecorder } from '../dist/main/voice-record.js';
 import { callDevicesBoundary } from '../dist/main/call-devices-boundary.js'; // MSGR-15.14-DESKTOP
 import { screenshotBoundary } from '../dist/main/screenshot-boundary.js'; // MSGR-33.11-DESKTOP
+import { nicknameBoundary } from '../dist/main/nickname-boundary.js'; // MSGR-18.6-DESKTOP
 import { createCallDevices } from '../dist/main/call-devices.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
@@ -304,7 +305,8 @@ test('the boundary tables and inline disband handlers cover the capability regis
     storiesHandlers, storyListsHandlers, storyGroupsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers,
     callHandlers, callDevicesBoundary(createCallDevices({ store: () => null, allowed: () => false, list: () => undefined, ask: async () => false,
       acquire: () => ({ dispose: () => undefined }), timer: () => () => undefined }), () => false),
-    screenshotBoundary(() => null)].map((table) => Object.keys(table)); // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set
+    screenshotBoundary(() => null), // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set
+    nicknameBoundary(() => null)].map((table) => Object.keys(table)); // MSGR-18.6-DESKTOP: nicknames.status / nicknames.set
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   const disbandHandlers = Array.from(main.matchAll(/^\s+'([^']+)': (?:async )?\(\{ ref \}\) => .*conversationDisbands\./gm), (match) => match[1]);
   assert.deepEqual(disbandHandlers, ['chats.disbandAllowed', 'chats.disband']);

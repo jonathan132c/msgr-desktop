@@ -1,0 +1,78 @@
+# Blackboard contract record for MSGR-18.6-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/nickname-contract.test.mjs pins the dependsOn entry to the production codec
+# (src/main/account-sync-codec.ts nicknameWire / nicknameEnums / nicknameOptional / nicknameNullable / nicknameFieldOrder) and
+# the retained byte-exact vectors (test/fixtures/nicknames/vectors.json), and checks the published producer record
+# (MSGR-18.5-IOS) still carries every fact required here.
+key: MSGR-18.6-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated; shapes in
+# src/main/nickname-security.ts). A contact crosses only as the chat list's opaque 32-hex row ref of a DIRECT chat.
+#   nicknames.status {ref} -> {found, nickname, original, shown}: the nickname ('' none), the name it replaces (profile name, else
+#     username, else the synced title, else Unknown) and the displayed name; read-only.
+#   nicknames.set {ref, nickname} -> {done, state}: '' removes; trimmed, then '' or 1..32 grapheme clusters; state saved | removed
+#     | unchanged | refused | unavailable. A malformed ref or a group / Note to Self refuses the whole call.
+# No aci, number, hash, conversation id or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - nicknames.status
+    - nicknames.set
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Blackboard assignment: no new exposed handoff (desktop consumes the iOS-published kind unchanged and adds no field).
+exposes: []
+
+# Blackboard assignment: dependsOn msgr-nickname-sync-v1 (producer MSGR-18.5-IOS). Every serialized name, nullable / optional
+# fact and enum spelling below is the production codec's (src/main/account-sync-codec.ts nicknameWire, nicknameNullable = [],
+# nicknameOptional = [], nicknameEnums), re-carrying the published producer facts unchanged. The mock checker evaluates these
+# field / wire facts only; the fixed key order, the lowercase-UUID peerAci, the 1..32 grapheme rule, own-aci authorization and
+# the newest-timestamp rule are proven by production-path tests (test/nickname-sync.test.mjs), never by this record.
+dependsOn:
+- name: msgr-nickname-sync-v1
+  requires:
+    fields:
+    - v
+    - nicknameSync.kind
+    - nicknameSync.timestamp
+    - nicknameSync.peerAci
+    - nicknameSync.nickname
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      nicknameSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - nicknameSync
+      nicknameSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      nicknameSync.peerAci:
+        name: peerAci
+        nullable: false
+        optional: false
+      nicknameSync.nickname:
+        name: nickname
+        nullable: false
+        optional: false
+
+consumes:
+  nicknameSync: 'msgr-nickname-sync-v1 nicknameSync {v, kind, timestamp, peerAci, nickname} written in EXACTLY that key order (byte-exact vectors: test/fixtures/nicknames/vectors.json), every field required, none nullable; peerAci a lowercase UUID; nickname '''' when removed, else 1..32 grapheme clusters after trimming. Emitted ONCE per save / remove at max(now, stored nickname:<peerAci> + 1) through account-sync.ts emit: applied locally first (the nicknameSync reducer), then one sealed own-aci sync outbox entry to this account''s OTHER devices (offline: retained); never addressed to the peer, never plaintext to the relay. Applied inbound only from this account''s own aci (sync.ts authorizes before decrypt); an equal or older timestamp per peerAci is ignored.'
+
+localState:
+  nickname: 'profile/account-state nickname:<peerAci> = [timestamp of the last change, nickname] ('''' once removed) in the existing encrypted account state (account-wide: never evicted); no record, migration or plaintext of its own'
+  resolver: 'profile.ts displayedName: nickname, then decrypted profile name, then known username, then the synced title, else Unknown; never an aci or number. chats.ts applies it to every chat row, picker contact, request and group member name (so the conversation header, contact profile title, reaction notification titles, quotes and stories read it); main.ts shownName feeds sync.ts titles and quotes.ts'
+  noLog: 'nothing in nicknames.ts, nickname-boundary.ts or contact-profile.js logs; the optional log port receives closed event names only'
+
+prerequisites:
+  contactProfile: 'MSGR-18.3-DESKTOP (blocked-by): the contact profile the Nickname row and sheet live in'
+  producer: 'MSGR-18.5-IOS (blocked-by): the published producer record of msgr-nickname-sync-v1'
+  accountSync: 'MSGR-12.11-DESKTOP: the own-device account-state transport and reducer registry the kind rides beside blockSync'
+  calls: 'named gap: calls are not built on desktop, so there is no call screen title to resolve'
+  designArtboard: 'named gap: the design of record is the claude.ai artifact JFYEPyG36XYffcSr2oavRU, not fetched by the lane; the row and sheet follow the ticket text in contact-profile.css'
+  deferredObservations: 'NOT passed here: a live phone applying this computer''s nicknameSync, a live iPhone / Android side-by-side, every OS / device / signing proof; Jira Blocks links remain the merge-order prerequisite'
