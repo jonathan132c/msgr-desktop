@@ -8,9 +8,11 @@ import { readFile } from 'node:fs/promises';
 export const storyViewerChecks = Object.freeze([
   'MSGR-23.13: the stage measures 400 x 700 px with a 24 px radius and the artboard shadow, flanked 28 px away by the 48 px round Previous story / Next story buttons; Close stories is 44 px with a 15 px radius at the top right',
   'MSGR-23.13: one 3 px bar per story, 4 px apart and 12 px from the stage edges, the current one running ds-fill over 5 s; the header has the 34 px, 12 px-radius avatar, the 14 px / 600 name, the 12 px .75 subtitle and 40 px Pause, Mute and More options',
-  'MSGR-23.13: a text story renders in the display font at 34 px / 700 on its background; a photo fills the stage (object-fit contain) with its caption at 14 px .7 opacity; the hint row reads the four chips without R reply',
-  'MSGR-23.13: from Previous story, real Tab input reaches Pause, Mute, More options, the link chip, Next story and Close stories in order, each with a visible focus ring',
+  'MSGR-23.13: a text story renders in the display font at 34 px / 700 on its background; a photo fills the stage (object-fit contain) with its caption at 14 px .7 opacity; MSGR-23.7: the hint row reads the five chips, "R reply" between "M mute" and "Esc close"',
+  'MSGR-23.13: from Previous story, real Tab input reaches Pause, Mute, More options, the link chip, (MSGR-23.7) the Reply field and the three React buttons, Next story and Close stories in order, each with a visible focus ring',
   'MSGR-23.13: under prefers-reduced-motion: reduce .ds-run resolves to animation: none at scaleX(.5)',
+  'MSGR-23.7: the Reply field is 44 px tall with a 22 px radius and a 1 px border at 35% white, the three React buttons 40 x 40 px with a 20 px radius on 12% white and an 18 px emoji, 12 px from the stage sides, 14 px from its bottom, 8 px apart; a photo caption stands above the bar',
+  'MSGR-23.7: real R input focuses the Reply field and types no r into it; while it has focus .ds-run holds its transform, and after blur it moves again',
   'MSGR-23.25: a video story (decoded frames from the controlled bridge) fills the stage like a photo: its canvas measures 400 x 700 px with object-fit contain, the caption is 14 px at .7 opacity, data-kind is video and the stage is named "Video, <caption>"',
 ]);
 
@@ -18,7 +20,7 @@ const bridge = `(() => {
   const rgba = btoa(String.fromCharCode(...new Array(16).fill(200)));
   const story = (index) => {
     const base = { schemaVersion: 1, found: true, storyRef: String(index).repeat(32), body: '', background: '', font: '', caption: '', subtitle: '2 h ago · ' + (index + 1) + ' of 3',
-      position: index + 1, total: 3, duration: 5000, hasLink: false, viewed: false, chatRef: '' };
+      position: index + 1, total: 3, duration: 5000, hasLink: false, viewed: false, chatRef: '', replyName: 'Reply to Mara…', canReply: true };
     if (index === 0) return { ...base, kind: 'text', body: 'Rent strike meeting moved to Thursday.', font: 'display', background: '#3E6B14' };
     if (index === 1) return { ...base, kind: 'text', body: 'First tomatoes of the year. Bring a bag Saturday.', font: 'display', background: '#1F5F8B', hasLink: true };
     return { ...base, kind: window.__storyVideo ? 'video' : 'photo', caption: 'Saturday market' };
@@ -30,6 +32,7 @@ const bridge = `(() => {
     if (channel === 'stories.view') return story(payload.index);
     if (channel === 'stories.media') return { schemaVersion: 1, state: 'ready', width: 2, height: 2, rgba };
     if (channel === 'stories.markViewed') return { schemaVersion: 1, done: true };
+    if (channel === 'stories.reply' || channel === 'stories.react') return { schemaVersion: 1, state: 'queued' };
     // MSGR-23.25: the video story's playback, controlled: ready at once, ONE decoded 2 x 2 frame, then nothing new.
     if (channel === 'stories.video') return { schemaVersion: 1, state: 'ready', duration: 9000, width: 2, height: 2 };
     if (channel === 'stories.frame') return window.__storyFrames++ === 0 ? { schemaVersion: 1, state: 'frame', seq: 1, position: 0, width: 2, height: 2, rgba: new Uint8Array(16).fill(200) } : none;
@@ -58,7 +61,12 @@ const measure = `(() => {
     picture: { box: L.box(by('story-picture')), fit: cs(by('story-picture')).objectFit },
     link: L.box(by('story-view-link')), textTop: L.box(text).y,
     hints: [...by('story-hints').children].map((n) => n.textContent.replace(/\\s+/g, ' ').trim()), hintSize: cs(by('story-hints')).fontSize,
-    label: stage.getAttribute('aria-label') };
+    label: stage.getAttribute('aria-label'),
+    reply: (() => {
+      const field = by('story-reply'), buttons = [...by('story-reply-bar').querySelectorAll('.dsv-react')], bar = L.box(by('story-reply-bar')), f = cs(field);
+      return { bar, field: L.box(field), radius: f.borderTopLeftRadius, border: f.borderTopWidth + ' ' + f.borderTopStyle + ' ' + f.borderTopColor, size: f.fontSize, placeholder: field.placeholder, disabled: field.disabled,
+        buttons: buttons.map((b) => ({ box: L.box(b), radius: cs(b).borderTopLeftRadius, fill: cs(b).backgroundColor, size: cs(b).fontSize, name: L.name(b) })) };
+    })() };
 })()`;
 
 /** The computed font-family serializes with double quotes where the token wrote single ones. */
@@ -100,16 +108,30 @@ export async function probeStoryViewer({ win, run, until, check, report }) {
     // Real Tab input from Previous story (focused once by script) through the viewer's controls; each Tab awaited on its focusin.
     await run(`(() => { window.__storyTabs = 0; document.getElementById('story-prev').focus(); return true; })()`, 'start story keyboard order');
     const keyboard = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       await run(`(() => { const n = ++window.__storyTabs; document.addEventListener('focusin', () => { window.__storyFocused = n; }, { once: true }); return true; })()`, 'arm story focus signal');
       wc.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
       await until(`window.__storyFocused === ${i + 1}`, `story Tab ${i + 1} moved focus`);
-      keyboard.push(await run(`(() => { const n = document.activeElement, c = getComputedStyle(n); return { id: n.id, focus: n.matches(':focus-visible'), outline: c.outlineStyle, width: c.outlineWidth }; })()`, 'story visible focus'));
+      keyboard.push(await run(`(() => { const n = document.activeElement, c = getComputedStyle(n); return { id: n.id || n.getAttribute('aria-label'), focus: n.matches(':focus-visible'), outline: c.outlineStyle, width: c.outlineWidth }; })()`, 'story visible focus'));
     }
+    // MSGR-23.7: real R input. keyDown + char + keyUp, as a keyboard delivers them: the field takes the focus and receives no 'r'; its focus holds
+    // the running bar (the computed transform stays put across 1.5 s), and a blur lets it run again.
+    await select(1, 'text story for the reply field');
+    await run(`(() => { document.activeElement && document.activeElement.blur(); window.__replyFocused = false; document.getElementById('story-reply').addEventListener('focus', () => { window.__replyFocused = true; }, { once: true }); return true; })()`, 'arm reply focus signal');
+    wc.sendInputEvent({ type: 'keyDown', keyCode: 'R' }); wc.sendInputEvent({ type: 'char', keyCode: 'r' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'R' });
+    await until('window.__replyFocused === true', 'R focused the reply field');
+    await run(frames, 'reply focused painted');
+    const sample = `(() => { const n = document.querySelector('#story-bars .ds-run'); return { transform: getComputedStyle(n).transform, held: document.getElementById('story-bars').dataset.held ?? '', active: document.activeElement.id, value: document.getElementById('story-reply').value }; })()`;
+    const heldBefore = await run(sample, 'held bar first sample');
+    await run(`new Promise((r) => setTimeout(() => r(true), 1500))`, 'a held bar is sampled again 1.5 s later');
+    const heldAfter = await run(sample, 'held bar second sample');
+    await run(`(() => { document.getElementById('story-reply').blur(); return true; })()`, 'blur the reply field');
+    await run(`new Promise((r) => setTimeout(() => r(true), 1000))`, 'a released bar runs again');
+    const released = await run(sample, 'released bar sample');
     await media('reduce');
     await select(1, 'reduced-motion text story');
     const reduced = await run(measure, 'story viewer reduced motion');
-    report.measurements.storyViewer = { text, photo, video, running, keyboard, reduced };
+    report.measurements.storyViewer = { text, photo, video, running, keyboard, reduced, held: { heldBefore, heldAfter, released } };
     const flank = (m) => Math.abs(m.stage.x - m.prev.right - 28) <= 1 && Math.abs(m.next.x - m.stage.right - 28) <= 1;
     check(storyViewerChecks[0], text.stage.w === 400 && text.stage.h === 700 && text.radius === '24px' && text.shadow === 'rgba(0, 0, 0, 0.35) 0px 24px 60px 0px'
       && [text.prev, text.next].every((b) => b.shown && b.w === 48 && b.h === 48) && text.prevRadius === '24px' && text.nextRadius === '24px' && flank(text)
@@ -124,11 +146,22 @@ export async function probeStoryViewer({ win, run, until, check, report }) {
       && text.body.tracking === '-0.4px' && unquote(text.body.family) === unquote(text.body.displayFamily) && text.textTop - text.stage.y === 230 && text.link.shown && text.label === 'First tomatoes of the year. Bring a bag Saturday.'
       && photo.kind === 'photo' && photo.picture.box.shown && photo.picture.box.w === 400 && photo.picture.box.h === 700 && photo.picture.fit === 'contain'
       && photo.caption.box.shown && photo.caption.size === '14px' && photo.caption.opacity === '0.7' && photo.label === 'Photo, Saturday market'
-      && JSON.stringify(text.hints) === JSON.stringify(['← → previous / next', 'Space pause', 'M mute', 'Esc close']) && text.hintSize === '13px', { text, photo });
-    check(storyViewerChecks[3], JSON.stringify(keyboard.map((k) => k.id)) === JSON.stringify(['story-pause', 'story-mute', 'story-more', 'story-view-link', 'story-next', 'story-close'])
+      && JSON.stringify(text.hints) === JSON.stringify(['← → previous / next', 'Space pause', 'M mute', 'R reply', 'Esc close']) && text.hintSize === '13px', { text, photo });
+    check(storyViewerChecks[3], JSON.stringify(keyboard.map((k) => k.id)) === JSON.stringify(['story-pause', 'story-mute', 'story-more', 'story-view-link', 'story-reply', 'React ❤️', 'React 😂', 'React 🔥', 'story-next', 'story-close'])
       && keyboard.every((k) => k.focus && k.outline !== 'none' && parseFloat(k.width) > 0), keyboard);
     check(storyViewerChecks[4], reduced.run !== null && reduced.run.name === 'none' && reduced.run.transform === 'matrix(0.5, 0, 0, 1, 0, 0)', reduced.run);
-    check(storyViewerChecks[5], video.kind === 'video' && video.picture.box.shown && video.picture.box.w === 400 && video.picture.box.h === 700 && video.picture.fit === 'contain'
+    // MSGR-23.7: the bar's box inside the stage (14 px up, 12 px in), the field and the buttons 8 px apart, then the photo caption above the bar.
+    const bar = text.reply, field = bar.field, [heart, laugh, fire] = bar.buttons;
+    const end = (b) => b.x + b.w, bottom = (b) => b.y + b.h;
+    const gaps = [Math.abs(laugh.box.x - end(heart.box)), Math.abs(fire.box.x - end(laugh.box)), Math.abs(heart.box.x - end(field))];
+    check(storyViewerChecks[5], field.h === 44 && bar.radius === '22px' && bar.border === '1px solid rgba(255, 255, 255, 0.35)' && bar.size === '14px' && bar.placeholder === 'Reply to Mara…' && bar.disabled === false
+      && bar.buttons.length === 3 && bar.buttons.every((b) => b.box.w === 40 && b.box.h === 40 && b.radius === '20px' && b.fill === 'rgba(255, 255, 255, 0.12)' && b.size === '18px')
+      && bar.buttons.map((b) => b.name).join('|') === 'React ❤️|React 😂|React 🔥' && Math.abs(bottom(text.stage) - bottom(bar.bar) - 14) <= 1
+      && Math.abs(bar.bar.x - text.stage.x - 12) <= 1 && Math.abs(end(text.stage) - end(bar.bar) - 12) <= 1 && gaps.every((g) => Math.abs(g - 8) <= 1)
+      && bottom(photo.caption.box) <= photo.reply.bar.y, { reply: text.reply, gaps, caption: photo.caption.box, bar: photo.reply.bar });
+    check(storyViewerChecks[6], heldBefore.active === 'story-reply' && heldBefore.value === '' && heldBefore.held === 'true' && heldAfter.transform === heldBefore.transform && heldAfter.held === 'true'
+      && released.held === '' && released.transform !== heldBefore.transform, { heldBefore, heldAfter, released });
+    check(storyViewerChecks[7], video.kind === 'video' && video.picture.box.shown && video.picture.box.w === 400 && video.picture.box.h === 700 && video.picture.fit === 'contain'
       && video.caption.box.shown && video.caption.size === '14px' && video.caption.opacity === '0.7' && video.label === 'Video, Saturday market', video);
   } finally {
     await media('no-preference');

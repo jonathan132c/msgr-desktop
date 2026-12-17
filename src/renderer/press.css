@@ -44,8 +44,8 @@
    #story-own-previous, #story-own-next and #story-own-close are the unstyled buttons of the minimal photo / video and own-story
    dialogs, which stay unstyled until MSGR-23.13-DESKTOP. MSGR-23.13-DESKTOP's story viewer (story-viewer.css): its surface buttons
    are hosts (.dsv-flank and .dsv-close inherit their --color-surface fill, .dsv-menu-item has none and shows --raised); only
-   .dsv-control and .dsv-link are declined the same way, a named gap for a follow-up: they sit on the story stage in its white
-   chrome, where --raised is illegible and no on-ink press token exists. */
+   .dsv-control and .dsv-link (and MSGR-23.7-DESKTOP's .dsv-react) are declined the same way, a named gap for a follow-up: they
+   sit on the story stage in its white chrome, where --raised is illegible and no on-ink press token exists. */
 :where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,
   .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,
   .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,

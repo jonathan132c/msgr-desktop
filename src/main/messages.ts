@@ -6,12 +6,12 @@ import { draftKey, messageKey, readAccountState, type DraftPort } from './accoun
 import type { ChatMember } from './chats.js';
 import { decodeCall, encodeCall, type CallDocument } from './call-codec.js';
 import { decodePeerDocument, encodeDistribution, encodeReceipt, encodeText, encodeTyping, linkPreviewValue, maxReceiptTimestamps, maxSendLength,
-  type ReceiptType, type TypingAction } from './messages-codec.js';
+  type PeerStoryContext, type ReceiptType, type TypingAction } from './messages-codec.js';
 import { receivedCard, storedCard } from './link-preview.js';
 import { applyPeerEdit, sendEdit } from './message-edit.js';
 import { acknowledgeText, recoverSentTexts } from './message-send-state.js';
 import { activeIn, correctGroupDevices, devicesOf, groupTypingConversation, handOffDocument, membersOf, needInstall, rosterOf, sendableGroup, settledWithin, windowed } from './messages-group.js';
-import { accountVersions, attachmentDestination, authorizeEnvelope, blockedDirect, correctDirectDevices, disbandedMessage, retainedReceiptGated, type AccountVersions } from './messages-policy.js';
+import { accountVersions, attachmentDestination, authorizeEnvelope, blockedDirect, correctDirectDevices, disbandedMessage, peerEnvelope, retainedReceiptGated, scopeOf, type AccountVersions } from './messages-policy.js';
 import { emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
@@ -27,9 +27,6 @@ export * from './messages-api.js';
 import { createStoryLane } from './story-lane.js';
 import { bundleConcurrency, draftSyncIdleMs, failedRetryMs, firstFetchWaitMs, maxFailedRetryMs, maxImmediateResends, maxOfflineRetryMs, messageIdPrefix, messageRefusals, offlineRetryMs, rememberedEnvelopes,
   rememberedSends, typingSendDeadlineMs, type EditResult, type MessagePorts, type MessageRefusal, type Messages, type SendResult, type SendState, type StoryLane } from './messages-api.js';
-
-/** A peer envelope this module decrypts: prekey / ciphertext, or `typing` (MSGR-14.23-DESKTOP) / `story` (MSGR-23.4-DESKTOP) / `call` (MSGR-15.9-DESKTOP), whose bytes are either form. */
-const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing' || e.type === 'story' || e.type === 'call';
 
 export function createMessages(ports: MessagePorts): Messages {
   let stopped = false, immediate = 0, lastSent = 0, gap = true, handled: string | null = null, pushed = 0;
@@ -50,8 +47,6 @@ export function createMessages(ports: MessagePorts): Messages {
   };
   const members = (): readonly ChatMember[] => { try { return ports.chats()?.members() ?? []; } catch { return []; } };
   const member = (rowRef: string) => (typeof rowRef === 'string' && /^[0-9a-f]{32}$/.test(rowRef) ? members().find((m) => m.row.ref === rowRef) ?? null : null);
-  const scopeOf = (m: ChatMember, own: string): [DraftScope, string] | null => (m.row.kind === 'group' ? (m.groupId ? ['group', m.groupId] : null)
-    : m.row.kind === 'noteToSelf' ? ['noteToSelf', own] : m.aci ? ['direct', m.aci] : null);
   const save = (r: Ready, progress: Progress) => writeMessagesProgress(r.store, progress); // MSGR-11.79-DESKTOP: inbox/messages-progress
 
   // Why the last deliver/deliverGroup returned false: a refused install never succeeds later (retired), offline stops a drain.
@@ -337,7 +332,7 @@ export function createMessages(ports: MessagePorts): Messages {
   }
 
   async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number, quote: string | null = null, viewOnce = false,
-    preview: StoredPreview | null = null, versions: AccountVersions | null = null, absoluteExpiry?: number) {
+    preview: StoredPreview | null = null, versions: AccountVersions | null = null, absoluteExpiry?: number, story: PeerStoryContext | null = null) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
     const r = ready(), msg = messageKey(author, timestamp);
@@ -349,7 +344,8 @@ export function createMessages(ports: MessagePorts): Messages {
     // MSGR-14.7-DESKTOP: a message this account deleted (here or on the phone, even before it arrived) is never stored again.
     if (state?.[`delete:${msg}`] !== undefined) return;
     const fresh = await history.recordMessageHistory([{ conversationId, id: msg, at: timestamp, outgoing: false,
-      text: body.slice(0, maxSendLength), expiresAt: absoluteExpiry ?? (timer > 0 ? ports.now() + timer * 1000 : null), quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}) }]);
+      text: body.slice(0, maxSendLength), expiresAt: absoluteExpiry ?? (timer > 0 ? ports.now() + timer * 1000 : null), quote, ...(viewOnce ? { viewOnce: true } : {}), ...(preview ? { preview } : {}),
+      ...(story ? { story: { authorAci: story.authorAci, timestamp: story.timestamp, excerpt: ports.storyExcerpt?.(story.timestamp) ?? '' } } : {}) }]); // MSGR-23.7-DESKTOP: a reply to THIS account's story
     if (fresh === 0) return;
     // MSGR-14.5-DESKTOP: this account's reaction to it, synced before it arrived (an out-of-order backlog), lands now.
     try { if (r && state) await replayOwnReaction(state, history, conversationId, msg, r.ctx.aci); } catch { /* fail closed: none */ }
@@ -418,7 +414,8 @@ export function createMessages(ports: MessagePorts): Messages {
           // MSGR-14.4-DESKTOP: a quote is kept as the quoted id only; its repeated text is never stored. MSGR-14.16-DESKTOP: a card
           // only when its url is one of the body's links (sanitized, its image pointer never fetched: nothing contacts the linked site).
           await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null,
-            false, doc.linkPreview ? receivedCard(doc.body, doc.linkPreview) : null);
+            false, doc.linkPreview && doc.storyContext?.authorAci !== r.ctx.aci ? receivedCard(doc.body, doc.linkPreview) : null, null, undefined,
+            doc.storyContext?.authorAci === r.ctx.aci ? doc.storyContext : null); // MSGR-23.7: a storyContext naming another author is a plain text; a reply to this account's story keeps no card
           if (doc.profileKey) await ports.learnedProfile?.(aci, doc.profileKey); if (doc.blockScreenshotters === true && verdict.group === null) await ports.screenshots()?.relearn(aci, doc.timestamp); // MSGR-33.11-DESKTOP: a text restating the requirement (no row)
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);
@@ -442,6 +439,9 @@ export function createMessages(ports: MessagePorts): Messages {
         } else if (doc?.kind === 'edit' && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.6-DESKTOP: only the ENVELOPE sender's own message, within the producer's 24 h document window (message-edit.ts).
           if (await applyPeerEdit(ports.history(), verdict.conversation, aci, doc) === 'dropped') refusal = 'unsupported';
+        } else if (doc?.kind === 'reaction' && doc.story === true && verdict.conversation !== null && verdict.group === null) {
+          // MSGR-23.7-DESKTOP: a story reaction is a system row, only when it names this account as the story's author (story-reply.ts); never a chip or a notification.
+          if (await (ports.storyReaction?.(verdict.conversation, aci, r.ctx.aci, doc) ?? 'dropped') === 'dropped') refusal = 'unsupported';
         } else if ((doc?.kind === 'reaction' || doc?.kind === 'pin') && verdict.conversation !== null && verdict.group === null) {
           // MSGR-14.5-DESKTOP / MSGR-14.8-DESKTOP: the ENVELOPE sender's reaction / pin, only to a live message of its own chat (reactions.ts, pins.ts).
           const outcome = await (doc.kind === 'reaction' ? applyPeerReaction(ports.history(), verdict.conversation, aci, r.ctx.aci, doc) : applyPeerPin(ports.history(), r.store, verdict.conversation, aci, r.ctx.aci, doc, ports.now()));

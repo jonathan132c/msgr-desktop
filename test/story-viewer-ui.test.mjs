@@ -217,9 +217,9 @@ test('MSGR-23.13 AC7: Close stories returns to Chats; the hint row has no R repl
   const { ui, chatRow } = await viewing();
   // Each chip's kbd keys, then its words (the DOM fake's textContent puts a node's own text first; the layout probe reads the real order).
   const hint = (n) => { const keys = n.children.map((k) => k.textContent).join(' '); return `${keys} ${n.textContent.slice(0, -keys.length).trim()}`; };
-  assert.deepEqual(ui.by('story-hints').children.map(hint), ['← → previous / next', 'Space pause', 'M mute', 'Esc close']);
-  assert.deepEqual(ui.by('story-hints').children.map((n) => n.children.map((k) => k.tagName)), [['KBD', 'KBD'], ['KBD'], ['KBD'], ['KBD']]);
-  assert.equal(/reply/i.test(ui.by('stories').textContent), false, 'no reply chip or reply row (the reply/react piece adds them)');
+  // MSGR-23.7-DESKTOP added the "R reply" chip between M mute and Esc close (test/story-reply-ui.test.mjs pins the reply row itself).
+  assert.deepEqual(ui.by('story-hints').children.map(hint), ['← → previous / next', 'Space pause', 'M mute', 'R reply', 'Esc close']);
+  assert.deepEqual(ui.by('story-hints').children.map((n) => n.children.map((k) => k.tagName)), [['KBD', 'KBD'], ['KBD'], ['KBD'], ['KBD'], ['KBD']]);
   for (const [id, name] of [['story-prev', 'Previous story'], ['story-next', 'Next story'], ['story-close', 'Close stories'], ['story-pause', 'Pause'], ['story-mute', 'Mute'], ['story-more', 'More options']]) {
     assert.equal(ui.by(id).getAttribute('aria-label'), name);
   }

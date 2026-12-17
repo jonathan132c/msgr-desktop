@@ -2,8 +2,11 @@
 // Story viewer (MSGR-23.13-DESKTOP): the Stories view's main area (design/msgr/DesktopStories.dc.html; story-viewer.css). A classic
 // deferred script wrapped so it adds no global; text is written with textContent only and every pointer and key action fires
 // only on a trusted event. Its only authority is the frozen window.msgr.invoke bridge over stories.open / view / markViewed / media / openLink
-// / video / frame / playback (opaque row and story refs; every word it shows is the main process's: name, subtitle, body, caption)
-// and the existing attachments.thumbnail protection-only form (messageRef '': a state word, never pixels).
+// / video / frame / playback and (MSGR-23.7-DESKTOP) stories.reply / react. Viewing sends nothing: only a trusted Enter in the Reply field (R focuses it) or a trusted
+// click on a React button asks main for ONE 1:1 envelope to the story's author; the field's focus holds the progress like Pause (blur resumes it
+// unless Pause still holds it; a video's host is held with it), and Space / arrows / M / Esc typed in the field are the field's own (Esc leaves it, never closes the viewer).
+// (opaque row and story refs; every word it shows is the main process's: name, subtitle, body, caption) and the existing
+// attachments.thumbnail protection-only form (messageRef '': a state word, never pixels).
 //   - A video story (MSGR-23.25-DESKTOP): stories.video makes main fetch, verify, decrypt and play it in a private host; this script
 //     never sees the sealed or compressed bytes (it holds no media element, object URL or network call). The bar runs over the DECODED
 //     duration main answers (not the pointer's), and the script pulls the latest decoded frame with stories.frame (one ask at a time,
@@ -36,6 +39,8 @@
   const caption = by('story-caption'), picture = by('story-picture'), failure = by('story-failure'), link = by('story-view-link'), live = by('story-live');
   const pause = by('story-pause'), mute = by('story-mute'), more = by('story-more'), menu = by('story-menu'), goChat = by('story-go-chat');
   const prevButton = by('story-prev'), nextButton = by('story-next'), close = by('story-close');
+  // MSGR-23.7-DESKTOP: the Reply field and the three React buttons (absent in a harness that predates them: the viewer then plays as before).
+  const replyBar = by('story-reply-bar'), replyField = by('story-reply'), reactButtons = replyBar ? Array.from(replyBar.querySelectorAll('.dsv-react')) : [];
   const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   // MSGR-23.13 round 2 nit declined: the tints, initials() and the tint-from-ref rule mirror stories.js / chats.js. Each renderer
@@ -50,7 +55,8 @@
 
   let rowRef = null, rowName = '', count = 0, index = 0, story = null, order = [], seq = 0, generation = 0;
   // menuHeld: an open More options menu holds the timer (apart from the user's Pause), so no story changes under it.
-  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, menuHeld = false, guard = null, asks = 0;
+  // replyHeld (MSGR-23.7): the Reply field has focus, which holds the timer apart from the user's Pause; sending / reacting are the in-flight guards.
+  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, menuHeld = false, replyHeld = false, sending = false, reacting = false, guard = null, asks = 0;
   const guardMs = 1000, frameMs = 1000 / 30;
   // A video story's host (MSGR-23.25-DESKTOP): hostRef = the story main was asked to play (stopped on every change), liveRef = it
   // answered ready, hostPaused = what the host was last told, lost = protection took it and it is asked afresh once that lifts,
@@ -61,7 +67,7 @@
   const disarm = () => { if (timer !== null) clearTimeout(timer); timer = null; };
   const arm = (ms) => {
     disarm(); remaining = ms;
-    if (paused || held || menuHeld || reduced.matches) return;
+    if (paused || held || menuHeld || replyHeld || reduced.matches) return;
     startedAt = clock();
     timer = setTimeout(() => { timer = null; next(); }, ms);
   };
@@ -83,10 +89,10 @@
     menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menuHeld = true; hold(); syncHost();
   };
   const playback = (ref, action) => bridge.invoke('stories.playback', { storyRef: ref, action }).catch(() => null);
-  // The host plays exactly while the bar runs: a Space / menu hold pauses it, releasing plays it and restarts the frame loop.
+  // The host plays exactly while the bar runs: a Space / menu / Reply-field hold pauses it, releasing plays it and restarts the frame loop.
   const syncHost = () => {
     if (liveRef === null || !story || story.storyRef !== liveRef) return;
-    const want = paused || menuHeld;
+    const want = paused || menuHeld || replyHeld;
     if (want === hostPaused) return;
     hostPaused = want;
     // The host's answer is the truth: a refused command leaves the host where it was, so the next sync asks again.
@@ -112,8 +118,19 @@
     for (const n of [subtitle, body, caption]) n.textContent = '';
     delete root.dataset.kind; link.hidden = true; shutMenu();
   };
+  // The reply field's focus holds the bars (data-held, the CSS pause) and the timer; blur resumes what was left unless Pause / the menu / a hidden page still holds it.
+  const setReplyHeld = (on) => {
+    if (replyHeld === on) return;
+    replyHeld = on;
+    if (on) { hold(); bars.dataset.held = 'true'; syncHost(); return; }
+    delete bars.dataset.held;
+    if (owed() && !paused) arm(remaining);
+    syncHost();
+  };
   const clear = () => {
     generation++; disarm(); endVideo(); rowRef = null; story = null; count = 0;
+    if (replyField) { replyField.value = ''; if (document.activeElement === replyField) replyField.blur(); }
+    replyHeld = false; delete bars.dataset.held;
     resetStage(); root.dataset.state = 'empty';
     for (const n of [name, avatar]) n.textContent = '';
     failure.hidden = true;
@@ -169,7 +186,7 @@
     pulling = ticket;
     try {
       const stale = () => token !== generation || ticket !== asks || document.hidden;
-      if (stale() || paused || menuHeld) return; // a held host asks nothing; releasing it kicks the loop again
+      if (stale() || paused || menuHeld || replyHeld) return; // a held host asks nothing; releasing it kicks the loop again
       const f = await bridge.invoke('stories.frame', { storyRef: s.storyRef, after: vseq }).catch(() => null);
       if (stale()) { f?.rgba?.fill(0); return; }
       if (f === null || f.state === 'protected') { lost = true; scrub(); watch(token, s); return; }
@@ -177,7 +194,7 @@
       // The host crashed, hung or failed to decode after it loaded: the failure card, and the next story 5 s later.
       if (f.state === 'failed') { endVideo(); fail(); return; }
       if (f.state === 'frame' && f.seq > vseq) { vseq = f.seq; paintFrame(f); picture.hidden = false; }
-      if (!(paused || menuHeld)) frameTimer = setTimeout(() => { frameTimer = null; void pull(token, s, ticket); }, frameMs);
+      if (!(paused || menuHeld || replyHeld)) frameTimer = setTimeout(() => { frameTimer = null; void pull(token, s, ticket); }, frameMs);
     } finally { if (pulling === ticket) pulling = 0; }
   };
   const kick = () => { if (liveRef !== null && story && frameTimer === null && pulling !== asks && !document.hidden) void pull(generation, story, asks); };
@@ -206,6 +223,18 @@
     if (token !== generation || mine !== asks || document.hidden) return; // superseded, or hidden meanwhile (shown again asks afresh)
     if (m && m.state === 'ready') { paintPicture(m); picture.hidden = false; watch(token, s); } else fail();
   };
+  // MSGR-23.7: per story the field is cleared, named by main's placeholder ("Reply to <first name>…") and enabled only when main says the author can be replied to.
+  const paintReply = (s) => {
+    if (!replyBar || !replyField) return;
+    replyField.value = '';
+    const name = typeof s.replyName === 'string' ? s.replyName : '', can = s.canReply === true;
+    replyField.placeholder = name || 'Reply…';
+    replyField.setAttribute('aria-label', name ? name.slice(0, -1) : 'Reply to this story');
+    if (!can && document.activeElement === replyField) { replyField.blur(); setReplyHeld(false); } // a disabled field never reports its own blur
+    replyField.disabled = !can;
+    for (const b of reactButtons) b.disabled = !can;
+    if (can) delete replyBar.dataset.disabled; else replyBar.dataset.disabled = 'true';
+  };
   const show = async (i) => {
     const token = ++generation;
     disarm(); endVideo(); // the previous story's host stops before anything else is shown or asked
@@ -225,6 +254,7 @@
     stage.setAttribute('aria-label', s.kind === 'text' ? s.body : `${s.kind === 'photo' ? 'Photo' : 'Video'}${s.caption ? `, ${s.caption}` : ''}`);
     scrub(); failure.hidden = true; link.hidden = !s.hasLink; shutMenu();
     goChat.disabled = s.chatRef === '';
+    paintReply(s);
     paintBars(s, s.kind === 'video' ? null : s.duration);
     say(`${rowName}, ${s.position} of ${s.total}`);
     if (!s.viewed) void bridge.invoke('stories.markViewed', { storyRef: s.storyRef }).catch(() => null);
@@ -294,7 +324,7 @@
   }));
   link.addEventListener('click', trusted(() => { if (story) void bridge.invoke('stories.openLink', { storyRef: story.storyRef }).catch(() => null); }));
   stage.addEventListener('click', trusted((event) => {
-    for (let at = event.target; at && at !== stage; at = at.parentNode) if (at.tagName === 'BUTTON' || at.getAttribute?.('role') === 'menu') return;
+    for (let at = event.target; at && at !== stage; at = at.parentNode) if (at.tagName === 'BUTTON' || at.tagName === 'INPUT' || at.id === 'story-reply-bar' || at.getAttribute?.('role') === 'menu') return;
     const rect = stage.getBoundingClientRect();
     if (event.clientX - rect.left < rect.width / 3) prev(); else next();
   }));
@@ -312,7 +342,39 @@
     // it is ONE toggle. Only an item of the open More menu keeps Space as its activation.
     else if (event.key === ' ' && !(at?.getAttribute?.('role') === 'menuitem' && !menu.hidden)) { event.preventDefault(); setPaused(!paused); }
     else if (event.key === 'm' || event.key === 'M') toggleMute();
+    // R focuses the Reply field; preventDefault keeps the 'r' itself out of it (Chromium delivers a key's character to the field that gains focus during it).
+    else if ((event.key === 'r' || event.key === 'R') && !event.ctrlKey && !event.metaKey && !event.altKey && story !== null && replyField && !replyField.disabled) { event.preventDefault(); replyField.focus(); }
   });
+  // MSGR-23.7: the field and the buttons. Only a trusted Enter (not while composing, not modified) with text sends ONE reply; only a trusted click on a button reacts.
+  const said = { queued: 'Reply sent', waiting: 'Reply will send when you are online', held: 'Reply held until the safety number is accepted' };
+  const sendReply = async () => {
+    const s = story, text = replyField.value;
+    if (s === null || sending || text.trim() === '') return;
+    sending = true; replyBar.setAttribute('aria-busy', 'true');
+    const answer = await bridge.invoke('stories.reply', { storyRef: s.storyRef, text }).catch(() => null);
+    sending = false; replyBar.removeAttribute('aria-busy');
+    const state = answer && typeof answer.state === 'string' ? answer.state : 'unavailable';
+    if (Object.hasOwn(said, state)) { if (story === s) replyField.value = ''; say(said[state]); } else say("Couldn't send your reply");
+  };
+  const sendReact = async (emoji) => {
+    const s = story;
+    if (s === null || reacting) return;
+    reacting = true; replyBar.setAttribute('aria-busy', 'true');
+    const answer = await bridge.invoke('stories.react', { storyRef: s.storyRef, emoji }).catch(() => null);
+    reacting = false; if (!sending) replyBar.removeAttribute('aria-busy');
+    const state = answer && typeof answer.state === 'string' ? answer.state : 'unavailable';
+    say(Object.hasOwn(said, state) ? `Reacted ${emoji}` : "Couldn't send your reaction");
+  };
+  if (replyBar && replyField) {
+    replyField.addEventListener('focus', () => setReplyHeld(true));
+    replyField.addEventListener('blur', () => setReplyHeld(false));
+    replyField.addEventListener('keydown', (event) => {
+      if (!event.isTrusted) return;
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation?.(); replyField.blur(); return; } // leaves the field, never closes the viewer
+      if (event.key === 'Enter' && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); void sendReply(); }
+    });
+    for (const b of reactButtons) b.addEventListener('click', trusted(() => { void sendReact(b.dataset.emoji ?? ''); }));
+  }
   document.addEventListener('visibilitychange', () => {
     // Hidden: the timer holds and a painted photo is wiped at once (a playing video is stopped); shown again: the timer resumes and a
     // photo is asked afresh (a video is asked afresh too, from its start, and re-arms its bar).

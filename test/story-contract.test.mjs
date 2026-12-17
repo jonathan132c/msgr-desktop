@@ -26,7 +26,7 @@ const vector = (name) => { const v = schema.get(name); assert.ok(v, `docs/conten
 
 test('MSGR-23.4: docs/content-schema.md carries exactly the producer\'s four story vectors', () => {
   // MSGR-22.3-DESKTOP: the file also carries the typing-*-group vectors (message-contract.test.mjs pins those).
-  assert.deepEqual([...schema.keys()].filter((name) => name.startsWith('story-')), storyNames);
+  assert.deepEqual([...schema.keys()].filter((name) => name.startsWith('story-') && name !== 'story-reply' && name !== 'story-reaction'), storyNames); // MSGR-23.7 adds the reply / reaction vectors
   assert.equal(vector('story-text').attrs, 'bytes=189 padded=320');
   assert.equal(vector('story-photo-group').attrs, 'bytes=406 padded=480');
   for (const name of ['story-text-and-attachment', 'story-http-link']) assert.equal(vector(name).attrs, 'decode=unsupported kind=story');
@@ -177,7 +177,8 @@ test('MSGR-23.20: the contract record declares the story send side against the d
   assert.deepEqual(envelope.requires.wire.type.enum, [...envelopeTypes]); assert.equal(kind.name, 'content-document-story');
   assert.deepEqual(kind.requires.fields, Object.keys(storyWire));
   assert.deepEqual(kind.requires.vectors, storyNames, 'the same four vectors: no fifth story vector is added');
-  assert.deepEqual([...schema.keys()].filter((name) => name.startsWith('story-')), storyNames);
+  // MSGR-23.7-DESKTOP's story-reply / story-reaction are text / reaction vectors (test/story-reply-contract.test.mjs), not story-kind ones.
+  assert.deepEqual([...schema.keys()].filter((name) => name.startsWith('story-') && name !== 'story-reply' && name !== 'story-reaction'), storyNames);
   // The declared order is the order encodeStory emits (read back from its bytes, every optional field present).
   const emitted = JSON.parse(unpad(codec.encodeStory(1, story, { caption: 'c', link: 'https://example.org' })).toString('utf8'));
   assert.deepEqual(record.sendSide.fieldOrder, Object.keys(emitted)); assert.deepEqual(record.sendSide.textFieldOrder, Object.keys(emitted.text));

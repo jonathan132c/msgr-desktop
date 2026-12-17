@@ -45,6 +45,16 @@ export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_0
   for (const id of ['chat-rows', 'conversation-back', 'details-toggle', 'details-close', ...workspaceIds]) workspace.appendChild(dom.element('div', { id }));
   for (const node of [rail, workspace, column, live, main]) dom.body.appendChild(node);
   if (viewer) dom.body.appendChild(dom.parse(html, '<p id="story-live"', 'p'));
+  // MSGR-23.7-DESKTOP: the Reply field's own focus / blur (a browser's focus() fires 'focus' on the field, blur() fires 'blur'; the shared DOM fake's
+  // focus() fires nothing, and other suites rely on that) and querySelectorAll for the bar's React buttons (class selectors only).
+  const replyBar = dom.byId.get('story-reply-bar'), replyField = dom.byId.get('story-reply');
+  if (replyBar && replyField) {
+    replyBar.querySelectorAll = (selector) => dom.all(replyBar).filter((n) => selector.startsWith('.') && n.className.split(' ').includes(selector.slice(1)));
+    const emit = (type) => { const event = { type, target: replyField, isTrusted: true, defaultPrevented: false, preventDefault() {} }; for (const fn of replyField.listeners[type] ?? []) fn(event); };
+    replyField.value = ''; replyField.placeholder = '';
+    replyField.focus = () => { if (dom.document.activeElement !== replyField) { dom.document.activeElement = replyField; emit('focus'); } };
+    replyField.blur = () => { if (dom.document.activeElement === replyField) { dom.document.activeElement = null; emit('blur'); } };
+  }
   dom.body.dataset.view = 'link';
   // The document's keyboard / visibility listeners (the DOM fake routes only 'scroll' to the document).
   const documentListeners = {}, addDocumentListener = dom.document.addEventListener;
@@ -98,8 +108,8 @@ export async function loadStoriesUi({ seed = [], snapshot, titles, now = 1_800_0
     renderer.now = end;
   };
   /** A keydown the document's listeners receive (target: body); `untrusted` = script-made. */
-  const key = async (k, { untrusted = false, target = dom.body } = {}) => {
-    const event = { type: 'keydown', key: k, target, isTrusted: !untrusted, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const key = async (k, { untrusted = false, target = dom.body, ...fields } = {}) => { // MSGR-23.7-DESKTOP: `fields` (ctrlKey, metaKey, altKey, isComposing...)
+    const event = { type: 'keydown', key: k, target, isTrusted: !untrusted, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...fields };
     for (const fn of documentListeners.keydown ?? []) fn(event);
     await idle(`key ${k}`);
     return event;

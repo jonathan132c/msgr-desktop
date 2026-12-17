@@ -130,6 +130,17 @@ export const textWire = Object.freeze({ v: 'v', 'text.kind': 'kind', 'text.times
   'text.expireTimerSeconds': 'expireTimerSeconds', 'text.quote': 'quote' } as const);
 export const textOptional = Object.freeze(['text.expireTimerSeconds', 'text.quote'] as const);
 /**
+ * MSGR-23.7-DESKTOP: the text's optional `storyContext {authorAci, timestamp}` (a reply to that author's story; msgr-ios MSGR-23.6-IOS owns
+ * the send-side bytes, vector `story-reply`) and the reaction's optional `story: true` (vector `story-reaction`), kept apart from the
+ * 14.1 / 14.5 wires their contracts pin. A document carrying either is written in canonicalJson's sorted-key form, as iOS writes it.
+ */
+export const storyContextWire = Object.freeze({ 'text.storyContext': 'storyContext', 'storyContext.authorAci': 'authorAci', 'storyContext.timestamp': 'timestamp' } as const);
+export const storyContextOptional = Object.freeze(['text.storyContext'] as const);
+export const reactionStoryWire = Object.freeze({ 'reaction.story': 'story' } as const);
+export const reactionStoryOptional = Object.freeze(['reaction.story'] as const);
+/** The story a text replies to: its author's aci and its content timestamp. */
+export type PeerStoryContext = Readonly<{ authorAci: string; timestamp: number }>;
+/**
  * MSGR-14.16-DESKTOP: the text's optional linkPreview field and the card's own fields (contract field -> serialized name),
  * kept apart from the 14.1 / 14.4 textWire their contracts pin; only `url` is required inside a card, none is nullable.
  */
@@ -150,12 +161,15 @@ import { profileKey } from './profile-codec.js';
 
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview; profileKey?: string;
   /** MSGR-33.11-DESKTOP: present (true) only when the sender's text restated its screenshot requirement. */
-  blockScreenshotters?: true }>;
+  blockScreenshotters?: true;
+  /** MSGR-23.7-DESKTOP: present only when the text replies to a story (strict: exactly {authorAci lowercase uuid, timestamp integer}). */
+  storyContext?: PeerStoryContext }>;
 /** MSGR-22.3-DESKTOP: `groupId` present only when the document names a group (a safe groupKey segment). */
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number; groupId?: string }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
-export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
+/** MSGR-23.7-DESKTOP: `story: true` names a STORY (not a message) as the target; absent reads false. */
+export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean; story?: true }>;
 export type PeerPin = Readonly<{ kind: 'pin'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; unpin: boolean }>;
 /** MSGR-33.14-DESKTOP: the group-disband hint (msgr-android MSGR-33.13-ANDROID); a receiver acts only after the relay's own 404. */
 export const groupDisbandKind = 'groupDisband';
@@ -249,13 +263,14 @@ export function encodeMediaStory(timestamp: number, file: AttachmentFile): Buffe
  * carrying a link preview card); throws on an empty or oversized body, a bad timer, quote or card.
  */
 export function encodeText(timestamp: number, body: string, expireTimerSeconds = 0, quote: PeerQuote | null = null, linkPreview: PeerLinkPreview | null = null,
-  shots = false): Buffer {
+  shots = false, storyContext: PeerStoryContext | null = null): Buffer {
   if (!count(timestamp) || typeof body !== 'string' || body.trim() === '' || body.length > maxSendLength || !count(expireTimerSeconds)) throw new Error('text refused');
   const q = quote === null ? null : asQuote(quote);
   if (quote !== null && (q === null || q.text.length > maxSendLength)) throw new Error('text refused');
+  if (storyContext !== null && !(isLowerUuid(storyContext.authorAci) && count(storyContext.timestamp))) throw new Error('text refused');
   const doc = { v: syncDocumentVersion, kind: textKind, timestamp, body, ...(expireTimerSeconds > 0 ? { expireTimerSeconds } : {}),
     ...(q ? { quote: { timestamp: q.timestamp, authorAci: q.authorAci, text: q.text } } : {}), ...(linkPreview ? { linkPreview: linkPreviewValue(linkPreview) } : {}),
-    ...(shots ? { blockScreenshotters: true } : {}) };
+    ...(shots ? { blockScreenshotters: true } : {}), ...(storyContext ? { storyContext: { authorAci: storyContext.authorAci, timestamp: storyContext.timestamp } } : {}) };
   return pad(Buffer.from(canonicalJson(doc), 'utf8'));
 }
 
@@ -308,9 +323,10 @@ export const emojiBounded = (v: unknown): v is string => typeof v === 'string' &
  * MSGR-14.5-DESKTOP: the padded canonical bytes of one reaction to the message (targetTimestamp, targetAuthorAci); `remove`
  * is always written. Throws on a bad timestamp, author or emoji.
  */
-export function encodeReaction(timestamp: number, targetTimestamp: number, targetAuthorAci: string, emoji: string, remove: boolean): Buffer {
-  if (!count(timestamp) || !count(targetTimestamp) || !isLowerUuid(targetAuthorAci) || !emojiBounded(emoji) || typeof remove !== 'boolean') throw new Error('reaction refused');
-  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: reactionKind, timestamp, targetTimestamp, targetAuthorAci, emoji, remove }), 'utf8'));
+export function encodeReaction(timestamp: number, targetTimestamp: number, targetAuthorAci: string, emoji: string, remove: boolean, story = false): Buffer {
+  if (!count(timestamp) || !count(targetTimestamp) || !isLowerUuid(targetAuthorAci) || !emojiBounded(emoji) || typeof remove !== 'boolean' || typeof story !== 'boolean') throw new Error('reaction refused');
+  // MSGR-23.7-DESKTOP: `story: true` only when true, so every message reaction keeps its bytes.
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: reactionKind, timestamp, targetTimestamp, targetAuthorAci, emoji, remove, ...(story ? { story: true } : {}) }), 'utf8'));
 }
 
 /** MSGR-14.8-DESKTOP: the padded canonical bytes of one pin (or, `unpin`, unpin) of the message (targetTimestamp, targetAuthorAci). */
@@ -338,8 +354,12 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     // MSGR-14.16-DESKTOP: a bad card is dropped, never the text (tolerant, unlike the quote).
     const linkPreview = value.linkPreview === undefined ? null : readLinkPreview(value.linkPreview);
     const key = profileKey(value.profileKey);
+    // MSGR-23.7-DESKTOP: a present storyContext must be exactly {authorAci lowercase uuid, timestamp integer}, else the text is Unsupported WHOLE (the producer's rule).
+    const sc = value.storyContext;
+    if (sc !== undefined && !(isObject(sc) && isLowerUuid(sc.authorAci) && count(sc.timestamp))) return null;
     return Object.freeze({ kind: 'text', timestamp: value.timestamp, body: value.body, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer,
       ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(key ? { profileKey: key } : {}),
+      ...(sc !== undefined ? { storyContext: Object.freeze({ authorAci: (sc as { authorAci: string }).authorAci, timestamp: (sc as { timestamp: number }).timestamp }) } : {}),
       ...(value.blockScreenshotters === true ? { blockScreenshotters: true as const } : {}) });
   }
   if (value.kind === screenshotPolicyKind) {
@@ -370,8 +390,11 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   }
   if (value.kind === reactionKind) {
     const remove = value.remove === undefined ? false : value.remove;
-    if (!count(value.timestamp) || !count(value.targetTimestamp) || !isLowerUuid(value.targetAuthorAci) || !emojiBounded(value.emoji) || typeof remove !== 'boolean') return null;
-    return Object.freeze({ kind: 'reaction', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, emoji: value.emoji, remove });
+    // MSGR-23.7-DESKTOP: a present `story` must be a boolean (else Unsupported); absent reads false.
+    if (!count(value.timestamp) || !count(value.targetTimestamp) || !isLowerUuid(value.targetAuthorAci) || !emojiBounded(value.emoji) || typeof remove !== 'boolean'
+      || !(value.story === undefined || typeof value.story === 'boolean')) return null;
+    return Object.freeze({ kind: 'reaction', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, emoji: value.emoji, remove,
+      ...(value.story === true ? { story: true as const } : {}) });
   }
   if (value.kind === pinKind) {
     const unpin = value.unpin === undefined ? false : value.unpin;

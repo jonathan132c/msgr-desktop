@@ -10,6 +10,8 @@ import type { StoryViewer } from './stories-viewer.js';
  *   - stories.media {storyRef} -> {state, width, height, rgba}: pixels only for `ready`; every other state carries none, and the
  *     answered RGBA buffer is zeroed once encoded.
  *   - stories.openLink {storyRef} -> {opened}.
+ *   - stories.reply {storyRef, text} / stories.react {storyRef, emoji} -> {state queued | waiting | held | unsupported | unavailable}
+ *     (MSGR-23.7-DESKTOP): the ONLY sending channels here; each is ONE 1:1 envelope to the story's author (story-reply.ts), never the group.
  *   - stories.video {storyRef} -> {state, duration, width, height} / stories.frame {storyRef, after} -> {state, seq, position, width, height, rgba}
  *     / stories.playback {storyRef, action} -> {done, paused, muted} (MSGR-23.25-DESKTOP): a video story's private playback. Only a DECODED
  *     frame of the playback host crosses (bounded RGBA bytes, a state word otherwise); the sealed bytes and the compressed plaintext never
@@ -19,11 +21,12 @@ import type { StoryViewer } from './stories-viewer.js';
  * the empty form. Nothing logs.
  */
 const notFound = Object.freeze({ schemaVersion: 1, found: false, storyRef: '', kind: '', body: '', background: '', font: '', caption: '', subtitle: '',
-  position: 0, total: 0, duration: 0, hasLink: false, viewed: false, chatRef: '' });
+  position: 0, total: 0, duration: 0, hasLink: false, viewed: false, chatRef: '', replyName: '', canReply: false });
 const refused = () => new Error('stories refused');
 
 export function storyViewerBoundary(service: () => StoryViewer | null)
-  : CapabilityHandlersFor<'stories.open' | 'stories.view' | 'stories.markViewed' | 'stories.media' | 'stories.openLink' | 'stories.video' | 'stories.frame' | 'stories.playback'> {
+  : CapabilityHandlersFor<'stories.open' | 'stories.view' | 'stories.markViewed' | 'stories.media' | 'stories.openLink' | 'stories.reply' | 'stories.react'
+    | 'stories.video' | 'stories.frame' | 'stories.playback'> {
   const guard = async <T>(work: () => Promise<T> | T): Promise<T> => { try { return await work(); } catch { throw refused(); } };
   return Object.freeze({
     'stories.open': ({ ref }) => {
@@ -50,6 +53,15 @@ export function storyViewerBoundary(service: () => StoryViewer | null)
     'stories.openLink': async ({ storyRef }) => {
       const s = service();
       return { schemaVersion: 1, opened: s ? await guard(() => s.openLink(storyRef)) : false };
+    },
+    // MSGR-23.7-DESKTOP: the only two channels that send; one 1:1 envelope to the author, only on an explicit Enter / click. No service = unavailable.
+    'stories.reply': async ({ storyRef, text }) => {
+      const s = service();
+      return { schemaVersion: 1, state: s ? await guard(() => s.reply(storyRef, text)) : 'unavailable' };
+    },
+    'stories.react': async ({ storyRef, emoji }) => {
+      const s = service();
+      return { schemaVersion: 1, state: s ? await guard(() => s.react(storyRef, emoji)) : 'unavailable' };
     },
     'stories.video': async ({ storyRef }) => {
       const s = service();
