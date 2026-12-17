@@ -146,7 +146,10 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-15.5-DESKTOP: the invite services (admin, joiner, sealed records) and their boundary main.ts composes at launch, and the renderer script.
   'src/main/groups-invite.ts', 'src/main/groups-join.ts', 'src/main/groups-invite-records.ts', 'src/main/groups-invite-boundary.ts', 'src/renderer/group-invite.js',
   // MSGR-23.13-DESKTOP: the story viewer service, its shapes and boundary main.ts composes at launch, and its script and theme file.
-  'src/main/stories-viewer.ts', 'src/main/stories-viewer-boundary.ts', 'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css']);
+  'src/main/stories-viewer.ts', 'src/main/stories-viewer-boundary.ts', 'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css',
+  // MSGR-23.25-DESKTOP: a video story's private playback: the controller, its Electron host (a hidden sandboxed window in its own in-memory partition),
+  // the host page and its preload, which main.ts composes at launch.
+  'src/main/story-video.ts', 'src/main/story-video-electron.ts', 'src/renderer/story-video-media.html', 'src/renderer/story-video-media.js', 'src/preload/story-video-media.cjs']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

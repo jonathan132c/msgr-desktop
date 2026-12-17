@@ -679,6 +679,9 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const storyViewer = await readFile(new URL('contracts/msgr-23-13-desktop.yaml', root), 'utf8');
   const storyViewerList = own([...(storyViewer.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(storyViewerList, ['stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink']);
+  // MSGR-23.25-DESKTOP: a video story's private playback, appended after them.
+  const storyVideo = await readFile(new URL('contracts/msgr-23-25-desktop.yaml', root), 'utf8');
+  assert.deepEqual(own([...(storyVideo.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['stories.video', 'stories.frame', 'stories.playback']);
   const nicknamesRecord = await readFile(new URL('contracts/msgr-18-6-desktop.yaml', root), 'utf8'); // MSGR-18.6-DESKTOP: a direct contact's private nickname
   assert.deepEqual(own([...(nicknamesRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['nicknames.status', 'nicknames.set']);
   // MSGR-15.9-DESKTOP: voice calls.

@@ -83,7 +83,7 @@ import { storiesBoundary } from './stories-boundary.js';
 import { storyMedia } from './story-media.js';
 import { createStoryPoster } from './stories-post.js';
 import { createStoryLists } from './story-lists.js'; import { createStoryGroups } from './story-groups.js'; // MSGR-23.10-DESKTOP: group audiences
-import { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js'; import { createStoryViewer } from './stories-viewer.js'; import { storyViewerBoundary } from './stories-viewer-boundary.js';
+import { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js'; import { createStoryViewer } from './stories-viewer.js'; import { storyViewerBoundary } from './stories-viewer-boundary.js'; import { electronStoryVideo } from './story-video-electron.js';
 import { createPrivacy } from './privacy.js';
 import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
@@ -430,7 +430,7 @@ const voiceRecorder = createVoiceRecorder({
   now: () => performance.now(),
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
 });
-function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); callDevices.protect(); }
+function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); callDevices.protect(); storyVideo.protect(); }
 function revalidateVoice(): void { voiceRecorder.revalidate(); voice.revalidate(); callDevices.revalidate(); }
 // Disappearing messages (MSGR-14.9-DESKTOP): the ONE expiry scheduler, at launch (composeLink awaits it BEFORE the link flow exists,
 // so nothing reports linked, and no workspace, chat list or transcript shows, until what expired while closed is purged) and every minute on
@@ -445,7 +445,7 @@ const ownStoryMedia = storyMedia(() => openStore, ownAci, () => stories, Date.no
 const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members(), lists: () => storyLists, groups: () => storyGroups,
   media: { upload: (ref) => attachments.storyUpload(ref), save: ownStoryMedia.save, saveText: ownStoryMedia.saveText },
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
-const storyViewer = createStoryViewer({ stories: () => stories, now: Date.now, members: () => chats.members(), media, allowed: () => protection.revealAllowed(), download: async (id, size, signal) => { const auth = deviceAuth(); if (!auth) throw new Error('unlinked'); return signedTransfer().get(await attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))).downloadUrl(auth, id), size, signal); }, open: (url) => shell.openExternal(url), monotonic: () => performance.now() }); // MSGR-23.13-DESKTOP: viewed is marked only locally; a photo comes over the MSGR-14.10 attachment routes
+const storyVideo = electronStoryVideo(), storyViewer = createStoryViewer({ stories: () => stories, now: Date.now, members: () => chats.members(), media, video: storyVideo, allowed: () => protection.revealAllowed(), download: async (id, size, signal) => { const auth = deviceAuth(); if (!auth) throw new Error('unlinked'); return signedTransfer().get(await attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))).downloadUrl(auth, id), size, signal); }, open: (url) => shell.openExternal(url), monotonic: () => performance.now() }); // MSGR-23.13-DESKTOP: viewed is marked only locally; a photo comes over the MSGR-14.10 attachment routes; MSGR-23.25-DESKTOP: a video's plaintext goes only to the private playback host (protectVoice stops it)
 // The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
 // ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
 const privacy = createPrivacy({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,

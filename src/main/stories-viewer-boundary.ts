@@ -10,6 +10,11 @@ import type { StoryViewer } from './stories-viewer.js';
  *   - stories.media {storyRef} -> {state, width, height, rgba}: pixels only for `ready`; every other state carries none, and the
  *     answered RGBA buffer is zeroed once encoded.
  *   - stories.openLink {storyRef} -> {opened}.
+ *   - stories.video {storyRef} -> {state, duration, width, height} / stories.frame {storyRef, after} -> {state, seq, position, width, height, rgba}
+ *     / stories.playback {storyRef, action} -> {done, paused, muted} (MSGR-23.25-DESKTOP): a video story's private playback. Only a DECODED
+ *     frame of the playback host crosses (bounded RGBA bytes, a state word otherwise); the sealed bytes and the compressed plaintext never
+ *     do. The frame answer is a COPY of main's latest frame slot. RESIDUAL: that copy travels as an IPC value main cannot zero after
+ *     ipcMain.handle returns, so it is garbage-collected, not zeroed (as the declined group-story base64 residual).
  * An unknown story ref refuses the whole call ('stories refused', no detail). Without a service (unlinked) every call answers
  * the empty form. Nothing logs.
  */
@@ -18,7 +23,7 @@ const notFound = Object.freeze({ schemaVersion: 1, found: false, storyRef: '', k
 const refused = () => new Error('stories refused');
 
 export function storyViewerBoundary(service: () => StoryViewer | null)
-  : CapabilityHandlersFor<'stories.open' | 'stories.view' | 'stories.markViewed' | 'stories.media' | 'stories.openLink'> {
+  : CapabilityHandlersFor<'stories.open' | 'stories.view' | 'stories.markViewed' | 'stories.media' | 'stories.openLink' | 'stories.video' | 'stories.frame' | 'stories.playback'> {
   const guard = async <T>(work: () => Promise<T> | T): Promise<T> => { try { return await work(); } catch { throw refused(); } };
   return Object.freeze({
     'stories.open': ({ ref }) => {
@@ -45,6 +50,23 @@ export function storyViewerBoundary(service: () => StoryViewer | null)
     'stories.openLink': async ({ storyRef }) => {
       const s = service();
       return { schemaVersion: 1, opened: s ? await guard(() => s.openLink(storyRef)) : false };
+    },
+    'stories.video': async ({ storyRef }) => {
+      const s = service();
+      const a = s ? await guard(() => s.video(storyRef)) : null;
+      if (!a || a.state !== 'ready') return { schemaVersion: 1, state: a?.state ?? 'none', duration: 0, width: 0, height: 0 };
+      return { schemaVersion: 1, state: 'ready', duration: a.duration, width: a.width, height: a.height };
+    },
+    'stories.frame': async ({ storyRef, after }) => {
+      const s = service();
+      const f = s ? await guard(() => s.frame(storyRef, after)) : null;
+      if (!f || f.state !== 'frame') return { schemaVersion: 1, state: f?.state ?? 'none', seq: 0, position: 0, width: 0, height: 0, rgba: new Uint8Array(0) };
+      return { schemaVersion: 1, state: 'frame', seq: f.seq, position: f.position, width: f.width, height: f.height, rgba: Uint8Array.from(f.rgba) };
+    },
+    'stories.playback': async ({ storyRef, action }) => {
+      const s = service();
+      const p = s ? await guard(() => s.playback(storyRef, action as 'play' | 'pause' | 'mute' | 'unmute' | 'stop')) : null;
+      return { schemaVersion: 1, done: p?.done ?? false, paused: p?.paused ?? false, muted: p?.muted ?? false };
     },
   });
 }

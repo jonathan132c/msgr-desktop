@@ -11,6 +11,7 @@ export const storyViewerChecks = Object.freeze([
   'MSGR-23.13: a text story renders in the display font at 34 px / 700 on its background; a photo fills the stage (object-fit contain) with its caption at 14 px .7 opacity; the hint row reads the four chips without R reply',
   'MSGR-23.13: from Previous story, real Tab input reaches Pause, Mute, More options, the link chip, Next story and Close stories in order, each with a visible focus ring',
   'MSGR-23.13: under prefers-reduced-motion: reduce .ds-run resolves to animation: none at scaleX(.5)',
+  'MSGR-23.25: a video story (decoded frames from the controlled bridge) fills the stage like a photo: its canvas measures 400 x 700 px with object-fit contain, the caption is 14 px at .7 opacity, data-kind is video and the stage is named "Video, <caption>"',
 ]);
 
 const bridge = `(() => {
@@ -20,14 +21,19 @@ const bridge = `(() => {
       position: index + 1, total: 3, duration: 5000, hasLink: false, viewed: false, chatRef: '' };
     if (index === 0) return { ...base, kind: 'text', body: 'Rent strike meeting moved to Thursday.', font: 'display', background: '#3E6B14' };
     if (index === 1) return { ...base, kind: 'text', body: 'First tomatoes of the year. Bring a bag Saturday.', font: 'display', background: '#1F5F8B', hasLink: true };
-    return { ...base, kind: 'photo', caption: 'Saturday market' };
+    return { ...base, kind: window.__storyVideo ? 'video' : 'photo', caption: 'Saturday market' };
   };
-  window.__storyStart = 1;
+  window.__storyStart = 1; window.__storyVideo = false; window.__storyFrames = 0;
+  const none = { schemaVersion: 1, state: 'none', seq: 0, position: 0, width: 0, height: 0, rgba: new Uint8Array(0) };
   window.msgr = Object.freeze({ invoke: async (channel, payload) => {
     if (channel === 'stories.open') return { schemaVersion: 1, found: true, name: 'Mara Okafor', count: 3, start: window.__storyStart };
     if (channel === 'stories.view') return story(payload.index);
     if (channel === 'stories.media') return { schemaVersion: 1, state: 'ready', width: 2, height: 2, rgba };
     if (channel === 'stories.markViewed') return { schemaVersion: 1, done: true };
+    // MSGR-23.25: the video story's playback, controlled: ready at once, ONE decoded 2 x 2 frame, then nothing new.
+    if (channel === 'stories.video') return { schemaVersion: 1, state: 'ready', duration: 9000, width: 2, height: 2 };
+    if (channel === 'stories.frame') return window.__storyFrames++ === 0 ? { schemaVersion: 1, state: 'frame', seq: 1, position: 0, width: 2, height: 2, rgba: new Uint8Array(16).fill(200) } : none;
+    if (channel === 'stories.playback') return { schemaVersion: 1, done: true, paused: false, muted: false };
     return { schemaVersion: 1, opened: false };
   } });
   return true;
@@ -82,6 +88,12 @@ export async function probeStoryViewer({ win, run, until, check, report }) {
     await select(2, 'photo story');
     await until("!document.getElementById('story-picture').hidden", 'photo painted');
     const photo = await run(measure, 'story viewer photo geometry');
+    // MSGR-23.25: the same third story as a video: the canvas is painted from the controlled bridge's decoded frame.
+    await run('(() => { window.__storyVideo = true; window.__storyFrames = 0; return true; })()', 'controlled bridge: the third story is a video');
+    await select(2, 'video story');
+    await until("document.getElementById('story-viewer').dataset.kind === 'video' && !document.getElementById('story-picture').hidden", 'video frame painted');
+    const video = await run(measure, 'story viewer video geometry');
+    await run('(() => { window.__storyVideo = false; return true; })()', 'controlled bridge: the third story is a photo again');
     await media('no-preference');
     await select(1, 'running text story');
     const running = await run(measure, 'story viewer running bar');
@@ -97,7 +109,7 @@ export async function probeStoryViewer({ win, run, until, check, report }) {
     await media('reduce');
     await select(1, 'reduced-motion text story');
     const reduced = await run(measure, 'story viewer reduced motion');
-    report.measurements.storyViewer = { text, photo, running, keyboard, reduced };
+    report.measurements.storyViewer = { text, photo, video, running, keyboard, reduced };
     const flank = (m) => Math.abs(m.stage.x - m.prev.right - 28) <= 1 && Math.abs(m.next.x - m.stage.right - 28) <= 1;
     check(storyViewerChecks[0], text.stage.w === 400 && text.stage.h === 700 && text.radius === '24px' && text.shadow === 'rgba(0, 0, 0, 0.35) 0px 24px 60px 0px'
       && [text.prev, text.next].every((b) => b.shown && b.w === 48 && b.h === 48) && text.prevRadius === '24px' && text.nextRadius === '24px' && flank(text)
@@ -116,12 +128,14 @@ export async function probeStoryViewer({ win, run, until, check, report }) {
     check(storyViewerChecks[3], JSON.stringify(keyboard.map((k) => k.id)) === JSON.stringify(['story-pause', 'story-mute', 'story-more', 'story-view-link', 'story-next', 'story-close'])
       && keyboard.every((k) => k.focus && k.outline !== 'none' && parseFloat(k.width) > 0), keyboard);
     check(storyViewerChecks[4], reduced.run !== null && reduced.run.name === 'none' && reduced.run.transform === 'matrix(0.5, 0, 0, 1, 0, 0)', reduced.run);
+    check(storyViewerChecks[5], video.kind === 'video' && video.picture.box.shown && video.picture.box.w === 400 && video.picture.box.h === 700 && video.picture.fit === 'contain'
+      && video.caption.box.shown && video.caption.size === '14px' && video.caption.opacity === '0.7' && video.label === 'Video, Saturday market', video);
   } finally {
     await media('no-preference');
     wc.debugger.detach();
     await run("(() => { document.getElementById('stories').dataset.selected = ''; return true; })()", 'story viewer cleared');
     await until("document.getElementById('story-viewer').dataset.state === 'empty'", 'story viewer emptied');
     // The controlled bridge goes, as story-compose.mjs removes its own: later probes start from the bridge-less window.
-    await run('delete window.msgr; delete window.__storyStart; true', 'story viewer: the controlled bridge removed');
+    await run('delete window.msgr; delete window.__storyStart; delete window.__storyVideo; delete window.__storyFrames; true', 'story viewer: the controlled bridge removed');
   }
 }

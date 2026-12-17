@@ -2,8 +2,13 @@
 // Story viewer (MSGR-23.13-DESKTOP): the Stories view's main area (design/msgr/DesktopStories.dc.html; story-viewer.css). A classic
 // deferred script wrapped so it adds no global; text is written with textContent only and every pointer and key action fires
 // only on a trusted event. Its only authority is the frozen window.msgr.invoke bridge over stories.open / view / markViewed / media / openLink
-// (opaque row and story refs; every word it shows is the main process's: name, subtitle, body, caption) and the existing
-// attachments.thumbnail protection-only form (messageRef '': a state word, never pixels).
+// / video / frame / playback (opaque row and story refs; every word it shows is the main process's: name, subtitle, body, caption)
+// and the existing attachments.thumbnail protection-only form (messageRef '': a state word, never pixels).
+//   - A video story (MSGR-23.25-DESKTOP): stories.video makes main fetch, verify, decrypt and play it in a private host; this script
+//     never sees the sealed or compressed bytes (it holds no media element, object URL or network call). The bar runs over the DECODED
+//     duration main answers (not the pointer's), and the script pulls the latest decoded frame with stories.frame (one ask at a time,
+//     about 30 a second while playing) into the same canvas, zeroing each buffer once painted. Space / More options hold the host
+//     (stories.playback pause / play) and the bar together, M mutes it, and a story change, Close, Esc or a hidden page stop it.
 //   - Selection handshake with stories.js, which stays the ONE owner of the list's selection: stories.js writes the selected row's
 //     ref to #stories[data-selected] ('' for none); this script asks for a change by writing #stories[data-select-request]
 //     "<n>:<ref>" ("<n>:" = nothing selected), which stories.js applies. A row is played oldest first from its first unviewed story.
@@ -12,7 +17,7 @@
 //     (prefers-reduced-motion: reduce) arms nothing (story-viewer.css stops .ds-run at half). A story is marked viewed (locally,
 //     stories.markViewed) when it is shown. A photo's pixels come from stories.media (painted with putImageData, no URL); any
 //     failure shows "Couldn't load this story" alone and moves on after 5 s (a pause or hide during it holds those 5 s, never
-//     drops them). A video shows no picture (named gap: no isolated video decoder).
+//     drops them). A video that cannot be played fails the same way.
 //   - Media protection (MSGR-23.13 round 2): the photo canvas is wiped (pixels and backing store) whenever it is not shown, the
 //     page is hidden, or the once-a-second protection-only ask (attachments.thumbnail messageRef '', media-protection.ts) answers
 //     protected (screen locked, computer unlinked); it is painted again only from a fresh stories.media `ready` answer.
@@ -46,7 +51,11 @@
   let rowRef = null, rowName = '', count = 0, index = 0, story = null, order = [], seq = 0, generation = 0;
   // menuHeld: an open More options menu holds the timer (apart from the user's Pause), so no story changes under it.
   let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, menuHeld = false, guard = null, asks = 0;
-  const guardMs = 1000;
+  const guardMs = 1000, frameMs = 1000 / 30;
+  // A video story's host (MSGR-23.25-DESKTOP): hostRef = the story main was asked to play (stopped on every change), liveRef = it
+  // answered ready, hostPaused = what the host was last told, lost = protection took it and it is asked afresh once that lifts,
+  // vseq / frameTimer / pulling = the one-at-a-time frame loop.
+  let hostRef = null, liveRef = null, hostPaused = false, lost = false, vseq = 0, frameTimer = null, pulling = 0;
   const listed = () => [...by('stories-new').children, ...by('stories-viewed').children].map((n) => n.dataset.ref);
   const request = (ref) => { list.dataset.selectRequest = `${++seq}:${ref ?? ''}`; };
   const disarm = () => { if (timer !== null) clearTimeout(timer); timer = null; };
@@ -64,18 +73,35 @@
     if (on) { hold(); paused = true; } else { paused = false; if (owed()) arm(remaining); }
     pause.setAttribute('aria-pressed', String(on));
     if (on) bars.dataset.paused = 'true'; else delete bars.dataset.paused;
+    syncHost();
   };
   // Closes the menu and drops its hold without arming (a story change or reset arms, or empties, on its own).
   const shutMenu = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); menuHeld = false; };
   // The user opens / closes More options: opening holds the timer (the elapsed time banked), closing resumes what was left.
   const setMenu = (open) => {
-    if (!open) { const was = menuHeld; shutMenu(); if (was && owed()) arm(remaining); return; }
-    menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menuHeld = true; hold();
+    if (!open) { const was = menuHeld; shutMenu(); if (was && owed()) arm(remaining); syncHost(); return; }
+    menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menuHeld = true; hold(); syncHost();
   };
+  const playback = (ref, action) => bridge.invoke('stories.playback', { storyRef: ref, action }).catch(() => null);
+  // The host plays exactly while the bar runs: a Space / menu hold pauses it, releasing plays it and restarts the frame loop.
+  const syncHost = () => {
+    if (liveRef === null || !story || story.storyRef !== liveRef) return;
+    const want = paused || menuHeld;
+    if (want === hostPaused) return;
+    hostPaused = want;
+    // The host's answer is the truth: a refused command leaves the host where it was, so the next sync asks again.
+    const ref = liveRef;
+    void playback(ref, want ? 'pause' : 'play').then((a) => { if (liveRef === ref) hostPaused = a?.done === true ? a.paused : !want; });
+    if (!want) kick();
+  };
+  // An explicit stop of the host (a story change, Close, Esc, a hidden page): its audio and frames end at once.
+  const endVideo = () => { const ref = hostRef; hostRef = null; liveRef = null; if (ref !== null) void playback(ref, 'stop'); };
   const stopGuard = () => { if (guard !== null) clearTimeout(guard); guard = null; };
   // Wipes the photo: its pixels AND the canvas's backing store (width 0, as viewer.js / call.js do), then hides it.
   const scrub = () => {
     stopGuard(); asks++;
+    if (frameTimer !== null) clearTimeout(frameTimer);
+    frameTimer = null; vseq = 0; liveRef = null; // the frame loop ends with the picture it painted (a pull in flight is dropped by `asks`)
     const ctx = picture.getContext ? picture.getContext('2d') : null;
     if (ctx) ctx.clearRect(0, 0, picture.width, picture.height);
     picture.width = 0; picture.height = 0; picture.hidden = true;
@@ -87,20 +113,30 @@
     delete root.dataset.kind; link.hidden = true; shutMenu();
   };
   const clear = () => {
-    generation++; disarm(); rowRef = null; story = null; count = 0;
+    generation++; disarm(); endVideo(); rowRef = null; story = null; count = 0;
     resetStage(); root.dataset.state = 'empty';
     for (const n of [name, avatar]) n.textContent = '';
     failure.hidden = true;
   };
-  const paintBars = (s) => {
+  // The current bar fills over `ms` (a video's bar waits for the host's decoded duration: `ms` null draws it empty).
+  const paintBars = (s, ms = s.duration) => {
     bars.textContent = '';
     for (let i = 1; i <= s.total; i++) {
       const bar = document.createElement('span'), fill = document.createElement('span');
       bar.className = 'dsv-bar'; bar.dataset.state = i < s.position ? 'seen' : i === s.position ? 'current' : 'upcoming';
-      fill.className = i === s.position ? 'dsv-fill ds-run' : 'dsv-fill';
-      if (i === s.position) { fill.dataset.duration = String(s.duration); if (fill.style) fill.style.animationDuration = `${s.duration}ms`; }
+      fill.className = i === s.position && ms !== null ? 'dsv-fill ds-run' : 'dsv-fill';
+      if (i === s.position && ms !== null) { fill.dataset.duration = String(ms); if (fill.style) fill.style.animationDuration = `${ms}ms`; }
       bar.appendChild(fill); bars.appendChild(bar);
     }
+  };
+  // One decoded frame (RGBA bytes main answered) painted into the canvas, then zeroed.
+  const paintFrame = (f) => {
+    const ctx = picture.getContext ? picture.getContext('2d') : null;
+    if (ctx && typeof ImageData !== 'undefined') {
+      if (picture.width !== f.width || picture.height !== f.height) { picture.width = f.width; picture.height = f.height; }
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(f.rgba.buffer, f.rgba.byteOffset, f.rgba.byteLength), f.width, f.height), 0, 0);
+    }
+    f.rgba.fill(0);
   };
   const paintPicture = (m) => {
     const ctx = picture.getContext ? picture.getContext('2d') : null;
@@ -120,9 +156,48 @@
       if (token !== generation || document.hidden) return;
       const t = await bridge.invoke('attachments.thumbnail', { messageRef: '' }).catch(() => null);
       if (token !== generation || document.hidden) return;
-      if (t === null || t.state === 'protected') { scrub(); watch(token, s); return; }
+      if (t === null || t.state === 'protected') { if (s.kind === 'video') lost = true; scrub(); watch(token, s); return; }
+      // A video taken by protection is asked afresh once it lifts (it restarts from its beginning); a playing one just keeps watching.
+      if (s.kind === 'video') { if (lost) { lost = false; void loadVideo(token, s); } else watch(token, s); return; }
       if (picture.hidden) void loadPhoto(token, s); else watch(token, s);
     }, guardMs);
+  };
+  // The frame loop: ONE stories.frame ask in flight, re-asked every frameMs while the host plays (not while Space / the menu holds it).
+  // A `protected` or missing answer wipes the picture (and the guard asks again once protection lifts); `ended` stops the loop.
+  const pull = async (token, s, ticket) => {
+    if (pulling === ticket) return; // one ask in flight per playback (a scrubbed playback's ask finishes on its own)
+    pulling = ticket;
+    try {
+      const stale = () => token !== generation || ticket !== asks || document.hidden;
+      if (stale() || paused || menuHeld) return; // a held host asks nothing; releasing it kicks the loop again
+      const f = await bridge.invoke('stories.frame', { storyRef: s.storyRef, after: vseq }).catch(() => null);
+      if (stale()) { f?.rgba?.fill(0); return; }
+      if (f === null || f.state === 'protected') { lost = true; scrub(); watch(token, s); return; }
+      if (f.state === 'ended') return;
+      // The host crashed, hung or failed to decode after it loaded: the failure card, and the next story 5 s later.
+      if (f.state === 'failed') { endVideo(); fail(); return; }
+      if (f.state === 'frame' && f.seq > vseq) { vseq = f.seq; paintFrame(f); picture.hidden = false; }
+      if (!(paused || menuHeld)) frameTimer = setTimeout(() => { frameTimer = null; void pull(token, s, ticket); }, frameMs);
+    } finally { if (pulling === ticket) pulling = 0; }
+  };
+  const kick = () => { if (liveRef !== null && story && frameTimer === null && pulling !== asks && !document.hidden) void pull(generation, story, asks); };
+  // Asks main to play a video story. The bar fills over the DECODED duration of the answer; anything but `ready` is the failure card.
+  const loadVideo = async (token, s) => {
+    stopGuard(); endVideo();
+    const mine = ++asks;
+    paintBars(s, null); vseq = 0; hostPaused = false; hostRef = s.storyRef;
+    const v = await bridge.invoke('stories.video', { storyRef: s.storyRef }).catch(() => null);
+    if (token !== generation || mine !== asks || document.hidden) { if (hostRef === s.storyRef) endVideo(); return; }
+    if (!v || v.state !== 'ready') { hostRef = null; fail(); return; }
+    // The host starts every load muted and paused: unmuted unless Mute is on, then played unless Space / the menu holds it (the
+    // commands are serialized in main, so the host never plays before the viewer's intent is applied).
+    liveRef = s.storyRef; lost = false; hostPaused = true;
+    paintBars(s, v.duration);
+    arm(v.duration);
+    if (root.dataset.muted !== 'true') void playback(liveRef, 'unmute');
+    syncHost();
+    watch(token, s);
+    kick();
   };
   const loadPhoto = async (token, s) => {
     stopGuard();
@@ -133,7 +208,7 @@
   };
   const show = async (i) => {
     const token = ++generation;
-    disarm();
+    disarm(); endVideo(); // the previous story's host stops before anything else is shown or asked
     const s = await bridge.invoke('stories.view', { ref: rowRef, index: i }).catch(() => null);
     if (token !== generation) return;
     if (!s || s.found !== true) { story = null; index = i; resetStage(); fail(); return; } // a gone index fails once; next() then moves past it
@@ -150,9 +225,11 @@
     stage.setAttribute('aria-label', s.kind === 'text' ? s.body : `${s.kind === 'photo' ? 'Photo' : 'Video'}${s.caption ? `, ${s.caption}` : ''}`);
     scrub(); failure.hidden = true; link.hidden = !s.hasLink; shutMenu();
     goChat.disabled = s.chatRef === '';
-    paintBars(s);
+    paintBars(s, s.kind === 'video' ? null : s.duration);
     say(`${rowName}, ${s.position} of ${s.total}`);
     if (!s.viewed) void bridge.invoke('stories.markViewed', { storyRef: s.storyRef }).catch(() => null);
+    // A video's bar is armed by loadVideo over the DECODED duration (the pointer's is only a hint); a hidden page asks once shown.
+    if (s.kind === 'video') { if (!document.hidden) await loadVideo(token, s); return; }
     arm(s.duration);
     if (s.kind === 'photo' && !document.hidden) await loadPhoto(token, s);
   };
@@ -181,6 +258,15 @@
     const on = root.dataset.muted !== 'true';
     if (on) root.dataset.muted = 'true'; else delete root.dataset.muted;
     mute.setAttribute('aria-pressed', String(on));
+    // The host's own answer is the truth once it is playing (it also mutes the process's audio); before that it is applied on ready.
+    const ref = liveRef;
+    if (ref === null) return;
+    void playback(ref, on ? 'mute' : 'unmute').then((a) => {
+      if (!story || story.storyRef !== ref) return;
+      const muted = a && a.done === true ? a.muted : !on; // a refused command reverts the optimistic state
+      if (muted) root.dataset.muted = 'true'; else delete root.dataset.muted;
+      mute.setAttribute('aria-pressed', String(muted));
+    });
   };
   const toChats = () => { const chats = by('rail-chats'); if (chats) chats.click(); };
   const sync = () => {
@@ -228,9 +314,11 @@
     else if (event.key === 'm' || event.key === 'M') toggleMute();
   });
   document.addEventListener('visibilitychange', () => {
-    // Hidden: the timer holds and a painted photo is wiped at once; shown again: the timer resumes and a photo is asked afresh.
-    if (document.hidden) { held = true; hold(); scrub(); return; }
+    // Hidden: the timer holds and a painted photo is wiped at once (a playing video is stopped); shown again: the timer resumes and a
+    // photo is asked afresh (a video is asked afresh too, from its start, and re-arms its bar).
+    if (document.hidden) { held = true; hold(); scrub(); endVideo(); return; }
     held = false;
+    if (story && story.kind === 'video' && root.dataset.state === 'showing') { void loadVideo(generation, story); return; }
     if (owed() && !paused) arm(remaining);
     if (story && story.kind === 'photo' && root.dataset.state === 'showing') void loadPhoto(generation, story);
   });
