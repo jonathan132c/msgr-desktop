@@ -1,0 +1,258 @@
+# MSGR-11.273-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 9bb933fa9f2fe383f9856a650df81eb721d5a698 (git archive), overlaid with ONLY: test/groups-join-queues.test.mjs, test/groups-join.test.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap test/groups-join-queues.test.mjs test/groups-join.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/groups/prefix-red-msgr-11-273.mjs.
+# as expected: MSGR-11.273 N1: is red (want red)
+# as expected: MSGR-11.273 N1 resume: is red (want red)
+# as expected: MSGR-11.273 N1 no backoff: is red (want red)
+# as expected: MSGR-11.273 N1 403 keeps it: is red (want red)
+# as expected: MSGR-11.273 N1 (receive path): is red (want red)
+# as expected: MSGR-11.273 control: an overflowing FORGED offer is green (want green)
+# as expected: MSGR-11.273 control: past the per-group overflow bound is green (want green)
+# as expected: MSGR-15.5 review round 2: full candidate slots never evict is green (want green)
+# as expected: MSGR-15.5 one candidate slot per offering aci is green (want green)
+# as expected: MSGR-15.5 R-d: is green (want green)
+# as expected: MSGR-15.5 the approved key applies the group once is green (want green)
+TAP version 13
+# Subtest: MSGR-15.5 a groupKey on the message lane never waits behind a verification that waits for that lane (no deadlock)
+ok 1 - MSGR-15.5 a groupKey on the message lane never waits behind a verification that waits for that lane (no deadlock)
+  ---
+  duration_ms: 1.942708
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 a join older than joinTtlMs closes the joinOnly window: pending() is empty and resume() drops it
+ok 2 - MSGR-15.5 a join older than joinTtlMs closes the joinOnly window: pending() is empty and resume() drops it
+  ---
+  duration_ms: 0.571708
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 review round 3: an open join admits at most maxJoinOnlySenders distinct unknown senders to decryption, an admitted one stays admitted
+ok 3 - MSGR-15.5 review round 3: an open join admits at most maxJoinOnlySenders distinct unknown senders to decryption, an admitted one stays admitted
+  ---
+  duration_ms: 0.202625
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 review round 3: messages.ts asks pending() for the sender only when authorizeEnvelope reaches the unknown-sender branch
+ok 4 - MSGR-15.5 review round 3: messages.ts asks pending() for the sender only when authorizeEnvelope reaches the unknown-sender branch
+  ---
+  duration_ms: 2.485292
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 one candidate slot per offering aci:forged offers from one account cannot evict the admin's key
+ok 5 - MSGR-15.5 one candidate slot per offering aci:forged offers from one account cannot evict the admin's key
+  ---
+  duration_ms: 0.606041
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 at most one verifying GET in flight per group, and none again within the 403 backoff
+ok 6 - MSGR-15.5 at most one verifying GET in flight per group, and none again within the 403 backoff
+  ---
+  duration_ms: 0.368
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 review round 2: a join POST in flight never holds the journal queue, so a groupKey on the message lane does not wait for it
+ok 7 - MSGR-15.5 review round 2: a join POST in flight never holds the journal queue, so a groupKey on the message lane does not wait for it
+  ---
+  duration_ms: 0.21075
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 review round 2: full candidate slots never evict the admin's key, and an offer deferred by the 403 backoff is verified once it ends
+ok 8 - MSGR-15.5 review round 2: full candidate slots never evict the admin's key, and an offer deferred by the 403 backoff is verified once it ends
+  ---
+  duration_ms: 0.37175
+  type: 'test'
+  ...
+# Subtest: MSGR-11.273 N1: forgers that fill every slot before approval no longer strand the admin's only groupKey (deferred verification)
+not ok 9 - MSGR-11.273 N1: forgers that fill every slot before approval no longer strand the admin's only groupKey (deferred verification)
+  ---
+  duration_ms: 0.779833
+  type: 'test'
+  location: '<base>/test/groups-join-queues.test.mjs:173:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the admin's held key reached the apply (this harness has no linked state: the dropped entry is proven by the receive-path test)
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-join-queues.test.mjs:187:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.273 N1 resume: the held offer is verified by an authenticated reconnect with no timer fired
+not ok 10 - MSGR-11.273 N1 resume: the held offer is verified by an authenticated reconnect with no timer fired
+  ---
+  duration_ms: 0.334667
+  type: 'test'
+  location: '<base>/test/groups-join-queues.test.mjs:191:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    resume() reached the apply once
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-join-queues.test.mjs:202:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.273 N1 no backoff: the overflowing offer of a join that was never refused triggers the verification at once
+not ok 11 - MSGR-11.273 N1 no backoff: the overflowing offer of a join that was never refused triggers the verification at once
+  ---
+  duration_ms: 0.29525
+  type: 'test'
+  location: '<base>/test/groups-join-queues.test.mjs:205:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the held key reached the apply
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-join-queues.test.mjs:214:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.273 N1 403 keeps it: a verification refused while still pending keeps the held offer, and the later approval applies it
+not ok 12 - MSGR-11.273 N1 403 keeps it: a verification refused while still pending keeps the held offer, and the later approval applies it
+  ---
+  duration_ms: 0.198125
+  type: 'test'
+  location: '<base>/test/groups-join-queues.test.mjs:217:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the held offer was verified
+    
+    1 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/groups-join-queues.test.mjs:227:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.273 control: an overflowing FORGED offer (key does not open the state) never applies and is dropped after an approved verification
+ok 13 - MSGR-11.273 control: an overflowing FORGED offer (key does not open the state) never applies and is dropped after an approved verification
+  ---
+  duration_ms: 0.269125
+  type: 'test'
+  ...
+# Subtest: MSGR-11.273 control: past the per-group overflow bound a new sender is still dropped unrecorded (no eviction of a held offer)
+ok 14 - MSGR-11.273 control: past the per-group overflow bound a new sender is still dropped unrecorded (no eviction of a held offer)
+  ---
+  duration_ms: 0.70975
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 a link that is not this server's invite link answers invalid with zero requests
+ok 15 - MSGR-15.5 a link that is not this server's invite link answers invalid with zero requests
+  ---
+  duration_ms: 226.946833
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 a reset link fails as expired and stores nothing
+ok 16 - MSGR-15.5 a reset link fails as expired and stores nothing
+  ---
+  duration_ms: 184.958875
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 a disabled link fails as expired: the relay's 404 and a 410 both read expired, never joined
+ok 17 - MSGR-15.5 a disabled link fails as expired: the relay's 404 and a 410 both read expired, never joined
+  ---
+  duration_ms: 178.052125
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 full and offline are their own answers and store nothing
+ok 18 - MSGR-15.5 full and offline are their own answers and store nothing
+  ---
+  duration_ms: 182.60775
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 a pending join exposes no group content: one journal entry, nothing in the linked state, the chat list or a group envelope
+ok 19 - MSGR-15.5 a pending join exposes no group content: one journal entry, nothing in the linked state, the chat list or a group envelope
+  ---
+  duration_ms: 249.745125
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 a key before approval applies nothing: a record that still lists this account as pending, and a GET 403, keep the journal and expose no group
+ok 20 - MSGR-15.5 a key before approval applies nothing: a record that still lists this account as pending, and a GET 403, keep the journal and expose no group
+  ---
+  duration_ms: 293.3225
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 the approved key applies the group once: member role, an active sender and an authenticated state expose the chat
+ok 21 - MSGR-15.5 the approved key applies the group once: member role, an active sender and an authenticated state expose the chat
+  ---
+  duration_ms: 317.458584
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 R-d: a key that does not open the group state is dropped, and so is one from a sender who is not an active member
+ok 22 - MSGR-15.5 R-d: a key that does not open the group state is dropped, and so is one from a sender who is not an active member
+  ---
+  duration_ms: 375.553958
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 R-e: under a pending join an unknown sender's text, typing and story are refused with only the guid recorded; without a join they are refused before decrypt
+ok 23 - MSGR-15.5 R-e: under a pending join an unknown sender's text, typing and story are refused with only the guid recorded; without a join they are refused before decrypt
+  ---
+  duration_ms: 370.460583
+  type: 'test'
+  ...
+# Subtest: MSGR-15.5 review round 3 (PRRT_kwDOVVY93c7FRmEW): through the production receive path a pending join admits at most maxJoinOnlySenders distinct strangers to decryption
+ok 24 - MSGR-15.5 review round 3 (PRRT_kwDOVVY93c7FRmEW): through the production receive path a pending join admits at most maxJoinOnlySenders distinct strangers to decryption
+  ---
+  duration_ms: 441.616834
+  type: 'test'
+  ...
+# Subtest: MSGR-11.273 N1 (receive path): strangers that fill every candidate slot with forged keys before approval no longer strand the admin's only groupKey
+not ok 25 - MSGR-11.273 N1 (receive path): strangers that fill every candidate slot with forged keys before approval no longer strand the admin's only groupKey
+  ---
+  duration_ms: 577.166125
+  type: 'test'
+  location: '<base>/test/groups-join.test.mjs:203:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the admin's one offer applied the group
+    + actual - expected
+    
+    + undefined
+    - 'Hiking'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'Hiking'
+  operator: 'strictEqual'
+  stack: |-
+    withJoin.extraMembers (file://<base>/test/groups-join.test.mjs:223:12)
+    async withJoin (file://<base>/test/groups-join.test.mjs:19:9)
+    async TestContext.<anonymous> (file://<base>/test/groups-join.test.mjs:205:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 20
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3530.3595

@@ -5,7 +5,8 @@
 //   - a join journalled longer than joinTtlMs no longer opens the joinOnly window and is dropped by resume();
 //   - one candidate slot per offering aci, and full slots refuse a new sender instead of evicting, so forged offers cannot evict the admin's key;
 //   - at most one verifying GET in flight per group, none again within the 403 backoff, and ONE deferred verification when it ends;
-//   - review round 2: a join's relay POST runs outside the journal queue, so keyOffered never waits behind it.
+//   - review round 2: a join's relay POST runs outside the journal queue, so keyOffered never waits behind it;
+//   - MSGR-11.273-DESKTOP nit 1: an offer past the full slots is held in memory (bounded) and verified, so forgers cannot strand it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -161,4 +162,101 @@ test('MSGR-15.5 review round 2: full candidate slots never evict the admin\'s ke
   await within(h.joins.settled(), 2000, 'the deferred verification');
   assert.equal(h.gets.length, after403 + 1, 'ONE GET once the backoff ended');
   assert.equal(h.applies(), 1, 'the admin\'s authenticated key reached the apply');
+});
+
+// MSGR-11.273-DESKTOP nit 1: forgers that fill every slot before the approval no longer strand the admin's only groupKey. The offer past the
+// full slots is held in memory and verified like a journalled one. Signal: each N1 test is red on the unchanged source (the offer was dropped
+// unrecorded, so no verification ever tried it); retained pre-fix run fixtures/groups/retained/msgr-11-273-prefix-red.log.
+const forgersOf = (count) => Array.from({ length: count }, () => randomUUID());
+const offerAll = async (h, acis) => { for (const [i, aci] of acis.entries()) assert.equal(await within(h.joins.keyOffered(aci, offer(randomBytes(32))), 2000, `forged offer ${i}`), null); };
+
+test('MSGR-11.273 N1: forgers that fill every slot before approval no longer strand the admin\'s only groupKey (deferred verification)', async () => {
+  const h = harness(), real = randomBytes(32);
+  h.release(forbidden); // still pending: the forgers' verification answers 403 and arms the backoff
+  await h.joins.join(link);
+  await offerAll(h, forgersOf(maxCandidates));
+  await within(h.joins.settled(), 2000, 'the forgers\' verification (403)');
+  const after403 = h.gets.length;
+  h.release(found(real)); // the admin approves: the relay now lists this account as a member ...
+  assert.equal(await within(h.joins.keyOffered(admin, offer(real)), 2000, 'the admin\'s offer past the full slots'), null); // ... then sends the key ONCE
+  await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.timers.length, 1, 'ONE timer armed for the end of the backoff');
+  assert.equal(h.applies(), 0, 'still inside the backoff');
+  h.clock.now += verifyBackoffMs; h.timers[0].fire();
+  await within(h.joins.settled(), 2000, 'the deferred verification');
+  assert.equal(h.applies(), 1, 'the admin\'s held key reached the apply (this harness has no linked state: the dropped entry is proven by the receive-path test)');
+  assert.equal(h.gets.length, after403 + 1, 'ONE extra GET');
+});
+
+test('MSGR-11.273 N1 resume: the held offer is verified by an authenticated reconnect with no timer fired', async () => {
+  const h = harness(), real = randomBytes(32);
+  h.release(forbidden);
+  await h.joins.join(link);
+  await offerAll(h, forgersOf(maxCandidates));
+  await within(h.joins.settled(), 2000, 'the forgers\' verification (403)');
+  h.release(found(real));
+  await within(h.joins.keyOffered(admin, offer(real)), 2000, 'the admin\'s offer');
+  await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.applies(), 0);
+  await within(h.joins.resume(), 2000, 'resume'); await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.applies(), 1, 'resume() reached the apply once');
+});
+
+test('MSGR-11.273 N1 no backoff: the overflowing offer of a join that was never refused triggers the verification at once', async () => {
+  const h = harness(), real = randomBytes(32), forgers = forgersOf(maxCandidates);
+  await h.joins.join(link); // the GET is held until released: no 403, no backoff
+  await offerAll(h, forgers);
+  await within(h.getStarted, 2000, 'the first GET is in flight');
+  assert.equal(await within(h.joins.keyOffered(admin, offer(real)), 2000, 'the admin\'s offer'), null);
+  h.release(found(real));
+  await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.timers.length, 0, 'no backoff timer');
+  assert.equal(h.applies(), 1, 'the held key reached the apply');
+});
+
+test('MSGR-11.273 N1 403 keeps it: a verification refused while still pending keeps the held offer, and the later approval applies it', async () => {
+  const h = harness(), real = randomBytes(32);
+  h.release(forbidden);
+  await h.joins.join(link);
+  await offerAll(h, forgersOf(maxCandidates));
+  await within(h.joins.settled(), 2000, 'the forgers\' verification (403)');
+  h.clock.now += verifyBackoffMs; // the backoff ended: the admin's own offer is verified (and answered 403) at once
+  const before = h.gets.length;
+  await within(h.joins.keyOffered(admin, offer(real)), 2000, 'the admin\'s offer');
+  await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.gets.length, before + 1, 'the held offer was verified');
+  assert.equal(h.applies(), 0); assert.notEqual(h.journal(), null, 'the join stays journalled');
+  h.release(found(real)); // the relay now lists this account as a member
+  await within(h.joins.resume(), 2000, 'resume'); await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.applies(), 1, 'the held offer survived the 403');
+});
+
+test('MSGR-11.273 control: an overflowing FORGED offer (key does not open the state) never applies and is dropped after an approved verification', async () => {
+  const h = harness(), real = randomBytes(32);
+  h.release(forbidden);
+  await h.joins.join(link);
+  await offerAll(h, forgersOf(maxCandidates));
+  await within(h.joins.settled(), 2000, 'settled');
+  await within(h.joins.keyOffered(admin, offer(randomBytes(32))), 2000, 'a forged offer past the full slots');
+  h.release(found(real));
+  await within(h.joins.resume(), 2000, 'resume'); await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.applies(), 0, 'nothing forged applies');
+  assert.notEqual(h.journal(), null, 'the join stays journalled for the real key');
+  assert.deepEqual(h.journal().pending[0].candidates, [], 'every forged candidate was pruned');
+  const gets = h.gets.length;
+  await within(h.joins.resume(), 2000, 'resume again'); await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.gets.length, gets, 'the forged held offer was dropped: nothing left to verify');
+});
+
+test('MSGR-11.273 control: past the per-group overflow bound a new sender is still dropped unrecorded (no eviction of a held offer)', async () => {
+  const h = harness(), real = randomBytes(32), bound = maxCandidates + (joinsModule.maxJoinOnlySenders ?? 8);
+  h.release(forbidden);
+  await h.joins.join(link);
+  await offerAll(h, forgersOf(bound));
+  assert.equal(await within(h.joins.keyOffered(admin, offer(real)), 2000, 'the real key from the bound + 1st distinct sender'), null);
+  await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.applies(), 0);
+  h.release(found(real)); h.clock.now += verifyBackoffMs;
+  await within(h.joins.resume(), 2000, 'resume'); await within(h.joins.settled(), 2000, 'settled');
+  assert.equal(h.applies(), 0, 'the dropped offer is not recoverable: a named residual');
 });

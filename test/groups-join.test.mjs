@@ -199,3 +199,30 @@ test('MSGR-15.5 review round 3 (PRRT_kwDOVVY93c7FRmEW): through the production r
     assert.equal(g.group(invite.gid), undefined);
   }, { extraMembers: cap + 1 });
 });
+
+test('MSGR-11.273 N1 (receive path): strangers that fill every candidate slot with forged keys before approval no longer strand the admin\'s only groupKey', async () => {
+  const slots = 4; // groups-invite-records.ts maxCandidates
+  await withJoin(async (g, invite) => {
+    const strangers = extraMemberAcis(slots);
+    await g.f.h.sync.exclusive(async () => { // each is a sender this computer knows nothing about (joinOnly), so none is a synced group member
+      const applied = readApplied(store(g)), out = new Set(strangers);
+      await store(g).put('profile', 'linked-state', { ...applied, groups: applied.groups.map((x) => ({ ...x, members: x.members.filter((m) => !out.has(m.aci)) })) });
+    });
+    // Every stranger pairs from the published bundle WITHOUT its one-time prekey (the first stranger's first message would consume it, and the
+    // fixture's bundle holds one key): the signed + Kyber last-resort prekeys still open a session.
+    const bundle = { ...await g.f.h.publishPrekeys(), oneTimePreKeys: [] };
+    for (const aci of strangers) await g.f.device(aci).installFromUpload(g.f.me(), bundle, g.f.h.ctx.registrationId);
+    const rowsBefore = await rows(g);
+    await join(g, invite.link);
+    for (const aci of strangers) await offer(g, invite, { key: randomBytes(32) }, aci); // each is journalled (and answered 403: still pending)
+    assert.equal(candidates(g), slots, 'every slot is held by a forger');
+    approveOnRelay(g, invite); // the admin approves FIRST (approve() PATCHes, then hands the key over), then sends the key exactly once
+    await offer(g, invite);
+    await g.joins.resume(); await g.settled('the held offer verified');
+    const group = g.group(invite.gid);
+    assert.equal(group?.name, 'Hiking', 'the admin\'s one offer applied the group');
+    assert.equal(group.key, invite.key.toString('base64'));
+    assert.equal(journal(g), null, 'the entry is dropped with its forged candidates');
+    assert.equal(await rows(g), rowsBefore + 1, 'one conversation appeared');
+  }, { extraMembers: slots });
+});
