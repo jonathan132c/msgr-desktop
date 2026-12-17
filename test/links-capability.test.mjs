@@ -49,7 +49,7 @@ test('the registry gains exactly messages.openUrl: opaque refs + an index in, an
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.linksBoundary\(\(\) => search, \(\) => chats, \(url\) => shell\.openExternal\(url\), \(\) => performance\.now\(\), screenshots\.lockedRef\)/);
   // MSGR-16.12-DESKTOP adds the ONE other call site: Help and About's fixed named link (about-boundary.ts), never a message link.
-  assert.equal(main.match(/shell\.openExternal/g)?.length, 2, 'two openExternal call sites: message links and the about link');
+  assert.equal(main.match(/shell\.openExternal/g)?.length, 3, 'three openExternal call sites: message links, the about link and (MSGR-23.13-DESKTOP) a story\'s link');
   assert.match(main, /\.\.\.aboutBoundary\(\{ version: \(\) => app\.getVersion\(\), open: \(url\) => shell\.openExternal\(url\),/);
 });
 

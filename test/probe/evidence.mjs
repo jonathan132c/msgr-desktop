@@ -21,7 +21,7 @@ export const osFloors = Object.freeze([
 // The encrypted device store (MSGR-12.4-DESKTOP) opens at launch, so its sources and the probe's byte scanner count too;
 // so does prekey maintenance (MSGR-12.5-DESKTOP), which main.ts runs on that store at launch.
 export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs', 'src/main/device-store.ts', 'src/main/main.ts',
-  'src/main/native-boundary.ts', 'src/main/prekeys.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
+  'src/main/native-boundary.ts', 'src/main/prekeys.ts', 'src/main/secret-store.ts', 'src/main/security.ts', 'src/main/profile-security.ts', 'src/preload/preload.cjs', 'src/renderer/index.html',
   'src/renderer/shell.css', 'src/renderer/tokens.css', 'test/fixtures/fake-secret-store.mjs', 'test/probe/evidence.mjs', 'test/probe/launcher.mjs',
   // MSGR-16.17-DESKTOP: the updater, its update boundary, the renderer update UI and the probe's update fixtures.
   'src/main/release-config.ts', 'src/main/update-boundary.ts', 'src/main/update-manifest.ts', 'src/main/update-ports.ts',
@@ -142,7 +142,11 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-23.10-DESKTOP: the group-audience service and boundary main.ts composes at launch, and the story lane messages.ts hands out.
   'src/main/story-groups.ts', 'src/main/story-groups-boundary.ts', 'src/main/story-lane.ts',
   // MSGR-33.5-DESKTOP: the disband service and its boundary main.ts composes at launch.
-  'src/main/group-disband-send.ts', 'src/main/group-disband-boundary.ts']);
+  'src/main/group-disband-send.ts', 'src/main/group-disband-boundary.ts',
+  // MSGR-15.5-DESKTOP: the invite services (admin, joiner, sealed records) and their boundary main.ts composes at launch, and the renderer script.
+  'src/main/groups-invite.ts', 'src/main/groups-join.ts', 'src/main/groups-invite-records.ts', 'src/main/groups-invite-boundary.ts', 'src/renderer/group-invite.js',
+  // MSGR-23.13-DESKTOP: the story viewer service, its shapes and boundary main.ts composes at launch, and its script and theme file.
+  'src/main/stories-viewer.ts', 'src/main/stories-viewer-boundary.ts', 'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

@@ -45,11 +45,14 @@ import { createPins } from '../dist/main/pins.js';
 import { createPrivacy } from '../dist/main/privacy.js';
 import { privacyBoundary } from '../dist/main/privacy-boundary.js';
 import { notifyBoundary } from '../dist/main/notify-boundary.js';
+import { callBoundary } from '../dist/main/call-boundary.js';
 import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
 import { groupsBoundary } from '../dist/main/groups-boundary.js';
 import { groupMembersBoundary } from '../dist/main/groups-members-boundary.js';
 import { groupDisbandBoundary } from '../dist/main/group-disband-boundary.js';
+import { storyViewerBoundary } from '../dist/main/stories-viewer-boundary.js';
+import { groupInviteBoundary } from '../dist/main/groups-invite-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -72,6 +75,7 @@ import { voiceRecordBoundary } from '../dist/main/voice-record-boundary.js';
 import { createVoiceRecorder } from '../dist/main/voice-record.js';
 import { callDevicesBoundary } from '../dist/main/call-devices-boundary.js'; // MSGR-15.14-DESKTOP
 import { screenshotBoundary } from '../dist/main/screenshot-boundary.js'; // MSGR-33.11-DESKTOP
+import { nicknameBoundary } from '../dist/main/nickname-boundary.js'; // MSGR-18.6-DESKTOP
 import { createCallDevices } from '../dist/main/call-devices.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
@@ -199,6 +203,21 @@ const groupsHandlers = groupsBoundary(() => null);
 const groupMembersHandlers = groupMembersBoundary(() => null);
 // MSGR-33.5-DESKTOP: Disband group with no service composed (unlinked): unavailable, nothing deleted or sent.
 const groupDisbandHandlers = groupDisbandBoundary(() => null);
+// MSGR-15.9-DESKTOP: the call channels with no call service composed (unlinked): nothing placed, answered or sent; no peer.
+const callHandlers = callBoundary(() => null, () => { throw new Error('unused'); });
+
+test('MSGR-15.9-DESKTOP: on an unlinked computer call.status is unlinked, place / accept / end / mute do nothing, no peer; a malformed ref refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html';
+  // trustedCall: call.place / call.accept as the preload's trusted routes deliver them (calls-capability.test.mjs pins the refusal).
+  const call = (channel, payload) => dispatchCapability(callHandlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall: true });
+  assert.deepEqual(await call('call.status', {}), { schemaVersion: 1, state: 'unlinked', reason: '', incoming: false, muted: false, revision: 0 });
+  assert.deepEqual(await call('call.place', { ref: 'a'.repeat(32) }), { schemaVersion: 1, placed: false, state: 'unlinked' });
+  assert.deepEqual(await call('call.accept', {}), { schemaVersion: 1, accepted: false, state: 'unlinked' });
+  assert.deepEqual(await call('call.end', {}), { schemaVersion: 1, done: false, state: 'unlinked' });
+  assert.deepEqual(await call('call.mute', { on: true }), { schemaVersion: 1, done: false, muted: false });
+  assert.equal((await call('call.peer', {})).found, false);
+  await assert.rejects(call('call.place', { ref: 'nope' }), /capability refused/);
+});
 
 test('MSGR-33.5-DESKTOP: on an unlinked computer groups.disband answers unavailable; a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -215,6 +234,20 @@ test('MSGR-15.4-DESKTOP: on an unlinked computer the member channels answer not 
   assert.deepEqual(await call('groups.leave', { ref }), { schemaVersion: 1, state: 'unavailable' });
   await assert.rejects(call('groups.setRole', { ref, memberRef, role: 'owner' }), /capability refused/);
   await assert.rejects(call('groups.setPermission', { ref, permission: 'sendMessages', level: 'everyone' }), /capability refused/);
+});
+
+// MSGR-23.13-DESKTOP: the story viewer with no service composed (unlinked): nothing found, marked, fetched or opened.
+const storyViewerHandlers = storyViewerBoundary(() => null);
+
+test('MSGR-23.13-DESKTOP: on an unlinked computer the story viewer finds nothing and marks, fetches or opens nothing; a malformed ref refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
+  const call = (channel, payload) => dispatchCapability(storyViewerHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('stories.open', { ref }), { schemaVersion: 1, found: false, name: '', count: 0, start: 0 });
+  assert.equal((await call('stories.view', { ref, index: 0 })).found, false);
+  assert.deepEqual(await call('stories.markViewed', { storyRef: ref }), { schemaVersion: 1, done: false });
+  assert.deepEqual(await call('stories.media', { storyRef: ref }), { schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '' });
+  assert.deepEqual(await call('stories.openLink', { storyRef: ref }), { schemaVersion: 1, opened: false });
+  await assert.rejects(call('stories.open', { ref: 'not-a-ref' }), /capability refused/);
 });
 
 test('MSGR-15.3-DESKTOP: on an unlinked computer groups answer unavailable / not found; a malformed ref or picture refuses whole', async () => {
@@ -286,9 +319,12 @@ test('the boundary tables and inline disband handlers cover the capability regis
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
     storiesHandlers, storyListsHandlers, storyGroupsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers,
-    callDevicesBoundary(createCallDevices({ store: () => null, allowed: () => false, list: () => undefined, ask: async () => false,
+    groupInviteBoundary(() => null, () => null), // MSGR-15.5-DESKTOP: the six invite channels
+    callHandlers, callDevicesBoundary(createCallDevices({ store: () => null, allowed: () => false, list: () => undefined, ask: async () => false,
       acquire: () => ({ dispose: () => undefined }), timer: () => () => undefined }), () => false),
-    screenshotBoundary(() => null)].map((table) => Object.keys(table)); // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set
+    screenshotBoundary(() => null), // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set
+    nicknameBoundary(() => null), // MSGR-18.6-DESKTOP: nicknames.status / nicknames.set
+    storyViewerHandlers].map((table) => Object.keys(table)); // MSGR-23.13-DESKTOP: the story viewer
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   const disbandHandlers = Array.from(main.matchAll(/^\s+'([^']+)': (?:async )?\(\{ ref \}\) => .*conversationDisbands\./gm), (match) => match[1]);
   assert.deepEqual(disbandHandlers, ['chats.disbandAllowed', 'chats.disband']);

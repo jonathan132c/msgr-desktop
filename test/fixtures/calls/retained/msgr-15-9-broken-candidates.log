@@ -1,0 +1,77 @@
+# MSGR-15.9-DESKTOP broken-candidate proofs (R1..R5), Node 26.13.1 on darwin-arm64
+## test/call-media-evidence.test.mjs tone-check: exit 1; red: MSGR-15.9 R1 a tone the sandboxed audio service could not read (the fake-device failure line) fails the tone check
+not ok 1 - MSGR-15.9 R1 a tone the sandboxed audio service could not read (the fake-device failure line) fails the tone check
+ok 2 - MSGR-15.9 R2 a run whose host audio capture is unavailable is INCOMPLETE evidence, never a failed criterion
+ok 3 - MSGR-15.9 R3 the Call control (call-place) counts as visible only by measurement: hidden, zero-sized, off-screen or covered is not visible
+ok 4 - MSGR-15.9 the required checks, in the AC's order: relay-to-relay, DTLS + SRTP cipher, Opus energy, tone heard at the analyser sink, clean end
+ok 5 - MSGR-15.9 the retained launcher report is this ticket's, names the synthetic analyser sink and is consistent with its own measurements
+ok 6 - MSGR-15.9 AC1 the launcher wrapper and the docs/manual-tests.md step: exact heading, actions, expected observations and report path
+# tests 6
+# pass 5
+# fail 1
+## test/call-media-evidence.test.mjs failed-capture: exit 1; red: MSGR-15.9 R2 a run whose host audio capture is unavailable is INCOMPLETE evidence, never a failed criterion
+ok 1 - MSGR-15.9 R1 a tone the sandboxed audio service could not read (the fake-device failure line) fails the tone check
+not ok 2 - MSGR-15.9 R2 a run whose host audio capture is unavailable is INCOMPLETE evidence, never a failed criterion
+ok 3 - MSGR-15.9 R3 the Call control (call-place) counts as visible only by measurement: hidden, zero-sized, off-screen or covered is not visible
+ok 4 - MSGR-15.9 the required checks, in the AC's order: relay-to-relay, DTLS + SRTP cipher, Opus energy, tone heard at the analyser sink, clean end
+ok 5 - MSGR-15.9 the retained launcher report is this ticket's, names the synthetic analyser sink and is consistent with its own measurements
+ok 6 - MSGR-15.9 AC1 the launcher wrapper and the docs/manual-tests.md step: exact heading, actions, expected observations and report path
+# tests 6
+# pass 5
+# fail 1
+## test/call-media-evidence.test.mjs presence-only: exit 1; red: MSGR-15.9 R3 the Call control (call-place) counts as visible only by measurement: hidden, zero-sized, off-screen or covered is not visible
+ok 1 - MSGR-15.9 R1 a tone the sandboxed audio service could not read (the fake-device failure line) fails the tone check
+ok 2 - MSGR-15.9 R2 a run whose host audio capture is unavailable is INCOMPLETE evidence, never a failed criterion
+not ok 3 - MSGR-15.9 R3 the Call control (call-place) counts as visible only by measurement: hidden, zero-sized, off-screen or covered is not visible
+ok 4 - MSGR-15.9 the required checks, in the AC's order: relay-to-relay, DTLS + SRTP cipher, Opus energy, tone heard at the analyser sink, clean end
+ok 5 - MSGR-15.9 the retained launcher report is this ticket's, names the synthetic analyser sink and is consistent with its own measurements
+ok 6 - MSGR-15.9 AC1 the launcher wrapper and the docs/manual-tests.md step: exact heading, actions, expected observations and report path
+# tests 6
+# pass 5
+# fail 1
+## test/calls-failures.test.mjs relay-check: exit 1; red: MSGR-15.9 AC2 Always relay: this computer's description carrying a host or reflexive candidate is never sent; the call ends failed-media
+not ok 1 - MSGR-15.9 AC2 Always relay: this computer's description carrying a host or reflexive candidate is never sent; the call ends failed-media
+ok 2 - MSGR-15.9 AC2 Always relay: the host is always asked for a relay-only path, with the TURN servers only
+ok 3 - MSGR-15.9 AC2 no unencrypted fallback: a peer description without DTLS-SRTP (plain RTP/AVP, SDES keys, no fingerprint) ends failed-media
+ok 4 - MSGR-15.9 AC2 denied microphone: mic-denied, explicit and recoverable; after the grant a retry places the call (outgoing) or answers it (incoming)
+ok 5 - MSGR-15.9 AC2 unavailable TURN: no credential, or a relay that produced no candidate, is relay-unavailable (recoverable), distinct from a signaling failure
+ok 6 - MSGR-15.9 AC2 unlink ends the call at once: the host stopped synchronously, ended(unlinked), nothing sent; then unlinked
+ok 7 - MSGR-15.9 AC2 a media host that fails or dies mid-call ends failed-media with a hang-up, never a silent zombie
+# tests 7
+# pass 6
+# fail 1
+## test/calls-signaling.test.mjs log-sdp: exit 1; red: MSGR-15.9 AC1 production call path: signaling and key agreement complete, the call ends cleanly, no plaintext reaches the relay and nothing secret is logged
+not ok 1 - MSGR-15.9 AC1 production call path: signaling and key agreement complete, the call ends cleanly, no plaintext reaches the relay and nothing secret is logged
+ok 2 - MSGR-15.9 AC1 an incoming sealed offer rings; Accept sends ONE sealed answer; Alice's hang-up ends it peer-hangup; nothing is a message row
+ok 3 - MSGR-15.9 AC1 a call step in a no-wake typing envelope rings nothing (refused unsupported)
+# tests 3
+# pass 2
+# fail 1
+## test/call-media-evidence.test.mjs production (no candidate): exit 0; red: none
+ok 1 - MSGR-15.9 R1 a tone the sandboxed audio service could not read (the fake-device failure line) fails the tone check
+ok 2 - MSGR-15.9 R2 a run whose host audio capture is unavailable is INCOMPLETE evidence, never a failed criterion
+ok 3 - MSGR-15.9 R3 the Call control (call-place) counts as visible only by measurement: hidden, zero-sized, off-screen or covered is not visible
+ok 4 - MSGR-15.9 the required checks, in the AC's order: relay-to-relay, DTLS + SRTP cipher, Opus energy, tone heard at the analyser sink, clean end
+ok 5 - MSGR-15.9 the retained launcher report is this ticket's, names the synthetic analyser sink and is consistent with its own measurements
+ok 6 - MSGR-15.9 AC1 the launcher wrapper and the docs/manual-tests.md step: exact heading, actions, expected observations and report path
+# tests 6
+# pass 6
+# fail 0
+## test/calls-failures.test.mjs production (no candidate): exit 0; red: none
+ok 1 - MSGR-15.9 AC2 Always relay: this computer's description carrying a host or reflexive candidate is never sent; the call ends failed-media
+ok 2 - MSGR-15.9 AC2 Always relay: the host is always asked for a relay-only path, with the TURN servers only
+ok 3 - MSGR-15.9 AC2 no unencrypted fallback: a peer description without DTLS-SRTP (plain RTP/AVP, SDES keys, no fingerprint) ends failed-media
+ok 4 - MSGR-15.9 AC2 denied microphone: mic-denied, explicit and recoverable; after the grant a retry places the call (outgoing) or answers it (incoming)
+ok 5 - MSGR-15.9 AC2 unavailable TURN: no credential, or a relay that produced no candidate, is relay-unavailable (recoverable), distinct from a signaling failure
+ok 6 - MSGR-15.9 AC2 unlink ends the call at once: the host stopped synchronously, ended(unlinked), nothing sent; then unlinked
+ok 7 - MSGR-15.9 AC2 a media host that fails or dies mid-call ends failed-media with a hang-up, never a silent zombie
+# tests 7
+# pass 7
+# fail 0
+## test/calls-signaling.test.mjs production (no candidate): exit 0; red: none
+ok 1 - MSGR-15.9 AC1 production call path: signaling and key agreement complete, the call ends cleanly, no plaintext reaches the relay and nothing secret is logged
+ok 2 - MSGR-15.9 AC1 an incoming sealed offer rings; Accept sends ONE sealed answer; Alice's hang-up ends it peer-hangup; nothing is a message row
+ok 3 - MSGR-15.9 AC1 a call step in a no-wake typing envelope rings nothing (refused unsupported)
+# tests 3
+# pass 3
+# fail 0

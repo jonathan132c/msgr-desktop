@@ -1,4 +1,4 @@
-import { httpsUrl, maxStoryBodyLength, storyFonts } from './messages-codec.js';
+import { httpsUrl, maxStoryBodyLength, storyBackgrounds, storyFonts } from './messages-codec.js';
 
 /**
  * The stories capabilities' reviewed shapes (MSGR-23.4-DESKTOP's three, moved here unchanged, MSGR-23.20-DESKTOP's stories.post and
@@ -142,4 +142,81 @@ export function storiesResponseOk(channel: string, v: Record<string, unknown>): 
       ? typeof v.ref === 'string' && storyListRef.test(v.ref) && typeof v.name === 'string' && v.name.length <= 4096 : v.ref === '' && v.name === '');
     default: return true;
   }
+}
+/**
+ * The story viewer's capability shapes (MSGR-23.13-DESKTOP), split out of security.ts for its size gate and spread into its ONE
+ * registry unchanged (security.ts owns validation and dispatch; this file only declares and bounds). Pure: no import of
+ * security.ts, so no runtime cycle. A row crosses only as the Stories list's opaque row ref, a story only as an opaque
+ * per-launch story ref, a chat only as the chat list's opaque row ref: never an aci, group id, timestamp, attachment pointer,
+ * key or URL either way. Every answer is display text the main process wrote (name, subtitle, body, caption) or a closed word.
+ *   - stories.open {ref} -> {found, name, count, start}: the row's unexpired stories (oldest first) and the first unviewed one.
+ *   - stories.view {ref, index} -> one story: storyRef, kind text | photo | video, the text story's body / background (the
+ *     content's own wire value, one of messages-codec.ts storyBackgrounds, painted as is; '' otherwise) / font, caption,
+ *     subtitle "<age> · <i> of <n>", position / total, duration (ms the bar runs), hasLink, viewed, chatRef.
+ *   - stories.markViewed {storyRef} -> {done}: the LOCAL viewed flag only (stories.ts markViewed); no receipt or envelope.
+ *   - stories.media {storyRef} -> {state, width, height, rgba}: a photo's protected, isolated-worker rendition.
+ *   - stories.openLink {storyRef} -> {opened}: the story's stored https link through links.ts and the OS default browser.
+ */
+const pixels = Object.freeze({ schemaVersion: n, state: s, width: n, height: n, rgba: s });
+export const storyViewerCapabilities = Object.freeze({
+  'stories.open': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, found: b, name: s, count: n, start: n }) }),
+  'stories.view': Object.freeze({ request: Object.freeze({ ref: s, index: n }),
+    response: Object.freeze({ schemaVersion: n, found: b, storyRef: s, kind: s, body: s, background: s, font: s, caption: s, subtitle: s,
+      position: n, total: n, duration: n, hasLink: b, viewed: b, chatRef: s }) }),
+  'stories.markViewed': Object.freeze({ request: Object.freeze({ storyRef: s }), response: Object.freeze({ schemaVersion: n, done: b }) }),
+  'stories.media': Object.freeze({ request: Object.freeze({ storyRef: s }), response: pixels }),
+  'stories.openLink': Object.freeze({ request: Object.freeze({ storyRef: s }), response: Object.freeze({ schemaVersion: n, opened: b }) }),
+} as const);
+type Pixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
+export type StoryView = { schemaVersion: number; found: boolean; storyRef: string; kind: string; body: string; background: string; font: string; caption: string;
+  subtitle: string; position: number; total: number; duration: number; hasLink: boolean; viewed: boolean; chatRef: string };
+export interface StoryViewerContract {
+  'stories.open': { request: { ref: string }; response: { schemaVersion: number; found: boolean; name: string; count: number; start: number } };
+  'stories.view': { request: { ref: string; index: number }; response: StoryView };
+  'stories.markViewed': { request: { storyRef: string }; response: { schemaVersion: number; done: boolean } };
+  'stories.media': { request: { storyRef: string }; response: Pixels };
+  'stories.openLink': { request: { storyRef: string }; response: { schemaVersion: number; opened: boolean } };
+}
+/** The most stories one row can hold (stories.ts maxStories) and the longest bar a video may ask for (10 min, the voice bound). */
+export const maxRowStories = 500, maxStoryDurationMs = 600_000, storyMediaEdge = 1600;
+/** The closed story kinds, media states and text fonts (messages-codec.ts storyFonts). */
+export const storyKinds = Object.freeze(['text', 'photo', 'video'] as const);
+export const storyMediaStates = Object.freeze(['ready', 'video', 'transport', 'decrypt', 'protected', 'failed', 'none'] as const);
+const fonts: readonly string[] = storyFonts;
+const ref = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
+const count = (v: unknown, max: number) => Number.isSafeInteger(v) && Number(v) >= 0 && Number(v) <= max;
+const bounded = (v: unknown, max = 4096) => typeof v === 'string' && v.length <= max;
+/** Request bounds beyond the field types (an IPC bound only; the viewer re-derives every ref). */
+export function storyViewerRequestOk(channel: string, payload: Record<string, unknown>): boolean {
+  if (channel === 'stories.open') return ref(payload.ref);
+  if (channel === 'stories.view') return ref(payload.ref) && count(payload.index, maxRowStories - 1);
+  return ref(payload.storyRef);
+}
+/** Response bounds: schema version 1, closed words, bounded text, a not-found answer empty, pixels consistent with their size. */
+export function storyViewerResponseOk(channel: string, v: Record<string, unknown>): boolean {
+  if (v.schemaVersion !== 1) return false;
+  if (channel === 'stories.open') {
+    return bounded(v.name, 512) && count(v.count, maxRowStories) && count(v.start, maxRowStories)
+      && (v.found === true ? Number(v.count) >= 1 && Number(v.start) < Number(v.count) : v.name === '' && v.count === 0 && v.start === 0);
+  }
+  if (channel === 'stories.view') {
+    if (v.found !== true) {
+      return v.storyRef === '' && v.kind === '' && v.body === '' && v.background === '' && v.caption === '' && v.subtitle === '' && v.total === 0 && v.chatRef === '';
+    }
+    return ref(v.storyRef) && (storyKinds as readonly unknown[]).includes(v.kind) && bounded(v.body, 65_536) && bounded(v.caption) && bounded(v.subtitle, 128)
+      && (v.kind === 'text' ? fonts.includes(v.font as string) && (storyBackgrounds as readonly unknown[]).includes(v.background)
+        : v.font === '' && v.body === '' && v.background === '')
+      && count(v.total, maxRowStories) && Number(v.position) >= 1 && count(v.position, Number(v.total))
+      && count(v.duration, maxStoryDurationMs) && Number(v.duration) >= 1 && (v.chatRef === '' || ref(v.chatRef));
+  }
+  if (channel === 'stories.media') {
+    if (!(storyMediaStates as readonly unknown[]).includes(v.state)) return false;
+    if (v.state !== 'ready') return v.width === 0 && v.height === 0 && v.rgba === '';
+    if (!count(v.width, storyMediaEdge) || !count(v.height, storyMediaEdge) || Number(v.width) < 1 || Number(v.height) < 1 || typeof v.rgba !== 'string') return false;
+    const size = Number(v.width) * Number(v.height) * 4;
+    if (v.rgba.length !== Math.ceil(size / 3) * 4) return false;
+    const bytes = Buffer.from(v.rgba, 'base64');
+    return bytes.length === size && bytes.toString('base64') === v.rgba;
+  }
+  return true;
 }

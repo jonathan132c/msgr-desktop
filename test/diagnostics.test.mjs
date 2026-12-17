@@ -467,13 +467,14 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     // MSGR-15.7-DESKTOP: the Block / Unblock script.
     // MSGR-16.12-DESKTOP: the Settings list, Appearance / Privacy, the generated license list and release notes and Help and About.
     // MSGR-16.5-DESKTOP: appearance.js, the per-device appearance.
-    ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./call-settings.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
+    // MSGR-15.9-DESKTOP: the Call control and the call card (call.js, sorted after MSGR-15.14-DESKTOP's call-settings.js).
+    ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./call-settings.js" defer>', '<script src="./call.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
       // MSGR-18.3-DESKTOP: the contact profile in the details panel.
       '<script src="./contact-profile.js" defer>', '<script src="./conversation-video.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">',
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.
       '<script src="./emoji-only.js" defer>', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       // MSGR-15.3-DESKTOP: New group and the details panel's group info.
-      '<script src="./gif.js" defer>', '<script src="./groups-add.js" defer>', '<script src="./groups-members.js" defer>', '<script src="./groups.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>',
+      '<script src="./gif.js" defer>', '<script src="./group-invite.js" defer>', '<script src="./groups-add.js" defer>', '<script src="./groups-members.js" defer>', '<script src="./groups.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>',
       // MSGR-27.3-DESKTOP: the authority-free keyboard half of the shared press style (sorted before preview.js).
       '<script src="./press.js" defer>', '<script src="./preview.js" defer>',
       // MSGR-16.1-DESKTOP: the Settings > Privacy script; MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2 and Settings > Profile), sorted before profile.js.
@@ -485,7 +486,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
       '<script src="./sounds-settings.js" defer>', '<script src="./sounds.js" defer>',
       // MSGR-23.4-DESKTOP: the Stories list and its Settings > Privacy switch.
-      '<script src="./stories.js" defer>', '<script src="./story-compose.js" defer>', '<script src="./story-media.js" defer>', // MSGR-23.20-DESKTOP: New story (stories.post)
+      '<script src="./stories.js" defer>', '<script src="./story-compose.js" defer>', '<script src="./story-media.js" defer>', '<script src="./story-viewer.js" defer>', // MSGR-23.20-DESKTOP: New story (stories.post); MSGR-23.13-DESKTOP: the story viewer
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
       // MSGR-34.3-DESKTOP: the authority-free time-gap separator placement (sorted between sync.js and timer.js).
       '<script src="./sync.js" defer>', '<script src="./time-gaps.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update-offer.js" defer>', '<script src="./update.js" defer>',
@@ -663,6 +664,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const groupAdd = await readFile(new URL('contracts/msgr-15-6-desktop.yaml', root), 'utf8');
   const groupAddList = own([...(groupAdd.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(groupAddList, ['groups.addCandidates', 'groups.addMembers']);
+  // MSGR-15.5-DESKTOP: invite links, approval and joining by link.
+  const groupInvite = await readFile(new URL('contracts/msgr-15-5-desktop.yaml', root), 'utf8');
+  const groupInviteList = own([...(groupInvite.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
+  assert.deepEqual(groupInviteList, ['groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join']);
   // MSGR-15.14-DESKTOP: Settings > Calls' device pickers, appended after them.
   const callsRecord = await readFile(new URL('contracts/msgr-15-14-desktop.yaml', root), 'utf8');
   const callsList = own([...(callsRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
@@ -670,6 +675,16 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const shotsRecord = await readFile(new URL('contracts/msgr-33-11-desktop.yaml', root), 'utf8'); // MSGR-33.11-DESKTOP: the screenshot requirement's two channels
   const shotsList = own([...(shotsRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(shotsList, ['screenshots.status', 'screenshots.set']);
+  // MSGR-23.13-DESKTOP: the story viewer's five channels.
+  const storyViewer = await readFile(new URL('contracts/msgr-23-13-desktop.yaml', root), 'utf8');
+  const storyViewerList = own([...(storyViewer.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
+  assert.deepEqual(storyViewerList, ['stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink']);
+  const nicknamesRecord = await readFile(new URL('contracts/msgr-18-6-desktop.yaml', root), 'utf8'); // MSGR-18.6-DESKTOP: a direct contact's private nickname
+  assert.deepEqual(own([...(nicknamesRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['nicknames.status', 'nicknames.set']);
+  // MSGR-15.9-DESKTOP: voice calls.
+  const call = await readFile(new URL('contracts/msgr-15-9-desktop.yaml', root), 'utf8');
+  const callList = own([...(call.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
+  assert.deepEqual(callList, ['call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer']);
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });

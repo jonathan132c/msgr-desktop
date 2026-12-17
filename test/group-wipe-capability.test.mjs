@@ -31,9 +31,9 @@ test('MSGR-33.14 wiring: main.ts composes the ONE wipe over the sync lane and th
   assert.equal((main.match(/httpsGroups\([a-zA-Z]+, deviceAuth, \(id\) => groupDisband\.gone\(id\), seenGroup\)/g) ?? []).length, 5, 'every production group client carries the observer (create/edit, members, the disband check, and MSGR-33.5-DESKTOP\'s disband service, whose DELETE 404 reaches the wipe)');
   assert.match(main, /groupDisband: \(\) => groupDisband,\n {4}snapshotApplied:/, 'sync.ts hands an own device\'s groupDisband over');
   assert.match(main, /previews: \(\) => linkPreviews, stories: \(\) => stories, groupDisband: \(\) => groupDisband,/, 'messages.ts routes a groupDisband through the production dispatcher');
-  assert.match(main, /await groupMembers\.settled\(\); await groupDisband\.settled\(\);/, 'drained before the wipe closes the store');
+  assert.match(main, /await groupMembers\.settled\(\); await groupJoins\.settled\(\); await groupDisband\.settled\(\);/, 'drained before the wipe closes the store (MSGR-15.5-DESKTOP\'s link joins between)');
   const messages = await read('src/main/messages.ts');
-  assert.match(messages, /else if \(doc\?\.kind === 'story' \|\| doc\?\.kind === 'groupDisband' \|\| doc\?\.kind === 'screenshotPolicy' \|\| doc\?\.kind === 'screenshotLock'\) refusal = await handOffDocument\(ports, aci, doc, verdict\.group, from\);/); // MSGR-33.11-DESKTOP: the two screenshot documents, 1:1 only (handOffDocument refuses a group tag)
+  assert.match(messages, /else if \(doc\?\.kind === 'story' \|\| doc\?\.kind === 'groupDisband' \|\| doc\?\.kind === 'groupKey' \|\| doc\?\.kind === 'screenshotPolicy' \|\| doc\?\.kind === 'screenshotLock'\) refusal = await handOffDocument\(ports, aci, doc, verdict\.group, from\);/); // MSGR-33.11-DESKTOP: the two screenshot documents, 1:1 only (handOffDocument refuses a group tag)
   assert.ok(messages.trimEnd().split('\n').length <= 700, 'messages.ts stays within the 700-line gate');
 });
 

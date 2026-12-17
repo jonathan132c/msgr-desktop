@@ -1,12 +1,13 @@
 import type { RecordingStep, RecordingSend } from './recording-publication.js';
 import type { DeliveredEnvelope, GroupOutgoingMessage, OutgoingMessage, SendAnswer } from './delivery-codec.js';
+import type { CallDocument } from './call-codec.js';
 import type { LinkedEvent } from './account-sync-codec.js';
 import type { EmitResult } from './account-sync.js';
 import type { DraftPort } from './account-sync-reducers.js';
 import type { Chats } from './chats.js';
 import type { PeerSessions } from './link-native.js';
 import type { PeerAttachment } from './attachments-codec.js';
-import type { PeerGroupDisband, PeerReaction, PeerScreenshotLock, PeerScreenshotPolicy, PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
+import type { PeerGroupDisband, PeerGroupKey, PeerReaction, PeerScreenshotLock, PeerScreenshotPolicy, PeerStory, ReceiptType, TypingAction } from './messages-codec.js';
 import type { LinkPreviews } from './link-preview.js';
 import type { Mailbox } from './outbox.js';
 import type { ReactResult } from './reactions.js';
@@ -163,6 +164,8 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   previews?(): Pick<LinkPreviews, 'take'> | null;
   /** MSGR-19.6-DESKTOP reaction-notify.ts reacted(): every decrypted 1:1 peer reaction that was not dropped, with applyPeerReaction()'s outcome (it decides whether to notify). */
   reactionNotify?(conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction, outcome: 'applied' | 'unchanged'): void;
+  /** MSGR-15.9-DESKTOP call.ts received(): a decrypted `call` step from the envelope sender of an ACCEPTED, unblocked direct chat (any 1:1 envelope type; never a group copy), with its envelope timestamp; never recorded as a message row. Absent = `unsupported`. */
+  calls?(senderAci: string, doc: CallDocument, sentAt: number): void;
   /** MSGR-23.4-DESKTOP stories.ts accept(): where a decrypted story goes (its acceptance rule is there; null = kept or dropped silently); absent = `unavailable`. */ stories?(): { accept(aci: string, story: PeerStory, groupTag: string | null): Promise<MessageRefusal | null> } | null;
   /**
    * MSGR-33.14-DESKTOP group-disband.ts received(): where a decrypted groupDisband goes (messages-group.ts handOffDocument), after
@@ -170,6 +173,13 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
    * accepted or dropped; `unsupported` inside a group envelope). Absent = `unavailable`.
    */
   groupDisband?(): { received(senderAci: string, doc: PeerGroupDisband, groupTag: string | null): Promise<MessageRefusal | null> } | null;
+  /**
+   * MSGR-15.5-DESKTOP groups-join.ts: a link joiner's journal. keyOffered() takes a decrypted 1:1 groupKey (messages-group.ts
+   * handOffDocument; it journals the candidate and verifies it against the relay record before anything is applied), pending(senderAci)
+   * names the journalled groups for that sender (none past maxJoinOnlySenders distinct senders): messages-policy.ts authorizeEnvelope
+   * admits an otherwise unknown sender's 1:1 envelope ONLY while it is non-empty (and then only for a groupKey). Absent = `unavailable` / nobody admitted.
+   */
+  groupJoins?(): { keyOffered(senderAci: string, doc: PeerGroupKey): Promise<MessageRefusal | null>; pending(senderAci?: string): readonly string[] } | null;
   /**
    * MSGR-33.11-DESKTOP screenshot-compose.ts: REQUIRED (a composition that left it out would silently never apply a requirement, relay a
    * lock or stamp a text; null = not available yet, which sends nothing and refuses a received document as `unavailable`).
@@ -249,6 +259,8 @@ export interface Messages {
   saveDraft(rowRef: string, text: string): Promise<boolean>;
   /** MSGR-14.3-DESKTOP: seals one typing document to the listed direct chat `rowRef` and sends it now (ephemeral); false when it did not reach the relay. */
   typing(rowRef: string, action: TypingAction): Promise<boolean>;
+  /** MSGR-15.9-DESKTOP: seals one call step to every device of the unblocked peer `peerAci` and sends it now (envelope type `call`, ephemeral: never the outbox, never retained; a 409/410 corrects and re-sends it like a typing item); false when it did not reach the relay. */
+  callSignal(peerAci: string, doc: CallDocument): Promise<boolean>;
   /** Where an applied draftSync lands (account-sync.ts drafts port). */
   draftPort(): DraftPort;
   /** Replays every not-yet-handled message envelope of the inbox (after the persisted cursor). */

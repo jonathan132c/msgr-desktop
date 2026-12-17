@@ -1,0 +1,127 @@
+// MSGR-23.13-DESKTOP: the story viewer MEASURED in the production-sandboxed layout window (design/msgr/DesktopStories.dc.html).
+// Geometry / focus / motion only. This window has no preload bridge, so the entrypoint's story-viewer.js returned at load; the
+// probe runs the SAME shipped source once more with a controlled layout-only bridge (three stories of one row: a text story, a
+// text story with a link, a photo with a caption) and selects the row as stories.js does (#stories[data-selected]). The
+// bridge/dispatcher behaviour is proven by test/story-viewer-ui.test.mjs and test/story-viewer.test.mjs, not here.
+import { readFile } from 'node:fs/promises';
+
+export const storyViewerChecks = Object.freeze([
+  'MSGR-23.13: the stage measures 400 x 700 px with a 24 px radius and the artboard shadow, flanked 28 px away by the 48 px round Previous story / Next story buttons; Close stories is 44 px with a 15 px radius at the top right',
+  'MSGR-23.13: one 3 px bar per story, 4 px apart and 12 px from the stage edges, the current one running ds-fill over 5 s; the header has the 34 px, 12 px-radius avatar, the 14 px / 600 name, the 12 px .75 subtitle and 40 px Pause, Mute and More options',
+  'MSGR-23.13: a text story renders in the display font at 34 px / 700 on its background; a photo fills the stage (object-fit contain) with its caption at 14 px .7 opacity; the hint row reads the four chips without R reply',
+  'MSGR-23.13: from Previous story, real Tab input reaches Pause, Mute, More options, the link chip, Next story and Close stories in order, each with a visible focus ring',
+  'MSGR-23.13: under prefers-reduced-motion: reduce .ds-run resolves to animation: none at scaleX(.5)',
+]);
+
+const bridge = `(() => {
+  const rgba = btoa(String.fromCharCode(...new Array(16).fill(200)));
+  const story = (index) => {
+    const base = { schemaVersion: 1, found: true, storyRef: String(index).repeat(32), body: '', background: '', font: '', caption: '', subtitle: '2 h ago · ' + (index + 1) + ' of 3',
+      position: index + 1, total: 3, duration: 5000, hasLink: false, viewed: false, chatRef: '' };
+    if (index === 0) return { ...base, kind: 'text', body: 'Rent strike meeting moved to Thursday.', font: 'display', background: '#3E6B14' };
+    if (index === 1) return { ...base, kind: 'text', body: 'First tomatoes of the year. Bring a bag Saturday.', font: 'display', background: '#1F5F8B', hasLink: true };
+    return { ...base, kind: 'photo', caption: 'Saturday market' };
+  };
+  window.__storyStart = 1;
+  window.msgr = Object.freeze({ invoke: async (channel, payload) => {
+    if (channel === 'stories.open') return { schemaVersion: 1, found: true, name: 'Mara Okafor', count: 3, start: window.__storyStart };
+    if (channel === 'stories.view') return story(payload.index);
+    if (channel === 'stories.media') return { schemaVersion: 1, state: 'ready', width: 2, height: 2, rgba };
+    if (channel === 'stories.markViewed') return { schemaVersion: 1, done: true };
+    return { schemaVersion: 1, opened: false };
+  } });
+  return true;
+})()`;
+
+const measure = `(() => {
+  const L = window.__layout, by = (id) => document.getElementById(id), cs = (n) => getComputedStyle(n);
+  const stage = by('story-stage'), bars = [...by('story-bars').children], text = by('story-view-text');
+  const fill = by('story-bars').querySelector('.ds-run');
+  return { stage: L.box(stage), radius: cs(stage).borderTopLeftRadius, shadow: cs(stage).boxShadow, background: cs(stage).backgroundColor, kind: by('story-viewer').dataset.kind,
+    prev: L.box(by('story-prev')), prevRadius: cs(by('story-prev')).borderTopLeftRadius, next: L.box(by('story-next')), nextRadius: cs(by('story-next')).borderTopLeftRadius,
+    close: L.box(by('story-close')), closeRadius: cs(by('story-close')).borderTopLeftRadius, closeName: L.name(by('story-close')),
+    bars: bars.map((b) => L.box(b)), barsHidden: by('story-bars').getAttribute('aria-hidden'),
+    run: fill ? { name: cs(fill).animationName, duration: cs(fill).animationDuration, timing: cs(fill).animationTimingFunction, transform: cs(fill).transform } : null,
+    avatar: L.box(by('story-avatar')), avatarRadius: cs(by('story-avatar')).borderTopLeftRadius,
+    name: { text: by('story-name').textContent, size: cs(by('story-name')).fontSize, weight: cs(by('story-name')).fontWeight },
+    subtitle: { text: by('story-subtitle').textContent, size: cs(by('story-subtitle')).fontSize, opacity: cs(by('story-subtitle')).opacity },
+    controls: ['story-pause', 'story-mute', 'story-more'].map((id) => ({ id, box: L.box(by(id)), name: L.name(by(id)) })),
+    body: { box: L.box(by('story-body')), family: cs(by('story-body')).fontFamily, size: cs(by('story-body')).fontSize, weight: cs(by('story-body')).fontWeight,
+      leading: cs(by('story-body')).lineHeight, tracking: cs(by('story-body')).letterSpacing, displayFamily: cs(document.documentElement).getPropertyValue('--font-display').trim() },
+    caption: { box: L.box(by('story-caption')), size: cs(by('story-caption')).fontSize, opacity: cs(by('story-caption')).opacity },
+    picture: { box: L.box(by('story-picture')), fit: cs(by('story-picture')).objectFit },
+    link: L.box(by('story-view-link')), textTop: L.box(text).y,
+    hints: [...by('story-hints').children].map((n) => n.textContent.replace(/\\s+/g, ' ').trim()), hintSize: cs(by('story-hints')).fontSize,
+    label: stage.getAttribute('aria-label') };
+})()`;
+
+/** The computed font-family serializes with double quotes where the token wrote single ones. */
+const unquote = (family) => family.replace(/['"]/g, '');
+const frames = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`;
+
+export async function probeStoryViewer({ win, run, until, check, report }) {
+  const wc = win.webContents;
+  win.show(); win.focus();
+  await run(bridge, 'controlled layout-only story bridge');
+  await run(await readFile(new URL('../../src/renderer/story-viewer.js', import.meta.url), 'utf8'), 'production story viewer script for measurements');
+  const select = async (start, name) => {
+    // Two writes in two turns, so story-viewer.js's observer sees the clear before the selection (one turn would coalesce them).
+    await run(`(() => { window.__storyStart = ${start}; document.getElementById('stories').dataset.selected = ''; return true; })()`, `${name} cleared`);
+    await until("document.getElementById('story-viewer').dataset.state === 'empty'", `${name} viewer empty`);
+    await run(`(() => { document.getElementById('stories').dataset.selected = 'ab'.repeat(16); return true; })()`, name);
+    await until(`document.getElementById('story-subtitle').textContent === '2 h ago · ${start + 1} of 3' && document.getElementById('story-viewer').dataset.state === 'showing'`, `${name} shown`);
+    await run(frames, `${name} painted`);
+  };
+  wc.debugger.attach('1.3');
+  const media = (value) => wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+  try {
+    // Reduced motion first: nothing advances while the probe measures.
+    await media('reduce');
+    await select(1, 'text story with a link');
+    const text = await run(measure, 'story viewer text geometry');
+    await select(2, 'photo story');
+    await until("!document.getElementById('story-picture').hidden", 'photo painted');
+    const photo = await run(measure, 'story viewer photo geometry');
+    await media('no-preference');
+    await select(1, 'running text story');
+    const running = await run(measure, 'story viewer running bar');
+    // Real Tab input from Previous story (focused once by script) through the viewer's controls; each Tab awaited on its focusin.
+    await run(`(() => { window.__storyTabs = 0; document.getElementById('story-prev').focus(); return true; })()`, 'start story keyboard order');
+    const keyboard = [];
+    for (let i = 0; i < 6; i++) {
+      await run(`(() => { const n = ++window.__storyTabs; document.addEventListener('focusin', () => { window.__storyFocused = n; }, { once: true }); return true; })()`, 'arm story focus signal');
+      wc.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
+      await until(`window.__storyFocused === ${i + 1}`, `story Tab ${i + 1} moved focus`);
+      keyboard.push(await run(`(() => { const n = document.activeElement, c = getComputedStyle(n); return { id: n.id, focus: n.matches(':focus-visible'), outline: c.outlineStyle, width: c.outlineWidth }; })()`, 'story visible focus'));
+    }
+    await media('reduce');
+    await select(1, 'reduced-motion text story');
+    const reduced = await run(measure, 'story viewer reduced motion');
+    report.measurements.storyViewer = { text, photo, running, keyboard, reduced };
+    const flank = (m) => Math.abs(m.stage.x - m.prev.right - 28) <= 1 && Math.abs(m.next.x - m.stage.right - 28) <= 1;
+    check(storyViewerChecks[0], text.stage.w === 400 && text.stage.h === 700 && text.radius === '24px' && text.shadow === 'rgba(0, 0, 0, 0.35) 0px 24px 60px 0px'
+      && [text.prev, text.next].every((b) => b.shown && b.w === 48 && b.h === 48) && text.prevRadius === '24px' && text.nextRadius === '24px' && flank(text)
+      && text.close.shown && text.close.w === 44 && text.close.h === 44 && text.closeRadius === '15px' && text.closeName === 'Close stories', text);
+    const barsOk = (m) => m.bars.length === 3 && m.bars.every((b) => b.h === 3) && m.bars[0].x - m.stage.x === 12 && m.stage.right - m.bars[2].right === 12
+      && m.bars[0].y - m.stage.y === 12 && m.bars[1].x - m.bars[0].right === 4 && m.bars[2].x - m.bars[1].right === 4 && m.barsHidden === 'true';
+    check(storyViewerChecks[1], barsOk(running) && running.run && running.run.name === 'ds-fill' && running.run.duration === '5s' && running.run.timing === 'linear'
+      && running.avatar.w === 34 && running.avatar.h === 34 && running.avatarRadius === '12px' && running.name.text === 'Mara Okafor' && running.name.size === '14px' && running.name.weight === '600'
+      && running.subtitle.text === '2 h ago · 2 of 3' && running.subtitle.size === '12px' && running.subtitle.opacity === '0.75'
+      && running.controls.map((c) => c.name).join('|') === 'Pause|Mute|More options' && running.controls.every((c) => c.box.w === 40 && c.box.h === 40), running);
+    check(storyViewerChecks[2], text.kind === 'text' && text.background === 'rgb(31, 95, 139)' && text.body.size === '34px' && text.body.weight === '700' && text.body.leading === '38.08px'
+      && text.body.tracking === '-0.4px' && unquote(text.body.family) === unquote(text.body.displayFamily) && text.textTop - text.stage.y === 230 && text.link.shown && text.label === 'First tomatoes of the year. Bring a bag Saturday.'
+      && photo.kind === 'photo' && photo.picture.box.shown && photo.picture.box.w === 400 && photo.picture.box.h === 700 && photo.picture.fit === 'contain'
+      && photo.caption.box.shown && photo.caption.size === '14px' && photo.caption.opacity === '0.7' && photo.label === 'Photo, Saturday market'
+      && JSON.stringify(text.hints) === JSON.stringify(['← → previous / next', 'Space pause', 'M mute', 'Esc close']) && text.hintSize === '13px', { text, photo });
+    check(storyViewerChecks[3], JSON.stringify(keyboard.map((k) => k.id)) === JSON.stringify(['story-pause', 'story-mute', 'story-more', 'story-view-link', 'story-next', 'story-close'])
+      && keyboard.every((k) => k.focus && k.outline !== 'none' && parseFloat(k.width) > 0), keyboard);
+    check(storyViewerChecks[4], reduced.run !== null && reduced.run.name === 'none' && reduced.run.transform === 'matrix(0.5, 0, 0, 1, 0, 0)', reduced.run);
+  } finally {
+    await media('no-preference');
+    wc.debugger.detach();
+    await run("(() => { document.getElementById('stories').dataset.selected = ''; return true; })()", 'story viewer cleared');
+    await until("document.getElementById('story-viewer').dataset.state === 'empty'", 'story viewer emptied');
+    // The controlled bridge goes, as story-compose.mjs removes its own: later probes start from the bridge-less window.
+    await run('delete window.msgr; delete window.__storyStart; true', 'story viewer: the controlled bridge removed');
+  }
+}

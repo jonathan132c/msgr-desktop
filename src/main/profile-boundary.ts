@@ -1,11 +1,11 @@
-import { accountNamespace, accountStateRecordId, readAccountState } from './account-sync-reducers.js';
+import { accountNamespace, accountStateRecordId, nicknameOf, readAccountState } from './account-sync-reducers.js';
 import { maxListedChats } from './chats-boundary.js';
 import { activityRecordId, chatsNamespace, removedRecordId, startedRecordId, type Chats } from './chats.js';
 import type { DeviceStore } from './device-store.js';
 import type { MediaProtection } from './media-protection.js';
 import { blockDecides } from './messages-policy.js';
 import { maxRoster } from './messages-progress.js';
-import { displayName, phoneLabels, type Profiles } from './profile.js';
+import { displayName, displayedName, phoneLabels, type Profiles } from './profile.js';
 import type { CapabilityContract, CapabilityHandlersFor } from './security.js';
 import { linkedStateRecordId, readApplied, syncNamespace } from './sync.js';
 
@@ -68,7 +68,8 @@ export function profileBoundary(ports: { profiles(): Profiles; store(): Store | 
         if (index >= 0 && (!target || blocked(target))) return empty('none');
         const profile = target ? service.display(target) : null;
         const name = index === -1 || !target ? displayName(row.name)
-          : displayName(profile?.name, target === own ? state?.settings.username : users.get(target), labels.get(target));
+          // MSGR-18.6-DESKTOP: a member (and the rail's own tile) by THE shared precedence, this account's nickname first.
+          : displayedName(target === own ? '' : nicknameOf(store, target), profile?.name, target === own ? state?.settings.username : users.get(target), labels.get(target));
         const image = profile?.avatar;
         // MSGR-33.8-DESKTOP: the dot is for a PERSON's avatar only: never a group row (no target) nor Note to Self as listed (index -1),
         // though its index 0 is the account's own profile (the rail tile), which reads the account's own flag.

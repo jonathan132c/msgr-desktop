@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
 import { probeAccentFade } from './accent-fade.mjs';
 import { probeAnchors } from './anchor.mjs';
+import { probeCallCard, probeCallPlace } from './call-place.mjs';
 import { probeLinkWidth } from './link-width.mjs';
 import { probeMyStory } from './my-story.mjs';
 import { probeStoryCompose, probeStoryLists } from './story-compose.mjs';
@@ -22,6 +23,7 @@ import { probePress } from './press.mjs';
 import { probeNeutralFade } from './neutral-fade.mjs';
 import { probeWarnFade } from './warn-fade.mjs';
 import { probeToasts } from './toasts.mjs';
+import { probeStoryViewer } from './stories-viewer.mjs';
 import { probeTextSize } from './text-size.mjs';
 import { probeShotsDot } from './shots-dot.mjs';
 import { probeVerifiedBadge } from './verified-badge.mjs';
@@ -362,6 +364,7 @@ async function probe(win) {
   await probeStoryCompose({ app, win, run, until, check, report }); // MSGR-23.20-DESKTOP: New story, by real input (test/layout/story-compose.mjs)
   await probeStoryLists({ app, win, run, until, check, report }); // MSGR-23.22-DESKTOP: the custom-list row and its dialog, controlled bridge + real input
   await probeMyStory({ app, win, run, until, check, report }); // MSGR-23.19-DESKTOP: post, then the My story row's ring / plus / preview / clicks, controlled bridge + real input
+  await probeStoryViewer({ win, run, until, check, report }); // MSGR-23.13-DESKTOP: the viewer in the same Stories view.
   await run("document.getElementById('rail-chats').click(); document.getElementById('rail').dataset.stories = 'disabled'; true", 'back to chats');
   await until("document.body.dataset.view === 'workspace'", 'workspace view again');
   // The toggle starts from the host's OS mode, so the probe flips from whichever it is and back; the page background is
@@ -501,6 +504,8 @@ async function probe(win) {
 
   await probeAnchors({ run, until, resize, click, check, report, widths });
   await probeToasts({ win, run, until, resize, check, report, reportsDir: await evidenceDir });
+  await probeCallPlace({ win, run, until, check, report });
+  await probeCallCard({ win, run, check, report });
 }
 
 /** MSGR-11.132-DESKTOP: short rows shaped exactly as search.js renders them (messages.list text / caption-less file,

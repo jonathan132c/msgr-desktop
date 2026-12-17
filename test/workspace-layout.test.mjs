@@ -11,6 +11,8 @@ import { storyComposeVerdict, storyGroupsVerdict, storyListsVerdict } from './la
 import { myStoryVerdict } from './layout/my-story.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
+import { callPlaceVisible, windowSize as callWindow } from './call-media/evidence.mjs';
+import { callCardVerdict } from './layout/call-place.mjs';
 import { disabledCaseVerdict, disabledVerdict, neutralFadeExpected, neutralFadeShots, neutralFadeVerdict, rowPressCaseVerdict, rowPressCases, rowPressShots, rowPressVerdict,
   settingsRowPressShots } from './layout/neutral-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
@@ -28,6 +30,18 @@ const near = (value, want, tol) => typeof value === 'number' && Math.abs(value -
 test('at least one retained workspace layout report exists', () => {
   assert.ok(reports.length > 0, 'no report under test/layout/reports/ for the current layout sources: re-run `npm run layout` on a host with a window server after changing them');
 });
+test('MSGR-11.272 N2 / N3 callCardVerdict fails each regression it is meant to catch, so the retained measurement pins something', () => {
+  const warn = 'linear-gradient(135deg, rgb(222, 45, 53) 0%, rgb(176, 24, 32) 100%)', neutral = 'linear-gradient(135deg, rgb(40, 48, 54) 0%, rgb(25, 31, 34) 100%)';
+  const good = { mute: { rest: { width: 150, content: 'none', bg: neutral, color: 'rgb(1, 2, 3)' }, pressed: { width: 170, content: '"✓" / ""', bg: 'x', color: 'y' },
+    text: 'Mute microphone', ax: { rest: 'Mute microphone', pressed: 'Mute microphone' } },
+  end: { inCall: { bg: warn, color: 'rgb(255, 255, 255)' }, ringing: { bg: warn, color: 'rgb(255, 255, 255)' }, ended: { bg: neutral, color: 'rgb(1, 2, 3)' } } };
+  assert.equal(callCardVerdict(good).ok, true);
+  assert.equal(callCardVerdict({ ...good, mute: { ...good.mute, pressed: { ...good.mute.pressed, content: 'none' } } }).glyph, false, 'no glyph');
+  assert.equal(callCardVerdict({ ...good, mute: { ...good.mute, ax: { rest: 'Mute microphone', pressed: '✓ Mute microphone' } } }).name, false, 'the glyph leaked into the name');
+  assert.equal(callCardVerdict({ ...good, end: { ...good.end, ended: good.end.inCall } }).neutral, false, 'Close still the warn fade');
+  assert.equal(callCardVerdict({ ...good, end: { ...good.end, inCall: { ...good.end.inCall, bg: neutral } } }).warn, false, 'End lost its warn fade');
+  assert.equal(callCardVerdict(undefined).ok, false);
+});
 for (const { name, report } of reports) {
   test(`${name}: a passing layout run of the pinned Electron for this ticket`, () => {
     assert.equal(report.ticket, ticket); assert.equal(name, reportName(report.platform, report.arch));
@@ -36,6 +50,18 @@ for (const { name, report } of reports) {
   test(`${name}: every required layout check ran and passed`, () => {
     assert.deepEqual(report.checks.map((c) => c.name), [...requiredChecks]);
     assert.deepEqual(report.checks.filter((c) => c.pass !== true).map((c) => c.name), []);
+  });
+  test(`MSGR-15.9 ${name}: #call-place re-derived visible from its measurement at the launcher's window size`, () => {
+    const m = report.measurements.callPlace;
+    assert.ok(callPlaceVisible(m), 'rendered, a non-zero box inside the viewport, hit at its centre');
+    assert.deepEqual(m.viewport, { ...callWindow }, 'measured at the launcher\'s window size');
+    assert.equal(m.text, 'Call');
+  });
+  test(`MSGR-11.272 N2 / N3 ${name}: the pressed Mute's check glyph and the ended Close's neutral fade re-derived from the measured call card`, () => {
+    const m = report.measurements.callCard, verdict = callCardVerdict(m);
+    assert.deepEqual(verdict, { glyph: true, widens: true, name: true, warn: true, neutral: true, ok: true }, JSON.stringify(m));
+    assert.deepEqual([m.mute.ax.rest, m.mute.ax.pressed], ['Mute microphone', 'Mute microphone'], 'the glyph never reaches the accessible name');
+    assert.equal(m.end.ended.bg, m.mute.rest.bg, 'the ended Close is the resting neutral fade');
   });
   test(`MSGR-23.4 ${name}: Stories column and controls match the measured artboard dimensions`, () => {
     const m = report.measurements.stories;
@@ -114,6 +140,22 @@ for (const { name, report } of reports) {
     assert.deepEqual([m.active.state, m.active.ring.style, m.active.ring.color === m.colors.accent, m.active.plus.shown, m.active.tile.text], ['active', 'solid', true, false, 'Second story']);
     assert.deepEqual([m.viewer.hitAvatar, m.viewer.first, m.viewer.second, m.viewer.composeOpened], [true, 'First story', 'Second story', false]);
     assert.deepEqual([m.outside.hitAvatar, m.outside.composeOpen, m.outside.viewerOpen], [false, true, false]);
+  });
+  // MSGR-23.13-DESKTOP AC7 / AC8 / AC9 / AC5: the story viewer re-derived from the retained measurements, not the pass flags.
+  test(`MSGR-23.13 ${name}: the story viewer measures the artboard's stage, flanks, Close, bars, header, caption and focus ring`, () => {
+    const { text, photo, running, keyboard, reduced } = report.measurements.storyViewer;
+    assert.deepEqual([text.stage.w, text.stage.h, text.radius], [400, 700, '24px']);
+    assert.ok(near(text.stage.x - text.prev.right, 28, 1) && near(text.next.x - text.stage.right, 28, 1), 'Previous / Next 28 px from the stage');
+    assert.deepEqual([text.prev.w, text.prev.h, text.next.w, text.next.h, text.close.w, text.close.h, text.closeRadius], [48, 48, 48, 48, 44, 44, '15px']);
+    assert.deepEqual(running.bars.map((b) => b.h), [3, 3, 3]);
+    assert.deepEqual([running.bars[0].x - running.stage.x, running.bars[1].x - running.bars[0].right, running.bars[0].y - running.stage.y], [12, 4, 12]);
+    assert.deepEqual([running.avatar.w, running.avatarRadius, running.run.duration], [34, '12px', '5s']);
+    assert.deepEqual(running.controls.map((c) => [c.name, c.box.w, c.box.h]), [['Pause', 40, 40], ['Mute', 40, 40], ['More options', 40, 40]]);
+    assert.deepEqual([photo.caption.size, photo.caption.opacity, photo.picture.fit, photo.picture.box.w, photo.picture.box.h], ['14px', '0.7', 'contain', 400, 700]);
+    assert.deepEqual(text.hints, ['← → previous / next', 'Space pause', 'M mute', 'Esc close']);
+    assert.deepEqual(keyboard.map((k) => k.id), ['story-pause', 'story-mute', 'story-more', 'story-view-link', 'story-next', 'story-close']);
+    assert.ok(keyboard.every((k) => k.focus && k.outline !== 'none' && parseFloat(k.width) > 0), 'a visible focus ring on every control');
+    assert.deepEqual([reduced.run.name, reduced.run.transform], ['none', 'matrix(0.5, 0, 0, 1, 0, 0)']);
   });
   // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
   test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {

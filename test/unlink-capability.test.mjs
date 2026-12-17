@@ -32,7 +32,9 @@ test('AC3: the registry gains exactly a read-only devices view and the unlink co
   // closed name; it takes no device, code or provisioning input and returns a flag.
   // MSGR-15.14-DESKTOP: calls.devices / calls.device list this computer's microphones, speakers and cameras by opaque refs (hardware, never a
   // linked device): two more reviewed exemptions by NAME.
-  const usernameLinkChannels = ['username.copyLink', 'username.resetLink', 'about.openLink', 'calls.devices', 'calls.device'];
+  // MSGR-23.13-DESKTOP adds stories.openLink by NAME: a received story's stored https link opened by an opaque story ref; it
+  // takes no device, code or provisioning input and returns a flag.
+  const usernameLinkChannels = ['username.copyLink', 'username.resetLink', 'about.openLink', 'calls.devices', 'calls.device', 'stories.openLink'];
   assert.deepEqual(Object.keys(capabilities).filter((c) => /link|device|code|provision/i.test(c) && c !== 'voice.recordDevice' && !usernameLinkChannels.includes(c)), ['link.status', 'link.newCode', 'settings.devices', 'unlink.confirm']);
   for (const channel of ['settings.devices', 'unlink.confirm', 'link.newCode']) assert.deepEqual(capabilities[channel].request, {}, channel);
   assert.deepEqual(Object.keys(unlinkBoundaryModule), ['unlinkBoundary']);

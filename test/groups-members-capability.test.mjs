@@ -26,12 +26,13 @@ test('the registry gains exactly the five member channels (MSGR-33.5-DESKTOP\'s 
   assert.deepEqual(capabilities['groups.remove'], { request: { ref: 'string', memberRef: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.setPermission'], { request: { ref: 'string', permission: 'string', level: 'string' }, response: change });
   assert.deepEqual(capabilities['groups.leave'], { request: { ref: 'string' }, response: change });
-  assert.deepEqual(Object.keys(boundaryModule), ['groupMembersBoundary']);
+  assert.deepEqual(Object.keys(boundaryModule), ['groupInviteBoundary', 'groupMembersBoundary'], 'MSGR-15.5-DESKTOP re-exports its boundary here so main.ts\'s import line only widens');
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
   assertPreloadRun(preload, channels);
-  assert.match(main, /createGroupMembers\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats,\n {2}client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\), seenGroup\) : null\), exclusive: \(work\) => initialSync\.exclusive\(work\), shots: \(\) => profiles, lane: \(\) => messages\.pinLane\(\), history: \(\) => search, now: \(\) => Date\.now\(\) \}\);/,
+  // MSGR-15.5-DESKTOP: the member service is built with the invite services by ONE statement (the same two lines, plus the origin).
+  assert.match(main, /createGroupServices\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), chats: \(\) => chats,\n {2}client: \(\) => \(deliveryOrigin \? httpsGroups\(groupsSend, deviceAuth, \(id\) => groupDisband\.gone\(id\), seenGroup\) : null\), exclusive: \(work\) => initialSync\.exclusive\(work\), shots: \(\) => profiles, lane: \(\) => messages\.pinLane\(\), history: \(\) => search, now: \(\) => Date\.now\(\), origin: deliveryOrigin \}\);/,
     'the device-authed relay client (none unconfigured) and the initial sync\'s lane for the applied state; MSGR-15.6: and Add members\' key-hand-off lane, search history and clock; MSGR-33.8: the late-bound profile flag reader');
-  assert.match(main, /\.\.\.groupMembersBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groupMembers : null\)\),\n/);
+  assert.match(main, /\.\.\.groupMembersBoundary\(\(\) => \(link\.context\(\)\.state === 'ready-for-initial-sync' \? groupMembers : null\)\), \.\.\.groupInviteBoundary\(/);
   assert.match(main, /connected: \(\) => \{[^\n]*void groupMembers\.resume\(\);/, 'a journalled leave is settled on every authenticated (re)connect');
   assert.match(main, /await groupsStopped; await groupMembers\.settled\(\);/, 'drained before the wipe closes the store');
 });

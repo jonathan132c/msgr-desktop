@@ -34,21 +34,26 @@
    .msg-actions / .toast-dismiss / .chat-row-add, still wins). Rows and cards: MSGR-27.6-DESKTOP, the eight hosts .chat-row to .stories-mine.
    MSGR-11.246-DESKTOP nit 1: the last eleven hosts (button.privacy-row ... .story-post) were the clickable buttons still without a
    press; one with no fill of its own shows --raised, one resting on a fill (the timer option, the group-add and story-link-add
-   buttons, the Post button) inherits it. test/press.test.mjs reads every button of index.html and the scripts and requires it to
+   buttons, the Post button) inherits it. MSGR-15.9-DESKTOP's call card buttons (.call-button: Mute, End) rest on their own fade
+   fill and inherit it. test/press.test.mjs reads every button of index.html and the scripts and requires it to
    be a host or named here. MSGR-11.246-DESKTOP nit 1 declined, each a named gap that would take new behavior or a new token:
    .story-audience-row is a div role=radio, which press.js (closest button) neither holds nor measures, so pressing it would
    change press.js; .toast-open is its own overflow-y scroll box, and a layer 1px past its padding box would add a 1px scroll
    range while held; .story-tool and .story-link-remove sit on the coloured story canvas under --sc-ink, where --raised is
    illegible and no on-ink press token exists (the MSGR-11.237-DESKTOP nit 2 reason); #story-media-cancel, #story-media-post,
    #story-own-previous, #story-own-next and #story-own-close are the unstyled buttons of the minimal photo / video and own-story
-   dialogs, which stay unstyled until MSGR-23.13-DESKTOP. */
+   dialogs, which stay unstyled until MSGR-23.13-DESKTOP. MSGR-23.13-DESKTOP's story viewer (story-viewer.css): its surface buttons
+   are hosts (.dsv-flank and .dsv-close inherit their --color-surface fill, .dsv-menu-item has none and shows --raised); only
+   .dsv-control and .dsv-link are declined the same way, a named gap for a follow-up: they sit on the story stage in its white
+   chrome, where --raised is illegible and no on-ink press token exists. */
 :where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,
   .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,
   .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,
   .reaction-more, .cp-action, .cp-block, .stories-settings, .toast-send, .toast-dismiss, #update-install, .settings-choice,
   .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo, .chat-row, .settings-nav-item, .story-row, .picker-option,
   .group-person, button.details-row, .folder-menu-item, .stories-mine, button.privacy-row, .timer-option, .story-audience-new,
-  .settings-switch, .group-add, .group-add-close, .group-add-tab, .group-add-remove, .story-compose-close, .story-link-add, .story-post) {
+  .settings-switch, .group-add, .group-add-close, .group-add-tab, .group-add-remove, .story-compose-close, .story-link-add, .story-post,
+  .call-button, .dsv-flank, .dsv-close, .dsv-menu-item) {
   position: relative; isolation: isolate;
   &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;
     inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));
@@ -65,7 +70,7 @@
     .toast-dismiss, .privacy-switch, .pinned-open, .chat-row:not([aria-selected="true"]), .settings-nav-item:not([aria-current="true"]),
     .story-row:not([aria-current="true"]), .picker-option:not([aria-selected="true"]), .group-person:not([aria-checked="true"]),
     button.details-row, .folder-menu-item, button.privacy-row, .story-audience-new, .settings-switch,
-    .group-add-tab:not([aria-selected="true"]), .group-add-remove, .story-compose-close,
+    .group-add-tab:not([aria-selected="true"]), .group-add-remove, .story-compose-close, .dsv-menu-item,
     .button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back))::after { background: var(--color-raised); }
   /* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on
      --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble.
