@@ -144,7 +144,9 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   // MSGR-33.5-DESKTOP: the disband service and its boundary main.ts composes at launch.
   'src/main/group-disband-send.ts', 'src/main/group-disband-boundary.ts',
   // MSGR-15.5-DESKTOP: the invite services (admin, joiner, sealed records) and their boundary main.ts composes at launch, and the renderer script.
-  'src/main/groups-invite.ts', 'src/main/groups-join.ts', 'src/main/groups-invite-records.ts', 'src/main/groups-invite-boundary.ts', 'src/renderer/group-invite.js']);
+  'src/main/groups-invite.ts', 'src/main/groups-join.ts', 'src/main/groups-invite-records.ts', 'src/main/groups-invite-boundary.ts', 'src/renderer/group-invite.js',
+  // MSGR-23.13-DESKTOP: the story viewer service, its shapes and boundary main.ts composes at launch, and its script and theme file.
+  'src/main/stories-viewer.ts', 'src/main/stories-viewer-boundary.ts', 'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

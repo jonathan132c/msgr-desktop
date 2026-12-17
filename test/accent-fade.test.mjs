@@ -152,9 +152,12 @@ test('MSGR-27.16 AC6: a progress bar or timer 4 px tall or less keeps the flat a
   }
 });
 
-test('MSGR-27.16 AC6 named gaps: the Stories viewer (MSGR-23.7) is not built, so it has no accent control yet; MSGR-23.20-DESKTOP\'s selected radio dot takes the fade', async () => {
+test('MSGR-27.16 AC6 named gaps: the story viewer (MSGR-23.13) has no accent control; MSGR-23.20-DESKTOP\'s selected radio dot takes the fade', async () => {
   const html = await read('src/renderer/index.html');
-  assert.match(html, /<div class="stories-stage"><\/div>/, 'the viewer area is still empty; its accent controls must take the fade once built');
+  // MSGR-23.13-DESKTOP built the viewer area: its controls are surface / white-chrome buttons, so none of its fills is an accent
+  // (the AC4 sweep below finds no flat accent or raw hex in story-viewer.css; an accent control added later must take the fade).
+  assert.match(html, /<div id="story-viewer" class="stories-stage" data-state="empty">/, 'the viewer lives in the stories stage');
+  assert.ok(!componentRules.some((r) => r.file === 'story-viewer.css' && r.decls.some((d) => FILL.includes(d.prop) && /color-accent/.test(d.value))), 'no accent fill in the viewer');
   assert.doesNotMatch(html, /type="radio"/, 'no native radio');
   // MSGR-23.20-DESKTOP: New story's Send to row draws the first selected radio dot; its fill is the fade, never the flat accent.
   const radio = componentRules.filter((r) => r.selectors.some((s) => /radio/.test(s)) && FILL.some((p) => declsOf(r)[p] !== undefined && /accent/.test(declsOf(r)[p])));

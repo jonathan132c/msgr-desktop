@@ -122,6 +122,22 @@ for (const { name, report } of reports) {
     assert.deepEqual([m.viewer.hitAvatar, m.viewer.first, m.viewer.second, m.viewer.composeOpened], [true, 'First story', 'Second story', false]);
     assert.deepEqual([m.outside.hitAvatar, m.outside.composeOpen, m.outside.viewerOpen], [false, true, false]);
   });
+  // MSGR-23.13-DESKTOP AC7 / AC8 / AC9 / AC5: the story viewer re-derived from the retained measurements, not the pass flags.
+  test(`MSGR-23.13 ${name}: the story viewer measures the artboard's stage, flanks, Close, bars, header, caption and focus ring`, () => {
+    const { text, photo, running, keyboard, reduced } = report.measurements.storyViewer;
+    assert.deepEqual([text.stage.w, text.stage.h, text.radius], [400, 700, '24px']);
+    assert.ok(near(text.stage.x - text.prev.right, 28, 1) && near(text.next.x - text.stage.right, 28, 1), 'Previous / Next 28 px from the stage');
+    assert.deepEqual([text.prev.w, text.prev.h, text.next.w, text.next.h, text.close.w, text.close.h, text.closeRadius], [48, 48, 48, 48, 44, 44, '15px']);
+    assert.deepEqual(running.bars.map((b) => b.h), [3, 3, 3]);
+    assert.deepEqual([running.bars[0].x - running.stage.x, running.bars[1].x - running.bars[0].right, running.bars[0].y - running.stage.y], [12, 4, 12]);
+    assert.deepEqual([running.avatar.w, running.avatarRadius, running.run.duration], [34, '12px', '5s']);
+    assert.deepEqual(running.controls.map((c) => [c.name, c.box.w, c.box.h]), [['Pause', 40, 40], ['Mute', 40, 40], ['More options', 40, 40]]);
+    assert.deepEqual([photo.caption.size, photo.caption.opacity, photo.picture.fit, photo.picture.box.w, photo.picture.box.h], ['14px', '0.7', 'contain', 400, 700]);
+    assert.deepEqual(text.hints, ['← → previous / next', 'Space pause', 'M mute', 'Esc close']);
+    assert.deepEqual(keyboard.map((k) => k.id), ['story-pause', 'story-mute', 'story-more', 'story-view-link', 'story-next', 'story-close']);
+    assert.ok(keyboard.every((k) => k.focus && k.outline !== 'none' && parseFloat(k.width) > 0), 'a visible focus ring on every control');
+    assert.deepEqual([reduced.run.name, reduced.run.transform], ['none', 'matrix(0.5, 0, 0, 1, 0, 0)']);
+  });
   // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
   test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {
     const m = report.measurements.linkWidth;

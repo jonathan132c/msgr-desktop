@@ -486,7 +486,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
       '<script src="./sounds-settings.js" defer>', '<script src="./sounds.js" defer>',
       // MSGR-23.4-DESKTOP: the Stories list and its Settings > Privacy switch.
-      '<script src="./stories.js" defer>', '<script src="./story-compose.js" defer>', '<script src="./story-media.js" defer>', // MSGR-23.20-DESKTOP: New story (stories.post)
+      '<script src="./stories.js" defer>', '<script src="./story-compose.js" defer>', '<script src="./story-media.js" defer>', '<script src="./story-viewer.js" defer>', // MSGR-23.20-DESKTOP: New story (stories.post); MSGR-23.13-DESKTOP: the story viewer
       // MSGR-14.9-DESKTOP: the disappearing-message timer script.
       // MSGR-34.3-DESKTOP: the authority-free time-gap separator placement (sorted between sync.js and timer.js).
       '<script src="./sync.js" defer>', '<script src="./time-gaps.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update-offer.js" defer>', '<script src="./update.js" defer>',
@@ -675,6 +675,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const shotsRecord = await readFile(new URL('contracts/msgr-33-11-desktop.yaml', root), 'utf8'); // MSGR-33.11-DESKTOP: the screenshot requirement's two channels
   const shotsList = own([...(shotsRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(shotsList, ['screenshots.status', 'screenshots.set']);
+  // MSGR-23.13-DESKTOP: the story viewer's five channels.
+  const storyViewer = await readFile(new URL('contracts/msgr-23-13-desktop.yaml', root), 'utf8');
+  const storyViewerList = own([...(storyViewer.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
+  assert.deepEqual(storyViewerList, ['stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink']);
   const nicknamesRecord = await readFile(new URL('contracts/msgr-18-6-desktop.yaml', root), 'utf8'); // MSGR-18.6-DESKTOP: a direct contact's private nickname
   assert.deepEqual(own([...(nicknamesRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['nicknames.status', 'nicknames.set']);
   // MSGR-15.9-DESKTOP: voice calls.

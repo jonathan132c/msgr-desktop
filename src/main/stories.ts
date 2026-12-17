@@ -40,6 +40,8 @@ import { isLowerUuid } from './sync-codec.js';
  *     is the synced conversation's title (else the contact's username / the group's name, else Unknown) and the meta line
  *     "N update(s) · <age>" / "Group story · <age>" ("N min ago" under an hour, "N h ago" after) on the injected clock, so the
  *     renderer holds no copy; a row is named only by an opaque per-launch ref (HMAC under an in-memory key), never an aci or id.
+ *   - row(ref) (MSGR-23.13-DESKTOP): the viewer's read seam, the same row's name and its unexpired stories oldest first; the
+ *     viewer (stories-viewer.ts) plays them and marks each viewed through markViewed(), so no stored format changes.
  */
 export const storiesNamespace = 'inbox', storiesPrefix = 'story/', storiesFormat = 'msgr-story/1';
 export const storyRecordId = (authorAci: string, timestamp: number) => `${storiesPrefix}${authorAci}.${timestamp}`;
@@ -53,6 +55,7 @@ export const maxStories = 500;
 export type StoredStory = Readonly<{ authorAci: string; timestamp: number; groupId: string | null; text: StoryText | null; attachment: Record<string, unknown> | null;
   caption: string | null; link: string | null; receivedAt: number; expiresAt: number; viewed: boolean }>;
 export type StoryRow = Readonly<{ ref: string; name: string; meta: string; section: 'new' | 'viewed'; group: boolean }>;
+export type StoryRowStories = Readonly<{ name: string; group: boolean; stories: readonly StoredStory[] }>;
 /** Main-process-only snapshot; validity costs no story reads, title resolution, sorting or HMACs. */
 export type StorySnapshot = Readonly<{ rows: readonly StoryRow[]; current(): boolean }>;
 /** messages.ts counts these as its refusals; null = stored, or a duplicate dropped. */
@@ -80,6 +83,8 @@ export interface Stories {
   markViewed(authorAci: string, timestamp: number): Promise<boolean>;
   /** MSGR-33.14-DESKTOP (group-wipe.ts): removes every stored story naming `groupId` (pointer and thumbnail records, then the story record); throws on an unreadable store. Idempotent; how many left. */
   dropGroup(groupId: string): Promise<number>;
+  /** MSGR-23.13-DESKTOP, the viewer's read seam: the list row `ref`'s name and unexpired stories, oldest first; null for no such row. */
+  row(ref: string): StoryRowStories | null;
   list(): readonly StoryRow[];
   snapshot(): StorySnapshot | null;
   revision(): number;
@@ -354,6 +359,19 @@ export function createStories(ports: StoriesPorts): Stories {
       try { await purge(s, gone, change()); } finally { arm(); }
       return gone.length;
     }),
+    row: (rowRef: string) => {
+      const s = ports.store(), list = s && on(s) ? read(s) : null, now = ports.now();
+      if (!s || !list || typeof rowRef !== 'string') return null;
+      const key = (e: StoredStory) => (e.groupId !== null ? `group\0${e.groupId}` : `direct\0${e.authorAci}`);
+      // The same rows list() builds: this account's own stories (saveOwn) are never a received row.
+      const mine = list.filter((e) => e.expiresAt > now && e.authorAci !== ports.ownAci?.() && ref(key(e)) === rowRef).sort((a, b) => a.timestamp - b.timestamp || (a.authorAci < b.authorAci ? -1 : 1));
+      const first = mine[0];
+      if (!first) return null;
+      let titles: StoryTitles;
+      try { titles = ports.titles ? ports.titles(s) : syncedTitles(s); } catch { return null; }
+      const name = (first.groupId !== null ? titles.groups.get(first.groupId) : titles.direct.get(first.authorAci)) ?? 'Unknown';
+      return Object.freeze({ name, group: first.groupId !== null, stories: Object.freeze(mine) });
+    },
     list: () => snapshot()?.rows ?? [],
     snapshot,
     revision: () => revision,
