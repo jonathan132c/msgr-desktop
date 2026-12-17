@@ -182,10 +182,11 @@ test('MSGR-11.269 N4 main: typing.status reads active while Alice types, inactiv
   } finally { await f.cleanup(); }
 });
 
-test('MSGR-11.269 N4 wiring: main.ts hands the typing boundary the pure lock reader, in place on its one line (the file stays at 700 lines)', async () => {
+test('MSGR-11.269 N4 wiring: main.ts hands the typing boundary the pure lock reader, in place on its one line (the file stays at 699 lines)', async () => {
   const main = await read('src/main/main.ts');
   assert.match(main, /\.\.\.typingBoundary\(\(\) => typing, screenshots\.lock\.lockedRef\)/);
-  assert.equal(main.split('\n').length - (main.endsWith('\n') ? 1 : 0), 700, 'the size gate allows no more');
+  // MSGR-23.7-DESKTOP's story-reply wiring left main.ts one line shorter (699); the size gate still allows no more than 700.
+  assert.equal(main.split('\n').length - (main.endsWith('\n') ? 1 : 0), 699, 'the size gate allows no more');
 });
 
 test('MSGR-11.269 N4 renderer: through typing.js a lock hides #typing and empties #typing-live; unlocked it shows the phrase again', async () => {

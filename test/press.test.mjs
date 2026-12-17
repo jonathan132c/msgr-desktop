@@ -335,7 +335,9 @@ const declined11246 = {
   '#story-own-previous': 'unstyled minimal own-story viewer', '#story-own-next': 'unstyled minimal own-story viewer', '#story-own-close': 'unstyled minimal own-story viewer',
   // MSGR-23.13-DESKTOP's story viewer: only its on-ink stage controls are declined (named in press.css's comment); its surface
   // buttons (.dsv-flank, .dsv-close, .dsv-menu-item) are press hosts (MSGR-23.13 round 2 nit, below).
-  '.dsv-control': 'on the story stage in white chrome: no on-ink press token', '.dsv-link': 'on the story stage in white chrome: no on-ink press token' };
+  '.dsv-control': 'on the story stage in white chrome: no on-ink press token', '.dsv-link': 'on the story stage in white chrome: no on-ink press token',
+  // MSGR-23.7-DESKTOP: the reply bar's React buttons sit on the same stage.
+  '.dsv-react': 'on the story stage in white chrome: no on-ink press token' };
 const rendererJs = await Promise.all((await readdir(new URL('src/renderer/', root))).filter((f) => f.endsWith('.js')).sort().map((f) => read(`src/renderer/${f}`)));
 const buttons11246 = [ // every statically named renderer button: the class tokens and id of an index.html tag, or a script-made one's literal class
   ...[...html.matchAll(/<button\b([^>]*)>/g)].map((m) => ({ classes: (/class="([^"]*)"/.exec(m[1])?.[1] ?? '').split(/\s+/).filter(Boolean), id: /\bid="([^"]*)"/.exec(m[1])?.[1] ?? '' })),
@@ -377,7 +379,7 @@ test('MSGR-23.13 round 2 nit: the story viewer\'s surface buttons meet the press
   for (const own of ['.dsv-flank', '.dsv-close']) assert.ok(!ghostList.includes(own), `${own} rests on --color-surface, which its layer inherits`);
   const viewerCss = await read('src/renderer/story-viewer.css');
   for (const own of ['.dsv-flank', '.dsv-close']) assert.match(viewerCss, new RegExp(`\\${own} \\{[^}]*background: var\\(--color-surface\\)`), `${own}'s own fill`);
-  assert.deepEqual(Object.keys(declined11246).filter((k) => k.startsWith('.dsv-')), ['.dsv-control', '.dsv-link'], 'only the on-ink stage controls stay declined');
+  assert.deepEqual(Object.keys(declined11246).filter((k) => k.startsWith('.dsv-')), ['.dsv-control', '.dsv-link', '.dsv-react'], 'only the on-ink stage controls stay declined'); // MSGR-23.7-DESKTOP: + the reply bar's React
 });
 
 test('MSGR-11.246 N2: the header comment no longer says ghost/outlined buttons and an unselected chip show --raised', () => {

@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "e59de135a133989d66ffcb73862b065bd958b7a2508c5081cfff9a598d90852e",
-  "startedAt": "2026-12-17T09:35:35.585Z",
+  "sourceDigest": "9255aa79eaa5b05de7e9a5ed4f2864de06f08e8ab70f6113035a4fdc1866a9ef",
+  "startedAt": "2026-12-17T11:15:38.106Z",
   "result": "pass",
   "checks": [
     {
@@ -4389,7 +4389,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.003373, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0141888, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -5327,19 +5327,19 @@
       "pass": true,
       "observed": {
         "heldBefore": {
-          "transform": "matrix(0.0046658, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0067014, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "heldAfter": {
-          "transform": "matrix(0.0046658, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0067014, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "released": {
-          "transform": "matrix(0.206227, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.205113, 0, 0, 1, 0, 0)",
           "held": "",
           "active": "",
           "value": ""
@@ -8365,25 +8365,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 94,
+                  "band": 98,
                   "beyond": 0
                 }
               ],
@@ -9093,25 +9093,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 672,
+                  "band": 675,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 672,
+                  "band": 675,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 672,
+                  "band": 675,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 672,
+                  "band": 675,
                   "beyond": 0
                 }
               ],
@@ -29669,6 +29669,48 @@
       }
     },
     {
+      "name": "MSGR-11.272: in the production window a pressed Mute draws a check glyph (wider than at rest) while its accessible name stays \"Mute microphone\" in both states, and the ended card's Close rests on the same neutral fade as a resting button while End and Decline keep the warn fade",
+      "pass": true,
+      "observed": {
+        "mute": {
+          "rest": {
+            "width": 157.4765625,
+            "content": "none",
+            "bg": "linear-gradient(135deg, rgb(40, 48, 54) 0%, rgb(25, 31, 34) 100%)",
+            "color": "rgb(238, 241, 236)"
+          },
+          "pressed": {
+            "width": 174.6875,
+            "content": "\"✓\" / \"\"",
+            "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+            "color": "rgb(15, 19, 21)"
+          },
+          "text": "Mute microphone",
+          "ax": {
+            "rest": "Mute microphone",
+            "pressed": "Mute microphone"
+          }
+        },
+        "end": {
+          "inCall": {
+            "bg": "linear-gradient(135deg, rgb(222, 45, 53) 0%, rgb(176, 24, 32) 100%)",
+            "color": "rgb(255, 255, 255)",
+            "text": "End"
+          },
+          "ringing": {
+            "bg": "linear-gradient(135deg, rgb(222, 45, 53) 0%, rgb(176, 24, 32) 100%)",
+            "color": "rgb(255, 255, 255)",
+            "text": "End"
+          },
+          "ended": {
+            "bg": "linear-gradient(135deg, rgb(40, 48, 54) 0%, rgb(25, 31, 34) 100%)",
+            "color": "rgb(238, 241, 236)",
+            "text": "End"
+          }
+        }
+      }
+    },
+    {
       "name": "MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element's type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion",
       "pass": true,
       "observed": {
@@ -34137,7 +34179,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.003373, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0141888, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -34674,19 +34716,19 @@
       },
       "held": {
         "heldBefore": {
-          "transform": "matrix(0.0046658, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0067014, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "heldAfter": {
-          "transform": "matrix(0.0046658, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0067014, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "released": {
-          "transform": "matrix(0.206227, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.205113, 0, 0, 1, 0, 0)",
           "held": "",
           "active": "",
           "value": ""
@@ -37556,25 +37598,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 94,
+                "band": 98,
                 "beyond": 0
               }
             ],
@@ -38284,25 +38326,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 672,
+                "band": 675,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 672,
+                "band": 675,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 672,
+                "band": 675,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 672,
+                "band": 675,
                 "beyond": 0
               }
             ],
@@ -58346,6 +58388,44 @@
         "height": 760
       },
       "hit": true
+    },
+    "callCard": {
+      "mute": {
+        "rest": {
+          "width": 157.4765625,
+          "content": "none",
+          "bg": "linear-gradient(135deg, rgb(40, 48, 54) 0%, rgb(25, 31, 34) 100%)",
+          "color": "rgb(238, 241, 236)"
+        },
+        "pressed": {
+          "width": 174.6875,
+          "content": "\"✓\" / \"\"",
+          "bg": "linear-gradient(135deg, rgb(255, 255, 255) 0%, rgb(205, 211, 207) 100%)",
+          "color": "rgb(15, 19, 21)"
+        },
+        "text": "Mute microphone",
+        "ax": {
+          "rest": "Mute microphone",
+          "pressed": "Mute microphone"
+        }
+      },
+      "end": {
+        "inCall": {
+          "bg": "linear-gradient(135deg, rgb(222, 45, 53) 0%, rgb(176, 24, 32) 100%)",
+          "color": "rgb(255, 255, 255)",
+          "text": "End"
+        },
+        "ringing": {
+          "bg": "linear-gradient(135deg, rgb(222, 45, 53) 0%, rgb(176, 24, 32) 100%)",
+          "color": "rgb(255, 255, 255)",
+          "text": "End"
+        },
+        "ended": {
+          "bg": "linear-gradient(135deg, rgb(40, 48, 54) 0%, rgb(25, 31, 34) 100%)",
+          "color": "rgb(238, 241, 236)",
+          "text": "End"
+        }
+      }
     },
     "appearancePreviews": [
       {

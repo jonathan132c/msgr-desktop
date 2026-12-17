@@ -342,6 +342,8 @@ test('the composer is the workspace\'s one multi-line field (MSGR-14.1-DESKTOP; 
     '<input id="group-edit-about" class="group-field" type="text" maxlength="4096" autocomplete="off" spellcheck="false">',
     // MSGR-15.5-DESKTOP: the admin's invite link, read-only and shown only while this computer minted an enabled link (group-invite.js).
     '<input id="group-invite-link" class="group-field" type="text" readonly spellcheck="false" aria-labelledby="group-invite-title" hidden>',
+    // MSGR-23.7-DESKTOP: the story viewer's Reply field (story-viewer.js; the text leaves only through stories.reply, sealed 1:1 to the story's author).
+    '<input id="story-reply" class="dsv-reply-field" type="text" autocomplete="off" spellcheck="true" maxlength="4096" aria-label="Reply to this story" placeholder="Reply…" aria-keyshortcuts="R">',
     // MSGR-12.13-DESKTOP: onboarding's username field (onboarding.js; the nickname leaves only through onboarding.username to
     // the main process, which asks the server; shown only in the onboarding view).
     '<input id="onboarding-name" class="onboarding-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="onboarding-help">',

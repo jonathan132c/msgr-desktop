@@ -34,7 +34,9 @@ test('MSGR-23.10 AC3: the contract record declares the group story send side', a
   assert.deepEqual(envelope.requires.wire.type.enum, [...envelopeTypes]); assert.equal(kind.name, 'content-document-story');
   assert.deepEqual(kind.requires.fields, Object.keys(codec.storyWire));
   assert.deepEqual(kind.requires.vectors, ['story-text', 'story-photo-group']);
-  assert.deepEqual([...schema.keys()].filter((name) => name.startsWith('story-')), ['story-text', 'story-photo-group', 'story-text-and-attachment', 'story-http-link'], 'docs/content-schema.md gains no vector');
+  assert.deepEqual([...schema.keys()].filter((name) => name.startsWith('story-')), ['story-text', 'story-photo-group', 'story-text-and-attachment', 'story-http-link',
+    // MSGR-23.7-DESKTOP's msgr-ios MSGR-23.6-IOS reply / reaction vectors, added after this ticket (story-reply-contract.test.mjs pins them).
+    'story-reply', 'story-reaction'], 'docs/content-schema.md gains no story vector of this ticket');
   assert.equal(mine.sendSide.vector, 'story-text'); assert.equal(mine.sendSide.groupVector, 'story-photo-group');
   // The declared order is the order encodeStory emits, every optional field present, groupId last.
   const order = Object.keys(emitted({ caption: 'c', link: 'https://example.org', groupId }));
