@@ -39,7 +39,9 @@ import type { StoryVideo, StoryVideoAction, StoryVideoFrame } from './story-vide
  *     and zeroed. The host decodes and plays the audio itself; the renderer pulls the latest decoded frame through frame() and
  *     steers it with playback(): neither the sealed bytes nor the compressed plaintext ever reach it. A newer media / video ask, or
  *     an explicit stop, stops the previous host so audio never overlaps. Failures stay DISTINCT and carry no pixels: transport,
- *     decrypt, protected, failed (the host crashed, hung or was refused), none (not a decodable MP4).
+ *     decrypt, protected, failed (the host crashed, hung or was refused), none (not a decodable MP4). MSGR-11.275-DESKTOP: frame()
+ *     also checks allowed() itself and answers `protected` with no pixels, a stop reaches the host even for an expired ref (it is
+ *     still refused), and a superseded read's digest walk is abortable.
  *   - reply(storyRef, text) / react(storyRef, emoji) (MSGR-23.7-DESKTOP): the opaque story ref is resolved as for media() (an unknown or
  *     expired ref is refused whole), then handed to story-reply.ts; the answer is a send state word. view() also answers `replyName`
  *     (the reply field's placeholder, "Reply to <first word of the author's name>…", built here) and `canReply` (the author has a direct
@@ -89,6 +91,8 @@ export interface StoryViewer {
   react(storyRef: string, emoji: string): Promise<SendState>;
 }
 const refused = () => new Error('story refused');
+/** The frame answer while media may not be revealed: the shape story-video.ts gives its own `protected` state, no pixels. */
+const protectedFrame: StoryVideoFrame = Object.freeze({ state: 'protected', seq: 0, position: 0, width: 0, height: 0, rgba: new Uint8Array(0) });
 const media = (state: StoryMediaState, view: MediaThumb | null = null): StoryMedia => Object.freeze({ state, view });
 const pointer = (e: StoredStory): AttachmentFile | null => (e.attachment ? decodeFile(e.attachment) : null);
 export const storyKind = (e: StoredStory): StoryKind => (e.text ? 'text' : pointer(e)?.contentType.toLowerCase().startsWith('video/') ? 'video' : 'photo');
@@ -134,7 +138,9 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       // Superseded while downloading (the viewer moved on; a newer ask aborted the download): never decrypted or decoded.
       if (mine !== latest) return 'none';
       // The digest is checked BEFORE any decryption; a mismatch never reaches the opener.
-      try { if (!(await sealedDigest(sealed)).equals(file.digest)) return 'decrypt'; } catch { return 'decrypt'; }
+      // MSGR-11.275 nit 2: the digest walk takes the abort signal too, so a superseded ask stops at its next 1 MiB slice and answers `none`
+      // (a current mismatch is still `decrypt`).
+      try { if (!(await sealedDigest(sealed, ac.signal)).equals(file.digest)) return 'decrypt'; } catch { return mine !== latest ? 'none' : 'decrypt'; }
       // Opened chunk by chunk with an event-loop turn after each (a video may be up to the 100 MiB cap), abortable by a newer ask.
       try { return await openChunkedYielding(file.key, file.nonce, sealed, ac.signal); } catch { return mine !== latest ? 'none' : 'decrypt'; }
     } finally { if (inflight === ac) inflight = null; }
@@ -223,10 +229,21 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       tail = run.catch(() => undefined);
       return run;
     },
-    frame: (ref: string, after: number) => ports.video.frame(storyRef(resolve(ref).story), after),
-    playback: async (ref: string, action: StoryVideoAction | 'stop'): Promise<StoryPlayback> => {
+    // MSGR-11.275 nit 1: like video() and media(), a frame is answered only while media may be revealed, whatever path forgot protectVoice.
+    frame: (ref: string, after: number) => {
       const { story } = resolve(ref);
-      if (action === 'stop') { ++latest; inflight?.abort(); ports.video.stop(); return Object.freeze({ done: true, paused: true, muted: false }); }
+      return ports.allowed() ? ports.video.frame(storyRef(story), after) : protectedFrame;
+    },
+    playback: async (ref: string, action: StoryVideoAction | 'stop'): Promise<StoryPlayback> => {
+      // MSGR-11.275 nit 5: a stop ends the host BEFORE the ref is resolved, so the stop the renderer sends after a rejected frame (an expired
+      // story, the nit's own example) still ends the audio. It only ever stops playback (the safe direction); an unknown, expired or
+      // disabled ref is still refused whole, and the dispatcher has already checked the 32-hex shape.
+      if (action === 'stop') {
+        ++latest; inflight?.abort(); ports.video.stop();
+        resolve(ref);
+        return Object.freeze({ done: true, paused: true, muted: false });
+      }
+      const { story } = resolve(ref);
       try { return Object.freeze({ done: true, ...(await ports.video.control(storyRef(story), action)) }); } catch { return Object.freeze({ done: false, paused: false, muted: false }); }
     },
     openLink: async (ref: string) => {

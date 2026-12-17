@@ -12,6 +12,10 @@
 //     duration main answers (not the pointer's), and the script pulls the latest decoded frame with stories.frame (one ask at a time,
 //     about 30 a second while playing) into the same canvas, zeroing each buffer once painted. Space / More options hold the host
 //     (stories.playback pause / play) and the bar together, M mutes it, and a story change, Close, Esc or a hidden page stop it.
+//     MSGR-11.275-DESKTOP: a video that is held (Space, More options, the Reply field) when it becomes ready shows its first frame: the
+//     host posts one poster frame after `ready` and the held viewer asks for it (at most posterAsks asks), with no play and no sound.
+//     A rejected stories.frame ask stops the host (an explicit stop) and asks afresh, while a `protected` one only wipes (main already
+//     protected the host).
 //   - Selection handshake with stories.js, which stays the ONE owner of the list's selection: stories.js writes the selected row's
 //     ref to #stories[data-selected] ('' for none); this script asks for a change by writing #stories[data-select-request]
 //     "<n>:<ref>" ("<n>:" = nothing selected), which stories.js applies. A row is played oldest first from its first unviewed story.
@@ -57,11 +61,11 @@
   // menuHeld: an open More options menu holds the timer (apart from the user's Pause), so no story changes under it.
   // replyHeld (MSGR-23.7): the Reply field has focus, which holds the timer apart from the user's Pause; sending / reacting are the in-flight guards.
   let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, menuHeld = false, replyHeld = false, sending = false, reacting = false, guard = null, asks = 0;
-  const guardMs = 1000, frameMs = 1000 / 30;
+  const guardMs = 1000, frameMs = 1000 / 30, posterAsks = 30;
   // A video story's host (MSGR-23.25-DESKTOP): hostRef = the story main was asked to play (stopped on every change), liveRef = it
   // answered ready, hostPaused = what the host was last told, lost = protection took it and it is asked afresh once that lifts,
-  // vseq / frameTimer / pulling = the one-at-a-time frame loop.
-  let hostRef = null, liveRef = null, hostPaused = false, lost = false, vseq = 0, frameTimer = null, pulling = 0;
+  // vseq / frameTimer / pulling = the one-at-a-time frame loop, poster = the asks left for the first frame of a video held at ready (MSGR-11.275).
+  let hostRef = null, liveRef = null, hostPaused = false, lost = false, vseq = 0, frameTimer = null, pulling = 0, poster = 0;
   const listed = () => [...by('stories-new').children, ...by('stories-viewed').children].map((n) => n.dataset.ref);
   const request = (ref) => { list.dataset.selectRequest = `${++seq}:${ref ?? ''}`; };
   const disarm = () => { if (timer !== null) clearTimeout(timer); timer = null; };
@@ -98,7 +102,7 @@
     // The host's answer is the truth: a refused command leaves the host where it was, so the next sync asks again.
     const ref = liveRef;
     void playback(ref, want ? 'pause' : 'play').then((a) => { if (liveRef === ref) hostPaused = a?.done === true ? a.paused : !want; });
-    if (!want) kick();
+    if (!want) { poster = 0; kick(); }
   };
   // An explicit stop of the host (a story change, Close, Esc, a hidden page): its audio and frames end at once.
   const endVideo = () => { const ref = hostRef; hostRef = null; liveRef = null; if (ref !== null) void playback(ref, 'stop'); };
@@ -107,7 +111,7 @@
   const scrub = () => {
     stopGuard(); asks++;
     if (frameTimer !== null) clearTimeout(frameTimer);
-    frameTimer = null; vseq = 0; liveRef = null; // the frame loop ends with the picture it painted (a pull in flight is dropped by `asks`)
+    frameTimer = null; vseq = 0; poster = 0; liveRef = null; // the frame loop ends with the picture it painted (a pull in flight is dropped by `asks`)
     const ctx = picture.getContext ? picture.getContext('2d') : null;
     if (ctx) ctx.clearRect(0, 0, picture.width, picture.height);
     picture.width = 0; picture.height = 0; picture.hidden = true;
@@ -175,6 +179,9 @@
       if (token !== generation || document.hidden) return;
       if (t === null || t.state === 'protected') { if (s.kind === 'video') lost = true; scrub(); watch(token, s); return; }
       // A video taken by protection is asked afresh once it lifts (it restarts from its beginning); a playing one just keeps watching.
+      // MSGR-11.275 nit 3 declined: the full re-download is the point. Protection destroys the host and every load's plaintext is zeroed on
+      // every path (MSGR-23.25 R4 / R7); keeping either would keep revealed media alive while protected, and a cached sealed copy would hold
+      // up to 100 MiB per open story with no signal to drop it, and still re-run the digest and decrypt. MSGR-23.25 names the restart from 0.
       if (s.kind === 'video') { if (lost) { lost = false; void loadVideo(token, s); } else watch(token, s); return; }
       if (picture.hidden) void loadPhoto(token, s); else watch(token, s);
     }, guardMs);
@@ -186,15 +193,19 @@
     pulling = ticket;
     try {
       const stale = () => token !== generation || ticket !== asks || document.hidden;
-      if (stale() || paused || menuHeld || replyHeld) return; // a held host asks nothing; releasing it kicks the loop again
+      const holding = () => paused || menuHeld || replyHeld;
+      if (stale() || (holding() && poster === 0)) return; // a held host asks nothing (bar its poster frame); releasing it kicks the loop again
       const f = await bridge.invoke('stories.frame', { storyRef: s.storyRef, after: vseq }).catch(() => null);
       if (stale()) { f?.rgba?.fill(0); return; }
-      if (f === null || f.state === 'protected') { lost = true; scrub(); watch(token, s); return; }
+      // MSGR-11.275 nit 5: a REJECTED ask (null) says nothing about protection, so the host is stopped explicitly (its audio ends) and asked
+      // afresh by the guard; `protected` means main already protected the host.
+      if (f === null) { endVideo(); lost = true; scrub(); watch(token, s); return; }
+      if (f.state === 'protected') { lost = true; scrub(); watch(token, s); return; }
       if (f.state === 'ended') return;
       // The host crashed, hung or failed to decode after it loaded: the failure card, and the next story 5 s later.
       if (f.state === 'failed') { endVideo(); fail(); return; }
-      if (f.state === 'frame' && f.seq > vseq) { vseq = f.seq; paintFrame(f); picture.hidden = false; }
-      if (!(paused || menuHeld || replyHeld)) frameTimer = setTimeout(() => { frameTimer = null; void pull(token, s, ticket); }, frameMs);
+      if (f.state === 'frame' && f.seq > vseq) { vseq = f.seq; poster = 0; paintFrame(f); picture.hidden = false; } else if (holding() && poster > 0) poster--;
+      if (!holding() || poster > 0) frameTimer = setTimeout(() => { frameTimer = null; void pull(token, s, ticket); }, frameMs);
     } finally { if (pulling === ticket) pulling = 0; }
   };
   const kick = () => { if (liveRef !== null && story && frameTimer === null && pulling !== asks && !document.hidden) void pull(generation, story, asks); };
@@ -209,6 +220,7 @@
     // The host starts every load muted and paused: unmuted unless Mute is on, then played unless Space / the menu holds it (the
     // commands are serialized in main, so the host never plays before the viewer's intent is applied).
     liveRef = s.storyRef; lost = false; hostPaused = true;
+    poster = paused || menuHeld || replyHeld ? posterAsks : 0; // MSGR-11.275 nit 4: held at ready = show the poster frame, still paused
     paintBars(s, v.duration);
     arm(v.duration);
     if (root.dataset.muted !== 'true') void playback(liveRef, 'unmute');
@@ -378,6 +390,8 @@
   document.addEventListener('visibilitychange', () => {
     // Hidden: the timer holds and a painted photo is wiped at once (a playing video is stopped); shown again: the timer resumes and a
     // photo is asked afresh (a video is asked afresh too, from its start, and re-arms its bar).
+    // MSGR-11.275 nit 3 declined: a hide runs protectVoice, which destroys the host and zeroes the plaintext, so there is nothing to keep
+    // (see watch()'s protection-lift branch); the restart from 0 is the MSGR-23.25 contract.
     if (document.hidden) { held = true; hold(); scrub(); endVideo(); return; }
     held = false;
     if (story && story.kind === 'video' && root.dataset.state === 'showing') { void loadVideo(generation, story); return; }
