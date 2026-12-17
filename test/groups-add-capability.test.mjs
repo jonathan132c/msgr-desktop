@@ -23,7 +23,7 @@ test('the registry and the preload list groups.addCandidates and groups.addMembe
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts'), record = await read('contracts/msgr-15-6-desktop.yaml');
   assertPreloadRun(preload, ['groups.addCandidates', 'groups.addMembers']);
   assert.match(record, /capabilities:\n\s+- groups\.addCandidates\n\s+- groups\.addMembers\n/, 'the contract record owns exactly these channels');
-  assert.match(main, /lane: \(\) => messages\.pinLane\(\), history: \(\) => search, now: \(\) => Date\.now\(\) \}\);/, 'main.ts composes the adder over the lane, the search history and the clock');
+  assert.match(main, /lane: \(\) => messages\.pinLane\(\), history: \(\) => search, now: \(\) => Date\.now\(\), origin: deliveryOrigin \}\);/, 'main.ts composes the adder over the lane, the search history and the clock (MSGR-15.5-DESKTOP\'s origin last)');
   assert.match(main, /connected: \(\) => \{[^\n]*void groupMembers\.resume\(\);/, 'a journalled add is settled on every authenticated (re)connect');
   assert.ok(main.trimEnd().split('\n').length <= 700, 'main.ts stays within the source size gate');
 });

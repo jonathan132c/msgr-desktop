@@ -1,4 +1,5 @@
 import { attachmentKind, decodeAttachmentValue, decodeFile, encodeFileValue, type AttachmentFile, type PeerAttachment } from './attachments-codec.js';
+import { groupKeyOfValue } from './groups-codec.js';
 import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './sync-codec.js';
 
 /**
@@ -160,11 +161,13 @@ export type PeerPin = Readonly<{ kind: 'pin'; timestamp: number; targetTimestamp
 export const groupDisbandKind = 'groupDisband';
 export const groupDisbandWire = Object.freeze({ v: 'v', kind: 'kind', groupId: 'groupId', timestamp: 'timestamp' } as const);
 export type PeerGroupDisband = Readonly<{ kind: 'groupDisband'; groupId: string; timestamp: number }>;
+/** MSGR-15.5-DESKTOP: the 1:1 groupKey document (msgr-ios content-schema.md; groups-codec.ts groupKeyOfValue: exactly {v, kind, groupId, key, revision}), the key kept as base64. */
+export type PeerGroupKey = Readonly<{ kind: 'groupKey'; groupId: string; key: string; revision: number }>;
 /** MSGR-33.11-DESKTOP: the sender's screenshot requirement of the other person, and a device's lock report (both 1:1 only). */
 export const screenshotPolicyKind = 'screenshotPolicy', screenshotLockKind = 'screenshotLock';
 export type PeerScreenshotPolicy = Readonly<{ kind: 'screenshotPolicy'; blockScreenshotters: boolean; timestamp: number }>;
 export type PeerScreenshotLock = Readonly<{ kind: 'screenshotLock'; locked: boolean; timestamp: number }>;
-export type PeerDocument = PeerScreenshotPolicy | PeerScreenshotLock | PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | PeerGroupDisband | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerDocument = PeerScreenshotPolicy | PeerScreenshotLock | PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | PeerGroupDisband | PeerGroupKey | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -379,6 +382,10 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   if (value.kind === groupDisbandKind) {
     if (!isLowerUuid(value.groupId) || !count(value.timestamp)) return null;
     return Object.freeze({ kind: 'groupDisband', groupId: value.groupId, timestamp: value.timestamp });
+  }
+  if (value.kind === 'groupKey') { // MSGR-15.5-DESKTOP: strict; an off-shape key document is unreadable WHOLE (never `other`, which is silently dropped)
+    const key = groupKeyOfValue(value);
+    return key ? Object.freeze({ kind: 'groupKey', ...key }) : null;
   }
   return Object.freeze({ kind: 'other' });
 }

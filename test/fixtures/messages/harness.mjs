@@ -235,6 +235,10 @@ function compose(h, state) {
     gate.groupDisband = () => groupDisband; h.hooks.syncPorts.groupDisband = () => groupDisband; h.hooks.settled.push(() => groupDisband.settled());
     h.hooks.answered.push((entry, answer) => groupDisband.answered(entry, answer)); h.hooks.connected.push(() => { void groupDisband.resume(); });
   }
+  // MSGR-15.5-DESKTOP: the link joiner's journal (groups-join.ts) is composed by fixtures/groups/state.mjs over this message path and set here
+  // (absent: no pending joins, exactly the pre-15.5 path); messages.ts reads it lazily through the optional `groupJoins` port, as main.ts binds it.
+  const joinsHolder = { current: null };
+  gate.groupJoins = () => joinsHolder.current;
   // MSGR-33.11-DESKTOP: the screenshot requirement composed as main.ts composes it: the same store, chat list, search, the message path's lane, the
   // account sync's emit and the production group client over the harness's http (its `seen` observer = screenshots.observed); `groups` is the info()
   // refresh port (`h.hooks.groups`, set by fixtures/groups/state.mjs when a group service exists; else none). `platform` defaults to 'linux' (MSGR-33.12-DESKTOP: darwin and win32
@@ -300,7 +304,7 @@ function compose(h, state) {
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
-    reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels,
+    reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
     /** MSGR-33.11-DESKTOP: the screenshot composition (null on a pre-fix base), the group GET observer the group clients pass as `seen`, and the platform seam. */
     screenshots, seenGroup, setPlatform(platform) { state.platform = platform; }, setWindow(window) { state.window = window; },
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */

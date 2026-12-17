@@ -389,7 +389,7 @@ export function createMessages(ports: MessagePorts): Messages {
     let progress: Progress;
     try { progress = readMessagesProgress(r.store); } catch { counts.unavailable++; gap = true; return; }
     if (progress.processed.includes(e.guid)) { if (!gap) handled = e.guid; return; }
-    const verdict = authorizeEnvelope(r, e, members); // messages-policy.ts: decided BEFORE anything is decrypted
+    const verdict = authorizeEnvelope(r, e, members, () => ports.groupJoins?.()?.pending(e.sourceAci as string) ?? []); // messages-policy.ts: decided BEFORE anything is decrypted
     // Refused before decryption: only the in-memory cursor, except stories also retain the handled guid for restart replay.
     if (typeof verdict === 'string') { counts[verdict]++; if (!gap) handled = e.guid; if (e.type === 'story') await save(r, processedEnvelope(r.store, e.guid, gap ? null : e.guid, rememberedEnvelopes)); return; }
     const peers = ports.peers(r);
@@ -402,16 +402,16 @@ export function createMessages(ports: MessagePorts): Messages {
     if (opened.ok) {
       const doc = decodePeerDocument(opened.plaintext), call = doc?.kind === 'other' ? decodeCall(opened.plaintext) : null;
       opened.plaintext.fill(0);
-      // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it).
-      // MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too (MSGR-33.14: story / groupDisband -> handOffDocument).
+      // MSGR-14.23-DESKTOP: the no-wake `typing` tag carries only a typing document (a text must never arrive silently under it). MSGR-23.4-DESKTOP: a `story` tag carries only a story; prekey/ciphertext documents are read by their bytes too (MSGR-33.14: story / groupDisband -> handOffDocument).
+      // MSGR-15.5-DESKTOP: under joinOnly (an unknown sender admitted only for a pending link join) ONLY a groupKey is read, and goes to handOffDocument.
       // MSGR-15.9-DESKTOP: a `call` tag carries only a call step; a call step in any 1:1 envelope goes to call.ts (never a row),
       // only from an ACCEPTED direct chat (a request or a group copy rings nothing; blocked senders were refused before decrypt).
-      if ((e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story') || (e.type === 'call' && call === null)) refusal = doc === null ? 'malformed' : 'unsupported';
+      if (verdict.joinOnly ? doc?.kind !== 'groupKey' : (e.type === 'typing' && doc?.kind !== 'typing') || (e.type === 'story' && doc?.kind !== 'story') || (e.type === 'call' && call === null)) refusal = doc === null ? 'malformed' : 'unsupported';
       else if (call) {
         if (verdict.conversation === null || verdict.group !== null || !verdict.trusted || !ports.calls) refusal = 'unsupported';
         else try { ports.calls(aci, call, e.timestamp); } catch { refusal = 'unavailable'; }
       }
-      else if (doc?.kind === 'story' || doc?.kind === 'groupDisband' || doc?.kind === 'screenshotPolicy' || doc?.kind === 'screenshotLock') refusal = await handOffDocument(ports, aci, doc, verdict.group, from); // MSGR-33.11: 1:1 only
+      else if (doc?.kind === 'story' || doc?.kind === 'groupDisband' || doc?.kind === 'groupKey' || doc?.kind === 'screenshotPolicy' || doc?.kind === 'screenshotLock') refusal = await handOffDocument(ports, aci, doc, verdict.group, from); // MSGR-33.11: 1:1 only
       else try {
         if (disbandedMessage(r, aci, doc, verdict.group)) { /* keep the ratchet advance only */ }
         else if (doc?.kind === 'text' && verdict.conversation !== null) {
