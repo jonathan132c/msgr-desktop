@@ -21,10 +21,17 @@ import type { SlotReactions } from './reactions.js';
  * old text's link). The card's image pointer is never stored here (named gap: no card image is fetched on this computer).
  */
 export type StoredPreview = Readonly<{ url: string; title: string | null; description: string | null }>;
+/**
+ * MSGR-23.7-DESKTOP: the story a text replies to (a text row only; absent = a plain text, so an older slot reads as before). `authorAci`
+ * and `timestamp` name the story (the author is the OTHER person for an outgoing reply, this account for an incoming one); `excerpt` is
+ * the story's first line, 'Photo' or 'Video' for the sender, the own story's excerpt resolved at write time for a receiver ('' when it
+ * was not held here). Never indexed; goes with the message's tombstone.
+ */
+export type StoredStory = Readonly<{ authorAci: string; timestamp: number; excerpt: string }>;
 /** MSGR-14.9-DESKTOP: `system` (optional) marks a timer-change system row: the chat's new timer in seconds (0 = off). Such a
  * slot carries no text (never indexed, never searched), never expires, and is never quoted, edited or reacted to. */
 export type MessageInput = Readonly<{ conversationId: string; id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string | null;
-  viewOnce?: boolean; preview?: StoredPreview | null; system?: number | null; sending?: true;
+  viewOnce?: boolean; preview?: StoredPreview | null; system?: number | null; sending?: true; story?: StoredStory | null;
   /** MSGR-15.6-DESKTOP: a notice system row ("You added Mara"): text '', never indexed, incoming, never expires, never quoted, edited or reacted to. */
   notice?: string | null }>;
 /** MSGR-14.9-DESKTOP: one message the sweep removed. `incomingRank` is its position among the chat's incoming (non-system)
@@ -56,7 +63,9 @@ export type TranscriptMessage = Readonly<{ messageRef: string; id: string; at: n
   /** MSGR-14.9-DESKTOP: a timer-change system row's new timer in seconds, else null. */
   system: number | null;
   /** MSGR-15.6-DESKTOP: a notice system row's sentence, else null. */
-  notice: string | null }>;
+  notice: string | null;
+  /** MSGR-23.7-DESKTOP: the story this text replies to (read time resolves its quote words), else null. */
+  story: StoredStory | null }>;
 /** `sequence` is the whole chat's append frontier, including slots outside the window and tombstones. `focus` is the
  * index of the asked-for message in `messages`, -1 when none was asked for or it is gone. `revision` is
  * opaque and cheap: equal revisions of one chat derive the same messages (it moves only when what they show changed).

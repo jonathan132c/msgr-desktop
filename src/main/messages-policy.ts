@@ -1,3 +1,4 @@
+import type { DraftScope } from './account-sync-codec.js';
 import { acceptedPeers, readAccountState, type AccountState } from './account-sync-reducers.js';
 import { directCutoff } from './conversation-cutoff.js';
 import type { ChatMember } from './chats.js';
@@ -126,3 +127,9 @@ export function authorizeEnvelope(r: Ready, e: DeliveredEnvelope, members: () =>
   const trusted = direct ? direct.requestState === 'accepted' || acceptedPeers(r.store).has(aci) : local !== null;
   return { conversation, group: null, timer: direct?.timerSeconds ?? local?.timerSeconds ?? 0, trusted };
 }
+// messages.ts's two pure reads, moved here unchanged for the size gate.
+/** A peer envelope messages.ts decrypts: prekey / ciphertext, or `typing` (MSGR-14.23-DESKTOP) / `story` (MSGR-23.4-DESKTOP) / `call` (MSGR-15.9-DESKTOP), whose bytes are either form. */
+export const peerEnvelope = (e: DeliveredEnvelope) => e.type === 'prekey' || e.type === 'ciphertext' || e.type === 'typing' || e.type === 'story' || e.type === 'call';
+/** A chat row's draft scope and target (its group id, the own aci for Note to Self, the peer aci), null when it has none. */
+export const scopeOf = (m: ChatMember, own: string): [DraftScope, string] | null => (m.row.kind === 'group' ? (m.groupId ? ['group', m.groupId] : null)
+  : m.row.kind === 'noteToSelf' ? ['noteToSelf', own] : m.aci ? ['direct', m.aci] : null);

@@ -162,15 +162,20 @@ export const storyViewerCapabilities = Object.freeze({
   'stories.open': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, found: b, name: s, count: n, start: n }) }),
   'stories.view': Object.freeze({ request: Object.freeze({ ref: s, index: n }),
     response: Object.freeze({ schemaVersion: n, found: b, storyRef: s, kind: s, body: s, background: s, font: s, caption: s, subtitle: s,
-      position: n, total: n, duration: n, hasLink: b, viewed: b, chatRef: s }) }),
+      position: n, total: n, duration: n, hasLink: b, viewed: b, chatRef: s, replyName: s, canReply: b }) }),
   'stories.markViewed': Object.freeze({ request: Object.freeze({ storyRef: s }), response: Object.freeze({ schemaVersion: n, done: b }) }),
   'stories.media': Object.freeze({ request: Object.freeze({ storyRef: s }), response: pixels }),
   'stories.openLink': Object.freeze({ request: Object.freeze({ storyRef: s }), response: Object.freeze({ schemaVersion: n, opened: b }) }),
+  // MSGR-23.7-DESKTOP: the ONLY story-viewer channels that send: one 1:1 reply / reaction to the story's author (an opaque story ref in, a closed state word out).
+  'stories.reply': Object.freeze({ request: Object.freeze({ storyRef: s, text: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
+  'stories.react': Object.freeze({ request: Object.freeze({ storyRef: s, emoji: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
 } as const);
 type Pixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 export type StoryView = { schemaVersion: number; found: boolean; storyRef: string; kind: string; body: string; background: string; font: string; caption: string;
-  subtitle: string; position: number; total: number; duration: number; hasLink: boolean; viewed: boolean; chatRef: string };
+  subtitle: string; position: number; total: number; duration: number; hasLink: boolean; viewed: boolean; chatRef: string; replyName: string; canReply: boolean };
 export interface StoryViewerContract {
+  'stories.reply': { request: { storyRef: string; text: string }; response: { schemaVersion: number; state: string } };
+  'stories.react': { request: { storyRef: string; emoji: string }; response: { schemaVersion: number; state: string } };
   'stories.open': { request: { ref: string }; response: { schemaVersion: number; found: boolean; name: string; count: number; start: number } };
   'stories.view': { request: { ref: string; index: number }; response: StoryView };
   'stories.markViewed': { request: { storyRef: string }; response: { schemaVersion: number; done: boolean } };
@@ -183,6 +188,12 @@ export const maxRowStories = 500, maxStoryDurationMs = 600_000, storyMediaEdge =
 export const storyKinds = Object.freeze(['text', 'photo', 'video'] as const);
 export const storyMediaStates = Object.freeze(['ready', 'video', 'transport', 'decrypt', 'protected', 'failed', 'none'] as const);
 const fonts: readonly string[] = storyFonts;
+/** MSGR-23.7-DESKTOP: the three reactions a story offers (the artboard's row), the closed send-state words and the reply's bound (messages-codec.ts maxSendLength). */
+export const storyReactions = Object.freeze(['❤️', '😂', '🔥'] as const);
+export const storySendStates = Object.freeze(['queued', 'waiting', 'held', 'unsupported', 'unavailable'] as const);
+export const maxStoryReplyLength = 4096;
+/** The reply field's placeholder as main builds it: "Reply to <first name>…" (at most 64 code units of name), or '' (no reply offered). */
+const replyNameOk = (v: unknown) => typeof v === 'string' && /^Reply to \S{1,64}…$/u.test(v);
 const ref = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const count = (v: unknown, max: number) => Number.isSafeInteger(v) && Number(v) >= 0 && Number(v) <= max;
 const bounded = (v: unknown, max = 4096) => typeof v === 'string' && v.length <= max;
@@ -190,6 +201,8 @@ const bounded = (v: unknown, max = 4096) => typeof v === 'string' && v.length <=
 export function storyViewerRequestOk(channel: string, payload: Record<string, unknown>): boolean {
   if (channel === 'stories.open') return ref(payload.ref);
   if (channel === 'stories.view') return ref(payload.ref) && count(payload.index, maxRowStories - 1);
+  if (channel === 'stories.reply') return ref(payload.storyRef) && typeof payload.text === 'string' && payload.text.trim() !== '' && payload.text.length <= maxStoryReplyLength;
+  if (channel === 'stories.react') return ref(payload.storyRef) && (storyReactions as readonly unknown[]).includes(payload.emoji);
   return ref(payload.storyRef);
 }
 /** Response bounds: schema version 1, closed words, bounded text, a not-found answer empty, pixels consistent with their size. */
@@ -201,14 +214,16 @@ export function storyViewerResponseOk(channel: string, v: Record<string, unknown
   }
   if (channel === 'stories.view') {
     if (v.found !== true) {
-      return v.storyRef === '' && v.kind === '' && v.body === '' && v.background === '' && v.caption === '' && v.subtitle === '' && v.total === 0 && v.chatRef === '';
+      return v.storyRef === '' && v.kind === '' && v.body === '' && v.background === '' && v.caption === '' && v.subtitle === '' && v.total === 0 && v.chatRef === ''
+        && v.replyName === '' && v.canReply === false;
     }
-    return ref(v.storyRef) && (storyKinds as readonly unknown[]).includes(v.kind) && bounded(v.body, 65_536) && bounded(v.caption) && bounded(v.subtitle, 128)
+    return ref(v.storyRef) && replyNameOk(v.replyName) && typeof v.canReply === 'boolean' && (storyKinds as readonly unknown[]).includes(v.kind) && bounded(v.body, 65_536) && bounded(v.caption) && bounded(v.subtitle, 128)
       && (v.kind === 'text' ? fonts.includes(v.font as string) && (storyBackgrounds as readonly unknown[]).includes(v.background)
         : v.font === '' && v.body === '' && v.background === '')
       && count(v.total, maxRowStories) && Number(v.position) >= 1 && count(v.position, Number(v.total))
       && count(v.duration, maxStoryDurationMs) && Number(v.duration) >= 1 && (v.chatRef === '' || ref(v.chatRef));
   }
+  if (channel === 'stories.reply' || channel === 'stories.react') return (storySendStates as readonly unknown[]).includes(v.state);
   if (channel === 'stories.media') {
     if (!(storyMediaStates as readonly unknown[]).includes(v.state)) return false;
     if (v.state !== 'ready') return v.width === 0 && v.height === 0 && v.rgba === '';

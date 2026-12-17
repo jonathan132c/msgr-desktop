@@ -164,6 +164,13 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   previews?(): Pick<LinkPreviews, 'take'> | null;
   /** MSGR-19.6-DESKTOP reaction-notify.ts reacted(): every decrypted 1:1 peer reaction that was not dropped, with applyPeerReaction()'s outcome (it decides whether to notify). */
   reactionNotify?(conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction, outcome: 'applied' | 'unchanged'): void;
+  /**
+   * MSGR-23.7-DESKTOP story-reply.ts receivedStoryReaction(): a decrypted 1:1 reaction with `story: true`, never a reactions-table entry or a
+   * reaction notification; `dropped` (also when absent) = `unsupported`. storyExcerpt(): the first line (or Photo / Video) of this account's OWN
+   * held story posted at `timestamp`, '' when none is held, stored with a received text whose storyContext names this account.
+   */
+  storyReaction?(conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction): Promise<'applied' | 'unchanged' | 'dropped'>;
+  storyExcerpt?(timestamp: number): string;
   /** MSGR-15.9-DESKTOP call.ts received(): a decrypted `call` step from the envelope sender of an ACCEPTED, unblocked direct chat (any 1:1 envelope type; never a group copy), with its envelope timestamp; never recorded as a message row. Absent = `unsupported`. */
   calls?(senderAci: string, doc: CallDocument, sentAt: number): void;
   /** MSGR-23.4-DESKTOP stories.ts accept(): where a decrypted story goes (its acceptance rule is there; null = kept or dropped silently); absent = `unavailable`. */ stories?(): { accept(aci: string, story: PeerStory, groupTag: string | null): Promise<MessageRefusal | null> } | null;

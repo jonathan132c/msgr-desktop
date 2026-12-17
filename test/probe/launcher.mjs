@@ -429,7 +429,8 @@ async function linkProbe() {
       // MSGR-18.6-DESKTOP: the contact profile's nickname field, inside the hidden #nickname-sheet of the hidden #contact-profile.
       'chat-search-field:search', 'voice-record-device:select-one', 'composer-field:textarea', 'nickname-field:text', 'group-edit-name:text', 'group-edit-about:text',
       // MSGR-15.5-DESKTOP: the invite link's read-only field (hidden #group-invite) and Join with link's field (hidden #group-join-dialog).
-      'group-invite-link:text', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
+      // MSGR-23.7-DESKTOP: the story viewer's Reply field, inside the hidden Stories column (never on the link screen).
+      'group-invite-link:text', 'story-reply:text', 'onboarding-name:text', 'ob-profile-first:text', 'ob-profile-last:text', 'ob-profile-about:text',
       'diagnostics-opt-in:checkbox', 'sounds-toggle:checkbox', 'folders-rename-name:text', 'folders-new-name:text',
       'username-input:text', 'profile-edit-first:text', 'profile-edit-last:text', 'profile-edit-about:text',
       // MSGR-15.14-DESKTOP: Settings > Calls' device pickers (no typed text), in the data-settings-only #calls section.

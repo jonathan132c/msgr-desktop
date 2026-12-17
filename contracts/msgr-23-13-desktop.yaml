@@ -5,7 +5,8 @@
 # shapes and bounds, test/story-viewer.test.mjs the main-process behaviour (AC4's zero envelopes over the production message
 # path with a fake relay) and test/story-viewer-ui.test.mjs the renderer over the production dispatcher.
 # No new wire, stored or serialized format: the viewed state is the EXISTING msgr-story/1 `viewed` boolean (MSGR-23.4-DESKTOP),
-# written only through stories.ts markViewed(); nothing is sent to the author or anyone (no receipt, sync or outbox entry).
+# written only through stories.ts markViewed(); nothing is sent to the author or anyone (no receipt, sync or outbox entry). Viewing
+# still sends nothing after MSGR-23.7-DESKTOP: only that ticket's explicit stories.reply / stories.react send, to the author's 1:1.
 key: MSGR-23.13-DESKTOP
 
 # The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, schemaVersion 1):
@@ -13,7 +14,8 @@ key: MSGR-23.13-DESKTOP
 #   stories.view {ref, index} -> {found, storyRef, kind text|photo|video, body, background (a text story's stored content-schema
 #     value, one of the six storyBackgrounds; '' otherwise), font display|body|mono|'', caption,
 #     subtitle "<age> · <i> of <n>", position, total, duration (ms, 5000 or a video pointer's duration <= 600000), hasLink, viewed,
-#     chatRef (the chat list's opaque row ref or '')}.
+#     chatRef (the chat list's opaque row ref or ''), replyName + canReply (WIDENED by MSGR-23.7-DESKTOP, contracts/msgr-23-7-desktop.yaml:
+#     the Reply field's placeholder and whether the author can be replied to)}.
 #   stories.markViewed {storyRef} -> {done}: the local viewed flag only.
 #   stories.media {storyRef} -> {state ready|video|transport|decrypt|protected|failed|none, width, height, rgba}: a photo's
 #     protected, isolated-worker rendition (<= 1600 px long edge); every non-ready state carries no pixels.

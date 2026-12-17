@@ -62,6 +62,24 @@
   --dsv-close-radius: 15px;
   --dsv-close-inset: 20px;
   --dsv-run: 5s;                         /* .ds-run: a text or photo story's bar (a video's is set per story by story-viewer.js) */
+  /* MSGR-23.7-DESKTOP: the Reply field and the three React buttons (DesktopStories.dc.html: bottom 14, sides 12, gap 8; a 44 px field of
+     radius 22 with a 1 px border at 35% white and 14 px type; 40 px round buttons at 12% white with 18 px emoji). */
+  --dsv-reply-inset: 12px;
+  --dsv-reply-bottom: 14px;
+  --dsv-reply-gap: 8px;
+  --dsv-reply-height: 44px;
+  --dsv-reply-radius: 22px;
+  --dsv-reply-line: 1px;
+  --dsv-reply-border: rgba(255, 255, 255, .35);
+  --dsv-reply-pad: 16px;
+  --dsv-reply-size: .875rem;             /* 14 px */
+  --dsv-reply-placeholder: rgba(255, 255, 255, .7);
+  --dsv-react: 40px;
+  --dsv-react-radius: 20px;
+  --dsv-react-fill: rgba(255, 255, 255, .12);
+  --dsv-react-size: 1.125rem;            /* 18 px */
+  /* Named gap: the artboard draws only a text story, so a photo / video story's caption stands above the bar (bar bottom + height + the caption gap). */
+  --dsv-media-text-bottom: calc(var(--dsv-reply-bottom) + var(--dsv-reply-height) + var(--dsv-caption-gap));
 }
 
 body[data-view="stories"] .stories-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--dsv-gap); position: relative; }
@@ -82,7 +100,7 @@ body[data-view="stories"] .stories-stage { display: flex; flex-direction: column
 .dsv-bar[data-state="seen"] .dsv-fill { transform: scaleX(1); }
 @keyframes ds-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .ds-run { transform-origin: left; animation: ds-fill var(--dsv-run) linear forwards; }
-.dsv-bars[data-paused] .ds-run { animation-play-state: paused; }
+.dsv-bars[data-paused] .ds-run, .dsv-bars[data-held] .ds-run { animation-play-state: paused; } /* MSGR-23.7: held while the reply field has focus */
 
 .dsv-head { position: absolute; left: var(--dsv-inset); right: var(--dsv-head-right); top: var(--dsv-head-top); height: var(--dsv-head-height);
   display: flex; align-items: center; gap: var(--dsv-head-gap); z-index: 1; }
@@ -105,7 +123,7 @@ body[data-view="stories"] .stories-stage { display: flex; flex-direction: column
 .dsv-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .dsv-picture[hidden] { display: none; }
 .dsv-text { position: absolute; left: var(--dsv-text-inset); right: var(--dsv-text-inset); top: var(--dsv-text-top); text-align: center; }
-#story-viewer:not([data-kind="text"]) .dsv-text { top: auto; bottom: var(--dsv-text-inset); }
+#story-viewer:not([data-kind="text"]) .dsv-text { top: auto; bottom: var(--dsv-media-text-bottom); }
 .dsv-body { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--dsv-display-size); line-height: var(--dsv-display-leading);
   letter-spacing: var(--dsv-display-tracking); overflow-wrap: anywhere; }
 .dsv-text[data-font="body"] .dsv-body { font-family: var(--font-body); font-weight: 600; letter-spacing: normal; }
@@ -120,6 +138,17 @@ body[data-view="stories"] .stories-stage { display: flex; flex-direction: column
 .dsv-failure { position: absolute; left: var(--dsv-text-inset); right: var(--dsv-text-inset); top: var(--dsv-text-top); margin: 0; text-align: center;
   font-size: var(--dsv-caption-size); opacity: var(--dsv-caption-opacity); }
 
+.dsv-reply { position: absolute; left: var(--dsv-reply-inset); right: var(--dsv-reply-inset); bottom: var(--dsv-reply-bottom); display: flex; align-items: center;
+  gap: var(--dsv-reply-gap); z-index: 1; }
+.dsv-reply-field { flex: 1; min-width: 0; height: var(--dsv-reply-height); box-sizing: border-box; padding: 0 var(--dsv-reply-pad); border-radius: var(--dsv-reply-radius);
+  border: var(--dsv-reply-line) solid var(--dsv-reply-border); background: transparent; color: var(--dsv-stage-ink); font: inherit; font-size: var(--dsv-reply-size); }
+.dsv-reply-field::placeholder { color: var(--dsv-reply-placeholder); opacity: 1; }
+.dsv-react { width: var(--dsv-react); height: var(--dsv-react); flex: 0 0 auto; box-sizing: border-box; padding: 0; border: 0; border-radius: var(--dsv-react-radius);
+  background: var(--dsv-react-fill); color: var(--dsv-stage-ink); font: inherit; font-size: var(--dsv-react-size); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.dsv-reply[data-disabled] { opacity: .5; }
+.dsv-reply[data-disabled] .dsv-react { cursor: default; }
+#story-viewer[data-state="failed"] .dsv-reply, #story-viewer[data-state="empty"] .dsv-reply { display: none; }
+
 .dsv-hints { display: flex; gap: var(--dsv-hint-gap); font-size: var(--dsv-hint-size); color: var(--color-muted); }
 .dsv-hints kbd { padding: var(--dsv-kbd-pad); border-radius: var(--dsv-kbd-radius); border: var(--dsv-line) solid var(--color-line); font-family: var(--font-mono);
   font-size: var(--dsv-kbd-size); color: var(--color-text); }
@@ -130,6 +159,6 @@ body[data-view="stories"] .stories-stage { display: flex; flex-direction: column
 .dsv-flank:focus-visible, .dsv-menu-item:focus-visible, .dsv-close:focus-visible {
   outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 /* In-stage controls sit on the theme-fixed dark stage: their ring is the stage ink, never the theme-switching accent. */
-.dsv-control:focus-visible, .dsv-link:focus-visible { outline: var(--ws-focus-ring) solid var(--dsv-stage-ink); outline-offset: var(--ws-focus-ring); }
+.dsv-control:focus-visible, .dsv-link:focus-visible, .dsv-reply-field:focus-visible, .dsv-react:focus-visible { outline: var(--ws-focus-ring) solid var(--dsv-stage-ink); outline-offset: var(--ws-focus-ring); }
 
 @media (prefers-reduced-motion: reduce) { .ds-run { animation: none; transform: scaleX(.5); } }

@@ -1,0 +1,706 @@
+# MSGR-23.7-DESKTOP pre-fix red run.
+# Base: a9961da (git archive); overlaid tests only: test/story-reply-contract.test.mjs, test/story-reply.test.mjs, test/story-reply-capability.test.mjs, test/story-reply-ui.test.mjs, test/story-reply-transcript-ui.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs, test/fixtures/stories/reply-harness.mjs, test/fixtures/stories/stories-ui.mjs, test/fixtures/stories/viewer.mjs, test/fixtures/stories/ios-content-schema-23-6.md.
+# Command: node --test test/story-reply-contract.test.mjs test/story-reply.test.mjs test/story-reply-capability.test.mjs test/story-reply-ui.test.mjs test/story-reply-transcript-ui.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 22 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-23.7 AC1: R focuses the Reply field
+#   MSGR-23.7 AC1: R, "Count me in" and Enter send exactly ONE text
+#   MSGR-23.7 AC1: the reply's sentSync stays inside the closed account-state text
+#   MSGR-23.7 AC1: Enter sends ONE stories.reply
+#   MSGR-23.7 AC2: the reply shows in Mara's 1:1 with the quote
+#   MSGR-23.7 AC2: a reply to a photo story quotes
+#   MSGR-23.7 AC2: a reply to a GROUP story
+#   MSGR-23.7 AC3: "React ❤️" sends one story reaction
+#   MSGR-23.7 AC3: "React 😂" sends one story reaction
+#   MSGR-23.7 AC3: "React 🔥" sends one story reaction
+#   MSGR-23.7 AC3: each trusted click on a React button
+#   MSGR-23.7 AC3: the author's device shows
+#   MSGR-23.7 AC3: a received story reaction draws
+#   MSGR-23.7 AC4: a received text with storyContext shows
+#   MSGR-23.7 AC4: a received reply draws
+#   MSGR-23.7 AC5: progress stops while the field has focus
+#   MSGR-23.7 AC5: the hint row reads
+#   MSGR-23.7 AC6: docs/content-schema.md carries both vectors
+#   MSGR-23.7 AC6: encodeText with a storyContext and encodeReaction with story
+#   MSGR-23.7 AC6: the contract record declares
+#   MSGR-23.7 AC7: the registry gains exactly stories.reply and stories.react
+#   MSGR-23.7 AC7: a reply and a reaction leave only as libsignal envelopes
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✖ MSGR-23.7 AC7: the registry gains exactly stories.reply and stories.react after the viewer's five, spread unchanged; the preload bridges them; main composes them (2.58675ms)
+✖ MSGR-23.7 AC1: malformed, extra or foreign requests are refused whole and never reach the viewer (0.70575ms)
+✖ MSGR-23.7 AC1: the dispatcher re-derives the answers: only a closed state word crosses; stories.view's placeholder and gate are re-derived (0.159792ms)
+✖ MSGR-23.7 AC7: without a service (unlinked) both channels answer unavailable and the viewer is never reached (0.071542ms)
+✖ MSGR-23.7 AC6: docs/content-schema.md carries both vectors with the producers' lengths (1.849709ms)
+✖ MSGR-23.7 AC6: encodeText with a storyContext and encodeReaction with story reproduce the vectors byte for byte, padded to 320 (0.792917ms)
+✖ MSGR-23.7 AC6: decodePeerDocument reads both vectors and re-encodes them to the identical bytes (0.111625ms)
+✖ MSGR-23.7 AC6: the producers' decode-only boundaries are Unsupported (null), exactly as iOS and Android read them (0.576458ms)
+✔ MSGR-23.7 AC6: a text without storyContext and a reaction without story keep their bytes (no story key is ever written) (0.282166ms)
+✖ MSGR-23.7 AC6: encodeText / encodeReaction refuse what the producers would reject (0.155417ms)
+﹣ MSGR-23.7 AC6: the text vector is byte-identical to the producer's copy (msgr-android docs/content-schema.md) (0.455417ms) # the msgr-android checkout is not beside this repo (named: byte parity checked where the workspace has it)
+✖ MSGR-23.7 AC6: each vector is byte-identical to the retained iOS source (msgr-ios MSGR-23.6-IOS), without requiring a sibling checkout (1.106833ms)
+✖ MSGR-23.7 AC6: the contract record declares text.storyContext and reaction.story with their vectors; its capabilities are the registry's (0.584917ms)
+✖ MSGR-23.7 AC4: a received reply draws "Your story · <excerpt>", then "Story no longer available" once the story expired; the block is never navigable (2101.250083ms)
+✖ MSGR-23.7 AC3: a received story reaction draws as ONE system row "<Name> reacted ❤️ to your story", never a chip on any message (2367.266166ms)
+✖ MSGR-23.7 AC2: the sender's own reply draws "Story · <first line>" in Mara's 1:1, and her reaction row reads "You reacted ❤️ to Mara Okafor's story" (1782.825667ms)
+✖ MSGR-23.7 AC1: R focuses the Reply field and does not type an r into it; an untrusted R, Ctrl / Meta / Alt + R or R in a dialog change nothing (42.333084ms)
+✖ MSGR-23.7 AC1: Enter sends ONE stories.reply carrying the text and the opaque story ref; the field clears once it queued (16.024875ms)
+✖ MSGR-23.7 AC1 boundaries: blank text, Enter while composing (IME), Shift / Ctrl / Meta + Enter and an untrusted Enter send nothing; a second Enter in flight sends nothing (5.113875ms)
+✖ MSGR-23.7 AC1: an unsupported or unavailable answer keeps the text and says so; waiting and held clear it with their own words (7.031041ms)
+✖ MSGR-23.7 AC3: each trusted click on a React button sends exactly one stories.react with its emoji; an untrusted click, or a second one in flight, sends none (42.271917ms)
+✖ MSGR-23.7 AC5: progress stops while the field has focus and resumes on blur with exactly what was left; no timer runs meanwhile (30.827958ms)
+✖ MSGR-23.7 AC5: focus hold is apart from the explicit Space pause: blur after a Space pause does NOT resume; a hidden page stays held through a blur (29.416875ms)
+✖ MSGR-23.7 AC5 regression: Space, arrows and M typed in the field neither pause, navigate nor mute; a click on the field or the bar never navigates the stage (19.338042ms)
+✖ MSGR-23.7 AC5: the hint row reads "R reply" between "M mute" and "Esc close"; Tab order is the field then ❤️, 😂, 🔥 after the stage controls, each reachable (21.840958ms)
+✖ MSGR-23.7 AC1: the placeholder is main's "Reply to <first name>…"; without a reply path the field and the buttons are disabled, and R does nothing (35.842458ms)
+✖ MSGR-23.7 AC1: a story change clears the typed text; going back to Chats empties the field and the hold (62.92425ms)
+✖ MSGR-23.7 AC5 / design: the reply row's values are the artboard's, in the viewer's ONE theme file, and its focus ring is the stage ink (2.883542ms)
+✖ MSGR-23.7 AC1: R, "Count me in" and Enter send exactly ONE text to Mara's aci, byte-identical to the story-reply vector (1126.60825ms)
+✖ MSGR-23.7 AC1: the reply's sentSync stays inside the closed account-state text (no storyContext) and is accepted, not refused (1059.001208ms)
+✔ MSGR-23.7 AC1: viewing sends nothing; a blank or oversized text, an unknown, an expired or a malformed story ref is refused whole (1303.735834ms)
+✖ MSGR-23.7 AC2: the reply shows in Mara's 1:1 with the quote "Story · First tomatoes of the year. Bring a bag Saturday." (988.70275ms)
+✖ MSGR-23.7 AC2: a reply to a photo story quotes "Story · Photo" (1766.32975ms)
+✖ MSGR-23.7 AC2: a reply to a video story quotes "Story · Video" (947.638459ms)
+✖ MSGR-23.7 AC2 regression: a photo story whose media answered transport still quotes "Story · Photo" (it never depends on the media answer) (936.888ms)
+✖ MSGR-23.7 AC2 regression: a photo story whose media answered decrypt still quotes "Story · Photo" (it never depends on the media answer) (1252.596833ms)
+✖ MSGR-23.7 AC2: a reply to a GROUP story goes ONE 1:1 text to the author and NOTHING to the group, a member or a sender-key hand-off (1053.869542ms)
+✖ MSGR-23.7 AC2: a blocked author is `unsupported`: nothing is written or sent, and the reply field is not offered (1481.204333ms)
+✖ MSGR-23.7 AC3: "React ❤️" sends one story reaction, and the sender's transcript reads "You reacted ❤️ to Mara Okafor's story" (1420.883667ms)
+✖ MSGR-23.7 AC3: "React 😂" sends one story reaction, and the sender's transcript reads "You reacted 😂 to Mara Okafor's story" (677.462875ms)
+✖ MSGR-23.7 AC3: "React 🔥" sends one story reaction, and the sender's transcript reads "You reacted 🔥 to Mara Okafor's story" (936.26725ms)
+✔ MSGR-23.7 AC3: only the three offered emoji are accepted; anything else is refused whole (1414.331ms)
+✖ MSGR-23.7 AC3: the author's device shows "<Name> reacted ❤️ to your story" as ONE system row; never a chip, a notification or a second row on replay (1114.245167ms)
+✔ MSGR-23.7 AC3: a story reaction naming ANOTHER author, a removal or a bad emoji is dropped as unsupported (no row); a group-tagged one is never read (2368.313875ms)
+✖ MSGR-23.7 AC4: a received text with storyContext shows "Your story · <excerpt>", then "Story no longer available" once the story expired (2401.62225ms)
+✖ MSGR-23.7 AC4: turning Stories off (an explicit stop that deletes the story) reads "Story no longer available" the same way (1259.863167ms)
+✖ MSGR-23.7 AC4: a storyContext naming another author is a plain text; a story this computer never held is "no longer available"; a malformed one is Unsupported (2625.241834ms)
+✖ MSGR-23.7 AC7: a reply and a reaction leave only as libsignal envelopes; no relay body, URL or log line carries a name, the text, the excerpt, the emoji or the key (1265.74275ms)
+✖ MSGR-23.7 AC7 failure boundary: with the peer session layer down nothing is sent in the clear (the reply is retained, zero relay bodies) (912.72525ms)
+✖ MSGR-23.7: without a reply service the channels answer unavailable (never a silent send), and the dispatcher still validates the request (936.032584ms)
+ℹ tests 50
+ℹ suites 0
+ℹ pass 4
+ℹ fail 45
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 30180.00725
+
+✖ failing tests:
+
+test at test/story-reply-capability.test.mjs:20:1
+✖ MSGR-23.7 AC7: the registry gains exactly stories.reply and stories.react after the viewer's five, spread unchanged; the preload bridges them; main composes them (2.58675ms)
+  AssertionError [ERR_ASSERTION]: the two sending channels follow the viewer's last, contiguously
+  + actual - expected
+  
+    [
+      'stories.openLink',
+  -   'stories.reply',
+  -   'stories.react'
+    ]
+  
+      at assertRun (file://<base>/test/capability-pin.mjs:23:10)
+      at assertRegistryRun (file://<base>/test/capability-pin.mjs:27:62)
+      at TestContext.<anonymous> (file://<base>/test/story-reply-capability.test.mjs:21:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'stories.openLink' ],
+    expected: [ 'stories.openLink', 'stories.reply', 'stories.react' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply-capability.test.mjs:38:1
+✖ MSGR-23.7 AC1: malformed, extra or foreign requests are refused whole and never reach the viewer (0.70575ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at go (file://<base>/test/story-reply-capability.test.mjs:40:36)
+      at TestContext.<anonymous> (file://<base>/test/story-reply-capability.test.mjs:41:26)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-reply-capability.test.mjs:54:1
+✖ MSGR-23.7 AC1: the dispatcher re-derives the answers: only a closed state word crosses; stories.view's placeholder and gate are re-derived (0.159792ms)
+  TypeError [Error]: storySendStates is not iterable
+      at TestContext.<anonymous> (file://<base>/test/story-reply-capability.test.mjs:55:23)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-capability.test.mjs:70:1
+✖ MSGR-23.7 AC7: without a service (unlinked) both channels answer unavailable and the viewer is never reached (0.071542ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at TestContext.<anonymous> (file://<base>/test/story-reply-capability.test.mjs:72:26)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-contract.test.mjs:29:1
+✖ MSGR-23.7 AC6: docs/content-schema.md carries both vectors with the producers' lengths (1.849709ms)
+  AssertionError [ERR_ASSERTION]: docs/content-schema.md carries vector story-reply
+      at vector (file://<base>/test/story-reply-contract.test.mjs:22:63)
+      at TestContext.<anonymous> (file://<base>/test/story-reply-contract.test.mjs:30:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-reply-contract.test.mjs:39:1
+✖ MSGR-23.7 AC6: encodeText with a storyContext and encodeReaction with story reproduce the vectors byte for byte, padded to 320 (0.792917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  160 !== 320
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply-contract.test.mjs:41:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 160,
+    expected: 320,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply-contract.test.mjs:49:1
+✖ MSGR-23.7 AC6: decodePeerDocument reads both vectors and re-encodes them to the identical bytes (0.111625ms)
+  AssertionError [ERR_ASSERTION]: docs/content-schema.md carries vector story-reply
+      at vector (file://<base>/test/story-reply-contract.test.mjs:22:63)
+      at TestContext.<anonymous> (file://<base>/test/story-reply-contract.test.mjs:50:23)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-reply-contract.test.mjs:57:1
+✖ MSGR-23.7 AC6: the producers' decode-only boundaries are Unsupported (null), exactly as iOS and Android read them (0.576458ms)
+  AssertionError [ERR_ASSERTION]: a storyContext with an uppercase aci makes the text Unsupported WHOLE
+  + actual - expected
+  
+  + {
+  +   body: 'Count me in',
+  +   expireTimerSeconds: null,
+  +   kind: 'text',
+  +   timestamp: 1767312000000
+  + }
+  - null
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply-contract.test.mjs:61:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { kind: 'text', timestamp: 1767312000000, body: 'Count me in', expireTimerSeconds: null },
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply-contract.test.mjs:78:1
+✖ MSGR-23.7 AC6: encodeText / encodeReaction refuse what the producers would reject (0.155417ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception: {"authorAci":"ABCDEF00-0000-4000-8000-000000000011","timestamp":1767303000000}
+      at TestContext.<anonymous> (file://<base>/test/story-reply-contract.test.mjs:80:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /text refused/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at test/story-reply-contract.test.mjs:98:1
+✖ MSGR-23.7 AC6: each vector is byte-identical to the retained iOS source (msgr-ios MSGR-23.6-IOS), without requiring a sibling checkout (1.106833ms)
+  AssertionError [ERR_ASSERTION]: docs/content-schema.md carries vector story-reply
+      at vector (file://<base>/test/story-reply-contract.test.mjs:22:63)
+      at TestContext.<anonymous> (file://<base>/test/story-reply-contract.test.mjs:106:45)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-reply-contract.test.mjs:110:1
+✖ MSGR-23.7 AC6: the contract record declares text.storyContext and reaction.story with their vectors; its capabilities are the registry's (0.584917ms)
+  Error: ENOENT: no such file or directory, open '<base>/contracts/msgr-23-7-desktop.yaml'
+      at readFileSync (node:fs:624:20)
+      at read (file://<base>/test/story-reply-contract.test.mjs:15:24)
+      at TestContext.<anonymous> (file://<base>/test/story-reply-contract.test.mjs:111:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '<base>/contracts/msgr-23-7-desktop.yaml'
+  }
+
+test at test/story-reply-transcript-ui.test.mjs:27:1
+✖ MSGR-23.7 AC4: a received reply draws "Your story · <excerpt>", then "Story no longer available" once the story expired; the block is never navigable (2101.250083ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'dataset')
+      at TestContext.<anonymous> (file://<base>/test/story-reply-transcript-ui.test.mjs:36:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-reply-transcript-ui.test.mjs:48:1
+✖ MSGR-23.7 AC3: a received story reaction draws as ONE system row "<Name> reacted ❤️ to your story", never a chip on any message (2367.266166ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply-transcript-ui.test.mjs:58:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply-transcript-ui.test.mjs:64:1
+✖ MSGR-23.7 AC2: the sender's own reply draws "Story · <first line>" in Mara's 1:1, and her reaction row reads "You reacted ❤️ to Mara Okafor's story" (1782.825667ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply-transcript-ui.test.mjs:69:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:53:1
+✖ MSGR-23.7 AC1: R focuses the Reply field and does not type an r into it; an untrusted R, Ctrl / Meta / Alt + R or R in a dialog change nothing (42.333084ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:54:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-reply-ui.test.mjs:72:1
+✖ MSGR-23.7 AC1: Enter sends ONE stories.reply carrying the text and the opaque story ref; the field clears once it queued (16.024875ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:73:31)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:85:1
+✖ MSGR-23.7 AC1 boundaries: blank text, Enter while composing (IME), Shift / Ctrl / Meta + Enter and an untrusted Enter send nothing; a second Enter in flight sends nothing (5.113875ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:88:31)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:103:1
+✖ MSGR-23.7 AC1: an unsupported or unavailable answer keeps the text and says so; waiting and held clear it with their own words (7.031041ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:106:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:113:1
+✖ MSGR-23.7 AC3: each trusted click on a React button sends exactly one stories.react with its emoji; an untrusted click, or a second one in flight, sends none (42.271917ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:116:33)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:131:1
+✖ MSGR-23.7 AC5: progress stops while the field has focus and resumes on blur with exactly what was left; no timer runs meanwhile (30.827958ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:132:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:149:1
+✖ MSGR-23.7 AC5: focus hold is apart from the explicit Space pause: blur after a Space pause does NOT resume; a hidden page stays held through a blur (29.416875ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:150:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:170:1
+✖ MSGR-23.7 AC5 regression: Space, arrows and M typed in the field neither pause, navigate nor mute; a click on the field or the bar never navigates the stage (19.338042ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:171:34)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:187:1
+✖ MSGR-23.7 AC5: the hint row reads "R reply" between "M mute" and "Esc close"; Tab order is the field then ❤️, 😂, 🔥 after the stage controls, each reachable (21.840958ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:188:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:199:1
+✖ MSGR-23.7 AC1: the placeholder is main's "Reply to <first name>…"; without a reply path the field and the buttons are disabled, and R does nothing (35.842458ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:200:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:213:1
+✖ MSGR-23.7 AC1: a story change clears the typed text; going back to Chats empties the field and the hold (62.92425ms)
+  TypeError [Error]: Cannot read properties of null (reading 'children')
+      at viewing (file://<base>/test/story-reply-ui.test.mjs:39:73)
+      at async TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:214:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply-ui.test.mjs:225:1
+✖ MSGR-23.7 AC5 / design: the reply row's values are the artboard's, in the viewer's ONE theme file, and its focus ring is the stage ink (2.883542ms)
+  AssertionError [ERR_ASSERTION]: --dsv-reply-height: 44px
+      at TestContext.<anonymous> (file://<base>/test/story-reply-ui.test.mjs:230:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: `/* The story viewer's ONE theme file (MSGR-23.13-DESKTOP): the Stories view's main area, transcribed from the board's\n   design/msgr/DesktopStories.dc.html inline styles. Colours and type families are tokens.css var()s; every other value is a named\n   --dsv-* reference value from that artboard, so it can be swapped for a design-system token later. Named gaps (the artboard has\n   none): the link chip (it reuses the artboard's Reply field outline), the failure line (the caption's type), the photo / video\n   stage background (below), the body / mono story sizes (the display size), story-viewer.js's empty state (nothing selected:\n   the bare area). A text story's background is its content's own colour (one of the content schema's six, answered by main\n   and painted by story-viewer.js), so no colour value lives here: src/ keeps raw colour hex in tokens.css only (MSGR-27.16). */\n:root {\n  --dsv-gap: 18px;                       /* main: gap between the stage row and the hint row */\n  --dsv-flank-gap: 28px;                 /* the stage row: Previous / Next sit 28 px from the stage */\n  --dsv-flank: 48px;                     /* Previous / Next story: 48 px round */\n  --dsv-flank-radius: 24px;\n  --dsv-line: 1px;\n  --dsv-stage-width: 400px;\n  --dsv-stage-height: 700px;\n  --dsv-stage-radius: 24px;\n  --dsv-stage-shadow: 0 24px 60px rgba(0, 0, 0, .35);\n  --dsv-stage-ink: rgb(255, 255, 255);   /* the stage's white chrome (the bars' white at full strength) */\n  /* Named gap: the photo / video / failure letterbox. The artboard's .ds-stage gradient is its sample story's own background (a\n     text story paints its content's colour, story-viewer.js); no token or artboard names a media stage, so it is the deep ground,\n     theme-independent (tokens.css's mode-fixed dark value, as the screenshot cover takes the light one): it always carries the\n     white stage ink, which the light theme's --color-bg-deep would make unreadable. */\n  --dsv-media-stage: var(--dark-color-bg-deep);\n  --dsv-inset: 12px;                     /* bars and header from the stage edges */\n  --dsv-bar: 3px;\n  --dsv-bar-gap: 4px;\n  --dsv-bar-radius: 2px;\n  --dsv-bar-seen: rgba(255, 255, 255, .95);\n  --dsv-bar-upcoming: rgba(255, 255, 255, .3);\n  --dsv-head-top: 24px;\n  --dsv-head-right: 6px;\n  --dsv-head-height: 48px;\n  --dsv-head-gap: 10px;\n  --dsv-avatar: 34px;\n  --dsv-avatar-radius: 12px;\n  /* Type sizes are rem at the 16 px base, so the OS text size scales them (MSGR-16.5 AC2): 13 / 14 / 12 px. */\n  --dsv-avatar-size: .8125rem;\n  --dsv-name-size: .875rem;\n  --dsv-subtitle-size: .75rem;\n  --dsv-subtitle-opacity: .75;\n  --dsv-control: 40px;                   /* Pause / Mute / More options */\n  --dsv-icon: 18px;\n  --dsv-flank-icon: 20px;\n  --dsv-text-inset: 32px;\n  --dsv-text-top: 230px;\n  --dsv-display-size: 2.125rem;          /* 34 px */\n  --dsv-display-leading: 1.12;\n  --dsv-display-tracking: -0.4px;\n  --dsv-caption-gap: 18px;\n  --dsv-caption-size: .875rem;           /* 14 px */\n  --dsv-caption-opacity: .7;\n  --dsv-chip-height: 44px;               /* the artboard's Reply field (named gap: the link chip) */\n  --dsv-chip-radius: 22px;\n  --dsv-chip-pad: 16px;\n  --dsv-chip-line: rgba(255, 255, 255, .35);\n  --dsv-hint-gap: 16px;\n  --dsv-hint-size: .8125rem;             /* 13 px */\n  --dsv-kbd-pad: 2px 6px;\n  --dsv-kbd-radius: 6px;\n  --dsv-kbd-size: .75rem;                /* 12 px */\n  --dsv-close: 44px;\n  --dsv-close-radius: 15px;\n  --dsv-close-inset: 20px;\n  --dsv-run: 5s;                         /* .ds-run: a text or photo story's bar (a video's is set per story by story-viewer.js) */\n}\n\nbody[data-view="stories"] .stories-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--dsv-gap); position: relative; }\n#story-viewer[data-state="empty"] > * { display: none; }\n.dsv-row { display: flex; align-items: center; gap: var(--dsv-flank-gap); }\n.dsv-flank { width: var(--dsv-flank); height: var(--dsv-flank); box-sizing: border-box; padding: 0; border-radius: var(--dsv-flank-radius); background: var(--color-surface);\n  border: var(--dsv-line) solid var(--color-line); color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }\n.dsv-flank .icon, .dsv-close .icon { width: var(--dsv-flank-icon); height: var(--dsv-flank-icon); }\n\n.dsv-stage { width: var(--dsv-stage-width); height: var(--dsv-stage-height); flex: 0 0 auto; border-radius: var(--dsv-stage-radius); position: relative; overflow: hidden;\n  color: var(--dsv-stage-ink); box-shadow: var(--dsv-stage-shadow); background: var(--dsv-media-stage); font-family: var(--font-body); }\n\n.dsv-bars { position: absolute; left: var(--dsv-inset); right: var(--dsv-inset); top: var(--dsv-inset); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;\n  gap: var(--dsv-bar-gap); z-index: 1; }\n.dsv-bar { display: block; height: var(--dsv-bar); border-radius: var(--dsv-bar-radius); background: var(--dsv-bar-upcoming); overflow: hidden; }\n.dsv-bar[data-state="seen"] { background: var(--dsv-bar-seen); }\n.dsv-fill { display: block; height: 100%; background: var(--dsv-stage-ink); transform: scaleX(0); }\n.dsv-bar[data-state="seen"] .dsv-fill { transform: scaleX(1); }\n@keyframes ds-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }\n.ds-run { transform-origin: left; animation: ds-fill var(--dsv-run) linear forwards; }\n.dsv-bars[data-paused] .ds-run { animation-play-state: paused; }\n\n.dsv-head { position: absolute; left: var(--dsv-inset); right: var(--dsv-head-right); top: var(--dsv-head-top); height: var(--dsv-head-height);\n  display: flex; align-items: center; gap: var(--dsv-head-gap); z-index: 1; }\n.dsv-avatar { width: var(--dsv-avatar); height: var(--dsv-avatar); flex: 0 0 auto; border-radius: var(--dsv-avatar-radius); font-weight: 600; font-size: var(--dsv-avatar-size);\n  display: flex; align-items: center; justify-content: center; }\n:where(.dsv-avatar) { background: var(--color-raised); color: var(--color-text); }\n.dsv-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.dsv-name { font-weight: 600; font-size: var(--dsv-name-size); }\n.dsv-subtitle { font-size: var(--dsv-subtitle-size); opacity: var(--dsv-subtitle-opacity); }\n.dsv-control { width: var(--dsv-control); height: var(--dsv-control); flex: 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--dsv-stage-ink);\n  display: flex; align-items: center; justify-content: center; cursor: pointer; }\n.dsv-control .icon { width: var(--dsv-icon); height: var(--dsv-icon); }\n.dsv-control .dsv-solid { fill: currentColor; stroke: none; }\n.dsv-control[aria-disabled="true"] { cursor: default; }\n.dsv-menu { position: absolute; right: 0; top: var(--dsv-head-height); background: var(--color-surface); color: var(--color-text); border: var(--dsv-line) solid var(--color-line);\n  border-radius: var(--dsv-kbd-radius); }\n.dsv-menu[hidden] { display: none; }\n.dsv-menu-item { min-height: var(--dsv-control); padding: 0 var(--dsv-chip-pad); border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }\n\n.dsv-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }\n.dsv-picture[hidden] { display: none; }\n.dsv-text { position: absolute; left: var(--dsv-text-inset); right: var(--dsv-text-inset); top: var(--dsv-text-top); text-align: center; }\n#story-viewer:not([data-kind="text"]) .dsv-text { top: auto; bottom: var(--dsv-text-inset); }\n.dsv-body { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--dsv-display-size); line-height: var(--dsv-display-leading);\n  letter-spacing: var(--dsv-display-tracking); overflow-wrap: anywhere; }\n.dsv-text[data-font="body"] .dsv-body { font-family: var(--font-body); font-weight: 600; letter-spacing: normal; }\n.dsv-text[data-font="mono"] .dsv-body { font-family: var(--font-mono); font-weight: 500; letter-spacing: normal; }\n.dsv-body:empty { display: none; }\n.dsv-caption { margin: var(--dsv-caption-gap) 0 0 0; font-size: var(--dsv-caption-size); opacity: var(--dsv-caption-opacity); }\n.dsv-body:empty + .dsv-caption { margin-top: 0; }\n.dsv-caption:empty { display: none; }\n.dsv-link { margin-top: var(--dsv-caption-gap); height: var(--dsv-chip-height); padding: 0 var(--dsv-chip-pad); border-radius: var(--dsv-chip-radius);\n  border: var(--dsv-line) solid var(--dsv-chip-line); background: transparent; color: var(--dsv-stage-ink); font: inherit; font-size: var(--dsv-caption-size); cursor: pointer; }\n.dsv-link[hidden], .dsv-failure[hidden] { display: none; }\n.dsv-failure { position: absolute; left: var(--dsv-text-inset); right: var(--dsv-text-inset); top: var(--dsv-text-top); margin: 0; text-align: center;\n  font-size: var(--dsv-caption-size); opacity: var(--dsv-caption-opacity); }\n\n.dsv-hints { display: flex; gap: var(--dsv-hint-gap); font-size: var(--dsv-hint-size); color: var(--color-muted); }\n.dsv-hints kbd { padding: var(--dsv-kbd-pad); border-radius: var(--dsv-kbd-radius); border: var(--dsv-line) solid var(--color-line); font-family: var(--font-mono);\n  font-size: var(--dsv-kbd-size); color: var(--color-text); }\n.dsv-close { position: absolute; top: var(--dsv-close-inset); right: var(--dsv-close-inset); width: var(--dsv-close); height: var(--dsv-close); box-sizing: border-box; padding: 0;\n  border-radius: var(--dsv-close-radius); background: var(--color-surface); border: var(--dsv-line) solid var(--color-line); color: var(--color-text);\n  display: flex; align-items: center; justify-content: center; cursor: pointer; }\n\n.dsv-flank:focus-visible, .dsv-menu-item:focus-visible, .dsv-close:focus-visible {\n  outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }\n/* In-stage controls sit on the theme-fixed dark stage: their ring is the stage ink, never the theme-switching accent. */\n.dsv-control:focus-visible, .dsv-link:focus-visible { outline: var(--ws-focus-ring) solid var(--dsv-stage-ink); outline-offset: var(--ws-focus-r`... 105 more characters,
+    expected: /--dsv-reply-height: 44px;/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/story-reply.test.mjs:19:1
+✖ MSGR-23.7 AC1: R, "Count me in" and Enter send exactly ONE text to Mara's aci, byte-identical to the story-reply vector (1126.60825ms)
+  AssertionError [ERR_ASSERTION]: Mara has a listed direct chat, so the reply field is offered
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:24:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply.test.mjs:43:1
+✖ MSGR-23.7 AC1: the reply's sentSync stays inside the closed account-state text (no storyContext) and is accepted, not refused (1059.001208ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:47:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:79:1
+✖ MSGR-23.7 AC2: the reply shows in Mara's 1:1 with the quote "Story · First tomatoes of the year. Bring a bag Saturday." (988.70275ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:83:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:93:3
+✖ MSGR-23.7 AC2: a reply to a photo story quotes "Story · Photo" (1766.32975ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:97:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:93:3
+✖ MSGR-23.7 AC2: a reply to a video story quotes "Story · Video" (947.638459ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:97:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:106:3
+✖ MSGR-23.7 AC2 regression: a photo story whose media answered transport still quotes "Story · Photo" (it never depends on the media answer) (936.888ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:114:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:106:3
+✖ MSGR-23.7 AC2 regression: a photo story whose media answered decrypt still quotes "Story · Photo" (it never depends on the media answer) (1252.596833ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:114:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:122:1
+✖ MSGR-23.7 AC2: a reply to a GROUP story goes ONE 1:1 text to the author and NOTHING to the group, a member or a sender-key hand-off (1053.869542ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:128:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply.test.mjs:148:1
+✖ MSGR-23.7 AC2: a blocked author is `unsupported`: nothing is written or sent, and the reply field is not offered (1481.204333ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - false
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:155:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply.test.mjs:165:3
+✖ MSGR-23.7 AC3: "React ❤️" sends one story reaction, and the sender's transcript reads "You reacted ❤️ to Mara Okafor's story" (1420.883667ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:170:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:165:3
+✖ MSGR-23.7 AC3: "React 😂" sends one story reaction, and the sender's transcript reads "You reacted 😂 to Mara Okafor's story" (677.462875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:170:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:165:3
+✖ MSGR-23.7 AC3: "React 🔥" sends one story reaction, and the sender's transcript reads "You reacted 🔥 to Mara Okafor's story" (936.26725ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:170:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:208:1
+✖ MSGR-23.7 AC3: the author's device shows "<Name> reacted ❤️ to your story" as ONE system row; never a chip, a notification or a second row on replay (1114.245167ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     'system',
+  -     'Alice Liddell reacted ❤️ to your story'
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:213:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ 'system', 'Alice Liddell reacted ❤️ to your story' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply.test.mjs:237:1
+✖ MSGR-23.7 AC4: a received text with storyContext shows "Your story · <excerpt>", then "Story no longer available" once the story expired (2401.62225ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'Count me in',
+      false,
+  -   'story',
+  -   'Your story',
+  -   'Pizza Friday',
+      '',
+  +   '',
+  +   '',
+  +   ''
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:242:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'Count me in', false, '', '', '', '' ],
+    expected: [ 'Count me in', false, 'story', 'Your story', 'Pizza Friday', '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply.test.mjs:254:1
+✖ MSGR-23.7 AC4: turning Stories off (an explicit stop that deletes the story) reads "Story no longer available" the same way (1259.863167ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '' !== 'Your story'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:258:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'Your story',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply.test.mjs:265:1
+✖ MSGR-23.7 AC4: a storyContext naming another author is a plain text; a story this computer never held is "no longer available"; a malformed one is Unsupported (2625.241834ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      [
+        'plain reply',
+        '',
+        '',
+  ...
+        'never held',
+  -     'story',
+        '',
+  +     '',
+  +     ''
+  -     'Story no longer available'
+      ],
+  +   [
+  +     'bad context',
+  +     '',
+  +     '',
+  +     ''
+  +   ]
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:273:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'plain reply', '', '', '' ], [ 'never held', '', '', '' ], [ 'bad context', '', '', '' ] ],
+    expected: [ [ 'plain reply', '', '', '' ], [ 'never held', 'story', '', 'Story no longer available' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply.test.mjs:278:1
+✖ MSGR-23.7 AC7: a reply and a reaction leave only as libsignal envelopes; no relay body, URL or log line carries a name, the text, the excerpt, the emoji or the key (1265.74275ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:287:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:312:1
+✖ MSGR-23.7 AC7 failure boundary: with the peer session layer down nothing is sent in the clear (the reply is retained, zero relay bodies) (912.72525ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/reply-harness.mjs:31:43)
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:318:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-reply.test.mjs:326:1
+✖ MSGR-23.7: without a reply service the channels answer unavailable (never a silent send), and the dispatcher still validates the request (936.032584ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - false
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply.test.mjs:336:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

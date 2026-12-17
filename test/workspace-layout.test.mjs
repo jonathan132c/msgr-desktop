@@ -133,10 +133,22 @@ for (const { name, report } of reports) {
     assert.deepEqual([running.avatar.w, running.avatarRadius, running.run.duration], [34, '12px', '5s']);
     assert.deepEqual(running.controls.map((c) => [c.name, c.box.w, c.box.h]), [['Pause', 40, 40], ['Mute', 40, 40], ['More options', 40, 40]]);
     assert.deepEqual([photo.caption.size, photo.caption.opacity, photo.picture.fit, photo.picture.box.w, photo.picture.box.h], ['14px', '0.7', 'contain', 400, 700]);
-    assert.deepEqual(text.hints, ['← → previous / next', 'Space pause', 'M mute', 'Esc close']);
-    assert.deepEqual(keyboard.map((k) => k.id), ['story-pause', 'story-mute', 'story-more', 'story-view-link', 'story-next', 'story-close']);
+    assert.deepEqual(text.hints, ['← → previous / next', 'Space pause', 'M mute', 'R reply', 'Esc close']); // MSGR-23.7-DESKTOP: the "R reply" chip
+    assert.deepEqual(keyboard.map((k) => k.id), ['story-pause', 'story-mute', 'story-more', 'story-view-link', 'story-reply', 'React ❤️', 'React 😂', 'React 🔥', 'story-next', 'story-close']);
     assert.ok(keyboard.every((k) => k.focus && k.outline !== 'none' && parseFloat(k.width) > 0), 'a visible focus ring on every control');
     assert.deepEqual([reduced.run.name, reduced.run.transform], ['none', 'matrix(0.5, 0, 0, 1, 0, 0)']);
+  });
+  // MSGR-23.7-DESKTOP AC5: the Reply field, React buttons and held progress re-derived from the retained measurements, not the pass flags.
+  test(`MSGR-23.7 ${name}: the Reply field and React buttons measure the artboard's values; R focuses the field with no r typed and its focus holds the bar`, () => {
+    const { text, photo, held } = report.measurements.storyViewer, bar = text.reply, end = (b) => b.x + b.w, bottom = (b) => b.y + b.h;
+    assert.deepEqual([bar.field.h, bar.radius, bar.border, bar.size, bar.placeholder], [44, '22px', '1px solid rgba(255, 255, 255, 0.35)', '14px', 'Reply to Mara…']);
+    assert.deepEqual(bar.buttons.map((b) => [b.box.w, b.box.h, b.radius, b.fill, b.size, b.name]), ['❤️', '😂', '🔥'].map((e) => [40, 40, '20px', 'rgba(255, 255, 255, 0.12)', '18px', `React ${e}`]));
+    assert.ok(near(bottom(text.stage) - bottom(bar.bar), 14, 1) && near(bar.bar.x - text.stage.x, 12, 1) && near(end(text.stage) - end(bar.bar), 12, 1), 'bottom 14 px, sides 12 px');
+    assert.ok(near(bar.buttons[0].box.x - end(bar.field), 8, 1) && near(bar.buttons[1].box.x - end(bar.buttons[0].box), 8, 1) && near(bar.buttons[2].box.x - end(bar.buttons[1].box), 8, 1), '8 px gaps');
+    assert.ok(bottom(photo.caption.box) <= photo.reply.bar.y, 'a photo caption stands above the bar');
+    assert.deepEqual([held.heldBefore.active, held.heldBefore.value, held.heldBefore.held, held.heldAfter.held, held.released.held], ['story-reply', '', 'true', 'true', ''], 'real R focused the field and typed no r');
+    assert.equal(held.heldAfter.transform, held.heldBefore.transform, 'the held bar did not move across 1.5 s');
+    assert.notEqual(held.released.transform, held.heldBefore.transform, 'the released bar runs again');
   });
   // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
   test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {

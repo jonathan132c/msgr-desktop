@@ -6,12 +6,16 @@ import { allowedLinkUrl } from './links.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaThumb } from './media-decoder.js';
 import { maxStoryDurationMs } from './stories-security.js';
 import { storyAge, type Stories, type StoredStory } from './stories.js';
+import type { SendState } from './messages-api.js';
+import type { StoryReplies } from './story-reply.js';
 
 /**
  * The story viewer's main-process side (MSGR-23.13-DESKTOP), reached only through stories-viewer-boundary.ts. It reads the
- * stories stories.ts stores (MSGR-23.4-DESKTOP) through its row() seam and writes NOTHING of its own: viewing marks a story
+ * stories stories.ts stores (MSGR-23.4-DESKTOP) through its row() seam. VIEWING writes nothing of its own: it marks a story
  * viewed through stories.ts markViewed(), the existing msgr-story/1 `viewed` boolean, and no receipt or other envelope is ever
- * built or sent (this module holds no sender, outbox or relay port). Nothing about a story is logged.
+ * built or sent. MSGR-23.7-DESKTOP: ONLY an explicit reply() / react() sends, through the injected `replies` service (story-reply.ts),
+ * and only to the story author's 1:1 (never the group, never a receipt); this module still holds no sender, outbox or relay port.
+ * Nothing about a story is logged.
  *   - open(rowRef) / view(rowRef, index): the row's unexpired stories oldest first, the first unviewed one to start at; one
  *     story's kind (text, or photo / video by its attachment pointer's contentType), the text story's body, background (its
  *     stored wire value, one of messages-codec.ts storyBackgrounds, which the renderer paints as is) and font, its caption, the subtitle "<age> · <i> of <n>" on the injected
@@ -29,6 +33,10 @@ import { storyAge, type Stories, type StoredStory } from './stories.js';
  *     read in flight has its download aborted (round 3: the port's AbortSignal) and answers `none`, never decrypted or decoded.
  *     A video answers `video` with no pixels: NAMED GAP, the isolated media path decodes JPEG / PNG / GIF only and no video
  *     decoder or playback host exists yet, so no video picture or audio is shown.
+ *   - reply(storyRef, text) / react(storyRef, emoji) (MSGR-23.7-DESKTOP): the opaque story ref is resolved as for media() (an unknown or
+ *     expired ref is refused whole), then handed to story-reply.ts; the answer is a send state word. view() also answers `replyName`
+ *     (the reply field's placeholder, "Reply to <first word of the author's name>…", built here) and `canReply` (the author has a direct
+ *     chat or an offered contact and is not blocked), so the renderer holds no name or rule.
  *   - openLink(storyRef): the story's stored https link re-checked by links.ts allowedLinkUrl(), then the injected opener
  *     (main.ts: shell.openExternal, the MSGR-14.15-DESKTOP path), at most one open per storyLinkIntervalMs on the monotonic clock.
  * A ref that names no row or no unexpired story throws (the boundary refuses the whole call).
@@ -38,7 +46,7 @@ export type StoryKind = 'text' | 'photo' | 'video';
 export type StoryMediaState = 'ready' | 'video' | 'transport' | 'decrypt' | 'protected' | 'failed' | 'none';
 export type StoryRowView = Readonly<{ name: string; count: number; start: number }>;
 export type StoryShown = Readonly<{ storyRef: string; kind: StoryKind; body: string; background: string; font: string; caption: string; subtitle: string;
-  position: number; total: number; duration: number; hasLink: boolean; viewed: boolean; chatRef: string }>;
+  position: number; total: number; duration: number; hasLink: boolean; viewed: boolean; chatRef: string; replyName: string; canReply: boolean }>;
 export type StoryMedia = Readonly<{ state: StoryMediaState; view: MediaThumb | null }>;
 export interface StoryViewerPorts {
   stories(): Stories | null;
@@ -54,6 +62,8 @@ export interface StoryViewerPorts {
   open(url: string): Promise<void>;
   /** A monotonic clock in ms (main.ts: performance.now()). */
   monotonic(): number;
+  /** MSGR-23.7-DESKTOP story-reply.ts (main.ts composes it over messages.ts's lane); absent / null = replies are `unavailable`. */
+  replies?: () => StoryReplies | null;
 }
 export interface StoryViewer {
   open(rowRef: string): StoryRowView | null;
@@ -61,6 +71,8 @@ export interface StoryViewer {
   markViewed(storyRef: string): Promise<boolean>;
   media(storyRef: string): Promise<StoryMedia>;
   openLink(storyRef: string): Promise<boolean>;
+  reply(storyRef: string, text: string): Promise<SendState>;
+  react(storyRef: string, emoji: string): Promise<SendState>;
 }
 const refused = () => new Error('story refused');
 const media = (state: StoryMediaState, view: MediaThumb | null = null): StoryMedia => Object.freeze({ state, view });
@@ -91,6 +103,12 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       const m = ports.members?.().find((c) => (e.groupId !== null ? c.groupId === e.groupId : c.row.kind === 'direct' && c.aci === e.authorAci));
       return m?.row.ref ?? '';
     } catch { return ''; }
+  };
+  /** The reply field's placeholder: the author's first name (their direct chat's title, else the row's name). */
+  const replyName = (e: StoredStory, rowName: string) => {
+    let title = rowName;
+    try { title = ports.members?.().find((c) => c.row.kind === 'direct' && c.aci === e.authorAci)?.row.title || rowName; } catch { /* the row's name */ }
+    return `Reply to ${Array.from((title.trim().split(/\s+/)[0] ?? '') || 'Unknown').slice(0, 32).join('')}…`;
   };
   const read = async (story: StoredStory, mine: number): Promise<StoryMedia> => {
     const file = pointer(story);
@@ -132,7 +150,8 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       const kind = storyKind(e), total = row.stories.length;
       return Object.freeze({ storyRef: storyRef(e), kind, body: e.text?.body ?? '', background: e.text?.background ?? '',
         font: e.text?.font ?? '', caption: e.caption ?? '', subtitle: `${storyAge(ports.now() - Math.min(e.timestamp, e.receivedAt))} · ${index + 1} of ${total}`,
-        position: index + 1, total, duration: storyDuration(e), hasLink: e.link !== null && allowedLinkUrl(e.link) !== null, viewed: e.viewed, chatRef: chatRef(e) });
+        position: index + 1, total, duration: storyDuration(e), hasLink: e.link !== null && allowedLinkUrl(e.link) !== null, viewed: e.viewed, chatRef: chatRef(e),
+        replyName: replyName(e, row.name), canReply: ports.replies?.()?.canReply(e) === true });
     },
     markViewed: async (ref: string) => { const { stories, story } = resolve(ref); return story.viewed ? true : stories.markViewed(story.authorAci, story.timestamp); },
     media: (ref: string) => {
@@ -144,6 +163,14 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       const run = tail.then(() => (mine !== latest ? media('none') : read(story, mine)));
       tail = run.catch(() => undefined);
       return run;
+    },
+    reply: async (ref: string, text: string): Promise<SendState> => {
+      const { story } = resolve(ref), replies = ports.replies?.() ?? null;
+      return replies ? replies.reply(story, text) : 'unavailable';
+    },
+    react: async (ref: string, emoji: string): Promise<SendState> => {
+      const { story } = resolve(ref), replies = ports.replies?.() ?? null;
+      return replies ? replies.react(story, emoji) : 'unavailable';
     },
     openLink: async (ref: string) => {
       const { story } = resolve(ref);
