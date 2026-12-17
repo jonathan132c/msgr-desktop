@@ -1,6 +1,7 @@
 // Geometry/accessibility only. Uses production card rendering with controlled renderer input; it is deliberately NOT
 // receive/send proof. test/toasts-ui.test.mjs drives those paths with encrypted envelopes and the production dispatcher.
 import { readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { writeEvidence } from '../evidence-dir.mjs';
 
 export const toastChecks = Object.freeze([
@@ -52,6 +53,7 @@ export async function probeToasts({ win, run, until, resize, check, report, repo
       field: style('.toast-field'), send: style('.toast-send'), controls: [...card.querySelectorAll('button,input')].map((n) => ({ box: box(n), name: n.getAttribute('aria-label') })),
       gap: getComputedStyle(region).gap, role: region.getAttribute('role'), label: region.getAttribute('aria-label'), cardRole: card.getAttribute('role'), live: card.getAttribute('aria-live') };
   })()`;
+  const before = await run(`document.documentElement.getAttribute('data-theme')`, 'theme before the toast probe');
   win.webContents.debugger.attach('1.3');
   const media = async (value) => win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
   try {
@@ -59,12 +61,13 @@ export async function probeToasts({ win, run, until, resize, check, report, repo
     const motion = await run(create, 'production toast entry animation completion');
     report.measurements.toasts = {};
     const files = toastShots(report.platform, report.arch);
+    let previous = null;
     for (const [i, theme] of ['dark', 'light'].entries()) {
       // The capture waits for two frames painted after the theme switch, or it can repeat the previous theme's frame.
       await run(`(() => { document.documentElement.dataset.theme = '${theme}';
         return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))); })()`, `toast ${theme} theme painted`);
       const m = await run(measure, `toast ${theme} computed geometry`); report.measurements.toasts[theme] = m;
-      const image = await win.webContents.capturePage(); await writeEvidence(new URL(files[i], reportsDir), image.toPNG());
+      previous = await themeFrame(win.webContents, previous, theme); await writeEvidence(new URL(files[i], reportsDir), previous);
     }
     report.toastScreenshots = files;
     const valid = (m) => Math.abs(m.region.x - (1120 - 16 - 360)) < 1 && m.region.y === 16 && m.region.w === 360 && m.gap === '10px'
@@ -110,5 +113,23 @@ export async function probeToasts({ win, run, until, resize, check, report, repo
     check(toastChecks[3], one.cards.length === 1 && lone.h > (one.inner - 2 * one.inset) / 3 && lone.openScroll <= lone.openClient + 1
       && three.cards.length === 3 && three.cards.every((c) => c.bottom <= three.inner - three.inset + 1 && c.openClient > 0), report.measurements.toasts.long);
     await run(`document.querySelectorAll('#toasts .toast-dismiss').forEach((n) => n.click()); true`, 'clear long cards');
-  } finally { await media('no-preference'); win.webContents.debugger.detach(); }
+  } finally {
+    await media('no-preference'); win.webContents.debugger.detach();
+    await run(`(() => { const html = document.documentElement; ${before === null ? "html.removeAttribute('data-theme');" : `html.dataset.theme = ${JSON.stringify(before)};`}
+      return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))); })()`, 'theme restored after the toast probe');
+  }
+}
+
+// capturePage can answer the frame the compositor presented BEFORE the theme switch even after two rAFs (a macOS run
+// retained identical dark and light toast PNGs). Each try forces a repaint and re-captures until the frame differs from
+// the previous theme's; a frame that never changes is refused here, never written as evidence.
+const captureTries = 10, captureRetryMs = 100;
+async function themeFrame(wc, previous, theme) {
+  for (let i = 0; i < captureTries; i++) {
+    wc.invalidate();
+    const png = (await wc.capturePage()).toPNG();
+    if (previous === null || !png.equals(previous)) return png;
+    await delay(captureRetryMs);
+  }
+  throw new Error(`toast ${theme} capture repeated the previous theme's frame after ${captureTries} tries`);
 }
