@@ -1,11 +1,15 @@
-// TEST BUILD ONLY (MSGR-15.9-DESKTOP): a minimal loopback TURN server for the attended media-leg launcher (RFC 5766 / RFC 8656
+// TEST BUILD ONLY (MSGR-15.9-DESKTOP): a minimal TURN server for the attended media-leg launcher (RFC 5766 / RFC 8656
 // subset over node:dgram, IPv4 UDP only): Binding, Allocate (401 REALM / NONCE challenge, then long-term-credential MESSAGE-INTEGRITY
 // verified with the coturn REST key MD5(username:realm:password)), Refresh, CreatePermission, ChannelBind, Send / Data indications
 // and ChannelData. Every authenticated answer carries MESSAGE-INTEGRITY and FINGERPRINT. Each allocation is ONE relay socket on
-// the fixture's address; whatever a peer sends to it reaches the client (ChannelData once bound, else a Data indication), and
-// whatever the client sends to a peer leaves from it, so two relay-only peers meet relay-to-relay. Never shipped; logs nothing.
+// the fixture's address; whatever a permitted peer sends to it reaches the client (ChannelData once bound, else a Data indication),
+// and whatever the client sends to a permitted peer leaves from it, so two relay-only peers meet relay-to-relay. MSGR-11.272-DESKTOP
+// nit 4: it binds to the address the launcher passes (this host's first non-internal IPv4, launcher.mjs lanAddress()), answers only this
+// host's own addresses and relays only to and from permitted peers (RFC 5766 sections 8, 9 and 11; permissions do not expire here,
+// the launcher's call is short). Never shipped; logs nothing.
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import dgram from 'node:dgram';
+import { networkInterfaces } from 'node:os';
 import { crc32 } from 'node:zlib';
 
 const cookie = 0x2112a442, realm = 'msgr-call-media.test', nonce = randomBytes(8).toString('hex');
@@ -47,22 +51,37 @@ function verified(m, password) {
   return createHmac('sha1', key).update(head).digest().equals(mi.value) ? key : null;
 }
 const errorCode = (code, reason) => { const v = Buffer.alloc(4 + Buffer.byteLength(reason)); v[2] = Math.floor(code / 100); v[3] = code % 100; v.write(reason, 4); return v; };
+/** This host's own IPv4 addresses (every interface's, 127.0.0.1 included): the default `clients`. */
+const hostAddresses = () => Object.values(networkInterfaces()).flat().filter((n) => n && (n.family === 'IPv4' || n.family === 4)).map((n) => n.address);
 
-/** Starts the fixture on `address` (an IPv4 address of this host); resolves {url, credential(username), stats, close}. */
-export async function startTurn({ address, password }) {
-  const server = dgram.createSocket('udp4'), allocations = new Map(), stats = { allocations: 0, permissions: 0, channels: 0, relayed: 0, authFailures: 0 };
+/**
+ * Starts the fixture on `address` (an IPv4 address of this host); resolves {url, stats, close}.
+ * `clients` (default: this host's own addresses) are the only source addresses it answers: a datagram from any other is dropped
+ * silently (no 401 challenge) and counted in stats.refused. Per allocation, CreatePermission and ChannelBind install a peer IP; a Send
+ * indication or ChannelData to a peer without one, ChannelData on an unbound channel, and a datagram from a peer without one reaching
+ * the relay are discarded and counted in stats.dropped.
+ * MSGR-11.272-DESKTOP nit 4, the bind-to-loopback half DECLINED: the attended `npm run call:media` run, the only producer of
+ * test/call-media/reports/darwin-arm64.json, was proven with this server on the LAN address (launcher.mjs lanAddress()). Chromium's
+ * WebRTC network manager gathers on non-loopback interfaces, so a 127.0.0.1-only server is unverified on this host and cannot be
+ * re-proven without an attended audio-capture session. The exposure is closed by the client allow-list and the permissions instead.
+ */
+export async function startTurn({ address, password, clients = hostAddresses() }) {
+  const server = dgram.createSocket('udp4'), allocations = new Map(), allowed = new Set(clients);
+  const stats = { allocations: 0, permissions: 0, channels: 0, relayed: 0, authFailures: 0, refused: 0, dropped: 0 };
   const send = (buf, rinfo) => server.send(buf, rinfo.port, rinfo.address);
   server.on('message', (msg, rinfo) => {
+    if (!allowed.has(rinfo.address)) { stats.refused++; return; }
     const client = `${rinfo.address}:${rinfo.port}`, alloc = allocations.get(client);
     if (msg.length >= 4 && msg[0] >= 0x40 && msg[0] <= 0x7f) { // ChannelData
       const peer = alloc?.byChannel.get(msg.readUInt16BE(0));
-      if (peer) { alloc.relay.send(msg.subarray(4, 4 + msg.readUInt16BE(2)), peer.port, peer.ip); stats.relayed++; }
+      if (peer && alloc.permitted.has(peer.ip)) { alloc.relay.send(msg.subarray(4, 4 + msg.readUInt16BE(2)), peer.port, peer.ip); stats.relayed++; } else stats.dropped++;
       return;
     }
     const m = parse(msg);
     if (!m) return;
     if (m.type === T.SEND && alloc) { const p = m.attrs.find((a) => a.type === A.PEER), d = m.attrs.find((a) => a.type === A.DATA);
-      if (p && d) { const peer = readXor(p.value); alloc.relay.send(d.value, peer.port, peer.ip); stats.relayed++; } return; }
+      if (p && d) { const peer = readXor(p.value);
+        if (alloc.permitted.has(peer.ip)) { alloc.relay.send(d.value, peer.port, peer.ip); stats.relayed++; } else stats.dropped++; } return; }
     if ((m.type & 0x0110) !== 0) return; // only requests below
     const mapped = [A.MAPPED, xorAddress(rinfo.address, rinfo.port)];
     if (m.method === T.BINDING) { send(build(0x0101, m.tid, [mapped]), rinfo); return; }
@@ -71,8 +90,9 @@ export async function startTurn({ address, password }) {
     const ok = (extra = []) => send(build(m.method | 0x0100, m.tid, extra, key), rinfo);
     if (m.method === T.ALLOCATE) {
       if (alloc) { ok([[A.RELAYED, xorAddress(address, alloc.port)], mapped, [A.LIFETIME, Buffer.from([0, 0, 2, 0x58])]]); return; }
-      const relay = dgram.createSocket('udp4'), entry = { relay, port: 0, byChannel: new Map(), byPeer: new Map() };
+      const relay = dgram.createSocket('udp4'), entry = { relay, port: 0, byChannel: new Map(), byPeer: new Map(), permitted: new Set() };
       relay.on('message', (data, from) => {
+        if (!entry.permitted.has(from.address)) { stats.dropped++; return; }
         const peer = `${from.address}:${from.port}`, channel = entry.byPeer.get(peer);
         if (channel !== undefined) { const head = Buffer.alloc(4); head.writeUInt16BE(channel, 0); head.writeUInt16BE(data.length, 2); send(Buffer.concat([head, data]), rinfo); }
         else send(build(T.DATA, randomBytes(12), [[A.PEER, xorAddress(from.address, from.port)], [A.DATA, data]]), rinfo);
@@ -83,10 +103,10 @@ export async function startTurn({ address, password }) {
     }
     if (!alloc) { send(build(m.method | 0x0110, m.tid, [[A.ERROR, errorCode(437, 'Allocation Mismatch')]], key), rinfo); return; }
     if (m.method === T.REFRESH) { ok([[A.LIFETIME, Buffer.from([0, 0, 2, 0x58])]]); return; }
-    if (m.method === T.PERMISSION) { stats.permissions++; ok(); return; }
+    if (m.method === T.PERMISSION) { for (const p of m.attrs) if (p.type === A.PEER) alloc.permitted.add(readXor(p.value).ip); stats.permissions++; ok(); return; }
     if (m.method === T.CHANNEL) {
       const c = m.attrs.find((a) => a.type === A.CHANNEL), p = m.attrs.find((a) => a.type === A.PEER);
-      if (c && p) { const n = c.value.readUInt16BE(0), peer = readXor(p.value); alloc.byChannel.set(n, peer); alloc.byPeer.set(`${peer.ip}:${peer.port}`, n); stats.channels++; }
+      if (c && p) { const n = c.value.readUInt16BE(0), peer = readXor(p.value); alloc.byChannel.set(n, peer); alloc.byPeer.set(`${peer.ip}:${peer.port}`, n); alloc.permitted.add(peer.ip); stats.channels++; }
       ok();
     }
   });
