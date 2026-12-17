@@ -1,0 +1,372 @@
+# MSGR-23.25-DESKTOP pre-fix red run.
+# Base: a9961da (git archive); overlaid tests only: test/story-video.test.mjs, test/story-video-ui.test.mjs, test/story-video-capability.test.mjs, test/fixtures/stories/viewer.mjs, test/fixtures/stories/mp4.mjs, test/fixtures/stories/video-host.mjs, test/fixtures/stories/state.mjs, test/fixtures/stories/stories-ui.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/attachments/harness.mjs.
+# Command: node --test test/story-video.test.mjs test/story-video-ui.test.mjs test/story-video-capability.test.mjs (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✖ MSGR-23.25: the registry gains exactly the three video channels after stories.openLink, spread unchanged, with no identifier-like field (1.201583ms)
+✖ MSGR-23.25: the preload bridges the three channels through the ONE typed route, adds no listener, port or CSP source, and main composes the host in place (1.961959ms)
+✖ MSGR-23.25: malformed, extra or foreign requests are refused whole (0.737708ms)
+✖ MSGR-23.25: the dispatcher re-derives every answer: off-shape, inconsistent or oversize ones never reach the renderer (0.179167ms)
+✖ MSGR-23.25 AC3: the bar fills over the video's DECODED duration (not the pointer's); a timer expiry advances, the host's own end does not (12.442959ms)
+✖ MSGR-23.25 AC3: the host's natural `ended` stops the frames and advances nothing by itself (5.410667ms)
+✖ MSGR-23.25 AC3: M toggles the audio muted state on the host (and the process's audio); an untrusted event does nothing (6.629417ms)
+✖ MSGR-23.25 AC3: Space pauses the playback AND the bar until Space again, and resumes the banked time (4.054917ms)
+✖ MSGR-23.25: each decoded frame is painted into the stage canvas; a stale or repeated frame is not painted again (4.013208ms)
+✖ MSGR-23.25 AC2: a digest mismatch shows "Couldn't load this story", no picture, no plaintext, and the next story 5 s later (a timer expiry) (3.782209ms)
+✖ MSGR-23.25 AC2: an undecodable payload, a host refusing it and a crashed host each show the failure card and a frame never paints (3.005208ms)
+✖ MSGR-23.25: a hidden page wipes the canvas, stops the host and the frame asks; shown again it asks afresh and re-arms the bar (3.065ms)
+✖ MSGR-23.25: protection (lock / unlink) wipes the playing video within one ask and plays it afresh once it lifts (3.375291ms)
+✖ MSGR-23.25: Close, Esc and a story change each stop the host; reduced motion arms nothing while the video plays on (5.187375ms)
+✔ MSGR-23.25: M on a text story reaches no host (3.626833ms)
+✖ MSGR-23.25 AC1: a video story is fetched, digest-verified, decrypted in main and handed ONLY to the private host; its decoded frames reach the stage through stories.frame (3.325ms)
+✖ MSGR-23.25 AC1: the video is fetched in main through the PRODUCTION attachment routes and signed object store, digest first, no credential to the store (199.582333ms)
+✖ MSGR-23.25 AC2: a digest mismatch answers decrypt and no plaintext reaches main's host, the renderer or a frame (0.505625ms)
+✖ MSGR-23.25 AC2: transport, a non-MP4 payload, a host decode refusal, a host crash and a hung host are five DISTINCT answers, none with a frame (0.311875ms)
+✖ MSGR-23.25: protection is checked before the fetch and again after the decrypt (no download / no host load) (0.2865ms)
+✖ MSGR-23.25: an oversize video answers none with no fetch (0.282833ms)
+✖ MSGR-23.25 R2: stories.video is latest-wins: a superseded read in flight is aborted, never decrypted or loaded, and a newer ask stops the previous host (1.218208ms)
+✖ MSGR-23.25 R4: protect() (hide / lock / unlink / quit) disposes the host, zeroes the frame slot and frames then answer protected; main.ts routes it through protectVoice (0.45025ms)
+✖ MSGR-23.25 R5: a natural end, an explicit stop, a deadline and a host crash are four distinct outcomes (0.307833ms)
+✖ MSGR-23.25 R6: a malformed, oversize, stale, foreign, unsolicited or late host message terminates the host; nothing it sent is kept (0.316375ms)
+✖ MSGR-23.25: playback commands reach the host and answer its own paused / muted state; without a host they answer done: false (0.247833ms)
+✖ MSGR-23.25 R7: the plaintext main owned is zeroed on success and on every failure path (0.183166ms)
+✖ MSGR-23.25 AC4: the playback modules never log; the renderer script holds no media element, object URL or network call (0.820958ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 1
+ℹ fail 27
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 411.448625
+
+✖ failing tests:
+
+test at test/story-video-capability.test.mjs:20:1
+✖ MSGR-23.25: the registry gains exactly the three video channels after stories.openLink, spread unchanged, with no identifier-like field (1.201583ms)
+  AssertionError [ERR_ASSERTION]: the viewer channels then the three video channels, contiguous and in order
+  + actual - expected
+  
+    [
+      'stories.open',
+      'stories.view',
+      'stories.markViewed',
+      'stories.media',
+      'stories.openLink',
+  -   'stories.video',
+  -   'stories.frame',
+  -   'stories.playback'
+    ]
+  
+      at assertRun (file://<base>/test/capability-pin.mjs:23:10)
+      at assertRegistryRun (file://<base>/test/capability-pin.mjs:27:62)
+      at TestContext.<anonymous> (file://<base>/test/story-video-capability.test.mjs:21:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink' ],
+    expected: [ 'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink', 'stories.video', 'stories.frame', 'stories.playback' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-capability.test.mjs:33:1
+✖ MSGR-23.25: the preload bridges the three channels through the ONE typed route, adds no listener, port or CSP source, and main composes the host in place (1.961959ms)
+  AssertionError [ERR_ASSERTION]: the preload bridges the eight viewer channels together
+  + actual - expected
+  
+    [
+      'stories.open',
+      'stories.view',
+      'stories.markViewed',
+      'stories.media',
+      'stories.openLink',
+  -   'stories.video',
+  -   'stories.frame',
+  -   'stories.playback'
+    ]
+  
+      at assertRun (file://<base>/test/capability-pin.mjs:23:10)
+      at assertPreloadRun (file://<base>/test/capability-pin.mjs:33:3)
+      at TestContext.<anonymous> (file://<base>/test/story-video-capability.test.mjs:35:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink' ],
+    expected: [ 'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink', 'stories.video', 'stories.frame', 'stories.playback' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-capability.test.mjs:48:1
+✖ MSGR-23.25: malformed, extra or foreign requests are refused whole (0.737708ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at call (file://<base>/test/story-video-capability.test.mjs:18:44)
+      at TestContext.<anonymous> (file://<base>/test/story-video-capability.test.mjs:56:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video-capability.test.mjs:61:1
+✖ MSGR-23.25: the dispatcher re-derives every answer: off-shape, inconsistent or oversize ones never reach the renderer (0.179167ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at call (file://<base>/test/story-video-capability.test.mjs:18:44)
+      at asFrame (file://<base>/test/story-video-capability.test.mjs:64:31)
+      at TestContext.<anonymous> (file://<base>/test/story-video-capability.test.mjs:65:26)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video-ui.test.mjs:42:1
+✖ MSGR-23.25 AC3: the bar fills over the video's DECODED duration (not the pointer's); a timer expiry advances, the host's own end does not (12.442959ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'load'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:47:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'load' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-ui.test.mjs:58:1
+✖ MSGR-23.25 AC3: the host's natural `ended` stops the frames and advances nothing by itself (5.410667ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'frame')
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:60:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video-ui.test.mjs:71:1
+✖ MSGR-23.25 AC3: M toggles the audio muted state on the host (and the process's audio); an untrusted event does nothing (6.629417ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'muted')
+      at state (file://<base>/test/story-video-ui.test.mjs:73:122)
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:74:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video-ui.test.mjs:89:1
+✖ MSGR-23.25 AC3: Space pauses the playback AND the bar until Space again, and resumes the banked time (4.054917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'pause'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:93:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'pause',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-ui.test.mjs:112:1
+✖ MSGR-23.25: each decoded frame is painted into the stage canvas; a stale or repeated frame is not painted again (4.013208ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'frame')
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:116:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video-ui.test.mjs:129:1
+✖ MSGR-23.25 AC2: a digest mismatch shows "Couldn't load this story", no picture, no plaintext, and the next story 5 s later (a timer expiry) (3.782209ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'showing'
+  - 'failed'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:131:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'showing',
+    expected: 'failed',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-ui.test.mjs:151:1
+✖ MSGR-23.25 AC2: an undecodable payload, a host refusing it and a crashed host each show the failure card and a frame never paints (3.005208ms)
+  AssertionError [ERR_ASSERTION]: a non-MP4 payload
+  + actual - expected
+  
+  + 'showing'
+  - 'failed'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:156:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'showing',
+    expected: 'failed',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-ui.test.mjs:165:1
+✖ MSGR-23.25: a hidden page wipes the canvas, stops the host and the frame asks; shown again it asks afresh and re-arms the bar (3.065ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'frame')
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:167:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video-ui.test.mjs:191:1
+✖ MSGR-23.25: protection (lock / unlink) wipes the playing video within one ask and plays it afresh once it lifts (3.375291ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'frame')
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:195:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video-ui.test.mjs:214:1
+✖ MSGR-23.25: Close, Esc and a story change each stop the host; reduced motion arms nothing while the video plays on (5.187375ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'stopped')
+      at TestContext.<anonymous> (file://<base>/test/story-video-ui.test.mjs:217:34)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:41:1
+✖ MSGR-23.25 AC1: a video story is fetched, digest-verified, decrypted in main and handed ONLY to the private host; its decoded frames reach the stage through stories.frame (3.325ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at Object.call (file://<base>/test/story-video.test.mjs:31:69)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:45:26)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-video.test.mjs:63:1
+✖ MSGR-23.25 AC1: the video is fetched in main through the PRODUCTION attachment routes and signed object store, digest first, no credential to the store (199.582333ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:78:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:101:1
+✖ MSGR-23.25 AC2: a digest mismatch answers decrypt and no plaintext reaches main's host, the renderer or a frame (0.505625ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at Object.call (file://<base>/test/story-video.test.mjs:31:69)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:103:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:110:1
+✖ MSGR-23.25 AC2: transport, a non-MP4 payload, a host decode refusal, a host crash and a hung host are five DISTINCT answers, none with a frame (0.311875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at Object.call (file://<base>/test/story-video.test.mjs:31:69)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:112:33)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:142:1
+✖ MSGR-23.25: protection is checked before the fetch and again after the decrypt (no download / no host load) (0.2865ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at Object.call (file://<base>/test/story-video.test.mjs:31:69)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:145:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:155:1
+✖ MSGR-23.25: an oversize video answers none with no fetch (0.282833ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:161:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:165:1
+✖ MSGR-23.25 R2: stories.video is latest-wins: a superseded read in flight is aborted, never decrypted or loaded, and a newer ask stops the previous host (1.218208ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:174:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:190:1
+✖ MSGR-23.25 R4: protect() (hide / lock / unlink / quit) disposes the host, zeroes the frame slot and frames then answer protected; main.ts routes it through protectVoice (0.45025ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at Object.call (file://<base>/test/story-video.test.mjs:31:69)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:192:11)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:203:1
+✖ MSGR-23.25 R5: a natural end, an explicit stop, a deadline and a host crash are four distinct outcomes (0.307833ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at Object.call (file://<base>/test/story-video.test.mjs:31:69)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:207:13)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:235:1
+✖ MSGR-23.25 R6: a malformed, oversize, stale, foreign, unsolicited or late host message terminates the host; nothing it sent is kept (0.316375ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at Object.call (file://<base>/test/story-video.test.mjs:31:69)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:251:13)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:267:1
+✖ MSGR-23.25: playback commands reach the host and answer its own paused / muted state; without a host they answer done: false (0.247833ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at Object.call (file://<base>/test/story-video.test.mjs:31:69)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:269:28)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:284:1
+✖ MSGR-23.25 R7: the plaintext main owned is zeroed on success and on every failure path (0.183166ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at Object.call (file://<base>/test/fixtures/stories/viewer.mjs:52:38)
+      at Object.call (file://<base>/test/story-video.test.mjs:31:69)
+      at TestContext.<anonymous> (file://<base>/test/story-video.test.mjs:290:13)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-video.test.mjs:297:1
+✖ MSGR-23.25 AC4: the playback modules never log; the renderer script holds no media element, object URL or network call (0.820958ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/main/story-video.ts'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/main/story-video.ts' }

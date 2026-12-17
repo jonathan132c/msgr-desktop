@@ -1,11 +1,12 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { maxImageBytes } from './attachment-thumbs.js';
-import { decodeFile, openChunked, sealedDigest, sealedLength, type AttachmentFile } from './attachments-codec.js';
+import { decodeFile, fitsCap, openChunked, sealedDigest, sealedLength, type AttachmentFile } from './attachments-codec.js';
 import type { ChatMember } from './chats.js';
 import { allowedLinkUrl } from './links.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaThumb } from './media-decoder.js';
 import { maxStoryDurationMs } from './stories-security.js';
 import { storyAge, type Stories, type StoredStory } from './stories.js';
+import type { StoryVideo, StoryVideoAction, StoryVideoFrame } from './story-video.js';
 
 /**
  * The story viewer's main-process side (MSGR-23.13-DESKTOP), reached only through stories-viewer-boundary.ts. It reads the
@@ -27,8 +28,14 @@ import { storyAge, type Stories, type StoredStory } from './stories.js';
  *     One media read at a time (single flight, as attachment-viewer.ts createImageViewer), so plaintext never piles up, and
  *     latest-wins (MSGR-23.13 round 2): a queued ask a newer one superseded answers `none` with no download, and a superseded
  *     read in flight has its download aborted (round 3: the port's AbortSignal) and answers `none`, never decrypted or decoded.
- *     A video answers `video` with no pixels: NAMED GAP, the isolated media path decodes JPEG / PNG / GIF only and no video
- *     decoder or playback host exists yet, so no video picture or audio is shown.
+ *     A video still answers `video` here with no pixels: it never goes through the image worker.
+ *   - video(storyRef) / frame(storyRef, after) / playback(storyRef, action) (MSGR-23.25-DESKTOP, closing that gap): a video story is
+ *     fetched, digest-verified, decrypted and size-checked exactly as a photo (protection before the fetch and after the decrypt,
+ *     the same single flight and latest-wins tail), then its plaintext is handed ONLY to the private playback host (story-video.ts)
+ *     and zeroed. The host decodes and plays the audio itself; the renderer pulls the latest decoded frame through frame() and
+ *     steers it with playback(): neither the sealed bytes nor the compressed plaintext ever reach it. A newer media / video ask, or
+ *     an explicit stop, stops the previous host so audio never overlaps. Failures stay DISTINCT and carry no pixels: transport,
+ *     decrypt, protected, failed (the host crashed, hung or was refused), none (not a decodable MP4).
  *   - openLink(storyRef): the story's stored https link re-checked by links.ts allowedLinkUrl(), then the injected opener
  *     (main.ts: shell.openExternal, the MSGR-14.15-DESKTOP path), at most one open per storyLinkIntervalMs on the monotonic clock.
  * A ref that names no row or no unexpired story throws (the boundary refuses the whole call).
@@ -40,6 +47,8 @@ export type StoryRowView = Readonly<{ name: string; count: number; start: number
 export type StoryShown = Readonly<{ storyRef: string; kind: StoryKind; body: string; background: string; font: string; caption: string; subtitle: string;
   position: number; total: number; duration: number; hasLink: boolean; viewed: boolean; chatRef: string }>;
 export type StoryMedia = Readonly<{ state: StoryMediaState; view: MediaThumb | null }>;
+export type StoryVideoAnswer = Readonly<{ state: StoryMediaState; duration: number; width: number; height: number }>;
+export type StoryPlayback = Readonly<{ done: boolean; paused: boolean; muted: boolean }>;
 export interface StoryViewerPorts {
   stories(): Stories | null;
   now(): number;
@@ -48,6 +57,8 @@ export interface StoryViewerPorts {
   /** The sealed bytes of one story attachment (main.ts: attachment-ports.ts downloadUrl + signedTransfer get); throws on any transport failure. */
   download(attachmentId: string, sealedSize: number, signal?: AbortSignal): Promise<Uint8Array>;
   media: Pick<MediaDecoder, 'view'>;
+  /** The private video playback host (main.ts: story-video-electron.ts). REQUIRED, so a video can never silently do nothing. */
+  video: Pick<StoryVideo, 'load' | 'frame' | 'control' | 'stop'>;
   /** Whether media may be revealed now (main.ts: media-protection.ts revealAllowed(), the ONE implementation). */
   allowed(): boolean;
   /** The OS default browser (main.ts: shell.openExternal). */
@@ -60,6 +71,9 @@ export interface StoryViewer {
   view(rowRef: string, index: number): StoryShown | null;
   markViewed(storyRef: string): Promise<boolean>;
   media(storyRef: string): Promise<StoryMedia>;
+  video(storyRef: string): Promise<StoryVideoAnswer>;
+  frame(storyRef: string, after: number): StoryVideoFrame;
+  playback(storyRef: string, action: StoryVideoAction | 'stop'): Promise<StoryPlayback>;
   openLink(storyRef: string): Promise<boolean>;
 }
 const refused = () => new Error('story refused');
@@ -92,22 +106,45 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       return m?.row.ref ?? '';
     } catch { return ''; }
   };
+  /** The attachment's plaintext, or the failure state word: downloaded by the port (abortable), digest verified BEFORE decryption, opened in memory. */
+  const fetchPlain = async (file: AttachmentFile, mine: number): Promise<Buffer | StoryMediaState> => {
+    let sealed: Uint8Array;
+    const ac = new AbortController();
+    inflight = ac;
+    try { sealed = await ports.download(file.attachmentId, sealedLength(file.size), ac.signal); } catch { return mine !== latest ? 'none' : 'transport'; } finally { if (inflight === ac) inflight = null; }
+    // Superseded while downloading (the viewer moved on; a newer ask aborted the download): never decrypted or decoded.
+    if (mine !== latest) return 'none';
+    // The digest is checked BEFORE any decryption; a mismatch never reaches openChunked.
+    try { if (!(await sealedDigest(sealed)).equals(file.digest)) return 'decrypt'; } catch { return 'decrypt'; }
+    try { return openChunked(file.key, file.nonce, sealed); } catch { return 'decrypt'; }
+  };
+  const answer = (state: StoryMediaState, duration = 0, width = 0, height = 0): StoryVideoAnswer => Object.freeze({ state, duration, width, height });
+  /** A video story: protection before the fetch and after the decrypt, then its plaintext goes ONLY to the private playback host. */
+  const readVideo = async (story: StoredStory, mine: number): Promise<StoryVideoAnswer> => {
+    const file = pointer(story);
+    if (!file || storyKind(story) !== 'video') return answer('none');
+    if (!ports.allowed()) return answer('protected');
+    if (!fitsCap(file.size)) return answer('none');
+    const plain = await fetchPlain(file, mine);
+    if (typeof plain === 'string') return answer(plain);
+    try {
+      if (plain.length < 12 || plain.toString('latin1', 4, 8) !== 'ftyp') return answer('none');
+      if (!ports.allowed()) return answer('protected');
+      if (mine !== latest) return answer('none');
+      const r = await ports.video.load(storyRef(story), plain);
+      if (r.state === 'decode') return answer('none');
+      if (!ports.allowed() || (r.state === 'ready' && mine !== latest)) { ports.video.stop(); return answer(ports.allowed() ? 'none' : 'protected'); }
+      return r.state === 'ready' ? answer('ready', r.duration, r.width, r.height) : answer('failed');
+    } finally { plain.fill(0); }
+  };
   const read = async (story: StoredStory, mine: number): Promise<StoryMedia> => {
     const file = pointer(story);
     if (!file) return media('none');
     if (storyKind(story) === 'video') return media('video');
     if (!ports.allowed()) return media('protected');
     if (file.size > maxImageBytes) return media('none');
-    let sealed: Uint8Array;
-    const ac = new AbortController();
-    inflight = ac;
-    try { sealed = await ports.download(file.attachmentId, sealedLength(file.size), ac.signal); } catch { return media(mine !== latest ? 'none' : 'transport'); } finally { if (inflight === ac) inflight = null; }
-    // Superseded while downloading (the viewer moved on; a newer ask aborted the download): never decrypted or decoded.
-    if (mine !== latest) return media('none');
-    // The digest is checked BEFORE any decryption; a mismatch never reaches openChunked.
-    try { if (!(await sealedDigest(sealed)).equals(file.digest)) return media('decrypt'); } catch { return media('decrypt'); }
-    let plain: Buffer;
-    try { plain = openChunked(file.key, file.nonce, sealed); } catch { return media('decrypt'); }
+    const plain = await fetchPlain(file, mine);
+    if (typeof plain === 'string') return media(plain);
     try {
       const kind = imageKind(plain.subarray(0, kindPrefix));
       if (kind !== 'jpeg' && kind !== 'png' && kind !== 'gif') return media('none');
@@ -141,9 +178,26 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       // that a newer ask has superseded answers `none` without any I/O (the renderer already drops a stale answer).
       const mine = ++latest;
       inflight?.abort(); // the superseded download in flight stops now, so this ask runs as soon as the queue settles
+      ports.video.stop(); // a newer ask never leaves the previous story's video playing
       const run = tail.then(() => (mine !== latest ? media('none') : read(story, mine)));
       tail = run.catch(() => undefined);
       return run;
+    },
+    // The same single flight and latest-wins tail as media(): a queued superseded ask makes no download, an in-flight one is aborted.
+    video: (ref: string) => {
+      const { story } = resolve(ref);
+      const mine = ++latest;
+      inflight?.abort();
+      ports.video.stop(); // one host at a time: the previous video's audio ends before this one loads
+      const run = tail.then(() => (mine !== latest ? answer('none') : readVideo(story, mine)));
+      tail = run.catch(() => undefined);
+      return run;
+    },
+    frame: (ref: string, after: number) => ports.video.frame(storyRef(resolve(ref).story), after),
+    playback: async (ref: string, action: StoryVideoAction | 'stop'): Promise<StoryPlayback> => {
+      const { story } = resolve(ref);
+      if (action === 'stop') { ++latest; inflight?.abort(); ports.video.stop(); return Object.freeze({ done: true, paused: true, muted: false }); }
+      try { return Object.freeze({ done: true, ...(await ports.video.control(storyRef(story), action)) }); } catch { return Object.freeze({ done: false, paused: false, muted: false }); }
     },
     openLink: async (ref: string) => {
       const { story } = resolve(ref);

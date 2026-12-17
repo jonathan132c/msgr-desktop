@@ -156,6 +156,12 @@ export function storiesResponseOk(channel: string, v: Record<string, unknown>): 
  *   - stories.markViewed {storyRef} -> {done}: the LOCAL viewed flag only (stories.ts markViewed); no receipt or envelope.
  *   - stories.media {storyRef} -> {state, width, height, rgba}: a photo's protected, isolated-worker rendition.
  *   - stories.openLink {storyRef} -> {opened}: the story's stored https link through links.ts and the OS default browser.
+ *   - stories.video {storyRef} -> {state, duration, width, height} (MSGR-23.25-DESKTOP): starts a video story in main's private playback
+ *     host; ready carries the DECODED duration (1..600 000 ms) and frame size (<= storyVideoEdge), every other state zeros.
+ *   - stories.frame {storyRef, after} -> {state, seq, position, width, height, rgba}: the latest decoded frame newer than `after`
+ *     (RGBA bytes of exactly width x height x 4, bounded); `none` / `ended` / `protected` carry zeros and no bytes.
+ *   - stories.playback {storyRef, action} -> {done, paused, muted}: action is play | pause | mute | unmute | stop.
+ *   No sealed bytes and no compressed plaintext cross; only decoded frames do, from the host through main.
  */
 const pixels = Object.freeze({ schemaVersion: n, state: s, width: n, height: n, rgba: s });
 export const storyViewerCapabilities = Object.freeze({
@@ -166,6 +172,12 @@ export const storyViewerCapabilities = Object.freeze({
   'stories.markViewed': Object.freeze({ request: Object.freeze({ storyRef: s }), response: Object.freeze({ schemaVersion: n, done: b }) }),
   'stories.media': Object.freeze({ request: Object.freeze({ storyRef: s }), response: pixels }),
   'stories.openLink': Object.freeze({ request: Object.freeze({ storyRef: s }), response: Object.freeze({ schemaVersion: n, opened: b }) }),
+  // MSGR-23.25-DESKTOP: a video story's private playback. stories.video starts it (the decoded duration and frame size), stories.frame pulls
+  // the latest decoded frame (RGBA bytes, a state word and no other content), stories.playback plays / pauses / mutes / stops it.
+  'stories.video': Object.freeze({ request: Object.freeze({ storyRef: s }), response: Object.freeze({ schemaVersion: n, state: s, duration: n, width: n, height: n }) }),
+  'stories.frame': Object.freeze({ request: Object.freeze({ storyRef: s, after: n }),
+    response: Object.freeze({ schemaVersion: n, state: s, seq: n, position: n, width: n, height: n, rgba: 'mediaBytes' }) }),
+  'stories.playback': Object.freeze({ request: Object.freeze({ storyRef: s, action: s }), response: Object.freeze({ schemaVersion: n, done: b, paused: b, muted: b }) }),
 } as const);
 type Pixels = { schemaVersion: number; state: string; width: number; height: number; rgba: string };
 export type StoryView = { schemaVersion: number; found: boolean; storyRef: string; kind: string; body: string; background: string; font: string; caption: string;
@@ -176,9 +188,17 @@ export interface StoryViewerContract {
   'stories.markViewed': { request: { storyRef: string }; response: { schemaVersion: number; done: boolean } };
   'stories.media': { request: { storyRef: string }; response: Pixels };
   'stories.openLink': { request: { storyRef: string }; response: { schemaVersion: number; opened: boolean } };
+  'stories.video': { request: { storyRef: string }; response: { schemaVersion: number; state: string; duration: number; width: number; height: number } };
+  'stories.frame': { request: { storyRef: string; after: number };
+    response: { schemaVersion: number; state: string; seq: number; position: number; width: number; height: number; rgba: Uint8Array } };
+  'stories.playback': { request: { storyRef: string; action: string }; response: { schemaVersion: number; done: boolean; paused: boolean; muted: boolean } };
 }
 /** The most stories one row can hold (stories.ts maxStories) and the longest bar a video may ask for (10 min, the voice bound). */
 export const maxRowStories = 500, maxStoryDurationMs = 600_000, storyMediaEdge = 1600;
+/** MSGR-23.25-DESKTOP: a video frame's long edge, and the closed playback actions / video and frame states (story-video.ts mirrors the edge). */
+export const storyVideoEdge = 720, storyPlaybackActions = Object.freeze(['play', 'pause', 'mute', 'unmute', 'stop'] as const);
+export const storyVideoStates = Object.freeze(['ready', 'transport', 'decrypt', 'protected', 'failed', 'none'] as const);
+export const storyFrameStates = Object.freeze(['frame', 'none', 'ended', 'protected'] as const);
 /** The closed story kinds, media states and text fonts (messages-codec.ts storyFonts). */
 export const storyKinds = Object.freeze(['text', 'photo', 'video'] as const);
 export const storyMediaStates = Object.freeze(['ready', 'video', 'transport', 'decrypt', 'protected', 'failed', 'none'] as const);
@@ -190,6 +210,8 @@ const bounded = (v: unknown, max = 4096) => typeof v === 'string' && v.length <=
 export function storyViewerRequestOk(channel: string, payload: Record<string, unknown>): boolean {
   if (channel === 'stories.open') return ref(payload.ref);
   if (channel === 'stories.view') return ref(payload.ref) && count(payload.index, maxRowStories - 1);
+  if (channel === 'stories.frame') return ref(payload.storyRef) && count(payload.after, Number.MAX_SAFE_INTEGER);
+  if (channel === 'stories.playback') return ref(payload.storyRef) && (storyPlaybackActions as readonly unknown[]).includes(payload.action);
   return ref(payload.storyRef);
 }
 /** Response bounds: schema version 1, closed words, bounded text, a not-found answer empty, pixels consistent with their size. */
@@ -218,5 +240,17 @@ export function storyViewerResponseOk(channel: string, v: Record<string, unknown
     const bytes = Buffer.from(v.rgba, 'base64');
     return bytes.length === size && bytes.toString('base64') === v.rgba;
   }
+  if (channel === 'stories.video') {
+    if (!(storyVideoStates as readonly unknown[]).includes(v.state)) return false;
+    if (v.state !== 'ready') return v.duration === 0 && v.width === 0 && v.height === 0;
+    return count(v.duration, maxStoryDurationMs) && Number(v.duration) >= 1 && count(v.width, storyVideoEdge) && Number(v.width) >= 1 && count(v.height, storyVideoEdge) && Number(v.height) >= 1;
+  }
+  if (channel === 'stories.frame') {
+    if (!(storyFrameStates as readonly unknown[]).includes(v.state) || !(v.rgba instanceof Uint8Array)) return false;
+    if (v.state !== 'frame') return v.rgba.byteLength === 0 && v.seq === 0 && v.position === 0 && v.width === 0 && v.height === 0;
+    return count(v.seq, Number.MAX_SAFE_INTEGER) && Number(v.seq) >= 1 && count(v.position, maxStoryDurationMs) && count(v.width, storyVideoEdge) && Number(v.width) >= 1
+      && count(v.height, storyVideoEdge) && Number(v.height) >= 1 && v.rgba.byteLength === Number(v.width) * Number(v.height) * 4;
+  }
+  if (channel === 'stories.playback') return typeof v.done === 'boolean' && typeof v.paused === 'boolean' && typeof v.muted === 'boolean';
   return true;
 }
