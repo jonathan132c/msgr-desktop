@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "1d2bc828b4b5b6e01cfcd55a14ea033af6e3af65bec1296d9399ac7a0c0dfd8e",
-  "startedAt": "2026-12-17T10:55:24.768Z",
+  "sourceDigest": "4734d77ef7ee25b944c8e4858dbdaa1c648cac09e16e7babba89c6f37899b7bb",
+  "startedAt": "2026-12-17T12:40:19.135Z",
   "result": "pass",
   "checks": [
     {
@@ -4316,7 +4316,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0163762, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0033474, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -12558,25 +12558,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 91,
+                  "band": 97,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 91,
+                  "band": 97,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 91,
+                  "band": 97,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 91,
+                  "band": 97,
                   "beyond": 0
                 }
               ],
@@ -34002,7 +34002,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0163762, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0033474, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -41658,25 +41658,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 91,
+                "band": 97,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 91,
+                "band": 97,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 91,
+                "band": 97,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 91,
+                "band": 97,
                 "beyond": 0
               }
             ],

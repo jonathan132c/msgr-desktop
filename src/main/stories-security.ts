@@ -159,7 +159,8 @@ export function storiesResponseOk(channel: string, v: Record<string, unknown>): 
  *   - stories.video {storyRef} -> {state, duration, width, height} (MSGR-23.25-DESKTOP): starts a video story in main's private playback
  *     host; ready carries the DECODED duration (1..600 000 ms) and frame size (<= storyVideoEdge), every other state zeros.
  *   - stories.frame {storyRef, after} -> {state, seq, position, width, height, rgba}: the latest decoded frame newer than `after`
- *     (RGBA bytes of exactly width x height x 4, bounded); `none` / `ended` / `protected` carry zeros and no bytes.
+ *     (RGBA bytes of exactly width x height x 4, bounded); `none` / `ended` / `failed` (the host crashed, hung or failed to decode
+ *     after it loaded: terminal) / `protected` carry zeros and no bytes.
  *   - stories.playback {storyRef, action} -> {done, paused, muted}: action is play | pause | mute | unmute | stop.
  *   No sealed bytes and no compressed plaintext cross; only decoded frames do, from the host through main.
  */
@@ -198,7 +199,7 @@ export const maxRowStories = 500, maxStoryDurationMs = 600_000, storyMediaEdge =
 /** MSGR-23.25-DESKTOP: a video frame's long edge, and the closed playback actions / video and frame states (story-video.ts mirrors the edge). */
 export const storyVideoEdge = 720, storyPlaybackActions = Object.freeze(['play', 'pause', 'mute', 'unmute', 'stop'] as const);
 export const storyVideoStates = Object.freeze(['ready', 'transport', 'decrypt', 'protected', 'failed', 'none'] as const);
-export const storyFrameStates = Object.freeze(['frame', 'none', 'ended', 'protected'] as const);
+export const storyFrameStates = Object.freeze(['frame', 'none', 'ended', 'failed', 'protected'] as const);
 /** The closed story kinds, media states and text fonts (messages-codec.ts storyFonts). */
 export const storyKinds = Object.freeze(['text', 'photo', 'video'] as const);
 export const storyMediaStates = Object.freeze(['ready', 'video', 'transport', 'decrypt', 'protected', 'failed', 'none'] as const);

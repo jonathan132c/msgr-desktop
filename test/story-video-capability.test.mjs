@@ -64,7 +64,8 @@ test('MSGR-23.25: the dispatcher re-derives every answer: off-shape, inconsisten
   const asFrame = (answer) => call('stories.frame', { storyRef: ref, after: 0 }, answer);
   assert.deepEqual(await asFrame(frame), frame, 'a well-formed frame passes');
   assert.deepEqual(await asFrame(none), none);
-  for (const state of ['ended', 'protected']) assert.equal((await asFrame({ ...none, state })).state, state);
+  for (const state of ['ended', 'failed', 'protected']) assert.equal((await asFrame({ ...none, state })).state, state);
+  await assert.rejects(asFrame({ ...none, state: 'failed', rgba: new Uint8Array(4) }), refused, 'a failed answer carries no bytes');
   for (const [name, answer] of [['a frame whose bytes are not width x height x 4', { ...frame, rgba: new Uint8Array(7) }], ['a frame over the 720 edge', { ...frame, width: 721, rgba: new Uint8Array(721 * 4) }],
     ['a zero-size frame', { ...frame, width: 0, rgba: new Uint8Array(0) }], ['a frame at seq 0', { ...frame, seq: 0 }], ['a fractional seq', { ...frame, seq: 1.5 }],
     ['a position past 10 minutes', { ...frame, position: 600_001 }], ['a none answer carrying bytes', { ...none, rgba: new Uint8Array(4) }], ['a none answer with a size', { ...none, width: 2 }],

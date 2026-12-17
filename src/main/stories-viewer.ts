@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { maxImageBytes } from './attachment-thumbs.js';
-import { decodeFile, fitsCap, openChunked, sealedDigest, sealedLength, type AttachmentFile } from './attachments-codec.js';
+import { decodeFile, fitsCap, openChunkedYielding, sealedDigest, sealedLength, type AttachmentFile } from './attachments-codec.js';
 import type { ChatMember } from './chats.js';
 import { allowedLinkUrl } from './links.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaThumb } from './media-decoder.js';
@@ -111,12 +111,15 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
     let sealed: Uint8Array;
     const ac = new AbortController();
     inflight = ac;
-    try { sealed = await ports.download(file.attachmentId, sealedLength(file.size), ac.signal); } catch { return mine !== latest ? 'none' : 'transport'; } finally { if (inflight === ac) inflight = null; }
-    // Superseded while downloading (the viewer moved on; a newer ask aborted the download): never decrypted or decoded.
-    if (mine !== latest) return 'none';
-    // The digest is checked BEFORE any decryption; a mismatch never reaches openChunked.
-    try { if (!(await sealedDigest(sealed)).equals(file.digest)) return 'decrypt'; } catch { return 'decrypt'; }
-    try { return openChunked(file.key, file.nonce, sealed); } catch { return 'decrypt'; }
+    try {
+      try { sealed = await ports.download(file.attachmentId, sealedLength(file.size), ac.signal); } catch { return mine !== latest ? 'none' : 'transport'; }
+      // Superseded while downloading (the viewer moved on; a newer ask aborted the download): never decrypted or decoded.
+      if (mine !== latest) return 'none';
+      // The digest is checked BEFORE any decryption; a mismatch never reaches the opener.
+      try { if (!(await sealedDigest(sealed)).equals(file.digest)) return 'decrypt'; } catch { return 'decrypt'; }
+      // Opened chunk by chunk with an event-loop turn after each (a video may be up to the 100 MiB cap), abortable by a newer ask.
+      try { return await openChunkedYielding(file.key, file.nonce, sealed, ac.signal); } catch { return mine !== latest ? 'none' : 'decrypt'; }
+    } finally { if (inflight === ac) inflight = null; }
   };
   const answer = (state: StoryMediaState, duration = 0, width = 0, height = 0): StoryVideoAnswer => Object.freeze({ state, duration, width, height });
   /** A video story: protection before the fetch and after the decrypt, then its plaintext goes ONLY to the private playback host. */

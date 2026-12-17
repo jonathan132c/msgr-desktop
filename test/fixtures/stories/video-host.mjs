@@ -1,6 +1,7 @@
 // TEST BUILD ONLY (MSGR-23.25-DESKTOP): a fake playback host CHANNEL for the production createStoryVideo (src/main/story-video.ts),
 // standing where the private Chromium window's MessagePort stands. It records every command (a COPY of the bytes it was handed, taken
-// the moment they were posted, since main zeroes its own copy afterwards) and answers by `mode`: ready | decode | crash | hang.
+// the moment they were posted, since main zeroes its own copy afterwards) and answers by `mode`: ready | decode | crash | hang. A load
+// starts the host muted and paused (story-video-media.js), so `paused` / `muted` say what the viewer's commands made of it.
 // Controls inject what a real host would send: frame(), end(), fail(), raw() (any value at all, for the malformed / unsolicited /
 // late cases). The deadline timer is injected too: `timers` are the pending deadlines and expire() fires the live one, so no test
 // sleeps. Nothing here decodes anything.
@@ -29,7 +30,8 @@ export function fakeVideoHost({ mode = 'ready', size = { width: 2, height: 1 }, 
       post: (value) => {
         h.generation = value.generation;
         commands.push({ host: hosts.indexOf(h), command: value.command, bytes: value.bytes ? Buffer.from(value.bytes) : null, value });
-        if (value.command === 'load') h.loads++;
+        // Like story-video-media.js, every load starts muted and paused until the viewer says otherwise.
+        if (value.command === 'load') { h.loads++; h.paused = true; h.muted = true; }
         if (state.mode === 'hang') return;
         if (value.command === 'load') {
           if (state.mode === 'crash') { queueMicrotask(() => h.failureFn?.()); return; }

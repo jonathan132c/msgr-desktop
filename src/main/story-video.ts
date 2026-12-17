@@ -10,13 +10,15 @@ import { maxStoryDurationMs, storyVideoEdge } from './stories-security.js';
  *   - load(storyRef, plain): one host at a time (a new load stops the previous one); the plaintext is copied into an exact
  *     allocation, posted, and that copy zeroed (the caller zeroes `plain`). Resolves ready | decode | failed.
  *   - frame(storyRef, after): the latest frame newer than `after` (the live slot, zeroed when a newer frame, a stop or protect
- *     replaces it: a caller copies before it awaits), else `ended` / `protected` / `none`.
- *   - control(storyRef, action): play | pause | mute | unmute.
+ *     replaces it: a caller copies before it awaits), else `ended` / `failed` (a crash, deadline or decode error of THIS story's
+ *     host after it loaded: terminal) / `protected` / `none`.
+ *   - control(storyRef, action): play | pause | mute | unmute, serialized per host (a command waits for the previous one's reply,
+ *     at most maxQueuedControls waiting), so back-to-back commands all apply in order. The host starts every load muted and paused.
  *   - stop(): an EXPLICIT stop. protect(): hide / lock / unlink / quit (the frame slot zeroed, frames answer `protected`).
  * A natural `ended`, an explicit stop, a deadline expiry and a host crash stay DISTINCT (outcome()). A malformed, unsolicited
  * or late message terminates the host. Nothing logs.
  */
-export const storyVideoProtocol = 'msgr-story-video/1', storyVideoDeadlineMs = 20_000, storyVideoFps = 30;
+export const storyVideoProtocol = 'msgr-story-video/1', storyVideoDeadlineMs = 20_000, storyVideoFps = 30, maxQueuedControls = 4;
 export { storyVideoEdge };
 export const storyVideoActions = Object.freeze(['play', 'pause', 'mute', 'unmute'] as const);
 export type StoryVideoAction = typeof storyVideoActions[number];
@@ -29,7 +31,7 @@ export interface StoryVideoChannel {
   stop(): void;
 }
 export type StoryVideoLoad = Readonly<{ state: 'ready' | 'decode' | 'failed'; duration: number; width: number; height: number }>;
-export type StoryVideoFrame = Readonly<{ state: 'frame' | 'none' | 'ended' | 'protected'; seq: number; position: number; width: number; height: number; rgba: Uint8Array }>;
+export type StoryVideoFrame = Readonly<{ state: 'frame' | 'none' | 'ended' | 'failed' | 'protected'; seq: number; position: number; width: number; height: number; rgba: Uint8Array }>;
 export type StoryVideoControl = Readonly<{ paused: boolean; muted: boolean }>;
 export interface StoryVideo {
   load(storyRef: string, plain: Uint8Array): Promise<StoryVideoLoad>;
@@ -73,7 +75,7 @@ export function storyVideoMessage(v: unknown): Reply | Frame | Note | null {
 
 let generations = 0;
 export function createStoryVideo(ports: { host: () => StoryVideoChannel; timer: (fn: () => void, ms: number) => () => void }): StoryVideo {
-  type Host = { generation: number; ref: string; channel: StoryVideoChannel; dead: boolean; loaded: boolean; duration: number; width: number; height: number; lastId: number; seq: number;
+  type Host = { generation: number; ref: string; channel: StoryVideoChannel; dead: boolean; loaded: boolean; duration: number; width: number; height: number; lastId: number; seq: number; queue: Promise<unknown>; queued: number;
     pending: { id: number; command: string; resolve(v: Reply): void; reject(e: Error): void; cancel(): void } | null };
   let host: Host | null = null, latest: Frame | null = null, status: StoryVideoOutcome = 'none', current = '';
   const wipe = () => { latest?.rgba.fill(0); latest = null; };
@@ -121,7 +123,7 @@ export function createStoryVideo(ports: { host: () => StoryVideoChannel; timer: 
       const failed = Object.freeze({ state: 'failed' as const, duration: 0, width: 0, height: 0 });
       if (plain.length === 0) return Object.freeze({ state: 'decode' as const, duration: 0, width: 0, height: 0 });
       let h: Host;
-      try { h = { generation: ++generations, ref, channel: ports.host(), dead: false, loaded: false, duration: 0, width: 0, height: 0, lastId: 0, seq: 0, pending: null }; } catch { return failed; }
+      try { h = { generation: ++generations, ref, channel: ports.host(), dead: false, loaded: false, duration: 0, width: 0, height: 0, lastId: 0, seq: 0, queue: Promise.resolve(), queued: 0, pending: null }; } catch { return failed; }
       host = h; current = ref; status = 'running';
       h.channel.onFailure(() => fault(h));
       h.channel.onMessage((value) => onMessage(h, value));
@@ -137,12 +139,18 @@ export function createStoryVideo(ports: { host: () => StoryVideoChannel; timer: 
       if (status === 'protected') return empty('protected');
       if (current !== ref) return empty('none');
       if (latest && latest.seq > after) return Object.freeze({ state: 'frame' as const, seq: latest.seq, position: latest.position, width: latest.width, height: latest.height, rgba: latest.rgba });
+      if (status === 'crash' || status === 'deadline' || status === 'decode') return empty('failed');
       return empty(status === 'ended' ? 'ended' : 'none');
     },
     async control(ref: string, action: StoryVideoAction): Promise<StoryVideoControl> {
       const h = host;
       if (!h || h.ref !== ref || !h.loaded || !storyVideoActions.includes(action)) throw new Error('story video failed');
-      const r = await request(h, action, {});
+      // Chained synchronously (before any await) so the host sees the commands in IPC order; a dead host rejects every queued one.
+      if (h.queued >= maxQueuedControls) throw new Error('story video failed');
+      h.queued++;
+      const run = h.queue.catch(() => undefined).then(() => request(h, action, {})).finally(() => { h.queued--; });
+      h.queue = run;
+      const r = await run;
       return Object.freeze({ paused: r.paused, muted: r.muted });
     },
     stop,

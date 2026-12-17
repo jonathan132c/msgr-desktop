@@ -133,8 +133,9 @@ test('MSGR-23.25 AC2: transport, a non-MP4 payload, a host decode refusal, a hos
   assert.equal(hung.host.video.outcome(), 'deadline');
   assert.equal(hung.host.last().stopped, true, 'the hung host was terminated');
 
-  for (const p of [transport, text, decode, crash, hung]) {
-    assert.equal((await p.call('stories.frame', { storyRef: p.storyRef, after: 0 })).state, 'none', 'no frame');
+  for (const [p, state] of [[transport, 'none'], [text, 'none'], [decode, 'failed'], [crash, 'failed'], [hung, 'failed']]) {
+    const f = await p.call('stories.frame', { storyRef: p.storyRef, after: 0 });
+    assert.deepEqual([f.state, f.rgba.length], [state, 0], 'no frame (a host that failed answers the terminal `failed`)');
     assert.equal(leaks(p), false, 'no plaintext in any answer');
   }
 });
@@ -225,7 +226,7 @@ test('MSGR-23.25 R5: a natural end, an explicit stop, a deadline and a host cras
       assert.equal(host.stopped, true);
     } else {
       host.crash();
-      assert.equal((await p.call('stories.frame', { storyRef: p.storyRef, after: 0 })).state, 'none');
+      assert.equal((await p.call('stories.frame', { storyRef: p.storyRef, after: 0 })).state, 'failed');
     }
     outcomes.push(p.host.video.outcome());
   }
@@ -253,7 +254,7 @@ test('MSGR-23.25 R6: a malformed, oversize, stale, foreign, unsolicited or late 
     inject(host);
     assert.equal(host.stopped, true, name);
     assert.equal(p.host.video.outcome(), 'crash', name);
-    assert.equal((await p.call('stories.frame', { storyRef: p.storyRef, after: 0 })).state, 'none', `${name}: no frame survives`);
+    assert.equal((await p.call('stories.frame', { storyRef: p.storyRef, after: 0 })).state, 'failed', `${name}: no frame survives`);
   }
   // A frame before the load was answered is unsolicited; a late reply after the deadline changes nothing.
   const early = await playing({ host: { mode: 'hang' } });
@@ -268,7 +269,7 @@ test('MSGR-23.25: playback commands reach the host and answer its own paused / m
   const p = await playing();
   assert.deepEqual(await p.call('stories.playback', { storyRef: p.storyRef, action: 'pause' }), { schemaVersion: 1, done: false, paused: false, muted: false }, 'nothing is playing yet');
   await p.call('stories.video', { storyRef: p.storyRef });
-  assert.deepEqual(await p.call('stories.playback', { storyRef: p.storyRef, action: 'pause' }), { schemaVersion: 1, done: true, paused: true, muted: false });
+  assert.deepEqual(await p.call('stories.playback', { storyRef: p.storyRef, action: 'pause' }), { schemaVersion: 1, done: true, paused: true, muted: true }, 'a load starts muted');
   assert.deepEqual(await p.call('stories.playback', { storyRef: p.storyRef, action: 'mute' }), { schemaVersion: 1, done: true, paused: true, muted: true });
   assert.deepEqual(await p.call('stories.playback', { storyRef: p.storyRef, action: 'play' }), { schemaVersion: 1, done: true, paused: false, muted: true });
   assert.deepEqual(await p.call('stories.playback', { storyRef: p.storyRef, action: 'unmute' }), { schemaVersion: 1, done: true, paused: false, muted: false });
@@ -279,6 +280,63 @@ test('MSGR-23.25: playback commands reach the host and answer its own paused / m
   await assert.rejects(p.call('stories.video', { storyRef: 'f'.repeat(32) }), { message: 'capability refused' }, 'an unknown ref refuses the whole call');
   p.unlink();
   assert.deepEqual(await p.call('stories.video', { storyRef: p.storyRef }), { schemaVersion: 1, state: 'none', duration: 0, width: 0, height: 0 }, 'unlinked: the empty form');
+});
+
+test('MSGR-23.25 review F1: a host crash, deadline or decode error AFTER ready answers frames `failed` (terminal), distinct from a natural `ended`', async () => {
+  const failures = { crash: (p, h) => h.crash(), note: (p, h) => h.fail(), deadline: async (p) => {
+    p.host.state.mode = 'hang';
+    const pending = p.call('stories.playback', { storyRef: p.storyRef, action: 'pause' });
+    await until(() => p.host.commands.some((c) => c.command === 'pause'), 'pause reached the hung host');
+    p.host.expire();
+    await pending;
+  } };
+  for (const [name, inject] of Object.entries(failures)) {
+    const p = await playing();
+    await p.call('stories.video', { storyRef: p.storyRef });
+    const host = p.host.last(), slot = host.frame(1);
+    await inject(p, host);
+    assert.equal(host.stopped, true, name);
+    assert.equal(zero(slot), true, `${name}: the frame slot was zeroed`);
+    assert.deepEqual(await p.call('stories.frame', { storyRef: p.storyRef, after: 0 }), { schemaVersion: 1, state: 'failed', seq: 0, position: 0, width: 0, height: 0, rgba: new Uint8Array(0) }, name);
+  }
+  const ended = await playing();
+  await ended.call('stories.video', { storyRef: ended.storyRef });
+  ended.host.last().end();
+  assert.equal((await ended.call('stories.frame', { storyRef: ended.storyRef, after: 0 })).state, 'ended', 'control: a natural end is still `ended`');
+});
+
+test('MSGR-23.25 review F2: back-to-back playback commands are serialized per host and all applied in order, none rejected', async () => {
+  const p = await playing();
+  await p.call('stories.video', { storyRef: p.storyRef });
+  const answers = await Promise.all(['mute', 'pause', 'play', 'pause'].map((action) => p.call('stories.playback', { storyRef: p.storyRef, action })));
+  assert.deepEqual(answers.map((a) => a.done), [true, true, true, true], 'every command in the same tick was applied');
+  assert.deepEqual(p.host.commands.map((c) => c.command), ['load', 'mute', 'pause', 'play', 'pause'], 'in the order asked');
+  assert.deepEqual([p.host.last().muted, p.host.last().paused], [true, true]);
+  // A dead host fails every queued command cleanly (done: false), never a hang.
+  p.host.state.mode = 'hang';
+  const queued = ['play', 'mute'].map((action) => p.call('stories.playback', { storyRef: p.storyRef, action }));
+  await until(() => p.host.commands.at(-1).command === 'play', 'the first queued command reached the hung host');
+  p.host.expire();
+  assert.deepEqual((await Promise.all(queued)).map((a) => a.done), [false, false]);
+});
+
+test('MSGR-23.25 review F4: a video is decrypted chunk by chunk with an event-loop turn between chunks; a tampered chunk or an abort zeroes what was opened', async () => {
+  const codec = await import('../dist/main/attachments-codec.js');
+  assert.equal(typeof codec.openChunkedYielding, 'function', 'a yielding opener exists');
+  const key = Buffer.alloc(32, 7), nonce = Buffer.alloc(12, 3), plain = Buffer.alloc(3 * 1_048_576 + 5, 0x5a), sealed = codec.sealChunked(key, nonce, plain);
+  let turns = 0, spinning = true;
+  const spin = () => { if (spinning) { turns++; setImmediate(spin); } };
+  setImmediate(spin);
+  const opened = await codec.openChunkedYielding(key, nonce, sealed);
+  spinning = false;
+  assert.deepEqual(opened, plain);
+  assert.ok(turns >= 3, `the event loop turned between chunks (${turns} turns)`);
+  for (const [name, input, signal] of [['a tampered last chunk', Buffer.from(sealed).fill(0, sealed.length - 4), undefined], ['an abort', sealed, AbortSignal.abort()]]) {
+    let held = null;
+    await assert.rejects(codec.openChunkedYielding(key, nonce, input, signal, (n) => (held = Buffer.alloc(n))), name);
+    if (held) assert.equal(zero(held), true, `${name}: the partial plaintext was zeroed`);
+  }
+  assert.doesNotMatch(await read('src/main/stories-viewer.ts'), /return openChunked\(/, 'the viewer no longer decrypts a whole video synchronously');
 });
 
 test('MSGR-23.25 R7: the plaintext main owned is zeroed on success and on every failure path', async () => {

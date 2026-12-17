@@ -44,7 +44,7 @@ test('MSGR-23.25 AC3: the bar fills over the video\'s DECODED duration (not the 
   assert.equal(ui.by('story-viewer').dataset.state, 'showing');
   assert.equal(ui.by('story-viewer').dataset.kind, 'video');
   assert.equal(ui.calls.filter((c) => c.channel === 'stories.media').length, 0, 'a video never asks for a photo');
-  assert.deepEqual(commands(), ['load']);
+  assert.deepEqual(commands(), ['load', 'unmute', 'play'], 'the host loads muted and paused; the viewer unmutes and plays it');
   assert.equal(barFill(ui).dataset.duration, '9000', 'the bar runs over the decoded duration; the pointer said 12 000');
   assert.equal(barFill(ui).className, 'dsv-fill ds-run');
   await ui.elapse(8999);
@@ -74,16 +74,16 @@ test('MSGR-23.25 AC3: M toggles the audio muted state on the host (and the proce
   assert.deepEqual(state(), [undefined, 'false', false]);
   await ui.key('m');
   assert.deepEqual(state(), ['true', 'true', true]);
-  assert.deepEqual(commands(), ['load', 'mute']);
+  assert.deepEqual(commands(), ['load', 'unmute', 'play', 'mute']);
   await ui.key('M');
   assert.deepEqual(state(), [undefined, 'false', false]);
-  assert.deepEqual(commands(), ['load', 'mute', 'unmute']);
+  assert.deepEqual(commands(), ['load', 'unmute', 'play', 'mute', 'unmute']);
   ui.click(ui.by('story-mute')); await ui.idle('Mute clicked');
   assert.deepEqual(state(), ['true', 'true', true], 'the Mute button does the same');
   ui.click(ui.by('story-mute'), { untrusted: true }); await ui.idle('untrusted click');
   await ui.key('m', { untrusted: true });
   assert.deepEqual(state(), ['true', 'true', true], 'a script-made click or key does nothing');
-  assert.deepEqual(commands(), ['load', 'mute', 'unmute', 'mute']);
+  assert.deepEqual(commands(), ['load', 'unmute', 'play', 'mute', 'unmute', 'mute']);
 });
 
 test('MSGR-23.25 AC3: Space pauses the playback AND the bar until Space again, and resumes the banked time', async () => {
@@ -229,6 +229,60 @@ test('MSGR-23.25: Close, Esc and a story change each stop the host; reduced moti
   assert.equal(subtitle(reduced.ui), '2 h ago · 1 of 2', 'reduced motion: nothing auto-advances');
   assert.equal(reduced.painted.length, 1, 'yet the video still plays');
   assert.equal(reduced.host.last().stopped, false);
+});
+
+test('MSGR-23.25 review F1: a host that crashes AFTER ready shows the failure card, stops asking for frames and moves on 5 s later', async () => {
+  for (const how of ['crash', 'fail']) {
+    const { ui, host, asks } = await playing();
+    host.last().frame(1);
+    await ui.elapse(34);
+    assert.equal(ui.by('story-picture').hidden, false, `${how}: playing`);
+    host.last()[how]();
+    await ui.elapse(34);
+    assert.equal(ui.by('story-viewer').dataset.state, 'failed', `${how}: the failure card`);
+    assert.equal(ui.by('story-failure').textContent, "Couldn't load this story");
+    assert.equal(ui.by('story-picture').hidden, true, `${how}: no frozen frame`);
+    // The failing ask fell somewhere inside that 34 ms window (one frameMs), so the 5 s are bracketed by one frame.
+    const after = asks();
+    await ui.elapse(4950);
+    assert.equal(asks(), after, `${how}: no further stories.frame ask`);
+    assert.equal(subtitle(ui), '2 h ago · 1 of 2');
+    await ui.elapse(50);
+    assert.equal(subtitle(ui), '1 h ago · 2 of 2', `${how}: the next story 5 s after the failure`);
+  }
+});
+
+test('MSGR-23.25 review F2: M then Space in the same tick both reach the host, and the Mute button reverts when the host refuses', async () => {
+  const { ui, host, commands } = await playing();
+  await Promise.all([ui.key('m'), ui.key(' ')]);
+  assert.deepEqual(commands().slice(-2), ['mute', 'pause']);
+  assert.deepEqual([host.last().muted, host.last().paused], [true, true], 'both applied, in order');
+  assert.deepEqual([ui.by('story-viewer').dataset.muted, ui.by('story-mute').getAttribute('aria-pressed')], ['true', 'true']);
+  // The host dies under a mute: the button goes back to what the user had.
+  host.state.mode = 'hang';
+  const pressed = ui.key('m');
+  for (let turn = 0; turn < 2000 && commands().at(-1) !== 'unmute'; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(commands().at(-1), 'unmute', 'the unmute reached the (hung) host');
+  host.expire();
+  await pressed;
+  assert.deepEqual([ui.by('story-viewer').dataset.muted, ui.by('story-mute').getAttribute('aria-pressed')], ['true', 'true'], 'the optimistic unmute was reverted');
+});
+
+test('MSGR-23.25 review F3: every load starts muted and paused; the viewer\'s own mute / pause intent is applied BEFORE the host ever plays', async () => {
+  const { ui, host } = await playing();
+  const of = (h) => host.commands.filter((c) => c.host === host.hosts.indexOf(h)).map((c) => c.command);
+  assert.deepEqual(of(host.last()), ['load', 'unmute', 'play'], 'unmuted and played only on the viewer\'s say-so');
+  // Mute and pause, then reload the same video (hidden page shown again): the new host is never unmuted nor played.
+  await ui.key('m');
+  await ui.key(' ');
+  await ui.visibility(true);
+  await ui.visibility(false);
+  assert.equal(host.hosts.length, 2);
+  assert.deepEqual(of(host.last()), ['load'], 'a muted, paused viewer: no unmute, no play');
+  assert.deepEqual([host.last().muted, host.last().paused], [true, true]);
+  await ui.key(' ');
+  assert.deepEqual(of(host.last()), ['load', 'play'], 'Space plays it, still muted');
+  assert.equal(host.last().muted, true);
 });
 
 test('MSGR-23.25: M on a text story reaches no host', async () => {

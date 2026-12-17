@@ -6,7 +6,7 @@
 (() => {
   const protocol = 'msgr-story-video/1', maxBytes = 100 * 1048576, maxSeconds = 600, edge = 720, fps = 30;
   let port = null, generation = 0, lastId = 0, pending = false, dead = false, seq = 0, durationMs = 0, outW = 0, outH = 0, lastPost = -1000;
-  let video = null, url = null, canvas = null, ctx = null;
+  let video = null, url = null, canvas = null, ctx = null, pumping = false;
   // Bound the container BEFORE Chromium allocates anything: ftyp first, at most 8 levels and 65536 boxes, exactly one video track
   // (avc1 / avc3 / hvc1 / hev1) and at most one mp4a track, no fragments, encryption or compressed movie box, every track at most 600 s.
   const boundedMp4 = (bytes) => {
@@ -87,7 +87,8 @@
     try { boundedMp4(bytes); blob = new Blob([bytes], { type: 'video/mp4' }); } finally { bytes.fill(0); }
     url = URL.createObjectURL(blob);
     const v = document.createElement('video');
-    v.preload = 'auto'; v.playsInline = true; v.muted = false; v.disablePictureInPicture = true; v.disableRemotePlayback = true;
+    // Every load starts MUTED and PAUSED: the viewer's own mute / pause intent is applied (unmute, play) before any sound or picture.
+    v.preload = 'auto'; v.playsInline = true; v.muted = true; v.disablePictureInPicture = true; v.disableRemotePlayback = true;
     video = v;
     await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error()); v.src = url; });
     const seconds = v.duration, longEdge = Math.max(v.videoWidth, v.videoHeight);
@@ -101,10 +102,7 @@
     if (!ctx) throw new Error();
     v.onerror = () => { if (!dead) { note('failed'); dispose(); } };
     v.onended = () => { if (!dead) { note('ended'); dispose(); } };
-    await v.play();
-    if (dead) return false;
-    pump();
-    return true;
+    return !dead;
   };
   const command = async (event) => {
     const q = event.data, object = q && typeof q === 'object' && !Array.isArray(q);
@@ -118,7 +116,7 @@
       if (q.command === 'load') { if (await load(q)) reply(q.id, 'ready'); }
       else {
         if (!video) throw new Error();
-        if (q.command === 'play') await video.play();
+        if (q.command === 'play') { await video.play(); if (!pumping) { pumping = true; pump(); } } // the frame loop starts once, on the first play
         else if (q.command === 'pause') video.pause();
         else video.muted = q.command === 'mute';
         reply(q.id, 'ok');

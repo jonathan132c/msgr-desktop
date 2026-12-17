@@ -89,7 +89,9 @@
     const want = paused || menuHeld;
     if (want === hostPaused) return;
     hostPaused = want;
-    void playback(liveRef, want ? 'pause' : 'play');
+    // The host's answer is the truth: a refused command leaves the host where it was, so the next sync asks again.
+    const ref = liveRef;
+    void playback(ref, want ? 'pause' : 'play').then((a) => { if (liveRef === ref) hostPaused = a?.done === true ? a.paused : !want; });
     if (!want) kick();
   };
   // An explicit stop of the host (a story change, Close, Esc, a hidden page): its audio and frames end at once.
@@ -172,6 +174,8 @@
       if (stale()) { f?.rgba?.fill(0); return; }
       if (f === null || f.state === 'protected') { lost = true; scrub(); watch(token, s); return; }
       if (f.state === 'ended') return;
+      // The host crashed, hung or failed to decode after it loaded: the failure card, and the next story 5 s later.
+      if (f.state === 'failed') { endVideo(); fail(); return; }
       if (f.state === 'frame' && f.seq > vseq) { vseq = f.seq; paintFrame(f); picture.hidden = false; }
       if (!(paused || menuHeld)) frameTimer = setTimeout(() => { frameTimer = null; void pull(token, s, ticket); }, frameMs);
     } finally { if (pulling === ticket) pulling = 0; }
@@ -185,10 +189,12 @@
     const v = await bridge.invoke('stories.video', { storyRef: s.storyRef }).catch(() => null);
     if (token !== generation || mine !== asks || document.hidden) { if (hostRef === s.storyRef) endVideo(); return; }
     if (!v || v.state !== 'ready') { hostRef = null; fail(); return; }
-    liveRef = s.storyRef; lost = false;
+    // The host starts every load muted and paused: unmuted unless Mute is on, then played unless Space / the menu holds it (the
+    // commands are serialized in main, so the host never plays before the viewer's intent is applied).
+    liveRef = s.storyRef; lost = false; hostPaused = true;
     paintBars(s, v.duration);
     arm(v.duration);
-    if (root.dataset.muted === 'true') void playback(liveRef, 'mute');
+    if (root.dataset.muted !== 'true') void playback(liveRef, 'unmute');
     syncHost();
     watch(token, s);
     kick();
@@ -256,9 +262,10 @@
     const ref = liveRef;
     if (ref === null) return;
     void playback(ref, on ? 'mute' : 'unmute').then((a) => {
-      if (!a || a.done !== true || !story || story.storyRef !== ref) return;
-      if (a.muted) root.dataset.muted = 'true'; else delete root.dataset.muted;
-      mute.setAttribute('aria-pressed', String(a.muted));
+      if (!story || story.storyRef !== ref) return;
+      const muted = a && a.done === true ? a.muted : !on; // a refused command reverts the optimistic state
+      if (muted) root.dataset.muted = 'true'; else delete root.dataset.muted;
+      mute.setAttribute('aria-pressed', String(muted));
     });
   };
   const toChats = () => { const chats = by('rail-chats'); if (chats) chats.click(); };
