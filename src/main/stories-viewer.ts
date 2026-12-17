@@ -116,16 +116,12 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
     if (!story) throw refused();
     return { stories, story };
   };
-  const chatRef = (e: StoredStory) => {
-    try {
-      const m = ports.members?.().find((c) => (e.groupId !== null ? c.groupId === e.groupId : c.row.kind === 'direct' && c.aci === e.authorAci));
-      return m?.row.ref ?? '';
-    } catch { return ''; }
-  };
+  // MSGR-11.276-DESKTOP nit 2: view() reads members() ONCE (a throw or an absent port = undefined) and hands the list to chatRef, replyName and canReply.
+  const chatRef = (e: StoredStory, members: readonly ChatMember[] | undefined) =>
+    members?.find((c) => (e.groupId !== null ? c.groupId === e.groupId : c.row.kind === 'direct' && c.aci === e.authorAci))?.row.ref ?? '';
   /** The reply field's placeholder: the author's first name (their direct chat's title, else the row's name). */
-  const replyName = (e: StoredStory, rowName: string) => {
-    let title = rowName;
-    try { title = ports.members?.().find((c) => c.row.kind === 'direct' && c.aci === e.authorAci)?.row.title || rowName; } catch { /* the row's name */ }
+  const replyName = (e: StoredStory, rowName: string, members: readonly ChatMember[] | undefined) => {
+    const title = members?.find((c) => c.row.kind === 'direct' && c.aci === e.authorAci)?.row.title || rowName;
     return `Reply to ${Array.from((title.trim().split(/\s+/)[0] ?? '') || 'Unknown').slice(0, 32).join('')}…`;
   };
   /** The attachment's plaintext, or the failure state word: downloaded by the port (abortable), digest verified BEFORE decryption, opened in memory. */
@@ -193,11 +189,13 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       const row = isRef(rowRef) ? ports.stories()?.row(rowRef) ?? null : null;
       const e = row && Number.isSafeInteger(index) && index >= 0 ? row.stories[index] : undefined;
       if (!row || !e) return null;
+      let members: readonly ChatMember[] | undefined;
+      try { members = ports.members?.(); } catch { members = undefined; } // MSGR-11.276-DESKTOP nit 2 (the overview() contact fallback in canReply is DECLINED, see story-reply.ts)
       const kind = storyKind(e), total = row.stories.length;
       return Object.freeze({ storyRef: storyRef(e), kind, body: e.text?.body ?? '', background: e.text?.background ?? '',
         font: e.text?.font ?? '', caption: e.caption ?? '', subtitle: `${storyAge(ports.now() - Math.min(e.timestamp, e.receivedAt))} · ${index + 1} of ${total}`,
-        position: index + 1, total, duration: storyDuration(e), hasLink: e.link !== null && allowedLinkUrl(e.link) !== null, viewed: e.viewed, chatRef: chatRef(e),
-        replyName: replyName(e, row.name), canReply: ports.replies?.()?.canReply(e) === true });
+        position: index + 1, total, duration: storyDuration(e), hasLink: e.link !== null && allowedLinkUrl(e.link) !== null, viewed: e.viewed, chatRef: chatRef(e, members),
+        replyName: replyName(e, row.name, members), canReply: ports.replies?.()?.canReply(e, members) === true });
     },
     markViewed: async (ref: string) => { const { stories, story } = resolve(ref); return story.viewed ? true : stories.markViewed(story.authorAci, story.timestamp); },
     media: (ref: string) => {

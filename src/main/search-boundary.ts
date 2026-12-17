@@ -178,7 +178,10 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const views = !quoted ? null : q && member && members ? q.views(member, t.messages.map((m) => m.quote ?? null), members) : t.messages.map((m) => (m.quote ? unavailable : noQuote));
       const authors = q && member && members ? q.authors(member, t.messages.map((m) => m.id), members) : null, group = member?.row.kind === 'group';
       // MSGR-23.7-DESKTOP: a story reply's quote words (read time: the own story's expiry moves them with no history write) join the digest.
-      const storyViews = t.messages.map((m) => (m.story ? storyQuoteView(m, storyLive) : null)), storied = storyViews.some((v) => v !== null);
+      // MSGR-11.276-DESKTOP nit 1: storyLive is asked at most once per DISTINCT story per call (a memo local to this call). The one read per distinct story
+      // per poll is DECLINED: the stored list has no write epoch (stories.ts row() decline, MSGR-11.274 nit 6) and a memo across polls would miss an expiry repaint.
+      const lives = new Map<string, boolean>(), live = (a: string, ts: number) => { const k = `${a}\0${ts}`; let v = lives.get(k); if (v === undefined) lives.set(k, v = storyLive(a, ts)); return v; };
+      const storyViews = t.messages.map((m) => (m.story ? storyQuoteView(m, live) : null)), storied = storyViews.some((v) => v !== null);
       const said = views || storied || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteSender}`),
         ...storyViews.flatMap((v) => (v ? [`${v.quoteSender}\0${v.quoteText}`] : [])), ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
       // MSGR-11.82-DESKTOP: only this window's own messages' receipt revision, so another chat's receipt rebuilds nothing here.

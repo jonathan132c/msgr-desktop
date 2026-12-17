@@ -1,5 +1,5 @@
 import { messageKey } from './account-sync-reducers.js';
-import type { Chats } from './chats.js';
+import type { ChatMember, Chats } from './chats.js';
 import { encodeReaction, encodeText, maxSendLength, type PeerReaction } from './messages-codec.js';
 import type { SendState } from './messages-api.js';
 import type { LinkedEvent } from './account-sync-codec.js';
@@ -28,7 +28,7 @@ import { storyKind } from './stories-viewer.js';
  */
 export type StoryReplies = Readonly<{
   /** Whether this story's author has a direct chat (or an offered contact) and is not blocked: the reply bar is enabled. */
-  canReply(story: StoredStory): boolean;
+  canReply(story: StoredStory, members?: readonly ChatMember[]): boolean;
   reply(story: StoredStory, text: string): Promise<SendState>;
   react(story: StoredStory, emoji: string): Promise<SendState>;
 }>;
@@ -81,9 +81,11 @@ export function createStoryReplies(ports: StoryReplyPorts): StoryReplies {
     await ports.history()?.recordMessageHistory([{ conversationId, id, at, outgoing: false, text: '', expiresAt: null, notice: text }]);
   };
   return Object.freeze({
-    canReply: (story: StoredStory) => {
+    // MSGR-11.276-DESKTOP nit 2: a caller that already holds the chat list passes it, so the common path (the author has a listed direct chat) scans once.
+    // DECLINED: the overview() contactAcis fallback (reached only when the author has NO listed direct chat): the picker contacts are a different source members() does not carry, and overview() costs more than members().
+    canReply: (story: StoredStory, members?: readonly ChatMember[]) => {
       try {
-        const lane = ports.lane(), r = lane.ready(), m = direct(story.authorAci);
+        const lane = ports.lane(), r = lane.ready(), m = members ? members.find((c) => c.row.kind === 'direct' && c.aci === story.authorAci) ?? null : direct(story.authorAci);
         if (m) return r !== null && m.aci !== null && !lane.blocked(r, m.aci);
         return r !== null && story.authorAci !== r.ctx.aci && ports.chats()?.overview().contactAcis.includes(story.authorAci) === true;
       } catch { return false; }
