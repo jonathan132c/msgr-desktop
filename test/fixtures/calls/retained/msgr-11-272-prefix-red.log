@@ -1,0 +1,194 @@
+# MSGR-11.272-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: a9961da (git archive), overlaid with ONLY these test files: test/calls-nits.test.mjs, test/call-turn-fixture.test.mjs, test/fixtures/calls/turn-client.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-11\.272 N test/calls-nits.test.mjs test/call-turn-fixture.test.mjs   (exit 1)
+# Red set (9, each an ERR_ASSERTION, none cancelled): MSGR-11.272 N1a; MSGR-11.272 N1b; MSGR-11.272 N2a; MSGR-11.272 N3a; MSGR-11.272 N4a; MSGR-11.272 N4b; MSGR-11.272 N4c; MSGR-11.272 N4e; MSGR-11.272 N4f.
+# Outside the red set, green before and after: N1c, N1d (Call stays disabled while incoming / live), N2b (the fixed accessible name), N3b (the data-state signal), N4d (the 401 challenge, Allocate, Refresh).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-11-272.mjs.
+✖ MSGR-11.272 N4a a Send indication to a peer without a permission is not relayed; a permission for another IP does not admit it; a permission for its IP does (2044.503417ms)
+✖ MSGR-11.272 N4b a datagram from a peer without a permission is not delivered to the client; after CreatePermission it arrives as a Data indication (2028.022708ms)
+✖ MSGR-11.272 N4c ChannelBind installs the peer's permission and ChannelData flows both ways; ChannelData on an unbound channel is dropped (2053.177542ms)
+✔ MSGR-11.272 N4d regression guard: the 401 challenge, the authenticated Allocate, Refresh and a wrong credential behave as before (45.404959ms)
+✖ MSGR-11.272 N4e a request from a source outside `clients` gets no answer and is counted; by default this host's own address is answered (1516.040083ms)
+✖ MSGR-11.272 N4f the header no longer says loopback, the declined loopback bind is named where it applies, and the launcher still passes the host's own address (12.475916ms)
+✖ MSGR-11.272 N1a an outgoing call that stopped at relay-unavailable re-enables Call, and a retry places a call (81.83325ms)
+✖ MSGR-11.272 N1b an outgoing call that stopped at mic-denied re-enables Call, and a retry places a call (4.467416ms)
+✔ MSGR-11.272 N1c regression guard: an INCOMING call in mic-denied keeps Call disabled and retries from Accept (7.021ms)
+✔ MSGR-11.272 N1d regression guard: calling, connecting and in-call keep Call disabled (8.491791ms)
+✖ MSGR-11.272 N2a a pressed Mute carries a visible check glyph with an empty accessible alt, on that one rule only (0.540334ms)
+✔ MSGR-11.272 N2b the cue never reaches the accessible name: Mute stays ONE fixed name, aria-pressed alone carries the state (43.715375ms)
+✖ MSGR-11.272 N3a the ended card's Close rests on the neutral fade with the text ink, in every theme context; End keeps the warn fade (0.968208ms)
+✔ MSGR-11.272 N3b the signal arrives: the card's data-state is ended only on the ended card, whose button reads Close (14.6705ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 5
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8415.261917
+
+✖ failing tests:
+
+test at test/call-turn-fixture.test.mjs:32:1
+✖ MSGR-11.272 N4a a Send indication to a peer without a permission is not relayed; a permission for another IP does not admit it; a permission for its IP does (2044.503417ms)
+  AssertionError [ERR_ASSERTION]: the fixture discarded and counted the Send to an unpermitted peer
+  
+  undefined !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/call-turn-fixture.test.mjs:36:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-turn-fixture.test.mjs:49:1
+✖ MSGR-11.272 N4b a datagram from a peer without a permission is not delivered to the client; after CreatePermission it arrives as a Data indication (2028.022708ms)
+  AssertionError [ERR_ASSERTION]: the fixture discarded and counted the unpermitted peer's datagram
+  
+  undefined !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/call-turn-fixture.test.mjs:54:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-turn-fixture.test.mjs:63:1
+✖ MSGR-11.272 N4c ChannelBind installs the peer's permission and ChannelData flows both ways; ChannelData on an unbound channel is dropped (2053.177542ms)
+  AssertionError [ERR_ASSERTION]: ChannelData on an unbound channel is discarded and counted
+  
+  undefined !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/call-turn-fixture.test.mjs:74:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-turn-fixture.test.mjs:92:1
+✖ MSGR-11.272 N4e a request from a source outside `clients` gets no answer and is counted; by default this host's own address is answered (1516.040083ms)
+  AssertionError [ERR_ASSERTION]: the Binding request was refused and counted
+  
+  undefined !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/call-turn-fixture.test.mjs:94:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-turn-fixture.test.mjs:106:1
+✖ MSGR-11.272 N4f the header no longer says loopback, the declined loopback bind is named where it applies, and the launcher still passes the host's own address (12.475916ms)
+  AssertionError [ERR_ASSERTION]: the fixture header
+      at TestContext.<anonymous> (file://<base>/test/call-turn-fixture.test.mjs:110:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "// TEST BUILD ONLY (MSGR-15.9-DESKTOP): a minimal loopback TURN server for the attended media-leg launcher (RFC 5766 / RFC 8656\n// subset over node:dgram, IPv4 UDP only): Binding, Allocate (401 REALM / NONCE challenge, then long-term-credential MESSAGE-INTEGRITY\n// verified with the coturn REST key MD5(username:realm:password)), Refresh, CreatePermission, ChannelBind, Send / Data indications\n// and ChannelData. Every authenticated answer carries MESSAGE-INTEGRITY and FINGERPRINT. Each allocation is ONE relay socket on\n// the fixture's address; whatever a peer sends to it reaches the client (ChannelData once bound, else a Data indication), and\n// whatever the client sends to a peer leaves from it, so two relay-only peers meet relay-to-relay. Never shipped; logs nothing.",
+    expected: /loopback/i,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+
+test at test/calls-nits.test.mjs:38:1
+✖ MSGR-11.272 N1a an outgoing call that stopped at relay-unavailable re-enables Call, and a retry places a call (81.83325ms)
+  AssertionError [ERR_ASSERTION]: the card says Try again, so Call must be pressable
+  + actual - expected
+  
+  + 'disabled'
+  - 'enabled'
+  
+      at TestContext.<anonymous> (file://<base>/test/calls-nits.test.mjs:44:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'disabled',
+    expected: 'enabled',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/calls-nits.test.mjs:53:1
+✖ MSGR-11.272 N1b an outgoing call that stopped at mic-denied re-enables Call, and a retry places a call (4.467416ms)
+  AssertionError [ERR_ASSERTION]: an outgoing call has no Accept
+  + actual - expected
+  
+    [
+  +   'disabled',
+  -   'enabled',
+      false
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/calls-nits.test.mjs:59:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'disabled', false ],
+    expected: [ 'enabled', false ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/calls-nits.test.mjs:96:1
+✖ MSGR-11.272 N2a a pressed Mute carries a visible check glyph with an empty accessible alt, on that one rule only (0.540334ms)
+  AssertionError [ERR_ASSERTION]: call.css declares content on the pressed Mute's ::before
+      at TestContext.<anonymous> (file://<base>/test/calls-nits.test.mjs:98:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/calls-nits.test.mjs:115:1
+✖ MSGR-11.272 N3a the ended card's Close rests on the neutral fade with the text ink, in every theme context; End keeps the warn fade (0.968208ms)
+  AssertionError [ERR_ASSERTION]: System (OS dark): ended Close fill
+  + actual - expected
+  
+  + null
+  - 'linear-gradient(135deg,#283036 0%,#191F22 100%)'
+  
+      at TestContext.<anonymous> (file://<base>/test/calls-nits.test.mjs:119:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'linear-gradient(135deg,#283036 0%,#191F22 100%)',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

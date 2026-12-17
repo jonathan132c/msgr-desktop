@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
-import { callPlaceCheck } from './call-place.mjs';
+import { callCardCheck, callPlaceCheck } from './call-place.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
@@ -314,6 +314,7 @@ export const requiredChecks = Object.freeze([
   'anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing',
   ...toastChecks,
   callPlaceCheck,
+  callCardCheck,
   'MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element\'s type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion',
   'MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
   'MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',

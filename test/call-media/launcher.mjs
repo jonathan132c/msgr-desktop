@@ -7,7 +7,7 @@
 // the sandboxed audio service is SEEN, then judges and writes the report. The child composes two PRODUCTION call machines
 // (dist/main/call.js) whose call steps cross an in-memory relay (the sealed path is test/calls-signaling.test.mjs's), each over
 // the PRODUCTION media host (dist/main/call-media-electron.js: two real, hidden, sandboxed Chromium renderers, RTCPeerConnection
-// relay-only, DTLS-SRTP, Opus) and a loopback TURN fixture (./turn-fixture.mjs) on this host's own IPv4 address; received audio is
+// relay-only, DTLS-SRTP, Opus) and the host-local TURN fixture (./turn-fixture.mjs) on this host's own IPv4 address; received audio is
 // measured ONLY at the receiving host's synthetic analyser sink (output 'analyser': no hardware output). It also loads the shipped
 // workspace page in a window of the launcher's size (the workspace's default 1120 x 760) and MEASURES #call-place (box, computed
 // style, hit test). A headless host, or one whose audio capture is unavailable (the host's getUserMedia refused), is recorded as
@@ -37,6 +37,10 @@ async function until(read, ok, ms, name) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
+// MSGR-11.272-DESKTOP nit 4, DECLINED here: binding the TURN fixture to loopback instead of this address. The attended run that produced
+// reports/darwin-arm64.json was proven on this LAN address, and Chromium's WebRTC network manager gathers on non-loopback interfaces,
+// so a loopback-only server is unverified on this host and cannot be re-proven without an attended audio-capture session. The
+// exposure is closed in turn-fixture.mjs instead: it answers only this host's own addresses and relays only to and from permitted peers.
 const lanAddress = () => Object.values(networkInterfaces()).flat().find((n) => n && n.family === 'IPv4' && !n.internal)?.address ?? null;
 
 /** In the shipped page at the launcher's size: a selected direct chat, then #call-place measured. Runs in the page. */
