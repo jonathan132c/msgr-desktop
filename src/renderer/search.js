@@ -193,10 +193,10 @@
     const state = str(m.quoteState), on = state === 'available', [who, said] = q.children, name = on ? str(m.quoteSender) : '', off = state !== 'story' ? quoteGone : str(m.quoteSender) === '' ? str(m.quoteText) : `${str(m.quoteSender)} · ${str(m.quoteText)}`;
     write(who, name); write(said, on ? str(m.quoteText) : off);
     q.dataset.state = state; q.dataset.quoteRef = on ? str(m.quoteRef) : ''; q.tabIndex = on ? 0 : -1;
-    if (on) q.removeAttribute('aria-disabled'); else q.setAttribute('aria-disabled', 'true');
-    q.setAttribute('aria-label', on ? `Replying to ${name}: ${str(m.quoteText)}. Show the original message` : off);
+    if (state === 'story') for (const a of ['role', 'aria-disabled', 'aria-label']) q.removeAttribute(a); else { q.setAttribute('role', 'button'); if (on) q.removeAttribute('aria-disabled'); else q.setAttribute('aria-disabled', 'true'); }
+    if (state !== 'story') q.setAttribute('aria-label', on ? `Replying to ${name}: ${str(m.quoteText)}. Show the original message` : off); // MSGR-11.276-DESKTOP nit 3: a story quote is plain text (no role, aria-disabled or aria-label: its visible line is the accessible text; tabIndex -1)
   };
-  const quoteBlock = (m) => { const q = el('span', 'msg-quote'); q.setAttribute('role', 'button'); q.append(el('span', 'msg-quote-author'), el('span', 'msg-quote-text')); paintQuote(q, m); return q; };
+  const quoteBlock = (m) => { const q = el('span', 'msg-quote'); q.append(el('span', 'msg-quote-author'), el('span', 'msg-quote-text')); paintQuote(q, m); return q; };
   // MSGR-11.112-DESKTOP nit 7: the ONE quiet icon-button builder the Reply and Delete for me actions share (class, data-action,
   // label as aria-label + title, extra attributes, one 18 x 18 path icon); only the class, label, attributes and path differ.
   const iconAction = (cls, action, label, d, attrs = []) => {

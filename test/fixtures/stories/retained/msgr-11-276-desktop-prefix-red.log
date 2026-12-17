@@ -1,0 +1,109 @@
+# MSGR-11.276-DESKTOP pre-fix red run.
+# Base: 03d3c72c05fc69a35463711337fb82249b753b3b (git archive); overlaid tests only: test/story-reply-nits.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs, test/fixtures/stories/reply-harness.mjs, test/fixtures/search/search-ui.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/stories/viewer.mjs, test/fixtures/stories/video-host.mjs, test/fixtures/stories/mp4.mjs, test/fixtures/stories/stories-ui.mjs, test/fixtures/stories/state.mjs, test/fixtures/attachments/harness.mjs.
+# Command: node --test test/story-reply-nits.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 4 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-11.276 N1
+#   MSGR-11.276 N2
+#   MSGR-11.276 N3
+#   MSGR-11.276 N4
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✖ MSGR-11.276 N1: messages.open asks storyLive (stories.ts stored()) once per DISTINCT story, not once per reply row; rows and revision are unchanged; outgoing rows ask nothing (698.29875ms)
+✔ MSGR-11.276 N1 control: a window of only OUTGOING story replies asks storyLive nothing (480.376083ms)
+✖ MSGR-11.276 N2: one stories.view reads the chat list once (the base reads it three times) and never asks overview() for an author with a direct chat; the answers are unchanged (2.679709ms)
+✖ MSGR-11.276 N3: a story quote has no role, aria-disabled or aria-label (tabIndex -1), on first paint and after the in-place expiry repaint; available / unavailable quotes keep role=button (923.1565ms)
+✖ MSGR-11.276 N4: a reply settling while a reaction is in flight keeps aria-busy on the reply bar until the reaction settles; single-flight is unchanged (6.647792ms)
+✔ MSGR-11.276 N4 control: a reaction settling first keeps the bar busy until the reply settles, and a reply alone clears it (4.919917ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 2
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2274.276584
+
+✖ failing tests:
+
+test at test/story-reply-nits.test.mjs:51:1
+✖ MSGR-11.276 N1: messages.open asks storyLive (stories.ts stored()) once per DISTINCT story, not once per reply row; rows and revision are unchanged; outgoing rows ask nothing (698.29875ms)
+  AssertionError [ERR_ASSERTION]: three replies to ONE story: one stored() read (the base reads it once per row, 3)
+  
+  3 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply-nits.test.mjs:63:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply-nits.test.mjs:117:1
+✖ MSGR-11.276 N2: one stories.view reads the chat list once (the base reads it three times) and never asks overview() for an author with a direct chat; the answers are unchanged (2.679709ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   members: 3,
+  -   members: 1,
+      overview: 0
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply-nits.test.mjs:119:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { members: 3, overview: 0 },
+    expected: { members: 1, overview: 0 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply-nits.test.mjs:141:1
+✖ MSGR-11.276 N3: a story quote has no role, aria-disabled or aria-label (tabIndex -1), on first paint and after the in-place expiry repaint; available / unavailable quotes keep role=button (923.1565ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'story',
+  +   'button',
+  +   'true',
+  +   'Your story · Pizza Friday',
+  -   null,
+  -   null,
+  -   null,
+      -1,
+      'Your story · Pizza Friday'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply-nits.test.mjs:161:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'story', 'button', 'true', 'Your story · Pizza Friday', -1, 'Your story · Pizza Friday' ],
+    expected: [ 'story', null, null, null, -1, 'Your story · Pizza Friday' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-reply-nits.test.mjs:201:1
+✖ MSGR-11.276 N4: a reply settling while a reaction is in flight keeps aria-busy on the reply bar until the reaction settles; single-flight is unchanged (6.647792ms)
+  AssertionError [ERR_ASSERTION]: the reaction is still in flight: the bar stays busy (the base cleared it)
+  
+  null !== 'true'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-reply-nits.test.mjs:209:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'true',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

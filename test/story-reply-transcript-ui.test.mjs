@@ -33,15 +33,16 @@ test('MSGR-23.7 AC4: a received reply draws "Your story · <excerpt>", then "Sto
     await f.deliver([await f.frame(a, { v: 1, kind: 'text', timestamp: at, body: 'Count me in', storyContext: { authorAci: own, timestamp: storyTs } })]);
     const c = await open(f, 'Alice Liddell');
     const quote = () => find(c.rowOf('Count me in'), 'msg-quote');
-    assert.deepEqual([quote().dataset.state, words(quote()), quote().tabIndex, quote().getAttribute('aria-disabled'), quote().dataset.quoteRef, quote().getAttribute('aria-label')],
-      ['story', 'Your story · Pizza Friday', -1, 'true', '', 'Your story · Pizza Friday']);
+    // MSGR-11.276 nit 3: a story quote is plain text, so it carries no role, aria-disabled or aria-label (its visible line is the accessible text).
+    assert.deepEqual([quote().dataset.state, words(quote()), quote().tabIndex, quote().getAttribute('role'), quote().getAttribute('aria-disabled'), quote().dataset.quoteRef, quote().getAttribute('aria-label')],
+      ['story', 'Your story · Pizza Friday', -1, null, null, '', null]);
     const calls = c.view.calls.length;
     quote().dispatch('click', { isTrusted: true }); quote().dispatch('keydown', { key: 'Enter', isTrusted: true });
     assert.equal(c.view.calls.length, calls, 'a story quote asks the main process for nothing: it is not navigable');
     // The story expires on the injected clock; the next open re-reads it.
     f.advance(30 * minute); await f.settled('story expired');
     await c.show('Note to Self'); await c.show('Alice Liddell');
-    assert.deepEqual([quote().dataset.state, words(quote()), quote().getAttribute('aria-disabled')], ['story', 'Story no longer available', 'true']);
+    assert.deepEqual([quote().dataset.state, words(quote()), quote().getAttribute('aria-disabled')], ['story', 'Story no longer available', null]);
   } finally { await finish(f); }
 });
 

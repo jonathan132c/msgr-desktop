@@ -382,7 +382,7 @@
     if (s === null || sending || text.trim() === '') return;
     sending = true; replyBar.setAttribute('aria-busy', 'true');
     const answer = await bridge.invoke('stories.reply', { storyRef: s.storyRef, text }).catch(() => null);
-    sending = false; replyBar.removeAttribute('aria-busy');
+    sending = false; if (!reacting) replyBar.removeAttribute('aria-busy'); // MSGR-11.276-DESKTOP nit 4: a reaction still in flight keeps the bar busy (as sendReact does for a reply)
     const state = answer && typeof answer.state === 'string' ? answer.state : 'unavailable';
     if (Object.hasOwn(said, state)) { if (story === s) replyField.value = ''; say(said[state]); } else say("Couldn't send your reply");
   };
