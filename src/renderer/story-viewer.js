@@ -8,7 +8,7 @@
 //     ref to #stories[data-selected] ('' for none); this script asks for a change by writing #stories[data-select-request]
 //     "<n>:<ref>" ("<n>:" = nothing selected), which stories.js applies. A row is played oldest first from its first unviewed story.
 //   - Playback: one setTimeout at a time, re-armed per story: a text or photo story for 5 s, a video for the duration main answers
-//     (the current bar's .ds-run fills over that time). Space / Pause holds it until Space again; a hidden page holds it too;
+//     (the current bar's .ds-run fills over that time). Space / Pause holds it until Space again; a hidden page and an open More options menu hold it too;
 //     (prefers-reduced-motion: reduce) arms nothing (story-viewer.css stops .ds-run at half). A story is marked viewed (locally,
 //     stories.markViewed) when it is shown. A photo's pixels come from stories.media (painted with putImageData, no URL); any
 //     failure shows "Couldn't load this story" alone and moves on after 5 s (a pause or hide during it holds those 5 s, never
@@ -44,14 +44,15 @@
   const say = (t) => { if (live && live.textContent !== t) live.textContent = t; };
 
   let rowRef = null, rowName = '', count = 0, index = 0, story = null, order = [], seq = 0, generation = 0;
-  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, guard = null, asks = 0;
+  // menuHeld: an open More options menu holds the timer (apart from the user's Pause), so no story changes under it.
+  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, menuHeld = false, guard = null, asks = 0;
   const guardMs = 1000;
   const listed = () => [...by('stories-new').children, ...by('stories-viewed').children].map((n) => n.dataset.ref);
   const request = (ref) => { list.dataset.selectRequest = `${++seq}:${ref ?? ''}`; };
   const disarm = () => { if (timer !== null) clearTimeout(timer); timer = null; };
   const arm = (ms) => {
     disarm(); remaining = ms;
-    if (paused || held || reduced.matches) return;
+    if (paused || held || menuHeld || reduced.matches) return;
     startedAt = clock();
     timer = setTimeout(() => { timer = null; next(); }, ms);
   };
@@ -63,6 +64,13 @@
     if (on) { hold(); paused = true; } else { paused = false; if (owed()) arm(remaining); }
     pause.setAttribute('aria-pressed', String(on));
     if (on) bars.dataset.paused = 'true'; else delete bars.dataset.paused;
+  };
+  // Closes the menu and drops its hold without arming (a story change or reset arms, or empties, on its own).
+  const shutMenu = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); menuHeld = false; };
+  // The user opens / closes More options: opening holds the timer (the elapsed time banked), closing resumes what was left.
+  const setMenu = (open) => {
+    if (!open) { const was = menuHeld; shutMenu(); if (was && owed()) arm(remaining); return; }
+    menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menuHeld = true; hold();
   };
   const stopGuard = () => { if (guard !== null) clearTimeout(guard); guard = null; };
   // Wipes the photo: its pixels AND the canvas's backing store (width 0, as viewer.js / call.js do), then hides it.
@@ -76,7 +84,7 @@
   const resetStage = () => {
     scrub(); bars.textContent = ''; stage.setAttribute('aria-label', ''); if (stage.style) stage.style.backgroundColor = '';
     for (const n of [subtitle, body, caption]) n.textContent = '';
-    delete root.dataset.kind; link.hidden = true; menu.hidden = true; more.setAttribute('aria-expanded', 'false');
+    delete root.dataset.kind; link.hidden = true; shutMenu();
   };
   const clear = () => {
     generation++; disarm(); rowRef = null; story = null; count = 0;
@@ -140,7 +148,7 @@
     const tint = tints[parseInt(rowRef.slice(-2), 16) % tints.length] || '';
     avatar.textContent = initials(rowName); avatar.className = tint ? `dsv-avatar tint-${tint}` : 'dsv-avatar';
     stage.setAttribute('aria-label', s.kind === 'text' ? s.body : `${s.kind === 'photo' ? 'Photo' : 'Video'}${s.caption ? `, ${s.caption}` : ''}`);
-    scrub(); failure.hidden = true; link.hidden = !s.hasLink; menu.hidden = true; more.setAttribute('aria-expanded', 'false');
+    scrub(); failure.hidden = true; link.hidden = !s.hasLink; shutMenu();
     goChat.disabled = s.chatRef === '';
     paintBars(s);
     say(`${rowName}, ${s.position} of ${s.total}`);
@@ -190,7 +198,7 @@
   close.addEventListener('click', trusted(toChats));
   pause.addEventListener('click', trusted(() => setPaused(!paused)));
   mute.addEventListener('click', trusted(toggleMute));
-  more.addEventListener('click', trusted(() => { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) goChat.focus(); }));
+  more.addEventListener('click', trusted(() => { setMenu(menu.hidden); if (!menu.hidden) goChat.focus(); }));
   goChat.addEventListener('click', trusted(() => {
     const ref = story ? story.chatRef : '';
     if (ref === '') return;
@@ -210,7 +218,7 @@
     const at = event.target, compose = by('story-compose');
     if (at?.tagName === 'INPUT' || at?.tagName === 'TEXTAREA' || at?.tagName === 'SELECT' || at?.isContentEditable === true) return;
     if (compose && !compose.hidden) return;
-    if (event.key === 'Escape') { event.preventDefault(); if (!menu.hidden) { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); more.focus(); } else toChats(); return; }
+    if (event.key === 'Escape') { event.preventDefault(); if (!menu.hidden) { setMenu(false); more.focus(); } else toChats(); return; }
     if (rowRef === null) return;
     if (event.key === 'ArrowLeft') { event.preventDefault(); prev(); }
     else if (event.key === 'ArrowRight') { event.preventDefault(); next(); }

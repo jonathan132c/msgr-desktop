@@ -402,3 +402,48 @@ test('MSGR-23.13 round 3 T2 (AC9): the in-stage controls\' focus ring is the the
     assert.equal(ringOf(selector), '--color-accent', `${selector} sits on --color-surface, so it keeps the accent ring`);
   }
 });
+
+// ---- MSGR-23.13 round 5 (review thread on story-viewer.js show()): an open More options menu holds playback. ----
+test('MSGR-23.13 round 5 R1: an open More options menu holds the story timer; Esc closes it and the banked time runs out', async () => {
+  const { ui } = await viewing();
+  const views = () => ui.calls.filter((c) => c.channel === 'stories.view').length;
+  await ui.elapse(2000);
+  ui.click(ui.by('story-more')); await ui.idle('More options');
+  const asked = views();
+  await ui.elapse(10_000);
+  assert.equal(ui.visible(ui.by('story-menu')), true, 'the menu stays open past the story\'s 5 s');
+  assert.equal(ui.by('story-more').getAttribute('aria-expanded'), 'true');
+  assert.equal(ui.document.activeElement, ui.by('story-go-chat'), 'focus stays on "Go to chat"');
+  assert.equal(subtitle(ui), '2 h ago · 2 of 3', 'no story changed under the open menu');
+  assert.equal(views(), asked, 'no stories.view was asked while the menu was open');
+  await ui.key('Escape');
+  assert.equal(ui.visible(ui.by('story-menu')), false);
+  assert.equal(ui.document.activeElement, ui.by('story-more'), 'Esc returns focus to More options');
+  assert.equal(ui.body.dataset.view, 'stories', 'Esc with the menu open only closes the menu');
+  await ui.elapse(2999);
+  assert.equal(subtitle(ui), '2 h ago · 2 of 3', 'resumed with the 3 s that were left, not a full restart');
+  await ui.elapse(1);
+  assert.equal(subtitle(ui), '1 h ago · 3 of 3');
+});
+
+test('MSGR-23.13 round 5 R1: the menu hold is apart from Pause (a paused story stays paused once the menu closes); Next closes the menu and re-arms', async () => {
+  const { ui } = await viewing();
+  await ui.key(' ');
+  ui.click(ui.by('story-more')); await ui.idle('More options');
+  ui.click(ui.by('story-more')); await ui.idle('More options again');
+  assert.equal(ui.visible(ui.by('story-menu')), false, 'a second click closes the menu');
+  await ui.elapse(10_000);
+  assert.equal(ui.by('story-pause').getAttribute('aria-pressed'), 'true');
+  assert.equal(subtitle(ui), '2 h ago · 2 of 3', 'still paused after the menu closed');
+  await ui.key(' ');
+  ui.click(ui.by('story-more')); await ui.idle('More options');
+  await ui.key(' ', { target: ui.by('story-pause') }); await ui.key(' ', { target: ui.by('story-pause') });
+  await ui.elapse(10_000);
+  assert.equal(subtitle(ui), '2 h ago · 2 of 3', 'Pause then resume while the menu is open still holds');
+  ui.click(ui.by('story-next')); await ui.idle('Next story');
+  assert.equal(ui.visible(ui.by('story-menu')), false, 'the story changed, so the menu closed');
+  assert.equal(ui.by('story-more').getAttribute('aria-expanded'), 'false');
+  assert.equal(subtitle(ui), '1 h ago · 3 of 3');
+  await ui.elapse(5000);
+  assert.equal(ui.by('story-name').textContent, 'Tenants Union', 'the new story\'s timer was armed (the menu hold released)');
+});
