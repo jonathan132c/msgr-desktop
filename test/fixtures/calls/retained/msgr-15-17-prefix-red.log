@@ -1,0 +1,473 @@
+# MSGR-15.17-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: d97ce93 (git archive), overlaid with ONLY these test files: test/call-ringback.test.mjs, test/call-ringback-host.test.mjs, test/fixtures/calls/state.mjs, test/fixtures/calls/media-host.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-15\.17  test/call-ringback.test.mjs test/call-ringback-host.test.mjs   (exit 1)
+# Red set (22, each an ERR_ASSERTION, none cancelled): MSGR-15.17 AC1a; MSGR-15.17 AC1b; MSGR-15.17 AC1c; MSGR-15.17 AC1d; MSGR-15.17 AC1e; MSGR-15.17 AC1f; MSGR-15.17 AC1g; MSGR-15.17 AC2a; MSGR-15.17 AC2b; MSGR-15.17 AC3a; MSGR-15.17 AC3b; MSGR-15.17 AC3c; MSGR-15.17 AC3d; MSGR-15.17 AC3e; MSGR-15.17 AC4a; MSGR-15.17 AC4b; MSGR-15.17 AC4c; MSGR-15.17 AC4d; MSGR-15.17 AC4e; MSGR-15.17 AC4f; MSGR-15.17 AC4g; MSGR-15.17 AC4h.
+# Outside the red set, green before and after: R1 (no ringback restart after the answer), R2 (the callee never rings back), R3 (no ringback for outgoing states that never reached calling), R5 (the launcher's analyser output keeps the player muted), R6 (the host's other commands unchanged), R7 (call.place stays {ref}).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-15-17.mjs.
+✖ MSGR-15.17 AC1b the host starts ONE looped tone into the call's own <audio> player and answers done only after it started (2.388459ms)
+✖ MSGR-15.17 AC1c the buffer is 6 s: 2 s of 440 + 480 Hz, then exactly 4 s of silence (the msgr-ios cadence) (0.613208ms)
+✖ MSGR-15.17 AC1g the media channel carries ringback as a strict boolean, resolves on done and rejects when the host refuses (0.343834ms)
+✖ MSGR-15.17 AC2b the video call's host plays the identical tone: the command carries no video field and the buffer is the same (1.020708ms)
+✖ MSGR-15.17 AC3b the tone is stopped BEFORE the answer is applied and BEFORE any remote audio is attached, even if the off command was lost (0.729166ms)
+✖ MSGR-15.17 AC3e once stopped, or once remote audio is attached, a ringback request is refused and starts nothing (0.552416ms)
+✖ MSGR-15.17 AC4h the Electron host is muted and destroyed synchronously by stop(), and takes no ringback request afterwards (0.585167ms)
+✔ MSGR-15.17 R5 the launcher's analyser output keeps the player muted: the tone is never audible in npm run call:media, and call audio still goes only to the analyser sink (1.036333ms)
+✔ MSGR-15.17 R6 the host's other commands are unchanged: an unknown command, and a ringback with a non-boolean `on`, are answered failed (0.4885ms)
+✖ MSGR-15.17 AC1a a voice call asks its host for the ringback right after the sealed offer was accepted for sending (4.919666ms)
+✖ MSGR-15.17 AC1d the in-progress call status reports ringback playing, through the production dispatcher (1.027042ms)
+✖ MSGR-15.17 AC1e a request alone never claims playback: a held acknowledgement reads false until it arrives, a refusal stays false and keeps the call (1.029625ms)
+✖ MSGR-15.17 AC1f the dispatcher refuses a ringback that is not a boolean, or that claims playback off an outgoing `calling` call (1.23ms)
+✖ MSGR-15.17 AC2a a video call rings back exactly as a voice call: the sealed offer says video, the request, the flag and the status are the same (0.867083ms)
+✖ MSGR-15.17 AC3a the ringback is off in the view at once when the peer answers, and its off request reaches the host BEFORE the answer is applied (0.492791ms)
+✖ MSGR-15.17 AC3c a late acknowledgement of the start never claims playback after the answer (0.429667ms)
+✖ MSGR-15.17 AC3d it does not restart for the remainder of the call: reconnects, mute, ice, duplicate answers and stale timers never ring again (0.492958ms)
+✖ MSGR-15.17 AC4a the callee declining ends the ringback and the call: ended peer-hangup (0.556125ms)
+✖ MSGR-15.17 AC4b a busy callee ends the ringback and the call: ended busy (0.5055ms)
+✖ MSGR-15.17 AC4c TIMER EXPIRY of the unanswered offer ends the ringback: ended timeout, the hangup carries reason timeout (not the explicit stop of AC4d) (0.554292ms)
+✖ MSGR-15.17 AC4d the caller hanging up (an explicit stop) ends the ringback: ended hangup, a hangup without a reason (0.327167ms)
+✖ MSGR-15.17 AC4e closing the window / quitting ends the call (main.ts), and End silences the ringback (1.154791ms)
+✖ MSGR-15.17 AC4f the media host window lost while ringing ends the call failed-media and the tone with it (0.469209ms)
+✖ MSGR-15.17 AC4g unlink / revocation / wipe ends the ringback and sends nothing (0.247959ms)
+✔ MSGR-15.17 R1 no duplicate or late document after the answer ever asks for another ringback (0.488709ms)
+✔ MSGR-15.17 R2 the callee never rings back: an incoming voice or video offer, answered or not, asks its host for no tone (0.416791ms)
+✔ MSGR-15.17 R3 an outgoing call that never reached `calling` (no relay, microphone denied, offer not sent, description failed) never rings back (0.316875ms)
+✔ MSGR-15.17 R7 call.place stays exactly {ref}: no video field crosses the IPC boundary (0.119375ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 6
+ℹ fail 22
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 132.2945
+
+✖ failing tests:
+
+test at test/call-ringback-host.test.mjs:20:1
+✖ MSGR-15.17 AC1b the host starts ONE looped tone into the call's own <audio> player and answers done only after it started (2.388459ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'failed' !== 'done'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback-host.test.mjs:23:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'failed',
+    expected: 'done',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback-host.test.mjs:35:1
+✖ MSGR-15.17 AC1c the buffer is 6 s: 2 s of 440 + 480 Hz, then exactly 4 s of silence (the msgr-ios cadence) (0.613208ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'failed' !== 'done'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback-host.test.mjs:37:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'failed',
+    expected: 'done',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback-host.test.mjs:50:1
+✖ MSGR-15.17 AC1g the media channel carries ringback as a strict boolean, resolves on done and rejects when the host refuses (0.343834ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback-host.test.mjs:55:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback-host.test.mjs:66:1
+✖ MSGR-15.17 AC2b the video call's host plays the identical tone: the command carries no video field and the buffer is the same (1.020708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'failed' !== 'done'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback-host.test.mjs:68:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'failed',
+    expected: 'done',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback-host.test.mjs:77:1
+✖ MSGR-15.17 AC3b the tone is stopped BEFORE the answer is applied and BEFORE any remote audio is attached, even if the off command was lost (0.729166ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'failed' !== 'done'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback-host.test.mjs:79:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'failed',
+    expected: 'done',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback-host.test.mjs:94:1
+✖ MSGR-15.17 AC3e once stopped, or once remote audio is attached, a ringback request is refused and starts nothing (0.552416ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'failed' !== 'done'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback-host.test.mjs:96:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'failed',
+    expected: 'done',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback-host.test.mjs:114:1
+✖ MSGR-15.17 AC4h the Electron host is muted and destroyed synchronously by stop(), and takes no ringback request afterwards (0.585167ms)
+  AssertionError [ERR_ASSERTION]: the production host leg offers the ringback request
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback-host.test.mjs:124:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:38:1
+✖ MSGR-15.17 AC1a a voice call asks its host for the ringback right after the sealed offer was accepted for sending (4.919666ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'offer',
+  -   'ringback:on'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:40:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'offer' ],
+    expected: [ 'offer', 'ringback:on' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:45:1
+✖ MSGR-15.17 AC1d the in-progress call status reports ringback playing, through the production dispatcher (1.027042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:47:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:51:1
+✖ MSGR-15.17 AC1e a request alone never claims playback: a held acknowledgement reads false until it arrives, a refusal stays false and keeps the call (1.029625ms)
+  AssertionError [ERR_ASSERTION]: the request was made
+  + actual - expected
+  
+    [
+      'offer',
+  -   'ringback:on'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:56:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'offer' ],
+    expected: [ 'offer', 'ringback:on' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:72:1
+✖ MSGR-15.17 AC1f the dispatcher refuses a ringback that is not a boolean, or that claims playback off an outgoing `calling` call (1.23ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      incoming: false,
+      muted: false,
+      reason: '',
+      revision: 1,
+  -   ringback: true,
+      schemaVersion: 1,
+      state: 'calling'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:75:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, state: 'calling', reason: '', incoming: false, muted: false, revision: 1 },
+    expected: { schemaVersion: 1, state: 'calling', reason: '', incoming: false, muted: false, ringback: true, revision: 1 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:84:1
+✖ MSGR-15.17 AC2a a video call rings back exactly as a voice call: the sealed offer says video, the request, the flag and the status are the same (0.867083ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'offer',
+  +   false
+  -   true
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:86:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'offer', false ],
+    expected: [ 'offer', true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:92:1
+✖ MSGR-15.17 AC3a the ringback is off in the view at once when the peer answers, and its off request reaches the host BEFORE the answer is applied (0.492791ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:94:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:103:1
+✖ MSGR-15.17 AC3c a late acknowledgement of the start never claims playback after the answer (0.429667ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:108:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:119:1
+✖ MSGR-15.17 AC3d it does not restart for the remainder of the call: reconnects, mute, ice, duplicate answers and stale timers never ring again (0.492958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:121:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:143:1
+✖ MSGR-15.17 AC4a the callee declining ends the ringback and the call: ended peer-hangup (0.556125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:145:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:150:1
+✖ MSGR-15.17 AC4b a busy callee ends the ringback and the call: ended busy (0.5055ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:152:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:157:1
+✖ MSGR-15.17 AC4c TIMER EXPIRY of the unanswered offer ends the ringback: ended timeout, the hangup carries reason timeout (not the explicit stop of AC4d) (0.554292ms)
+  AssertionError [ERR_ASSERTION]: still ringing one tick before the expiry
+  + actual - expected
+  
+    [
+      'calling',
+  +   undefined
+  -   true
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:160:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'calling', undefined ],
+    expected: [ 'calling', true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:166:1
+✖ MSGR-15.17 AC4d the caller hanging up (an explicit stop) ends the ringback: ended hangup, a hangup without a reason (0.327167ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:168:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:174:1
+✖ MSGR-15.17 AC4e closing the window / quitting ends the call (main.ts), and End silences the ringback (1.154791ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:179:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:184:1
+✖ MSGR-15.17 AC4f the media host window lost while ringing ends the call failed-media and the tone with it (0.469209ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:186:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ringback.test.mjs:191:1
+✖ MSGR-15.17 AC4g unlink / revocation / wipe ends the ringback and sends nothing (0.247959ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ringback.test.mjs:193:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
