@@ -360,3 +360,25 @@ test('MSGR-23.13 round 2 R3: the photo / video / failure stage is the theme-inde
   assert.match(css, /--dsv-stage-ink: rgb\(255, 255, 255\);/, 'the ink it carries is white in every theme');
   assert.doesNotMatch(css, /#[0-9A-Fa-f]{3,8}\b/, 'no raw hex outside tokens.css (MSGR-27.16)');
 });
+
+test('MSGR-23.13 round 3 T2 (AC9): the in-stage controls\' focus ring is the theme-fixed stage ink, >= 3:1 on the dark stage in every theme', async () => {
+  const css = await readFile(new URL('../src/renderer/story-viewer.css', import.meta.url), 'utf8');
+  const tokens = await readFile(new URL('../src/renderer/tokens.css', import.meta.url), 'utf8');
+  const ringOf = (selector) => {
+    const rule = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, sel]) => sel.split(',').map((s) => s.trim()).includes(selector));
+    return /outline:\s*var\(--ws-focus-ring\)\s+solid\s+var\((--[\w-]+)\)/.exec(rule?.[2] ?? '')?.[1];
+  };
+  const luminance = ([r, g, b]) => [r, g, b].map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const deep = /--dark-color-bg-deep: #([0-9A-Fa-f]{6});/.exec(tokens)[1].match(/../g).map((h) => parseInt(h, 16));
+  for (const selector of ['.dsv-control:focus-visible', '.dsv-link:focus-visible']) {
+    const ring = ringOf(selector);
+    assert.equal(ring, '--dsv-stage-ink', `${selector} rings in the theme-fixed stage ink, never the theme-switching --color-accent`);
+    const ink = /--dsv-stage-ink: rgb\((\d+), (\d+), (\d+)\);/.exec(css).slice(1).map(Number);
+    const [hi, lo] = [luminance(ink), luminance(deep)].sort((x, y) => y - x);
+    assert.ok((hi + 0.05) / (lo + 0.05) >= 3, `${selector} ring contrast on --dark-color-bg-deep is at least 3:1`);
+  }
+  for (const selector of ['.dsv-flank:focus-visible', '.dsv-menu-item:focus-visible', '.dsv-close:focus-visible']) {
+    assert.equal(ringOf(selector), '--color-accent', `${selector} sits on --color-surface, so it keeps the accent ring`);
+  }
+});

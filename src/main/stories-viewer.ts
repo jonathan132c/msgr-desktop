@@ -26,7 +26,7 @@ import { storyAge, type Stories, type StoredStory } from './stories.js';
  *     decrypt (digest mismatch or a chunk that does not open), protected, failed (the worker), none (not a decodable image).
  *     One media read at a time (single flight, as attachment-viewer.ts createImageViewer), so plaintext never piles up, and
  *     latest-wins (MSGR-23.13 round 2): a queued ask a newer one superseded answers `none` with no download, and a superseded
- *     read in flight stops after its download, before any decryption or decode.
+ *     read in flight has its download aborted (round 3: the port's AbortSignal) and answers `none`, never decrypted or decoded.
  *     A video answers `video` with no pixels: NAMED GAP, the isolated media path decodes JPEG / PNG / GIF only and no video
  *     decoder or playback host exists yet, so no video picture or audio is shown.
  *   - openLink(storyRef): the story's stored https link re-checked by links.ts allowedLinkUrl(), then the injected opener
@@ -46,7 +46,7 @@ export interface StoryViewerPorts {
   /** chats.ts's listed rows with their peer aci / groupId (main.ts: chats.members()); absent or throwing = no "Go to chat". */
   members?(): readonly ChatMember[];
   /** The sealed bytes of one story attachment (main.ts: attachment-ports.ts downloadUrl + signedTransfer get); throws on any transport failure. */
-  download(attachmentId: string, sealedSize: number): Promise<Uint8Array>;
+  download(attachmentId: string, sealedSize: number, signal?: AbortSignal): Promise<Uint8Array>;
   media: Pick<MediaDecoder, 'view'>;
   /** Whether media may be revealed now (main.ts: media-protection.ts revealAllowed(), the ONE implementation). */
   allowed(): boolean;
@@ -77,7 +77,8 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
   const storyRef = (e: StoredStory) => createHmac('sha256', key).update(`${e.authorAci}\0${e.timestamp}`, 'utf8').digest('hex').slice(0, 32);
   const isRef = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
   // `latest` numbers every media ask: only the newest one is read (latest-wins, below).
-  let last = Number.NEGATIVE_INFINITY, tail: Promise<unknown> = Promise.resolve(), latest = 0;
+  // `inflight` aborts the download of the read in flight once a newer ask supersedes it.
+  let last = Number.NEGATIVE_INFINITY, tail: Promise<unknown> = Promise.resolve(), latest = 0, inflight: AbortController | null = null;
   const resolve = (ref: string): { stories: Stories; story: StoredStory } => {
     const stories = ports.stories();
     if (!isRef(ref) || !stories || !stories.enabled()) throw refused();
@@ -98,8 +99,10 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
     if (!ports.allowed()) return media('protected');
     if (file.size > maxImageBytes) return media('none');
     let sealed: Uint8Array;
-    try { sealed = await ports.download(file.attachmentId, sealedLength(file.size)); } catch { return media('transport'); }
-    // Superseded while downloading (the viewer moved on): never decrypted or decoded (the download itself has no abort).
+    const ac = new AbortController();
+    inflight = ac;
+    try { sealed = await ports.download(file.attachmentId, sealedLength(file.size), ac.signal); } catch { return media(mine !== latest ? 'none' : 'transport'); } finally { if (inflight === ac) inflight = null; }
+    // Superseded while downloading (the viewer moved on; a newer ask aborted the download): never decrypted or decoded.
     if (mine !== latest) return media('none');
     // The digest is checked BEFORE any decryption; a mismatch never reaches openChunked.
     try { if (!(await sealedDigest(sealed)).equals(file.digest)) return media('decrypt'); } catch { return media('decrypt'); }
@@ -137,6 +140,7 @@ export function createStoryViewer(ports: StoryViewerPorts): StoryViewer {
       // Latest-wins: the renderer asks for every photo it shows and auto-advances, so an ask queued behind the one in flight
       // that a newer ask has superseded answers `none` without any I/O (the renderer already drops a stale answer).
       const mine = ++latest;
+      inflight?.abort(); // the superseded download in flight stops now, so this ask runs as soon as the queue settles
       const run = tail.then(() => (mine !== latest ? media('none') : read(story, mine)));
       tail = run.catch(() => undefined);
       return run;

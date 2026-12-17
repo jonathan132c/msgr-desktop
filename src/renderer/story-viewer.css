@@ -127,7 +127,9 @@ body[data-view="stories"] .stories-stage { display: flex; flex-direction: column
   border-radius: var(--dsv-close-radius); background: var(--color-surface); border: var(--dsv-line) solid var(--color-line); color: var(--color-text);
   display: flex; align-items: center; justify-content: center; cursor: pointer; }
 
-.dsv-flank:focus-visible, .dsv-control:focus-visible, .dsv-menu-item:focus-visible, .dsv-link:focus-visible, .dsv-close:focus-visible {
+.dsv-flank:focus-visible, .dsv-menu-item:focus-visible, .dsv-close:focus-visible {
   outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+/* In-stage controls sit on the theme-fixed dark stage: their ring is the stage ink, never the theme-switching accent. */
+.dsv-control:focus-visible, .dsv-link:focus-visible { outline: var(--ws-focus-ring) solid var(--dsv-stage-ink); outline-offset: var(--ws-focus-ring); }
 
 @media (prefers-reduced-motion: reduce) { .ds-run { animation: none; transform: scaleX(.5); } }

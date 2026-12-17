@@ -134,6 +134,40 @@ test('MSGR-23.13 round 2 R2: stories.media is latest-wins: a queued read the vie
   assert.equal((await viewer.media(b)).state, 'ready');
 });
 
+test('MSGR-23.13 round 3 T1: a newer stories.media ask aborts the superseded download in flight, so the next photo is fetched without waiting for it', async () => {
+  const photo = sealedPhoto();
+  const v = viewerState({ now, seed: [0, 1].map((i) => stored({ authorAci: mara, timestamp: now - (2 - i) * hour, attachment: photo.pointer })) });
+  // A's download is a stalled relay: it settles ONLY when its signal aborts (or the test's cleanup releases it). B's answers at once.
+  const signals = [], starts = [], releases = [];
+  const startedAt = (n) => new Promise((resolve) => { starts[n] = resolve; });
+  const aStarted = startedAt(0), bStarted = startedAt(1);
+  const viewer = createStoryViewer({ stories: () => v.stories, now: () => v.clock.now,
+    download: async (_id, _size, signal) => {
+      const n = signals.push(signal) - 1;
+      starts[n]?.();
+      if (n > 0) return Buffer.from(photo.sealed);
+      return new Promise((_resolve, reject) => {
+        releases.push(() => reject(new Error('released by the test')));
+        signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      });
+    },
+    media: { view: async () => ({ ok: true, view: { width: 1, height: 1, rgba: new Uint8Array(4) } }) },
+    allowed: () => true, open: async () => {}, monotonic: () => 0 });
+  const ref = v.stories.list()[0].ref, [a, b] = [0, 1].map((i) => viewer.view(ref, i).storyRef);
+  const first = viewer.media(a);
+  await aStarted; // A's download is in flight
+  const second = viewer.media(b);
+  let deadline;
+  const bounded = new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error('B\'s download never started while A\'s was in flight')), 2000); });
+  try {
+    await Promise.race([bStarted, bounded]);
+  } finally { clearTimeout(deadline); releases.forEach((release) => release()); }
+  assert.equal(signals[0]?.aborted, true, 'the superseded download was handed a signal and it was aborted');
+  assert.equal((await first).state, 'none', 'the aborted, superseded read answers none (not a spurious transport failure)');
+  assert.equal((await second).state, 'ready', 'the newest ask is answered with pixels');
+  assert.equal(signals[1]?.aborted, false, 'the newest download is not aborted');
+});
+
 test('MSGR-23.13 AC8: the link chip opens the stored https link through links.ts and the opener, at most once per second', async () => {
   const v = viewerState({ now, seed: [stored({ authorAci: mara, timestamp: now - hour, link: 'https://example.org/rally' }), stored({ authorAci: mara, timestamp: now - 2 * hour })] });
   const ref = v.stories.list()[0].ref;

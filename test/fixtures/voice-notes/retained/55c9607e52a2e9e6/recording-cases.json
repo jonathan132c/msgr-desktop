@@ -1,6 +1,6 @@
 {
   "schema": "msgr-voice-cases/1",
-  "sourceDigest": "51651505d6567d527c437ec0b8060562e17d5157594be273ee4e55bee0949677",
+  "sourceDigest": "55c9607e52a2e9e63f895bf39cd83d5cdf2a9e9859b396bea403dca9cd27d8bd",
   "host": "darwin-arm64",
   "node": "26.13.1",
   "command": [
@@ -70,5 +70,5 @@
     "Stop zeroes the worklet partial PCM after handing it to the encoder",
     "direct Cancel stops a late getUserMedia track without starting a recording"
   ],
-  "recordedAt": "2026-12-17T01:24:02.574Z"
+  "recordedAt": "2026-12-17T02:18:44.538Z"
 }
