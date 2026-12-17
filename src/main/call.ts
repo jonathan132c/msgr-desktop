@@ -15,6 +15,10 @@ import { relayCandidates, secureSdp, type CallCandidate, type CallDocument, type
  * else the call ends failed-media: there is no unencrypted fallback anywhere. Timer expiry (`timeout`) and an explicit stop
  * (`hangup` / `peer-hangup`) are distinct reasons; a stale timer of an earlier call is inert (generation). Nothing here logs
  * (no SDP, ICE candidate, name, ref or key ever reaches a console, the diagnostics log or a crash record).
+ * MSGR-15.17-DESKTOP: an OUTGOING call (voice and video alike) asks its media host for the repeating ringback tone once the sealed
+ * offer was accepted for sending (`calling`) and stops it before the peer's answer is applied (so before any call audio can
+ * arrive); the host's destruction ends it on every other exit. `ringback` in the view is true only while the host ACKNOWLEDGED the
+ * tone for the current `calling` generation (a request alone never claims playback), and nothing restarts it after `calling`.
  */
 export const offerTimeoutMs = 60_000, connectTimeoutMs = 30_000, reconnectWindowMs = 15_000, staleOfferMs = 60_000;
 /** The callIds already answered busy during THIS call (oldest forgotten first); cleared when the call ends. */
@@ -34,6 +38,8 @@ export interface CallLeg {
   accept(sdp: string): Promise<void>;
   candidates(list: readonly CallCandidate[]): Promise<void>;
   mute(on: boolean): Promise<void>;
+  /** MSGR-15.17-DESKTOP: starts / stops the outgoing ringback tone; resolves once the host did, rejects when it refused. */
+  ringback(on: boolean): Promise<void>;
   /** Synchronous: the host is gone (process destroyed) when it returns. */
   stop(): void;
 }
@@ -50,10 +56,11 @@ export interface CallPorts {
   turn(): Promise<TurnCredential | null>;
   media(events: { state(s: MediaState): void }): CallLeg;
 }
-export type CallView = Readonly<{ state: CallState; reason: CallEndReason | ''; peerRef: string; incoming: boolean; muted: boolean; revision: number }>;
+export type CallView = Readonly<{ state: CallState; reason: CallEndReason | ''; peerRef: string; incoming: boolean; muted: boolean; ringback: boolean; revision: number }>;
 export interface Call {
   view(): CallView;
-  place(rowRef: string): Promise<boolean>;
+  /** `options.video` is the internal seam for MSGR-15.10's video placement (the call.place request stays {ref}); ringback never reads it. */
+  place(rowRef: string, options?: { video?: boolean }): Promise<boolean>;
   accept(): Promise<boolean>;
   end(): boolean;
   mute(on: boolean): Promise<boolean>;
@@ -66,7 +73,7 @@ const live = new Set<CallState>(['fetching-relay', 'requesting-mic', 'calling', 
 const retryable = new Set<CallState>(['relay-unavailable', 'mic-denied']);
 
 export function createCall(ports: CallPorts): Call {
-  let state: CallState = 'idle', reason: CallEndReason | '' = '', peerRef = '', aci = '', callId = '', incoming = false, video = false, muted = false;
+  let state: CallState = 'idle', reason: CallEndReason | '' = '', peerRef = '', aci = '', callId = '', incoming = false, video = false, muted = false, ringback = false, ringbackWanted = false;
   let revision = 0, generation = 0, offerSdp: string | null = null, leg: CallLeg | null = null, mediaUp = false;
   let cancelTimer: (() => void) | null = null, remote: CallCandidate[] = [], applying = false;
   const busied = new Set<string>();
@@ -90,9 +97,26 @@ export function createCall(ports: CallPorts): Call {
   const dropLeg = () => { const l = leg; leg = null; mediaUp = false; try { l?.stop(); } catch { /* the host is gone either way */ } };
   const step = (doc: Omit<CallDocument, 'callId' | 'video'>, to = aci, id = callId) =>
     ports.send(to, { callId: id, video, ...doc } as CallDocument).catch(() => false);
+  /** Asked only right after `calling` was entered; the flag follows the host's acknowledgement, never the request. A refusal changes nothing. */
+  const startRingback = (g: number) => {
+    const l = leg;
+    if (!l) return;
+    ringbackWanted = true;
+    let asked: Promise<void>;
+    try { asked = l.ringback(true); } catch { return; }
+    asked.then(() => {
+      if (g === generation && leg === l && state === 'calling' && ringbackWanted && !ringback) { ringback = true; revision++; }
+    }, () => undefined);
+  };
+  /** Latched off first, so a late acknowledgement can never claim playback; the off command is best effort (a destroyed host is silent). */
+  const stopRingback = () => {
+    ringbackWanted = false;
+    if (ringback) { ringback = false; revision++; }
+    try { void leg?.ringback(false).catch(() => undefined); } catch { /* the host is gone either way */ }
+  };
   const finish = (why: CallEndReason, notify: false | 'hangup' | 'timeout' = false) => {
     if (notify && aci && callId) void step(notify === 'timeout' ? { type: 'hangup', reason: 'timeout' } : { type: 'hangup' });
-    generation++; clearTimer(); dropLeg(); offerSdp = null; muted = false; remote = []; busied.clear();
+    generation++; clearTimer(); dropLeg(); offerSdp = null; muted = false; remote = []; busied.clear(); ringbackWanted = false; ringback = false;
     set('ended', why);
   };
   const iceServers = (t: TurnCredential): IceServer[] => [{ urls: t.uris, username: t.username, credential: t.password }];
@@ -131,20 +155,22 @@ export function createCall(ports: CallPorts): Call {
   const idleLike = () => state === 'idle' || state === 'ended' || state === 'unlinked';
 
   return Object.freeze({
-    view: (): CallView => Object.freeze({ state: state === 'idle' && !ports.linked() ? 'unlinked' : state, reason, peerRef, incoming, muted, revision }),
-    async place(rowRef: string): Promise<boolean> {
+    view: (): CallView => Object.freeze({ state: state === 'idle' && !ports.linked() ? 'unlinked' : state, reason, peerRef, incoming, muted, ringback, revision }),
+    async place(rowRef: string, options?: { video?: boolean }): Promise<boolean> {
       if (!(idleLike() || (retryable.has(state) && !incoming)) || !ports.linked()) return false;
       const to = ports.peer(rowRef);
       if (!to) return false;
       generation++; clearTimer(); dropLeg();
       const g = generation;
-      peerRef = rowRef; aci = to; callId = ports.uuid(); incoming = false; video = false; muted = false; offerSdp = null; reason = ''; remote = [];
+      peerRef = rowRef; aci = to; callId = ports.uuid(); incoming = false; video = options?.video === true; muted = false; offerSdp = null; reason = ''; remote = [];
+      ringbackWanted = false; ringback = false;
       const sdp = await describe(g, null);
       if (sdp === null || g !== generation) return false;
       if (!await step({ type: 'offer', sdp })) { if (g === generation) finish('failed-signal'); return false; }
       if (g !== generation) return false;
       set('calling');
       arm(offerTimeoutMs, () => finish('timeout', 'timeout'));
+      startRingback(g);
       return true;
     },
     async accept(): Promise<boolean> {
@@ -198,6 +224,7 @@ export function createCall(ports: CallPorts): Call {
       if (doc.type === 'answer' && state === 'calling' && leg) {
         if (!secureSdp(doc.sdp, false)) { finish('failed-media', 'hangup'); return; }
         const g = generation;
+        stopRingback(); // queued ahead of accept on the host's in-order channel: no call audio can arrive while the tone plays
         set('connecting');
         arm(connectTimeoutMs, () => finish('timeout', 'timeout'));
         void leg.accept(doc.sdp as string).then(() => { settle(); void flush(g); }, () => { if (g === generation) finish('failed-media', 'hangup'); });
