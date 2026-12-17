@@ -100,7 +100,7 @@ body[data-view="stories"] .stories-stage { display: flex; flex-direction: column
 .dsv-bar[data-state="seen"] .dsv-fill { transform: scaleX(1); }
 @keyframes ds-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .ds-run { transform-origin: left; animation: ds-fill var(--dsv-run) linear forwards; }
-.dsv-bars[data-paused] .ds-run, .dsv-bars[data-held] .ds-run { animation-play-state: paused; } /* MSGR-23.7: held while the reply field has focus */
+.dsv-bars[data-paused] .ds-run, .dsv-bars[data-held] .ds-run { animation-play-state: paused; } /* held while the reply field has focus (MSGR-23.7) or More options is open (MSGR-11.274 nit 3) */
 
 .dsv-head { position: absolute; left: var(--dsv-inset); right: var(--dsv-head-right); top: var(--dsv-head-top); height: var(--dsv-head-height);
   display: flex; align-items: center; gap: var(--dsv-head-gap); z-index: 1; }

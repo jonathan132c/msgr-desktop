@@ -1,0 +1,285 @@
+# MSGR-11.274-DESKTOP pre-fix red run.
+# Base: b84ea6a (git archive); overlaid tests only: test/story-viewer-nits.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs, test/fixtures/stories/viewer.mjs, test/fixtures/stories/video-host.mjs, test/fixtures/stories/mp4.mjs, test/fixtures/stories/stories-ui.mjs, test/fixtures/stories/state.mjs, test/fixtures/attachments/harness.mjs.
+# Command: node --test test/story-viewer-nits.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 5 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-11.274 N1
+#   MSGR-11.274 N2
+#   MSGR-11.274 N3
+#   MSGR-11.274 N5
+#   MSGR-11.274 N6
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✖ MSGR-11.274 N1: a not-found stories.view answer carrying a font, position, duration, link or viewed mark is refused whole; the real not-found and a found story still cross (1.406625ms)
+✖ MSGR-11.274 N2: while a photo is still loading nothing runs: no bar fill, no 5 s timer, not even after a Pause and release; both start at the painted picture (11.017625ms)
+✖ MSGR-11.274 N2: a download failure and a decrypt failure each keep their own 5 s from the failure, never from the ask (5.226291ms)
+✔ MSGR-11.274 N2 control: a protection lift that paints the photo again neither redraws the bars nor restarts the 5 s (4.654667ms)
+✖ MSGR-11.274 N3: an open More options menu holds the bars (data-held) apart from Pause and the Reply field; closing, Esc or Next releases it (3.643291ms)
+✖ MSGR-11.274 N4: the tints, initials() and the tint-from-ref rule stay three IDENTICAL copies; the decline and its reason are in the source (0.717542ms)
+✖ MSGR-11.274 N5: a photo that fails to download or to decrypt shows the failure line alone, without its caption or link chip (4.180792ms)
+✖ MSGR-11.274 N5: a painted photo whose re-ask then fails shows the failure line alone too (3.119917ms)
+✖ MSGR-11.274 N6: row() costs no HMAC for a listed row and one per DISTINCT row key (not per story) for a ref it does not know; output unchanged (0.647041ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 1
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 126.878958
+
+✖ failing tests:
+
+test at test/story-viewer-nits.test.mjs:43:1
+✖ MSGR-11.274 N1: a not-found stories.view answer carrying a font, position, duration, link or viewed mark is refused whole; the real not-found and a found story still cross (1.406625ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection: refused: {"font":"display"}
+      at async TestContext.<anonymous> (file://<base>/test/story-viewer-nits.test.mjs:46:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { message: 'capability refused' },
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+test at test/story-viewer-nits.test.mjs:89:1
+✖ MSGR-11.274 N2: while a photo is still loading nothing runs: no bar fill, no 5 s timer, not even after a Pause and release; both start at the painted picture (11.017625ms)
+  AssertionError [ERR_ASSERTION]: the current bar is empty and not running while the picture loads
+  + actual - expected
+  
+  + 'dsv-fill ds-run'
+  - 'dsv-fill'
+             ^
+  
+      at TestContext.<anonymous> (file://<base>/test/story-viewer-nits.test.mjs:94:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'dsv-fill ds-run',
+    expected: 'dsv-fill',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-viewer-nits.test.mjs:112:1
+✖ MSGR-11.274 N2: a download failure and a decrypt failure each keep their own 5 s from the failure, never from the ask (5.226291ms)
+  AssertionError [ERR_ASSERTION]: download: nothing armed while the ask is held
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/story-viewer-nits.test.mjs:116:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-viewer-nits.test.mjs:151:1
+✖ MSGR-11.274 N3: an open More options menu holds the bars (data-held) apart from Pause and the Reply field; closing, Esc or Next releases it (3.643291ms)
+  AssertionError [ERR_ASSERTION]: the menu holds the bars; Pause is not pressed
+  + actual - expected
+  
+    [
+  -   'true',
+      undefined,
+  +   undefined,
+      'false'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-viewer-nits.test.mjs:156:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ undefined, undefined, 'false' ],
+    expected: [ 'true', undefined, 'false' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-viewer-nits.test.mjs:185:1
+✖ MSGR-11.274 N4: the tints, initials() and the tint-from-ref rule stay three IDENTICAL copies; the decline and its reason are in the source (0.717542ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /MSGR-11\.274 nit 4 declined/. Input:
+  
+  "'use strict';\n" +
+    "// Story viewer (MSGR-23.13-DESKTOP): the Stories view's main area (design/msgr/DesktopStories.dc.html; story-viewer.css). A classic\n" +
+    '// deferred script wrapped so it adds no global; text is written with textContent only and every pointer and key action fires\n' +
+    '// only on a trusted event. Its only authority is the frozen window.msgr.invoke bridge over stories.open / view / markViewed / media / openLink\n' +
+    '// / video / frame / playback and (MSGR-23.7-DESKTOP) stories.reply / react. Viewing sends nothing: only a trusted Enter in the Reply field (R focuses it) or a trusted\n' +
+    "// click on a React button asks main for ONE 1:1 envelope to the story's author; the field's focus holds the progress like Pause (blur resumes it\n" +
+    "// unless Pause still holds it; a video's host is held with it), and Space / arrows / M / Esc typed in the field are the field's own (Esc leaves it, never closes the viewer).\n" +
+    "// (opaque row and story refs; every word it shows is the main process's: name, subtitle, body, caption) and the existing\n" +
+    "// attachments.thumbnail protection-only form (messageRef '': a state word, never pixels).\n" +
+    '//   - A video story (MSGR-23.25-DESKTOP): stories.video makes main fetch, verify, decrypt and play it in a private host; this script\n' +
+    '//     never sees the sealed or compressed bytes (it holds no media element, object URL or network call). The bar runs over the DECODED\n' +
+    "//     duration main answers (not the pointer's), and the script pulls the latest decoded frame with stories.frame (one ask at a time,\n" +
+    '//     about 30 a second while playing) into the same canvas, zeroing each buffer once painted. Space / More options hold the host\n' +
+    '//     (stories.playback pause / play) and the bar together, M mutes it, and a story change, Close, Esc or a hidden page stop it.\n' +
+    '//     MSGR-11.275-DESKTOP: a video that is held (Space, More options, the Reply field) when it becomes ready shows its first frame: the\n' +
+    '//     host posts one poster frame after `ready` and the held viewer asks for it (at most posterAsks asks), with no play and no sound.\n' +
+    '//     A rejected stories.frame ask stops the host (an explicit stop) and asks afresh, while a `protected` one only wipes (main already\n' +
+    '//     protected the host).\n' +
+    "//   - Selection handshake with stories.js, which stays the ONE owner of the list's selection: stories.js writes the selected row's\n" +
+    "//     ref to #stories[data-selected] ('' for none); this script asks for a change by writing #stories[data-select-request]\n" +
+    '//     "<n>:<ref>" ("<n>:" = nothing selected), which stories.js applies. A row is played oldest first from its first unviewed story.\n' +
+    '//   - Playback: one setTimeout at a time, re-armed per story: a text or photo story for 5 s, a video for the duration main answers\n' +
+    "//     (the current bar's .ds-run fills over that time). Space / Pause holds it until Space again; a hidden page and an open More options menu hold it too;\n" +
+    '//     (prefers-reduced-motion: reduce) arms nothing (story-viewer.css stops .ds-run at half). A story is marked viewed (locally,\n' +
+    "//     stories.markViewed) when it is shown. A photo's pixels come from stories.media (painted with putImageData, no URL); any\n" +
+    `//     failure shows "Couldn't load this story" alone and moves on after 5 s (a pause or hide during it holds those 5 s, never\n` +
+    '//     drops them). A video that cannot be played fails the same way.\n' +
+    '//   - Media protection (MSGR-23.13 round 2): the photo canvas is wiped (pixels and backing store) whenever it is not shown, the\n' +
+    "//     page is hidden, or the once-a-second protection-only ask (attachments.thumbnail messageRef '', media-protection.ts) answers\n" +
+    '//     protected (screen locked, computer unlinked); it is painted again only from a fresh stories.media `ready` answer.\n' +
+    '//   - Navigation: ArrowLeft / ArrowRight and the Previous / Next buttons move between stories and on to the previous / next row\n' +
+    "//     in the list order captured when viewing began (the selection follows); a trusted click on the stage's left third goes back,\n" +
+    '//     its right two thirds forward. After the last row the viewer empties and nothing is selected. Esc and Close stories return to\n' +
+    `//     Chats (the rail's Chats entry); More options holds "Go to chat", which opens that person's (or group's) conversation.\n` +
+    "//   - M (and Mute) toggles a video story's sound state only (#story-viewer[data-muted]); for text and photo it changes nothing.\n" +
+    `//   - Accessibility: the stage's accessible name is the story text, or "Photo" / "Video" plus the caption; the bars are aria-hidden;\n` +
+    '//     every control is a button in Tab order; #story-live (always present, polite) says the person and position once per story.\n' +
+    '(() => {\n' +
+    '  const by = (id) => document.getElementById(id);\n' +
+    "  const list = by('stories'), root = by('story-viewer'), stage = by('story-stage'), bars = by('story-bars'), bridge = window.msgr;\n" +
+    '  if (!list || !root || !stage || !bars || !bridge) return;\n' +
+    "  const name = by('story-name'), subtitle = by('story-subtitle'), avatar = by('story-avatar'), body = by('story-body'), text = by('story-view-text');\n" +
+    "  const caption = by('story-caption'), picture = by('story-picture'), failure = by('story-failure'), link = by('story-view-link'), live = by('story-live');\n" +
+    "  const pause = by('story-pause'), mute = by('story-mute'), more = by('story-more'), menu = by('story-menu'), goChat = by('story-go-chat');\n" +
+    "  const prevButton = by('story-prev'), nextButton = by('story-next'), close = by('story-close');\n" +
+    '  // MSGR-23.7-DESKTOP: the Reply field and the three React buttons (absent in a harness that predates them: the viewer then plays as before).\n' +
+    "  const replyBar = by('story-reply-bar'), replyField = by('story-reply'), reactButtons = replyBar ? Array.from(replyBar.querySelectorAll('.dsv-react')) : [];\n" +
+    "  const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());\n" +
+    "  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');\n" +
+    '  // MSGR-23.13 round 2 nit declined: the tints, initials() and the tint-from-ref rule mirror stories.js / chats.js. Each renderer\n' +
+    '  // script is a self-contained classic IIFE with no shared module to load them from; a fourth script only for three lines would\n' +
+    "  // add a global, which these scripts avoid. The three copies must stay identical (the row's avatar colour matches the header's).\n" +
+    "  const tints = ['', 'orange', 'green', 'blue', 'purple'];\n" +
+    '  const initials = (title) => {\n' +
+    "    const words = title.split(/\\s+/).filter((w) => w !== ''), first = (w) => (w === undefined ? '' : Array.from(w)[0].toUpperCase());\n" +
+    '    return words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0]);\n' +
+    '  };\n' +
+    '  const say = (t) => { if (live && live.textContent !== t) live.textContent = t; };\n' +
+    '\n' +
+    "  let rowRef = null, rowName = '', count = 0, index = 0, story = null, order = [], seq = 0, generation = 0;\n" +
+    "  // menuHeld: an open More options menu holds the timer (apart from the user's Pause), so no story changes under it.\n" +
+    "  // replyHeld (MSGR-23.7): the Reply field has focus, which holds the timer apart from the user's Pause; sending / reacting are the in-flight guards.\n" +
+    '  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, menuHeld = false, replyHeld = false, sending = false, reacting = false, guard = null, asks = 0;\n' +
+    '  const guardMs = 1000, frameMs = 1000 / 30, posterAsks = 30;\n' +
+    "  // A video story's host (MSGR-23.25-DESKTOP): hostRef = the story main was asked to play (stopped on every change), liveRef = it\n" +
+    '  // answered ready, hostPaused = what the host was last told, lost = protection took it and it is asked afresh once that lifts,\n' +
+    '  // vseq / frameTimer / pulling = the one-at-a-time frame loop, poster = the asks left for the first frame of a video held at ready (MSGR-11.275).\n' +
+    '  let hostRef = null, liveRef = null, hostPaused = false, lost = false, vseq = 0, frameTimer = null, pulling = 0, poster = 0;\n' +
+    "  const listed = () => [...by('stories-new').children, ...by('stories-viewed').children].map((n) => n.dataset.ref);\n" +
+    "  const request = (ref) => { list.dataset.selectRequest = `${++seq}:${ref ?? ''}`; };\n" +
+    '  const disarm = () => { if (timer !== null) clearTimeout(timer); timer = null; };\n' +
+    '  const arm = (ms) => {\n' +
+    '    disarm(); remaining = ms;\n' +
+    '    if (paused || held || menuHeld || replyHeld || reduced.matches) return;\n' +
+    '    startedAt = clock();\n' +
+    '    timer = setTimeout(() => { timer = null; next(); }, ms);\n' +
+    '  };\n' +
+    '  const hold = () => { if (timer !== null) { remaining = Math.max(0, remaining - (clock() - startedAt)); disarm(); } };\n' +
+    '  // A timer is owed while a story or a failure is on screen (a "not found" failure has no story, yet still moves on after 5 s).\n' +
+    "  const owed = () => rowRef !== null && (story !== null || root.dataset.state === 'failed');\n" +
+    '  const setPaused = (on) => {\n' +
+    '    if (paused === on) return;\n' +
+    '    if (on) { hold(); paused = true; } else { paused = false; if (owed()) arm(remaining); }\n' +
+    "    pause.setAttribute('aria-pressed', String(on));\n" +
+    "    if (on) bars.dataset.paused = 'true'; else delete bars.dataset.paused;\n" +
+    '    syncHost();\n' +
+    '  };\n' +
+    '  // Closes the menu and drops its hold without arming (a story change or reset arms, or empties, on its own).\n' +
+    "  const shutMenu = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); menuHeld = false; };\n" +
+    '  // The user opens / closes More options: opening holds the timer (the elapsed time banked), closing resumes what was left.\n' +
+    '  const setMenu = (open) => {\n' +
+    '    if (!open) { const was = menuHeld; shutMenu(); if (was && owed()) arm(remaining); syncHost(); return; }\n' +
+    "    menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menuHeld = true; hold(); syncHost();\n" +
+    '  };\n' +
+    "  const playback = (ref, action) => bridge.invoke('stories.playback', { storyRef: ref, action }).catch(() => null);\n" +
+    '  // The host plays exactly while the bar runs: a Space / menu / Reply-field hold pauses it, releasing plays it and restarts the frame loop.\n' +
+    '  const syncHost = () => {\n' +
+    '    if (liveRef === null || !story || story.storyRef !== liveRef) return;\n' +
+    '    const want = paused || menuHeld || '... 21109 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/story-viewer-nits.test.mjs:187:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\'use strict\';\n// Story viewer (MSGR-23.13-DESKTOP): the Stories view\'s main area (design/msgr/DesktopStories.dc.html; story-viewer.css). A classic\n// deferred script wrapped so it adds no global; text is written with textContent only and every pointer and key action fires\n// only on a trusted event. Its only authority is the frozen window.msgr.invoke bridge over stories.open / view / markViewed / media / openLink\n// / video / frame / playback and (MSGR-23.7-DESKTOP) stories.reply / react. Viewing sends nothing: only a trusted Enter in the Reply field (R focuses it) or a trusted\n// click on a React button asks main for ONE 1:1 envelope to the story\'s author; the field\'s focus holds the progress like Pause (blur resumes it\n// unless Pause still holds it; a video\'s host is held with it), and Space / arrows / M / Esc typed in the field are the field\'s own (Esc leaves it, never closes the viewer).\n// (opaque row and story refs; every word it shows is the main process\'s: name, subtitle, body, caption) and the existing\n// attachments.thumbnail protection-only form (messageRef \'\': a state word, never pixels).\n//   - A video story (MSGR-23.25-DESKTOP): stories.video makes main fetch, verify, decrypt and play it in a private host; this script\n//     never sees the sealed or compressed bytes (it holds no media element, object URL or network call). The bar runs over the DECODED\n//     duration main answers (not the pointer\'s), and the script pulls the latest decoded frame with stories.frame (one ask at a time,\n//     about 30 a second while playing) into the same canvas, zeroing each buffer once painted. Space / More options hold the host\n//     (stories.playback pause / play) and the bar together, M mutes it, and a story change, Close, Esc or a hidden page stop it.\n//     MSGR-11.275-DESKTOP: a video that is held (Space, More options, the Reply field) when it becomes ready shows its first frame: the\n//     host posts one poster frame after `ready` and the held viewer asks for it (at most posterAsks asks), with no play and no sound.\n//     A rejected stories.frame ask stops the host (an explicit stop) and asks afresh, while a `protected` one only wipes (main already\n//     protected the host).\n//   - Selection handshake with stories.js, which stays the ONE owner of the list\'s selection: stories.js writes the selected row\'s\n//     ref to #stories[data-selected] (\'\' for none); this script asks for a change by writing #stories[data-select-request]\n//     "<n>:<ref>" ("<n>:" = nothing selected), which stories.js applies. A row is played oldest first from its first unviewed story.\n//   - Playback: one setTimeout at a time, re-armed per story: a text or photo story for 5 s, a video for the duration main answers\n//     (the current bar\'s .ds-run fills over that time). Space / Pause holds it until Space again; a hidden page and an open More options menu hold it too;\n//     (prefers-reduced-motion: reduce) arms nothing (story-viewer.css stops .ds-run at half). A story is marked viewed (locally,\n//     stories.markViewed) when it is shown. A photo\'s pixels come from stories.media (painted with putImageData, no URL); any\n//     failure shows "Couldn\'t load this story" alone and moves on after 5 s (a pause or hide during it holds those 5 s, never\n//     drops them). A video that cannot be played fails the same way.\n//   - Media protection (MSGR-23.13 round 2): the photo canvas is wiped (pixels and backing store) whenever it is not shown, the\n//     page is hidden, or the once-a-second protection-only ask (attachments.thumbnail messageRef \'\', media-protection.ts) answers\n//     protected (screen locked, computer unlinked); it is painted again only from a fresh stories.media `ready` answer.\n//   - Navigation: ArrowLeft / ArrowRight and the Previous / Next buttons move between stories and on to the previous / next row\n//     in the list order captured when viewing began (the selection follows); a trusted click on the stage\'s left third goes back,\n//     its right two thirds forward. After the last row the viewer empties and nothing is selected. Esc and Close stories return to\n//     Chats (the rail\'s Chats entry); More options holds "Go to chat", which opens that person\'s (or group\'s) conversation.\n//   - M (and Mute) toggles a video story\'s sound state only (#story-viewer[data-muted]); for text and photo it changes nothing.\n//   - Accessibility: the stage\'s accessible name is the story text, or "Photo" / "Video" plus the caption; the bars are aria-hidden;\n//     every control is a button in Tab order; #story-live (always present, polite) says the person and position once per story.\n(() => {\n  const by = (id) => document.getElementById(id);\n  const list = by(\'stories\'), root = by(\'story-viewer\'), stage = by(\'story-stage\'), bars = by(\'story-bars\'), bridge = window.msgr;\n  if (!list || !root || !stage || !bars || !bridge) return;\n  const name = by(\'story-name\'), subtitle = by(\'story-subtitle\'), avatar = by(\'story-avatar\'), body = by(\'story-body\'), text = by(\'story-view-text\');\n  const caption = by(\'story-caption\'), picture = by(\'story-picture\'), failure = by(\'story-failure\'), link = by(\'story-view-link\'), live = by(\'story-live\');\n  const pause = by(\'story-pause\'), mute = by(\'story-mute\'), more = by(\'story-more\'), menu = by(\'story-menu\'), goChat = by(\'story-go-chat\');\n  const prevButton = by(\'story-prev\'), nextButton = by(\'story-next\'), close = by(\'story-close\');\n  // MSGR-23.7-DESKTOP: the Reply field and the three React buttons (absent in a harness that predates them: the viewer then plays as before).\n  const replyBar = by(\'story-reply-bar\'), replyField = by(\'story-reply\'), reactButtons = replyBar ? Array.from(replyBar.querySelectorAll(\'.dsv-react\')) : [];\n  const clock = () => (typeof performance !== \'undefined\' ? performance.now() : Date.now());\n  const reduced = window.matchMedia(\'(prefers-reduced-motion: reduce)\');\n  // MSGR-23.13 round 2 nit declined: the tints, initials() and the tint-from-ref rule mirror stories.js / chats.js. Each renderer\n  // script is a self-contained classic IIFE with no shared module to load them from; a fourth script only for three lines would\n  // add a global, which these scripts avoid. The three copies must stay identical (the row\'s avatar colour matches the header\'s).\n  const tints = [\'\', \'orange\', \'green\', \'blue\', \'purple\'];\n  const initials = (title) => {\n    const words = title.split(/\\s+/).filter((w) => w !== \'\'), first = (w) => (w === undefined ? \'\' : Array.from(w)[0].toUpperCase());\n    return words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0]);\n  };\n  const say = (t) => { if (live && live.textContent !== t) live.textContent = t; };\n\n  let rowRef = null, rowName = \'\', count = 0, index = 0, story = null, order = [], seq = 0, generation = 0;\n  // menuHeld: an open More options menu holds the timer (apart from the user\'s Pause), so no story changes under it.\n  // replyHeld (MSGR-23.7): the Reply field has focus, which holds the timer apart from the user\'s Pause; sending / reacting are the in-flight guards.\n  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, menuHeld = false, replyHeld = false, sending = false, reacting = false, guard = null, asks = 0;\n  const guardMs = 1000, frameMs = 1000 / 30, posterAsks = 30;\n  // A video story\'s host (MSGR-23.25-DESKTOP): hostRef = the story main was asked to play (stopped on every change), liveRef = it\n  // answered ready, hostPaused = what the host was last told, lost = protection took it and it is asked afresh once that lifts,\n  // vseq / frameTimer / pulling = the one-at-a-time frame loop, poster = the asks left for the first frame of a video held at ready (MSGR-11.275).\n  let hostRef = null, liveRef = null, hostPaused = false, lost = false, vseq = 0, frameTimer = null, pulling = 0, poster = 0;\n  const listed = () => [...by(\'stories-new\').children, ...by(\'stories-viewed\').children].map((n) => n.dataset.ref);\n  const request = (ref) => { list.dataset.selectRequest = `${++seq}:${ref ?? \'\'}`; };\n  const disarm = () => { if (timer !== null) clearTimeout(timer); timer = null; };\n  const arm = (ms) => {\n    disarm(); remaining = ms;\n    if (paused || held || menuHeld || replyHeld || reduced.matches) return;\n    startedAt = clock();\n    timer = setTimeout(() => { timer = null; next(); }, ms);\n  };\n  const hold = () => { if (timer !== null) { remaining = Math.max(0, remaining - (clock() - startedAt)); disarm(); } };\n  // A timer is owed while a story or a failure is on screen (a "not found" failure has no story, yet still moves on after 5 s).\n  const owed = () => rowRef !== null && (story !== null || root.dataset.state === \'failed\');\n  const setPaused = (on) => {\n    if (paused === on) return;\n    if (on) { hold(); paused = true; } else { paused = false; if (owed()) arm(remaining); }\n    pause.setAttribute(\'aria-pressed\', String(on));\n    if (on) bars.dataset.paused = \'true\'; else delete bars.dataset.paused;\n    syncHost();\n  };\n  // Closes the menu and drops its hold without arming (a story change or reset arms, or empties, on its own).\n  const shutMenu = () => { menu.hidden = true; more.setAttribute(\'aria-expanded\', \'false\'); menuHeld = false; };\n  // The user opens / closes More options: opening holds the timer (the elapsed time banked), closing resumes what was left.\n  const setMenu = (open) => {\n    if (!open) { const was = menuHeld; shutMenu(); if (was && owed()) arm(remaining); syncHost(); return; }\n    menu.hidden = false; more.setAttribute(\'aria-expanded\', \'true\'); menuHeld = true; hold(); syncHost();\n  };\n  const playback = (ref, action) => bridge.invoke(\'stories.playback\', { storyRef: ref, action }).catch(() => null);\n  // The host plays exactly while the bar runs: a Space / menu / Reply-field hold pauses it, releasing plays it and restarts the frame loop.\n  const syncHost = () => {\n    if (liveRef === null || !story || story.storyRef !== liveRef) return;\n    const want = paused || menuHeld || '... 21109 more characters,
+    expected: /MSGR-11\.274 nit 4 declined/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/story-viewer-nits.test.mjs:215:1
+✖ MSGR-11.274 N5: a photo that fails to download or to decrypt shows the failure line alone, without its caption or link chip (4.180792ms)
+  AssertionError [ERR_ASSERTION]: download: no caption, text or link chip beside it
+  + actual - expected
+  
+    [
+  +   'quartz-caption',
+      '',
+  +   false
+  -   '',
+  -   true
+    ]
+  
+      at failureAlone (file://<base>/test/story-viewer-nits.test.mjs:209:10)
+      at TestContext.<anonymous> (file://<base>/test/story-viewer-nits.test.mjs:219:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'quartz-caption', '', false ],
+    expected: [ '', '', true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-viewer-nits.test.mjs:226:1
+✖ MSGR-11.274 N5: a painted photo whose re-ask then fails shows the failure line alone too (3.119917ms)
+  AssertionError [ERR_ASSERTION]: re-ask: no caption, text or link chip beside it
+  + actual - expected
+  
+    [
+  +   'quartz-caption',
+      '',
+  +   false
+  -   '',
+  -   true
+    ]
+  
+      at failureAlone (file://<base>/test/story-viewer-nits.test.mjs:209:10)
+      at TestContext.<anonymous> (file://<base>/test/story-viewer-nits.test.mjs:233:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'quartz-caption', '', false ],
+    expected: [ '', '', true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-viewer-nits.test.mjs:255:1
+✖ MSGR-11.274 N6: row() costs no HMAC for a listed row and one per DISTINCT row key (not per story) for a ref it does not know; output unchanged (0.647041ms)
+  AssertionError [ERR_ASSERTION]: Mara Okafor: a viewer row opened from the list HMACs nothing
+  
+  9 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/story-viewer-nits.test.mjs:261:36)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 9,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

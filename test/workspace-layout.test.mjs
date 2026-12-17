@@ -169,6 +169,13 @@ for (const { name, report } of reports) {
     assert.equal(held.heldAfter.transform, held.heldBefore.transform, 'the held bar did not move across 1.5 s');
     assert.notEqual(held.released.transform, held.heldBefore.transform, 'the released bar runs again');
   });
+  // MSGR-11.274-DESKTOP N3: an open More options menu holds the measured bar, re-derived from the retained measurements, not the pass flag.
+  test(`MSGR-11.274 N3 ${name}: an open More options menu holds the measured bar; a real Esc lets it run again`, () => {
+    const { heldBefore, heldAfter, released } = report.measurements.storyViewer.menu;
+    assert.deepEqual([heldBefore.expanded, heldBefore.held, heldAfter.held, released.expanded, released.held], ['true', 'true', 'true', 'false', ''], 'a real click opened the menu; a real Esc closed it');
+    assert.equal(heldAfter.transform, heldBefore.transform, 'the held bar did not move across 1.5 s');
+    assert.notEqual(released.transform, heldBefore.transform, 'the released bar runs again');
+  });
   // MSGR-11.59-DESKTOP N4: re-derived from the retained measurement (932 px before the fix: the cap included the padding).
   test(`MSGR-11.59 N4 ${name}: the link screen's measured layout is 980 px inside the 24 px inline padding`, () => {
     const m = report.measurements.linkWidth;

@@ -238,7 +238,9 @@ export function storyViewerResponseOk(channel: string, v: Record<string, unknown
   if (channel === 'stories.view') {
     if (v.found !== true) {
       return v.storyRef === '' && v.kind === '' && v.body === '' && v.background === '' && v.caption === '' && v.subtitle === '' && v.total === 0 && v.chatRef === ''
-        && v.replyName === '' && v.canReply === false;
+        && v.replyName === '' && v.canReply === false
+        // MSGR-11.274 nit 1: the rest of a not-found answer is empty too (the boundary's `notFound` already sends exactly these zeros).
+        && v.font === '' && v.position === 0 && v.duration === 0 && v.hasLink === false && v.viewed === false;
     }
     return ref(v.storyRef) && replyNameOk(v.replyName) && typeof v.canReply === 'boolean' && (storyKinds as readonly unknown[]).includes(v.kind) && bounded(v.body, 65_536) && bounded(v.caption) && bounded(v.subtitle, 128)
       && (v.kind === 'text' ? fonts.includes(v.font as string) && (storyBackgrounds as readonly unknown[]).includes(v.background)
