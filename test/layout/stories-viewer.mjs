@@ -14,6 +14,7 @@ export const storyViewerChecks = Object.freeze([
   'MSGR-23.7: the Reply field is 44 px tall with a 22 px radius and a 1 px border at 35% white, the three React buttons 40 x 40 px with a 20 px radius on 12% white and an 18 px emoji, 12 px from the stage sides, 14 px from its bottom, 8 px apart; a photo caption stands above the bar',
   'MSGR-23.7: real R input focuses the Reply field and types no r into it; while it has focus .ds-run holds its transform, and after blur it moves again',
   'MSGR-23.25: a video story (decoded frames from the controlled bridge) fills the stage like a photo: its canvas measures 400 x 700 px with object-fit contain, the caption is 14 px at .7 opacity, data-kind is video and the stage is named "Video, <caption>"',
+  'MSGR-11.274: a real click on More options holds .ds-run (the computed transform is identical 1.5 s apart, data-held true); a real Esc closes the menu and the bar runs again',
 ]);
 
 const bridge = `(() => {
@@ -128,10 +129,26 @@ export async function probeStoryViewer({ win, run, until, check, report }) {
     await run(`(() => { document.getElementById('story-reply').blur(); return true; })()`, 'blur the reply field');
     await run(`new Promise((r) => setTimeout(() => r(true), 1000))`, 'a released bar runs again');
     const released = await run(sample, 'released bar sample');
+    // MSGR-11.274 nit 3: a REAL click on More options opens the menu; it holds the running bar (data-held) like the reply field's focus does,
+    // and a real Esc closes it so the bar runs again.
+    await select(1, 'text story for More options');
+    const centre = await run(`(() => { const r = document.getElementById('story-more').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`, 'More options centre');
+    await run(`(() => { window.__menuOpened = false; document.getElementById('story-more').addEventListener('click', () => { window.__menuOpened = true; }, { once: true }); return true; })()`, 'arm More options signal');
+    wc.sendInputEvent({ type: 'mouseDown', x: centre.x, y: centre.y, button: 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x: centre.x, y: centre.y, button: 'left', clickCount: 1 });
+    await until('window.__menuOpened === true', 'a real click opened More options');
+    await run(frames, 'menu held painted');
+    const menuSample = `(() => { const n = document.querySelector('#story-bars .ds-run'); return { transform: getComputedStyle(n).transform, held: document.getElementById('story-bars').dataset.held ?? '', expanded: document.getElementById('story-more').getAttribute('aria-expanded') }; })()`;
+    const menuBefore = await run(menuSample, 'menu-held bar first sample');
+    await run(`new Promise((r) => setTimeout(() => r(true), 1500))`, 'a menu-held bar is sampled again 1.5 s later');
+    const menuAfter = await run(menuSample, 'menu-held bar second sample');
+    wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+    await until("document.getElementById('story-menu').hidden === true", 'a real Esc closed More options');
+    await run(`new Promise((r) => setTimeout(() => r(true), 1000))`, 'a bar released from the menu runs again');
+    const menuReleased = await run(menuSample, 'menu-released bar sample');
     await media('reduce');
     await select(1, 'reduced-motion text story');
     const reduced = await run(measure, 'story viewer reduced motion');
-    report.measurements.storyViewer = { text, photo, video, running, keyboard, reduced, held: { heldBefore, heldAfter, released } };
+    report.measurements.storyViewer = { text, photo, video, running, keyboard, reduced, held: { heldBefore, heldAfter, released }, menu: { heldBefore: menuBefore, heldAfter: menuAfter, released: menuReleased } };
     const flank = (m) => Math.abs(m.stage.x - m.prev.right - 28) <= 1 && Math.abs(m.next.x - m.stage.right - 28) <= 1;
     check(storyViewerChecks[0], text.stage.w === 400 && text.stage.h === 700 && text.radius === '24px' && text.shadow === 'rgba(0, 0, 0, 0.35) 0px 24px 60px 0px'
       && [text.prev, text.next].every((b) => b.shown && b.w === 48 && b.h === 48) && text.prevRadius === '24px' && text.nextRadius === '24px' && flank(text)
@@ -163,6 +180,8 @@ export async function probeStoryViewer({ win, run, until, check, report }) {
       && released.held === '' && released.transform !== heldBefore.transform, { heldBefore, heldAfter, released });
     check(storyViewerChecks[7], video.kind === 'video' && video.picture.box.shown && video.picture.box.w === 400 && video.picture.box.h === 700 && video.picture.fit === 'contain'
       && video.caption.box.shown && video.caption.size === '14px' && video.caption.opacity === '0.7' && video.label === 'Video, Saturday market', video);
+    check(storyViewerChecks[8], menuBefore.held === 'true' && menuBefore.expanded === 'true' && menuAfter.transform === menuBefore.transform && menuAfter.held === 'true'
+      && menuReleased.held === '' && menuReleased.expanded === 'false' && menuReleased.transform !== menuBefore.transform, { menuBefore, menuAfter, menuReleased });
   } finally {
     await media('no-preference');
     wc.debugger.detach();

@@ -19,8 +19,9 @@
 //   - Selection handshake with stories.js, which stays the ONE owner of the list's selection: stories.js writes the selected row's
 //     ref to #stories[data-selected] ('' for none); this script asks for a change by writing #stories[data-select-request]
 //     "<n>:<ref>" ("<n>:" = nothing selected), which stories.js applies. A row is played oldest first from its first unviewed story.
-//   - Playback: one setTimeout at a time, re-armed per story: a text or photo story for 5 s, a video for the duration main answers
-//     (the current bar's .ds-run fills over that time). Space / Pause holds it until Space again; a hidden page and an open More options menu hold it too;
+//   - Playback: one setTimeout at a time, re-armed per story: a text story for 5 s, a photo for 5 s from its painted picture (MSGR-11.274:
+//     not from the ask), a video for the duration main answers (the current bar's .ds-run fills over that time). Space / Pause holds it
+//     until Space again; a hidden page and an open More options menu hold it too (the menu also pauses the bar, #story-bars[data-held]);
 //     (prefers-reduced-motion: reduce) arms nothing (story-viewer.css stops .ds-run at half). A story is marked viewed (locally,
 //     stories.markViewed) when it is shown. A photo's pixels come from stories.media (painted with putImageData, no URL); any
 //     failure shows "Couldn't load this story" alone and moves on after 5 s (a pause or hide during it holds those 5 s, never
@@ -47,9 +48,10 @@
   const replyBar = by('story-reply-bar'), replyField = by('story-reply'), reactButtons = replyBar ? Array.from(replyBar.querySelectorAll('.dsv-react')) : [];
   const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  // MSGR-23.13 round 2 nit declined: the tints, initials() and the tint-from-ref rule mirror stories.js / chats.js. Each renderer
-  // script is a self-contained classic IIFE with no shared module to load them from; a fourth script only for three lines would
-  // add a global, which these scripts avoid. The three copies must stay identical (the row's avatar colour matches the header's).
+  // MSGR-11.274 nit 4 declined (first declined in MSGR-23.13 round 2): the tints, initials() and the tint-from-ref rule mirror stories.js /
+  // chats.js. Each renderer script is a self-contained classic IIFE with no shared module to load them from; a fourth script only for
+  // three lines would add a global, a new <script> tag and a CSP-loaded file that the workspace / press / fade suites enumerate.
+  // The three copies must stay identical (the row's avatar colour matches the header's); MSGR-11.274 N4 pins that.
   const tints = ['', 'orange', 'green', 'blue', 'purple'];
   const initials = (title) => {
     const words = title.split(/\s+/).filter((w) => w !== ''), first = (w) => (w === undefined ? '' : Array.from(w)[0].toUpperCase());
@@ -60,7 +62,8 @@
   let rowRef = null, rowName = '', count = 0, index = 0, story = null, order = [], seq = 0, generation = 0;
   // menuHeld: an open More options menu holds the timer (apart from the user's Pause), so no story changes under it.
   // replyHeld (MSGR-23.7): the Reply field has focus, which holds the timer apart from the user's Pause; sending / reacting are the in-flight guards.
-  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, menuHeld = false, replyHeld = false, sending = false, reacting = false, guard = null, asks = 0;
+  // started (MSGR-11.274 nit 2): a text or video story is timed from show(); a photo's bar and timer start with its first painted picture (or its failure).
+  let timer = null, startedAt = 0, remaining = 0, paused = false, held = false, menuHeld = false, replyHeld = false, sending = false, reacting = false, guard = null, asks = 0, started = true;
   const guardMs = 1000, frameMs = 1000 / 30, posterAsks = 30;
   // A video story's host (MSGR-23.25-DESKTOP): hostRef = the story main was asked to play (stopped on every change), liveRef = it
   // answered ready, hostPaused = what the host was last told, lost = protection took it and it is asked afresh once that lifts,
@@ -77,7 +80,8 @@
   };
   const hold = () => { if (timer !== null) { remaining = Math.max(0, remaining - (clock() - startedAt)); disarm(); } };
   // A timer is owed while a story or a failure is on screen (a "not found" failure has no story, yet still moves on after 5 s).
-  const owed = () => rowRef !== null && (story !== null || root.dataset.state === 'failed');
+  // A photo still loading owes nothing (`started`), so a release of Pause / the menu / the Reply field never arms a stale `remaining` under it.
+  const owed = () => rowRef !== null && ((story !== null && started) || root.dataset.state === 'failed');
   const setPaused = (on) => {
     if (paused === on) return;
     if (on) { hold(); paused = true; } else { paused = false; if (owed()) arm(remaining); }
@@ -85,12 +89,15 @@
     if (on) bars.dataset.paused = 'true'; else delete bars.dataset.paused;
     syncHost();
   };
+  // The bars' CSS hold (data-held pauses .ds-run): on while the Reply field has focus (MSGR-23.7) or More options is open (MSGR-11.274 nit 3),
+  // so the bar stops with the timer. data-paused stays Pause's own attribute.
+  const holdBars = () => { if (replyHeld || menuHeld) bars.dataset.held = 'true'; else delete bars.dataset.held; };
   // Closes the menu and drops its hold without arming (a story change or reset arms, or empties, on its own).
-  const shutMenu = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); menuHeld = false; };
+  const shutMenu = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); menuHeld = false; holdBars(); };
   // The user opens / closes More options: opening holds the timer (the elapsed time banked), closing resumes what was left.
   const setMenu = (open) => {
     if (!open) { const was = menuHeld; shutMenu(); if (was && owed()) arm(remaining); syncHost(); return; }
-    menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menuHeld = true; hold(); syncHost();
+    menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menuHeld = true; holdBars(); hold(); syncHost();
   };
   const playback = (ref, action) => bridge.invoke('stories.playback', { storyRef: ref, action }).catch(() => null);
   // The host plays exactly while the bar runs: a Space / menu / Reply-field hold pauses it, releasing plays it and restarts the frame loop.
@@ -125,16 +132,15 @@
   // The reply field's focus holds the bars (data-held, the CSS pause) and the timer; blur resumes what was left unless Pause / the menu / a hidden page still holds it.
   const setReplyHeld = (on) => {
     if (replyHeld === on) return;
-    replyHeld = on;
-    if (on) { hold(); bars.dataset.held = 'true'; syncHost(); return; }
-    delete bars.dataset.held;
+    replyHeld = on; holdBars();
+    if (on) { hold(); syncHost(); return; }
     if (owed() && !paused) arm(remaining);
     syncHost();
   };
   const clear = () => {
     generation++; disarm(); endVideo(); rowRef = null; story = null; count = 0;
     if (replyField) { replyField.value = ''; if (document.activeElement === replyField) replyField.blur(); }
-    replyHeld = false; delete bars.dataset.held;
+    replyHeld = false; holdBars();
     resetStage(); root.dataset.state = 'empty';
     for (const n of [name, avatar]) n.textContent = '';
     failure.hidden = true;
@@ -166,7 +172,13 @@
     for (let i = 0; i < raw.length; i++) px[i] = raw.charCodeAt(i);
     picture.width = m.width; picture.height = m.height; ctx.putImageData(new ImageData(px, m.width, m.height), 0, 0); px.fill(0);
   };
-  const fail = () => { scrub(); failure.hidden = false; root.dataset.state = 'failed'; say("Couldn't load this story"); arm(5000); };
+  // MSGR-11.274 nit 5: the failure line stands alone: the caption, the text and the link chip of the story that failed are cleared (the header, its
+  // subtitle and the stage's accessible name stay: MSGR-23.13 AC6 / AC9). Shared by a failed video, which shows its failure line alone the same way.
+  // `started`: the failure's own 5 s run from here, so a later ready answer (protection lifting) never re-arms it.
+  const fail = () => {
+    scrub(); caption.textContent = ''; body.textContent = ''; link.hidden = true; started = true;
+    failure.hidden = false; root.dataset.state = 'failed'; say("Couldn't load this story"); arm(5000);
+  };
   // While a photo is painted, the protection-only ask once a second (attachments.thumbnail messageRef '': media-protection.ts,
   // no pixels, as viewer.js asks): protected (locked / unlinked) or no answer wipes it; once protection lifts, the photo is
   // asked afresh and painted only from a new `ready` answer.
@@ -233,7 +245,11 @@
     const mine = ++asks;
     const m = await bridge.invoke('stories.media', { storyRef: s.storyRef }).catch(() => null);
     if (token !== generation || mine !== asks || document.hidden) return; // superseded, or hidden meanwhile (shown again asks afresh)
-    if (m && m.state === 'ready') { paintPicture(m); picture.hidden = false; watch(token, s); } else fail();
+    if (m && m.state === 'ready') {
+      paintPicture(m); picture.hidden = false; watch(token, s);
+      // MSGR-11.274 nit 2: the bar and the 5 s start with the FIRST painted picture of this story; a re-ask that paints it again keeps both.
+      if (!started) { started = true; paintBars(s, s.duration); arm(s.duration); }
+    } else fail();
   };
   // MSGR-23.7: per story the field is cleared, named by main's placeholder ("Reply to <first name>…") and enabled only when main says the author can be replied to.
   const paintReply = (s) => {
@@ -267,13 +283,15 @@
     scrub(); failure.hidden = true; link.hidden = !s.hasLink; shutMenu();
     goChat.disabled = s.chatRef === '';
     paintReply(s);
-    paintBars(s, s.kind === 'video' ? null : s.duration);
+    // A video's bar waits for the host's decoded duration, and (MSGR-11.274 nit 2) a photo's for its picture (loadPhoto); a text story is timed now.
+    started = s.kind !== 'photo';
+    paintBars(s, s.kind === 'text' ? s.duration : null);
     say(`${rowName}, ${s.position} of ${s.total}`);
     if (!s.viewed) void bridge.invoke('stories.markViewed', { storyRef: s.storyRef }).catch(() => null);
     // A video's bar is armed by loadVideo over the DECODED duration (the pointer's is only a hint); a hidden page asks once shown.
     if (s.kind === 'video') { if (!document.hidden) await loadVideo(token, s); return; }
-    arm(s.duration);
-    if (s.kind === 'photo' && !document.hidden) await loadPhoto(token, s);
+    if (s.kind === 'text') { arm(s.duration); return; }
+    if (!document.hidden) await loadPhoto(token, s);
   };
   const openRow = async (ref, at) => {
     const token = ++generation;
