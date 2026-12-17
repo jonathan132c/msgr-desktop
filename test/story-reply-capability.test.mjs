@@ -17,8 +17,9 @@ const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32), hear
 const channels = ['stories.reply', 'stories.react'];
 const call = (channel, payload, answer) => dispatchCapability({ [channel]: () => answer }, { senderUrl: entry, entrypoint: entry, channel, payload });
 
-test('MSGR-23.7 AC7: the registry gains exactly stories.reply and stories.react after the viewer\'s five, spread unchanged; the preload bridges them; main composes them', async () => {
-  assertRegistryRun(capabilities, ['stories.openLink', ...channels], 'the two sending channels follow the viewer\'s last, contiguously');
+// The run pins only this ticket's own two channels (capability-pin.mjs): MSGR-23.25's video channels also follow the viewer's five.
+test('MSGR-23.7 AC7: the registry gains exactly stories.reply and stories.react with the viewer\'s channels, spread unchanged; the preload bridges them; main composes them', async () => {
+  assertRegistryRun(capabilities, channels, 'the two sending channels, contiguously and in order');
   for (const channel of channels) assert.deepEqual(capabilities[channel], storyViewerCapabilities[channel], `${channel} is spread unchanged`);
   assert.deepEqual(capabilities['stories.reply'], { request: { storyRef: 'string', text: 'string' }, response: { schemaVersion: 'number', state: 'string' } });
   assert.deepEqual(capabilities['stories.react'], { request: { storyRef: 'string', emoji: 'string' }, response: { schemaVersion: 'number', state: 'string' } });
@@ -26,7 +27,7 @@ test('MSGR-23.7 AC7: the registry gains exactly stories.reply and stories.react 
     const fields = [...Object.keys(capabilities[channel].request), ...Object.keys(capabilities[channel].response)].join(' ');
     assert.doesNotMatch(fields, /aci|timestamp|url|key|pointer|digest|groupId|pin/i, `${channel} carries no identifier field`);
   }
-  assertPreloadRun(await read('src/preload/preload.cjs'), ['stories.openLink', ...channels], 'the preload bridges both after the viewer\'s five');
+  assertPreloadRun(await read('src/preload/preload.cjs'), channels, 'the preload bridges both, contiguously and in order');
   const main = await read('src/main/main.ts');
   assert.match(main, /replies: \(\) => storyReplies/, 'the viewer is composed with the reply service');
   assert.match(main, /createStoryReplies\(\{ lane: \(\) => messages\.pinLane\(\)/, 'the service sends only through messages.ts\'s outbox lane');

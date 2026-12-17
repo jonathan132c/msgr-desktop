@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadStoriesUi } from './fixtures/stories/stories-ui.mjs';
 import { stored } from './fixtures/stories/viewer.mjs';
+import { fakeVideoHost } from './fixtures/stories/video-host.mjs';
 import { createStoryViewer } from '../dist/main/stories-viewer.js';
 import { storyViewerBoundary } from '../dist/main/stories-viewer-boundary.js';
 
@@ -30,7 +31,7 @@ async function viewing({ canReply = true, answer = 'queued' } = {}) {
     'conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'composer-field', 'details-title'];
   const ui = await loadStoriesUi({ seed, titles, now: NOW, workspaceIds, viewer: ({ stories: service, clock }) => ({ ...storyViewerBoundary(((one) => () => one)(createStoryViewer({
     stories: () => service, now: () => clock.now, members: () => [{ row: { ref: maraChat, kind: 'direct', title: 'Mara Okafor' }, aci: mara, groupId: null }],
-    download: async () => { throw new Error('no media'); }, media: { view: async () => { throw new Error('no media'); } }, allowed: () => true, open: async () => {}, monotonic: () => 0, replies: () => replies }))),
+    download: async () => { throw new Error('no media'); }, media: { view: async () => { throw new Error('no media'); } }, allowed: () => true, open: async () => {}, monotonic: () => 0, replies: () => replies, video: fakeVideoHost().video }))), // MSGR-23.25 made the playback host required
   'attachments.thumbnail': async () => ({ schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '' }) }) });
   ui.by('story-stage').style = {};
   ui.by('story-stage').getBoundingClientRect = () => ({ left: 100, top: 0, width: 400, height: 700, right: 500, bottom: 700 });

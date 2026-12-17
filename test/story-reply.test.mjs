@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { alice, hour, mara, reactAt, replyAt, replyFixture, groupReplyFixture, sealedPhoto, stored, storyAt, tomatoes } from './fixtures/stories/reply-harness.mjs';
 import { messagesFixture } from './fixtures/messages/harness.mjs';
+import { fakeVideoHost } from './fixtures/stories/video-host.mjs';
 import { readAccountState } from '../dist/main/account-sync-reducers.js';
 import { storyViewerBoundary } from '../dist/main/stories-viewer-boundary.js';
 
@@ -330,7 +331,7 @@ test('MSGR-23.7: without a reply service the channels answer unavailable (never 
     const story = await r.view();
     const { createStoryViewer } = await import('../dist/main/stories-viewer.js');
     const bare = createStoryViewer({ stories: () => r.f.stories, now: () => r.f.h.clock.now, members: () => r.f.h.chats.members(), media: { view: async () => ({ ok: false, view: null }) },
-      allowed: () => true, open: async () => {}, monotonic: () => 0, download: async () => { throw new Error('none'); } });
+      allowed: () => true, open: async () => {}, monotonic: () => 0, download: async () => { throw new Error('none'); }, video: fakeVideoHost().video }); // MSGR-23.25 made the playback host required
     const handlers = storyViewerBoundary(() => bare), before = r.f.h.requests.length;
     const own = bare.view(r.rowRef(), 0); // this viewer's own per-launch ref
     assert.equal(own.canReply, false);

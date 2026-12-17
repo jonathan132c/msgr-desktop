@@ -12,6 +12,7 @@ import { chunkSnapshot, vector } from '../sync/phone.mjs';
 import { alice, entrypoint, groupId, messagesFixture } from '../messages/harness.mjs';
 import { peerDevice } from '../messages/peers.mjs';
 import { sealedPhoto, stored } from './viewer.mjs';
+import { fakeVideoHost } from './video-host.mjs';
 
 const replyModule = await import('../../../dist/main/story-reply.js').catch(() => ({}));
 export { alice, sealedPhoto, stored };
@@ -24,7 +25,8 @@ function compose(f) {
   const emitted = [], downloads = [], fakes = { sealed: null };
   const replies = replyModule.createStoryReplies?.({ lane: () => f.messages.pinLane(), chats: () => f.h.chats, history: () => f.h.search,
     emit: async (event) => { const result = await f.h.account.emit(event); emitted.push({ event, result }); return result; }, ownRequired: () => false }) ?? null;
-  const viewer = createStoryViewer({ stories: () => f.stories, now: () => f.h.clock.now, members: () => f.h.chats.members(),
+  // MSGR-23.25-DESKTOP made the playback host a REQUIRED port (main.ts composes electronStoryVideo()); a fake host channel stands in for it.
+  const viewer = createStoryViewer({ stories: () => f.stories, now: () => f.h.clock.now, members: () => f.h.chats.members(), video: fakeVideoHost().video,
     media: { view: async () => ({ ok: false, view: null }) }, allowed: () => true, open: async () => {}, monotonic: () => 0, replies: () => replies,
     download: async (id) => { downloads.push(id); if (!fakes.sealed) throw new Error('controlled transport failure'); return Buffer.from(fakes.sealed); } });
   const handlers = Object.freeze({ ...f.handlers, ...storyViewerBoundary(() => viewer) });
