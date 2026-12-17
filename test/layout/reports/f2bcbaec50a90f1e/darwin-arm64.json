@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "9554347685deef1fb7b26c9ff453759c59bfd52c340ef45cf30eecdc8d5502dd",
-  "startedAt": "2026-12-17T02:17:36.087Z",
+  "sourceDigest": "f2bcbaec50a90f1ed0aa0dd02995e2baf07b24511e293f1963ed2e3a694c5f10",
+  "startedAt": "2026-12-17T04:18:43.465Z",
   "result": "pass",
   "checks": [
     {
@@ -4316,7 +4316,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0033352, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0032744, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -13079,25 +13079,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 670,
+                  "band": 671,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 670,
+                  "band": 671,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 670,
+                  "band": 671,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 670,
+                  "band": 671,
                   "beyond": 0
                 }
               ],
@@ -29240,8 +29240,8 @@
           16,
           24
         ],
-        "elements": 1201,
-        "textElements": 380,
+        "elements": 1233,
+        "textElements": 396,
         "unscaled": [],
         "unscaledCount": 0,
         "fixed": [],
@@ -33550,7 +33550,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0033352, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0032744, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -41934,25 +41934,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 670,
+                "band": 671,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 670,
+                "band": 671,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 670,
+                "band": 671,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 670,
+                "band": 671,
                 "beyond": 0
               }
             ],
@@ -58348,8 +58348,8 @@
         16,
         24
       ],
-      "elements": 1201,
-      "textElements": 380,
+      "elements": 1233,
+      "textElements": 396,
       "unscaled": [],
       "unscaledCount": 0,
       "fixed": [],

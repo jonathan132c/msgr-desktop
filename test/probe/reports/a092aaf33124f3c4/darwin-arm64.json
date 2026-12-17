@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "8eb4a4908123d4cbc79b6cc5f1917884d599068544c0764216d8e866caad38e5",
-  "startedAt": "2026-12-17T02:17:16.426Z",
+  "sourceDigest": "a092aaf33124f3c432ea94a54f72d3558df30f01fa0f39cb0f848f5653c1d679",
+  "startedAt": "2026-12-17T04:18:32.108Z",
   "checks": [
     {
       "name": "canary: production entrypoint loaded",
@@ -540,6 +540,7 @@
           "nickname-field:text",
           "group-edit-name:text",
           "group-edit-about:text",
+          "group-invite-link:text",
           "onboarding-name:text",
           "ob-profile-first:text",
           "ob-profile-last:text",
@@ -555,6 +556,7 @@
           "calls-microphone-device:select-one",
           "calls-speaker-device:select-one",
           "calls-camera-device:select-one",
+          "group-join-link:text",
           "group-add-filter:search",
           "story-media-file:file",
           "story-text:textarea",
@@ -567,6 +569,7 @@
         "profileHidden": true,
         "recorderHidden": true,
         "storyHidden": true,
+        "inviteHidden": true,
         "groupAddHidden": true,
         "callsHidden": true,
         "storyMediaHidden": true
@@ -1042,6 +1045,6 @@
       }
     }
   ],
-  "finishedAt": "2026-12-17T02:17:27.247Z",
+  "finishedAt": "2026-12-17T04:18:42.299Z",
   "result": "pass"
 }
