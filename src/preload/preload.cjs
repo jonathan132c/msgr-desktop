@@ -60,6 +60,8 @@
 // groups.disband disbands a group by its row ref (an admin only, re-checked in main from the stored roster; MSGR-33.5-DESKTOP).
 // groups.addCandidates and groups.addMembers list the Add members dialog's people by opaque per-launch person refs and add the picked
 // ones (re-checked in main against the stored roster: a caller who may not add is refused with no request; MSGR-15.6-DESKTOP).
+// groups.invite, groups.inviteSet, groups.inviteApproval, groups.approve and groups.refuse show and change a group's invite link,
+// admin approval and a pending joiner (admins only, re-checked in main), groups.join joins by a pasted link (MSGR-15.5-DESKTOP).
 // call.status, call.place, call.accept, call.end, call.mute and call.peer place a voice call to a listed direct chat by its row ref,
 // answer / end / mute the one current call and show its state and peer: never an aci, call id, SDP, ICE candidate or key (MSGR-15.9-DESKTOP);
 // call.place and call.accept open the microphone, so invoke refuses them: only this preload's trusted listeners on #call-place /
@@ -100,6 +102,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
   'groups.addCandidates', 'groups.addMembers',
+  'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join',
   'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
   'screenshots.status', 'screenshots.set',

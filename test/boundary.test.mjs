@@ -52,6 +52,7 @@ import { groupsBoundary } from '../dist/main/groups-boundary.js';
 import { groupMembersBoundary } from '../dist/main/groups-members-boundary.js';
 import { groupDisbandBoundary } from '../dist/main/group-disband-boundary.js';
 import { storyViewerBoundary } from '../dist/main/stories-viewer-boundary.js';
+import { groupInviteBoundary } from '../dist/main/groups-invite-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -318,6 +319,7 @@ test('the boundary tables and inline disband handlers cover the capability regis
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
     storiesHandlers, storyListsHandlers, storyGroupsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers,
+    groupInviteBoundary(() => null, () => null), // MSGR-15.5-DESKTOP: the six invite channels
     callHandlers, callDevicesBoundary(createCallDevices({ store: () => null, allowed: () => false, list: () => undefined, ask: async () => false,
       acquire: () => ({ dispose: () => undefined }), timer: () => () => undefined }), () => false),
     screenshotBoundary(() => null), // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set

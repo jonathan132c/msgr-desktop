@@ -1,7 +1,7 @@
 import { maxBatchMessages, type SendAnswer } from './delivery-codec.js';
 import type { PeerSessions } from './link-native.js';
 import type { MessagePorts, MessageRefusal } from './messages-api.js';
-import type { PeerGroupDisband, PeerScreenshotLock, PeerScreenshotPolicy, PeerStory } from './messages-codec.js';
+import type { PeerGroupDisband, PeerGroupKey, PeerScreenshotLock, PeerScreenshotPolicy, PeerStory } from './messages-codec.js';
 import { device, type Progress } from './messages-progress.js';
 import { readApplied, type Ready } from './sync.js';
 
@@ -12,12 +12,13 @@ import { readApplied, type Ready } from './sync.js';
 /**
  * MSGR-33.14-DESKTOP: where a decrypted document that is not a message goes after authorize-before-decrypt: a story to stories.ts accept()
  * (MSGR-23.4-DESKTOP), a groupDisband to group-disband.ts received(). A refusal word, or null (kept or dropped silently); a missing port
- * or a rejection is `unavailable`. Writes no history, activity or receipt itself.
+ * or a rejection is `unavailable`. Writes no history, activity or receipt itself. MSGR-15.5-DESKTOP: a groupKey goes to the link joiner's
+ * journal (groups-join.ts keyOffered), only from a 1:1 envelope (inside a group envelope it is `unsupported`).
  * MSGR-33.11-DESKTOP: a screenshotPolicy / screenshotLock goes to the `screenshots` port ONLY from a 1:1 envelope (a group tag is `unsupported`,
  * nothing changes); a lock is the sending DEVICE's report, so `deviceId` (the envelope's source device) rides with it.
  */
-export async function handOffDocument(ports: Pick<MessagePorts, 'stories' | 'groupDisband' | 'screenshots'>, aci: string,
-  doc: PeerStory | PeerGroupDisband | PeerScreenshotPolicy | PeerScreenshotLock, groupTag: string | null, deviceId = 0): Promise<MessageRefusal | null> {
+export async function handOffDocument(ports: Pick<MessagePorts, 'stories' | 'groupDisband' | 'groupJoins' | 'screenshots'>, aci: string,
+  doc: PeerStory | PeerGroupDisband | PeerGroupKey | PeerScreenshotPolicy | PeerScreenshotLock, groupTag: string | null, deviceId = 0): Promise<MessageRefusal | null> {
   try {
     if (doc.kind === 'screenshotPolicy' || doc.kind === 'screenshotLock') {
       if (groupTag !== null) return 'unsupported';
@@ -26,7 +27,9 @@ export async function handOffDocument(ports: Pick<MessagePorts, 'stories' | 'gro
       if (doc.kind === 'screenshotPolicy') await screenshots.received(aci, doc); else await screenshots.lockReceived(aci, deviceId, doc);
       return null;
     }
-    const result = doc.kind === 'story' ? await ports.stories?.()?.accept(aci, doc, groupTag) : await ports.groupDisband?.()?.received(aci, doc, groupTag);
+    if (doc.kind === 'groupKey' && groupTag !== null) return 'unsupported';
+    const result = doc.kind === 'story' ? await ports.stories?.()?.accept(aci, doc, groupTag) : doc.kind === 'groupKey' ? await ports.groupJoins?.()?.keyOffered(aci, doc)
+      : await ports.groupDisband?.()?.received(aci, doc, groupTag);
     return result === undefined ? 'unavailable' : result;
   } catch { return 'unavailable'; }
 }
