@@ -77,6 +77,34 @@ A headless run, or a host whose audio capture is unavailable, writes `status: in
 incomplete evidence, never a failed criterion. Record the date, host (`<os>-<arch>`), Electron version and result here, then
 change the status to PASSED or FAILED.
 
+## MSGR-15.17-DESKTOP — Outgoing ringback
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/call-ringback.test.mjs` (the production call state machine over a fake media host: the tone is
+requested after the offer is sent, `call.status` reports `ringback` only once the host acknowledged it, it is off before the
+answer is applied and never restarts, and every exit ends it) and `test/call-ringback-host.test.mjs` (the production host script
+run in a fake WebAudio realm: a looped 6 s buffer of 2 s 440 + 480 Hz then 4 s of silence into the call's own `<audio>` player,
+stopped before the answer and before remote audio is attached; the Electron host is muted and destroyed synchronously). Neither
+can show what is heard: audibility, the real output device and the acoustic hand-over to the call's voice are only observed here.
+Known limits: video placement has no user path until MSGR-15.10-DESKTOP, so step 5 is blocked on it; Settings > Calls' speaker
+choice is not applied to calls yet (the tone, like the call, uses the system default output); the cadence (2 s on, 4 s off) is
+taken from msgr-ios and proposed here; the tone is not gated by Settings > Sounds.
+
+Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account, a configured msgr-server
+with TURN (MSGR-8.1-SERVER), speakers or headphones, and a second device of a linked contact that you can leave unanswered.
+
+1. Place a voice call to the contact and leave it ringing. Expect a repeating two-tone ring (about 2 s on, 4 s off) through the
+   speakers while the card says Calling.
+2. Answer on the other device. Expect the tone to stop before the other person's voice is heard, and never to return while the
+   call lasts (also across Mute and a brief network drop).
+3. Place a call and decline it on the other device. Expect the tone to stop at once. Repeat with the caller pressing End, with
+   no answer for 60 seconds (the tone stops when the card says No answer), and by closing the window while it rings.
+4. Place a call to a contact who is already on a call (busy). Expect the tone to stop at once.
+5. (Blocked on MSGR-15.10-DESKTOP.) Place a video call and leave it ringing. Expect the same tone.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED.
+
 ## MSGR-33.12-DESKTOP — Screenshot a protected chat
 
 Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.

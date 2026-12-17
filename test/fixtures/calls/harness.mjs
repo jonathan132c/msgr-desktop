@@ -33,7 +33,7 @@ export async function callHarness({ turn = turnCredential } = {}) {
       const reply = replies.shift() ?? { kind: 'sdp', sdp: sdp({ byte: 'AB', marker: 'quartz-own-sdp-canary' }) };
       const leg = { events, stopped: false, accepted: [], candidates: [], async offer(servers) { leg.servers = servers; return reply; },
         async answer(servers, remote) { leg.servers = servers; leg.remote = remote; return reply; }, async accept(remote) { leg.accepted.push(remote); },
-        async candidates(list) { leg.candidates.push(...list); }, async mute() {}, stop() { leg.stopped = true; } };
+        async candidates(list) { leg.candidates.push(...list); }, async mute() {}, async ringback() {}, stop() { leg.stopped = true; } };
       legs.push(leg);
       return leg;
     } };

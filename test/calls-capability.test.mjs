@@ -20,7 +20,7 @@ const dispatch = (handlers, channel, payload, trustedCall = true) => dispatchCap
 
 test('MSGR-15.9 the registry\'s call channels: exact shapes, no secret-shaped field, no field containing "pin"', () => {
   assert.deepEqual(channels.map((c) => [c, Object.keys(capabilities[c].request), Object.keys(capabilities[c].response)]), [
-    ['call.status', [], ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'revision']],
+    ['call.status', [], ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision']],
     ['call.place', ['ref'], ['schemaVersion', 'placed', 'state']],
     ['call.accept', [], ['schemaVersion', 'accepted', 'state']],
     ['call.end', [], ['schemaVersion', 'done', 'state']],
@@ -45,12 +45,12 @@ test('MSGR-15.9 responses re-derived: every state word with its reason passes; a
   for (const state of callStates) {
     const reasons = state === 'ended' ? callEndReasons : [''];
     for (const reason of reasons) {
-      const handlers = callBoundary(() => fakeCall({ state, reason, peerRef: '', incoming: false, muted: false, revision: 3 }), () => { throw new Error('unused'); });
-      assert.deepEqual(await dispatch(handlers, 'call.status', {}), { schemaVersion: 1, state, reason, incoming: false, muted: false, revision: 3 });
+      const handlers = callBoundary(() => fakeCall({ state, reason, peerRef: '', incoming: false, muted: false, ringback: false, revision: 3 }), () => { throw new Error('unused'); });
+      assert.deepEqual(await dispatch(handlers, 'call.status', {}), { schemaVersion: 1, state, reason, incoming: false, muted: false, ringback: false, revision: 3 });
     }
   }
   for (const view of [{ state: 'ringing', reason: 'hangup' }, { state: 'ended', reason: '' }, { state: 'on-hold', reason: '' }, { state: 'ended', reason: 'declined' }]) {
-    const handlers = callBoundary(() => fakeCall({ ...view, peerRef: '', incoming: false, muted: false, revision: 1 }), () => { throw new Error('unused'); });
+    const handlers = callBoundary(() => fakeCall({ ...view, peerRef: '', incoming: false, muted: false, ringback: false, revision: 1 }), () => { throw new Error('unused'); });
     await assert.rejects(dispatch(handlers, 'call.status', {}), /capability refused/, JSON.stringify(view));
   }
 });
