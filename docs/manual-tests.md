@@ -63,7 +63,7 @@ root after `npm ci --ignore-scripts` and `node node_modules/electron/install.js`
 
 1. Run `npm run call:media`. It builds, writes a 440 Hz test tone where the sandboxed audio service can read it (on macOS
    inside the pinned Electron bundle, removed afterwards), and runs two real Chromium renderer peers (the production media
-   host, relay-only, DTLS-SRTP, Opus) through the loopback TURN fixture on this machine's IPv4 address. Nothing plays on the
+   host, relay-only, DTLS-SRTP, Opus) through the host-local TURN fixture on this machine's IPv4 address. Nothing plays on the
    speakers: received audio is measured only at the receiving host's synthetic analyser sink.
 2. Expect the terminal to list each required check as `ok` and end with `call:media passed`. Every `requiredChecks` entry
    must pass:

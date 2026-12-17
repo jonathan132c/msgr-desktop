@@ -12,6 +12,7 @@ import { myStoryVerdict } from './layout/my-story.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 import { callPlaceVisible, windowSize as callWindow } from './call-media/evidence.mjs';
+import { callCardVerdict } from './layout/call-place.mjs';
 import { disabledCaseVerdict, disabledVerdict, neutralFadeExpected, neutralFadeShots, neutralFadeVerdict, rowPressCaseVerdict, rowPressCases, rowPressShots, rowPressVerdict,
   settingsRowPressShots } from './layout/neutral-fade.mjs';
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
@@ -29,6 +30,18 @@ const near = (value, want, tol) => typeof value === 'number' && Math.abs(value -
 test('at least one retained workspace layout report exists', () => {
   assert.ok(reports.length > 0, 'no report under test/layout/reports/ for the current layout sources: re-run `npm run layout` on a host with a window server after changing them');
 });
+test('MSGR-11.272 N2 / N3 callCardVerdict fails each regression it is meant to catch, so the retained measurement pins something', () => {
+  const warn = 'linear-gradient(135deg, rgb(222, 45, 53) 0%, rgb(176, 24, 32) 100%)', neutral = 'linear-gradient(135deg, rgb(40, 48, 54) 0%, rgb(25, 31, 34) 100%)';
+  const good = { mute: { rest: { width: 150, content: 'none', bg: neutral, color: 'rgb(1, 2, 3)' }, pressed: { width: 170, content: '"✓" / ""', bg: 'x', color: 'y' },
+    text: 'Mute microphone', ax: { rest: 'Mute microphone', pressed: 'Mute microphone' } },
+  end: { inCall: { bg: warn, color: 'rgb(255, 255, 255)' }, ringing: { bg: warn, color: 'rgb(255, 255, 255)' }, ended: { bg: neutral, color: 'rgb(1, 2, 3)' } } };
+  assert.equal(callCardVerdict(good).ok, true);
+  assert.equal(callCardVerdict({ ...good, mute: { ...good.mute, pressed: { ...good.mute.pressed, content: 'none' } } }).glyph, false, 'no glyph');
+  assert.equal(callCardVerdict({ ...good, mute: { ...good.mute, ax: { rest: 'Mute microphone', pressed: '✓ Mute microphone' } } }).name, false, 'the glyph leaked into the name');
+  assert.equal(callCardVerdict({ ...good, end: { ...good.end, ended: good.end.inCall } }).neutral, false, 'Close still the warn fade');
+  assert.equal(callCardVerdict({ ...good, end: { ...good.end, inCall: { ...good.end.inCall, bg: neutral } } }).warn, false, 'End lost its warn fade');
+  assert.equal(callCardVerdict(undefined).ok, false);
+});
 for (const { name, report } of reports) {
   test(`${name}: a passing layout run of the pinned Electron for this ticket`, () => {
     assert.equal(report.ticket, ticket); assert.equal(name, reportName(report.platform, report.arch));
@@ -43,6 +56,12 @@ for (const { name, report } of reports) {
     assert.ok(callPlaceVisible(m), 'rendered, a non-zero box inside the viewport, hit at its centre');
     assert.deepEqual(m.viewport, { ...callWindow }, 'measured at the launcher\'s window size');
     assert.equal(m.text, 'Call');
+  });
+  test(`MSGR-11.272 N2 / N3 ${name}: the pressed Mute's check glyph and the ended Close's neutral fade re-derived from the measured call card`, () => {
+    const m = report.measurements.callCard, verdict = callCardVerdict(m);
+    assert.deepEqual(verdict, { glyph: true, widens: true, name: true, warn: true, neutral: true, ok: true }, JSON.stringify(m));
+    assert.deepEqual([m.mute.ax.rest, m.mute.ax.pressed], ['Mute microphone', 'Mute microphone'], 'the glyph never reaches the accessible name');
+    assert.equal(m.end.ended.bg, m.mute.rest.bg, 'the ended Close is the resting neutral fade');
   });
   test(`MSGR-23.4 ${name}: Stories column and controls match the measured artboard dimensions`, () => {
     const m = report.measurements.stories;
