@@ -17,14 +17,14 @@ const source = await readFile(new URL('../src/renderer/story-video-media.js', im
 const read = (file) => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
 /** The page over fakes. `video` shapes the controlled decoder: its size, duration and whether it errors. */
-function hostFixture({ videoWidth = 1280, videoHeight = 720, duration = 9, fail = false, noFrameCallback = false } = {}) {
+function hostFixture({ videoWidth = 1280, videoHeight = 720, duration = 9, fail = false, noFrameCallback = false, readyState = 4 } = {}) {
   const listeners = {}, posted = [], blobs = [], revoked = [], videos = [], counts = { urls: 0 };
   let clock = 0;
   const window = { addEventListener: (name, fn) => { listeners[name] = fn; } };
   const port = { posted, closed: false, onmessage: null, onmessageerror: null, start() {}, close() { port.closed = true; }, postMessage: (v, t) => posted.push({ v, t }) };
   class Blob { constructor(parts, options) { this.copy = parts.map((p) => Buffer.from(p)); this.type = options?.type; blobs.push(this); } }
   const makeVideo = () => {
-    const v = { paused: true, muted: false, currentTime: 1.5, duration, videoWidth, videoHeight, plays: 0, removed: false, frames: [], onloadedmetadata: null, onerror: null, onended: null };
+    const v = { paused: true, muted: false, currentTime: 1.5, readyState, duration, videoWidth, videoHeight, plays: 0, removed: false, frames: [], onloadedmetadata: null, onloadeddata: null, onerror: null, onended: null };
     Object.defineProperty(v, 'src', { set(url) { v.url = url; queueMicrotask(() => (fail ? v.onerror?.() : v.onloadedmetadata?.())); } });
     v.play = async () => { v.paused = false; v.plays++; };
     v.pause = () => { v.paused = true; };
@@ -103,6 +103,7 @@ test('MSGR-23.25 host: a valid MP4 reaches the controlled decoder; ready carries
   assert.equal(h.videos[0].muted, true);
 });
 
+// MSGR-11.275-DESKTOP nit 4: after `ready` the host posts ONE poster frame (message 2); every later message index below counts it.
 test('MSGR-23.25 review F3: load starts the video MUTED and PAUSED; only a play command starts playback and the frame loop (once)', async () => {
   const h = hostFixture();
   h.accept();
@@ -110,15 +111,15 @@ test('MSGR-23.25 review F3: load starts the video MUTED and PAUSED; only a play 
   const ready = await h.next(1);
   const video = h.videos[0];
   assert.deepEqual([ready.state, ready.paused, ready.muted], ['ready', true, true], 'ready answers the paused, muted state');
-  assert.deepEqual([video.plays, video.muted, video.frames.length], [0, true, 0], 'no sound, no playback and no frame before the viewer says so');
+  assert.deepEqual([video.plays, video.muted, video.frames.length], [0, true, 0], 'no sound, no playback and one poster frame, but no frame loop, before the viewer says so');
   h.command('unmute');
-  assert.deepEqual([(await h.next(2)).muted, video.plays], [false, 0]);
+  assert.deepEqual([(await h.next(3)).muted, video.plays], [false, 0]);
   h.command('play');
-  assert.deepEqual([(await h.next(3)).paused, video.plays, video.frames.length], [false, 1, 1], 'play starts the frame loop');
+  assert.deepEqual([(await h.next(4)).paused, video.plays, video.frames.length], [false, 1, 1], 'play starts the frame loop');
   h.command('pause');
-  await h.next(4);
-  h.command('play');
   await h.next(5);
+  h.command('play');
+  await h.next(6);
   assert.equal(video.frames.length, 1, 'a second play does not start a second frame loop');
 });
 
@@ -126,24 +127,24 @@ test('MSGR-23.25 host: frames are bounded by the edge and the rate, carry exact 
   const h = hostFixture();
   h.accept();
   h.command('load', { bytes: Uint8Array.from(mp4()) });
-  await h.next(1);
+  await h.next(2); // the ready reply and the poster frame
   h.command('play');
-  await h.next(2);
+  await h.next(3);
   const video = h.videos[0];
   assert.equal(video.frames.length, 1, 'one video-frame callback is pending');
   h.tick(100); video.frames.shift()();
-  const first = await h.next(3);
-  assert.deepEqual([first.kind, first.seq, first.width, first.height, first.position, first.rgba.byteLength], ['frame', 1, 720, 405, 1500, 720 * 405 * 4]);
+  const first = await h.next(4);
+  assert.deepEqual([first.kind, first.seq, first.width, first.height, first.position, first.rgba.byteLength], ['frame', 2, 720, 405, 1500, 720 * 405 * 4]);
   assert.ok(first.rgba instanceof Uint8Array);
-  assert.equal(h.posted[2].t.length, 1);
-  assert.equal(h.posted[2].t[0], first.rgba.buffer, 'the buffer is TRANSFERRED, not copied');
+  assert.equal(h.posted[3].t.length, 1);
+  assert.equal(h.posted[3].t[0], first.rgba.buffer, 'the buffer is TRANSFERRED, not copied');
   assert.ok(storyVideoMessage(first) !== null);
   h.tick(10); video.frames.shift()();
-  assert.equal(h.posted.length, 3, 'a frame 10 ms after the last is skipped (at most 30 a second)');
+  assert.equal(h.posted.length, 4, 'a frame 10 ms after the last is skipped (at most 30 a second)');
   video.currentTime = 99; // past the decoded duration
   h.tick(40); video.frames.shift()();
-  const third = await h.next(4);
-  assert.deepEqual([third.seq, third.position], [2, 9000], 'seq counts posted frames; position is clamped to the duration');
+  const third = await h.next(5);
+  assert.deepEqual([third.seq, third.position], [3, 9000], 'seq counts posted frames; position is clamped to the duration');
   assert.equal(video.frames.length, 1, 'the loop keeps asking');
 });
 
@@ -151,17 +152,49 @@ test('MSGR-23.25 host: play, pause, mute and unmute drive the video and answer i
   const h = hostFixture();
   h.accept();
   h.command('load', { bytes: Uint8Array.from(mp4()) });
-  await h.next(1);
+  await h.next(2);
   const video = h.videos[0];
   h.command('pause');
-  assert.deepEqual([(await h.next(2)).state, video.paused, h.posted[1].v.paused], ['ok', true, true]);
+  assert.deepEqual([(await h.next(3)).state, video.paused, h.posted[2].v.paused], ['ok', true, true]);
   h.command('mute');
-  assert.deepEqual([(await h.next(3)).muted, video.muted], [true, true]);
+  assert.deepEqual([(await h.next(4)).muted, video.muted], [true, true]);
   h.command('play');
-  assert.deepEqual([(await h.next(4)).paused, video.paused], [false, false]);
+  assert.deepEqual([(await h.next(5)).paused, video.paused], [false, false]);
   h.command('unmute');
-  assert.deepEqual([(await h.next(5)).muted, video.muted], [false, false]);
-  for (const n of [2, 3, 4, 5]) assert.ok(storyVideoMessage(h.posted[n - 1].v) !== null);
+  assert.deepEqual([(await h.next(6)).muted, video.muted], [false, false]);
+  for (const n of [3, 4, 5, 6]) assert.ok(storyVideoMessage(h.posted[n - 1].v) !== null);
+});
+
+test('MSGR-11.275 N4 host: ready is followed by exactly ONE poster frame (seq 1, the load position), still muted and paused, with no play and no frame loop', async () => {
+  const h = hostFixture();
+  h.accept();
+  h.command('load', { bytes: Uint8Array.from(mp4()) });
+  await h.next(2);
+  const [ready, poster] = [h.posted[0].v, h.posted[1].v];
+  assert.deepEqual([ready.kind, ready.state, ready.paused, ready.muted], ['reply', 'ready', true, true], 'the reply comes FIRST: main reads an earlier frame as unsolicited');
+  assert.deepEqual([poster.kind, poster.seq, poster.position, poster.width, poster.height, poster.rgba.byteLength], ['frame', 1, 1500, 720, 405, 720 * 405 * 4]);
+  assert.ok(poster.rgba.every((n) => n === 7), 'the exact pixels drawn');
+  assert.equal(h.posted[1].t[0], poster.rgba.buffer, 'transferred');
+  assert.ok(storyVideoMessage(poster) !== null, 'main accepts exactly this frame');
+  const video = h.videos[0];
+  assert.deepEqual([video.plays, video.paused, video.muted, video.frames.length, h.posted.length], [0, true, true, 0, 2], 'no play, no frame callback registered, nothing else posted');
+});
+
+test('MSGR-11.275 N4 host: a video without current data waits for loadeddata before it answers ready, and an error there is a decode refusal', async () => {
+  const h = hostFixture({ readyState: 1 });
+  h.accept();
+  h.command('load', { bytes: Uint8Array.from(mp4()) });
+  for (let turn = 0; turn < 2000 && typeof h.videos[0]?.onloadeddata !== 'function'; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(typeof h.videos[0]?.onloadeddata, 'function', 'the host is waiting for loadeddata');
+  assert.equal(h.posted.length, 0, 'not ready, no frame yet');
+  h.videos[0].onloadeddata();
+  assert.deepEqual([(await h.next(2)) && h.posted[0].v.state, h.posted[1].v.kind], ['ready', 'frame']);
+  const bad = hostFixture({ readyState: 1 });
+  bad.accept();
+  bad.command('load', { bytes: Uint8Array.from(mp4()) });
+  for (let turn = 0; turn < 2000 && typeof bad.videos[0]?.onloadeddata !== 'function'; turn++) await new Promise((resolve) => setImmediate(resolve));
+  bad.videos[0].onerror();
+  assert.deepEqual([(await bad.next(1)).state, bad.posted.length, bad.port.closed], ['decode', 1, true], 'no frame after a refusal');
 });
 
 test('MSGR-23.25 host: a malformed, unsolicited or out-of-order command disposes the host without an answer', async () => {
@@ -187,10 +220,10 @@ test('MSGR-23.25 host: the video\'s natural end is reported once, then everythin
   const h = hostFixture();
   h.accept();
   h.command('load', { bytes: Uint8Array.from(mp4()) });
-  await h.next(1);
+  await h.next(2); // ready, then the poster frame
   const video = h.videos[0];
   video.onended();
-  const ended = await h.next(2);
+  const ended = await h.next(3);
   assert.deepEqual({ ...ended }, { v: protocol, kind: 'ended', generation: 1 });
   assert.ok(storyVideoMessage(ended) !== null);
   assert.deepEqual([h.port.closed, video.removed, h.revoked.length, video.paused], [true, true, 1, true]);

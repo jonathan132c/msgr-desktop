@@ -91,6 +91,8 @@
     v.preload = 'auto'; v.playsInline = true; v.muted = true; v.disablePictureInPicture = true; v.disableRemotePlayback = true;
     video = v;
     await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error()); v.src = url; });
+    // MSGR-11.275 nit 4: wait for the first frame's data, so the poster frame posted after `ready` is a picture (a hang here is bounded by main's deadline).
+    if (v.readyState < 2) await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error()); });
     const seconds = v.duration, longEdge = Math.max(v.videoWidth, v.videoHeight);
     if (dead || !Number.isFinite(seconds) || seconds <= 0 || seconds > maxSeconds + 1 || !(longEdge > 0) || longEdge > 8192 || !(v.videoWidth > 0) || !(v.videoHeight > 0)
       || typeof v.requestVideoFrameCallback !== 'function') throw new Error();
@@ -113,7 +115,9 @@
       || Object.keys(q).sort().join() !== ['v', 'id', 'generation', 'command', ...fields].sort().join()) { dispose(); return; }
     generation = q.generation; lastId = q.id; pending = true;
     try {
-      if (q.command === 'load') { if (await load(q)) reply(q.id, 'ready'); }
+      // MSGR-11.275 nit 4: ONE poster frame (seq 1, the load position) right after `ready` (never before it: main reads an earlier frame as
+      // unsolicited), still muted and paused, so a story held before it loaded shows its first picture. The frame loop starts on the first play.
+      if (q.command === 'load') { if (await load(q)) { reply(q.id, 'ready'); try { postFrame(); } catch { dispose(); } } }
       else {
         if (!video) throw new Error();
         if (q.command === 'play') { await video.play(); if (!pumping) { pumping = true; pump(); } } // the frame loop starts once, on the first play
