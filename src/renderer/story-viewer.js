@@ -214,8 +214,9 @@
     if (rowRef === null) return;
     if (event.key === 'ArrowLeft') { event.preventDefault(); prev(); }
     else if (event.key === 'ArrowRight') { event.preventDefault(); next(); }
-    // Space on a focused button is that button's own activation (Next story, Mute, ...), never a second pause toggle.
-    else if (event.key === ' ' && event.target?.tagName !== 'BUTTON') { event.preventDefault(); setPaused(!paused); }
+    // Space pauses even on a focused button (Chromium focuses a clicked one); preventDefault stops that button's own activation, so
+    // it is ONE toggle. Only an item of the open More menu keeps Space as its activation.
+    else if (event.key === ' ' && !(at?.getAttribute?.('role') === 'menuitem' && !menu.hidden)) { event.preventDefault(); setPaused(!paused); }
     else if (event.key === 'm' || event.key === 'M') toggleMute();
   });
   document.addEventListener('visibilitychange', () => {

@@ -154,6 +154,26 @@ test('MSGR-23.13 AC5: Space stops progress until Space again; reduced motion adv
   assert.match(css, /\.ds-run \{ transform-origin: left; animation: ds-fill var\(--dsv-run\) linear forwards; \}/);
 });
 
+test('MSGR-23.13 round 3 R1: Space pauses even while a button has focus (after a mouse click), never activating that button', async () => {
+  const { ui } = await viewing();
+  // Chromium focuses a clicked button, so Space then arrives targeted at it: Next story, Pause itself, or a story list row.
+  const row = ui.dom.element('button', { id: 'quartz-story-row' }); ui.body.appendChild(row);
+  let presses = 0;
+  for (const target of [ui.by('story-next'), ui.by('story-pause'), row]) {
+    const before = ui.by('story-pause').getAttribute('aria-pressed');
+    const event = await ui.key(' ', { target });
+    assert.equal(event.defaultPrevented, true, `Space on #${target.id} is the viewer's pause, not the button's own activation`);
+    assert.notEqual(ui.by('story-pause').getAttribute('aria-pressed'), before, `Space on #${target.id} toggled pause once`);
+    presses += 1;
+  }
+  assert.equal(presses, 3);
+  assert.equal(subtitle(ui), '2 h ago · 2 of 3', 'Space on a focused Next story moved no story');
+  ui.by('story-menu').hidden = false;
+  const before = ui.by('story-pause').getAttribute('aria-pressed');
+  assert.equal((await ui.key(' ', { target: ui.by('story-go-chat') })).defaultPrevented, false, 'an open menu item keeps Space as its activation');
+  assert.equal(ui.by('story-pause').getAttribute('aria-pressed'), before);
+});
+
 test('MSGR-23.13 AC5 regression: Space / arrows typed into the New story dialog over a playing story stay the field\'s', async () => {
   const { ui } = await viewing();
   // story-compose.js opens #story-compose over the Stories view without changing body[data-view]; the story keeps playing behind it.

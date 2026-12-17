@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "f2bcbaec50a90f1ed0aa0dd02995e2baf07b24511e293f1963ed2e3a694c5f10",
-  "startedAt": "2026-12-17T04:18:43.465Z",
+  "sourceDigest": "f94e7afb86b63c1e8c4f8e695ef553fa5847ad18851dde852bf1c75f09bc899d",
+  "startedAt": "2026-12-17T06:32:26.742Z",
   "result": "pass",
   "checks": [
     {
@@ -4316,7 +4316,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0032744, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.003344, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -33550,7 +33550,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0032744, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.003344, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
