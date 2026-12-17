@@ -12,6 +12,7 @@ import { storyViewerBoundary } from '../dist/main/stories-viewer-boundary.js';
 import { dispatchCapability } from '../dist/main/security.js';
 import { alice, messagesFixture } from './fixtures/messages/harness.mjs';
 import { entry, sealedPhoto, stored, viewerState } from './fixtures/stories/viewer.mjs';
+import { fakeVideoHost } from './fixtures/stories/video-host.mjs';
 
 const hour = 3_600_000, now = 1_800_000_000_000;
 const mara = '11111111-1111-4111-8111-111111111111';
@@ -28,7 +29,7 @@ test('MSGR-23.13 AC4: showing a story marks it viewed locally and ZERO envelopes
       await f.deliver([await f.frame(a, textStory(at - (3 - i) * hour, body), { type: 'story' })]);
     }
     await f.settled('stories received');
-    const viewer = createStoryViewer({ stories: () => f.stories, now: () => f.h.clock.now, members: () => f.h.chats.members(), media: { view: async () => assert.fail('no media') },
+    const viewer = createStoryViewer({ stories: () => f.stories, now: () => f.h.clock.now, members: () => f.h.chats.members(), video: fakeVideoHost().video, media: { view: async () => assert.fail('no media') },
       download: async () => assert.fail('no download'), allowed: () => true, open: async () => assert.fail('no open'), monotonic: () => 0 });
     const handlers = { ...f.handlers, ...storyViewerBoundary(() => viewer) };
     const call = (channel, payload) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload });
@@ -65,7 +66,7 @@ test('MSGR-23.13: a row plays oldest first from its first unviewed story; kinds,
   const video = await v.call('stories.view', { ref, index: 2 });
   assert.deepEqual([video.kind, video.duration, video.body, video.font, video.background, video.caption], ['video', 12_000, '', '', '', 'Clip'], 'a video bar runs over its pointer duration');
   assert.deepEqual(await v.call('stories.media', { storyRef: video.storyRef }), { schemaVersion: 1, state: 'video', width: 0, height: 0, rgba: '' });
-  assert.equal(v.downloads.length, 0, 'a video is never fetched (named gap: no isolated video decoder)');
+  assert.equal(v.downloads.length, 0, 'stories.media never fetches a video: it goes through stories.video (MSGR-23.25), which closed the old named gap');
   assert.equal((await v.call('stories.view', { ref, index: 3 })).found, false);
   assert.equal((await v.call('stories.open', { ref: 'f'.repeat(32) })).found, false);
 });
@@ -117,7 +118,7 @@ test('MSGR-23.13 round 2 R2: stories.media is latest-wins: a queued read the vie
   const begun = new Promise((resolve) => { started = resolve; }), held = new Promise((resolve) => { release = resolve; });
   const fetched = [], decoded = [];
   // The first download is held open (a slow relay) until the newer asks are queued behind it; the worker answers a 1 x 1 rendition.
-  const viewer = createStoryViewer({ stories: () => v.stories, now: () => v.clock.now,
+  const viewer = createStoryViewer({ stories: () => v.stories, now: () => v.clock.now, video: fakeVideoHost().video,
     download: async () => { fetched.push(fetched.length); if (fetched.length === 1) { started(); await held; } return Buffer.from(photo.sealed); },
     media: { view: async (bytes) => { decoded.push(bytes.length); return { ok: true, view: { width: 1, height: 1, rgba: new Uint8Array(4) } }; } },
     allowed: () => true, open: async () => {}, monotonic: () => 0 });
@@ -141,7 +142,7 @@ test('MSGR-23.13 round 3 T1: a newer stories.media ask aborts the superseded dow
   const signals = [], starts = [], releases = [];
   const startedAt = (n) => new Promise((resolve) => { starts[n] = resolve; });
   const aStarted = startedAt(0), bStarted = startedAt(1);
-  const viewer = createStoryViewer({ stories: () => v.stories, now: () => v.clock.now,
+  const viewer = createStoryViewer({ stories: () => v.stories, now: () => v.clock.now, video: fakeVideoHost().video,
     download: async (_id, _size, signal) => {
       const n = signals.push(signal) - 1;
       starts[n]?.();

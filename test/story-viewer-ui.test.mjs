@@ -9,7 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadStoriesUi } from './fixtures/stories/stories-ui.mjs';
-import { sealedPhoto, stored } from './fixtures/stories/viewer.mjs';
+import { sealedPhoto, sealedVideo, stored } from './fixtures/stories/viewer.mjs';
+import { fakeVideoHost } from './fixtures/stories/video-host.mjs';
 import { storiesNamespace, storyRecordId } from '../dist/main/stories.js';
 import { createStoryViewer } from '../dist/main/stories-viewer.js';
 import { storyViewerBoundary } from '../dist/main/stories-viewer-boundary.js';
@@ -30,13 +31,13 @@ const seed = [
 
 // `view`: the isolated worker's answer (absent = a controlled crash); `reveal`: the window media protection (media-protection.ts
 // revealAllowed()), read by the viewer's media path and by the protection-only attachments.thumbnail form (messageRef '').
-async function viewing({ stories = seed, reduced = false, sealed = null, view = null, reveal = () => true } = {}) {
+async function viewing({ stories = seed, reduced = false, sealed = null, view = null, reveal = () => true, host = fakeVideoHost() } = {}) {
   const opened = [], views = [];
   // The conversation header ui.js writes when a chat row opens ("Go to chat").
   const workspaceIds = ['conversation-avatar', 'conversation-name', 'conversation-verified', 'conversation-timer-line', 'conversation-timer', 'conversation-call',
     'conversation-pinned', 'conversation-pinned-text', 'conversation-pinned-count', 'composer-field', 'details-title'];
   const ui = await loadStoriesUi({ seed: stories, titles, now: NOW, reduced, workspaceIds, viewer: ({ stories: service, clock }) => ({ ...storyViewerBoundary(((one) => () => one)(createStoryViewer({
-    stories: () => service, now: () => clock.now, members: () => [{ row: { ref: maraChat, kind: 'direct' }, aci: mara, groupId: null }],
+    stories: () => service, now: () => clock.now, members: () => [{ row: { ref: maraChat, kind: 'direct' }, aci: mara, groupId: null }], video: host.video,
     download: async () => { if (!sealed) throw new Error('controlled transport failure'); return Buffer.from(sealed); },
     // The isolated worker is not in this harness: a reached worker is recorded and answers `view` or a controlled crash (`failed`).
     media: { view: async (bytes) => { views.push(bytes.length); if (!view) throw new Error('controlled worker crash'); return view(); } }, allowed: () => reveal(),
@@ -54,7 +55,7 @@ async function viewing({ stories = seed, reduced = false, sealed = null, view = 
   ui.by('story-picture').getContext = () => ({ putImageData: (img) => painted.push([...img.data]), clearRect: (...box) => wiped.push(box) });
   await ui.link();
   ui.click(ui.by('rail-stories')); await ui.idle('Stories opened');
-  return { ui, opened, views, chatRow: row, painted, wiped };
+  return { ui, opened, views, chatRow: row, painted, wiped, host };
 }
 const subtitle = (ui) => ui.by('story-subtitle').textContent;
 const current = (ui) => [...ui.rows('stories-new'), ...ui.rows('stories-viewed')].filter((b) => b.getAttribute('aria-current') === 'true')
@@ -235,9 +236,12 @@ test('MSGR-23.13 AC7: Close stories returns to Chats; the hint row has no R repl
   assert.equal(again.body.dataset.view, 'workspace');
 });
 
-test('MSGR-23.13 AC8: a video bar runs over its duration and M toggles its sound state; for text M changes nothing; font, background and the link chip', async () => {
-  const video = sealedPhoto({ contentType: 'video/mp4', duration: 12_000 });
-  const { ui, opened } = await viewing({ stories: [
+// MSGR-23.25 SUPERSEDES this pin's old named gap on purpose (it is not deleted): a video used to run its bar over the POINTER's duration
+// with no picture or sound; it now plays in main's private host and its bar runs over the DECODED duration (the host answers 9000 for a
+// pointer that says 12 000). The playback behaviour itself is test/story-video-ui.test.mjs.
+test('MSGR-23.13 AC8: a video bar runs over its decoded duration and M toggles its sound state; for text M changes nothing; font, background and the link chip', async () => {
+  const video = sealedVideo({ duration: 12_000 });
+  const { ui, opened } = await viewing({ sealed: video.sealed, stories: [
     stored({ authorAci: mara, timestamp: NOW - 3 * hour, body: 'mono body', font: 'mono', background: '#A8325E', link: 'https://example.org/rally' }),
     stored({ authorAci: mara, timestamp: NOW - 2 * hour, attachment: video.pointer, caption: 'Clip' })] });
   assert.deepEqual([ui.by('story-stage').style.backgroundColor, ui.by('story-view-text').dataset.font], ['#A8325E', 'mono'], 'its own background and font');
@@ -251,15 +255,15 @@ test('MSGR-23.13 AC8: a video bar runs over its duration and M toggles its sound
   await ui.key('ArrowRight');
   assert.equal(ui.by('story-viewer').dataset.kind, 'video');
   assert.equal(ui.by('story-stage').style.backgroundColor, '', 'a video falls back to the theme\'s stage');
-  assert.equal(ui.by('story-bars').children[1].children[0].dataset.duration, '12000', 'the bar runs over the video\'s duration');
+  assert.equal(ui.by('story-bars').children[1].children[0].dataset.duration, '9000', 'the bar runs over the video\'s DECODED duration, not the pointer\'s 12 000');
   await ui.key('M');
   assert.deepEqual([ui.by('story-viewer').dataset.muted, ui.by('story-mute').getAttribute('aria-pressed')], ['true', 'true']);
   await ui.key('m');
   assert.deepEqual([ui.by('story-viewer').dataset.muted, ui.by('story-mute').getAttribute('aria-pressed')], [undefined, 'false']);
-  await ui.elapse(11_999);
+  await ui.elapse(8_999);
   assert.equal(subtitle(ui), '2 h ago · 2 of 2');
   await ui.elapse(1);
-  assert.equal(ui.by('story-viewer').dataset.state, 'empty', '12 s later (its duration) the last story ended');
+  assert.equal(ui.by('story-viewer').dataset.state, 'empty', '9 s later (its decoded duration) the last story ended');
 });
 
 test('MSGR-23.13 AC9: the stage is named by the story text or "Photo"/"Video" plus caption; bars are aria-hidden; every control is a button', async () => {
