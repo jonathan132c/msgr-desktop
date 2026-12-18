@@ -1,0 +1,69 @@
+# Blackboard contract record for MSGR-23.7-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# The story viewer's PRIVATE reply and reaction on desktop: a Reply field (R focuses it, Enter sends) and three React buttons that send
+# ONE 1:1 envelope to the story's author, plus the conversation rows both people see. The send-side bytes belong to iOS (MSGR-23.6-IOS,
+# contracts/msgr-23-6-ios.yaml: content-document-text-story-context, content-document-reaction-story); msgr-android MSGR-23.5-ANDROID
+# reads the same vectors. This record DECLARES the two optional fields desktop now writes and reads: text.storyContext and reaction.story,
+# with their vectors story-reply (162 bytes, padded 320) and story-reaction (185 bytes, padded 320), checked in to docs/content-schema.md.
+# test/story-reply-contract.test.mjs pins this record to the production codec (encodeText / encodeReaction reproduce both vectors byte
+# for byte; decodePeerDocument round-trips them and refuses the producers' bad shapes) and compares docs/content-schema.md to the Android
+# sibling checkout and to the retained iOS snapshot (test/fixtures/stories/ios-content-schema-23-6.md, pinned by git blob).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in src/main/security.ts
+# (shapes in src/main/stories-security.ts) in agreement.
+key: MSGR-23.7-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, schemaVersion 1):
+#   stories.reply {storyRef, text} -> {state queued | waiting | held | unsupported | unavailable}: ONE 1:1 text to the story author's aci with
+#     storyContext {authorAci, timestamp}; a group story's reply goes to the author, never the group.
+#   stories.react {storyRef, emoji} -> {state ...}: ONE 1:1 reaction with story: true; emoji is one of the three the viewer offers.
+# MSGR-23.13-DESKTOP's stories.view answer is WIDENED here (its record is unchanged): it also carries replyName (the field's placeholder,
+# "Reply to <first name>…", built in main) and canReply (the author has a direct chat or an offered contact and is not blocked).
+exposedSurface:
+  capabilities:
+    - stories.reply
+    - stories.react
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Desktop is a send-side CO-WRITER of fields iOS owns: it exposes no new wire of its own.
+exposes: []
+dependsOn:
+- name: content-document-text-story-context
+  requires:
+    fields:
+    - kind
+    - timestamp
+    - body
+    - storyContext
+    - storyContext.authorAci
+    - storyContext.timestamp
+    vectors:
+    - story-reply
+- name: content-document-reaction-story
+  requires:
+    fields:
+    - kind
+    - targetTimestamp
+    - targetAuthorAci
+    - emoji
+    - remove
+    - story
+    vectors:
+    - story-reaction
+
+sendSide:
+  textFieldOrder: 'canonicalJson sorted keys at every level (body, kind, storyContext {authorAci, timestamp}, timestamp, v), as iOS writes them; a text without storyContext keeps its bytes'
+  reactionFieldOrder: 'canonicalJson sorted keys (emoji, kind, remove, story, targetAuthorAci, targetTimestamp, timestamp, v); `story` is written ONLY when true, so every message reaction keeps its bytes'
+  vectors: 'story-reply (bytes=162 padded=320), story-reaction (bytes=185 padded=320): src/main/messages-codec.ts encodeText(..., storyContext) / encodeReaction(..., story) reproduce them byte for byte'
+  readSide: 'a present storyContext that is not {authorAci: lowercase uuid, timestamp: integer}, or a non-boolean story, makes the document Unsupported (decodePeerDocument null); an absent story reads false'
+  envelope: 'ONE document sealed per device of the author by the native libsignal peer sessions and queued as ONE PUT /v1/messages/<authorAci> outbox entry (a message- id) via messages.ts pinLane().queue; a group story reply NEVER takes the group sender-key path (zero PUT /v1/groups/<id>/messages, zero sender-key hand-offs)'
+  privacy: 'viewing a story sends nothing; only an explicit Enter in the field or a click on a React button sends; a blocked author or this account''s own aci is unsupported with nothing written; nothing about a reply or reaction (names, text, emoji, acis, keys) is logged'
+receiveSide:
+  keeps: 'a receiver keeps storyContext / story only when they name THIS account as the story author: a text with another author''s storyContext is stored as a plain text; a story reaction naming another author is dropped (unsupported); a story reaction is never a reactions-table entry and never a reaction notification'
+  rows: 'text row: stored `story` {authorAci, timestamp, excerpt} beside the text; a story reaction: ONE system (notice) row "<Name> reacted <emoji> to your story" under id system-story-reaction:<reactor>:<its timestamp>, so a replay writes nothing more; the sender''s own reaction row reads "You reacted <emoji> to <Name>''s story"'
+  quoteWords: 'read time (messages.list quoteState `story`, never navigable): sender copy "Story · <first line | Photo | Video>"; received copy "Your story · <excerpt>" while this computer still holds that own story unexpired, else "Story no longer available" (expired by the clock or deleted by Stories off alike)'
+stored:
+  format: 'msgr-message-history/1 gains the optional text-slot field `story` {authorAci, timestamp, excerpt} (key order: after quote / viewOnce, before editedAt); a slot without it reads exactly as before; readers: search.ts, history-import.ts, scripts/history-contract-receipts.mjs'
+
+namedGaps: 'the reply''s sentSync to this account''s other devices is the PUBLISHED text WITHOUT storyContext (msgr-linked-account-state-v1''s sentSync text is closed), and a story reaction sends no sentSync (the story is not a message the phone holds); a reply to a story this computer never held (posted from the phone) reads "Story no longer available" at once; iOS may send a sentSync carrying storyContext, which the strict account-state reader refuses (existing cross-repo gap); the artboard draws no photo / video layout under the reply bar (the caption is raised above it)'
+deferredObservations: 'NOT established here: a live phone round trip (an MSGR-23.5 / 23.6 build replying to or reacting to a story posted from this computer, and this computer replying to a phone story) over the real relay, and the measured Tab / focus-ring / held-progress run in the packaged window (docs/manual-tests.md MSGR-23.7, PENDING)'
+designArtboard: subprojects/boards/MSGR/design/msgr/DesktopStories.dc.html

@@ -9,7 +9,7 @@ import { callEndReasons, callStates } from './call.js';
  * bounded RGBA, validated by profile-security.ts's boundedProfileView): no aci, call id, SDP, ICE candidate, TURN credential or key.
  */
 const s = 'string', n = 'number', b = 'boolean';
-const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, revision: n });
+const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, ringback: b, revision: n });
 export const callCapabilities = Object.freeze({
   'call.status': Object.freeze({ request: Object.freeze({}), response: callView }),
   'call.place': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, placed: b, state: s }) }),
@@ -19,7 +19,7 @@ export const callCapabilities = Object.freeze({
   'call.peer': Object.freeze({ request: Object.freeze({}),
     response: Object.freeze({ schemaVersion: n, state: s, width: n, height: n, rgba: s, found: b, name: s, about: s, members: n, sharedName: s, username: s, allowsShots: b, revision: n }) }),
 } as const);
-type CallStatusView = { schemaVersion: number; state: string; reason: string; incoming: boolean; muted: boolean; revision: number };
+type CallStatusView = { schemaVersion: number; state: string; reason: string; incoming: boolean; muted: boolean; ringback: boolean; revision: number };
 export type CallPeerView = { schemaVersion: number; state: string; width: number; height: number; rgba: string; found: boolean; name: string; about: string;
   members: number; sharedName: string; username: string; allowsShots: boolean; revision: number };
 export interface CallContract {
@@ -44,13 +44,16 @@ const word = (v: unknown) => (callStates as readonly unknown[]).includes(v);
 export function callRequestOk(channel: string, payload: Record<string, unknown>): boolean {
   return channel !== 'call.place' || rowRef(payload.ref);
 }
-/** Response bounds: schema version 1, a closed state word, a reason exactly when ended. call.peer is bounded by profile-security.ts. */
+/** Response bounds: schema version 1, a closed state word, a reason exactly when ended; MSGR-15.17-DESKTOP: `ringback` a boolean that is
+ * true only while an outgoing call is `calling` (any other state or an incoming call claiming it is refused whole).
+ * call.peer is bounded by profile-security.ts. */
 export function callResponseOk(channel: string, value: Record<string, unknown>): boolean {
   if (value.schemaVersion !== 1 || channel === 'call.peer') return value.schemaVersion === 1;
   if (channel === 'call.mute') return true;
   if (!word(value.state)) return false;
   if (channel !== 'call.status') return true;
   return Number.isSafeInteger(value.revision) && Number(value.revision) >= 0
+    && typeof value.ringback === 'boolean' && (value.ringback === false || (value.state === 'calling' && value.incoming === false))
     && (value.state === 'ended' ? (callEndReasons as readonly unknown[]).includes(value.reason) : value.reason === '');
 }
 

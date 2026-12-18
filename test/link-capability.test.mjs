@@ -120,7 +120,9 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
     // MSGR-15.6-DESKTOP: Add members' name filter ('group-add-filter', below, in the page-level dialog hidden in the markup) filters already-offered names locally.
     ['picker-filter', 'group-create-name', 'group-create-filter', 'search-field', 'chat-search-field', 'nickname-field', 'group-edit-name', 'group-edit-about',
       // MSGR-15.5-DESKTOP: the admin-only invite link's readonly, selectable display field (no typed text), inside the details panel.
-      'group-invite-link', 'onboarding-name',
+      'group-invite-link',
+      // MSGR-23.7-DESKTOP: the story viewer's Reply field, inside the workspace's #story-viewer (shown once linked); it leaves only through stories.reply.
+      'story-reply', 'onboarding-name',
       // MSGR-15.1-DESKTOP: onboarding step 2's profile fields, inside the hidden #onboarding section (asserted below).
       'ob-profile-first', 'ob-profile-last', 'ob-profile-about', 'diagnostics-opt-in',
       // MSGR-20.6-DESKTOP: Settings > Sounds' Message sounds checkbox, outside the link screen; it cannot carry typed text.

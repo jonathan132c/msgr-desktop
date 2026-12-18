@@ -1,0 +1,329 @@
+# MSGR-11.275-DESKTOP pre-fix red run.
+# Base: e072f3493a51409cd698658f93f438060092429c (git archive); overlaid tests only: test/story-video-nits.test.mjs, test/story-video-host.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs, test/fixtures/stories/viewer.mjs, test/fixtures/stories/video-host.mjs, test/fixtures/stories/mp4.mjs, test/fixtures/stories/stories-ui.mjs, test/fixtures/stories/state.mjs, test/fixtures/attachments/harness.mjs.
+# Command: node --test test/story-video-nits.test.mjs test/story-video-host.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 4 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-11.275 N1
+#   MSGR-11.275 N2
+#   MSGR-11.275 N4
+#   MSGR-11.275 N5
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✔ MSGR-23.25 host: no ftyp first is refused before anything is allocated (3.9695ms)
+✔ MSGR-23.25 host: nesting deeper than 8 levels is refused before anything is allocated (0.701459ms)
+✔ MSGR-23.25 host: two video tracks is refused before anything is allocated (0.481333ms)
+✔ MSGR-23.25 host: no video track is refused before anything is allocated (0.403584ms)
+✔ MSGR-23.25 host: two audio tracks is refused before anything is allocated (0.492791ms)
+✔ MSGR-23.25 host: a movie fragment is refused before anything is allocated (0.433792ms)
+✔ MSGR-23.25 host: a compressed movie box is refused before anything is allocated (0.519292ms)
+✔ MSGR-23.25 host: an encrypted sample description is refused before anything is allocated (0.506958ms)
+✔ MSGR-23.25 host: an unknown codec is refused before anything is allocated (0.5165ms)
+✔ MSGR-23.25 host: a duration over 600 s is refused before anything is allocated (0.520167ms)
+✔ MSGR-23.25 host: a truncated box is refused before anything is allocated (0.40625ms)
+✔ MSGR-23.25 host: a 64-bit box size is refused before anything is allocated (0.657958ms)
+✔ MSGR-23.25 host: more than 100 MiB is refused before the container is read (7.061708ms)
+✔ MSGR-23.25 host: a valid MP4 reaches the controlled decoder; ready carries its duration and the frame size scaled to 720; the bytes are erased (0.825292ms)
+✖ MSGR-23.25 review F3: load starts the video MUTED and PAUSED; only a play command starts playback and the frame loop (once) (29.872042ms)
+✖ MSGR-23.25 host: frames are bounded by the edge and the rate, carry exact RGBA bytes, are transferred, and positions never pass the duration (28.291416ms)
+✖ MSGR-23.25 host: play, pause, mute and unmute drive the video and answer its own state (28.063125ms)
+✖ MSGR-11.275 N4 host: ready is followed by exactly ONE poster frame (seq 1, the load position), still muted and paused, with no play and no frame loop (30.007584ms)
+✖ MSGR-11.275 N4 host: a video without current data waits for loadeddata before it answers ready, and an error there is a decode refusal (28.764292ms)
+✔ MSGR-23.25 host: a malformed, unsolicited or out-of-order command disposes the host without an answer (1.789083ms)
+✖ MSGR-23.25 host: the video's natural end is reported once, then everything is revoked and the port closed (28.622166ms)
+✔ MSGR-23.25 host: a decoder error answers decode and disposes; pagehide revokes the URL, removes the source and closes the port (1.414042ms)
+✔ MSGR-23.25 host: the port is accepted only from the page itself, once, with the exact marker (0.308917ms)
+✔ MSGR-23.25 protocol: main accepts only exact, bounded host messages (0.141333ms)
+✔ MSGR-23.25 isolation: the private host loads exactly its page, script and own blob; nothing else (0.16675ms)
+✔ MSGR-23.25 isolation: sandboxed hidden window, one fixed in-memory partition, denied permissions, muted before destroyed, its own CSP and an empty preload (0.737709ms)
+✖ MSGR-11.275 N1: frame() answers `protected` with no pixels while media may not be revealed, even though the host was never protected (6.623291ms)
+✖ MSGR-11.275 N2: a superseded ask's digest walk is aborted: it answers none, and the next ask starts within a few turns, not after every 1 MiB slice (63.010208ms)
+✖ MSGR-11.275 N5 main: a stop reaches the host even when the story has expired, and the answer is still refused; a play on it touches nothing (1.469042ms)
+✖ MSGR-11.275 N4: Space on the story before, then the video loads while paused: its first frame is shown, nothing plays and the bar stays held (8.35325ms)
+✖ MSGR-11.275 N4: with no poster frame ever posted, a held video asks at most posterAsks (30) times, then stops asking (10.361208ms)
+✖ MSGR-11.275 N4: More options before the video is ready: the poster frame shows, no play is sent and the menu still holds the bar (4.547709ms)
+✖ MSGR-11.275 N5: a rejected stories.frame stops the host (an explicit stop, not a protection or a timer) and a fresh host is asked once the guard ticks (4.010958ms)
+✔ MSGR-11.275 N5 control: a `protected` frame wipes the picture but sends no stop (main protected the host itself) (3.991958ms)
+✖ MSGR-11.275 N3: the full re-download after a hide or a protection lift is DECLINED with its reason in the source, and behaves as before (0.271959ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 21
+ℹ fail 14
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 272.453334
+
+✖ failing tests:
+
+test at test/story-video-host.test.mjs:107:1
+✖ MSGR-23.25 review F3: load starts the video MUTED and PAUSED; only a play command starts playback and the frame loop (once) (29.872042ms)
+  AssertionError [ERR_ASSERTION]: the host posted 3 message(s)
+      at Object.next (file://<base>/test/story-video-host.test.mjs:45:12)
+      at async TestContext.<anonymous> (file://<base>/test/story-video-host.test.mjs:116:22)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-video-host.test.mjs:126:1
+✖ MSGR-23.25 host: frames are bounded by the edge and the rate, carry exact RGBA bytes, are transferred, and positions never pass the duration (28.291416ms)
+  AssertionError [ERR_ASSERTION]: the host posted 2 message(s)
+      at Object.next (file://<base>/test/story-video-host.test.mjs:45:12)
+      at async TestContext.<anonymous> (file://<base>/test/story-video-host.test.mjs:130:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-video-host.test.mjs:151:1
+✖ MSGR-23.25 host: play, pause, mute and unmute drive the video and answer its own state (28.063125ms)
+  AssertionError [ERR_ASSERTION]: the host posted 2 message(s)
+      at Object.next (file://<base>/test/story-video-host.test.mjs:45:12)
+      at async TestContext.<anonymous> (file://<base>/test/story-video-host.test.mjs:155:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-video-host.test.mjs:168:1
+✖ MSGR-11.275 N4 host: ready is followed by exactly ONE poster frame (seq 1, the load position), still muted and paused, with no play and no frame loop (30.007584ms)
+  AssertionError [ERR_ASSERTION]: the host posted 2 message(s)
+      at Object.next (file://<base>/test/story-video-host.test.mjs:45:12)
+      at async TestContext.<anonymous> (file://<base>/test/story-video-host.test.mjs:172:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-video-host.test.mjs:183:1
+✖ MSGR-11.275 N4 host: a video without current data waits for loadeddata before it answers ready, and an error there is a decode refusal (28.764292ms)
+  AssertionError [ERR_ASSERTION]: the host is waiting for loadeddata
+  + actual - expected
+  
+  + 'object'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-host.test.mjs:188:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'object',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-host.test.mjs:219:1
+✖ MSGR-23.25 host: the video's natural end is reported once, then everything is revoked and the port closed (28.622166ms)
+  AssertionError [ERR_ASSERTION]: the host posted 2 message(s)
+      at Object.next (file://<base>/test/story-video-host.test.mjs:45:12)
+      at async TestContext.<anonymous> (file://<base>/test/story-video-host.test.mjs:223:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-video-nits.test.mjs:39:1
+✖ MSGR-11.275 N1: frame() answers `protected` with no pixels while media may not be revealed, even though the host was never protected (6.623291ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   height: 1,
+  +   position: 100,
+  +   rgba: Uint8Array(8) [
+  +     1,
+  +     2,
+  +     3,
+  +     4,
+  +     5,
+  +     6,
+  +     7,
+  +     8
+  +   ],
+  -   height: 0,
+  -   position: 0,
+  -   rgba: Uint8Array(0) [],
+      schemaVersion: 1,
+  +   seq: 1,
+  +   state: 'frame',
+  +   width: 2
+  -   seq: 0,
+  -   state: 'protected',
+  -   width: 0
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-nits.test.mjs:47:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: {
+      schemaVersion: 1,
+      state: 'frame',
+      seq: 1,
+      position: 100,
+      width: 2,
+      height: 1,
+      rgba: Uint8Array(8) [
+        1, 2, 3, 4,
+        5, 6, 7, 8
+      ]
+    },
+    expected: { schemaVersion: 1, state: 'protected', seq: 0, position: 0, width: 0, height: 0, rgba: Uint8Array(0) [] },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-nits.test.mjs:56:1
+✖ MSGR-11.275 N2: a superseded ask's digest walk is aborted: it answers none, and the next ask starts within a few turns, not after every 1 MiB slice (63.010208ms)
+  AssertionError [ERR_ASSERTION]: the next ask's download started after 16 turns (the base waits one per slice, at least 16)
+      at TestContext.<anonymous> (file://<base>/test/story-video-nits.test.mjs:68:10)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processImmediate (node:internal/timers:541:9)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-video-nits.test.mjs:80:1
+✖ MSGR-11.275 N5 main: a stop reaches the host even when the story has expired, and the answer is still refused; a play on it touches nothing (1.469042ms)
+  AssertionError [ERR_ASSERTION]: stop: the host was stopped
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-nits.test.mjs:86:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-nits.test.mjs:119:1
+✖ MSGR-11.275 N4: Space on the story before, then the video loads while paused: its first frame is shown, nothing plays and the bar stays held (8.35325ms)
+  AssertionError [ERR_ASSERTION]: exactly the poster frame, once
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     2,
+  -     1,
+  -     [
+  -       1,
+  -       2,
+  -       3,
+  -       4,
+  -       5,
+  -       6,
+  -       7,
+  -       8
+  -     ]
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-nits.test.mjs:128:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ 2, 1, [Array] ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-nits.test.mjs:140:1
+✖ MSGR-11.275 N4: with no poster frame ever posted, a held video asks at most posterAsks (30) times, then stops asking (10.361208ms)
+  AssertionError [ERR_ASSERTION]: 0 asks
+      at TestContext.<anonymous> (file://<base>/test/story-video-nits.test.mjs:145:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-video-nits.test.mjs:149:1
+✖ MSGR-11.275 N4: More options before the video is ready: the poster frame shows, no play is sent and the menu still holds the bar (4.547709ms)
+  AssertionError [ERR_ASSERTION]: the poster frame is painted
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-nits.test.mjs:161:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-nits.test.mjs:168:1
+✖ MSGR-11.275 N5: a rejected stories.frame stops the host (an explicit stop, not a protection or a timer) and a fresh host is asked once the guard ticks (4.010958ms)
+  AssertionError [ERR_ASSERTION]: the host's audio ended
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/story-video-nits.test.mjs:177:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-video-nits.test.mjs:201:1
+✖ MSGR-11.275 N3: the full re-download after a hide or a protection lift is DECLINED with its reason in the source, and behaves as before (0.271959ms)
+  AssertionError [ERR_ASSERTION]: the visibilitychange handler carries the decline
+      at TestContext.<anonymous> (file://<base>/test/story-video-nits.test.mjs:206:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

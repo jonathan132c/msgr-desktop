@@ -21,7 +21,7 @@ test('MSGR-23.13: the registry gains exactly the five viewer channels, newest la
   assert.deepEqual(capabilities['stories.open'], { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', name: 'string', count: 'number', start: 'number' } });
   assert.deepEqual(capabilities['stories.view'].request, { ref: 'string', index: 'number' });
   assert.deepEqual(Object.keys(capabilities['stories.view'].response), ['schemaVersion', 'found', 'storyRef', 'kind', 'body', 'background', 'font', 'caption', 'subtitle',
-    'position', 'total', 'duration', 'hasLink', 'viewed', 'chatRef']);
+    'position', 'total', 'duration', 'hasLink', 'viewed', 'chatRef', 'replyName', 'canReply']); // MSGR-23.7-DESKTOP widened it with the reply field's placeholder and gate
   assert.deepEqual(capabilities['stories.markViewed'], { request: { storyRef: 'string' }, response: { schemaVersion: 'number', done: 'boolean' } });
   assert.deepEqual(capabilities['stories.media'], { request: { storyRef: 'string' }, response: { schemaVersion: 'number', state: 'string', width: 'number', height: 'number', rgba: 'string' } });
   assert.deepEqual(capabilities['stories.openLink'], { request: { storyRef: 'string' }, response: { schemaVersion: 'number', opened: 'boolean' } });
@@ -53,7 +53,7 @@ test('MSGR-23.13: malformed, extra or foreign requests are refused whole and nev
 test('MSGR-23.13: the dispatcher re-derives every answer: off-shape, inconsistent or identifier-carrying answers are refused', async () => {
   const call = (channel, payload, answer) => dispatchCapability({ [channel]: () => answer }, { senderUrl: entry, entrypoint: entry, channel, payload });
   const story = { schemaVersion: 1, found: true, storyRef: 'a'.repeat(32), kind: 'text', body: 'b', background: '#3E6B14', font: 'display', caption: '', subtitle: '1 h ago · 1 of 1',
-    position: 1, total: 1, duration: 5000, hasLink: false, viewed: false, chatRef: '' };
+    position: 1, total: 1, duration: 5000, hasLink: false, viewed: false, chatRef: '', replyName: 'Reply to Mara…', canReply: true };
   const view = (patch) => call('stories.view', { ref: 'b'.repeat(32), index: 0 }, { ...story, ...patch });
   assert.deepEqual(await view({}), story, 'a well-formed answer passes');
   for (const patch of [{ kind: 'audio' }, { font: 'serif' }, { background: '#FFFFFF' }, { background: 'url(https://evil.example/x)' }, { background: '' }, { position: 2 }, { position: 0 }, { duration: 0 }, { duration: 600_001 },

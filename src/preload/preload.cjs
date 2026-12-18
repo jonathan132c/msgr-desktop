@@ -75,7 +75,10 @@
 // word only, never an aci or key; the nickname syncs to this account's own devices only (MSGR-18.6-DESKTOP).
 // stories.open, stories.view, stories.markViewed, stories.media and stories.openLink are the story viewer: a row's stories by the
 // list's opaque row ref, one story by an opaque story ref, its local viewed mark, a photo's protected pixels and its link opened
-// in the default browser; never an aci, timestamp, pointer, key or URL (MSGR-23.13-DESKTOP).
+// in the default browser; never an aci, timestamp, pointer, key or URL (MSGR-23.13-DESKTOP). stories.reply and stories.react send ONE
+// 1:1 text / reaction to a story's author by that opaque story ref, only on an explicit Enter / click (MSGR-23.7-DESKTOP). stories.video,
+// stories.frame and stories.playback (MSGR-23.25-DESKTOP) play a video story: main decodes it in a private host and answers only a state
+// word and the latest decoded frame (bounded RGBA bytes); no sealed byte or compressed plaintext crosses, and no new route or port exists.
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -107,7 +110,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
   'screenshots.status', 'screenshots.set',
   'nicknames.status', 'nicknames.set',
-  'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink']);
+  'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink', 'stories.video', 'stories.frame', 'stories.playback',
+  'stories.reply', 'stories.react']);
 // The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.
 const trustedOnly = Object.freeze(['voice.recordStart', 'call.place', 'call.accept']);

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { callBoundary } from './call-boundary.js'; import { composeCall } from './call-compose.js'; import { httpsTurn, turnResponseLimit } from './call-ports.js'; import { blockedDirect } from './messages-policy.js'; // MSGR-15.9-DESKTOP: voice calls
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { aboutBoundary } from './about-boundary.js';
+import { aboutBoundary } from './about-boundary.js'; import { appIconPath, updateAppIcon } from './app-icon.js';
 import { backupsBoundary } from './backups-boundary.js';
 import { createAppearance, type AppearanceMode } from './appearance.js';
 import { appearanceBoundary } from './appearance-boundary.js';
@@ -83,7 +83,7 @@ import { storiesBoundary } from './stories-boundary.js';
 import { storyMedia } from './story-media.js';
 import { createStoryPoster } from './stories-post.js';
 import { createStoryLists } from './story-lists.js'; import { createStoryGroups } from './story-groups.js'; // MSGR-23.10-DESKTOP: group audiences
-import { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js'; import { createStoryViewer } from './stories-viewer.js'; import { storyViewerBoundary } from './stories-viewer-boundary.js';
+import { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js'; import { createStoryReplies, ownStory, receivedStoryReaction, storyExcerpt } from './story-reply.js'; import { createStoryViewer } from './stories-viewer.js'; import { storyViewerBoundary } from './stories-viewer-boundary.js'; import { electronStoryVideo } from './story-video-electron.js';
 import { createPrivacy } from './privacy.js';
 import { privacyBoundary } from './privacy-boundary.js';
 import { searchBoundary } from './search-boundary.js';
@@ -152,12 +152,6 @@ const diagnosticsHandlers: Pick<CapabilityHandlers, 'diagnostics.consent' | 'dia
 });
 function diagnosticsReady(): Promise<PrivateDiagnostics> { return diagnostics ?? Promise.reject(new Error('diagnostics not composed')); }
 let mainWindow: BrowserWindow | null = null;
-const appIconPath = (): string => fileURLToPath(new URL(
-  nativeTheme.shouldUseDarkColors ? '../assets/app-icon-dark.png' : '../assets/app-icon-light.png', import.meta.url));
-function updateAppIcon(): void {
-  if (app.dock) app.dock.setIcon(appIconPath());
-  else mainWindow?.setIcon(appIconPath());
-}
 const entrypoint = pathToFileURL(fileURLToPath(new URL('../renderer/index.html', import.meta.url))).href;
 // The only directory the request filter serves file: loads from (index.html, its stylesheets and the bundled scripts).
 const rendererRoot = new URL('./', entrypoint).href;
@@ -287,7 +281,10 @@ function composeMessages(): Messages {
     attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories, groupDisband: () => groupDisband, groupJoins: () => groupJoins,
     learnedProfile: (aci, key) => profiles.learned(aci, key), calls: (aci, doc, sentAt) => call.received(aci, doc, sentAt),
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt),
-    reactionNotify: (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome), screenshots: () => screenshots.port });
+    reactionNotify: (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome), screenshots: () => screenshots.port,
+    // MSGR-23.7-DESKTOP: a received story reaction is a system row (story-reply.ts); a reply to this account's own story stores that story's excerpt
+    storyReaction: (conversationId, aci, own, doc) => receivedStoryReaction(search, (id) => chats.members().find((m) => m.id === id)?.row.title ?? '', conversationId, aci, own, doc, Date.now()),
+    storyExcerpt: (timestamp) => { const s = ownStory(stories, ownAci(), Date.now(), timestamp); return s ? storyExcerpt(s) : ''; } });
 }
 // Encrypted attachments (MSGR-14.10-DESKTOP): sealed in the main process as the bytes arrive (chunked AES-256-GCM, MSGR-5.5-IOS),
 // uploaded as ciphertext to the relay-minted signed URL (POST /v1/attachments/upload-url over device auth, then a bare PUT,
@@ -430,7 +427,7 @@ const voiceRecorder = createVoiceRecorder({
   now: () => performance.now(),
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
 });
-function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); callDevices.protect(); }
+function protectVoice(): void { confirmVoiceRecord.invalidate(); voiceRecorder.protect(); voice.protect(); callDevices.protect(); storyVideo.protect(); }
 function revalidateVoice(): void { voiceRecorder.revalidate(); voice.revalidate(); callDevices.revalidate(); }
 // Disappearing messages (MSGR-14.9-DESKTOP): the ONE expiry scheduler, at launch (composeLink awaits it BEFORE the link flow exists,
 // so nothing reports linked, and no workspace, chat list or transcript shows, until what expired while closed is purged) and every minute on
@@ -445,7 +442,9 @@ const ownStoryMedia = storyMedia(() => openStore, ownAci, () => stories, Date.no
 const storyPoster = createStoryPoster({ store: () => openStore, ownAci, now: Date.now, lane: () => messages.storyLane(), members: () => chats.members(), lists: () => storyLists, groups: () => storyGroups,
   media: { upload: (ref) => attachments.storyUpload(ref), save: ownStoryMedia.save, saveText: ownStoryMedia.saveText },
   timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
-const storyViewer = createStoryViewer({ stories: () => stories, now: Date.now, members: () => chats.members(), media, allowed: () => protection.revealAllowed(), download: async (id, size, signal) => { const auth = deviceAuth(); if (!auth) throw new Error('unlinked'); return signedTransfer().get(await attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))).downloadUrl(auth, id), size, signal); }, open: (url) => shell.openExternal(url), monotonic: () => performance.now() }); // MSGR-23.13-DESKTOP: viewed is marked only locally; a photo comes over the MSGR-14.10 attachment routes
+const storyVideo = electronStoryVideo(), storyViewer = createStoryViewer({ stories: () => stories, now: Date.now, members: () => chats.members(), media, video: storyVideo, allowed: () => protection.revealAllowed(), download: async (id, size, signal) => { const auth = deviceAuth(); if (!auth) throw new Error('unlinked'); return signedTransfer().get(await attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))).downloadUrl(auth, id), size, signal); }, open: (url) => shell.openExternal(url), monotonic: () => performance.now(),
+  replies: () => storyReplies }); // MSGR-23.13-DESKTOP: viewed is marked only locally; a photo comes over the MSGR-14.10 attachment routes; MSGR-23.25-DESKTOP: a video's plaintext goes only to the private playback host (protectVoice stops it); MSGR-23.7-DESKTOP: only an explicit reply / react sends (story-reply.ts)
+const storyReplies = createStoryReplies({ lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event), chats: () => chats, history: () => search, ownRequired: (aci) => screenshots.port?.ownRequired(aci) === true });
 // The Privacy screen (MSGR-16.1-DESKTOP): the four synced settings the send paths enforce; a change applies locally first, then
 // ONE sealed own-device privacySync / numberPrivacySync (emit). This computer has no number discovery path to gate.
 const privacy = createPrivacy({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
@@ -633,7 +632,7 @@ void app.whenReady().then(async () => {
     ...groupMembersBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupMembers : null)), ...groupInviteBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupInvites : null), () => (link.context().state === 'ready-for-initial-sync' ? groupJoins : null)),
     ...groupDisbandBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupDisbander : null)),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
-      ownAci, () => profiles.revision(), screenshots.searchLocks),...chatLayoutBoundary(() => chatLayout), ...screenshots.boundary,
+      ownAci, () => profiles.revision(), screenshots.searchLocks, (aci, timestamp) => ownStory(stories, aci, Date.now(), timestamp) !== null), ...chatLayoutBoundary(() => chatLayout), ...screenshots.boundary,
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing, screenshots.lock.lockedRef),...attachmentsBoundary(() => attachments, () => protection, screenshots.lockedMessage), ...safetyBoundary(() => safety),
     ...voiceBoundary(() => voice, screenshots.lockedRef), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true),
@@ -687,8 +686,8 @@ void app.whenReady().then(async () => {
   } else link = staticLinkFlow('failed', 'store-unavailable');
   const firstScale = osTextScale(process.platform, execTextSize);
   paintTheme(await restoredAppearance());
-  updateAppIcon();
-  nativeTheme.on('updated', updateAppIcon);
+  updateAppIcon(mainWindow);
+  nativeTheme.on('updated', () => updateAppIcon(mainWindow));
   void openWindow(firstScale);
   updater.start();
   app.on('activate', () => { if (mainWindow === null) void openWindow(); }); // never counts a hidden media host (call, voice) as the workspace

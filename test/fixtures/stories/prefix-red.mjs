@@ -26,6 +26,33 @@
 // the story typography weight and leading) under the same receipt rule and retains retained/msgr-11-252-desktop-prefix-red.log. Left out of its
 // required list, and why: the N1 control (nit 1 is a decline: the none state's dashed outline is MSGR-23.4's design of record, so it passes on the
 // base by construction apart from its comment assertion, and the measured none-ring colour needs the post-fix renderer in Electron).
+// MSGR-23.7-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-23.7` runs the five story reply / reaction suites (story-reply-contract /
+// story-reply / story-reply-capability / story-reply-ui / story-reply-transcript-ui, over fixtures/stories/reply-harness.mjs, the shared message
+// harness, the story UI harness and the retained iOS schema snapshot) and retains retained/msgr-23-7-desktop-prefix-red.log ONLY when each
+// acceptance test named below appears as a FAILING test of that run (docs/content-schema.md and the contract record stay the base's, so the
+// vector and record checks are red there too). Left out of its required list, and why: the no-log guard's positive controls and the
+// "without a reply service" case, which pass on the base by construction (nothing there sends), the Android / iOS byte-parity checks (they
+// compare the vectors the base lacks only through the first checks) and the measured layout (it needs the post-fix renderer in Electron).
+// MSGR-11.275-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-11.275` runs the video-story nits suite and the playback host suite
+// (test/story-video-nits.test.mjs, test/story-video-host.test.mjs, over fixtures/stories/{viewer,video-host,mp4,stories-ui,state}.mjs) under the
+// same receipt rule and retains retained/msgr-11-275-desktop-prefix-red.log. Required: N1 (frame() checks revealAllowed), N2 (an aborted digest
+// walk), N4 (the poster frame: the host's and the held renderer's) and N5 (a rejected frame ask stops the host; main's stop reaches the host for
+// an expired ref). Left out of its required list, and why: N3 (a decline: its comment pin is red on the base only by construction, and the
+// re-ask it also pins passes on the base) and the controls (a current mismatch is `decrypt`, a `protected` frame sends no stop), which pass on
+// the base by construction.
+// MSGR-11.274-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-11.274` runs the story viewer nits suite (test/story-viewer-nits.test.mjs,
+// over fixtures/stories/{viewer,video-host,mp4,stories-ui,state}.mjs) under the same receipt rule and retains
+// retained/msgr-11-274-desktop-prefix-red.log. Required: N1 (a not-found answer carrying anything is refused), N2 (a photo's bar and timer
+// wait for its picture), N3 (an open More options menu holds the bars), N5 (a failed story shows the failure line alone) and N6 (row() HMACs
+// each distinct row key once, memoized). Left out of its required list, and why: N4 (a decline: red on the base only by construction through its
+// comment pin; the copies-identical check passes there) and the measured layout of the menu hold (test/layout/stories-viewer.mjs, re-derived by
+// workspace-layout.test.mjs; it needs the post-fix renderer in Electron).
+// MSGR-11.276-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-11.276` runs the story reply nits suite (test/story-reply-nits.test.mjs,
+// over fixtures/stories/{reply-harness,stories-ui,viewer,video-host,state}.mjs, fixtures/search/search-ui.mjs, fixtures/chats/chats-ui.mjs and
+// fixtures/attachments/harness.mjs) under the same receipt rule and retains retained/msgr-11-276-desktop-prefix-red.log. Required: N1 (storyLive asked
+// once per distinct story), N2 (stories.view reads members() once), N3 (a story quote carries no role / aria-disabled / aria-label) and N4 (a reply
+// settling keeps aria-busy while a reaction is in flight). Left out of its required list, and why: the controls (the outgoing-only window, the
+// mirror order, the available / unavailable quotes inside N3, the answers inside N2), which pass on the base by construction.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -33,12 +60,22 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const [base, ticket = 'MSGR-23.4'] = process.argv.slice(2);
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.22', 'MSGR-23.10', 'MSGR-11.240', 'MSGR-11.242', 'MSGR-11.244', 'MSGR-11.252'].includes(ticket)) {
-  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.22 | MSGR-23.10 | MSGR-11.240 | MSGR-11.242 | MSGR-11.244 | MSGR-11.252]\n'); process.exit(2);
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.22', 'MSGR-23.10', 'MSGR-23.7', 'MSGR-11.240', 'MSGR-11.242', 'MSGR-11.244', 'MSGR-11.252', 'MSGR-11.274', 'MSGR-11.275', 'MSGR-11.276'].includes(ticket)) {
+  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.22 | MSGR-23.10 | MSGR-23.7 | MSGR-11.240 | MSGR-11.242 | MSGR-11.244 | MSGR-11.252 | MSGR-11.274 | MSGR-11.275 | MSGR-11.276]\n'); process.exit(2);
 }
 const posting = ticket === 'MSGR-23.20', listed = ticket === 'MSGR-23.22', grouped = ticket === 'MSGR-23.10', nits = ticket === 'MSGR-11.240', listNit = ticket === 'MSGR-11.242', groupNits = ticket === 'MSGR-11.244', myStoryNits = ticket === 'MSGR-11.252';
-const custom = listed || grouped || nits || listNit || groupNits || myStoryNits;
-const suites = myStoryNits
+const replied = ticket === 'MSGR-23.7', videoNits = ticket === 'MSGR-11.275', viewerNits = ticket === 'MSGR-11.274';
+const replyNits = ticket === 'MSGR-11.276';
+const custom = listed || grouped || nits || listNit || groupNits || myStoryNits || replied || videoNits || viewerNits || replyNits;
+const suites = replyNits
+  ? ['test/story-reply-nits.test.mjs']
+  : viewerNits
+  ? ['test/story-viewer-nits.test.mjs']
+  : videoNits
+  ? ['test/story-video-nits.test.mjs', 'test/story-video-host.test.mjs']
+  : replied
+  ? ['test/story-reply-contract.test.mjs', 'test/story-reply.test.mjs', 'test/story-reply-capability.test.mjs', 'test/story-reply-ui.test.mjs', 'test/story-reply-transcript-ui.test.mjs']
+  : myStoryNits
   ? ['test/my-story-ui.test.mjs']
   : groupNits
   ? ['test/story-groups-post.test.mjs', 'test/story-groups.test.mjs', 'test/story-groups-ui.test.mjs']
@@ -57,9 +94,36 @@ const suites = myStoryNits
 const overlay = [...suites, ...(custom ? [] : ['test/fixtures/stories/state.mjs', 'test/fixtures/stories/stories-ui.mjs']), 'test/fixtures/settings/dom.mjs',
   'test/fixtures/settings/settings-ui.mjs', 'test/fixtures/messages/harness.mjs',
   ...(posting || custom ? ['test/fixtures/stories/post-harness.mjs', 'test/fixtures/stories/story-compose-ui.mjs'] : []),
-  ...(listed || listNit ? ['test/fixtures/stories/list-harness.mjs', 'test/fixtures/stories/story-lists-v1.json'] : [])];
+  ...(listed || listNit ? ['test/fixtures/stories/list-harness.mjs', 'test/fixtures/stories/story-lists-v1.json'] : []),
+  ...(replied ? ['test/fixtures/stories/reply-harness.mjs', 'test/fixtures/stories/stories-ui.mjs', 'test/fixtures/stories/viewer.mjs', 'test/fixtures/stories/ios-content-schema-23-6.md'] : []),
+  ...(replyNits ? ['test/fixtures/stories/reply-harness.mjs', 'test/fixtures/search/search-ui.mjs', 'test/fixtures/chats/chats-ui.mjs'] : []),
+  ...(videoNits || viewerNits || replyNits ? ['test/fixtures/stories/viewer.mjs', 'test/fixtures/stories/video-host.mjs', 'test/fixtures/stories/mp4.mjs', 'test/fixtures/stories/stories-ui.mjs',
+    'test/fixtures/stories/state.mjs', 'test/fixtures/attachments/harness.mjs'] : [])];
 /** The acceptance tests that must FAIL on the base (each matched by the start of its name), from the ticket's testStrategy. */
-const required = myStoryNits ? ['MSGR-11.252 N2'] : groupNits ? ['MSGR-11.244 N1', 'MSGR-11.244 N2', 'MSGR-11.244 N3'] : listNit ? ['MSGR-11.242 N1'] : nits ? ['MSGR-11.240 N1', 'MSGR-11.240 N2', 'MSGR-11.240 N3', 'MSGR-11.240 N4'] : grouped ? [
+const required = replyNits ? ['MSGR-11.276 N1', 'MSGR-11.276 N2', 'MSGR-11.276 N3', 'MSGR-11.276 N4'] : viewerNits ? ['MSGR-11.274 N1', 'MSGR-11.274 N2', 'MSGR-11.274 N3', 'MSGR-11.274 N5', 'MSGR-11.274 N6'] : videoNits ? ['MSGR-11.275 N1', 'MSGR-11.275 N2', 'MSGR-11.275 N4', 'MSGR-11.275 N5'] : replied ? [
+  'MSGR-23.7 AC1: R focuses the Reply field',
+  'MSGR-23.7 AC1: R, "Count me in" and Enter send exactly ONE text',
+  'MSGR-23.7 AC1: the reply\'s sentSync stays inside the closed account-state text',
+  'MSGR-23.7 AC1: Enter sends ONE stories.reply',
+  'MSGR-23.7 AC2: the reply shows in Mara\'s 1:1 with the quote',
+  'MSGR-23.7 AC2: a reply to a photo story quotes',
+  'MSGR-23.7 AC2: a reply to a GROUP story',
+  'MSGR-23.7 AC3: "React ❤️" sends one story reaction',
+  'MSGR-23.7 AC3: "React 😂" sends one story reaction',
+  'MSGR-23.7 AC3: "React 🔥" sends one story reaction',
+  'MSGR-23.7 AC3: each trusted click on a React button',
+  'MSGR-23.7 AC3: the author\'s device shows',
+  'MSGR-23.7 AC3: a received story reaction draws',
+  'MSGR-23.7 AC4: a received text with storyContext shows',
+  'MSGR-23.7 AC4: a received reply draws',
+  'MSGR-23.7 AC5: progress stops while the field has focus',
+  'MSGR-23.7 AC5: the hint row reads',
+  'MSGR-23.7 AC6: docs/content-schema.md carries both vectors',
+  'MSGR-23.7 AC6: encodeText with a storyContext and encodeReaction with story',
+  'MSGR-23.7 AC6: the contract record declares',
+  'MSGR-23.7 AC7: the registry gains exactly stories.reply and stories.react',
+  'MSGR-23.7 AC7: a reply and a reaction leave only as libsignal envelopes',
+] : myStoryNits ? ['MSGR-11.252 N2'] : groupNits ? ['MSGR-11.244 N1', 'MSGR-11.244 N2', 'MSGR-11.244 N3'] : listNit ? ['MSGR-11.242 N1'] : nits ? ['MSGR-11.240 N1', 'MSGR-11.240 N2', 'MSGR-11.240 N3', 'MSGR-11.240 N4'] : grouped ? [
   'MSGR-23.10 AC1: Tenants Union selected posts ONE group send carrying its groupId and no 1:1 story envelope',
   'MSGR-23.10 AC1: a relay refusal fails with the note and keeps no pending 1:1 story',
   'MSGR-23.10 AC1: the send deadline fails the group post',
@@ -81,7 +145,7 @@ const required = myStoryNits ? ['MSGR-11.252 N2'] : groupNits ? ['MSGR-11.244 N1
   'MSGR-23.22 AC4: every off-schema variant fails closed',
   'MSGR-23.22 AC4: no log line carries a list name',
 ] : [];
-const receipt = myStoryNits ? 'retained/msgr-11-252-desktop-prefix-red.log' : groupNits ? 'retained/msgr-11-244-desktop-prefix-red.log' : listNit ?'retained/msgr-11-242-desktop-prefix-red.log' : nits ?'retained/msgr-11-240-desktop-prefix-red.log' : grouped ?'retained/msgr-23-10-desktop-prefix-red.log' : listed ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
+const receipt = replyNits ? 'retained/msgr-11-276-desktop-prefix-red.log' : viewerNits ? 'retained/msgr-11-274-desktop-prefix-red.log' : videoNits ?'retained/msgr-11-275-desktop-prefix-red.log' : replied ? 'retained/msgr-23-7-desktop-prefix-red.log' : myStoryNits ? 'retained/msgr-11-252-desktop-prefix-red.log' : groupNits ? 'retained/msgr-11-244-desktop-prefix-red.log' : listNit ?'retained/msgr-11-242-desktop-prefix-red.log' : nits ?'retained/msgr-11-240-desktop-prefix-red.log' : grouped ?'retained/msgr-23-10-desktop-prefix-red.log' : listed ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });

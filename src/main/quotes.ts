@@ -25,12 +25,27 @@ import { readApplied, type SyncStore } from './sync.js';
  *     `unavailable`, as is an original that is gone. A row that quotes nothing is ''.
  * Nothing here logs, stores or returns an aci or id outside the main process.
  */
-export const quoteStates = Object.freeze(['', 'available', 'unavailable'] as const);
+export const quoteStates = Object.freeze(['', 'available', 'unavailable', 'story'] as const);
 export type QuoteState = (typeof quoteStates)[number];
 export const youLabel = 'You', someoneLabel = 'Someone', unknownLabel = 'Unknown';
 export type QuoteView = Readonly<{ quoteState: QuoteState; quoteSender: string; quoteText: string; quoteRef: string }>;
 export const noQuote: QuoteView = Object.freeze({ quoteState: '', quoteSender: '', quoteText: '', quoteRef: '' });
 export const unavailable: QuoteView = Object.freeze({ quoteState: 'unavailable', quoteSender: '', quoteText: '', quoteRef: '' });
+
+/**
+ * MSGR-23.7-DESKTOP: a text row that replies to a story (search.ts `story`) reads as the non-navigable quote state `story`, resolved at
+ * read time: the sender's own copy "Story · <excerpt>"; a received reply "Your story · <excerpt>" while this computer still holds that own
+ * story unexpired (`live`), else "Story no longer available" (an expired, deleted or never-held story: the excerpt is not shown).
+ */
+export const storyLabel = 'Story', yourStoryLabel = 'Your story', storyGoneText = 'Story no longer available';
+export function storyQuoteView(m: Readonly<{ outgoing: boolean; story: Readonly<{ authorAci: string; timestamp: number; excerpt: string }> | null }>,
+  live: (authorAci: string, timestamp: number) => boolean): QuoteView {
+  if (m.story === null) return noQuote;
+  if (m.outgoing) return Object.freeze({ quoteState: 'story', quoteSender: storyLabel, quoteText: m.story.excerpt, quoteRef: '' });
+  return live(m.story.authorAci, m.story.timestamp) && m.story.excerpt !== ''
+    ? Object.freeze({ quoteState: 'story', quoteSender: yourStoryLabel, quoteText: m.story.excerpt, quoteRef: '' })
+    : Object.freeze({ quoteState: 'story', quoteSender: '', quoteText: storyGoneText, quoteRef: '' });
+}
 
 /** <author aci>:<timestamp> (account-sync-reducers.ts messageKey) -> its parts; null for anything else. */
 export function parseMessageId(id: string): Readonly<{ authorAci: string; timestamp: number }> | null {

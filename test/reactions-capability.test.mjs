@@ -31,7 +31,7 @@ test('the preload bridges messages.react; main.ts composes the boundary over the
   assertPreloadRun(preload, ['messages.react']);
   assert.match(main, /\.\.\.reactionsBoundary\(\(\) => messages\)/);
   assert.match(main, /const ownAci = \(\) => \{ const c = link\.context\(\); return c\.state === 'ready-for-initial-sync' \? c\.aci : null; \}/);
-  assert.match(main, /searchBoundary\(\(\) => search, \(\) => chats, Date\.now, \(\) => receipts, \(\) => attachments, \(\) => quoteAuthors,\n\s+ownAci, \(\) => profiles\.revision\(\), screenshots\.searchLocks\)/);
+  assert.match(main, /searchBoundary\(\(\) => search, \(\) => chats, Date\.now, \(\) => receipts, \(\) => attachments, \(\) => quoteAuthors,\n\s+ownAci, \(\) => profiles\.revision\(\), screenshots\.searchLocks, \(aci, timestamp\) => ownStory\(stories, aci, Date\.now\(\), timestamp\) !== null\)/); // MSGR-23.7-DESKTOP: the storyLive port
 });
 
 // MSGR-11.109 AC1 (an appended, inserted or unparsed preload channel is rejected) moved to capability-pin.test.mjs

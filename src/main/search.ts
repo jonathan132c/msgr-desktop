@@ -3,8 +3,9 @@ import type { RecordingStep, RecordingBatch } from './recording-publication.js';
 import { chatRef } from './chats.js';
 import type { Namespace } from './device-store.js';
 import { nextReactions, validReactions, type SlotReactions } from './reactions.js';
-import type { MessageInput, MessageSearch, PrunedMessage, PurgedMessage, SearchHit, SearchPorts, SearchStore, StoredPreview, Transcript, TranscriptMessage,
+import type { MessageInput, MessageSearch, PrunedMessage, PurgedMessage, SearchHit, SearchPorts, SearchStore, StoredPreview, StoredStory, Transcript, TranscriptMessage,
   TranscriptQuote } from './search-api.js';
+import { isLowerUuid } from './sync-codec.js';
 
 /**
  * On-device search of the encrypted message history (MSGR-13.3-DESKTOP), main process only. Nothing here can reach the
@@ -61,7 +62,7 @@ export const indexRecordId = (shard: number) => `search-index-${shard}`;
 export * from './search-api.js';
 export const maxPreviewUrl = 2048, maxPreviewTitle = 200, maxPreviewDescription = 300;
 
-type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; editedAt?: number;
+type Stored = { id: string; at: number; outgoing: boolean; text: string; expiresAt: number | null; quote?: string; viewOnce?: true; preview?: StoredPreview; story?: StoredStory; editedAt?: number;
   reactions?: SlotReactions; system?: number; notice?: string; sending?: true };
 type Sequenced = Stored & { sequence: number };
 type Tombstone = { id: string };
@@ -85,7 +86,8 @@ const isSystem = (m: Stored) => m.system !== undefined || m.notice !== undefined
 // MSGR-14.5-DESKTOP: then an optional `reactions` map; MSGR-14.25-DESKTOP: finally `sending: true` for a local unacked text.
 // The marker lives with the message (never indexed), survives restart, and goes with its tombstone. Older records stay readable.
 // MSGR-14.9-DESKTOP: a timer-change system row is exactly the five base keys + `system` (no other optional key ever joins it).
-const storedShapes = [[], ['quote'], ['viewOnce'], ['quote', 'viewOnce']].flatMap((tail) => [tail, [...tail, 'preview']])
+// MSGR-23.7-DESKTOP: a story reply / reaction-free text may carry `story` (after the base keys, before editedAt); a slot without it reads as before.
+const storedShapes = [[], ['quote'], ['viewOnce'], ['quote', 'viewOnce'], ['story']].flatMap((tail) => [tail, [...tail, 'preview']])
   .flatMap((tail) => [tail, [...tail, 'editedAt']]).flatMap((tail) => [tail, [...tail, 'reactions']])
   .flatMap((tail) => [tail, [...tail, 'sending']]).concat([['system'], ['notice']])
   .map((tail) => ['id', 'at', 'outgoing', 'text', 'expiresAt', ...tail]);
@@ -94,7 +96,9 @@ const maxNotice = 4096, noticeOk = (v: unknown): v is string => typeof v === 'st
 const bounded = (v: unknown, max: number) => v === null || (typeof v === 'string' && v.length > 0 && v.length <= max);
 export const validPreview = (v: unknown): v is StoredPreview => isObject(v) && keysAre(v, ['url', 'title', 'description']) && typeof v.url === 'string'
   && v.url.length > 0 && v.url.length <= maxPreviewUrl && bounded(v.title, maxPreviewTitle) && bounded(v.description, maxPreviewDescription);
-const validStored = (v: unknown): v is Stored => isObject(v) && storedShapes.some((shape) => keysAre(v, shape))
+export const validStory = (v: unknown): v is StoredStory => isObject(v) && keysAre(v, ['authorAci', 'timestamp', 'excerpt']) && isLowerUuid(v.authorAci) && time(v.timestamp)
+  && typeof v.excerpt === 'string' && v.excerpt.length <= maxTextLength;
+const validStored = (v: unknown): v is Stored => isObject(v) && storedShapes.some((shape) => keysAre(v, shape)) && (v.story === undefined || validStory(v.story))
   && (v.quote === undefined || ident(v.quote)) && (v.viewOnce === undefined || v.viewOnce === true) && (v.editedAt === undefined || time(v.editedAt))
   && (v.preview === undefined || validPreview(v.preview)) && (v.reactions === undefined || validReactions(v.reactions))
   && (v.sending === undefined || (v.sending === true && v.outgoing === true))
@@ -165,6 +169,7 @@ function readShard(store: SearchStore, shard: number): Map<string, string> {
 const validInput = (m: unknown): m is MessageInput => isObject(m) && ident(m.conversationId) && ident(m.id) && time(m.at) && typeof m.outgoing === 'boolean'
   && typeof m.text === 'string' && m.text.length <= maxTextLength && (m.expiresAt === null || time(m.expiresAt)) && (m.quote === undefined || m.quote === null || ident(m.quote))
   && (m.viewOnce === undefined || typeof m.viewOnce === 'boolean') && (m.preview === undefined || m.preview === null || validPreview(m.preview))
+  && (m.story === undefined || m.story === null || (validStory(m.story) && !m.quote && m.viewOnce !== true && !m.preview && !m.system && !m.notice))
   && (m.sending === undefined || (m.sending === true && m.outgoing === true))
   && (m.system === undefined || m.system === null || (time(m.system) && m.text === '' && m.expiresAt === null && !m.quote && m.viewOnce !== true && !m.preview && !m.sending))
   && (m.notice === undefined || m.notice === null || (noticeOk(m.notice) && m.text === '' && m.expiresAt === null && !m.outgoing && !m.quote && m.viewOnce !== true
@@ -368,7 +373,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     }
     return Object.freeze({ messageRef: ref, id: m.id, at: m.at, sequence: m.sequence, text: m.text, outgoing: m.outgoing, edited: m.editedAt !== undefined, quote,
       expiresAt: m.expiresAt,
-      quotable: m.viewOnce !== true && !isSystem(m), preview: m.preview ?? null, reactions: m.reactions ?? null, system: m.system ?? null, notice: m.notice ?? null,
+      quotable: m.viewOnce !== true && !isSystem(m), preview: m.preview ?? null, reactions: m.reactions ?? null, system: m.system ?? null, notice: m.notice ?? null, story: m.story ?? null,
       ...(m.sending === true ? { sending: true as const } : {}) });
   };
 
@@ -477,6 +482,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
           const s = c.segments - 1, slot = last.messages.length;
           last.messages.push({ id: m.id, at: m.at, outgoing: m.outgoing, text: m.text, expiresAt: m.expiresAt, ...(m.quote ? { quote: m.quote } : {}),
             ...(m.viewOnce === true ? { viewOnce: true as const } : {}), ...(m.preview ? { preview: { url: m.preview.url, title: m.preview.title, description: m.preview.description } } : {}),
+            ...(m.story ? { story: { authorAci: m.story.authorAci, timestamp: m.story.timestamp, excerpt: m.story.excerpt } } : {}),
             ...(typeof m.system === 'number' ? { system: m.system } : {}), ...(typeof m.notice === 'string' ? { notice: m.notice } : {}), ...(m.sending === true ? { sending: true as const } : {}) });
           segments.set(historyRecordId(n, s), last);
           const loc = locator(m.at, n, s, slot);
@@ -535,7 +541,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         // MSGR-14.4-DESKTOP: an edit keeps the message's quote reference and view-once mark (key order: quote, viewOnce, editedAt);
         // MSGR-14.16-DESKTOP: it drops a link preview card, whose url belonged to the old text.
         segment.messages[slot] = { id: m.id, at: m.at, outgoing: m.outgoing, text, expiresAt: m.expiresAt, ...(m.quote !== undefined ? { quote: m.quote } : {}),
-          ...(m.viewOnce === true ? { viewOnce: true as const } : {}), editedAt, ...(m.reactions ? { reactions: m.reactions } : {}), ...(m.sending ? { sending: true as const } : {}) };
+          ...(m.viewOnce === true ? { viewOnce: true as const } : {}), ...(m.story ? { story: m.story } : {}), editedAt, ...(m.reactions ? { reactions: m.reactions } : {}), ...(m.sending ? { sending: true as const } : {}) };
         // The segment lands before the index: a query re-verifies the slot's text, so a failed index write never surfaces the old text.
         await writeAll(store, new Map([[historyRecordId(n, s), segment]]), reindex(store, changes), null);
         // An in-place edit moves no id: a remembered chat stays valid across its own write.

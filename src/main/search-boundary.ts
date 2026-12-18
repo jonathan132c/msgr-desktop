@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { ChatMember, Chats } from './chats.js';
 import { timeLabel } from './chats-boundary.js';
-import { noQuote, unavailable, type QuoteAuthors } from './quotes.js';
+import { noQuote, storyQuoteView, unavailable, type QuoteAuthors } from './quotes.js';
 import { editWindowMs } from './message-edit.js';
 import { systemRowText } from './disappearing.js';
 import { reactionsValue, summarize } from './reactions.js';
@@ -106,7 +106,9 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
   quotes: () => QuoteAuthors | null = () => null, own: () => string | null = () => null,
   profileRevision: () => number = () => 0,
   /** MSGR-33.11-DESKTOP: a listed chat LOCKED here (screenshot-lock.ts lockedConversation): no row, text or hit of it leaves this boundary. */
-  locks: SearchLocks = noLocks)
+  locks: SearchLocks = noLocks,
+  /** MSGR-23.7-DESKTOP: whether this account's own story (author, timestamp) is still held unexpired (stories.ts), for "Your story" vs "Story no longer available". */
+  storyLive: (authorAci: string, timestamp: number) => boolean = () => false)
   : CapabilityHandlersFor<'search.run' | 'search.result' | 'messages.open' | 'messages.list'> {
   let results: readonly ResultView[] = [], transcript: readonly MessageView[] = [];
   // MSGR-33.11-DESKTOP: the lock stamp each snapshot was built under and the chat the transcript shows; a moved stamp re-checks the
@@ -175,8 +177,13 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
       const quoted = t.messages.some((m) => !!m.quote);
       const views = !quoted ? null : q && member && members ? q.views(member, t.messages.map((m) => m.quote ?? null), members) : t.messages.map((m) => (m.quote ? unavailable : noQuote));
       const authors = q && member && members ? q.authors(member, t.messages.map((m) => m.id), members) : null, group = member?.row.kind === 'group';
-      const said = views || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteSender}`),
-        ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
+      // MSGR-23.7-DESKTOP: a story reply's quote words (read time: the own story's expiry moves them with no history write) join the digest.
+      // MSGR-11.276-DESKTOP nit 1: storyLive is asked at most once per DISTINCT story per call (a memo local to this call). The one read per distinct story
+      // per poll is DECLINED: the stored list has no write epoch (stories.ts row() decline, MSGR-11.274 nit 6) and a memo across polls would miss an expiry repaint.
+      const lives = new Map<string, boolean>(), live = (a: string, ts: number) => { const k = `${a}\0${ts}`; let v = lives.get(k); if (v === undefined) lives.set(k, v = storyLive(a, ts)); return v; };
+      const storyViews = t.messages.map((m) => (m.story ? storyQuoteView(m, live) : null)), storied = storyViews.some((v) => v !== null);
+      const said = views || storied || (authors && group) ? `.${createHash('sha256').update([...(views ?? []).map((v) => `${v.quoteState}\0${v.quoteSender}`),
+        ...storyViews.flatMap((v) => (v ? [`${v.quoteSender}\0${v.quoteText}`] : [])), ...(group ? authors ?? [] : [])].join('\0'), 'utf8').digest('hex').slice(0, 12)}` : '';
       // MSGR-11.82-DESKTOP: only this window's own messages' receipt revision, so another chat's receipt rebuilds nothing here.
       const receiptsRevision = r ? `.${r.revision(t.messages.filter((m) => m.outgoing).map((m) => m.id))}` : '';
       // MSGR-15.18-DESKTOP: a decrypted profile change (names in sender / quote attribution) joins once profiles moved.
@@ -200,7 +207,7 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), sequence: m.sequence, outgoing: m.outgoing,
             state: m.outgoing ? (m.sending === true && receiptState === 'sent' ? 'sending' : receiptState) : '',
             kind: file?.voice && m.quotable && (!m.outgoing || file.state === 'sent') ? 'voice' : file?.video ? 'video' : file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
-            editable: editable.has(m.messageRef), edited: m.edited === true, ...(views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
+            editable: editable.has(m.messageRef), edited: m.edited === true, ...(storyViews[i] ?? views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
             reactions: reactionsValue(summarize(m.reactions, me)), reactable, ...gap });
         })) };
       }

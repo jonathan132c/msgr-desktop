@@ -1,0 +1,25 @@
+# Blackboard contract record for MSGR-15.17-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# This ticket adds no capability and no wire document: it WIDENS the one channel MSGR-15.9-DESKTOP owns (call.status, the same way
+# MSGR-33.12-DESKTOP widened screenshots.status), so the capability ownership recorded in contracts/msgr-15-9-desktop.yaml and checked
+# by test/architecture-record.test.mjs is unchanged. test/call-ringback.test.mjs pins the main side (the production call state machine
+# over a fake media host, and the production call.status dispatcher) and test/call-ringback-host.test.mjs the media host script
+# (run verbatim over a fake WebAudio / <audio> realm) and the Electron host's synchronous destruction.
+key: MSGR-15.17-DESKTOP
+
+# call.status (owned by MSGR-15.9-DESKTOP, src/main/call-security.ts) is widened:
+#   response gains the REQUIRED boolean `ringback` in every form: the outgoing ringback tone is playing now. The dispatcher refuses a
+#            missing or non-boolean `ringback`, and `ringback: true` in any state but `calling` or on an incoming call.
+# The request stays {} and call.place stays exactly {ref}: no video field crosses the IPC boundary.
+# No aci, call id, SDP, candidate, key or device id is accepted or returned.
+behavior:
+  tone: 'a 6 s mono buffer, looped by the source node (no timer): 2 s of 440 Hz + 480 Hz with 10 ms ramps, then 4 s of silence; the cadence of msgr-ios MSGR-8.10-IOS docs/call-ringback.md, taken for cross-platform parity and PROPOSED here (the board holds no desktop spec for it); synthesised with WebAudio in the media host (src/renderer/call-media.js), no file, no fetch, no new permission, CSP unchanged'
+  voiceAndVideo: 'identical: the ringback request never carries the call kind; a video call differs only in the sealed offer document (video: true), which call.ts place(rowRef, { video }) takes as an internal seam until MSGR-15.10-DESKTOP exposes video placement (the call.place request is unchanged)'
+  start: 'only after the sealed offer was accepted for sending (state calling), as msgr-ios starts it only after submitting an outgoing offer; never for the callee, never for relay-unavailable, mic-denied or a failed offer / description'
+  stop: 'the peer''s answer asks the host to stop the tone BEFORE the answer is applied (the host''s channel is in order, so no call audio can arrive first), and the host also stops it itself before applying the answer and before attaching remote audio; every other exit (decline, busy, timeout, hang-up, window close, failed media, unlink) destroys the host window synchronously, which ends the tone; nothing restarts it after calling, and the host refuses a start once stopped or once remote audio exists'
+  flag: 'call.status.ringback is true only while the host ACKNOWLEDGED the start for the current calling call (a request alone never claims playback; a refused start leaves it false and does not end the call); it is false again at the answer, synchronously, and a late acknowledgement can never raise it'
+  output: 'the ONE <audio> player the call''s received audio uses, so the tone leaves through exactly the output the call does (muted for the launcher''s analyser output, so npm run call:media never plays it)'
+  knownLimit: 'Settings > Calls'' speaker choice is not applied to calls yet (MSGR-15.14-DESKTOP forCall is consumed by MSGR-15.10-DESKTOP); the tone inherits whatever sink the call uses, the system default now and the chosen speaker once that lands; the tone is not gated by Settings > Sounds; audibility is observable only by ear (docs/manual-tests.md MSGR-15.17-DESKTOP, PENDING); end-to-end video placement is blocked on MSGR-15.10-DESKTOP'
+
+localState:
+  stored: 'nothing: the flag and the latch are in memory per call; no record, key or file is added'
+  noLog: 'call.ts, call-media.ts and the host script log nothing'

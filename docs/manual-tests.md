@@ -77,6 +77,34 @@ A headless run, or a host whose audio capture is unavailable, writes `status: in
 incomplete evidence, never a failed criterion. Record the date, host (`<os>-<arch>`), Electron version and result here, then
 change the status to PASSED or FAILED.
 
+## MSGR-15.17-DESKTOP — Outgoing ringback
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/call-ringback.test.mjs` (the production call state machine over a fake media host: the tone is
+requested after the offer is sent, `call.status` reports `ringback` only once the host acknowledged it, it is off before the
+answer is applied and never restarts, and every exit ends it) and `test/call-ringback-host.test.mjs` (the production host script
+run in a fake WebAudio realm: a looped 6 s buffer of 2 s 440 + 480 Hz then 4 s of silence into the call's own `<audio>` player,
+stopped before the answer and before remote audio is attached; the Electron host is muted and destroyed synchronously). Neither
+can show what is heard: audibility, the real output device and the acoustic hand-over to the call's voice are only observed here.
+Known limits: video placement has no user path until MSGR-15.10-DESKTOP, so step 5 is blocked on it; Settings > Calls' speaker
+choice is not applied to calls yet (the tone, like the call, uses the system default output); the cadence (2 s on, 4 s off) is
+taken from msgr-ios and proposed here; the tone is not gated by Settings > Sounds.
+
+Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account, a configured msgr-server
+with TURN (MSGR-8.1-SERVER), speakers or headphones, and a second device of a linked contact that you can leave unanswered.
+
+1. Place a voice call to the contact and leave it ringing. Expect a repeating two-tone ring (about 2 s on, 4 s off) through the
+   speakers while the card says Calling.
+2. Answer on the other device. Expect the tone to stop before the other person's voice is heard, and never to return while the
+   call lasts (also across Mute and a brief network drop).
+3. Place a call and decline it on the other device. Expect the tone to stop at once. Repeat with the caller pressing End, with
+   no answer for 60 seconds (the tone stops when the card says No answer), and by closing the window while it rings.
+4. Place a call to a contact who is already on a call (busy). Expect the tone to stop at once.
+5. (Blocked on MSGR-15.10-DESKTOP.) Place a video call and leave it ringing. Expect the same tone.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED.
+
 ## MSGR-33.12-DESKTOP — Screenshot a protected chat
 
 Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
@@ -114,3 +142,36 @@ Windows 10 version 2004 or later, and Windows 11:
    4: the content is captured and the pane never turns white.
 
 Record the date, OS and result here, then change the status to PASSED or FAILED.
+
+## MSGR-23.7-DESKTOP — Reply to and react to a story, with a phone
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/story-reply.test.mjs` (the production path to a fake relay, decrypted by a real libsignal
+device: one text with `storyContext` and one reaction with `story: true`, byte-identical to the shared vectors, one
+1:1 envelope to the author for a group story too), `test/story-reply-ui.test.mjs` (the viewer over the shipped markup
+and script on a fake DOM, the timers on a virtual clock) and `test/story-reply-transcript-ui.test.mjs`. None of them
+can show a real phone receiving the reply, the measured focus ring and Tab order in a real window, or that a real
+keyboard types no `r` into the field R focuses. Needs one linked computer and one phone running an MSGR-23.5 / 23.6
+build, both on the live relay, with Stories on and the two accounts in an accepted 1:1 chat.
+
+1. Phone: post a text story ("First tomatoes of the year. Bring a bag Saturday."). Computer: open Stories, open
+   that story. Press R: the field "Reply to <first name>…" takes the focus, no `r` appears in it, and the progress
+   bar stops. Type "Count me in", press Enter: the phone shows ONE new 1:1 message "Count me in" quoting
+   "Your story · First tomatoes of the year. Bring a bag Saturday."; the computer's chat shows the reply under
+   "Story · First tomatoes of the year. Bring a bag Saturday.". Click away from the field: the bar runs again.
+2. Click "React ❤️", then "React 😂" and "React 🔥" on later stories: the phone shows "<Name> reacted <emoji> to
+   your story" for each, and no reaction chip on any message; the computer's chat shows "You reacted <emoji> to
+   <Name>'s story".
+3. Phone: reply to and react to a story the COMPUTER posted. The computer shows "Your story · <first line>" and
+   "<Name> reacted <emoji> to your story" (no OS notification for the reaction). After the story expires (24 h,
+   or turn Stories off) the quote reads "Story no longer available".
+4. Post a story to a group (Tenants Union style), reply from the phone: the computer shows the reply only in the
+   1:1 chat with that phone's account, and a group member who is not the author sees nothing.
+5. Press Tab from the story's last header control: focus moves to the field, then to the three react buttons, each
+   with a visible white ring; Space, the arrow keys and M typed in the field do nothing else; Esc leaves the field
+   without closing the viewer.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: a
+phone-posted story is not held on the computer, so a reply to the computer's own story from the phone reads "Story
+no longer available" only where the computer never held it.
