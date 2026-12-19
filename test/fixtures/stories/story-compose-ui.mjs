@@ -38,8 +38,45 @@ const mapStore = () => {
     put: async (ns, id, value) => { records.set(`${ns}/${id}`, value); }, records };
 };
 
+const pickModule = await import('../../../dist/main/story-media-pick.js').catch(() => ({}));
+/**
+ * MSGR-23.21-DESKTOP (`media: true`): the PRODUCTION story-media-pick.ts handlers behind the same bridge, over FAKE ports (no file system, no
+ * worker, no host, no relay): `dialog` (the path the user chose, the filters asked, the dialogs opened), `files` (path -> {type, size}, what
+ * readPicked would read), a media worker answering a 2 x 2 JPEG with a 2 x 2 thumbnail, a playback host reporting `video.ms`, `staging`
+ * (what attachments.ts would hold: refs, releases), `protection.allowed`. The poster's `media` port is the pick service's owns / release over
+ * a fake upload (a valid pointer; `uploads` counts them). The preview canvas gets a fake 2-D context recording every `paints` / `clears`;
+ * `setHidden(bool)` plays the page becoming hidden / visible (document.hidden + the visibilitychange listeners the script registered).
+ */
+function mediaPorts() {
+  const dialog = { path: null, filters: [], count: 0 }, files = new Map(), video = { ms: 9000 }, protection = { allowed: true };
+  const staging = { refs: new Set(), releases: [], begins: 0 }, uploads = { count: 0 };
+  let counter = 0;
+  const attachments = {
+    begin: () => { staging.begins++; const ref = (++counter).toString(16).padStart(32, '0'); staging.refs.add(ref); return { state: 'open', ref }; },
+    append: () => {}, pinStory: (ref) => staging.refs.has(ref), releaseStory: (ref) => { staging.refs.delete(ref); staging.releases.push(ref); },
+  };
+  const media = { prepare: async (bytes) => ({ ok: true, format: 'jpeg', bytes: Uint8Array.from(bytes), width: 2, height: 2,
+    thumb: { width: 2, height: 2, rgba: Uint8Array.from({ length: 16 }, (_, i) => i + 1) } }) };
+  const host = { load: async () => ({ state: 'ready', duration: video.ms, width: 2, height: 2 }), stop() {} };
+  const read = async (path) => {
+    const file = files.get(path);
+    return file ? { name: 'ignored', type: file.type, size: file.size, chunks: async function* () { yield Buffer.alloc(file.size, 1); } } : null;
+  };
+  const dialogs = { pick: async (filter) => { dialog.count++; dialog.filters.push(filter); return dialog.path; }, saveTo: async () => null };
+  // MSGR-11.279-DESKTOP nit 2: `wire.released` is main.ts's `released` port, set once the poster exists (loadComposeUi), late-bound like main.ts.
+  const wire = { released: null };
+  const service = pickModule.createStoryPick?.({ dialogs: () => dialogs, read, attachments: () => attachments, media, video: () => host, released: (ref) => wire.released?.(ref),
+    allowed: () => protection.allowed, store: () => staging }) ?? null;
+  const upload = async () => {
+    uploads.count++;
+    return { file: { attachmentId: '5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c', contentType: 'image/jpeg', digest: Buffer.alloc(32, 3), key: Buffer.alloc(32, 1), nonce: Buffer.alloc(12, 2), size: 100,
+      viewOnce: false, fileName: null, duration: null, width: 2, height: 2 }, sealed: Buffer.alloc(8) };
+  };
+  return { service, dialog, files, video, protection, staging, uploads, upload, wire };
+}
+
 /** answers: the relay's answer kinds, one per send, in order (then 'sent'); bridge: false = no window.msgr. */
-export async function loadComposeUi({ answers = [], bridge = true, lists = false, groups = false, handlers: handlerTable = null } = {}) {
+export async function loadComposeUi({ answers = [], bridge = true, lists = false, groups = false, media = false, watch = null, handlers: handlerTable = null } = {}) {
   const html = await read('src/renderer/index.html');
   const dom = createDom();
   const column = dom.parse(html, '<section id="stories"', 'section'), dialog = dom.parse(html, '<section id="story-compose"', 'section');
@@ -73,10 +110,13 @@ export async function loadComposeUi({ answers = [], bridge = true, lists = false
     members.push({ aci: null, id: 'conv-tenants', groupId: tenantsUnionId, row: { kind: 'group', ref: '7'.repeat(32), title: 'Tenants Union' } });
     groupService = groupsModule.createStoryGroups?.({ store: () => store, ownAci: () => own, members: () => members }) ?? null;
   }
+  const pick = media ? mediaPorts() : null;
   const poster = postModule.createStoryPoster?.({ store: () => store, ownAci: () => own, now: () => 1_800_000_000_000,
-    lane: () => lane, members: () => members, timer: () => () => {}, lists: () => service, groups: () => groupService }) ?? null;
+    lane: () => lane, members: () => members, timer: () => () => {}, lists: () => service, groups: () => groupService,
+    ...(pick ? { media: { upload: pick.upload, owns: (ref) => pick.service?.owns(ref) === true, release: (ref) => pick.service?.release(ref), save: async () => true } } : {}) }) ?? null;
+  if (pick) pick.wire.released = (ref) => { void poster?.forgetMedia?.(ref); };
   const handlers = handlerTable ?? Object.freeze({ ...storiesBoundary(() => null, () => poster), ...(service ? listsBoundary.storyListsBoundary?.(() => service) ?? {} : {}),
-    ...(groupService ? groupsBoundary.storyGroupsBoundary?.(() => groupService) ?? {} : {}) });
+    ...(groupService ? groupsBoundary.storyGroupsBoundary?.(() => groupService) ?? {} : {}), ...(pick?.service?.handlers ?? {}) });
   const calls = [], inflight = new Set();
   const invoke = (channel, payload) => {
     calls.push({ channel, payload: structuredClone(payload) });
@@ -87,7 +127,20 @@ export async function loadComposeUi({ answers = [], bridge = true, lists = false
   };
   const window = {};
   if (bridge) window.msgr = Object.freeze({ invoke });
-  const context = vm.createContext({ window, document: dom.document, URL, TextEncoder, Promise });
+  // MSGR-23.21-DESKTOP: the preview canvas's fake 2-D context (every putImageData / clearRect recorded) and the page-visibility seam.
+  const paints = [], clears = [], visibility = [];
+  const canvas = dom.byId.get('story-media-preview');
+  if (canvas) canvas.getContext = () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData: (image) => { paints.push({ width: canvas.width, height: canvas.height, data: Array.from(image.data) }); }, clearRect: () => { clears.push(1); } });
+  const addListener = dom.document.addEventListener;
+  dom.document.addEventListener = (type, fn) => { if (type === 'visibilitychange') visibility.push(fn); addListener(type, fn); };
+  const setHidden = (hidden) => { dom.document.hidden = hidden; for (const fn of visibility) fn({ type: 'visibilitychange' }); };
+  // `watch` (a Set): every global name the script looks up is recorded into it (the sandbox is a Proxy), so a test can prove what it never touched.
+  const sandbox = { window, document: dom.document, URL, TextEncoder, Promise, atob };
+  // A name the sandbox lacks answers the plain ECMAScript builtin of a fresh realm (so Boolean / Array still resolve), never a host global.
+  const builtins = vm.runInNewContext('globalThis');
+  const context = vm.createContext(watch ? new Proxy(sandbox, { get: (t, k, r) => { if (typeof k === 'string') watch.add(k); return Reflect.has(t, k) ? Reflect.get(t, k, r) : builtins[k]; },
+    has: (t, k) => { if (typeof k === 'string') watch.add(k); return Reflect.has(t, k); } }) : sandbox);
   vm.runInContext(await read('src/renderer/story-compose.js'), context, { filename: 'story-compose.js' });
 
   const by = (id) => dom.byId.get(id) ?? null;
@@ -110,5 +163,10 @@ export async function loadComposeUi({ answers = [], bridge = true, lists = false
   const listRows = () => by('story-audience-lists').children;
   const people = () => by('story-list-people').children;
   const typeName = (text) => { by('story-list-name').value = text; dom.dispatch(by('story-list-name'), 'input'); };
-  return { dom, by, idle, click, key, type, swatches, posts, calls, docs, sends, acis, groupDocs, groupService, document: dom.document, visible: dom.visible, service, store, members, listRows, people, typeName };
+  /** MSGR-23.21-DESKTOP: the Photo / Video tab, Choose, caption and the pick's bridge calls. */
+  const tab = (mode) => by(`story-tab-${mode}`);
+  const typeCaption = (value) => { by('story-media-caption').value = value; dom.dispatch(by('story-media-caption'), 'input'); };
+  const callsOf = (channel) => calls.filter((c) => c.channel === channel);
+  return { dom, by, idle, click, key, type, swatches, posts, calls, docs, sends, acis, groupDocs, groupService, document: dom.document, visible: dom.visible, service, store, members, listRows, people, typeName,
+    pick, tab, typeCaption, callsOf, paints, clears, setHidden };
 }

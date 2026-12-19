@@ -11,7 +11,7 @@ import { linkWidthChecks } from './link-width.mjs';
 import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
 import { ariaDisabledPressCheck, disabledPressCheck, neutralFadeCheck, recvBubbleCheck, rowPressCheck } from './neutral-fade.mjs';
-import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
+import { storyComposeChecks, storyGroupsChecks, storyListsChecks, storyTabsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 import { shotsDotChecks } from './shots-dot.mjs';
 import { verifiedBadgeChecks } from './verified-badge.mjs';
@@ -262,6 +262,7 @@ export const requiredChecks = Object.freeze([
   ...storyComposeChecks,
   ...storyListsChecks,
   ...storyGroupsChecks,
+  ...storyTabsChecks,
   ...myStoryChecks,
   ...storyViewerChecks,
   'the theme toggle switches the shared tokens to light and back',

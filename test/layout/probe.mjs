@@ -18,7 +18,7 @@ import { probeAnchors } from './anchor.mjs';
 import { probeCallCard, probeCallPlace } from './call-place.mjs';
 import { probeLinkWidth } from './link-width.mjs';
 import { probeMyStory } from './my-story.mjs';
-import { probeStoryCompose, probeStoryLists } from './story-compose.mjs';
+import { probeStoryCompose, probeStoryLists, probeStoryTabs } from './story-compose.mjs';
 import { probePress } from './press.mjs';
 import { probeNeutralFade } from './neutral-fade.mjs';
 import { probeWarnFade } from './warn-fade.mjs';
@@ -363,6 +363,7 @@ async function probe(win) {
       && [...m.avatars, m.mine].every((a) => a.bg[0] === a.bg[1] && a.ink[0] === a.ink[1])), column.avatarTints);
   await probeStoryCompose({ app, win, run, until, check, report }); // MSGR-23.20-DESKTOP: New story, by real input (test/layout/story-compose.mjs)
   await probeStoryLists({ app, win, run, until, check, report }); // MSGR-23.22-DESKTOP: the custom-list row and its dialog, controlled bridge + real input
+  await probeStoryTabs({ app, win, run, until, check, report }); // MSGR-23.21-DESKTOP: the Text / Photo / Video segmented control, real input
   await probeMyStory({ app, win, run, until, check, report }); // MSGR-23.19-DESKTOP: post, then the My story row's ring / plus / preview / clicks, controlled bridge + real input
   await probeStoryViewer({ win, run, until, check, report }); // MSGR-23.13-DESKTOP: the viewer in the same Stories view.
   await run("document.getElementById('rail-chats').click(); document.getElementById('rail').dataset.stories = 'disabled'; true", 'back to chats');

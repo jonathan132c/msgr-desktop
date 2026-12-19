@@ -5,7 +5,7 @@
    token later. The six story background colours are WIRE values (content-schema.md `story`: the document carries the hex), so
    they are named here and selected by the canvas's / swatch's data attribute, never written inline.
    Named gaps: the artboard's 56 px status-bar inset and 844 px phone height are not copied (the dialog is as tall as its content
-   and scrolls inside the viewport); its Text / Photo / Video tabs ship with the photo / video piece; it has no artboard for the
+   and scrolls inside the viewport); its Text / Photo / Video tabs are the --sc-seg-* / --sc-tab-* values below (MSGR-23.21-DESKTOP); it has no artboard for the
    link field, the link chip or the discard confirm (the confirm reuses workspace.css .folder-confirm), and (MSGR-23.22-DESKTOP) none
    for the New custom list row or its dialog (named below, in :root); (MSGR-23.10-DESKTOP) a group story row is the artboard's
    "Tenants Union" / "Group story · 23 members" row and reuses .story-audience-row unchanged, so it adds no value here; the artboard's Bricolage
@@ -66,6 +66,16 @@
   --sc-disabled-opacity: 0.5;
   --sc-chip-radius: 13px;
   --sc-focus-ring: 2px;
+  /* MSGR-23.21: the header's Text / Photo / Video segmented control (StoryCompose.dc.html line 24-27: padding 3px, radius 14px, 14px / 600
+     on the surface; each tab padding 8px 16px, radius 11px, the selected one on the raised surface, the others muted). Type in rem
+     (MSGR-16.5 AC2): 0.875rem is the artboard's 14 px at the default size. The Photo / Video canvas has NO artboard (named gap): its
+     pane reuses the canvas box and the tool / link-field values above (the Choose button and the caption field are control height). */
+  --sc-seg-radius: 14px;
+  --sc-seg-pad: 3px;
+  --sc-seg-size: 0.875rem;
+  --sc-seg-weight: 600;
+  --sc-tab-pad: 8px 16px;
+  --sc-tab-radius: 11px;
   /* MSGR-23.22: New custom list. The artboard has no custom-list row or dialog (named gap): the row reuses the Send to row's values
      above and its glyph the radio slot; the dialog's people list takes DesktopAddMembers.dc.html's contact rows (min-height 56px,
      padding 0 12px, radius 14px, 12px gap, list max-height 440px) and their 22 px / 7 px radius / 2 px border check box. */
@@ -94,7 +104,29 @@
 .story-compose[hidden] { display: none; }
 .story-compose-panel { width: var(--sc-panel-width); max-width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column;
   border-radius: var(--sc-panel-radius); background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }
-.story-compose-head { display: flex; align-items: center; height: var(--sc-head-height); padding: var(--sc-head-pad); flex-shrink: 0; }
+.story-compose-head { display: flex; align-items: center; justify-content: space-between; height: var(--sc-head-height); padding: var(--sc-head-pad); flex-shrink: 0; }
+.story-compose-spacer { width: var(--sc-close); flex-shrink: 0; }
+.story-tabs { display: flex; padding: var(--sc-seg-pad); border-radius: var(--sc-seg-radius); background: var(--color-surface); font-size: var(--sc-seg-size); font-weight: var(--sc-seg-weight); }
+.story-tab { padding: var(--sc-tab-pad); border: 0; border-radius: var(--sc-tab-radius); background: none; color: var(--color-muted); font: inherit; cursor: pointer; }
+.story-tab[aria-selected="true"] { background: var(--color-raised); color: var(--color-text); }
+.story-tab:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: var(--sc-focus-ring); }
+/* The text pane and the link field / swatches add no box of their own: hidden on Photo and Video (story-compose.js sets `hidden`). */
+.story-text-pane, .story-text-extra { display: contents; }
+.story-text-pane[hidden], .story-text-extra[hidden], .story-media-pane[hidden] { display: none; }
+/* Photo and Video: the canvas is the surface, not a story colour (no artboard: named gap). */
+.story-compose:not([data-mode="text"]) .story-canvas { background: var(--color-surface); }
+.story-media-pane { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sc-row-gap); width: 100%; height: 100%; min-height: 0; color: var(--color-text); }
+.story-media-choose { min-height: var(--size-control); padding: 0 var(--space-4); border: var(--sc-line) solid var(--color-line); border-radius: var(--sc-swatch-radius); background: var(--color-neutral-fade);
+  color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
+.story-media-choose:focus-visible, .story-media-caption:focus-visible { outline: var(--sc-focus-ring) solid var(--color-accent); outline-offset: var(--sc-focus-ring); }
+.story-media-preview { display: block; max-width: 100%; min-height: 0; flex-shrink: 1; border-radius: var(--sc-swatch-radius); }
+.story-media-preview[hidden], .story-media-caption[hidden] { display: none; }
+.story-media-caption { width: 100%; min-height: var(--size-control); box-sizing: border-box; padding: 0 var(--space-3); border: var(--sc-line) solid var(--color-line);
+  border-radius: var(--sc-swatch-radius); background: var(--color-bg); color: var(--color-text); font: inherit; }
+.story-media-note { margin: 0; font-size: var(--sc-foot-size); color: var(--color-warn); text-align: center; }
+.story-media-note:empty { display: none; }
+.story-audience-row[hidden] { display: none; }
+.story-audience-row[aria-disabled="true"] { opacity: var(--sc-disabled-opacity); }
 .story-compose-close { width: var(--sc-close); height: var(--sc-close); padding: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .story-compose-close .icon { width: var(--sc-close-icon); height: var(--sc-close-icon); }
 

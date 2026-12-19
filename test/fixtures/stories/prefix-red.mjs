@@ -53,6 +53,22 @@
 // once per distinct story), N2 (stories.view reads members() once), N3 (a story quote carries no role / aria-disabled / aria-label) and N4 (a reply
 // settling keeps aria-busy while a reaction is in flight). Left out of its required list, and why: the controls (the outgoing-only window, the
 // mirror order, the available / unavailable quotes inside N3, the answers inside N2), which pass on the base by construction.
+// MSGR-23.21-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-23.21` runs the four photo / video story suites (story-media-pick /
+// story-media-post / story-media-compose-ui / story-media-contract, over fixtures/stories/{pick-harness,post-harness,story-compose-ui,video-host}.mjs,
+// fixtures/attachments/{harness,exif-fixtures}.mjs and the shared message harness) and retains retained/msgr-23-21-desktop-prefix-red.log ONLY when
+// each acceptance test named below appears as a FAILING test of that run (by assertion or a thrown error, never an import: the suites read the new
+// modules and exports through namespaces and the harnesses through optional imports). Left out of its required list, and why: R4 / R5 / R6 / R11
+// and the cancelled-dialog / newer-pick / duplicate-id tests (named regressions and controls: most pass on the base by construction or fail only
+// because the pick service is absent), and the measured segmented control (it needs the post-fix renderer in Electron, test/layout/story-compose.mjs).
+// The fan-out behind AC3 and AC7 (one upload, one pointer to every device, the 409 correction) pre-exists from MSGR-23.20, so those two are red on the
+// base only through the missing pick channel and caption, not through a fan-out defect.
+// MSGR-11.279-DESKTOP: `node test/fixtures/stories/prefix-red.mjs <base> MSGR-11.279` runs the story media nits suite (test/story-media-nits.test.mjs, over
+// fixtures/stories/{pick-harness,post-harness,story-compose-ui,video-host}.mjs and fixtures/attachments/{harness,exif-fixtures}.mjs) under the same receipt
+// rule and retains retained/msgr-11-279-desktop-prefix-red.log. Required: N2 (Discard / a newer pick / the main.ts wiring zero the poster's held upload),
+// N3 (load() posts an exact allocation as it is; a video pick holds one buffer), N4 (a pinned story pick holds none of the chat's two slots), N6 (the
+// canvas is the tabs' role=tabpanel) and N7 (a group parked by Photo / Video comes back on Text). Left out of its required list, and why: N1 and N5
+// (declines: their comment pins are red on the base only by construction, and their controls pass there), and the controls inside N2 / N7 (a landed post, a
+// list, an explicit choice, a gone group, a reopened dialog), which pass on the base by construction.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, platform } from 'node:os';
@@ -60,14 +76,19 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const [base, ticket = 'MSGR-23.4'] = process.argv.slice(2);
-if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.22', 'MSGR-23.10', 'MSGR-23.7', 'MSGR-11.240', 'MSGR-11.242', 'MSGR-11.244', 'MSGR-11.252', 'MSGR-11.274', 'MSGR-11.275', 'MSGR-11.276'].includes(ticket)) {
-  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.22 | MSGR-23.10 | MSGR-23.7 | MSGR-11.240 | MSGR-11.242 | MSGR-11.244 | MSGR-11.252 | MSGR-11.274 | MSGR-11.275 | MSGR-11.276]\n'); process.exit(2);
+if (!/^[0-9a-f]{7,40}$/.test(base ?? '') || !['MSGR-23.4', 'MSGR-23.20', 'MSGR-23.21', 'MSGR-23.22', 'MSGR-23.10', 'MSGR-23.7', 'MSGR-11.240', 'MSGR-11.242', 'MSGR-11.244', 'MSGR-11.252', 'MSGR-11.274', 'MSGR-11.275', 'MSGR-11.276', 'MSGR-11.279'].includes(ticket)) {
+  process.stderr.write('usage: node test/fixtures/stories/prefix-red.mjs <base-commit> [MSGR-23.4 | MSGR-23.20 | MSGR-23.21 | MSGR-23.22 | MSGR-23.10 | MSGR-23.7 | MSGR-11.240 | MSGR-11.242 | MSGR-11.244 | MSGR-11.252 | MSGR-11.274 | MSGR-11.275 | MSGR-11.276 | MSGR-11.279]\n'); process.exit(2);
 }
 const posting = ticket === 'MSGR-23.20', listed = ticket === 'MSGR-23.22', grouped = ticket === 'MSGR-23.10', nits = ticket === 'MSGR-11.240', listNit = ticket === 'MSGR-11.242', groupNits = ticket === 'MSGR-11.244', myStoryNits = ticket === 'MSGR-11.252';
 const replied = ticket === 'MSGR-23.7', videoNits = ticket === 'MSGR-11.275', viewerNits = ticket === 'MSGR-11.274';
-const replyNits = ticket === 'MSGR-11.276';
-const custom = listed || grouped || nits || listNit || groupNits || myStoryNits || replied || videoNits || viewerNits || replyNits;
-const suites = replyNits
+const replyNits = ticket === 'MSGR-11.276', pickedMedia = ticket === 'MSGR-23.21';
+const mediaNits = ticket === 'MSGR-11.279';
+const custom = listed || grouped || nits || listNit || groupNits || myStoryNits || replied || videoNits || viewerNits || replyNits || pickedMedia || mediaNits;
+const suites = mediaNits
+  ? ['test/story-media-nits.test.mjs']
+  : pickedMedia
+  ? ['test/story-media-pick.test.mjs', 'test/story-media-post.test.mjs', 'test/story-media-compose-ui.test.mjs', 'test/story-media-contract.test.mjs']
+  : replyNits
   ? ['test/story-reply-nits.test.mjs']
   : viewerNits
   ? ['test/story-viewer-nits.test.mjs']
@@ -97,10 +118,43 @@ const overlay = [...suites, ...(custom ? [] : ['test/fixtures/stories/state.mjs'
   ...(listed || listNit ? ['test/fixtures/stories/list-harness.mjs', 'test/fixtures/stories/story-lists-v1.json'] : []),
   ...(replied ? ['test/fixtures/stories/reply-harness.mjs', 'test/fixtures/stories/stories-ui.mjs', 'test/fixtures/stories/viewer.mjs', 'test/fixtures/stories/ios-content-schema-23-6.md'] : []),
   ...(replyNits ? ['test/fixtures/stories/reply-harness.mjs', 'test/fixtures/search/search-ui.mjs', 'test/fixtures/chats/chats-ui.mjs'] : []),
+  ...(pickedMedia || mediaNits ? ['test/fixtures/stories/pick-harness.mjs', 'test/fixtures/stories/video-host.mjs', 'test/fixtures/attachments/harness.mjs', 'test/fixtures/attachments/exif-fixtures.mjs'] : []),
   ...(videoNits || viewerNits || replyNits ? ['test/fixtures/stories/viewer.mjs', 'test/fixtures/stories/video-host.mjs', 'test/fixtures/stories/mp4.mjs', 'test/fixtures/stories/stories-ui.mjs',
     'test/fixtures/stories/state.mjs', 'test/fixtures/attachments/harness.mjs'] : [])];
 /** The acceptance tests that must FAIL on the base (each matched by the start of its name), from the ticket's testStrategy. */
-const required = replyNits ? ['MSGR-11.276 N1', 'MSGR-11.276 N2', 'MSGR-11.276 N3', 'MSGR-11.276 N4'] : viewerNits ? ['MSGR-11.274 N1', 'MSGR-11.274 N2', 'MSGR-11.274 N3', 'MSGR-11.274 N5', 'MSGR-11.274 N6'] : videoNits ? ['MSGR-11.275 N1', 'MSGR-11.275 N2', 'MSGR-11.275 N4', 'MSGR-11.275 N5'] : replied ? [
+const required = mediaNits ? ['MSGR-11.279 N2: Discard after a failed post', 'MSGR-11.279 N2: a newer pick', 'MSGR-11.279 N2: main.ts wires', 'MSGR-11.279 N3: load() posts an exact',
+  'MSGR-11.279 N3: a video pick hands', 'MSGR-11.279 N4', 'MSGR-11.279 N6', 'MSGR-11.279 N7: a group selected on Text'] : pickedMedia ? [
+  'MSGR-23.21 AC1: the header shows Text, Photo, Video tabs',
+  'MSGR-23.21 AC1: stories.pickMedia opens the dialog in main',
+  'MSGR-23.21 AC1: the OS dialog filters are Images',
+  'MSGR-23.21 AC1: a ref staged through the chat',
+  'MSGR-23.21 AC1: stories.mediaPreview asks protection FIRST',
+  'MSGR-23.21 AC1: a trusted Choose click sends exactly ONE stories.pickMedia',
+  'MSGR-23.21 AC1: the renderer holds no filesystem or network capability',
+  'MSGR-23.21 AC1: the photo preview is wiped while the page is hidden',
+  'MSGR-23.21 AC2: a picked GPS-EXIF JPEG is staged sanitized',
+  'MSGR-23.21 AC2: a picked GPS-EXIF JPEG uploads with no location',
+  'MSGR-23.21 AC2: a 31 s video answers tooLong',
+  'MSGR-23.21 AC2: a 31 s video shows the main-process note',
+  'MSGR-23.21 AC2: the probe\'s failure modes stay distinct',
+  'MSGR-23.21 AC2: a photo past the image cap',
+  'MSGR-23.21 AC3: a picked image to My story with three accepted recipients uploads once',
+  'MSGR-23.21 AC4: Photo and Video with no picked media keep Post disabled',
+  'MSGR-23.21 AC4: the caption accepts at most 200 characters',
+  'MSGR-23.21 AC4: a caption of 201 code units is refused',
+  'MSGR-23.21 AC4: a picked image or video, with or without a caption, asks Discard this story?',
+  'MSGR-23.21 AC5: a relay refusal keeps the dialog',
+  'MSGR-23.21 AC5: a relay refusal keeps the pending media and caption',
+  'MSGR-23.21 AC5: the same pick with another caption is a NEW story',
+  'MSGR-23.21 AC5: an UPLOAD failure and an ENVELOPE failure are distinct',
+  'MSGR-23.21 AC5: a send stalled past storySendDeadlineMs fails',
+  'MSGR-23.21 AC6: encodeMediaStory reproduces the story-photo-group vector byte for byte',
+  'MSGR-23.21 AC6: encodeMediaStory throws on anything a receiver would drop whole',
+  'MSGR-23.21 AC6: the contract records still declare the story send side',
+  'MSGR-23.21 AC6: no log line carries attachment data',
+  'MSGR-23.21 AC7: a 409 device mismatch refreshes Alice',
+  'MSGR-23.21 AC7: a 410 stale device is re-sealed',
+] : replyNits ? ['MSGR-11.276 N1', 'MSGR-11.276 N2', 'MSGR-11.276 N3', 'MSGR-11.276 N4'] : viewerNits ? ['MSGR-11.274 N1', 'MSGR-11.274 N2', 'MSGR-11.274 N3', 'MSGR-11.274 N5', 'MSGR-11.274 N6'] : videoNits ? ['MSGR-11.275 N1', 'MSGR-11.275 N2', 'MSGR-11.275 N4', 'MSGR-11.275 N5'] : replied ? [
   'MSGR-23.7 AC1: R focuses the Reply field',
   'MSGR-23.7 AC1: R, "Count me in" and Enter send exactly ONE text',
   'MSGR-23.7 AC1: the reply\'s sentSync stays inside the closed account-state text',
@@ -145,7 +199,7 @@ const required = replyNits ? ['MSGR-11.276 N1', 'MSGR-11.276 N2', 'MSGR-11.276 N
   'MSGR-23.22 AC4: every off-schema variant fails closed',
   'MSGR-23.22 AC4: no log line carries a list name',
 ] : [];
-const receipt = replyNits ? 'retained/msgr-11-276-desktop-prefix-red.log' : viewerNits ? 'retained/msgr-11-274-desktop-prefix-red.log' : videoNits ?'retained/msgr-11-275-desktop-prefix-red.log' : replied ? 'retained/msgr-23-7-desktop-prefix-red.log' : myStoryNits ? 'retained/msgr-11-252-desktop-prefix-red.log' : groupNits ? 'retained/msgr-11-244-desktop-prefix-red.log' : listNit ?'retained/msgr-11-242-desktop-prefix-red.log' : nits ?'retained/msgr-11-240-desktop-prefix-red.log' : grouped ?'retained/msgr-23-10-desktop-prefix-red.log' : listed ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
+const receipt = mediaNits ? 'retained/msgr-11-279-desktop-prefix-red.log' : pickedMedia ? 'retained/msgr-23-21-desktop-prefix-red.log' : replyNits ? 'retained/msgr-11-276-desktop-prefix-red.log' : viewerNits ? 'retained/msgr-11-274-desktop-prefix-red.log' : videoNits ?'retained/msgr-11-275-desktop-prefix-red.log' : replied ? 'retained/msgr-23-7-desktop-prefix-red.log' : myStoryNits ? 'retained/msgr-11-252-desktop-prefix-red.log' : groupNits ? 'retained/msgr-11-244-desktop-prefix-red.log' : listNit ?'retained/msgr-11-242-desktop-prefix-red.log' : nits ?'retained/msgr-11-240-desktop-prefix-red.log' : grouped ?'retained/msgr-23-10-desktop-prefix-red.log' : listed ? 'retained/msgr-23-22-desktop-prefix-red.log' : posting ? 'retained/msgr-23-20-desktop-prefix-red.log' : 'retained/prefix-red-stories.log';
 
 await rm(work, { recursive: true, force: true });
 await mkdir(work, { recursive: true });

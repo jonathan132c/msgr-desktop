@@ -37,7 +37,9 @@ test('MSGR-23.20 AC6: the My story card and the 44 px New story button beside St
   assert.equal(textOf(ui, 'story-send-title'), 'Send to');
   assert.equal(textOf(ui, 'story-compose-hint'), 'Visible for 24 hours. Viewers can reply privately.');
   assert.equal(ui.by('story-post').textContent, 'Post');
-  assert.equal(ui.dom.all(ui.by('story-compose')).some((n) => n.getAttribute('role') === 'tablist' || n.getAttribute('role') === 'tab'), false, 'no inert Text / Photo / Video tabs');
+  // MSGR-23.21-DESKTOP: the Text / Photo / Video control ships (it was absent here until this piece): three role=tab buttons, Text selected.
+  assert.deepEqual(ui.dom.all(ui.by('story-compose')).filter((n) => n.getAttribute('role') === 'tab').map((n) => [n.textContent, n.getAttribute('aria-selected')]),
+    [['Text', 'true'], ['Photo', 'false'], ['Video', 'false']]);
   const html = await read('src/renderer/index.html');
   assert.doesNotMatch(html, /phase 2|Post from your phone/i, 'the phase-2 copy is gone');
 });
@@ -250,12 +252,13 @@ test('MSGR-23.20 AC5: a refused post keeps the dialog open with the text intact 
   assert.equal(ui.sends[0].timestamp, ui.sends[1].timestamp, 'the identical retry is the same post');
 });
 
-test('MSGR-23.20 AC7: story-compose.js holds no filesystem, network or storage authority; its only bridge call is stories.post; without the bridge nothing throws', async () => {
+test('MSGR-23.20 AC7: story-compose.js holds no filesystem, network or storage authority; its bridge calls are the story channels; without the bridge nothing throws', async () => {
   const source = await read('src/renderer/story-compose.js');
   assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|WebSocket|EventSource|require\(|import\(|localStorage|sessionStorage|indexedDB|sendBeacon|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
   // MSGR-23.22-DESKTOP: the five custom-list channels join stories.post, in source order (none reads storage or the network either).
   assert.deepEqual([...new Set([...source.matchAll(/invoke\('([a-zA-Z.]+)'/g)].map((m) => m[1]))],
-    ['stories.post', 'stories.customLists', 'stories.customList', 'stories.groupAudiences', 'stories.groupAudience', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList']); // MSGR-23.10-DESKTOP: the group pair
+    // MSGR-23.10-DESKTOP: the group pair; MSGR-23.21-DESKTOP: the media three (preview, drop, pick) and stories.postMedia come first, in source order.
+    ['stories.mediaPreview', 'stories.dropMedia', 'stories.pickMedia', 'stories.postMedia', 'stories.post', 'stories.customLists', 'stories.customList', 'stories.groupAudiences', 'stories.groupAudience', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList']);
   assert.match(source, /^'use strict';\n/); assert.match(source, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, 'wrapped: adds no global');
   const ui = await opened('stories-mine', { bridge: false });
   ui.type('Offline'); ui.click(ui.by('story-post')); await ui.idle('no bridge');

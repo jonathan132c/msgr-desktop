@@ -157,8 +157,8 @@ test('MSGR-23.10 AC1: a photo / video story to a group is refused before any upl
   const t = await groupPost({ extraMembers: 2 });
   try {
     const [row] = await t.groupRows(), before = t.f.h.requests.length, ref = 'a'.repeat(32);
-    await assert.rejects(t.call('stories.postMedia', { ref, audience: row.ref }), /capability refused/, 'the dispatcher\'s validator never widened');
-    assert.equal(await t.poster.postMedia({ ref, audience: row.ref }), 'refused', 'and the poster refuses a group audience itself');
+    await assert.rejects(t.call('stories.postMedia', { ref, audience: row.ref, caption: '' }), /capability refused/, 'the dispatcher\'s validator never widened (MSGR-23.21 R3: a group ref is refused with the caption present too)');
+    assert.equal(await t.poster.postMedia({ ref, audience: row.ref, caption: '' }), 'refused', 'and the poster refuses a group audience itself');
     assert.equal(t.f.h.requests.length, before, 'no request, no upload');
   } finally { await t.f.cleanup(); }
 });

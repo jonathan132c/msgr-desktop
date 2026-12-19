@@ -253,9 +253,27 @@ export function encodeStory(timestamp: number, text: StoryText, opts: { caption?
   return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
 }
 
-export function encodeMediaStory(timestamp: number, file: AttachmentFile): Buffer {
-  if (!count(timestamp) || !/^(image|video)\//i.test(file.contentType) || file.viewOnce) throw new Error('story refused');
-  return pad(Buffer.from(JSON.stringify({ v: syncDocumentVersion, kind: storyKind, timestamp, attachment: encodeFileValue(file) }), 'utf8'));
+/** MSGR-23.21-DESKTOP: the longest story caption this computer posts (UTF-16 code units, the unit of maxStoryBodyLength). */
+export const maxStoryCaptionLength = 200;
+/**
+ * MSGR-23.21-DESKTOP: the padded bytes of one photo / video story as this computer posts it, in the PRODUCER's field order
+ * {v, kind, timestamp, attachment, caption?, groupId?} (msgr-android MSGR-23.2-ANDROID; the story-photo-group vector's exact bytes), with the
+ * pointer in that vector's order {attachmentId, key, nonce, digest, size, contentType, viewOnce, width?, height?}: NOT canonicalJson's sorted
+ * keys, and no fileName (a local file name never reaches a recipient) and no duration (no vector shows where the producer writes it: a named
+ * gap). A blank caption is omitted; throws on a non image / video type, viewOnce, a pointer the reader would refuse, a caption that is not a
+ * string or passes maxStoryCaptionLength, or a groupId that is no lowercase uuid / safe story group id. (groupId is admitted so the contract
+ * test reproduces the vector; stories-post.ts still refuses a group audience for media.)
+ */
+export function encodeMediaStory(timestamp: number, file: AttachmentFile, opts: { caption?: string | null; groupId?: string | null } = {}): Buffer {
+  const caption = opts.caption ?? null, groupId = opts.groupId ?? null;
+  if (!count(timestamp) || !/^(image|video)\//i.test(file.contentType) || file.viewOnce || (caption !== null && (typeof caption !== 'string' || caption.length > maxStoryCaptionLength))
+    || (groupId !== null && !(isLowerUuid(groupId) && isStoryGroupId(groupId)))) throw new Error('story refused');
+  const p = encodeFileValue(file);
+  const pointer = { attachmentId: p.attachmentId, key: p.key, nonce: p.nonce, digest: p.digest, size: p.size, contentType: p.contentType, viewOnce: p.viewOnce,
+    ...(p.width !== undefined ? { width: p.width } : {}), ...(p.height !== undefined ? { height: p.height } : {}) };
+  const doc = { v: syncDocumentVersion, kind: storyKind, timestamp, attachment: pointer,
+    ...(caption !== null && caption.trim() !== '' ? { caption } : {}), ...(groupId !== null ? { groupId } : {}) };
+  return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
 }
 
 /**
