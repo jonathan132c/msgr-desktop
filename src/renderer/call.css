@@ -47,3 +47,39 @@
 .call-place { flex-shrink: 0; }
 /* The always-present polite status region: read, never seen (clipped, as the workspace's other live regions). */
 .call-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* MSGR-15.10-DESKTOP: video. Named gap: Desktop.dc.html has no video artboard, so every value below is Call.dc.html (the phone call
+   screen) where it has one, else a named gap. The workspace card (#call-video-area) only RESERVES the region the private media host
+   (call-media.html, the same file) draws its video in over it; the host page IS the video area, so the self view, clamped to that
+   page, can never reach the controls, which sit below the area by flex order. */
+:root {
+  --call-tile-radius: 22px;   /* Call.dc.html:30 the participant tile */
+  --call-badge-size: 0.8125rem; /* Call.dc.html:53 the "Camera off" badge text (13 px) */
+  --call-badge-height: 1.5rem;  /* Call.dc.html:53 (24 px) */
+  --call-badge-pad: 0.5rem;     /* Call.dc.html:53 (0 8 px) */
+  --call-badge-radius: 0.5rem;  /* Call.dc.html:53 (8 px) */
+  --call-badge-inset: 0.625rem; /* Call.dc.html:53 left / bottom (10 px) */
+  --call-badge-bg: rgba(10, 13, 14, 0.7); /* Call.dc.html:53; no token carries it yet: a named gap */
+  --call-video-aspect: 4 / 3;   /* named gap: no desktop video artboard */
+  --call-self-width: 6.5rem;    /* named gap: the self view (104 px at the 16 px base) */
+  --call-self-ratio: 3 / 4;     /* named gap */
+  --call-self-radius: 0.875rem; /* named gap: a smaller tile radius for the small self view */
+  --call-self-inset: 0.5rem;    /* Call.dc.html:28 the tile grid gap (8 px) */
+}
+.call-video[hidden], .call-camera[hidden], .call-camera-choose[hidden], .call-cameras[hidden], .call-video-area[hidden] { display: none; }
+.call-video-area { flex: 1 0 100%; box-sizing: border-box; aspect-ratio: var(--call-video-aspect); max-height: 22.5rem; border-radius: var(--call-tile-radius); background: var(--color-raised); }
+.call-cameras { flex: 1 0 100%; box-sizing: border-box; margin: 0; padding: var(--space-1); list-style: none; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); }
+.call-camera-option { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-control); cursor: pointer; }
+.call-camera-option[aria-selected="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
+.call-camera-option:focus-visible { outline: 2px solid var(--color-line); }
+/* The private media host page: the video area itself (a view over the workspace card). */
+.call-media-host { margin: 0; height: 100vh; overflow: hidden; background: var(--color-raised); color: var(--color-text); font-family: var(--font-body); }
+.call-stage { position: relative; width: 100%; height: 100%; }
+.call-stage [hidden] { display: none; }
+.call-remote { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: var(--call-tile-radius); background: var(--color-raised); }
+.call-badge { position: absolute; left: var(--call-badge-inset); bottom: var(--call-badge-inset); height: var(--call-badge-height); padding: 0 var(--call-badge-pad);
+  border-radius: var(--call-badge-radius); background: var(--call-badge-bg); color: var(--color-text); font-size: var(--call-badge-size); display: flex; align-items: center; }
+.call-self { position: absolute; right: var(--call-self-inset); bottom: var(--call-self-inset); width: var(--call-self-width); aspect-ratio: var(--call-self-ratio);
+  overflow: hidden; border-radius: var(--call-self-radius); background: var(--color-raised); cursor: grab; touch-action: none; user-select: none; }
+.call-self:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+.call-self-view { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transform: scaleX(-1); }

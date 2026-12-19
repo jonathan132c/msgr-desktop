@@ -9,6 +9,7 @@ import { authorVerdict, layoutDigest, reportName, reportsDir as reportsBase, rep
 import { toastShots } from './layout/toasts.mjs';
 import { storyComposeVerdict, storyGroupsVerdict, storyListsVerdict, storyTabsVerdict } from './layout/story-compose.mjs';
 import { myStoryVerdict } from './layout/my-story.mjs';
+import { callVideoHeight, callVideoSceneOk, callVideoWidths, selfViewOk } from './layout/call-video.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 import { callPlaceVisible, windowSize as callWindow } from './call-media/evidence.mjs';
@@ -56,6 +57,24 @@ for (const { name, report } of reports) {
     assert.ok(callPlaceVisible(m), 'rendered, a non-zero box inside the viewport, hit at its centre');
     assert.deepEqual(m.viewport, { ...callWindow }, 'measured at the launcher\'s window size');
     assert.equal(m.text, 'Call');
+  });
+  test(`MSGR-15.10 AC1 ${name}: the video card's area clears every control at each width, re-derived from the measured rectangles`, () => {
+    const scenes = report.measurements.callVideo;
+    assert.deepEqual(scenes.map((s) => s.width), [...callVideoWidths]);
+    for (const s of scenes) {
+      assert.ok(callVideoSceneOk(s), `${s.width}: area, controls, reported rectangle, camera list and self view fit`);
+      assert.deepEqual(s.viewport, { width: s.width, height: callVideoHeight });
+      assert.equal(s.list.checked, 'Camera B', 'the checked row is this call\'s own camera');
+    }
+  });
+  test(`MSGR-15.10 AC1 ${name}: the self view moved to every corner and past the edges by real input and stayed inside the video area`, () => {
+    const m = report.measurements.selfView;
+    assert.ok(selfViewOk(m), 'every stop moved, stayed inside the page and reached the corner it was dragged to');
+    const [first, ...rest] = m.stops;
+    assert.notDeepEqual(first.rect, m.start, 'a measured delta, not element presence');
+    assert.ok(rest.some((s) => s.rect.x !== first.rect.x) && rest.some((s) => s.rect.y !== first.rect.y));
+    assert.equal(m.keys.nudge, 16);
+    assert.deepEqual(m.page, { width: Math.round(report.measurements.callVideo[0].area.width), height: Math.round(report.measurements.callVideo[0].area.height) });
   });
   test(`MSGR-11.272 N2 / N3 ${name}: the pressed Mute's check glyph and the ended Close's neutral fade re-derived from the measured call card`, () => {
     const m = report.measurements.callCard, verdict = callCardVerdict(m);

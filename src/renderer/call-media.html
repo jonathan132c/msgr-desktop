@@ -1,4 +1,5 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'none'; media-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Private call media</title><script src="./call-media.js" defer></script></head><body></body></html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; media-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Private call media</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./call.css"><script src="./call-media.js" defer></script></head>
+<body class="call-media-host"><div id="stage" class="call-stage"><video id="remote-video" class="call-remote" autoplay playsinline muted></video><span id="remote-badge" class="call-badge" hidden>Camera off</span><div id="self-tile" class="call-self" tabindex="0" role="group" aria-label="Your camera. Drag it, or use the arrow keys, to move it." hidden><video id="self-view" class="call-self-view" autoplay playsinline muted></video></div></div></body></html>

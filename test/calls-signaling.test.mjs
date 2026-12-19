@@ -26,7 +26,7 @@ test('MSGR-15.9 AC1 production call path: signaling and key agreement complete, 
   try {
     const ref = await c.f.ref('Alice Liddell');
     const logged = await capturingLogs(async () => {
-      assert.deepEqual(await c.invoke('call.place', { ref }), { schemaVersion: 1, placed: true, state: 'calling' });
+      assert.deepEqual(await c.invoke('call.place', { ref, video: false }), { schemaVersion: 1, placed: true, state: 'calling' });
       await c.f.settled('offer sent');
       const offers = await c.aliceReads();
       assert.deepEqual(offers.map((o) => [o.type, o.doc.kind, o.doc.type, o.doc.callId, o.doc.video]), [['call', 'call', 'offer', callId, false]],
@@ -55,7 +55,7 @@ test('MSGR-15.9 AC1 an incoming sealed offer rings; Accept sends ONE sealed answ
   const c = await callHarness();
   try {
     await c.fromAlice({ callId, type: 'offer', sdp: aliceSdp });
-    assert.deepEqual(await c.invoke('call.status'), { schemaVersion: 1, state: 'ringing', reason: '', incoming: true, muted: false, ringback: false, revision: 1 });
+    assert.deepEqual(await c.invoke('call.status'), { schemaVersion: 1, state: 'ringing', reason: '', incoming: true, muted: false, ringback: false, revision: 1, video: false, camera: 'off', remoteVideo: false, cameraRef: '' });
     assert.deepEqual(await c.invoke('call.accept'), { schemaVersion: 1, accepted: true, state: 'connecting' });
     await c.f.settled('answer sent');
     const answers = await c.aliceReads();

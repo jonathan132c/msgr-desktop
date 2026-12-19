@@ -145,6 +145,11 @@ const exceptions = {
   'story-compose.css .story-tabs': 'MSGR-23.21-DESKTOP the Text / Photo / Video segmented control\'s container (StoryCompose.dc.html\'s surface fill; its tabs are the controls, the selected one on --raised)',
   'story-compose.css .story-compose:not([data-mode="text"]) .story-canvas': 'MSGR-23.21-DESKTOP the Photo / Video canvas panel (a surface behind the Choose pane, not clickable; no artboard: named gap)',
   'call.css .call-panel': 'call card panel (MSGR-15.9-DESKTOP; the in-window toast card\'s fill)', 'call.css .call-avatar': 'avatar tile',
+  // MSGR-15.10-DESKTOP: video. The area, the peer's tile and the self view are picture tiles (Call.dc.html's participant tiles), the media host page's
+  // backdrop is the same tile colour, and the card's camera list is a menu surface like the card itself: none is a control.
+  'call.css .call-video-area': 'video area tile (MSGR-15.10-DESKTOP; Call.dc.html participant tile)', 'call.css .call-cameras': 'the call card\'s camera list surface (MSGR-15.10-DESKTOP)',
+  'call.css .call-media-host': 'the private media host page backdrop (MSGR-15.10-DESKTOP)', 'call.css .call-remote': 'the peer\'s video tile (MSGR-15.10-DESKTOP)',
+  'call.css .call-self': 'the self view tile (MSGR-15.10-DESKTOP)',
 };
 const isNamed = (key) => Object.hasOwn(exceptions, key) || patterns.some(([re]) => re.test(key));
 test('MSGR-27.6 task 2: every remaining surface / surface-2 / raised fill is a named exception, and every converted control rests on the fade', () => {

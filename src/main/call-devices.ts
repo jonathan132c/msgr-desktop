@@ -74,7 +74,8 @@ export function resolveSelection(kind: CallKind, preference: string, devices: re
 export type CallSelection = Readonly<{ microphone: string | null; speaker: string; camera: string | null }>;
 export type ListEvents = { devices(devices: readonly Device[]): void; failed(reason: 'denied' | 'failed'): void };
 export type AcquireEvents = { ready(): void; failed(state: 'denied' | 'device' | 'failed'): void };
-export interface Acquired { dispose(): void }
+/** `protect`, when present (a call's own acquirer), is what a hide / minimize / lock runs instead of dispose: the hold is kept. */
+export interface Acquired { dispose(): void; protect?(): void }
 export interface CallPorts {
   /** The open device store, or null (closed, wiping). */
   store(): ChatsStore | null;
@@ -154,7 +155,11 @@ export function createCallDevices(ports: CallPorts) {
     idle?.(); idle = null;
     for (const request of [...oneShots]) request.abort();
     for (const kind of callKinds) { stop(kind); set(kind, 'protected'); }
-    const held = call; call = null;
+    // MSGR-15.10-DESKTOP: a call's own acquirer with a `protect` hook stays registered for the whole call (its camera stops,
+    // the call goes on), so every later hide, minimize or lock reaches it again; the call frees the devices itself on stop().
+    const held = call;
+    if (held?.protect) { try { held.protect(); } catch { /* the call's camera is stopped either way */ } return; }
+    call = null;
     try { held?.dispose(); } catch { /* The host is retired before disposing. */ }
   };
   const revalidate = () => {
@@ -253,7 +258,7 @@ export function createCallDevices(ports: CallPorts) {
      * record cannot tell an explicit System default from a kind left at it when another kind was chosen, and the picker shows
      * both as System default). A device that disappears afterwards is the host's `device` failure.
      */
-    forCall: async (events: AcquireEvents): Promise<Acquired | null> => {
+    forCall: async (events: AcquireEvents, acquire?: CallPorts['acquire']): Promise<Acquired | null> => {
       revalidate();
       if (!allowed() || call || starting) return null;
       starting = true;
@@ -274,11 +279,20 @@ export function createCallDevices(ports: CallPorts) {
       if (generation !== started || !allowed() || call) return null;
       let held: Acquired | null = null;
       const end = () => { if (call === held) call = null; };
-      held = ports.acquire(selection, { ready: () => { if (call === held) events.ready(); },
+      // MSGR-15.10-DESKTOP: a call hands its OWN acquirer (its media host takes exactly this selection); without one the
+      // MSGR-15.14 acquiring host runs, unchanged.
+      held = (acquire ?? ports.acquire)(selection, { ready: () => { if (call === held) events.ready(); },
         failed: (state) => { if (call === held) { end(); events.failed(state); } } });
       call = held;
       return Object.freeze({ dispose: () => { const h = held; end(); h?.dispose(); } });
     },
+    /**
+     * MSGR-15.10-DESKTOP (main only): the raw device ID of the entry listed NOW under an opaque ref, else null. An in-call camera
+     * switch resolves its picker ref here; the ID never leaves this process and the stored choice is never written.
+     */
+    deviceId: (kind: CallKind, ref: string): string | null => (allowed() && states[kind] === 'ready' ? lists[kind].find((e) => e.ref === ref)?.id ?? null : null),
+    /** The opaque ref of the device `id` listed NOW (so a call's own camera shows checked), '' when it is not listed. */
+    refOf: (kind: CallKind, id: string): string => (allowed() && states[kind] === 'ready' ? lists[kind].find((e) => e.id === id)?.ref ?? '' : ''),
     protect,
     revalidate,
     settled: async () => { await queue.catch(() => undefined); },

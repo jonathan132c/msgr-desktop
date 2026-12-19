@@ -17,6 +17,8 @@ const hangup = () => ({ callId, type: 'hangup', video: false });
 const incoming = (video) => ({ callId, type: 'offer', video, sdp: sdp({ byte: 'CD' }) });
 const status = (call) => dispatchCapability(callBoundary(() => call, () => { throw new Error('unused'); }), { senderUrl: entry, entrypoint: entry, channel: 'call.status', payload: {} });
 const starts = (f, leg = 0) => f.legs[leg].ops.filter((op) => op === 'ringback:on').length;
+/** A voice call's MSGR-15.10-DESKTOP video fields in call.status. */
+const noVideo = Object.freeze({ video: false, camera: 'off', remoteVideo: false, cameraRef: '' });
 
 /** An outgoing call placed (voice unless `options.video`) and one event-loop turn settled, so the host's acknowledgement was heard. */
 async function placed(fixtureOptions, options) {
@@ -45,7 +47,7 @@ test('MSGR-15.17 AC1a a voice call asks its host for the ringback right after th
 test('MSGR-15.17 AC1d the in-progress call status reports ringback playing, through the production dispatcher', async () => {
   const f = await placed();
   assert.equal(f.call.view().ringback, true);
-  assert.deepEqual(await status(f.call), { schemaVersion: 1, state: 'calling', reason: '', incoming: false, muted: false, ringback: true, revision: f.call.view().revision });
+  assert.deepEqual(await status(f.call), { schemaVersion: 1, state: 'calling', reason: '', incoming: false, muted: false, ringback: true, revision: f.call.view().revision, ...noVideo });
 });
 
 test('MSGR-15.17 AC1e a request alone never claims playback: a held acknowledgement reads false until it arrives, a refusal stays false and keeps the call', async () => {
@@ -70,15 +72,16 @@ test('MSGR-15.17 AC1e a request alone never claims playback: a held acknowledgem
 });
 
 test('MSGR-15.17 AC1f the dispatcher refuses a ringback that is not a boolean, or that claims playback off an outgoing `calling` call', async () => {
-  const view = (fields) => ({ state: 'calling', reason: '', peerRef: '', incoming: false, muted: false, ringback: false, revision: 1, ...fields });
+  const view = (fields) => ({ state: 'calling', reason: '', peerRef: '', incoming: false, muted: false, ringback: false, revision: 1, ...noVideo, ...fields });
   const run = (v) => dispatchCapability(callBoundary(() => ({ view: () => v }), () => { throw new Error('unused') }), { senderUrl: entry, entrypoint: entry, channel: 'call.status', payload: {} });
-  assert.deepEqual(await run(view({ ringback: true })), { schemaVersion: 1, state: 'calling', reason: '', incoming: false, muted: false, ringback: true, revision: 1 });
+  assert.deepEqual(await run(view({ ringback: true })), { schemaVersion: 1, state: 'calling', reason: '', incoming: false, muted: false, ringback: true, revision: 1, ...noVideo });
   for (const bad of [view({ state: 'connecting', ringback: true }), view({ state: 'in-call', ringback: true }), view({ state: 'ended', reason: 'hangup', ringback: true }),
     view({ state: 'ringing', incoming: true, ringback: true }), view({ incoming: true, ringback: true }), view({ ringback: undefined }), view({ ringback: 'true' }), view({ ringback: 1 })]) {
     await assert.rejects(run(bad), /capability refused/, JSON.stringify([bad.state, bad.incoming, bad.ringback]));
   }
   assert.equal((await run(view({ state: 'in-call', ringback: false }))).ringback, false);
-  assert.deepEqual(Object.keys(capabilities['call.status'].response), ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision']);
+  // MSGR-15.10-DESKTOP widened call.status after `revision` with the video fields.
+  assert.deepEqual(Object.keys(capabilities['call.status'].response), ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef']);
 });
 
 test('MSGR-15.17 AC2a a video call rings back exactly as a voice call: the sealed offer says video, the request, the flag and the status are the same', async () => {
@@ -86,7 +89,9 @@ test('MSGR-15.17 AC2a a video call rings back exactly as a voice call: the seale
   assert.deepEqual([f.sent[0].doc.type, f.sent[0].doc.video], ['offer', true]);
   assert.deepEqual(f.legs[0].ops, ['offer', 'ringback:on']);
   assert.equal(f.call.view().ringback, true);
-  assert.deepEqual(await status(f.call), { schemaVersion: 1, state: 'calling', reason: '', incoming: false, muted: false, ringback: true, revision: f.call.view().revision });
+  // The ringback is the same; the video fields are this call's (MSGR-15.10: the fixture's camera starts on with its default ref).
+  assert.deepEqual(await status(f.call), { schemaVersion: 1, state: 'calling', reason: '', incoming: false, muted: false, ringback: true, revision: f.call.view().revision,
+    video: true, camera: 'on', remoteVideo: false, cameraRef: 'a'.repeat(32) });
 });
 
 test('MSGR-15.17 AC3a the ringback is off in the view at once when the peer answers, and its off request reaches the host BEFORE the answer is applied', async () => {
@@ -244,8 +249,9 @@ test('MSGR-15.17 R3 an outgoing call that never reached `calling` (no relay, mic
   for (const f of [noRelay, denied, unsent, broken]) assert.notEqual(f.call.view().ringback, true);
 });
 
-test('MSGR-15.17 R7 call.place stays exactly {ref}: no video field crosses the IPC boundary', () => {
-  assert.deepEqual(Object.keys(capabilities['call.place'].request), ['ref']);
-  assert.equal(validateCapabilityRequest('call.place', { ref: rowRef }).ok, true);
-  assert.deepEqual(validateCapabilityRequest('call.place', { ref: rowRef, video: true }), { ok: false, reason: 'malformed-request' });
+// MSGR-15.10-DESKTOP owns the video field of call.place ({ref, video}); the ringback added none and reads none.
+test('MSGR-15.17 R7 call.place is exactly {ref, video} (MSGR-15.10-DESKTOP\'s widening): the ringback adds no field', () => {
+  assert.deepEqual(Object.keys(capabilities['call.place'].request), ['ref', 'video']);
+  assert.equal(validateCapabilityRequest('call.place', { ref: rowRef, video: true }).ok, true);
+  assert.deepEqual(validateCapabilityRequest('call.place', { ref: rowRef, video: true, ringback: true }), { ok: false, reason: 'malformed-request' });
 });
