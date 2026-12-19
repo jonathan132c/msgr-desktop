@@ -1,4 +1,5 @@
 import { decodeRendition, decodeThumbnail, thumbEdge, viewEdge } from './image-decode.js';
+import { encodeJpeg } from './image-jpeg-encode.js';
 import { animBudget, animEdge, gifFrames, gifRendition, isGif, sanitizeGif } from './image-gif.js';
 import { sanitizeImage } from './image-metadata.js';
 import { parsePreviewHtml } from './link-preview-html.js';
@@ -24,15 +25,20 @@ import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type Medi
  * MSGR-14.16-DESKTOP: a request with purpose 'preview' carries a fetched web page (not an image): it is read as TEXT by
  * link-preview-html.ts (no script, no DOM, at most 1 MiB) and answered with ONLY its title and description ({preview}); the
  * page bytes are never returned. A hostile page costs this process, never the main one.
+ * MSGR-6.15-DESKTOP: a request with purpose 'jpeg' (a group photo) answers like a plain prepare with `format` always jpeg: a JPEG is
+ * sanitized and returned; a PNG is sanitized, decoded at most viewEdge, composited over white (image-jpeg-encode.ts), encoded and
+ * sanitized AGAIN, so the bytes that leave are this worker's own sanitized JPEG; a GIF, a PNG this build cannot decode (interlaced,
+ * over maxDecodePixels) and every other kind answer `unsupported`.
  */
 export function prepareMedia(request: unknown): MediaReply | MediaViewReply | MediaFramesReply | MediaPreviewReply {
   const id = typeof request === 'object' && request !== null && Number.isSafeInteger((request as { id?: unknown }).id) ? (request as { id: number }).id : 0;
   const bytes = (request as { bytes?: unknown } | null)?.bytes, purpose = (request as { purpose?: unknown } | null)?.purpose;
   if ((request as { v?: unknown } | null)?.v !== mediaProtocol || !(bytes instanceof Uint8Array)
-    || (purpose !== undefined && purpose !== 'view' && purpose !== 'frames' && purpose !== 'preview')) {
+    || (purpose !== undefined && purpose !== 'view' && purpose !== 'frames' && purpose !== 'preview' && purpose !== 'jpeg')) {
     return { v: mediaProtocol, id, ok: false, reason: 'malformed' };
   }
   if (purpose === 'preview') return { v: mediaProtocol, id, ok: true, preview: parsePreviewHtml(bytes) };
+  if (purpose === 'jpeg') return avatarJpeg(id, bytes);
   if (isGif(bytes)) {
     const g = sanitizeGif(bytes);
     if (!g.ok) return { v: mediaProtocol, id, ok: false, reason: g.reason };
@@ -53,6 +59,24 @@ export function prepareMedia(request: unknown): MediaReply | MediaViewReply | Me
   let thumb: ReturnType<typeof decodeThumbnail> = null;
   try { thumb = decodeThumbnail(s.format, s.bytes); } catch { thumb = null; }
   return { v: mediaProtocol, id, ok: true, format: s.format, bytes: s.bytes, width: s.width, height: s.height, thumb };
+}
+
+/** MSGR-6.15-DESKTOP: purpose 'jpeg' (see the header). */
+function avatarJpeg(id: number, bytes: Uint8Array): MediaReply {
+  if (isGif(bytes)) return { v: mediaProtocol, id, ok: false, reason: 'unsupported' };
+  let s = sanitizeImage(bytes);
+  if (!s.ok) return { v: mediaProtocol, id, ok: false, reason: s.reason };
+  if (s.format === 'png') {
+    let picture: ReturnType<typeof decodeRendition> = null, jpeg: Uint8Array | null = null;
+    try { picture = decodeRendition('png', s.bytes, viewEdge); jpeg = picture ? encodeJpeg(picture.width, picture.height, picture.rgba) : null; } catch { jpeg = null; }
+    picture?.rgba.fill(0);
+    if (!jpeg) return { v: mediaProtocol, id, ok: false, reason: 'unsupported' };
+    s = sanitizeImage(jpeg);
+    if (!s.ok) return { v: mediaProtocol, id, ok: false, reason: 'malformed' };
+  }
+  let thumb: ReturnType<typeof decodeThumbnail> = null;
+  try { thumb = decodeThumbnail('jpeg', s.bytes); } catch { thumb = null; }
+  return { v: mediaProtocol, id, ok: true, format: 'jpeg', bytes: s.bytes, width: s.width, height: s.height, thumb };
 }
 
 // Inside the utilityProcess (Electron sets process.parentPort there; never under node or in the main process).

@@ -34,6 +34,8 @@ export const groupCapabilities = Object.freeze({
   'groups.approve': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.refuse': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.join': Object.freeze({ request: Object.freeze({ link: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
+  // MSGR-6.15-DESKTOP (groups-boundary.ts): the group's photo thumbnail (a state word, its size and RGBA); appended LAST.
+  'groups.avatar': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, found: b, state: s, width: n, height: n, rgba: s, stamp: s }) }),
 } as const);
 type GroupChange = { schemaVersion: number; state: string };
 type MemberRowView = Readonly<{ name: string; role: string; memberRef: string; mine: boolean }>;
@@ -92,12 +94,13 @@ export interface GroupsContract {
   'groups.approve': { request: { ref: string; memberRef: string }; response: GroupChange };
   'groups.refuse': { request: { ref: string; memberRef: string }; response: GroupChange };
   'groups.join': { request: { link: string }; response: GroupChange };
+  'groups.avatar': { request: { ref: string }; response: { schemaVersion: number; found: boolean; state: string; width: number; height: number; rgba: string; stamp: string } };
 }
 const memberChange = ['saved', 'unchanged', 'forbidden', 'stale', 'invalid', 'offline', 'unavailable'];
 /** The closed state words each channel may answer. */
 export const groupStates: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'groups.create': ['created', 'pending', 'offline', 'unconfirmed', 'refused', 'unavailable'],
-  'groups.pickPicture': ['picked', 'none', 'refused', 'unsupported', 'failed', 'unavailable'],
+  'groups.pickPicture': ['picked', 'none', 'refused', 'unsupported', 'heic', 'failed', 'unavailable'],
   'groups.edit': ['saved', 'forbidden', 'stale', 'offline', 'refused', 'picture', 'upload', 'unavailable'],
   'groups.setRole': memberChange, 'groups.remove': memberChange, 'groups.setPermission': memberChange,
   'groups.leave': ['left', 'admins', 'stale', 'offline', 'unavailable'],
@@ -112,13 +115,15 @@ const levelsOk = (v: unknown) => typeof v === 'string' && /^(admins|members)( (a
 const ref = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const bounded = (v: unknown, max = 4096) => typeof v === 'string' && v.length <= max;
 const stampOk = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
+/** MSGR-6.15-DESKTOP: the photo thumbnail's long edge (mirrors image-decode.ts thumbEdge, which only the worker imports). */
+const maxAvatarEdge = 160;
 /** Request bounds beyond the field types (an IPC bound only; groups.ts re-derives every ref and validates the text). */
 export function groupRequestOk(channel: string, payload: Record<string, unknown>): boolean {
   if (channel === 'groups.create') {
     const refs = typeof payload.refs === 'string' ? payload.refs.split(' ') : [];
     return refs.length >= 1 && refs.length < 1000 && refs.every(ref) && bounded(payload.name);
   }
-  if (channel === 'groups.info') return ref(payload.ref);
+  if (channel === 'groups.info' || channel === 'groups.avatar') return ref(payload.ref);
   if (channel === 'groups.edit') return ref(payload.ref) && bounded(payload.name) && bounded(payload.about) && ['keep', 'new', 'remove'].includes(payload.picture as string);
   if (channel === 'groups.members') return ref(payload.ref) && (payload.stamp === '' || stampOk(payload.stamp));
   if (channel === 'groups.setRole') return ref(payload.ref) && ref(payload.memberRef) && ['admin', 'member'].includes(payload.role as string);
@@ -140,6 +145,17 @@ const shownLink = (v: unknown) => typeof v === 'string' && v.length <= 512 && /^
 /** Response bounds: schema version 1, a closed state word, bounded strings, the info's closed picture / role words. */
 export function groupResponseOk(channel: string, value: Record<string, unknown>): boolean {
   if (value.schemaVersion !== 1) return false;
+  // MSGR-6.15-DESKTOP: a `ready` photo is 1..160 px a side with RGBA of exactly width x height x 4 bytes (strict base64) and a 16-hex stamp;
+  // every other state, and a found:false answer (state none), is wholly empty (0, 0, '', '').
+  if (channel === 'groups.avatar') {
+    const w = value.width as number, h = value.height as number, rgba = value.rgba, blank = w === 0 && h === 0 && rgba === '' && value.stamp === '';
+    if (!['ready', 'none', 'protected', 'transport', 'decrypt', 'failed'].includes(value.state as string)) return false;
+    if (value.found !== true) return value.found === false && value.state === 'none' && blank;
+    if (value.state !== 'ready') return blank;
+    const edge = (v: number) => Number.isSafeInteger(v) && v >= 1 && v <= maxAvatarEdge;
+    return edge(w) && edge(h) && typeof rgba === 'string' && rgba.length === 4 * Math.ceil((w * h * 4) / 3) && Buffer.from(rgba, 'base64').length === w * h * 4
+      && Buffer.from(rgba, 'base64').toString('base64') === rgba && stampOk(value.stamp);
+  }
   if (channel === 'groups.info') {
     const empty = value.name === '' && value.about === '' && value.membersLabel === '' && value.timerLabel === '' && value.canEdit === false;
     return bounded(value.name) && bounded(value.about) && bounded(value.membersLabel, 64) && bounded(value.timerLabel, 64)

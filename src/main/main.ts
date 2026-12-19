@@ -338,7 +338,7 @@ function composeGroups(): Groups {
   return createGroups({ store: () => openStore, context: () => link.context(), chats: () => chats, client: () => (deliveryOrigin ? httpsGroups(send, deviceAuth, (id) => groupDisband.gone(id), seenGroup) : null),
     exclusive: (work) => initialSync.exclusive(work), lane: () => messages.pinLane(), media, pick: () => electronDialogs(dialog).pick(), read: readPicked,
     attachments: () => attachmentRoutes(observingCompat(httpsAuthed(deliveryOrigin, 30000, routeResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),
-    transfer: signedTransfer(), now: Date.now });
+    transfer: signedTransfer(), now: Date.now, allowed: () => protection.revealAllowed() });
 }
 let groups = composeGroups();
 // MSGR-15.4-DESKTOP: roles / removal / permissions / leave (MSGR-15.6-DESKTOP: and Add members, over the lane / search); reads the open store each call, so it outlives a wipe (settled in closeStore).

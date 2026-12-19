@@ -8,7 +8,8 @@ import { defaultPermissions, encodeCreateBody, encodePatchBody, groupAvatarLengt
   maxGroupText, openGroupState, sealGroupAvatar, sealGroupState, type GroupRecord, type GroupState } from './groups-codec.js';
 import type { GroupsClient } from './groups-ports.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
-import type { MediaDecoder } from './media-decoder.js';
+import { createGroupAvatars, type AvatarAnswer } from './groups-avatar.js';
+import { isHeifPhoto, kindPrefix, type MediaDecoder } from './media-decoder.js';
 import type { PinLane } from './pins.js';
 import { isLowerUuid, strictBase64, type SyncedGroup } from './sync-codec.js';
 import { readApplied, type SyncStore } from './sync.js';
@@ -43,6 +44,9 @@ import { readApplied, type SyncStore } from './sync.js';
  *     (else one GET reads it). A new picture is the main-process picker's file, checked + metadata-stripped in the isolated
  *     media worker (a sanitized JPEG only), sealed under groupAvatarKey with a fresh random nonce (desktop-PROPOSED) and uploaded over MSGR-5.1's
  *     upload-url route; `upload` / `offline` / `refused` / `picture` distinct.
+ *   - MSGR-6.15-DESKTOP: a JPEG or a PNG may be picked (a PNG is decoded, composited over white and re-encoded to a sanitized JPEG in
+ *     the media worker; a HEIC photo answers `heic`, never reaching the worker), and avatar(ref) shows the stored photo (groups-avatar.ts:
+ *     download, AEAD open, isolated decode, thumbnail only, behind media protection) in the chat row, header and Group info.
  * Off-schema records fail closed and are never overwritten; everything is wiped with the store. Keys and buffers are zeroed.
  * Nothing logs. Roles, removal, permissions and leave are groups-members.ts (MSGR-15.4-DESKTOP); out of scope (15.5): invite links.
  */
@@ -55,7 +59,7 @@ export const refreshEveryMs = 30_000;
 /** The ONE bound on how long Create (or resume()) waits for the lane to take a new group's keys (group-key-handoff.ts owns it). */
 export { handOffDeadlineMs };
 export type EditState = 'saved' | 'forbidden' | 'stale' | 'offline' | 'refused' | 'picture' | 'upload' | 'unavailable';
-export type PickState = 'picked' | 'none' | 'refused' | 'unsupported' | 'failed' | 'unavailable';
+export type PickState = 'picked' | 'none' | 'refused' | 'unsupported' | 'heic' | 'failed' | 'unavailable';
 export type PictureChoice = 'keep' | 'new' | 'remove';
 export type GroupInfo = Readonly<{ name: string; about: string; picture: 'none' | 'set' | 'unknown'; members: number; role: 'admin' | 'member' | 'pending' | 'none';
   canEdit: boolean; timerLabel: string }>;
@@ -74,11 +78,13 @@ export interface GroupsPorts {
   exclusive<T>(work: () => Promise<T>): Promise<T>;
   /** messages.ts pinLane(): the 1:1 seal-and-queue lane the groupKey hand-off rides; null while the message path is down. */
   lane(): Pick<PinLane, 'ready' | 'stamp' | 'queue'> | null;
-  media: Pick<MediaDecoder, 'prepare'>;
+  media: Pick<MediaDecoder, 'prepare' | 'avatarJpeg'>;
   pick(): Promise<string | null>;
   read(path: string): Promise<PickedFile | null>;
   attachments(): AttachmentRoutes | null;
-  transfer: Pick<SignedTransfer, 'put'>;
+  transfer: Pick<SignedTransfer, 'put' | 'get'>;
+  /** MSGR-6.15-DESKTOP: media-protection.ts revealAllowed(): REQUIRED, so a composition that forgets it cannot compile (a photo is never revealed while protected). */
+  allowed(): boolean;
   now(): number;
   /** Arms `fn` after `ms` (the hand-off deadline); returns its cancel. Defaults to an unref'd setTimeout. */
   timer?(fn: () => void, ms: number): () => void;
@@ -138,6 +144,8 @@ export function createGroups(ports: GroupsPorts) {
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   const drop = () => { picked?.jpeg.fill(0); picked = null; };
+  const avatars = createGroupAvatars({ allowed: () => ports.allowed(), routes: () => ports.attachments(), auth: () => ready()?.ctx.deviceAuth() ?? null,
+    transfer: ports.transfer, media: ports.media, now: () => ports.now(), retryEveryMs: refreshEveryMs });
   function ready(): Ready | null {
     if (stopped) return null;
     const store = ports.store(), ctx = ports.context();
@@ -382,9 +390,11 @@ export function createGroups(ports: GroupsPorts) {
       const file = await ports.read(path).catch(() => null);
       const raw = file ? await readWhole(file) : null;
       if (!raw) return 'refused';
-      let result: Awaited<ReturnType<MediaDecoder['prepare']>>;
-      try { result = await ports.media.prepare(raw); } catch { return 'failed'; } finally { raw.fill(0); }
-      if (!result.ok) return 'refused';
+      // MSGR-6.15-DESKTOP: a HEIC photo has its own answer (no worker call, nothing sent); a PNG is re-encoded to a sanitized JPEG in the worker.
+      if (isHeifPhoto(raw.subarray(0, kindPrefix))) { raw.fill(0); return 'heic'; }
+      let result: Awaited<ReturnType<MediaDecoder['avatarJpeg']>>;
+      try { result = await ports.media.avatarJpeg(raw); } catch { return 'failed'; } finally { raw.fill(0); }
+      if (!result.ok) return result.reason === 'unsupported' ? 'unsupported' : 'refused';
       const jpeg = Buffer.from(result.bytes);
       if (result.bytes instanceof Uint8Array) result.bytes.fill(0);
       if (result.format !== 'jpeg') { jpeg.fill(0); return 'unsupported'; }
@@ -392,6 +402,22 @@ export function createGroups(ports: GroupsPorts) {
       drop();
       picked = { store: r.store, jpeg };
       return 'picked';
+    },
+    /** MSGR-6.15-DESKTOP: the listed group's photo as a thumbnail (groups-avatar.ts); null when not listed / unlinked; throws on a malformed ref or a non-group chat. */
+    async avatar(ref: string): Promise<AvatarAnswer | null> {
+      const r = ready();
+      if (!isRef(ref)) throw refused();
+      if (!r) return null;
+      let found: ReturnType<typeof groupOf>;
+      try { found = groupOf(r, ref); } catch (error) { if ((error as Error).message === 'group refused') throw error; return null; }
+      if (!found) return null;
+      const { group } = found;
+      let info: InfoRecord | null = null;
+      try { info = readInfoRecord(r.store, group.groupId); } catch { info = null; }
+      // Member convergence: the relay record is read at most every refreshEveryMs per group (info()'s own gate), so a photo another member
+      // set shows after this computer's next refresh even while Group info is closed; the chat row's poll costs no request in between.
+      if (ports.allowed()) refreshSoon(r, group.groupId); // protected: no read, no network
+      return avatars.avatar({ store: r.store, groupId: group.groupId, groupKey: group.key, revision: group.revision, info, live: () => ready()?.store === r.store });
     },
     /** Edits the listed group's name / about / picture; throws (refused whole) on a malformed input. */
     edit(ref: string, name: string, about: string, picture: PictureChoice): Promise<EditState> {
@@ -404,7 +430,7 @@ export function createGroups(ports: GroupsPorts) {
     },
     async settled(): Promise<void> { await Promise.all([...refreshing]); await queue.catch(() => undefined); await creating?.catch(() => undefined); },
     /** Drops the staged picture (zeroed) and waits for running work; the wipe recomposes the service. */
-    async stop(): Promise<void> { stopped = true; drop(); await queue.catch(() => undefined); await creating?.catch(() => undefined); },
+    async stop(): Promise<void> { stopped = true; drop(); avatars.clear(); await queue.catch(() => undefined); await creating?.catch(() => undefined); },
   });
 }
 export type Groups = ReturnType<typeof createGroups>;

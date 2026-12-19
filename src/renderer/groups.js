@@ -35,7 +35,9 @@
     saved: 'Saved. Everyone in the group sees the change.', forbidden: 'Only admins can change this group’s info.',
     stale: 'Someone changed this group first. The latest info is shown; make your change again.',
     picture: 'Choose the photo again, then save.', upload: 'The photo couldn’t be uploaded. Nothing was changed. Try again.',
-    picked: 'New photo chosen. It is published when you save.', none: '', unsupported: 'Choose a JPEG photo.',
+    picked: 'New photo chosen. It is published when you save.', none: '', unsupported: 'Choose a JPEG or PNG photo.',
+    // MSGR-6.15-DESKTOP: a HEIC photo is named, not told to choose another format (renderer copy; no artboard, a named gap).
+    heic: 'HEIC photos aren’t supported. Choose a JPEG or PNG photo.',
     removing: 'The photo is removed when you save.', editRefused: 'That name or description can’t be saved. Nothing was changed.' });
   const tell = (state, fallback = 'failed') => say(told[state] ?? told[fallback]);
 
