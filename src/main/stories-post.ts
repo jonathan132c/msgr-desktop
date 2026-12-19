@@ -93,6 +93,8 @@ export interface StoryPoster {
   post(input: StoryPostInput): Promise<StoryPostState>;
   postMedia(input: { ref: string; audience: string; caption: string }): Promise<StoryPostState>;
   clear(): Promise<void>;
+  /** MSGR-11.279-DESKTOP nit 2: the pick `ref` was released (Discard, a newer pick, unlink): zeroes the held upload of that ref, queued behind any running post. */
+  forgetMedia(ref: string): Promise<void>;
 }
 
 /** The renderer's input as encodeStory will take it plus its audience ('my-story' or a list ref), or null (refused whole). */
@@ -189,6 +191,8 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
       return 'posted';
     }),
     clear: () => serial(async () => { pending = null; clearMedia(); }),
+    // MSGR-11.279-DESKTOP nit 2: on the same chain as postMedia, so an upload an in-flight post still uses is never zeroed under it; a ref that is not the held one changes nothing.
+    forgetMedia: (ref: string) => serial(async () => { if (mediaPending?.ref === ref) clearMedia(); }),
     postMedia: ({ ref, audience: audienceRef, caption: rawCaption }: { ref: string; audience: string; caption: string }) => serial(async (): Promise<StoryPostState> => {
       if (typeof audienceRef === 'string' && storyGroupRef.test(audienceRef)) return 'refused'; // MSGR-23.10-DESKTOP: a photo / video story to a group is not offered (named gap), refused before any upload
       // MSGR-23.21-DESKTOP: the whole input re-validated before any upload: a trimmed caption of at most maxStoryCaptionLength.

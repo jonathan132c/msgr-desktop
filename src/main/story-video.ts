@@ -7,8 +7,9 @@ import { maxStoryDurationMs, storyVideoEdge } from './stories-security.js';
  * its own realm, plays the audio itself, and posts back bounded RGBA frames. Main re-derives every message exactly and keeps
  * only the LATEST frame (an older slot is zeroed): the workspace renderer pulls it through the typed registry
  * (stories.frame), so neither the sealed bytes nor the compressed plaintext ever reach it.
- *   - load(storyRef, plain): one host at a time (a new load stops the previous one); the plaintext is copied into an exact
- *     allocation, posted, and that copy zeroed (the caller zeroes `plain`). Resolves ready | decode | failed.
+ *   - load(storyRef, plain): one host at a time (a new load stops the previous one); `plain` is posted as it is when it is an exact
+ *     allocation (nothing else in its buffer), else copied into one and that copy zeroed; the caller zeroes `plain` (MSGR-11.279-DESKTOP
+ *     nit 3: a 100 MiB video is no longer held twice). Resolves ready | decode | failed.
  *   - frame(storyRef, after): the latest frame newer than `after` (the live slot, zeroed when a newer frame, a stop or protect
  *     replaces it: a caller copies before it awaits), else `ended` / `failed` (a crash, deadline or decode error of THIS story's
  *     host after it loaded: terminal) / `protected` / `none`.
@@ -127,12 +128,14 @@ export function createStoryVideo(ports: { host: () => StoryVideoChannel; timer: 
       host = h; current = ref; status = 'running';
       h.channel.onFailure(() => fault(h));
       h.channel.onMessage((value) => onMessage(h, value));
-      // An exact allocation: never clone unrelated bytes of a pooled Node Buffer into the private process.
-      const copy = Uint8Array.from(plain);
+      // An exact allocation is posted as it is (MSGR-11.279-DESKTOP nit 3: no second copy of a 100 MiB video; the caller zeroes it). A view onto
+      // a larger or pooled buffer is copied to an exact allocation first, so unrelated bytes are never cloned into the private process.
+      const exact = plain.byteOffset === 0 && plain.byteLength === plain.buffer.byteLength;
+      const copy = exact ? plain : Uint8Array.from(plain);
       try {
         const r = await request(h, 'load', { bytes: copy });
         return Object.freeze({ state: r.state as 'ready' | 'decode' | 'failed', duration: r.duration, width: r.width, height: r.height });
-      } catch { return failed; } finally { copy.fill(0); }
+      } catch { return failed; } finally { if (!exact) copy.fill(0); }
     },
     frame(ref: string, after: number): StoryVideoFrame {
       const empty = (state: StoryVideoFrame['state']) => Object.freeze({ state, seq: 0, position: 0, width: 0, height: 0, rgba: new Uint8Array(0) });

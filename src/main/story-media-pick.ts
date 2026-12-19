@@ -39,6 +39,8 @@ export interface StoryPickPorts {
   media: Pick<MediaDecoder, 'prepare'>;
   /** The story-video host, used only as a duration probe: load() then stop(). */
   video(): Pick<StoryVideo, 'load' | 'stop'>;
+  /** MSGR-11.279-DESKTOP nit 2: a pick was released (forget()); main.ts has the poster zero its held upload of `ref`. REQUIRED, so main.ts cannot forget it. */
+  released(ref: string): void;
   /** media-protection.ts revealAllowed(). */
   allowed(): boolean;
   /** The open device store (its identity keys the pick), or null. */
@@ -47,7 +49,13 @@ export interface StoryPickPorts {
 type Held = { store: object; ref: string; thumb: { width: number; height: number; rgba: Uint8Array } | null };
 const turn = () => new Promise<void>((resolve) => { setImmediate(resolve); });
 
-/** The picked file read whole into one buffer (zeroed on any failure), or null. Each yielded chunk is copied before the generator advances. */
+/**
+ * The picked file read whole into one buffer (zeroed on any failure), or null. Each yielded chunk is copied before the generator advances.
+ * MSGR-11.279-DESKTOP nit 3 (whole read) DECLINED: the probe host needs the complete MP4 (the moov box may trail mdat), and staging seals from this
+ * SAME buffer, so a streamed or second read would let a file changed between probe and stage be staged unprobed (TOCTOU), the 30 s rule being
+ * checked only on the bytes probed; attachments.ts already seals in memory a chunk at a time from it. The second copy of the probe is what went
+ * (story-video.ts load() posts an exact allocation as it is), so a video pick holds one buffer.
+ */
 async function readWhole(picked: PickedFile): Promise<Buffer | null> {
   const bytes = Buffer.alloc(picked.size);
   let at = 0;
@@ -68,6 +76,7 @@ export function createStoryPick(ports: StoryPickPorts) {
     if (!h) return;
     h.thumb?.rgba.fill(0);
     try { ports.attachments()?.releaseStory(h.ref); } catch { /* the slot is gone with its service */ }
+    try { ports.released(h.ref); } catch { /* the poster's copy is zeroed by its own next clear */ }
   };
   /** Stages `bytes` as one pinned slot: its ref, or why not. */
   async function stage(bytes: Uint8Array, type: string): Promise<{ ref: string } | { state: 'unavailable' | 'failed' }> {
@@ -112,6 +121,10 @@ export function createStoryPick(ports: StoryPickPorts) {
         if (r.format === 'gif') return answer('unsupported');
         staging = r.bytes; type = `image/${r.format}`; thumb = r.thumb ? { width: r.thumb.width, height: r.thumb.height, rgba: Uint8Array.from(r.thumb.rgba) } : null;
       } else {
+        // MSGR-11.279-DESKTOP nit 1 DECLINED: a video is staged as picked, container metadata (GPS and the like) included. No ISO-BMFF / QuickTime
+        // sanitizer exists in this tree, and the chat's own video attachments (MSGR-14.10) go out unsanitized too, so a story-only stripper would be
+        // inconsistent; parsing an untrusted container belongs in the isolated media worker under a new msgr-media-decode/1 purpose (a contract
+        // change beyond a nit), and no real MP4 fixture or local real-decode proof exists, so a rewritten container could break posting unseen. Its own ticket.
         const video = ports.video();
         let probe: Awaited<ReturnType<StoryVideo['load']>>;
         try { probe = await video.load(randomBytes(16).toString('hex'), original); } finally { try { video.stop(); } catch { /* nothing left to stop */ } }

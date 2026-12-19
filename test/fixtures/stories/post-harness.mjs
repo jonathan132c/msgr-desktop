@@ -159,8 +159,9 @@ const mediaModule = await import('../../../dist/main/story-media.js').catch(() =
 export async function mediaPost({ host = fakeVideoHost(), stall = new Set() } = {}) {
   const a = await attachmentsFixture(), f = a.f;
   const { refuse } = await seedAudience(f);
-  const pick = pickHarness(a, { host });
-  const deadlines = [], waiters = [], stalled = { count: 0 };
+  // MSGR-11.279-DESKTOP nit 2: main.ts's `released: (ref) => { void storyPoster.forgetMedia(ref); }`, late-bound (read through ?., so a base without it only fails by assertion).
+  const pick = pickHarness(a, { host, released: (ref) => { void poster?.forgetMedia?.(ref); } });
+  const deadlines = [], waiters = [], stalled = { count: 0 }, uploads = [];
   const timer = (fn, ms) => {
     const t = { fn, ms, cancelled: false }; deadlines.push(t);
     for (const wake of waiters.splice(0)) wake();
@@ -178,11 +179,11 @@ export async function mediaPost({ host = fakeVideoHost(), stall = new Set() } = 
   };
   const poster = postModule.createStoryPoster?.({ store: () => f.h.store(), ownAci: () => f.h.ctx.aci, now: () => f.h.clock.now, lane, members: () => f.h.chats.members(),
     lists: () => null, groups: () => null, timer,
-    media: { upload: a.attachments.storyUpload, owns: (ref) => pick.service?.owns(ref) === true, release: (ref) => pick.service?.release(ref), save: own?.save } }) ?? null;
+    media: { upload: async (ref) => { const upload = await a.attachments.storyUpload(ref); if (upload) uploads.push(upload); return upload; }, owns: (ref) => pick.service?.owns(ref) === true, release: (ref) => pick.service?.release(ref), save: own?.save } }) ?? null;
   const handlers = Object.freeze({ ...boundaryModule.storiesBoundary(() => f.stories, () => poster, own ?? undefined, () => a.protection.revealAllowed()), ...(pick.service?.handlers ?? {}) });
   const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
   return {
-    a, f, pick, poster, own, call, refuse, stall, storyPuts: (aci) => f.puts(aci).filter((p) => p.body.messages.some((m) => m.type === 'story')),
+    a, f, pick, poster, own, call, refuse, stall, uploads, storyPuts: (aci) => f.puts(aci).filter((p) => p.body.messages.some((m) => m.type === 'story')),
     /** stories.postMedia through the dispatcher; resolves after every consumer settled. */
     async post(payload) {
       const answer = await call('stories.postMedia', { audience: 'my-story', caption: '', ...payload });
