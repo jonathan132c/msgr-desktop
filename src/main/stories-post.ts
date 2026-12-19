@@ -3,7 +3,7 @@ import type { Attachments } from './attachments.js';
 import type { ChatMember } from './chats.js';
 import type { SendAnswer } from './delivery-codec.js';
 import type { StoryLane } from './messages-api.js';
-import { encodeMediaStory, encodeStory, httpsUrl, maxStoryBodyLength, storyBackgrounds, storyFonts, type StoryText } from './messages-codec.js';
+import { encodeMediaStory, encodeStory, httpsUrl, maxStoryBodyLength, maxStoryCaptionLength, storyBackgrounds, storyFonts, type StoryText } from './messages-codec.js';
 import { settledWithin } from './messages-group.js';
 import { customListAudience, myStoryAudience, storiesEnabled, type StoriesStore } from './stories.js';
 import { storyAudienceOk, storyBackgroundNames, storyGroupRef } from './stories-security.js';
@@ -36,6 +36,12 @@ import type { StoryLists } from './story-lists.js';
  *     new post with a new timestamp and replaces it. Posts run one at a time. The document bytes are zeroed after use. Nothing logs.
  *     The document, the lane seal, the 409/410 correction and the deadline are the same for every audience.
  * Media posts retain a protected local copy and share the same audience rules, except a group (below).
+ * MSGR-23.21-DESKTOP: postMedia({ref, audience, caption}) re-validates the whole input (a trimmed caption of at most maxStoryCaptionLength,
+ * an audience of My story or a list ref, never a group) and posts ONLY a ref the story pick made (the REQUIRED `media.owns`, story-media-pick.ts:
+ * the OS dialog and the 30 s rule ran in main), else `refused` with no upload. The upload happens once per pick: a retry of the same ref,
+ * caption and audience reuses the timestamp and sends only to the unreached; the same ref with another caption or audience is a NEW story
+ * (new timestamp, nobody reached) over the SAME upload. The document is encodeMediaStory (the producer's field order, no file name); a 409/410 is
+ * corrected exactly as a text story's. The own copy keeps the caption.
  * MSGR-23.19-DESKTOP: a TEXT post to My story or a list is kept as an own story too, once every recipient is reached (the optional
  * `media.saveText`, story-media.ts; a group story is not kept, as a group media story is not posted). The relay already delivered,
  * so a copy that cannot be kept (false or a throw) stays `posted`.
@@ -73,7 +79,11 @@ export interface StoryPosterPorts {
   groups(): StoryGroups | null;
   media?: {
     upload(ref: string): Promise<MediaUpload | null>;
-    save(store: StoriesStore, author: string, timestamp: number, upload: MediaUpload): Promise<boolean>;
+    /** MSGR-23.21-DESKTOP: whether `ref` is the story pick the main process itself made (story-media-pick.ts owns); anything else is `refused`, never uploaded. REQUIRED within `media`. */
+    owns(ref: string): boolean;
+    /** MSGR-23.21-DESKTOP: the post landed, so the pick is spent (story-media-pick.ts release). Optional. */
+    release?(ref: string): void;
+    save(store: StoriesStore, author: string, timestamp: number, upload: MediaUpload, caption?: string | null): Promise<boolean>;
     /** MSGR-23.19-DESKTOP: keeps a posted text story as an own story (story-media.ts saveText); false = not kept. Optional like `media`. */
     saveText?(store: StoriesStore, author: string, timestamp: number, text: StoryText, link: string | null): Promise<boolean>;
   };
@@ -81,7 +91,7 @@ export interface StoryPosterPorts {
 type MediaUpload = NonNullable<Awaited<ReturnType<Attachments['storyUpload']>>>;
 export interface StoryPoster {
   post(input: StoryPostInput): Promise<StoryPostState>;
-  postMedia(input: { ref: string; audience: string }): Promise<StoryPostState>;
+  postMedia(input: { ref: string; audience: string; caption: string }): Promise<StoryPostState>;
   clear(): Promise<void>;
 }
 
@@ -138,7 +148,7 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
     }
     return { audience, audienceKey };
   }
-  let mediaPending: { store: StoriesStore; ref: string; audienceKey: string; timestamp: number; upload: MediaUpload; reached: Set<string> } | null = null;
+  let mediaPending: { store: StoriesStore; ref: string; audienceKey: string; caption: string; timestamp: number; upload: MediaUpload; reached: Set<string> } | null = null;
   function clearMedia() {
     mediaPending?.upload.file.key.fill(0);
     mediaPending?.upload.sealed.fill(0);
@@ -179,23 +189,33 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
       return 'posted';
     }),
     clear: () => serial(async () => { pending = null; clearMedia(); }),
-    postMedia: ({ ref, audience: audienceRef }: { ref: string; audience: string }) => serial(async (): Promise<StoryPostState> => {
+    postMedia: ({ ref, audience: audienceRef, caption: rawCaption }: { ref: string; audience: string; caption: string }) => serial(async (): Promise<StoryPostState> => {
       if (typeof audienceRef === 'string' && storyGroupRef.test(audienceRef)) return 'refused'; // MSGR-23.10-DESKTOP: a photo / video story to a group is not offered (named gap), refused before any upload
+      // MSGR-23.21-DESKTOP: the whole input re-validated before any upload: a trimmed caption of at most maxStoryCaptionLength.
+      const caption = typeof rawCaption === 'string' ? rawCaption.trim() : null;
+      if (caption === null || caption.length > maxStoryCaptionLength) return 'refused';
       const store = ports.store(), own = ports.ownAci(), lane = ports.lane(), media = ports.media;
       if (!store || !own || !lane || !media || !storiesEnabled(store)) return 'unavailable';
       if (!/^[0-9a-f]{32}$/.test(ref)) return 'refused';
+      // Only a pick the main process made (OS dialog, 30 s rule) is posted: a ref staged through the chat's attachments.begin / append is not.
+      if (media.owns?.(ref) !== true) { if (mediaPending?.ref === ref) clearMedia(); return 'refused'; }
       const target = audienceFor(store, own, audienceRef);
       if (typeof target === 'string') return target;
       if (mediaPending?.store !== store || mediaPending.ref !== ref) {
         clearMedia();
-        const upload = await media.upload(ref);
+        // A refused or dropped signed PUT rejects: that is `failed` (the staged pick survives, the retry uploads again), never a thrown post.
+        const upload = await media.upload(ref).catch(() => null);
         if (!upload) return 'failed';
         last = Math.max(ports.now(), last + 1);
-        mediaPending = { store, ref, audienceKey: target.audienceKey, timestamp: last, upload, reached: new Set() };
+        mediaPending = { store, ref, audienceKey: target.audienceKey, caption, timestamp: last, upload, reached: new Set() };
+      } else if (mediaPending.audienceKey !== target.audienceKey || mediaPending.caption !== caption) {
+        // The same upload with other content is a NEW story: a new timestamp, nobody reached yet, and no second upload.
+        last = Math.max(ports.now(), last + 1);
+        Object.assign(mediaPending, { audienceKey: target.audienceKey, caption, timestamp: last, reached: new Set<string>() });
       }
       const item = mediaPending;
-      if (item.audienceKey !== target.audienceKey) return 'refused';
-      const document = encodeMediaStory(item.timestamp, item.upload.file);
+      let document: Buffer;
+      try { document = encodeMediaStory(item.timestamp, item.upload.file, { caption: item.caption }); } catch { return 'refused'; }
       try {
         for (const aci of target.audience.filter((recipient) => !item.reached.has(recipient))) {
           if (ports.store() !== store || !storiesEnabled(store)) { clearMedia(); return 'unavailable'; }
@@ -203,8 +223,9 @@ export function createStoryPoster(ports: StoryPosterPorts): StoryPoster {
         }
       } finally { document.fill(0); }
       if (target.audience.some((aci) => !item.reached.has(aci))) return 'failed';
-      if (!(await media.save(store, own, item.timestamp, item.upload))) return 'failed';
+      if (!(await media.save(store, own, item.timestamp, item.upload, item.caption === '' ? null : item.caption))) return 'failed';
       clearMedia();
+      try { media.release?.(ref); } catch { /* the post landed; a pick that cannot be released stays until the next pick */ }
       return 'posted';
     }),
   });

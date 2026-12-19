@@ -189,8 +189,12 @@ export async function writeChosenFile(path: string, bytes: Uint8Array, deps: Cho
 }
 
 export interface AttachmentDialogs {
-  /** The OS open dialog: one file path, or null when cancelled. */
-  pick(video?: boolean): Promise<string | null>;
+  /**
+   * The OS open dialog: one file path, or null when cancelled. `true` is the chat's video filter; MSGR-23.21-DESKTOP: 'photo' (jpg, jpeg,
+   * png) and 'story-video' (mp4, m4v, mov: the containers the playback host bounds) are a story's two filters. A filter only guides the
+   * user: the main process re-derives the type by signature / host decode.
+   */
+  pick(filter?: boolean | 'photo' | 'story-video'): Promise<string | null>;
   /** The OS save dialog prefilled with `defaultName`: the chosen path, or null when cancelled. */
   saveTo(defaultName: string): Promise<string | null>;
 }
@@ -203,8 +207,10 @@ export interface DialogModule {
 }
 export function electronDialogs(dialog: DialogModule): AttachmentDialogs {
   return Object.freeze({
-    pick: async (video?: boolean) => {
-      const r = await dialog.showOpenDialog({ properties: ['openFile'], ...(video ? { filters: [{ name: 'Videos', extensions: ['mp4', 'mov', 'webm', 'm4v'] }] } : {}) });
+    pick: async (filter?: boolean | 'photo' | 'story-video') => {
+      const filters = filter === 'photo' ? [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png'] }] : filter === 'story-video' ? [{ name: 'Videos', extensions: ['mp4', 'm4v', 'mov'] }]
+        : filter === true ? [{ name: 'Videos', extensions: ['mp4', 'mov', 'webm', 'm4v'] }] : null;
+      const r = await dialog.showOpenDialog({ properties: ['openFile'], ...(filters ? { filters } : {}) });
       return r.canceled ? null : r.filePaths[0] ?? null;
     },
     saveTo: async (defaultName: string) => { const r = await dialog.showSaveDialog({ defaultPath: defaultName }); return r.canceled || !r.filePath ? null : r.filePath; },

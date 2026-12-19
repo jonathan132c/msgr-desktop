@@ -17,6 +17,10 @@ import * as boundaryModule from '../../../dist/main/stories-boundary.js';
 import { chunkSnapshot, vector } from '../sync/phone.mjs';
 import { alice, bob, cara, entrypoint, groupId, messagesFixture } from '../messages/harness.mjs';
 import { peerDevice } from '../messages/peers.mjs';
+import { attachmentsFixture } from '../attachments/harness.mjs';
+import { pickHarness } from './pick-harness.mjs';
+import { fakeVideoHost } from './video-host.mjs';
+import { within } from '../unlink/harness.mjs';
 
 const postModule = await import('../../../dist/main/stories-post.js').catch(() => ({}));
 // MSGR-23.10-DESKTOP: read through the namespace too, so this fixture still loads on a pre-fix base (no group audience modules).
@@ -30,8 +34,8 @@ export const movingDay = Object.freeze({ text: 'Moving day is Sunday. Pizza for 
 const direct = (id, aci, title, requestState) => ({ id, kind: 'direct', recipientAci: aci, title, timerSeconds: 0, pinned: false, blocked: false, requestState });
 const json = (status, value) => ({ status, body: new Uint8Array(Buffer.from(JSON.stringify(value))) });
 
-export async function postFixture() {
-  const f = await messagesFixture();
+/** The audience scenario on `f` (see the header) and its relay edge's `refuse` map; shared by postFixture() and (MSGR-23.21) mediaPost(). */
+async function seedAudience(f) {
   const state = JSON.parse(vector.snapshot);
   for (const g of state.groups) for (const m of g.members) if (m.aci === vector.ownAci) m.aci = f.h.ctx.aci;
   state.conversations.push(direct('conv-erin', erin, 'Erin Vale', 'pending'), direct('conv-gus', gus, 'Gus Moor', 'accepted'), direct('conv-dora', dora, 'Dora Quinn', 'pending'));
@@ -48,6 +52,12 @@ export async function postFixture() {
     const aci = method === 'PUT' && path.startsWith('/v1/messages/') ? path.slice('/v1/messages/'.length) : null;
     return aci !== null && refuse.has(aci) ? json(refuse.get(aci), { error: { code: 'UNAVAILABLE', message: 'UNAVAILABLE', requestId: 'req-1' } }) : route(method, path, body);
   };
+  return { refuse };
+}
+
+export async function postFixture() {
+  const f = await messagesFixture();
+  const { refuse } = await seedAudience(f);
   const poster = postModule.createStoryPoster?.({ store: () => f.h.store(), ownAci: () => f.h.ctx.aci, now: () => f.h.clock.now,
     lane: () => f.messages.storyLane?.() ?? null, members: () => f.h.chats.members(),
     // The send deadline's timer never fires here: every fake relay answer settles (the deadline is the fake-lane test's).
@@ -134,5 +144,63 @@ export async function groupPost({ extraMembers = 21, pending = 1, title = tenant
     /** The accepted PUT /v1/groups/<id>/messages batches this computer sent (status + body), and the 1:1 items tagged `story` across `acis`. */
     groupPuts: () => f.groupPuts(groupId),
     oneToOneStoryItems: (acis) => acis.flatMap((aci) => f.puts(aci)).flatMap((p) => p.body.messages).filter((m) => m.type === 'story'),
+  };
+}
+
+const mediaModule = await import('../../../dist/main/story-media.js').catch(() => ({}));
+/**
+ * MSGR-23.21-DESKTOP: posting a story PHOTO / VIDEO through the PRODUCTION path over the attachments fixture (real encrypted store, real
+ * attachments.ts over the fake object store, the isolated media worker's own code, real libsignal peers) with the same audience scenario as
+ * postFixture(): the dispatcher over storiesBoundary + story-media-pick.ts handlers -> stories-post.ts (media.owns = the pick service) ->
+ * attachments.ts storyUpload (ONE upload-url + ONE signed PUT) -> messages.ts storyLane() -> delivery.ts sendNow -> the relay. FAKES: only the
+ * relay / object store edges (`refuse`, the attachments fixture's faults), the OS dialog and the playback host (pick-harness.mjs), and the
+ * poster's deadline timer (`expire()` fires the live ones; `stall` makes a recipient's send never answer).
+ */
+export async function mediaPost({ host = fakeVideoHost(), stall = new Set() } = {}) {
+  const a = await attachmentsFixture(), f = a.f;
+  const { refuse } = await seedAudience(f);
+  const pick = pickHarness(a, { host });
+  const deadlines = [], waiters = [], stalled = { count: 0 };
+  const timer = (fn, ms) => {
+    const t = { fn, ms, cancelled: false }; deadlines.push(t);
+    for (const wake of waiters.splice(0)) wake();
+    return () => { t.cancelled = true; };
+  };
+  const live = () => deadlines.filter((t) => !t.cancelled);
+  const own = mediaModule.storyMedia?.(() => f.h.store(), () => f.h.ctx.aci, () => f.stories, () => f.h.clock.now) ?? null;
+  const lane = () => {
+    const base = f.messages.storyLane?.() ?? null;
+    return base && { ...base, send: (input) => {
+      if (!stall.has(input.destinationAci)) return base.send(input);
+      stalled.count++; for (const wake of waiters.splice(0)) wake();
+      return new Promise(() => {});
+    } };
+  };
+  const poster = postModule.createStoryPoster?.({ store: () => f.h.store(), ownAci: () => f.h.ctx.aci, now: () => f.h.clock.now, lane, members: () => f.h.chats.members(),
+    lists: () => null, groups: () => null, timer,
+    media: { upload: a.attachments.storyUpload, owns: (ref) => pick.service?.owns(ref) === true, release: (ref) => pick.service?.release(ref), save: own?.save } }) ?? null;
+  const handlers = Object.freeze({ ...boundaryModule.storiesBoundary(() => f.stories, () => poster, own ?? undefined, () => a.protection.revealAllowed()), ...(pick.service?.handlers ?? {}) });
+  const call = (channel, payload = {}) => dispatchCapability(handlers, { senderUrl: entrypoint, entrypoint, channel, payload });
+  return {
+    a, f, pick, poster, own, call, refuse, stall, storyPuts: (aci) => f.puts(aci).filter((p) => p.body.messages.some((m) => m.type === 'story')),
+    /** stories.postMedia through the dispatcher; resolves after every consumer settled. */
+    async post(payload) {
+      const answer = await call('stories.postMedia', { audience: 'my-story', caption: '', ...payload });
+      await f.settled('story media posted');
+      return answer;
+    },
+    /**
+     * The poster's armed deadline timers (the story sends' storySendDeadlineMs). armed() resolves once a send a `stall` recipient was given
+     * reached the lane and its deadline is armed (the sends before it have settled and cancelled theirs); expire() fires every live one.
+     */
+    deadlines: () => live(),
+    armed: async () => {
+      await within(new Promise((resolve) => { const check = () => (stalled.count > 0 ? resolve() : waiters.push(check)); check(); }), 'a stalled story send reached the lane');
+      await within((async () => { while (live().length === 0) await new Promise((resolve) => setImmediate(resolve)); })(), 'its deadline armed');
+    },
+    expire() { for (const t of live()) { t.cancelled = true; t.fn(); } },
+    /** Every story item (decrypted by that recipient device, in the order sent) `aci`'s device `n` received. */
+    async stories(aci, n = 1) { return (await f.reads(f.device(aci, n))).filter((d) => d.type === 'story').map((d) => JSON.parse(d.text)); },
+    async cleanup() { stall.clear(); await a.cleanup(); },
   };
 }

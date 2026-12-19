@@ -1,4 +1,5 @@
-import { httpsUrl, maxStoryBodyLength, storyBackgrounds, storyFonts } from './messages-codec.js';
+import { httpsUrl, maxStoryBodyLength, maxStoryCaptionLength, storyBackgrounds, storyFonts } from './messages-codec.js';
+export { maxStoryCaptionLength };
 
 /**
  * The stories capabilities' reviewed shapes (MSGR-23.4-DESKTOP's three, moved here unchanged, MSGR-23.20-DESKTOP's stories.post and
@@ -22,6 +23,13 @@ import { httpsUrl, maxStoryBodyLength, storyBackgrounds, storyFonts } from './me
  *     meta} (MSGR-23.10-DESKTOP, story-groups.ts): the groups a story may be posted to as ONE group send. `ref` is 'group-' + 32 hex, an
  *     opaque per-launch handle (stories.post's audience also admits it; stories.postMedia does NOT), `name` the group chat's own title,
  *     `meta` the main process's "Group story · N members" line. No group id, member or aci crosses.
+ *   - stories.pickMedia {kind photo | video} -> {schemaVersion, state, ref, kind, note} (MSGR-23.21-DESKTOP, story-media-pick.ts): the main
+ *     process opens the OS file dialog, reads, sanitizes / probes and stages the file; `ref` (32 hex) crosses only on `picked`, `note` is
+ *     storyVideoTooLongNote exactly on `tooLong` and '' otherwise. No path, file name, size, key or byte crosses.
+ *   - stories.mediaPreview {ref} -> {schemaVersion, state ready | none | protected, width, height, rgba}: the picked photo's thumbnail pixels
+ *     (long edge <= storyPreviewEdge, size-consistent base64, as attachments.thumbnail), `protected` with zeros while media protection is on.
+ *   - stories.dropMedia {ref} -> {schemaVersion, done}: releases a pick (Discard); stories.postMedia {ref, audience, caption} takes the
+ *     pick's ref and a caption of at most maxStoryCaptionLength UTF-16 code units.
  *   - stories.ownMedia (MSGR-23.19-DESKTOP) answers {kind, text, background, font} besides the media: index counts own stories OLDEST first
  *     (story-media.ts ownStoryOrder, the order a recipient receives them); a ready answer is kind 'media' or 'text' (ownMediaOk).
  */
@@ -33,10 +41,13 @@ export const storyCapabilities = Object.freeze({
   'stories.setEnabled': Object.freeze({ request: Object.freeze({ on: b }), response: Object.freeze({ schemaVersion: n, done: b }) }),
   'stories.post': Object.freeze({ request: Object.freeze({ text: s, background: s, font: s, link: s, audience: s }),
     response: Object.freeze({ schemaVersion: n, state: s, note: s }) }),
-  'stories.postMedia': Object.freeze({ request: Object.freeze({ ref: s, audience: s }),
+  'stories.postMedia': Object.freeze({ request: Object.freeze({ ref: s, audience: s, caption: s }),
     response: Object.freeze({ schemaVersion: n, state: s, note: s }) }),
   'stories.ownMedia': Object.freeze({ request: Object.freeze({ index: n, includeMedia: b }),
     response: Object.freeze({ schemaVersion: n, count: n, revision: n, state: s, mime: s, bytes: 'mediaBytes' as const, kind: s, text: s, background: s, font: s }) }),
+  'stories.pickMedia': Object.freeze({ request: Object.freeze({ kind: s }), response: Object.freeze({ schemaVersion: n, state: s, ref: s, kind: s, note: s }) }),
+  'stories.mediaPreview': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, state: s, width: n, height: n, rgba: s }) }),
+  'stories.dropMedia': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, done: b }) }),
   'stories.customLists': Object.freeze({ request: Object.freeze({}), response: Object.freeze({ schemaVersion: n, count: n, revision: n }) }),
   'stories.customList': Object.freeze({ request: Object.freeze({ index: n }),
     response: Object.freeze({ schemaVersion: n, found: b, ref: s, name: s, meta: s }) }),
@@ -52,7 +63,10 @@ export interface StoriesContract {
   'stories.list': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string; section: string; group: boolean } };
   'stories.setEnabled': { request: { on: boolean }; response: { schemaVersion: number; done: boolean } };
   'stories.post': { request: { text: string; background: string; font: string; link: string; audience: string }; response: { schemaVersion: number; state: string; note: string } };
-  'stories.postMedia': { request: { ref: string; audience: string }; response: { schemaVersion: number; state: string; note: string } };
+  'stories.postMedia': { request: { ref: string; audience: string; caption: string }; response: { schemaVersion: number; state: string; note: string } };
+  'stories.pickMedia': { request: { kind: string }; response: { schemaVersion: number; state: string; ref: string; kind: string; note: string } };
+  'stories.mediaPreview': { request: { ref: string }; response: { schemaVersion: number; state: string; width: number; height: number; rgba: string } };
+  'stories.dropMedia': { request: { ref: string }; response: { schemaVersion: number; done: boolean } };
   'stories.ownMedia': { request: { index: number; includeMedia: boolean }; response: { schemaVersion: number; count: number; revision: number; state: string; mime: string; bytes: Uint8Array; kind: string; text: string; background: string; font: string } };
   'stories.customLists': { request: Record<string, never>; response: { schemaVersion: number; count: number; revision: number } };
   'stories.customList': { request: { index: number }; response: { schemaVersion: number; found: boolean; ref: string; name: string; meta: string } };
@@ -67,6 +81,15 @@ export interface StoriesContract {
  * names a swatch, the main process writes the producer's wire hex (stories-post.ts), so no wire colour is held in the renderer.
  */
 export const storyBackgroundNames = Object.freeze(['moss', 'ocean', 'plum', 'clay', 'ink', 'rose'] as const);
+/**
+ * MSGR-23.21-DESKTOP: a story caption's bound (UTF-16 code units, the unit of maxStoryBodyLength), the longest video a story takes, the
+ * preview's long edge, the main process's own too-long copy (the renderer holds none) and the closed pick / preview state words.
+ */
+export const maxStoryVideoMs = 30_000, storyPreviewEdge = 160;
+export const storyVideoTooLongNote = 'Videos can be up to 30 seconds';
+export const storyPickKinds = Object.freeze(['photo', 'video'] as const);
+export const storyPickStates = Object.freeze(['picked', 'none', 'tooLong', 'tooLarge', 'unsupported', 'failed', 'unavailable'] as const);
+export const storyPreviewStates = Object.freeze(['ready', 'none', 'protected'] as const);
 /** The main process's one failure copy (the ticket's); the renderer shows it as given. */
 export const storyPostFailedNote = "Couldn't post. Check your connection.";
 export const storyPostStates = Object.freeze(['posted', 'failed', 'refused', 'unavailable'] as const);
@@ -111,7 +134,9 @@ export function storiesRequestOk(channel: string, p: Record<string, unknown>): b
   if (channel === 'stories.createList') return storyListNameOk(p.name) && refsOk(p.refs);
   if (channel === 'stories.ownMedia') return natural(p.index);
   if (channel === 'stories.postMedia') return typeof p.ref === 'string' && storyListRef.test(p.ref) &&
-    typeof p.audience === 'string' && (p.audience === 'my-story' || storyListRef.test(p.audience));
+    typeof p.audience === 'string' && (p.audience === 'my-story' || storyListRef.test(p.audience)) && typeof p.caption === 'string' && p.caption.length <= maxStoryCaptionLength;
+  if (channel === 'stories.pickMedia') return (storyPickKinds as readonly unknown[]).includes(p.kind);
+  if (channel === 'stories.mediaPreview' || channel === 'stories.dropMedia') return typeof p.ref === 'string' && storyListRef.test(p.ref);
   if (channel !== 'stories.post') return true;
   const { text, background, font, link, audience } = p as { text: string; background: string; font: string; link: string; audience: string };
   return text.trim() !== '' && text.length <= maxStoryBodyLength && (storyBackgroundNames as readonly string[]).includes(background)
@@ -127,6 +152,18 @@ export function storiesResponseOk(channel: string, v: Record<string, unknown>): 
   switch (channel) {
     case 'stories.postMedia':
     case 'stories.post': return v.schemaVersion === 1 && (storyPostStates as readonly unknown[]).includes(v.state) && v.note === (v.state === 'failed' ? storyPostFailedNote : '');
+    case 'stories.pickMedia': return v.schemaVersion === 1 && (storyPickStates as readonly unknown[]).includes(v.state) && (storyPickKinds as readonly unknown[]).includes(v.kind)
+      && (v.state === 'picked' ? typeof v.ref === 'string' && storyListRef.test(v.ref) : v.ref === '') && v.note === (v.state === 'tooLong' ? storyVideoTooLongNote : '');
+    case 'stories.dropMedia': return v.schemaVersion === 1 && typeof v.done === 'boolean';
+    case 'stories.mediaPreview': {
+      if (v.schemaVersion !== 1 || !(storyPreviewStates as readonly unknown[]).includes(v.state)) return false;
+      if (v.state !== 'ready') return v.width === 0 && v.height === 0 && v.rgba === '';
+      if (!natural(v.width, storyPreviewEdge) || !natural(v.height, storyPreviewEdge) || Number(v.width) < 1 || Number(v.height) < 1 || typeof v.rgba !== 'string') return false;
+      const size = Number(v.width) * Number(v.height) * 4;
+      if (v.rgba.length !== Math.ceil(size / 3) * 4) return false;
+      const bytes = Buffer.from(v.rgba, 'base64');
+      return bytes.length === size && bytes.toString('base64') === v.rgba;
+    }
     case 'stories.ownMedia': return v.schemaVersion === 1 && natural(v.count) && natural(v.revision) && v.bytes instanceof Uint8Array && ownMediaOk(v, v.bytes);
     case 'stories.createList': return v.schemaVersion === 1 && (storyListStates as readonly unknown[]).includes(v.state)
       && (v.state === 'saved' ? typeof v.ref === 'string' && storyListRef.test(v.ref) : v.ref === '');

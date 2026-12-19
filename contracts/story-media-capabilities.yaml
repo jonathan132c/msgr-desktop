@@ -5,6 +5,11 @@
 #   ready + media: an image/video mime and bytes, kind 'media', text/background/font ''.
 #   ready + text: kind 'text', no bytes or mime, a non-blank body (<= 700), a background word (moss ocean plum clay ink rose), a font word.
 #   none / protected: everything empty, kind ''. No aci, timestamp, key or wire hex crosses.
+# MSGR-23.21-DESKTOP widens stories.postMedia IN PLACE (the capability list below is unchanged; ownership stays here):
+#   stories.postMedia {ref, audience, caption} -> {schemaVersion, state posted | failed | refused | unavailable, note}
+#   ref is the opaque ref stories.pickMedia minted (any other ref is `refused` with no upload); audience is My story or a list ref (never a
+#   group); caption is a string of at most 200 UTF-16 code units (the main process trims it). The pick channels are
+#   contracts/msgr-23-21-desktop.yaml's.
 component: Desktop Story media
 exposedSurface:
   capabilities:
