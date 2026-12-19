@@ -1,0 +1,301 @@
+{
+  "ticket": "MSGR-15.10-DESKTOP",
+  "command": "npm run call:video",
+  "platform": "darwin",
+  "arch": "arm64",
+  "electron": "45.0.0",
+  "requiredChecks": [
+    "relay-to-relay pair, DTLS connected with an SRTP cipher, Opus packets at both hosts",
+    "remote video frames decoded at both hosts",
+    "camera on: the self view renders and drags to every corner and past the edges inside the video area",
+    "switching camera: the new device sends and only the old capture track ended",
+    "a denied camera leaves voice going",
+    "lock: the camera track ended, no frame reaches the peer, audio goes on",
+    "unlink: with the microphone and camera live, the host is gone and nothing is sent"
+  ],
+  "window": {
+    "width": 1120,
+    "height": 760
+  },
+  "status": "passed",
+  "missing": "",
+  "checks": [
+    {
+      "name": "relay-to-relay pair, DTLS connected with an SRTP cipher, Opus packets at both hosts",
+      "pass": true,
+      "detail": [
+        "relay-relay connected/SRTP_AES128_CM_HMAC_SHA1_80 audio/opus 4",
+        "relay-relay connected/SRTP_AES128_CM_HMAC_SHA1_80 audio/opus 4"
+      ]
+    },
+    {
+      "name": "remote video frames decoded at both hosts",
+      "pass": true,
+      "detail": [
+        "640x480 1->2",
+        "640x480 1->2"
+      ]
+    },
+    {
+      "name": "camera on: the self view renders and drags to every corner and past the edges inside the video area",
+      "pass": true,
+      "detail": "live true, 6 stops"
+    },
+    {
+      "name": "switching camera: the new device sends and only the old capture track ended",
+      "pass": true,
+      "detail": "on audio:live,video:ended,video:live"
+    },
+    {
+      "name": "a denied camera leaves voice going",
+      "pass": true,
+      "detail": "denied in-call"
+    },
+    {
+      "name": "lock: the camera track ended, no frame reaches the peer, audio goes on",
+      "pass": true,
+      "detail": "protected in-call sinks 0"
+    },
+    {
+      "name": "unlink: with the microphone and camera live, the host is gone and nothing is sent",
+      "pass": true,
+      "detail": "2 live tracks, host gone true (same turn false, 102 ms)"
+    }
+  ],
+  "toneReadable": true,
+  "turn": {
+    "allocations": 6,
+    "permissions": 6,
+    "channels": 6,
+    "relayed": 666,
+    "authFailures": 6
+  },
+  "failure": "",
+  "generatedAt": "2026-12-19T06:21:13.564Z",
+  "measurements": {
+    "caller": {
+      "pair": "relay-relay",
+      "dtls": "connected",
+      "cipher": "SRTP_AES128_CM_HMAC_SHA1_80",
+      "codec": "audio/opus",
+      "packets": 4,
+      "energy": 0.14246745388399845,
+      "peakHz": 445,
+      "output": "synthetic-analyser-sink"
+    },
+    "callee": {
+      "pair": "relay-relay",
+      "dtls": "connected",
+      "cipher": "SRTP_AES128_CM_HMAC_SHA1_80",
+      "codec": "audio/opus",
+      "packets": 4,
+      "energy": 0.14553793138991708,
+      "peakHz": 445,
+      "output": "synthetic-analyser-sink"
+    },
+    "frames": {
+      "a": {
+        "width": 640,
+        "height": 480,
+        "frames": {
+          "before": 1,
+          "after": 2
+        }
+      },
+      "b": {
+        "width": 640,
+        "height": 480,
+        "frames": {
+          "before": 1,
+          "after": 2
+        }
+      }
+    },
+    "self": {
+      "live": true,
+      "drag": {
+        "page": {
+          "width": 330,
+          "height": 248
+        },
+        "start": {
+          "x": 218,
+          "y": 101.3359375,
+          "width": 104,
+          "height": 138.6640625,
+          "right": 322,
+          "bottom": 240
+        },
+        "stops": [
+          {
+            "name": "top-left",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 104,
+              "bottom": 138.6640625
+            }
+          },
+          {
+            "name": "top-right",
+            "rect": {
+              "x": 226,
+              "y": 0,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 330,
+              "bottom": 138.6640625
+            }
+          },
+          {
+            "name": "bottom-right",
+            "rect": {
+              "x": 226,
+              "y": 109,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 330,
+              "bottom": 247.6640625
+            }
+          },
+          {
+            "name": "bottom-left",
+            "rect": {
+              "x": 0,
+              "y": 109,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 104,
+              "bottom": 247.6640625
+            }
+          },
+          {
+            "name": "past-top-left",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 104,
+              "bottom": 138.6640625
+            }
+          },
+          {
+            "name": "past-bottom-right",
+            "rect": {
+              "x": 226,
+              "y": 109,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 330,
+              "bottom": 247.6640625
+            }
+          }
+        ],
+        "keys": {
+          "before": {
+            "x": 226,
+            "y": 109,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 330,
+            "bottom": 247.6640625
+          },
+          "after": {
+            "x": 210,
+            "y": 93,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 314,
+            "bottom": 231.6640625
+          },
+          "nudge": 16
+        }
+      }
+    },
+    "switch": {
+      "state": "on",
+      "before": {
+        "deviceId": "7afb278e9bd0b66900d5f5a4a946f9bf5d29635c7abee70f8244ba2301dc48e2"
+      },
+      "after": {
+        "deviceId": "9ed49dca9d4e23785dd8e612d4fb5b93a9c9451ebe10785d696b707c71906f1e"
+      },
+      "expected": "9ed49dca9d4e23785dd8e612d4fb5b93a9c9451ebe10785d696b707c71906f1e",
+      "tracks": [
+        {
+          "kind": "audio",
+          "readyState": "live",
+          "deviceId": "default"
+        },
+        {
+          "kind": "video",
+          "readyState": "ended",
+          "deviceId": "7afb278e9bd0b66900d5f5a4a946f9bf5d29635c7abee70f8244ba2301dc48e2"
+        },
+        {
+          "kind": "video",
+          "readyState": "live",
+          "deviceId": "9ed49dca9d4e23785dd8e612d4fb5b93a9c9451ebe10785d696b707c71906f1e"
+        }
+      ],
+      "peerFrames": {
+        "before": 2,
+        "after": 4
+      },
+      "refChanged": true
+    },
+    "denied": {
+      "camera": "denied",
+      "call": "in-call",
+      "videoTracks": 0,
+      "audioPackets": {
+        "before": 5,
+        "after": 17
+      }
+    },
+    "locked": {
+      "camera": "protected",
+      "call": "in-call",
+      "videoTracks": [
+        {
+          "kind": "video",
+          "readyState": "ended",
+          "deviceId": "7afb278e9bd0b66900d5f5a4a946f9bf5d29635c7abee70f8244ba2301dc48e2"
+        },
+        {
+          "kind": "video",
+          "readyState": "ended",
+          "deviceId": "9ed49dca9d4e23785dd8e612d4fb5b93a9c9451ebe10785d696b707c71906f1e"
+        }
+      ],
+      "audioTracks": [
+        {
+          "kind": "audio",
+          "readyState": "live",
+          "deviceId": "default"
+        }
+      ],
+      "peerFrames": {
+        "before": 4,
+        "after": 4
+      },
+      "audioPackets": {
+        "before": 40,
+        "after": 166
+      },
+      "sinks": 0
+    },
+    "unlinked": {
+      "liveBefore": 2,
+      "destroyed": true,
+      "goneInSameTurn": false,
+      "goneAfterMs": 102,
+      "state": "ended",
+      "reason": "unlinked",
+      "sent": 0
+    }
+  }
+}

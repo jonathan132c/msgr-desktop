@@ -76,7 +76,9 @@
     }
     pc = new RTCPeerConnection({ iceServers: servers(message.iceServers), iceTransportPolicy: 'relay', bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
     for (const t of stream.getAudioTracks()) pc.addTrack(t, stream);
-    if (video) sender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+    // The offerer adds the video section; an answerer takes the transceiver the offer created (describe), because a section made
+    // here by addTransceiver is NOT matched to the offered one, so its camera would never reach the peer (found by npm run call:video).
+    if (video && message.command !== 'answer') sender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
     pc.ontrack = (event) => {
       if (event.track.kind === 'video') onRemoteVideo(event.track);
       else sink(event.streams[0] ?? new MediaStream([event.track]));
@@ -95,7 +97,13 @@
   async function describe(id, message, remote) {
     if (pc) { reply(id, { kind: 'failed' }); return; }
     if (!await open(message)) { reply(id, { kind: 'denied' }); return; }
-    if (remote) await pc.setRemoteDescription({ type: 'offer', sdp: remote });
+    if (remote) {
+      await pc.setRemoteDescription({ type: 'offer', sdp: remote });
+      if (video) {
+        const offered = pc.getTransceivers().find((t) => t.receiver.track.kind === 'video');
+        if (offered) { offered.direction = 'sendrecv'; sender = offered.sender; }
+      }
+    }
     await pc.setLocalDescription(remote ? await pc.createAnswer() : await pc.createOffer());
     await gathered();
     reply(id, { kind: 'sdp', sdp: pc.localDescription.sdp });

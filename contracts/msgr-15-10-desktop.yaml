@@ -42,6 +42,8 @@ namedGaps:
 - 'No desktop <-> iOS video run exists: cross-client video interop (m=video negotiation, VP8 / H264) is a deferred observation'
 - 'The media view is a native overlay: it is not covered by the MSGR-33.12 DOM whiteout nor under the details slide-over'
 - 'Real camera, macOS TCC camera prompt, OS screen lock, camera switching with two real cameras, Windows and Linux are attended proofs (docs/manual-tests.md MSGR-15.10-DESKTOP) and remain incomplete'
+- 'Chromium salts device IDs per profile: the IDs MSGR-15.14 lists (msgr-call-devices) must be accepted by the call host (msgr-call-media). They agree on a warm profile and did not on a fresh one, nor after the host session''s clearStorageData, which is why the host no longer clears its storage; a first launch is watched by docs/manual-tests.md MSGR-15.10 step 8'
 evidence:
   status: incomplete
-  reason: Controlled checks only; the attended launcher run, native OS permission, physical device and call observations are outstanding.
+  measured: 'npm run layout (test/layout/call-video.mjs: the video area against every control at 1120 / 767 / 480 px and the self view dragged by real input) and npm run call:video (test/call-media/video-launcher.mjs, Chromium fake cameras: decoded frames at both hosts, the camera switch, a denied camera, a lock, an unlink) pass on darwin-arm64'
+  reason: Fake devices only; the real camera, the macOS TCC camera prompt, an OS screen lock, Windows, Linux and desktop-to-iOS video interop are attended and outstanding.

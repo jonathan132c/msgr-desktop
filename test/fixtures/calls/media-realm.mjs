@@ -29,17 +29,28 @@ export async function loadMediaHost({ devices = {}, sinkFails = false } = {}) {
   const stream = (tracks) => ({ getTracks: () => tracks, getAudioTracks: () => tracks.filter((t) => t.kind === 'audio'), getVideoTracks: () => tracks.filter((t) => t.kind === 'video') });
   class MediaStream { constructor(tracks = []) { return stream([...tracks]); } }
   const senders = [];
+  const makeSender = () => {
+    const sender = { track: null, replaced: [], async replaceTrack(t) { sender.replaced.push(t); sender.track = t; log.push(['replaceTrack', t ? t.id : null]); } };
+    senders.push(sender);
+    return sender;
+  };
   class RTCPeerConnection {
     constructor(config) { this.config = config; this.iceGatheringState = 'complete'; this.connectionState = 'new'; this.localDescription = null; this.audio = []; this.transceivers = []; RTCPeerConnection.last = this; }
     addTrack(t) { this.audio.push(t); }
     addTransceiver(kind, init) {
-      const sender = { track: null, replaced: [], async replaceTrack(t) { sender.replaced.push(t); sender.track = t; log.push(['replaceTrack', t ? t.id : null]); } };
-      this.transceivers.push({ kind, init: JSON.parse(JSON.stringify(init)) }); senders.push(sender);
+      const sender = makeSender();
+      this.transceivers.push({ kind, init: JSON.parse(JSON.stringify(init)) });
       return { sender };
     }
-    async setRemoteDescription(d) { this.remote = d; }
+    // As Chromium: applying an offer that has an m=video section creates the transceiver for it (recvonly until the answerer sets its
+    // direction); a section the answerer made itself with addTransceiver is NOT matched to the offered one, so it is not returned here.
+    async setRemoteDescription(d) {
+      this.remote = d;
+      if (/m=video/.test(d.sdp ?? '')) this.offered = { direction: 'recvonly', receiver: { track: { kind: 'video' } }, sender: makeSender() };
+    }
+    getTransceivers() { return this.offered ? [this.offered] : []; }
     async createOffer() { return { sdp: this.transceivers.length ? 'v=0\r\nm=audio\r\nm=video\r\n' : 'v=0\r\nm=audio\r\n' }; }
-    async createAnswer() { return { sdp: 'v=0\r\nanswer\r\n' }; }
+    async createAnswer() { return { sdp: this.offered ? `v=0\r\nanswer\r\nm=video ${this.offered.direction}\r\n` : 'v=0\r\nanswer\r\n' }; }
     async setLocalDescription(d) { this.localDescription = d; }
     addEventListener() {}
     async addIceCandidate() {}

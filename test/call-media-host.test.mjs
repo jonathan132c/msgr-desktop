@@ -32,6 +32,18 @@ test('MSGR-15.10 AC1 the host opens exactly the chosen microphone and speaker an
   assert.equal(h.senders[0].track, null, 'no camera is opened by the offer');
 });
 
+test('MSGR-15.10 AC1 an answering host sends its camera on the OFFERED video section, never a second one the peer never receives', async () => {
+  const h = await loadMediaHost({ devices: { video: cams } });
+  const reply = await h.send('answer', { iceServers: servers, output: 'speaker', microphone: 'raw-mic-b', speaker: '', video: true, sdp: 'v=0\r\nm=audio\r\nm=video\r\n' });
+  assert.equal(reply.kind, 'sdp');
+  const pc = h.RTCPeerConnection.last;
+  assert.deepEqual(pc.transceivers, [], 'an answerer adds no section of its own: addTransceiver sections are not matched to the offer');
+  assert.deepEqual([pc.offered.direction, reply.sdp.includes('m=video sendrecv')], ['sendrecv', true], 'the offered section is answered sendrecv');
+  assert.equal(h.senders.length, 1);
+  assert.equal((await h.send('camera', { on: true, device: 'raw-cam-a' })).state, 'on');
+  assert.equal(h.senders[0].track, cameraTracks(h)[0], 'the camera goes out through the offered section\'s sender (the one the peer receives)');
+});
+
 test('MSGR-15.9 a voice call is unchanged: the default microphone, no video section, no camera', async () => {
   const h = await loadMediaHost();
   const reply = await h.send('offer', { iceServers: servers, output: 'speaker' });

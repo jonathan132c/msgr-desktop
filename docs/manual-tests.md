@@ -83,9 +83,14 @@ Status: **PENDING (attended; nothing here was run on real hardware).** The contr
 `test/call-video.test.mjs` (the real call-device service and the call state machine over a recording media host),
 `test/call-media-host.test.mjs` (the production `call-media.js` over fake tracks and senders: switch, lock, unlink, unplug and the
 self view's drag), `test/call-video-media.test.mjs`, `test/call-video-ui.test.mjs` and `test/call-video-public.test.mjs` (pre-fix
-red run retained in `test/fixtures/calls/retained/msgr-15-10-prefix-red.log`). No `npm run call:video` launcher, measured Electron
-layout of the video card or real-camera report exists yet: those need the pinned Electron runtime
-(`node node_modules/electron/install.js`) and a machine with a camera, and stay INCOMPLETE until an operator records them.
+red run retained in `test/fixtures/calls/retained/msgr-15-10-prefix-red.log`). Two measured Electron proofs need the pinned runtime
+(`node node_modules/electron/install.js`): `npm run layout` measures the video card's area against every control at 1120 / 767 / 480 px
+and drives the self view by real pointer and key input (`test/layout/call-video.mjs`), and `npm run call:video` runs two production
+call machines over the production hosts with Chromium's FAKE cameras and the loopback TURN fixture, writing
+`test/call-media/reports/msgr-15-10-<os>-<arch>.json` (decoded frames at both hosts, the self view dragged inside the real view, the
+camera switch's track states, a denied camera, a lock and an unlink; a host with no camera capture records it as incomplete, never
+failed). Neither uses a real camera, the OS camera prompt or an OS screen lock, so everything below stays INCOMPLETE until an operator
+records it.
 
 On macOS 13+, Windows 10/11 and Linux, each with a real camera, a microphone and a second camera if available, signed in to a
 phone-linked account, choose a microphone, a speaker and a camera in Settings > Calls first:
@@ -104,6 +109,12 @@ phone-linked account, choose a microphone, a speaker and a camera in Settings > 
    stays off until you press Turn camera on.
 6. Unlink this computer from the phone during a video call. Expect the call ends, every indicator goes out and nothing is sent.
 7. With nothing chosen in Settings > Calls, press Call: expect "No microphone is chosen", nothing sent.
+8. Choose a NON-default microphone and camera in Settings > Calls, quit and relaunch, and place a video call, then end it and place a
+   second one without quitting. Expect both calls open exactly those devices. Chromium's device IDs are salted per profile, so the IDs
+   Settings > Calls lists (partition `msgr-call-devices`) must be accepted by the call's host (partition `msgr-call-media`): a fresh
+   profile's first launch and a cleared salt did NOT agree in this ticket's experiments (`npm run call:video` found that clearing the
+   host's storage after a call broke it; that clear is gone), so a failure here (a call that ends "couldn't connect securely" or a
+   camera that says unavailable with a device chosen) is the first thing to look for.
 
 Record the date, OS, camera model and result here, then change the status to PASSED or FAILED. Windows, Linux, two real cameras
 and a desktop <-> iOS video call (m=video interop) are not covered by anything above.

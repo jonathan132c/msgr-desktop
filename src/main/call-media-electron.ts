@@ -10,13 +10,13 @@ import { mayNavigate, windowOpenAction, windowPreferences } from './security.js'
 /**
  * MSGR-15.9-DESKTOP: the production media host of ONE call: a hidden, sandboxed BrowserWindow (src/renderer/call-media.html +
  * src/preload/call-media.cjs, its own private MessageChannelMain port, never the workspace's preload or registry) in ONE
- * in-memory, cache-less partition `msgr-call-media` (Electron never destroys a partition's session, so it is configured once
- * and its storage cleared after every call). Its permission handlers grant ONLY a media request of its own bundled entrypoint's
+ * in-memory, cache-less partition `msgr-call-media` (Electron never destroys a partition's session, so it is configured once;
+ * MSGR-15.10-DESKTOP: its storage is no longer cleared after a call, because that regenerates Chromium's device-ID salt and breaks the IDs MSGR-15.14 listed). Its permission handlers grant ONLY a media request of its own bundled entrypoint's
  * main frame while that host's call is authorized, one type at a time and only a type that call was granted (MSGR-15.10-DESKTOP:
  * audio always, video only after THIS call's camera consent, speaker selection only with a chosen speaker; combined audio+video,
  * foreign frames, other documents and stopped hosts refused); only its own entrypoint and the two theme files load; no store, key,
  * path or account credential reaches it, only the call's TURN credential inside the offer / answer request. stop() mutes and
- * destroys it synchronously.
+ * destroys a hidden window synchronously (a video view is closed at once, see below).
  *
  * MSGR-15.10-DESKTOP: a VIDEO call hosts the same page in a WebContentsView of the same partition instead of the hidden window
  * (a voice call is byte-for-byte what MSGR-15.9 shipped). The view is attached to the CURRENT main window's contentView only
@@ -24,7 +24,8 @@ import { mayNavigate, windowOpenAction, windowPreferences } from './security.js'
  * rectangle times the window's zoom, clamped to the window's content and to maxVideoWidth / maxVideoHeight (a named gap: the board
  * has no desktop call artboard, so the call card's own width bounds it). protect() hides it at once and stops the camera; stop()
  * removes it, crashes a renderer that was granted capture (the call-devices-host.ts pattern: a granted renderer can still own a
- * device after permission is revoked) and destroys it synchronously. macOS asks the OS camera permission when the user turns THIS
+ * device after permission is revoked) and closes it; Electron reports the renderer gone a moment later (npm run call:video measures that), so the
+ * view path is "requested at once", not "gone in the same turn". macOS asks the OS camera permission when the user turns THIS
  * call's camera on (the trusted click or the video place / accept, never at launch); a refusal is camera `denied`, voice goes on.
  */
 export const callMediaPartition = 'msgr-call-media';
@@ -106,7 +107,9 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
           else if (!contents.isDestroyed()) {
             try { contents.setAudioMuted(true); if (captured && !contents.isCrashed()) contents.forcefullyCrashRenderer(); } finally { contents.close({ waitForBeforeUnload: false }); }
           }
-        } finally { port1.close(); port2.close(); failures.clear(); queued.length = 0; void s.clearStorageData().catch(() => undefined); }
+          // Storage is NOT cleared here: the partition is in-memory, the host stores nothing, and clearing it regenerates Chromium's per-profile
+          // device-ID salt (found by npm run call:video), which would make every device ID MSGR-15.14 listed fail `exact` in the next call.
+        } finally { port1.close(); port2.close(); failures.clear(); queued.length = 0; }
       },
     }, (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, events, options.output ?? 'speaker');
     contents.once('did-finish-load', () => {

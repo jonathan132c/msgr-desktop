@@ -16,6 +16,7 @@ import { windowPreferences } from '../../dist/main/security.js';
 import { probeAccentFade } from './accent-fade.mjs';
 import { probeAnchors } from './anchor.mjs';
 import { probeCallPlace } from './call-place.mjs';
+import { probeCallVideo } from './call-video.mjs';
 import { probeLinkWidth } from './link-width.mjs';
 import { probeMyStory } from './my-story.mjs';
 import { probeStoryCompose, probeStoryLists } from './story-compose.mjs';
@@ -503,6 +504,7 @@ async function probe(win) {
   await probeAnchors({ run, until, resize, click, check, report, widths });
   await probeToasts({ win, run, until, resize, check, report, reportsDir: await evidenceDir });
   await probeCallPlace({ win, run, until, check, report });
+  await probeCallVideo({ app, win, run, until, check, report, BrowserWindow, windowPreferences, pageUrl: new URL('../../dist/renderer/call-media.html', import.meta.url).href }); // MSGR-15.10-DESKTOP
 }
 
 /** MSGR-11.132-DESKTOP: short rows shaped exactly as search.js renders them (messages.list text / caption-less file,

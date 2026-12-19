@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "f94196eb0030268d0b8ac20ca94994978d837e17487eb0a11e8636c114290c88",
-  "startedAt": "2026-12-16T19:58:01.487Z",
+  "sourceDigest": "662ade7cca783897e638942f8ba803da7b791fb14755e6a20932e712197b82e7",
+  "startedAt": "2026-12-19T06:24:08.755Z",
   "result": "pass",
   "checks": [
     {
@@ -10433,7 +10433,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -10509,7 +10509,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -10579,7 +10579,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -10649,7 +10649,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -10967,7 +10967,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -11037,7 +11037,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -11107,7 +11107,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -11183,7 +11183,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -11253,7 +11253,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -11323,7 +11323,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -11665,7 +11665,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11741,7 +11741,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11817,7 +11817,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11899,7 +11899,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -11975,7 +11975,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -12051,7 +12051,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -12393,7 +12393,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -12469,7 +12469,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -12545,7 +12545,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -12627,7 +12627,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -12703,7 +12703,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -12779,7 +12779,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -13169,7 +13169,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13257,7 +13257,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13345,7 +13345,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13439,7 +13439,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13527,7 +13527,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13615,7 +13615,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -17232,7 +17232,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -17812,7 +17812,7 @@
                   14
                 ],
                 "image": "none",
-                "color": "rgba(0, 0, 0, 0)",
+                "color": "rgb(19, 23, 25)",
                 "ink": "rgb(238, 241, 236)",
                 "borderColor": "rgb(238, 241, 236)",
                 "shadow": "none",
@@ -17942,7 +17942,7 @@
                   14
                 ],
                 "image": "none",
-                "color": "rgba(0, 0, 0, 0)",
+                "color": "rgb(19, 23, 25)",
                 "ink": "rgb(238, 241, 236)",
                 "borderColor": "rgb(238, 241, 236)",
                 "shadow": "none",
@@ -18072,7 +18072,7 @@
                   14
                 ],
                 "image": "none",
-                "color": "rgba(0, 0, 0, 0)",
+                "color": "rgb(19, 23, 25)",
                 "ink": "rgb(238, 241, 236)",
                 "borderColor": "rgb(238, 241, 236)",
                 "shadow": "none",
@@ -28458,6 +28458,378 @@
       }
     },
     {
+      "name": "MSGR-15.10 AC1: at 1120 / 767 / 480 px wide a connected video call's #call-video-area clears #call-mute, #call-camera, #call-camera-choose and #call-end (no box meets the area, each is hit at its centre, the reported rectangle is the measured one, the opened camera list checks this call's camera and clears the area)",
+      "pass": true,
+      "observed": [
+        {
+          "width": 1120,
+          "area": {
+            "x": 395,
+            "y": 83,
+            "width": 330,
+            "height": 247.5,
+            "right": 725,
+            "bottom": 330.5
+          },
+          "controls": {
+            "mute": {
+              "rect": {
+                "x": 395,
+                "y": 342.5,
+                "width": 105.1171875,
+                "height": 44,
+                "right": 500.1171875,
+                "bottom": 386.5
+              },
+              "hit": true,
+              "text": "Mute microphone"
+            },
+            "camera": {
+              "rect": {
+                "x": 508.1171875,
+                "y": 342.5,
+                "width": 98.2734375,
+                "height": 44,
+                "right": 606.390625,
+                "bottom": 386.5
+              },
+              "hit": true,
+              "text": "Turn camera off"
+            },
+            "choose": {
+              "rect": {
+                "x": 614.390625,
+                "y": 342.5,
+                "width": 96.8671875,
+                "height": 44,
+                "right": 711.2578125,
+                "bottom": 386.5
+              },
+              "hit": true,
+              "text": "Choose camera"
+            },
+            "end": {
+              "rect": {
+                "x": 719.2578125,
+                "y": 342.5,
+                "width": 47.8984375,
+                "height": 44,
+                "right": 767.15625,
+                "bottom": 386.5
+              },
+              "hit": true,
+              "text": "End"
+            }
+          },
+          "list": {
+            "rect": {
+              "x": 395,
+              "y": 398.5,
+              "width": 330,
+              "height": 98,
+              "right": 725,
+              "bottom": 496.5
+            },
+            "rows": 2,
+            "hit": true,
+            "area": {
+              "x": 395,
+              "y": 83,
+              "width": 330,
+              "height": 247.5,
+              "right": 725,
+              "bottom": 330.5
+            },
+            "checked": "Camera B"
+          },
+          "self": {
+            "width": 104,
+            "height": 138.6640625,
+            "inset": 8
+          }
+        },
+        {
+          "width": 767,
+          "area": {
+            "x": 31,
+            "y": 425.5,
+            "width": 330,
+            "height": 247.5,
+            "right": 361,
+            "bottom": 673
+          },
+          "controls": {
+            "mute": {
+              "rect": {
+                "x": 31,
+                "y": 685,
+                "width": 105.1171875,
+                "height": 44,
+                "right": 136.1171875,
+                "bottom": 729
+              },
+              "hit": true,
+              "text": "Mute microphone"
+            },
+            "camera": {
+              "rect": {
+                "x": 144.1171875,
+                "y": 685,
+                "width": 98.2734375,
+                "height": 44,
+                "right": 242.390625,
+                "bottom": 729
+              },
+              "hit": true,
+              "text": "Turn camera off"
+            },
+            "choose": {
+              "rect": {
+                "x": 250.390625,
+                "y": 685,
+                "width": 96.8671875,
+                "height": 44,
+                "right": 347.2578125,
+                "bottom": 729
+              },
+              "hit": true,
+              "text": "Choose camera"
+            },
+            "end": {
+              "rect": {
+                "x": 355.2578125,
+                "y": 685,
+                "width": 47.8984375,
+                "height": 44,
+                "right": 403.15625,
+                "bottom": 729
+              },
+              "hit": true,
+              "text": "End"
+            }
+          },
+          "list": {
+            "rect": {
+              "x": 31,
+              "y": 631,
+              "width": 330,
+              "height": 98,
+              "right": 361,
+              "bottom": 729
+            },
+            "rows": 2,
+            "hit": true,
+            "area": {
+              "x": 31,
+              "y": 315.5,
+              "width": 330,
+              "height": 247.5,
+              "right": 361,
+              "bottom": 563
+            },
+            "checked": "Camera B"
+          },
+          "self": {
+            "width": 104,
+            "height": 138.6640625,
+            "inset": 8
+          }
+        },
+        {
+          "width": 480,
+          "area": {
+            "x": 31,
+            "y": 425.5,
+            "width": 330,
+            "height": 247.5,
+            "right": 361,
+            "bottom": 673
+          },
+          "controls": {
+            "mute": {
+              "rect": {
+                "x": 31,
+                "y": 685,
+                "width": 105.1171875,
+                "height": 44,
+                "right": 136.1171875,
+                "bottom": 729
+              },
+              "hit": true,
+              "text": "Mute microphone"
+            },
+            "camera": {
+              "rect": {
+                "x": 144.1171875,
+                "y": 685,
+                "width": 98.2734375,
+                "height": 44,
+                "right": 242.390625,
+                "bottom": 729
+              },
+              "hit": true,
+              "text": "Turn camera off"
+            },
+            "choose": {
+              "rect": {
+                "x": 250.390625,
+                "y": 685,
+                "width": 96.8671875,
+                "height": 44,
+                "right": 347.2578125,
+                "bottom": 729
+              },
+              "hit": true,
+              "text": "Choose camera"
+            },
+            "end": {
+              "rect": {
+                "x": 355.2578125,
+                "y": 685,
+                "width": 47.8984375,
+                "height": 44,
+                "right": 403.15625,
+                "bottom": 729
+              },
+              "hit": true,
+              "text": "End"
+            }
+          },
+          "list": {
+            "rect": {
+              "x": 31,
+              "y": 631,
+              "width": 330,
+              "height": 98,
+              "right": 361,
+              "bottom": 729
+            },
+            "rows": 2,
+            "hit": true,
+            "area": {
+              "x": 31,
+              "y": 315.5,
+              "width": 330,
+              "height": 247.5,
+              "right": 361,
+              "bottom": 563
+            },
+            "checked": "Camera B"
+          },
+          "self": {
+            "width": 104,
+            "height": 138.6640625,
+            "inset": 8
+          }
+        }
+      ]
+    },
+    {
+      "name": "MSGR-15.10 AC1: the self view, dragged by real pointer input to every corner and past the edges and moved by real arrow keys inside a window the size of the video area, moves each time and never leaves the area, so it never covers a control",
+      "pass": true,
+      "observed": {
+        "page": {
+          "width": 330,
+          "height": 248
+        },
+        "start": {
+          "x": 218,
+          "y": 101.3359375,
+          "width": 104,
+          "height": 138.6640625,
+          "right": 322,
+          "bottom": 240
+        },
+        "stops": [
+          {
+            "name": "top-left",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 104,
+              "bottom": 138.6640625
+            }
+          },
+          {
+            "name": "top-right",
+            "rect": {
+              "x": 226,
+              "y": 0,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 330,
+              "bottom": 138.6640625
+            }
+          },
+          {
+            "name": "bottom-right",
+            "rect": {
+              "x": 226,
+              "y": 109,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 330,
+              "bottom": 247.6640625
+            }
+          },
+          {
+            "name": "bottom-left",
+            "rect": {
+              "x": 0,
+              "y": 109,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 104,
+              "bottom": 247.6640625
+            }
+          },
+          {
+            "name": "past-top-left",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 104,
+              "bottom": 138.6640625
+            }
+          },
+          {
+            "name": "past-bottom-right",
+            "rect": {
+              "x": 226,
+              "y": 109,
+              "width": 104,
+              "height": 138.6640625,
+              "right": 330,
+              "bottom": 247.6640625
+            }
+          }
+        ],
+        "keys": {
+          "before": {
+            "x": 226,
+            "y": 109,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 330,
+            "bottom": 247.6640625
+          },
+          "after": {
+            "x": 210,
+            "y": 93,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 314,
+            "bottom": 231.6640625
+          },
+          "nudge": 16
+        }
+      }
+    },
+    {
       "name": "MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element's type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion",
       "pass": true,
       "observed": {
@@ -38522,7 +38894,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -38598,7 +38970,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -38668,7 +39040,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -38738,7 +39110,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -39056,7 +39428,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -39126,7 +39498,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -39196,7 +39568,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -39272,7 +39644,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -39342,7 +39714,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -39412,7 +39784,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -39754,7 +40126,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -39830,7 +40202,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -39906,7 +40278,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -39988,7 +40360,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -40064,7 +40436,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -40140,7 +40512,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -40482,7 +40854,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -40558,7 +40930,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -40634,7 +41006,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -40716,7 +41088,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -40792,7 +41164,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -40868,7 +41240,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -41258,7 +41630,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -41346,7 +41718,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -41434,7 +41806,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -41528,7 +41900,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -41616,7 +41988,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -41704,7 +42076,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -44968,7 +45340,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -45548,7 +45920,7 @@
                 14
               ],
               "image": "none",
-              "color": "rgba(0, 0, 0, 0)",
+              "color": "rgb(19, 23, 25)",
               "ink": "rgb(238, 241, 236)",
               "borderColor": "rgb(238, 241, 236)",
               "shadow": "none",
@@ -45678,7 +46050,7 @@
                 14
               ],
               "image": "none",
-              "color": "rgba(0, 0, 0, 0)",
+              "color": "rgb(19, 23, 25)",
               "ink": "rgb(238, 241, 236)",
               "borderColor": "rgb(238, 241, 236)",
               "shadow": "none",
@@ -45808,7 +46180,7 @@
                 14
               ],
               "image": "none",
-              "color": "rgba(0, 0, 0, 0)",
+              "color": "rgb(19, 23, 25)",
               "ink": "rgb(238, 241, 236)",
               "borderColor": "rgb(238, 241, 236)",
               "shadow": "none",
@@ -56033,6 +56405,427 @@
         "height": 760
       },
       "hit": true
+    },
+    "callVideo": [
+      {
+        "width": 1120,
+        "viewport": {
+          "width": 1120,
+          "height": 760
+        },
+        "card": {
+          "x": 380,
+          "y": 16,
+          "width": 360,
+          "height": 385.5,
+          "right": 740,
+          "bottom": 401.5
+        },
+        "area": {
+          "x": 395,
+          "y": 83,
+          "width": 330,
+          "height": 247.5,
+          "right": 725,
+          "bottom": 330.5
+        },
+        "reported": {
+          "x": 395,
+          "y": 83,
+          "width": 330,
+          "height": 248
+        },
+        "self": {
+          "width": 104,
+          "height": 138.6640625,
+          "inset": 8
+        },
+        "cameraText": "Turn camera off",
+        "controls": {
+          "mute": {
+            "rect": {
+              "x": 395,
+              "y": 342.5,
+              "width": 105.1171875,
+              "height": 44,
+              "right": 500.1171875,
+              "bottom": 386.5
+            },
+            "hit": true,
+            "text": "Mute microphone"
+          },
+          "camera": {
+            "rect": {
+              "x": 508.1171875,
+              "y": 342.5,
+              "width": 98.2734375,
+              "height": 44,
+              "right": 606.390625,
+              "bottom": 386.5
+            },
+            "hit": true,
+            "text": "Turn camera off"
+          },
+          "choose": {
+            "rect": {
+              "x": 614.390625,
+              "y": 342.5,
+              "width": 96.8671875,
+              "height": 44,
+              "right": 711.2578125,
+              "bottom": 386.5
+            },
+            "hit": true,
+            "text": "Choose camera"
+          },
+          "end": {
+            "rect": {
+              "x": 719.2578125,
+              "y": 342.5,
+              "width": 47.8984375,
+              "height": 44,
+              "right": 767.15625,
+              "bottom": 386.5
+            },
+            "hit": true,
+            "text": "End"
+          }
+        },
+        "list": {
+          "rect": {
+            "x": 395,
+            "y": 398.5,
+            "width": 330,
+            "height": 98,
+            "right": 725,
+            "bottom": 496.5
+          },
+          "rows": 2,
+          "hit": true,
+          "area": {
+            "x": 395,
+            "y": 83,
+            "width": 330,
+            "height": 247.5,
+            "right": 725,
+            "bottom": 330.5
+          },
+          "checked": "Camera B"
+        }
+      },
+      {
+        "width": 767,
+        "viewport": {
+          "width": 767,
+          "height": 760
+        },
+        "card": {
+          "x": 16,
+          "y": 358.5,
+          "width": 360,
+          "height": 385.5,
+          "right": 376,
+          "bottom": 744
+        },
+        "area": {
+          "x": 31,
+          "y": 425.5,
+          "width": 330,
+          "height": 247.5,
+          "right": 361,
+          "bottom": 673
+        },
+        "reported": {
+          "x": 31,
+          "y": 426,
+          "width": 330,
+          "height": 248
+        },
+        "self": {
+          "width": 104,
+          "height": 138.6640625,
+          "inset": 8
+        },
+        "cameraText": "Turn camera off",
+        "controls": {
+          "mute": {
+            "rect": {
+              "x": 31,
+              "y": 685,
+              "width": 105.1171875,
+              "height": 44,
+              "right": 136.1171875,
+              "bottom": 729
+            },
+            "hit": true,
+            "text": "Mute microphone"
+          },
+          "camera": {
+            "rect": {
+              "x": 144.1171875,
+              "y": 685,
+              "width": 98.2734375,
+              "height": 44,
+              "right": 242.390625,
+              "bottom": 729
+            },
+            "hit": true,
+            "text": "Turn camera off"
+          },
+          "choose": {
+            "rect": {
+              "x": 250.390625,
+              "y": 685,
+              "width": 96.8671875,
+              "height": 44,
+              "right": 347.2578125,
+              "bottom": 729
+            },
+            "hit": true,
+            "text": "Choose camera"
+          },
+          "end": {
+            "rect": {
+              "x": 355.2578125,
+              "y": 685,
+              "width": 47.8984375,
+              "height": 44,
+              "right": 403.15625,
+              "bottom": 729
+            },
+            "hit": true,
+            "text": "End"
+          }
+        },
+        "list": {
+          "rect": {
+            "x": 31,
+            "y": 631,
+            "width": 330,
+            "height": 98,
+            "right": 361,
+            "bottom": 729
+          },
+          "rows": 2,
+          "hit": true,
+          "area": {
+            "x": 31,
+            "y": 315.5,
+            "width": 330,
+            "height": 247.5,
+            "right": 361,
+            "bottom": 563
+          },
+          "checked": "Camera B"
+        }
+      },
+      {
+        "width": 480,
+        "viewport": {
+          "width": 480,
+          "height": 760
+        },
+        "card": {
+          "x": 16,
+          "y": 358.5,
+          "width": 360,
+          "height": 385.5,
+          "right": 376,
+          "bottom": 744
+        },
+        "area": {
+          "x": 31,
+          "y": 425.5,
+          "width": 330,
+          "height": 247.5,
+          "right": 361,
+          "bottom": 673
+        },
+        "reported": {
+          "x": 31,
+          "y": 426,
+          "width": 330,
+          "height": 248
+        },
+        "self": {
+          "width": 104,
+          "height": 138.6640625,
+          "inset": 8
+        },
+        "cameraText": "Turn camera off",
+        "controls": {
+          "mute": {
+            "rect": {
+              "x": 31,
+              "y": 685,
+              "width": 105.1171875,
+              "height": 44,
+              "right": 136.1171875,
+              "bottom": 729
+            },
+            "hit": true,
+            "text": "Mute microphone"
+          },
+          "camera": {
+            "rect": {
+              "x": 144.1171875,
+              "y": 685,
+              "width": 98.2734375,
+              "height": 44,
+              "right": 242.390625,
+              "bottom": 729
+            },
+            "hit": true,
+            "text": "Turn camera off"
+          },
+          "choose": {
+            "rect": {
+              "x": 250.390625,
+              "y": 685,
+              "width": 96.8671875,
+              "height": 44,
+              "right": 347.2578125,
+              "bottom": 729
+            },
+            "hit": true,
+            "text": "Choose camera"
+          },
+          "end": {
+            "rect": {
+              "x": 355.2578125,
+              "y": 685,
+              "width": 47.8984375,
+              "height": 44,
+              "right": 403.15625,
+              "bottom": 729
+            },
+            "hit": true,
+            "text": "End"
+          }
+        },
+        "list": {
+          "rect": {
+            "x": 31,
+            "y": 631,
+            "width": 330,
+            "height": 98,
+            "right": 361,
+            "bottom": 729
+          },
+          "rows": 2,
+          "hit": true,
+          "area": {
+            "x": 31,
+            "y": 315.5,
+            "width": 330,
+            "height": 247.5,
+            "right": 361,
+            "bottom": 563
+          },
+          "checked": "Camera B"
+        }
+      }
+    ],
+    "selfView": {
+      "page": {
+        "width": 330,
+        "height": 248
+      },
+      "start": {
+        "x": 218,
+        "y": 101.3359375,
+        "width": 104,
+        "height": 138.6640625,
+        "right": 322,
+        "bottom": 240
+      },
+      "stops": [
+        {
+          "name": "top-left",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 104,
+            "bottom": 138.6640625
+          }
+        },
+        {
+          "name": "top-right",
+          "rect": {
+            "x": 226,
+            "y": 0,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 330,
+            "bottom": 138.6640625
+          }
+        },
+        {
+          "name": "bottom-right",
+          "rect": {
+            "x": 226,
+            "y": 109,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 330,
+            "bottom": 247.6640625
+          }
+        },
+        {
+          "name": "bottom-left",
+          "rect": {
+            "x": 0,
+            "y": 109,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 104,
+            "bottom": 247.6640625
+          }
+        },
+        {
+          "name": "past-top-left",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 104,
+            "bottom": 138.6640625
+          }
+        },
+        {
+          "name": "past-bottom-right",
+          "rect": {
+            "x": 226,
+            "y": 109,
+            "width": 104,
+            "height": 138.6640625,
+            "right": 330,
+            "bottom": 247.6640625
+          }
+        }
+      ],
+      "keys": {
+        "before": {
+          "x": 226,
+          "y": 109,
+          "width": 104,
+          "height": 138.6640625,
+          "right": 330,
+          "bottom": 247.6640625
+        },
+        "after": {
+          "x": 210,
+          "y": 93,
+          "width": 104,
+          "height": 138.6640625,
+          "right": 314,
+          "bottom": 231.6640625
+        },
+        "nudge": 16
+      }
     },
     "appearancePreviews": [
       {
