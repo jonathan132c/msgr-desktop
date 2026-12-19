@@ -40,9 +40,12 @@
    .story-audience-row is a div role=radio, which press.js (closest button) neither holds nor measures, so pressing it would
    change press.js; .toast-open is its own overflow-y scroll box, and a layer 1px past its padding box would add a 1px scroll
    range while held; .story-tool and .story-link-remove sit on the coloured story canvas under --sc-ink, where --raised is
-   illegible and no on-ink press token exists (the MSGR-11.237-DESKTOP nit 2 reason); #story-media-cancel, #story-media-post,
-   #story-own-previous, #story-own-next and #story-own-close are the unstyled buttons of the minimal photo / video and own-story
-   dialogs, which stay unstyled until MSGR-23.13-DESKTOP. */
+   illegible and no on-ink press token exists (the MSGR-11.237-DESKTOP nit 2 reason); #story-own-previous, #story-own-next and
+   #story-own-close are the unstyled buttons of the minimal own-story dialog, which stay unstyled until MSGR-23.13-DESKTOP
+   (MSGR-23.21-DESKTOP removed the legacy photo / video dialog's two: the Photo / Video tabs replace it). MSGR-23.13-DESKTOP's story viewer (story-viewer.css): its surface buttons
+   are hosts (.dsv-flank and .dsv-close inherit their --color-surface fill, .dsv-menu-item has none and shows --raised); only
+   .dsv-control and .dsv-link (and MSGR-23.7-DESKTOP's .dsv-react) are declined the same way, a named gap for a follow-up: they
+   sit on the story stage in its white chrome, where --raised is illegible and no on-ink press token exists. */
 :where(.button-accent, .button-icon, .chip, .rail-item, .multi-toggle, .devices-button, .link-new-code, .onboarding-primary,
   .onboarding-skip, .username-change, .username-copy, .username-reset, .composer-cancel, .composer-preview-generate, .column-close,
   .chat-row-add, .msg-actions, .msg-reply, .msg-react, .msg-delete, .msg-file-action, .msg-gif-play, .reaction-option,
@@ -50,7 +53,8 @@
   .privacy-switch, .pinned-open, .chat-requests, .profile-edit-photo, .chat-row, .settings-nav-item, .story-row, .picker-option,
   .group-person, button.details-row, .folder-menu-item, .stories-mine, button.privacy-row, .timer-option, .story-audience-new,
   .settings-switch, .group-add, .group-add-close, .group-add-tab, .group-add-remove, .story-compose-close, .story-link-add, .story-post,
-  .call-button) {
+  .story-tab, .story-media-choose, /* MSGR-23.21-DESKTOP: the Text / Photo / Video tabs (an unselected one has no fill: --raised) and Choose (on its own fade, inherited) */
+  .call-button, .dsv-flank, .dsv-close, .dsv-menu-item) {
   position: relative; isolation: isolate;
   &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;
     inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));
@@ -67,7 +71,7 @@
     .toast-dismiss, .privacy-switch, .pinned-open, .chat-row:not([aria-selected="true"]), .settings-nav-item:not([aria-current="true"]),
     .story-row:not([aria-current="true"]), .picker-option:not([aria-selected="true"]), .group-person:not([aria-checked="true"]),
     button.details-row, .folder-menu-item, button.privacy-row, .story-audience-new, .settings-switch,
-    .group-add-tab:not([aria-selected="true"]), .group-add-remove, .story-compose-close,
+    .group-add-tab:not([aria-selected="true"]), .group-add-remove, .story-compose-close, .dsv-menu-item, .story-tab:not([aria-selected="true"]),
     .button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back))::after { background: var(--color-raised); }
   /* A no-fill control whose label is on-accent (on the accent-fade username card, or in an own bubble) would put that label on
      --raised (about 1.2:1); it gets a tint of its own label colour instead, legible in both themes and in an emoji-only bubble.

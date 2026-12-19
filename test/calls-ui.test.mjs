@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { callBoundary } from '../dist/main/call-boundary.js';
 import { dispatchCapability } from '../dist/main/security.js';
 import { loadCallUi } from './fixtures/calls/call-ui.mjs';
-import { callFixture, peerAci, rowRef, sdp } from './fixtures/calls/state.mjs';
+import { callFixture, peerAci, rowRef, sdp, turnCredential } from './fixtures/calls/state.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html', callId = '3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e';
 const peerView = { schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: true, name: 'Mara Okafor', about: '', members: 0, sharedName: '', username: '', allowsShots: false, revision: 1 };
@@ -79,7 +79,10 @@ test('MSGR-15.9 an incoming call shows Accept and Decline in any view; Accept an
   await g.u.select(g.u.row(rowRef, 'direct'));
   await g.u.click(g.u.by('call-place'));
   assert.equal(g.u.shows().state, 'Calls can’t connect right now. Try again.');
-  assert.equal(g.u.shows().place, 'disabled', 'End first, then Call again');
+  assert.equal(g.u.shows().place, 'enabled', 'MSGR-11.272: an outgoing call that stopped at relay-unavailable retries from Call');
+  g.f.state.turn = turnCredential;
+  await g.u.click(g.u.by('call-place'));
+  assert.deepEqual([g.u.calls.filter((c) => c.channel === 'call.place').length, g.u.shows().state], [2, 'Calling…']);
 });
 
 test('MSGR-15.9 the shipped CSS keeps a hidden #call-place and card hidden, and the call card\'s values come from tokens.css', async () => {

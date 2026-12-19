@@ -2,7 +2,7 @@
 
 Provenance: copied VERBATIM from msgr-android `docs/content-schema.md` (MSGR-23.2-ANDROID, the producer of the `story` kind):
 its `story` table row and paragraph, and its four story vectors. Desktop (MSGR-23.4-DESKTOP) reads these bytes, and
-MSGR-23.20-DESKTOP writes text stories with these bytes (the producer's field order; `encodeStory` reproduces `story-text`). `test/story-contract.test.mjs` decodes every vector below through the production codec
+MSGR-23.20-DESKTOP writes text stories with these bytes (the producer's field order; `encodeStory` reproduces `story-text`), and MSGR-23.21-DESKTOP photo / video stories (`encodeMediaStory` reproduces `story-photo-group`; `test/story-media-contract.test.mjs`). `test/story-contract.test.mjs` decodes every vector below through the production codec
 (`src/main/messages-codec.ts`) and checks that each vector line here is byte-identical to the retained iOS candidate below
 and to the Android producer's copy when that checkout is present. Everything else in the content schema (text, attachment,
 receipt, typing, edit, reaction, pin) is still
@@ -255,4 +255,47 @@ The "Group photo attachment" vector (MSGR-6.12-IOS): a group photo with a captio
 
 ```json vector=group-photo-attachment bytes=418 padded=480
 {"attachments":[{"attachmentId":"0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35","contentType":"image/jpeg","digest":"IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=","height":1536,"key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"MzMzMzMzMzMzMzMz","size":412337,"viewOnce":false,"width":2048}],"body":"Meeting notes","groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","kind":"attachment","timestamp":1800000720000,"v":1}
+```
+
+## Story replies and reactions (MSGR-23.7-DESKTOP; iOS MSGR-23.6-IOS owns the send-side bytes)
+
+Two optional fields on existing kinds, so an older client still reads the text / reaction. iOS is their single send-side
+owner: the `story-reply` and `story-reaction` vectors below are copied byte for byte from msgr-ios's docs/content-schema.md
+(and equal msgr-android's), and like every iOS document they are written with their keys **sorted** (ascending, at every
+level), which is what `canonicalJson` produces. A text or reaction without the new field keeps its bytes. Readers are
+key-order tolerant.
+
+- `text.storyContext` = `{"authorAci":"…","timestamp":<ms>}`, absent unless the text replies to a story: the story's
+  author (a lowercase UUID) and its content timestamp. A present `storyContext` that is not that object, or whose
+  `authorAci` is not a lowercase UUID or whose `timestamp` is not an integer, makes the text Unsupported.
+- `reaction.story` = `true`, written only when true (every message reaction keeps its bytes; absent reads `false`):
+  `targetTimestamp` / `targetAuthorAci` name a story instead of a message, and the document also carries the
+  reaction's own send time `timestamp`. A mistyped `story` makes the reaction Unsupported.
+
+A reply or reaction is private to the author: the viewer sends exactly ONE 1:1 envelope to the author's aci, for a group
+story too (never the group's sender-key path), and only on an explicit Send or React; viewing sends nothing. A receiver
+keeps `storyContext` / `story` only when they name the receiver itself as the author: the reply shows
+"Your story · <first line | Photo | Video>" ("Story no longer available" once the story is gone or expired) and the
+reaction a "<Name> reacted <emoji> to your story" row, never a reactions-table entry; the sender's own copies read
+"Story · <excerpt>" and "You reacted <emoji> to <Name>'s story". A reply naming another author is kept as a plain text;
+a story reaction naming another author is dropped (no message row is its target).
+
+### `story-reply`
+
+A reply to Mara's story from the viewer (MSGR-23.7-DESKTOP), copied byte for byte from msgr-ios's `story-reply`
+(MSGR-23.6-IOS, the send-side owner), so its keys are sorted: `body`, `kind`, `storyContext {authorAci, timestamp}`,
+`timestamp`, `v`. 162 bytes of JSON, padded to 320 bytes (158 zero bytes; 640 hex characters).
+
+```json vector=story-reply bytes=162 padded=320
+{"body":"Count me in","kind":"text","storyContext":{"authorAci":"00000000-0000-4000-8000-000000000011","timestamp":1767303000000},"timestamp":1767312000000,"v":1}
+```
+
+### `story-reaction`
+
+A ❤️ (U+2764 U+FE0F, six UTF-8 bytes) on the same story, copied byte for byte from msgr-ios's `story-reaction`: sorted
+keys, `story: true` and the reaction's own `timestamp`. 185 bytes of JSON, padded to 320 bytes (135 zero bytes; 640 hex
+characters).
+
+```json vector=story-reaction bytes=185 padded=320
+{"emoji":"❤️","kind":"reaction","remove":false,"story":true,"targetAuthorAci":"00000000-0000-4000-8000-000000000011","targetTimestamp":1767303000000,"timestamp":1767312001000,"v":1}
 ```

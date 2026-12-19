@@ -1,4 +1,5 @@
 import { attachmentKind, decodeAttachmentValue, decodeFile, encodeFileValue, type AttachmentFile, type PeerAttachment } from './attachments-codec.js';
+import { groupKeyOfValue } from './groups-codec.js';
 import { canonicalJson, isLowerUuid, pad, syncDocumentVersion, unpad } from './sync-codec.js';
 
 /**
@@ -129,6 +130,17 @@ export const textWire = Object.freeze({ v: 'v', 'text.kind': 'kind', 'text.times
   'text.expireTimerSeconds': 'expireTimerSeconds', 'text.quote': 'quote' } as const);
 export const textOptional = Object.freeze(['text.expireTimerSeconds', 'text.quote'] as const);
 /**
+ * MSGR-23.7-DESKTOP: the text's optional `storyContext {authorAci, timestamp}` (a reply to that author's story; msgr-ios MSGR-23.6-IOS owns
+ * the send-side bytes, vector `story-reply`) and the reaction's optional `story: true` (vector `story-reaction`), kept apart from the
+ * 14.1 / 14.5 wires their contracts pin. A document carrying either is written in canonicalJson's sorted-key form, as iOS writes it.
+ */
+export const storyContextWire = Object.freeze({ 'text.storyContext': 'storyContext', 'storyContext.authorAci': 'authorAci', 'storyContext.timestamp': 'timestamp' } as const);
+export const storyContextOptional = Object.freeze(['text.storyContext'] as const);
+export const reactionStoryWire = Object.freeze({ 'reaction.story': 'story' } as const);
+export const reactionStoryOptional = Object.freeze(['reaction.story'] as const);
+/** The story a text replies to: its author's aci and its content timestamp. */
+export type PeerStoryContext = Readonly<{ authorAci: string; timestamp: number }>;
+/**
  * MSGR-14.16-DESKTOP: the text's optional linkPreview field and the card's own fields (contract field -> serialized name),
  * kept apart from the 14.1 / 14.4 textWire their contracts pin; only `url` is required inside a card, none is nullable.
  */
@@ -149,22 +161,27 @@ import { profileKey } from './profile-codec.js';
 
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview; profileKey?: string;
   /** MSGR-33.11-DESKTOP: present (true) only when the sender's text restated its screenshot requirement. */
-  blockScreenshotters?: true }>;
+  blockScreenshotters?: true;
+  /** MSGR-23.7-DESKTOP: present only when the text replies to a story (strict: exactly {authorAci lowercase uuid, timestamp integer}). */
+  storyContext?: PeerStoryContext }>;
 /** MSGR-22.3-DESKTOP: `groupId` present only when the document names a group (a safe groupKey segment). */
 export type PeerTyping = Readonly<{ kind: 'typing'; action: TypingAction; timestamp: number; groupId?: string }>;
 export type PeerReceipt = Readonly<{ kind: 'receipt'; type: ReceiptType; timestamps: readonly number[] }>;
 export type PeerEdit = Readonly<{ kind: 'edit'; timestamp: number; targetTimestamp: number; body: string }>;
-export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean }>;
+/** MSGR-23.7-DESKTOP: `story: true` names a STORY (not a message) as the target; absent reads false. */
+export type PeerReaction = Readonly<{ kind: 'reaction'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; emoji: string; remove: boolean; story?: true }>;
 export type PeerPin = Readonly<{ kind: 'pin'; timestamp: number; targetTimestamp: number; targetAuthorAci: string; unpin: boolean }>;
 /** MSGR-33.14-DESKTOP: the group-disband hint (msgr-android MSGR-33.13-ANDROID); a receiver acts only after the relay's own 404. */
 export const groupDisbandKind = 'groupDisband';
 export const groupDisbandWire = Object.freeze({ v: 'v', kind: 'kind', groupId: 'groupId', timestamp: 'timestamp' } as const);
 export type PeerGroupDisband = Readonly<{ kind: 'groupDisband'; groupId: string; timestamp: number }>;
+/** MSGR-15.5-DESKTOP: the 1:1 groupKey document (msgr-ios content-schema.md; groups-codec.ts groupKeyOfValue: exactly {v, kind, groupId, key, revision}), the key kept as base64. */
+export type PeerGroupKey = Readonly<{ kind: 'groupKey'; groupId: string; key: string; revision: number }>;
 /** MSGR-33.11-DESKTOP: the sender's screenshot requirement of the other person, and a device's lock report (both 1:1 only). */
 export const screenshotPolicyKind = 'screenshotPolicy', screenshotLockKind = 'screenshotLock';
 export type PeerScreenshotPolicy = Readonly<{ kind: 'screenshotPolicy'; blockScreenshotters: boolean; timestamp: number }>;
 export type PeerScreenshotLock = Readonly<{ kind: 'screenshotLock'; locked: boolean; timestamp: number }>;
-export type PeerDocument = PeerScreenshotPolicy | PeerScreenshotLock | PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | PeerGroupDisband | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
+export type PeerDocument = PeerScreenshotPolicy | PeerScreenshotLock | PeerText | PeerTyping | PeerAttachment | PeerReceipt | PeerEdit | PeerReaction | PeerPin | PeerStory | PeerGroupDisband | PeerGroupKey | Readonly<{ kind: 'senderKeyDistribution'; groupId: string; distributionMessage: string }> | Readonly<{ kind: 'other' }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -236,9 +253,27 @@ export function encodeStory(timestamp: number, text: StoryText, opts: { caption?
   return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
 }
 
-export function encodeMediaStory(timestamp: number, file: AttachmentFile): Buffer {
-  if (!count(timestamp) || !/^(image|video)\//i.test(file.contentType) || file.viewOnce) throw new Error('story refused');
-  return pad(Buffer.from(JSON.stringify({ v: syncDocumentVersion, kind: storyKind, timestamp, attachment: encodeFileValue(file) }), 'utf8'));
+/** MSGR-23.21-DESKTOP: the longest story caption this computer posts (UTF-16 code units, the unit of maxStoryBodyLength). */
+export const maxStoryCaptionLength = 200;
+/**
+ * MSGR-23.21-DESKTOP: the padded bytes of one photo / video story as this computer posts it, in the PRODUCER's field order
+ * {v, kind, timestamp, attachment, caption?, groupId?} (msgr-android MSGR-23.2-ANDROID; the story-photo-group vector's exact bytes), with the
+ * pointer in that vector's order {attachmentId, key, nonce, digest, size, contentType, viewOnce, width?, height?}: NOT canonicalJson's sorted
+ * keys, and no fileName (a local file name never reaches a recipient) and no duration (no vector shows where the producer writes it: a named
+ * gap). A blank caption is omitted; throws on a non image / video type, viewOnce, a pointer the reader would refuse, a caption that is not a
+ * string or passes maxStoryCaptionLength, or a groupId that is no lowercase uuid / safe story group id. (groupId is admitted so the contract
+ * test reproduces the vector; stories-post.ts still refuses a group audience for media.)
+ */
+export function encodeMediaStory(timestamp: number, file: AttachmentFile, opts: { caption?: string | null; groupId?: string | null } = {}): Buffer {
+  const caption = opts.caption ?? null, groupId = opts.groupId ?? null;
+  if (!count(timestamp) || !/^(image|video)\//i.test(file.contentType) || file.viewOnce || (caption !== null && (typeof caption !== 'string' || caption.length > maxStoryCaptionLength))
+    || (groupId !== null && !(isLowerUuid(groupId) && isStoryGroupId(groupId)))) throw new Error('story refused');
+  const p = encodeFileValue(file);
+  const pointer = { attachmentId: p.attachmentId, key: p.key, nonce: p.nonce, digest: p.digest, size: p.size, contentType: p.contentType, viewOnce: p.viewOnce,
+    ...(p.width !== undefined ? { width: p.width } : {}), ...(p.height !== undefined ? { height: p.height } : {}) };
+  const doc = { v: syncDocumentVersion, kind: storyKind, timestamp, attachment: pointer,
+    ...(caption !== null && caption.trim() !== '' ? { caption } : {}), ...(groupId !== null ? { groupId } : {}) };
+  return pad(Buffer.from(JSON.stringify(doc), 'utf8'));
 }
 
 /**
@@ -246,13 +281,14 @@ export function encodeMediaStory(timestamp: number, file: AttachmentFile): Buffe
  * carrying a link preview card); throws on an empty or oversized body, a bad timer, quote or card.
  */
 export function encodeText(timestamp: number, body: string, expireTimerSeconds = 0, quote: PeerQuote | null = null, linkPreview: PeerLinkPreview | null = null,
-  shots = false): Buffer {
+  shots = false, storyContext: PeerStoryContext | null = null): Buffer {
   if (!count(timestamp) || typeof body !== 'string' || body.trim() === '' || body.length > maxSendLength || !count(expireTimerSeconds)) throw new Error('text refused');
   const q = quote === null ? null : asQuote(quote);
   if (quote !== null && (q === null || q.text.length > maxSendLength)) throw new Error('text refused');
+  if (storyContext !== null && !(isLowerUuid(storyContext.authorAci) && count(storyContext.timestamp))) throw new Error('text refused');
   const doc = { v: syncDocumentVersion, kind: textKind, timestamp, body, ...(expireTimerSeconds > 0 ? { expireTimerSeconds } : {}),
     ...(q ? { quote: { timestamp: q.timestamp, authorAci: q.authorAci, text: q.text } } : {}), ...(linkPreview ? { linkPreview: linkPreviewValue(linkPreview) } : {}),
-    ...(shots ? { blockScreenshotters: true } : {}) };
+    ...(shots ? { blockScreenshotters: true } : {}), ...(storyContext ? { storyContext: { authorAci: storyContext.authorAci, timestamp: storyContext.timestamp } } : {}) };
   return pad(Buffer.from(canonicalJson(doc), 'utf8'));
 }
 
@@ -305,9 +341,10 @@ export const emojiBounded = (v: unknown): v is string => typeof v === 'string' &
  * MSGR-14.5-DESKTOP: the padded canonical bytes of one reaction to the message (targetTimestamp, targetAuthorAci); `remove`
  * is always written. Throws on a bad timestamp, author or emoji.
  */
-export function encodeReaction(timestamp: number, targetTimestamp: number, targetAuthorAci: string, emoji: string, remove: boolean): Buffer {
-  if (!count(timestamp) || !count(targetTimestamp) || !isLowerUuid(targetAuthorAci) || !emojiBounded(emoji) || typeof remove !== 'boolean') throw new Error('reaction refused');
-  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: reactionKind, timestamp, targetTimestamp, targetAuthorAci, emoji, remove }), 'utf8'));
+export function encodeReaction(timestamp: number, targetTimestamp: number, targetAuthorAci: string, emoji: string, remove: boolean, story = false): Buffer {
+  if (!count(timestamp) || !count(targetTimestamp) || !isLowerUuid(targetAuthorAci) || !emojiBounded(emoji) || typeof remove !== 'boolean' || typeof story !== 'boolean') throw new Error('reaction refused');
+  // MSGR-23.7-DESKTOP: `story: true` only when true, so every message reaction keeps its bytes.
+  return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: reactionKind, timestamp, targetTimestamp, targetAuthorAci, emoji, remove, ...(story ? { story: true } : {}) }), 'utf8'));
 }
 
 /** MSGR-14.8-DESKTOP: the padded canonical bytes of one pin (or, `unpin`, unpin) of the message (targetTimestamp, targetAuthorAci). */
@@ -335,8 +372,12 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     // MSGR-14.16-DESKTOP: a bad card is dropped, never the text (tolerant, unlike the quote).
     const linkPreview = value.linkPreview === undefined ? null : readLinkPreview(value.linkPreview);
     const key = profileKey(value.profileKey);
+    // MSGR-23.7-DESKTOP: a present storyContext must be exactly {authorAci lowercase uuid, timestamp integer}, else the text is Unsupported WHOLE (the producer's rule).
+    const sc = value.storyContext;
+    if (sc !== undefined && !(isObject(sc) && isLowerUuid(sc.authorAci) && count(sc.timestamp))) return null;
     return Object.freeze({ kind: 'text', timestamp: value.timestamp, body: value.body, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer,
       ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(key ? { profileKey: key } : {}),
+      ...(sc !== undefined ? { storyContext: Object.freeze({ authorAci: (sc as { authorAci: string }).authorAci, timestamp: (sc as { timestamp: number }).timestamp }) } : {}),
       ...(value.blockScreenshotters === true ? { blockScreenshotters: true as const } : {}) });
   }
   if (value.kind === screenshotPolicyKind) {
@@ -367,8 +408,11 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   }
   if (value.kind === reactionKind) {
     const remove = value.remove === undefined ? false : value.remove;
-    if (!count(value.timestamp) || !count(value.targetTimestamp) || !isLowerUuid(value.targetAuthorAci) || !emojiBounded(value.emoji) || typeof remove !== 'boolean') return null;
-    return Object.freeze({ kind: 'reaction', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, emoji: value.emoji, remove });
+    // MSGR-23.7-DESKTOP: a present `story` must be a boolean (else Unsupported); absent reads false.
+    if (!count(value.timestamp) || !count(value.targetTimestamp) || !isLowerUuid(value.targetAuthorAci) || !emojiBounded(value.emoji) || typeof remove !== 'boolean'
+      || !(value.story === undefined || typeof value.story === 'boolean')) return null;
+    return Object.freeze({ kind: 'reaction', timestamp: value.timestamp, targetTimestamp: value.targetTimestamp, targetAuthorAci: value.targetAuthorAci, emoji: value.emoji, remove,
+      ...(value.story === true ? { story: true as const } : {}) });
   }
   if (value.kind === pinKind) {
     const unpin = value.unpin === undefined ? false : value.unpin;
@@ -379,6 +423,10 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   if (value.kind === groupDisbandKind) {
     if (!isLowerUuid(value.groupId) || !count(value.timestamp)) return null;
     return Object.freeze({ kind: 'groupDisband', groupId: value.groupId, timestamp: value.timestamp });
+  }
+  if (value.kind === 'groupKey') { // MSGR-15.5-DESKTOP: strict; an off-shape key document is unreadable WHOLE (never `other`, which is silently dropped)
+    const key = groupKeyOfValue(value);
+    return key ? Object.freeze({ kind: 'groupKey', ...key }) : null;
   }
   return Object.freeze({ kind: 'other' });
 }

@@ -15,6 +15,7 @@ import { storyBackgrounds } from '../dist/main/messages-codec.js';
 import { attachmentsFixture, plaintextOf } from './fixtures/attachments/harness.mjs';
 import { alice, entrypoint } from './fixtures/messages/harness.mjs';
 import { within } from './fixtures/unlink/harness.mjs';
+import { pickHarness } from './fixtures/stories/pick-harness.mjs';
 
 const text = (body, background = 'moss', font = 'display') => ({ text: body, background, font, link: '', audience: 'my-story' });
 const groupRef = `group-${'ab'.repeat(16)}`, groupId = '11111111-1111-4111-8111-111111111111';
@@ -32,18 +33,19 @@ async function rig({ saveText, groups = false } = {}) {
     const base = a.f.messages.storyLane();
     return groups ? { ...base, sealGroup: async () => ({ messages: [] }), correctGroup: async () => false, send: async () => ({ kind: 'sent' }) } : base;
   };
+  // MSGR-23.21-DESKTOP: a media story is posted only from a ref the pick service minted (the OS dialog, the 30 s rule), so the rig picks.
+  const pick = pickHarness(a);
   const poster = createStoryPoster({ store, ownAci, now, timer: () => () => {}, lane, members: () => a.h.chats.members(), lists: () => null,
     ...(groups ? { groups: () => ({ resolve: () => ({ groupId }) }) } : {}),
-    media: { upload: a.attachments.storyUpload, save: own.save,
+    media: { upload: a.attachments.storyUpload, owns: pick.service.owns, release: pick.service.release, save: own.save,
       saveText: saveText ?? (async (...args) => { kept.push(args); return own.saveText(...args); }) } });
   const reveal = () => a.protection.revealAllowed();
   const handlers = storiesBoundary(() => stories, () => poster, own, reveal);
   const call = (channel, payload) => dispatchCapability(handlers, { channel, payload, senderUrl: entrypoint, entrypoint });
   const ownAt = (index) => call('stories.ownMedia', { index, includeMedia: true });
   const postMedia = async (plain) => {
-    const opened = await a.call('attachments.begin', { name: 'clip.mp4', type: 'video/mp4', size: plain.length });
-    await a.call('attachments.append', { ref: opened.ref, bytes: plain.toString('base64') });
-    return call('stories.postMedia', { ref: opened.ref, audience: 'my-story' });
+    const picked = await pick.pick('video', plain);
+    return picked.state === 'picked' ? call('stories.postMedia', { ref: picked.ref, audience: 'my-story', caption: '' }) : picked;
   };
   return { a, stories, own, poster, call, ownAt, postMedia, armed, kept, store, ownAci, handlers,
     async cleanup() { stories.stop(); await a.cleanup(); } };

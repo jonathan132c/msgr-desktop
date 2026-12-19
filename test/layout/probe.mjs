@@ -15,15 +15,16 @@ import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
 import { probeAccentFade } from './accent-fade.mjs';
 import { probeAnchors } from './anchor.mjs';
-import { probeCallPlace } from './call-place.mjs';
+import { probeCallCard, probeCallPlace } from './call-place.mjs';
 import { probeCallVideo } from './call-video.mjs';
 import { probeLinkWidth } from './link-width.mjs';
 import { probeMyStory } from './my-story.mjs';
-import { probeStoryCompose, probeStoryLists } from './story-compose.mjs';
+import { probeStoryCompose, probeStoryLists, probeStoryTabs } from './story-compose.mjs';
 import { probePress } from './press.mjs';
 import { probeNeutralFade } from './neutral-fade.mjs';
 import { probeWarnFade } from './warn-fade.mjs';
 import { probeToasts } from './toasts.mjs';
+import { probeStoryViewer } from './stories-viewer.mjs';
 import { probeTextSize } from './text-size.mjs';
 import { probeShotsDot } from './shots-dot.mjs';
 import { probeVerifiedBadge } from './verified-badge.mjs';
@@ -363,7 +364,9 @@ async function probe(win) {
       && [...m.avatars, m.mine].every((a) => a.bg[0] === a.bg[1] && a.ink[0] === a.ink[1])), column.avatarTints);
   await probeStoryCompose({ app, win, run, until, check, report }); // MSGR-23.20-DESKTOP: New story, by real input (test/layout/story-compose.mjs)
   await probeStoryLists({ app, win, run, until, check, report }); // MSGR-23.22-DESKTOP: the custom-list row and its dialog, controlled bridge + real input
+  await probeStoryTabs({ app, win, run, until, check, report }); // MSGR-23.21-DESKTOP: the Text / Photo / Video segmented control, real input
   await probeMyStory({ app, win, run, until, check, report }); // MSGR-23.19-DESKTOP: post, then the My story row's ring / plus / preview / clicks, controlled bridge + real input
+  await probeStoryViewer({ win, run, until, check, report }); // MSGR-23.13-DESKTOP: the viewer in the same Stories view.
   await run("document.getElementById('rail-chats').click(); document.getElementById('rail').dataset.stories = 'disabled'; true", 'back to chats');
   await until("document.body.dataset.view === 'workspace'", 'workspace view again');
   // The toggle starts from the host's OS mode, so the probe flips from whichever it is and back; the page background is
@@ -504,6 +507,7 @@ async function probe(win) {
   await probeAnchors({ run, until, resize, click, check, report, widths });
   await probeToasts({ win, run, until, resize, check, report, reportsDir: await evidenceDir });
   await probeCallPlace({ win, run, until, check, report });
+  await probeCallCard({ win, run, check, report });
   await probeCallVideo({ app, win, run, until, check, report, BrowserWindow, windowPreferences, pageUrl: new URL('../../dist/renderer/call-media.html', import.meta.url).href }); // MSGR-15.10-DESKTOP
 }
 

@@ -10,7 +10,9 @@
 //     differs, on entering Stories and once a minute (the "N h ago" ages move with the clock); otherwise a poll fetches no rows.
 //     Each row is a keyboard-focusable button named "View <Name>’s story, <meta>", its ring and initials aria-hidden.
 //     Opening Stories selects the first New row (aria-current="true", the only current row); a trusted click selects a row
-//     (the viewer that opens it is MSGR-23.7-DESKTOP). #stories[data-renders] counts the row rebuilds (one per revision move).
+//     (story-viewer.js plays it, MSGR-23.13-DESKTOP: this script publishes the selection as #stories[data-selected] and applies
+//     the viewer's #stories[data-select-request], so the selection follows the viewer and is empty after its last row).
+//     #stories[data-renders] counts the row rebuilds (one per revision move).
 //     A refresh returns keyboard focus to the same opaque row ref if it survives, including a move between sections.
 //     One always-present polite region announces section counts while Stories shows; unchanged counts never rewrite it.
 //   - Story settings (the 44 px button): a trusted activation opens Settings (the rail's own Settings entry) and asks
@@ -42,8 +44,14 @@
     announce(`New: ${n}. Viewed: ${shown.length - n}.`);
   };
   const nodes = () => [...fresh.children, ...seen.children];
-  const paintSelection = () => { for (const n of nodes()) n.setAttribute('aria-current', n.dataset.ref === selected ? 'true' : 'false'); };
-  const selectFirstNew = () => { selected = shown.find((r) => r.section === 'new')?.ref ?? null; paintSelection(); };
+  // MSGR-23.13-DESKTOP: the selection is published as #stories[data-selected] for story-viewer.js ('' = none).
+  const paintSelection = () => {
+    for (const n of nodes()) n.setAttribute('aria-current', n.dataset.ref === selected ? 'true' : 'false');
+    if ((view.dataset.selected ?? '') !== (selected ?? '')) view.dataset.selected = selected ?? '';
+  };
+  // `cleared`: the viewer ended after the last row, so nothing is selected until Stories is entered again or a row is clicked.
+  let cleared = false;
+  const selectFirstNew = () => { selected = cleared ? null : shown.find((r) => r.section === 'new')?.ref ?? null; paintSelection(); };
   const row = (r) => {
     const name = typeof r.name === 'string' && r.name !== '' ? r.name : 'Unknown', meta = typeof r.meta === 'string' ? r.meta : '';
     const b = el('button', 'story-row'), t = tint(r.ref);
@@ -56,7 +64,7 @@
     const text = el('span', 'story-text'), n = el('span', 'story-name'), m = el('span', 'story-meta');
     n.textContent = name; m.textContent = meta;
     text.appendChild(n); text.appendChild(m); b.appendChild(avatar); b.appendChild(text);
-    b.addEventListener('click', (event) => { if (event.isTrusted) { selected = r.ref; paintSelection(); } });
+    b.addEventListener('click', (event) => { if (event.isTrusted) { cleared = false; selected = r.ref; paintSelection(); } });
     return b;
   };
   const render = (list) => {
@@ -109,8 +117,15 @@
     if (timer !== null) return;
     timer = setTimeout(() => { timer = null; if (document.hidden) schedule(); else void refresh().then(schedule, schedule); }, 1000);
   };
+  // MSGR-23.13-DESKTOP: story-viewer.js asks for a selection as "<n>:<ref>" ("<n>:" = none); only a listed row is selected.
+  new MutationObserver(() => {
+    const ref = (view.dataset.selectRequest ?? '').split(':')[1] ?? '';
+    if (ref === '') { cleared = true; selected = null; } else if (shown.some((r) => r.ref === ref)) { cleared = false; selected = ref; }
+    paintSelection();
+  }).observe(view, { attributes: true, attributeFilter: ['data-select-request'] });
   new MutationObserver(() => {
     if (document.body.dataset.view !== 'stories') { announce(''); return; }
+    cleared = false;
     selectFirstNew();
     announceRows();
     void refresh(true).then(() => { if (selected === null) selectFirstNew(); });

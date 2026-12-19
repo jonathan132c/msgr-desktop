@@ -23,7 +23,7 @@ import type { RecordPorts } from './voice-record.js';
  *     before anything is stored or requested (`too-large`: nothing written, nothing sent). The bytes are sealed AS THEY
  *     ARRIVE with a fresh random key + base nonce (chunked AEAD); at most one plaintext chunk is held, in memory, zeroed once
  *     sealed or dropped (MSGR-14.19-DESKTOP). No plaintext temporary file ever exists, so an interrupted ingest leaves nothing
- *     on disk; a staged (sealed, in-memory) attachment is bounded (maxStaged: a full begin() evicts the oldest slot nobody can retry, never a failed upload
+ *     on disk; a staged (sealed, in-memory) attachment is bounded (maxStaged, a pinned story pick not counted: a full begin() evicts the oldest slot nobody can retry, never a failed upload
  *     the renderer holds a retry ref for nor one in flight, and is refused only while every slot is one) and dropped on stop().
  *   - send: POST upload-url for the exact sealed length, PUT the ciphertext to the signed URL (exactly its signed headers,
  *     never an Authorization header). A failed upload is `failed` and stays staged, so a retry of the same ref re-issues
@@ -151,6 +151,9 @@ export interface Attachments {
   /** The OS picker, then the same ingest and send (no path crosses to the renderer). */
   pick(chatRef: string, caption: string, video?: boolean): Promise<Readonly<{ state: AttachmentSendState; messageRef: string }>>;
   storyUpload(ref: string): Promise<{ file: AttachmentFile; sealed: Buffer } | null>;
+  /** MSGR-23.21-DESKTOP: pins a staged story pick against begin()'s eviction (false = no such slot); releaseStory drops the slot and its pin. */
+  pinStory(ref: string): boolean;
+  releaseStory(ref: string): void;
   /** Explicit Save of a ready attachment message: false when not ready or cancelled. */
   save(messageRef: string): Promise<boolean>;
   /** Re-fetches a failed download (a fresh download-url + ciphertext); the resulting state, or null for no such message. */
@@ -264,12 +267,13 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
   const createSealer = ports.createSealer ?? createChunkSealer;
   const staged = new Map<string, Staged>(), inFlight = new Set<Promise<unknown>>(), downloading = new Set<string>(), revs = new Map<string, number>();
   const aborts = new AbortController(), waiting: Array<() => void> = [];
+  const storyPins = new Set<string>(); // MSGR-23.21-DESKTOP: story picks' staged refs, never evicted by begin() and (MSGR-11.279-DESKTOP nit 4) not counted against maxStaged, until dropped, posted or cleared
   let stopped = false, rev = 0, running = 0;
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const drop = (ref: string) => {
     const s = staged.get(ref); if (!s) return;
     s.sealer?.dispose(); s.sealer = null;
-    staged.delete(ref); s.key.fill(0); s.nonce.fill(0); s.image?.fill(0); s.image = null; for (const h of s.head) h.fill(0); s.head = [];
+    staged.delete(ref); storyPins.delete(ref); s.key.fill(0); s.nonce.fill(0); s.image?.fill(0); s.image = null; for (const h of s.head) h.fill(0); s.head = [];
   };
   const moved = (messageRef: string) => { rev++; revs.set(messageRef, (revs.get(messageRef) ?? 0) + 1); };
   const write = async (store: Pick<DeviceStore, 'put'>, messageRef: string, record: Record_, batch?: RecordingBatch) => {
@@ -497,8 +501,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (stopped || !ports.store()) return Object.freeze({ state: 'unavailable' as const, ref: '' });
       // Full: the oldest slot nobody can retry (an abandoned ingest, an `unavailable` or refused send) goes; a held one never
       // does, so while every slot is a failed upload awaiting Send (or one in flight) the new file is refused instead.
-      if (staged.size >= maxStaged) {
-        const free = [...staged].find(([, s]) => !s.held)?.[0];
+      if (staged.size - storyPins.size >= maxStaged) { // MSGR-11.279-DESKTOP nit 4: a pinned story pick holds none of the chat's slots
+        const free = [...staged].find(([r, s]) => !s.held && !storyPins.has(r))?.[0];
         if (free === undefined) return Object.freeze({ state: 'unavailable' as const, ref: '' });
         drop(free);
       }
@@ -561,6 +565,8 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         return r;
       } finally { videoStages.delete(opened.ref); }
     },
+    pinStory: (ref: string) => { if (!staged.has(ref)) return false; storyPins.add(ref); return true; },
+    releaseStory: (ref: string) => drop(ref),
     storyUpload: (ref: string) => track((async () => {
       const s = staged.get(ref), auth = ports.auth(), store = ports.store();
       if (!s || s.held || !auth || !store || !/^(image|video)\//i.test(s.type)) return null;
@@ -575,7 +581,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
         const uploaded = {
           file: { attachmentId: ticket.attachmentId, contentType: s.type, size: s.size, viewOnce: false,
             key: Buffer.from(s.key), nonce: Buffer.from(s.nonce), digest: Buffer.from(s.digest),
-            fileName: s.name || null, duration: s.duration, width: null, height: null },
+            fileName: null, duration: s.duration, width: s.thumb?.width ?? null, height: s.thumb?.height ?? null },
           sealed: Buffer.from(s.ciphertext),
         };
         drop(ref);

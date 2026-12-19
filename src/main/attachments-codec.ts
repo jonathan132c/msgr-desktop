@@ -188,6 +188,25 @@ export async function openedLength(key: Uint8Array, nonce: Uint8Array, sealed: U
     return total;
   } catch { return null; }
 }
+/**
+ * openChunked's yielding form (MSGR-23.25-DESKTOP review F4, a story video up to the 100 MiB cap): each chunk is copied into ONE
+ * exact allocation, zeroed, and an event-loop turn follows, so main keeps answering IPC and the protection guard. Throws (no
+ * detail) on any refused chunk or once `signal` aborts, the partial plaintext zeroed first.
+ */
+export async function openChunkedYielding(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Array, signal?: AbortSignal, allocate: (bytes: number) => Buffer = Buffer.alloc): Promise<Buffer> {
+  if (signal?.aborted || sealed.length < tagBytes) throw refused();
+  const out = allocate(sealed.length - Math.ceil(sealed.length / (chunkPlaintextBytes + tagBytes)) * tagBytes);
+  let at = 0;
+  try {
+    for (const plain of openChunks(key, nonce, sealed)) {
+      plain.copy(out, at); at += plain.length; plain.fill(0);
+      await yieldTurn();
+      if (signal?.aborted) throw refused();
+    }
+    if (at !== out.length) throw refused();
+    return out;
+  } catch { out.fill(0); throw refused(); }
+}
 /** Opens a whole sealed output; throws (no detail) on any reordered, dropped, truncated, appended or tampered chunk. */
 export function openChunked(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Array): Buffer {
   const out: Buffer[] = [];

@@ -50,9 +50,10 @@ test('MSGR-27.10 AC1 named gap: MSGR-15.9-DESKTOP\'s call card ends a call on th
   assert.ok(/MSGR-27\.10-DESKTOP[\s\S]*?MSGR-15\.9[\s\S]*?MSGR-15\.11-DESKTOP/.test(sheets['link.css']), 'link.css names the call bar tickets (MSGR-15.9 / 15.11-DESKTOP) that must apply the fade');
 });
 
-test('MSGR-27.10 task 2: every filled destructive button (11 in index.html) is the warn fade with on-warn ink, in every context', () => {
+test('MSGR-27.10 task 2: every filled destructive button (12 in index.html) is the warn fade with on-warn ink, in every context', () => {
   const buttons = [...html.matchAll(/<button\b[^>]*\bclass="[^"]*\bunlink-confirm\b[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1]);
-  assert.deepEqual(buttons.sort(), ['Block', 'Delete', 'Delete', 'Delete', 'Disband', 'Disband group', 'Discard', 'Leave', 'Leave group', 'Report', 'Unlink']);
+  // MSGR-15.5-DESKTOP: 'Confirm' is #group-invite-confirm's OK (Reset / Turn off an invite link), which shares the same fill.
+  assert.deepEqual(buttons.sort(), ['Block', 'Confirm', 'Delete', 'Delete', 'Delete', 'Disband', 'Disband group', 'Discard', 'Leave', 'Leave group', 'Report', 'Unlink']);
   for (const ctx of contexts) {
     assert.equal(computed('link.css', '.unlink-confirm', 'background', ctx), fade, `${nameOf(ctx)}: .unlink-confirm fill`);
     assert.equal(computed('link.css', '.unlink-confirm', 'color', ctx), expected[ctx.mode]['on-warn'], `${nameOf(ctx)}: .unlink-confirm ink`);

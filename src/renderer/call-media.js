@@ -17,24 +17,64 @@
 // `protect` (hide / minimize / lock) stops the camera and detaches every video sink at once and is never answered; an opening that
 // finishes after it is stopped. `reveal` re-attaches the REMOTE video only: a camera is never started again by itself. The self view
 // (#self-view in #self-tile) is draggable by pointer and by arrow keys, clamped inside this page, which is the video area.
+// MSGR-15.17-DESKTOP: the outgoing ringback tone (the `ringback` command) is SYNTHESISED here with WebAudio (no file, no fetch, no
+// new permission): a 6 s buffer, 2 s of 440 Hz + 480 Hz then 4 s of silence, looped by the source node (no timer), into a media-stream
+// destination that feeds the SAME <audio> player the call's received audio uses, so it leaves through exactly the output the call
+// does (and stays muted for the launcher's 'analyser' output). It stops on the `off` command, before the answer is applied
+// (`accept`) and before any remote audio is attached (`sink`), and once stopped (or once remote audio exists) it never starts again.
 (() => {
   const protocol = 'msgr-call-media/1', gatherMs = 10000, sinkName = 'synthetic-analyser-sink', nudge = 16;
   let port = null, pc = null, stream = null, context = null, analyser = null, player = null, output = 'speaker';
   let video = false, sender = null, camera = null, remoteTrack = null, epoch = 0, hidden = false;
+  let ring = null, ringbackOver = false, remoteAttached = false;
   const by = (id) => document.getElementById(id);
   const reply = (id, fields) => { if (port) port.postMessage({ v: protocol, id, ...fields }); };
   const servers = (list) => (Array.isArray(list) ? list.map((s) => ({ urls: [...s.urls], username: s.username, credential: s.credential })) : []);
   const denial = (error) => error && (error.name === 'NotAllowedError' || error.name === 'SecurityError');
   const stopTrack = (track) => { try { track.onended = null; track.stop(); } catch { /* already gone */ } };
-  function ensurePlayer() {
+  /** The one <audio> player of the call: ringback first, then the remote audio (MSGR-15.10: its speaker set by setSinkId in open). */
+  function playerFor() {
     if (!player) { player = document.createElement('audio'); player.autoplay = true; document.body.appendChild(player); }
     player.muted = output !== 'speaker';
     return player;
   }
+  /** 6 s, mono: 2 s of 440 + 480 Hz with 10 ms ramps at both edges, then 4 s of exact silence (the msgr-ios cadence). */
+  function ringbackBuffer(audio) {
+    const rate = audio.sampleRate, on = Math.round(rate * 2), ramp = Math.round(rate * 0.01);
+    const buffer = audio.createBuffer(1, Math.round(rate * 6), rate), data = buffer.getChannelData(0);
+    for (let i = 0; i < on; i++) {
+      const edge = Math.min(1, i / ramp, (on - 1 - i) / ramp);
+      data[i] = 0.25 * edge * (Math.sin(2 * Math.PI * 440 * i / rate) + Math.sin(2 * Math.PI * 480 * i / rate));
+    }
+    return buffer;
+  }
+  function startRingback() {
+    if (!context) context = new AudioContext();
+    const source = context.createBufferSource(), destination = context.createMediaStreamDestination();
+    source.buffer = ringbackBuffer(context);
+    source.loop = true;
+    source.connect(destination);
+    const p = playerFor();
+    p.srcObject = destination.stream;
+    source.start();
+    ring = { source, destination };
+    void context.resume().catch(() => undefined);
+    void p.play?.()?.catch?.(() => undefined);
+  }
+  function stopRingback() {
+    ringbackOver = true;
+    const r = ring; ring = null;
+    if (!r) return;
+    try { r.source.stop(); } catch { /* already stopped */ }
+    try { r.source.disconnect(); } catch { /* already disconnected */ }
+    if (player && player.srcObject === r.destination.stream) player.srcObject = null;
+  }
   function sink(remote) {
-    ensurePlayer();
-    player.srcObject = remote;
-    void player.play?.()?.catch?.(() => undefined);
+    stopRingback(); // never under the call's audio
+    remoteAttached = true;
+    const p = playerFor();
+    p.srcObject = remote;
+    void p.play?.()?.catch?.(() => undefined);
     if (!context) context = new AudioContext();
     void context.resume().catch(() => undefined);
     analyser = context.createAnalyser();
@@ -70,7 +110,7 @@
     if (microphone !== '' && !(track && track.getSettings().deviceId === microphone)) { for (const t of stream.getTracks()) stopTrack(t); stream = null; throw new Error('microphone'); }
     if (track) track.onended = () => reply(0, { kind: 'state', state: 'failed' }); // the microphone was unplugged: the call fails, never another device
     if (speaker !== '') {
-      const element = ensurePlayer();
+      const element = playerFor();
       if (typeof element.setSinkId !== 'function') throw new Error('speaker');
       await element.setSinkId(speaker);
     }
@@ -184,7 +224,11 @@
       if (message.command === 'protect') protect();
       else if (message.command === 'offer') await describe(id, message, null);
       else if (message.command === 'answer') await describe(id, message, String(message.sdp));
-      else if (message.command === 'accept' && pc) { await pc.setRemoteDescription({ type: 'answer', sdp: String(message.sdp) }); reply(id, { kind: 'done' }); }
+      else if (message.command === 'ringback' && typeof message.on === 'boolean') {
+        if (!message.on) { stopRingback(); reply(id, { kind: 'done' }); }
+        else if (remoteAttached || ringbackOver) reply(id, { kind: 'failed' }); // never over the call's audio, never again once stopped
+        else { if (!ring) startRingback(); reply(id, { kind: 'done' }); }
+      } else if (message.command === 'accept' && pc) { stopRingback(); await pc.setRemoteDescription({ type: 'answer', sdp: String(message.sdp) }); reply(id, { kind: 'done' }); }
       else if (message.command === 'candidates' && pc && Array.isArray(message.candidates)) {
         for (const c of message.candidates) await pc.addIceCandidate({ candidate: c.candidate, sdpMLineIndex: c.sdpMLineIndex, sdpMid: c.sdpMid }).catch(() => undefined);
         reply(id, { kind: 'done' });

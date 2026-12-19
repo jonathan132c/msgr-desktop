@@ -48,8 +48,8 @@ export function storiesBoundary(service: () => Stories | null, poster: () => Sto
       snapshot = null; owner = null;
       return { schemaVersion: 1, done: s ? await s.setEnabled(on) : false };
     },
-    'stories.postMedia': async ({ ref, audience }) => {
-      const state = await poster()?.postMedia({ ref, audience }) ?? 'unavailable';
+    'stories.postMedia': async ({ ref, audience, caption }) => {
+      const state = await poster()?.postMedia({ ref, audience, caption }) ?? 'unavailable';
       return { schemaVersion: 1, state, note: state === 'failed' ? storyPostFailedNote : '' };
     },
     'stories.ownMedia': async ({ index, includeMedia }) => media?.own(index, includeMedia, reveal) ??

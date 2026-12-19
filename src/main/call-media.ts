@@ -11,7 +11,7 @@ import type { CallLeg, IceServer, LegAnswer, MediaState } from './call.js';
  * time (later ones queued in order, bounded), each bounded by callMediaDeadlineMs; every reply is re-derived strictly (callMediaReply), and a malformed, unsolicited
  * or late one terminates the host (the call then ends failed-media). The host answers state words, its own session description
  * (re-checked by call.ts secureSdp) and, for the attended launcher only, payload-free media statistics (candidate TYPES,
- * never addresses). Nothing here logs.
+ * never addresses). MSGR-15.17-DESKTOP adds `ringback {on}` (the outgoing tone; done / failed, same ordering and re-derivation). Nothing here logs.
  */
 export const callMediaProtocol = 'msgr-call-media/1', callMediaDeadlineMs = 20_000, callMediaQueue = 8;
 export const mediaStates = Object.freeze(['connected', 'disconnected', 'failed'] as const);
@@ -130,6 +130,8 @@ export function createCallMediaLeg(channel: CallMediaChannel, timer: (fn: () => 
     candidates: (list: readonly CallCandidate[]) => (list.length === 0 || list.length > maxCandidates ? Promise.resolve()
       : request('candidates', ['done'], { candidates: list.map((c) => ({ ...c })) }).then(() => undefined)),
     mute: (on: boolean) => request('mute', ['done'], { on: on === true }).then(() => undefined),
+    // MSGR-15.17-DESKTOP: the outgoing ringback tone; the host answers done once it started / stopped it, failed when it refuses.
+    ringback: (on: boolean) => request('ringback', ['done'], { on: on === true }).then(() => undefined),
     stats: () => request('stats', ['stats']).then((r) => Object.freeze({ pair: r.pair, dtls: r.dtls, cipher: r.cipher, codec: r.codec, packets: r.packets,
       energy: r.energy, peakHz: r.peakHz, output: r.output }) as CallMediaStats),
     stop,

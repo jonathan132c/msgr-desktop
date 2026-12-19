@@ -29,7 +29,8 @@ const converted = [
   ['workspace.css', '.pinned', 'text'], ['workspace.css', '.chat-requests', 'text'], ['workspace.css', '.stories-mine', null], ['workspace.css', '.chat-row-add', 'accent'],
   ['workspace.css', '.composer-preview-generate', 'text'], ['workspace.css', '.stories-settings', 'text'], ['username.css', '.username-reset', 'text'],
   ['settings.css', '.settings-choice', 'text'], ['link.css', '.devices-button', 'text'], ['contact-profile.css', '.cp-action', 'accent'],
-  ['workspace.css', '.composer-cancel', 'text'], ['workspace.css', '.msg-voice-speed', 'text'], ['workspace.css', '.timer-option', 'text'], ['story-compose.css', '.story-link-add', 'text']];
+  ['workspace.css', '.composer-cancel', 'text'], ['workspace.css', '.msg-voice-speed', 'text'], ['workspace.css', '.timer-option', 'text'], ['story-compose.css', '.story-link-add', 'text'],
+  ['story-compose.css', '.story-media-choose', 'text']]; // MSGR-23.21-DESKTOP: the Photo / Video pane's Choose button
 
 test('MSGR-27.6 AC1: the Multi button and an unselected folder chip resolve to --neutral-fade in every System / Light / Dark context (MSGR-27.15: the received bubble is the recv fade, test/received-bubble.test.mjs)', () => {
   assert.equal(contexts.length, 6);
@@ -136,7 +137,13 @@ const exceptions = {
   'groups.css .group-add-panel': 'Add members dialog panel', 'groups.css .group-add-tile': 'avatar tile', 'groups.css .group-add-chip-tile': 'avatar tile',
   'groups.css .group-add-selected': 'Add members Selected pane container (its chips are not controls; their Remove buttons are ghost)',
   'screenshot-lock.css .screenshot-lock-card': 'MSGR-33.11-DESKTOP locked-chat card panel, not clickable', 'screenshot-lock.css .screenshot-banner': 'MSGR-33.11-DESKTOP peer lock banner panel, not clickable',
+  'story-viewer.css .dsv-menu': 'MSGR-23.13-DESKTOP More options menu panel (its items are rows)', 'story-viewer.css :where(.dsv-avatar)': 'avatar tile',
+  'story-viewer.css .dsv-flank': 'MSGR-23.13-DESKTOP Previous / Next story: the DesktopStories artboard\'s surface fill, kept (named gap)',
+  'story-viewer.css .dsv-close': 'MSGR-23.13-DESKTOP Close: the DesktopStories artboard\'s surface fill, kept (named gap)',
   'contact-profile.css .cp-block':'destructive label (--color-warn): its 4.5:1 on the fade is not part of the ticket, left flat (named gap)',
+  'contact-profile.css .cp-sheet': 'MSGR-18.6-DESKTOP nickname sheet panel, not clickable (its buttons are the controls)',
+  'story-compose.css .story-tabs': 'MSGR-23.21-DESKTOP the Text / Photo / Video segmented control\'s container (StoryCompose.dc.html\'s surface fill; its tabs are the controls, the selected one on --raised)',
+  'story-compose.css .story-compose:not([data-mode="text"]) .story-canvas': 'MSGR-23.21-DESKTOP the Photo / Video canvas panel (a surface behind the Choose pane, not clickable; no artboard: named gap)',
   'call.css .call-panel': 'call card panel (MSGR-15.9-DESKTOP; the in-window toast card\'s fill)', 'call.css .call-avatar': 'avatar tile',
   // MSGR-15.10-DESKTOP: video. The area, the peer's tile and the self view are picture tiles (Call.dc.html's participant tiles), the media host page's
   // backdrop is the same tile colour, and the card's camera list is a menu surface like the card itself: none is a control.

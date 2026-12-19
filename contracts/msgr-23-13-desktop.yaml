@@ -1,0 +1,57 @@
+# Blackboard contract record for MSGR-23.13-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# The story VIEWER on desktop: the Stories view's main area plays the list's selected row and marks each shown story viewed
+# LOCALLY. test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts (shapes in src/main/stories-security.ts) in agreement; test/story-viewer-capability.test.mjs pins the
+# shapes and bounds, test/story-viewer.test.mjs the main-process behaviour (AC4's zero envelopes over the production message
+# path with a fake relay) and test/story-viewer-ui.test.mjs the renderer over the production dispatcher.
+# No new wire, stored or serialized format: the viewed state is the EXISTING msgr-story/1 `viewed` boolean (MSGR-23.4-DESKTOP),
+# written only through stories.ts markViewed(); nothing is sent to the author or anyone (no receipt, sync or outbox entry). Viewing
+# still sends nothing after MSGR-23.7-DESKTOP: only that ticket's explicit stories.reply / stories.react send, to the author's 1:1.
+key: MSGR-23.13-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, schemaVersion 1):
+#   stories.open {ref} -> {found, name, count, start}: the list row's unexpired stories (oldest first) and the first unviewed one.
+#   stories.view {ref, index} -> {found, storyRef, kind text|photo|video, body, background (a text story's stored content-schema
+#     value, one of the six storyBackgrounds; '' otherwise), font display|body|mono|'', caption,
+#     subtitle "<age> · <i> of <n>", position, total, duration (ms, 5000 or a video pointer's duration <= 600000), hasLink, viewed,
+#     chatRef (the chat list's opaque row ref or ''), replyName + canReply (WIDENED by MSGR-23.7-DESKTOP, contracts/msgr-23-7-desktop.yaml:
+#     the Reply field's placeholder and whether the author can be replied to)}.
+#   stories.markViewed {storyRef} -> {done}: the local viewed flag only.
+#   stories.media {storyRef} -> {state ready|video|transport|decrypt|protected|failed|none, width, height, rgba}: a photo's
+#     protected, isolated-worker rendition (<= 1600 px long edge); every non-ready state carries no pixels.
+#   stories.openLink {storyRef} -> {opened}: the stored https link through links.ts allowedLinkUrl and shell.openExternal, one
+#     open per second (monotonic).
+exposedSurface:
+  capabilities:
+    - stories.open
+    - stories.view
+    - stories.markViewed
+    - stories.media
+    - stories.openLink
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+dependsOn:
+- name: content-document-story
+  requires:
+    fields:
+    - text.body
+    - text.background
+    - text.font
+    - attachment
+    - caption
+    - link.url
+    - groupId
+
+viewer:
+  storyProducer: 'MSGR-23.2-ANDROID story documents, received and stored by MSGR-23.4-DESKTOP (src/main/stories.ts msgr-story/1)'
+  requestProducer: 'src/renderer/story-viewer.js over the frozen window.msgr.invoke (src/preload/preload.cjs)'
+  requestConsumer: 'src/main/stories-viewer-boundary.ts over src/main/stories-viewer.ts, through security.ts dispatchCapability'
+  refs: 'a row is the Stories list''s opaque per-launch row ref (stories.ts row()); a story is an opaque per-launch story ref (HMAC of authorAci + timestamp under an in-memory key), resolved only in main; no aci, group id, timestamp, attachment pointer, key or URL crosses either way'
+  viewedState: 'stories.markViewed writes the existing viewed field of the msgr-story/1 record through stories.ts markViewed() (one sealed write, revision + 1); an already viewed story writes nothing; zero receipts, outbox records or relay envelopes; no new serialized fields'
+  media: 'a photo: MSGR-14.10-DESKTOP attachmentRoutes download-url + the bounded signed GET (main.ts), SHA-256 digest verified BEFORE the MSGR-5.5-IOS chunked AEAD opens it in memory, the plaintext decoded by the isolated media worker view() and zeroed; media-protection.ts consulted before the fetch and after the decode; transport, decrypt, protected and failed stay distinct and carry no pixels; one media read at a time, latest-wins (a superseded ask answers none: queued, no download; in flight, no decryption or decode); the renderer wipes the painted photo on hide and on a protected answer of the existing attachments.thumbnail protection-only form (messageRef '''') it asks once a second'
+  link: 'stories.openLink re-checks the stored link with links.ts allowedLinkUrl, then the injected shell.openExternal (the MSGR-14.15-DESKTOP path), at most one open per second on the monotonic clock'
+  namedGaps: 'VIDEO: the isolated media path decodes JPEG / PNG / GIF only and no video decoder or playback host exists, so a video story answers stories.media `video` with no pixels: its bar runs over the pointer duration and M toggles the viewer''s mute state, but no video picture or sound is shown (not built here). No link-chip, failure-card or video artboard (story-viewer.css named gaps).'
+  deferredObservations: 'NOT passed here: a live phone posting a story to this computer over the live relay and viewing it in the production window'
+  designArtboard: subprojects/boards/MSGR/design/msgr/DesktopStories.dc.html

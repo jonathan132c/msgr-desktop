@@ -6,18 +6,19 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
-import { callPlaceCheck } from './call-place.mjs';
+import { callCardCheck, callPlaceCheck } from './call-place.mjs';
 import { callVideoChecks } from './call-video.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
 import { ariaDisabledPressCheck, disabledPressCheck, neutralFadeCheck, recvBubbleCheck, rowPressCheck } from './neutral-fade.mjs';
-import { storyComposeChecks, storyGroupsChecks, storyListsChecks } from './story-compose.mjs';
+import { storyComposeChecks, storyGroupsChecks, storyListsChecks, storyTabsChecks } from './story-compose.mjs';
 import { toastChecks } from './toasts.mjs';
 import { shotsDotChecks } from './shots-dot.mjs';
 import { verifiedBadgeChecks } from './verified-badge.mjs';
 import { timeGapsChecks } from './time-gaps.mjs';
 import { warnFadeCheck } from './warn-fade.mjs';
+import { storyViewerChecks } from './stories-viewer.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
@@ -132,7 +133,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-15.9-DESKTOP: the call script and theme (the header's #call-place) and its launcher-size measurement and visibility rule.
   'src/renderer/call.js', 'src/renderer/call.css', 'test/layout/call-place.mjs', 'test/call-media/evidence.mjs',
   // MSGR-15.10-DESKTOP: the video card's measurement and the private host page (its self view) the probe drags.
-  'test/layout/call-video.mjs', 'src/renderer/call-media.html', 'src/renderer/call-media.js']);
+  'test/layout/call-video.mjs', 'src/renderer/call-media.html', 'src/renderer/call-media.js',
+  // MSGR-23.13-DESKTOP: the story viewer's script and its theme file (the viewer measured by test/layout/stories-viewer.mjs).
+  'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css', 'test/layout/stories-viewer.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -262,7 +265,9 @@ export const requiredChecks = Object.freeze([
   ...storyComposeChecks,
   ...storyListsChecks,
   ...storyGroupsChecks,
+  ...storyTabsChecks,
   ...myStoryChecks,
+  ...storyViewerChecks,
   'the theme toggle switches the shared tokens to light and back',
   accentFadeCheck,
   'MSGR-11.132: short incoming and own rows contain Reply and React at full control height with unchanged spacing',
@@ -313,6 +318,7 @@ export const requiredChecks = Object.freeze([
   'anchor: closing a multi-chat column widens the active one and keeps its message at the same offset and the 12 px spacing',
   ...toastChecks,
   callPlaceCheck,
+  callCardCheck,
   ...callVideoChecks,
   'MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element\'s type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion',
   'MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',

@@ -63,7 +63,7 @@ root after `npm ci --ignore-scripts` and `node node_modules/electron/install.js`
 
 1. Run `npm run call:media`. It builds, writes a 440 Hz test tone where the sandboxed audio service can read it (on macOS
    inside the pinned Electron bundle, removed afterwards), and runs two real Chromium renderer peers (the production media
-   host, relay-only, DTLS-SRTP, Opus) through the loopback TURN fixture on this machine's IPv4 address. Nothing plays on the
+   host, relay-only, DTLS-SRTP, Opus) through the host-local TURN fixture on this machine's IPv4 address. Nothing plays on the
    speakers: received audio is measured only at the receiving host's synthetic analyser sink.
 2. Expect the terminal to list each required check as `ok` and end with `call:media passed`. Every `requiredChecks` entry
    must pass:
@@ -119,6 +119,34 @@ phone-linked account, choose a microphone, a speaker and a camera in Settings > 
 Record the date, OS, camera model and result here, then change the status to PASSED or FAILED. Windows, Linux, two real cameras
 and a desktop <-> iOS video call (m=video interop) are not covered by anything above.
 
+## MSGR-15.17-DESKTOP — Outgoing ringback
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/call-ringback.test.mjs` (the production call state machine over a fake media host: the tone is
+requested after the offer is sent, `call.status` reports `ringback` only once the host acknowledged it, it is off before the
+answer is applied and never restarts, and every exit ends it) and `test/call-ringback-host.test.mjs` (the production host script
+run in a fake WebAudio realm: a looped 6 s buffer of 2 s 440 + 480 Hz then 4 s of silence into the call's own `<audio>` player,
+stopped before the answer and before remote audio is attached; the Electron host is muted and destroyed synchronously). Neither
+can show what is heard: audibility, the real output device and the acoustic hand-over to the call's voice are only observed here.
+Known limits: the cadence (2 s on, 4 s off) is taken from msgr-ios and proposed here; the tone is not gated by Settings > Sounds.
+Since MSGR-15.10-DESKTOP, Video call places a video call (step 5) and Settings > Calls' speaker choice is set on the call's one
+`<audio>` player, which the tone shares, so the tone leaves through the chosen speaker like the call.
+
+Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account, a configured msgr-server
+with TURN (MSGR-8.1-SERVER), speakers or headphones, and a second device of a linked contact that you can leave unanswered.
+
+1. Place a voice call to the contact and leave it ringing. Expect a repeating two-tone ring (about 2 s on, 4 s off) through the
+   speakers while the card says Calling.
+2. Answer on the other device. Expect the tone to stop before the other person's voice is heard, and never to return while the
+   call lasts (also across Mute and a brief network drop).
+3. Place a call and decline it on the other device. Expect the tone to stop at once. Repeat with the caller pressing End, with
+   no answer for 60 seconds (the tone stops when the card says No answer), and by closing the window while it rings.
+4. Place a call to a contact who is already on a call (busy). Expect the tone to stop at once.
+5. Place a video call (Video call, MSGR-15.10-DESKTOP) and leave it ringing. Expect the same tone.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED.
+
 ## MSGR-33.12-DESKTOP — Screenshot a protected chat
 
 Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
@@ -156,3 +184,63 @@ Windows 10 version 2004 or later, and Windows 11:
    4: the content is captured and the pane never turns white.
 
 Record the date, OS and result here, then change the status to PASSED or FAILED.
+
+## MSGR-23.7-DESKTOP — Reply to and react to a story, with a phone
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/story-reply.test.mjs` (the production path to a fake relay, decrypted by a real libsignal
+device: one text with `storyContext` and one reaction with `story: true`, byte-identical to the shared vectors, one
+1:1 envelope to the author for a group story too), `test/story-reply-ui.test.mjs` (the viewer over the shipped markup
+and script on a fake DOM, the timers on a virtual clock) and `test/story-reply-transcript-ui.test.mjs`. None of them
+can show a real phone receiving the reply, the measured focus ring and Tab order in a real window, or that a real
+keyboard types no `r` into the field R focuses. Needs one linked computer and one phone running an MSGR-23.5 / 23.6
+build, both on the live relay, with Stories on and the two accounts in an accepted 1:1 chat.
+
+1. Phone: post a text story ("First tomatoes of the year. Bring a bag Saturday."). Computer: open Stories, open
+   that story. Press R: the field "Reply to <first name>…" takes the focus, no `r` appears in it, and the progress
+   bar stops. Type "Count me in", press Enter: the phone shows ONE new 1:1 message "Count me in" quoting
+   "Your story · First tomatoes of the year. Bring a bag Saturday."; the computer's chat shows the reply under
+   "Story · First tomatoes of the year. Bring a bag Saturday.". Click away from the field: the bar runs again.
+2. Click "React ❤️", then "React 😂" and "React 🔥" on later stories: the phone shows "<Name> reacted <emoji> to
+   your story" for each, and no reaction chip on any message; the computer's chat shows "You reacted <emoji> to
+   <Name>'s story".
+3. Phone: reply to and react to a story the COMPUTER posted. The computer shows "Your story · <first line>" and
+   "<Name> reacted <emoji> to your story" (no OS notification for the reaction). After the story expires (24 h,
+   or turn Stories off) the quote reads "Story no longer available".
+4. Post a story to a group (Tenants Union style), reply from the phone: the computer shows the reply only in the
+   1:1 chat with that phone's account, and a group member who is not the author sees nothing.
+5. Press Tab from the story's last header control: focus moves to the field, then to the three react buttons, each
+   with a visible white ring; Space, the arrow keys and M typed in the field do nothing else; Esc leaves the field
+   without closing the viewer.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: a
+phone-posted story is not held on the computer, so a reply to the computer's own story from the phone reads "Story
+no longer available" only where the computer never held it.
+
+## MSGR-23.21-DESKTOP — Post a photo or video story, with a phone
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/story-media-pick.test.mjs` (the dialog opened by the main process, the sanitized staging,
+the 30 s probe over a controlled playback host, the pinned slot), `test/story-media-post.test.mjs` (one upload, the same
+pointer to every recipient device, relay refusal, 409 / 410, decrypted by real libsignal devices),
+`test/story-media-compose-ui.test.mjs` (the dialog over the shipped markup and script on a fake DOM) and
+`test/story-media-contract.test.mjs` (the story-photo-group vector byte for byte); the segmented control is measured in
+`npm run layout`. None of them can show the real OS file dialog, Chromium decoding a real 31 s H.264 file in the
+private playback host, or a real phone receiving the story. Needs one linked computer (macOS, Windows or Linux), one
+phone on the live relay with Stories on, and the two accounts in an accepted 1:1 chat, a JPEG with GPS Exif (a phone
+camera photo), a 20 s `.mp4` / `.mov` (H.264 + AAC) and a 31 s one.
+
+1. Computer: Stories, New story, Photo, Choose photo. The OS dialog lists images (jpg, jpeg, png); pick the GPS photo.
+   The preview shows; type a 201-character caption: 200 stay. Post: the phone shows the story with the caption.
+   Save the phone's copy and inspect it: no GPS Exif (the computer sanitized it before it was sealed).
+2. Computer: Video, Choose video, pick the 31 s file: the line "Videos can be up to 30 seconds" shows, nothing is
+   picked and Post stays disabled. Pick the 20 s file: Post is enabled; post it; the phone plays it.
+3. With the network cut, Post: "Couldn't post. Check your connection." and the picture and caption stay; restore
+   the network and Post again: the dialog closes and the phone shows ONE story (never two).
+4. Pick a photo, press Esc: "Discard this story?" appears; Keep editing keeps the picture and caption, Discard closes.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no
+artboard draws the Photo / Video canvas, the preview or a video poster (a picked video shows no picture), and no
+`duration` is written into a video pointer (no producer vector shows where it goes).

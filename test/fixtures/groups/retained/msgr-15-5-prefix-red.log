@@ -1,0 +1,213 @@
+# MSGR-15.5-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: c8ca36f (git archive), overlaid with ONLY: test/groups-invite.test.mjs, test/groups-join.test.mjs, test/groups-invite-convergence.test.mjs, test/groups-invite-capability.test.mjs, test/groups-invite-ui.test.mjs, test/fixtures/groups/state.mjs, test/fixtures/groups/relay.mjs, test/fixtures/groups/groups-ui.mjs, test/fixtures/groups/groups-members-ui.mjs, test/fixtures/groups/invite-ui.mjs, test/fixtures/groups/broken-candidate-msgr-15-5.mjs, test/fixtures/messages/harness.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap test/groups-invite.test.mjs test/groups-join.test.mjs test/groups-invite-convergence.test.mjs test/groups-invite-capability.test.mjs test/groups-invite-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/groups/prefix-red-msgr-15-5.mjs.
+# named tests seen on the base: 7 (red 7); a suite that cannot load fails as a whole and is red too
+# whole file red (an import or fixture the base lacks): test/groups-invite-capability.test.mjs
+# whole file red (an import or fixture the base lacks): test/groups-invite-convergence.test.mjs
+# whole file red (an import or fixture the base lacks): test/groups-invite.test.mjs
+# whole file red (an import or fixture the base lacks): test/groups-join.test.mjs
+TAP version 13
+# node:internal/modules/run_main:111
+#     triggerUncaughtException(
+#     ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/groups-invite-boundary.js' imported from <base>/test/groups-invite-capability.test.mjs
+# Did you mean to import "../../dist/main/groups-invite-boundary.js"?
+#     at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:846:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:973:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+#     at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+#     at \#resolve (node:internal/modules/esm/loader:690:17)
+#     at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+#     at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+#     at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file://<base>/dist/main/groups-invite-boundary.js'
+# }
+# Node.js v26.13.1
+# Subtest: test/groups-invite-capability.test.mjs
+not ok 1 - test/groups-invite-capability.test.mjs
+  ---
+  duration_ms: 352.404958
+  type: 'test'
+  location: '<base>/test/groups-invite-capability.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/run_main:111
+#     triggerUncaughtException(
+#     ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/groups-invite-records.js' imported from <base>/test/groups-invite-convergence.test.mjs
+# Did you mean to import "../../dist/main/groups-invite-records.js"?
+#     at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:846:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:973:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+#     at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+#     at \#resolve (node:internal/modules/esm/loader:690:17)
+#     at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+#     at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+#     at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file://<base>/dist/main/groups-invite-records.js'
+# }
+# Node.js v26.13.1
+# Subtest: test/groups-invite-convergence.test.mjs
+not ok 2 - test/groups-invite-convergence.test.mjs
+  ---
+  duration_ms: 393.261583
+  type: 'test'
+  location: '<base>/test/groups-invite-convergence.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: MSGR-15.5 UI: an admin sees the Invite link row and the panel; Create is trusted-only, ONE call, and shows the minted link beside Reset and Turn off
+not ok 3 - MSGR-15.5 UI: an admin sees the Invite link row and the panel; Create is trusted-only, ONE call, and shows the minted link beside Reset and Turn off
+  ---
+  duration_ms: 1768.297791
+  type: 'test'
+  location: '<base>/test/groups-invite-ui.test.mjs:29:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/src/renderer/group-invite.js'"
+  code: 'ENOENT'
+  ...
+# Subtest: MSGR-15.5 UI: a member sees only the approval word; the panel and its controls are hidden (and a forged call is refused in main)
+not ok 4 - MSGR-15.5 UI: a member sees only the approval word; the panel and its controls are hidden (and a forged call is refused in main)
+  ---
+  duration_ms: 1322.916833
+  type: 'test'
+  location: '<base>/test/groups-invite-ui.test.mjs:48:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/src/renderer/group-invite.js'"
+  code: 'ENOENT'
+  ...
+# Subtest: MSGR-15.5 UI: Reset link confirms first (Cancel focused, Tab inside); Cancel, Escape and an untrusted OK send nothing; a trusted OK sends ONE inviteSet reset
+not ok 5 - MSGR-15.5 UI: Reset link confirms first (Cancel focused, Tab inside); Cancel, Escape and an untrusted OK send nothing; a trusted OK sends ONE inviteSet reset
+  ---
+  duration_ms: 1540.954959
+  type: 'test'
+  location: '<base>/test/groups-invite-ui.test.mjs:59:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/src/renderer/group-invite.js'"
+  code: 'ENOENT'
+  ...
+# Subtest: MSGR-15.5 UI: the Admin approval switch is a role=switch whose aria-checked follows the stored value; a refusal is said and shown
+not ok 6 - MSGR-15.5 UI: the Admin approval switch is a role=switch whose aria-checked follows the stored value; a refusal is said and shown
+  ---
+  duration_ms: 1751.636083
+  type: 'test'
+  location: '<base>/test/groups-invite-ui.test.mjs:87:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/src/renderer/group-invite.js'"
+  code: 'ENOENT'
+  ...
+# Subtest: MSGR-15.5 UI: a pending joiner gets "Approve: <name>" / "Refuse: <name>" for an admin only; a trusted click sends ONE groups.approve
+not ok 7 - MSGR-15.5 UI: a pending joiner gets "Approve: <name>" / "Refuse: <name>" for an admin only; a trusted click sends ONE groups.approve
+  ---
+  duration_ms: 1636.720459
+  type: 'test'
+  location: '<base>/test/groups-invite-ui.test.mjs:101:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/src/renderer/group-invite.js'"
+  code: 'ENOENT'
+  ...
+# Subtest: MSGR-15.5 UI: Join with link opens a labelled dialog; only a trusted Join sends ONE groups.join; each answer is said once and shown (pending closes the dialog)
+not ok 8 - MSGR-15.5 UI: Join with link opens a labelled dialog; only a trusted Join sends ONE groups.join; each answer is said once and shown (pending closes the dialog)
+  ---
+  duration_ms: 1616.173459
+  type: 'test'
+  location: '<base>/test/groups-invite-ui.test.mjs:125:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/src/renderer/group-invite.js'"
+  code: 'ENOENT'
+  ...
+# Subtest: MSGR-15.5 UI: nothing is asked while the page is hidden; the shipped markup carries the artboard row and the script is the only caller of the invite channels
+not ok 9 - MSGR-15.5 UI: nothing is asked while the page is hidden; the shipped markup carries the artboard row and the script is the only caller of the invite channels
+  ---
+  duration_ms: 1587.823542
+  type: 'test'
+  location: '<base>/test/groups-invite-ui.test.mjs:154:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '<base>/src/renderer/group-invite.js'"
+  code: 'ENOENT'
+  ...
+# node:internal/modules/run_main:111
+#     triggerUncaughtException(
+#     ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/groups-invite-records.js' imported from <base>/test/groups-invite.test.mjs
+# Did you mean to import "../../dist/main/groups-invite-records.js"?
+#     at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:846:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:973:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+#     at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+#     at \#resolve (node:internal/modules/esm/loader:690:17)
+#     at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+#     at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+#     at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file://<base>/dist/main/groups-invite-records.js'
+# }
+# Node.js v26.13.1
+# Subtest: test/groups-invite.test.mjs
+not ok 4 - test/groups-invite.test.mjs
+  ---
+  duration_ms: 358.673709
+  type: 'test'
+  location: '<base>/test/groups-invite.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/run_main:111
+#     triggerUncaughtException(
+#     ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/groups-invite-records.js' imported from <base>/test/groups-join.test.mjs
+# Did you mean to import "../../dist/main/groups-invite-records.js"?
+#     at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:846:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:973:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+#     at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+#     at \#resolve (node:internal/modules/esm/loader:690:17)
+#     at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+#     at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+#     at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file://<base>/dist/main/groups-invite-records.js'
+# }
+# Node.js v26.13.1
+# Subtest: test/groups-join.test.mjs
+not ok 5 - test/groups-join.test.mjs
+  ---
+  duration_ms: 336.177083
+  type: 'test'
+  location: '<base>/test/groups-join.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 0
+# fail 11
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12047.122709

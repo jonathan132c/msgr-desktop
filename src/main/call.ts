@@ -20,6 +20,10 @@ import { relayCandidates, secureSdp, type CallCandidate, type CallDocument, type
  * the same secureSdp / relay-only rule; the camera is per call and per leg: `camera` is off | on | denied | unavailable | protected,
  * a camera that cannot start NEVER ends the call (voice goes on) and a failed switch keeps the old camera. A microphone resolved
  * OFF by the MSGR-15.14 choice (nothing was ever chosen) is the recoverable `mic-off`, distinct from `mic-denied`; nothing is sent.
+ * MSGR-15.17-DESKTOP: an OUTGOING call (voice and video alike) asks its media host for the repeating ringback tone once the sealed
+ * offer was accepted for sending (`calling`) and stops it before the peer's answer is applied (so before any call audio can
+ * arrive); the host's destruction ends it on every other exit. `ringback` in the view is true only while the host ACKNOWLEDGED the
+ * tone for the current `calling` generation (a request alone never claims playback), and nothing restarts it after `calling`.
  */
 export const offerTimeoutMs = 60_000, connectTimeoutMs = 30_000, reconnectWindowMs = 15_000, staleOfferMs = 60_000;
 /** The callIds already answered busy during THIS call (oldest forgotten first); cleared when the call ends. */
@@ -53,6 +57,8 @@ export interface CallLeg {
   protectCamera?(): void;
   /** MSGR-15.10-DESKTOP: the region of the workspace window the video shows in (a reported rectangle, never a path or a frame). */
   videoArea?(area: VideoArea): void;
+  /** MSGR-15.17-DESKTOP: starts / stops the outgoing ringback tone; resolves once the host did, rejects when it refused. */
+  ringback(on: boolean): Promise<void>;
   /** Synchronous: the host is gone (process destroyed) when it returns. */
   stop(): void;
 }
@@ -70,11 +76,12 @@ export interface CallPorts {
   /** `video`: this call carries video (the host adds an m=video line and may start a camera). */
   media(events: LegEvents, video?: boolean): CallLeg;
 }
-export type CallView = Readonly<{ state: CallState; reason: CallEndReason | ''; peerRef: string; incoming: boolean; muted: boolean; revision: number;
+export type CallView = Readonly<{ state: CallState; reason: CallEndReason | ''; peerRef: string; incoming: boolean; muted: boolean; ringback: boolean; revision: number;
   video: boolean; camera: CameraState; remoteVideo: boolean; cameraRef: string }>;
 export interface Call {
   view(): CallView;
-  place(rowRef: string, video?: boolean): Promise<boolean>;
+  /** `options.video` places a video call (MSGR-15.10: call-boundary.ts passes call.place's `video`); ringback never reads it. */
+  place(rowRef: string, options?: { video?: boolean }): Promise<boolean>;
   accept(): Promise<boolean>;
   end(): boolean;
   mute(on: boolean): Promise<boolean>;
@@ -94,7 +101,7 @@ const retryable = new Set<CallState>(['relay-unavailable', 'mic-denied', 'mic-of
 const inMedia = new Set<CallState>(['connecting', 'in-call', 'signaling-reconnecting']);
 
 export function createCall(ports: CallPorts): Call {
-  let state: CallState = 'idle', reason: CallEndReason | '' = '', peerRef = '', aci = '', callId = '', incoming = false, video = false, muted = false;
+  let state: CallState = 'idle', reason: CallEndReason | '' = '', peerRef = '', aci = '', callId = '', incoming = false, video = false, muted = false, ringback = false, ringbackWanted = false;
   let camera: CameraState = 'off', remoteVideo = false, cameraRef = '';
   let revision = 0, generation = 0, offerSdp: string | null = null, leg: CallLeg | null = null, mediaUp = false;
   let cancelTimer: (() => void) | null = null, remote: CallCandidate[] = [], applying = false;
@@ -120,9 +127,27 @@ export function createCall(ports: CallPorts): Call {
   /** `video` rides EVERY step of a call (MSGR-8.4-IOS); a busy answer to ANOTHER call carries that call's own flag. */
   const step = (doc: Omit<CallDocument, 'callId' | 'video'>, to = aci, id = callId, withVideo = video) =>
     ports.send(to, { callId: id, video: withVideo, ...doc } as CallDocument).catch(() => false);
+  /** Asked only right after `calling` was entered; the flag follows the host's acknowledgement, never the request. A refusal changes nothing. */
+  const startRingback = (g: number) => {
+    const l = leg;
+    if (!l) return;
+    ringbackWanted = true;
+    let asked: Promise<void>;
+    try { asked = l.ringback(true); } catch { return; }
+    asked.then(() => {
+      if (g === generation && leg === l && state === 'calling' && ringbackWanted && !ringback) { ringback = true; revision++; }
+    }, () => undefined);
+  };
+  /** Latched off first, so a late acknowledgement can never claim playback; the off command is best effort (a destroyed host is silent). */
+  const stopRingback = () => {
+    ringbackWanted = false;
+    if (ringback) { ringback = false; revision++; }
+    try { void leg?.ringback(false).catch(() => undefined); } catch { /* the host is gone either way */ }
+  };
   const finish = (why: CallEndReason, notify: false | 'hangup' | 'timeout' = false) => {
     if (notify && aci && callId) void step(notify === 'timeout' ? { type: 'hangup', reason: 'timeout' } : { type: 'hangup' });
-    generation++; clearTimer(); dropLeg(); offerSdp = null; muted = false; remote = []; busied.clear(); camera = 'off'; remoteVideo = false; cameraRef = '';
+    generation++; clearTimer(); dropLeg(); offerSdp = null; muted = false; remote = []; busied.clear(); ringbackWanted = false; ringback = false;
+    camera = 'off'; remoteVideo = false; cameraRef = '';
     set('ended', why);
   };
   const iceServers = (t: TurnCredential): IceServer[] => [{ urls: t.uris, username: t.username, credential: t.password }];
@@ -171,21 +196,23 @@ export function createCall(ports: CallPorts): Call {
   const idleLike = () => state === 'idle' || state === 'ended' || state === 'unlinked';
 
   return Object.freeze({
-    view: (): CallView => Object.freeze({ state: state === 'idle' && !ports.linked() ? 'unlinked' : state, reason, peerRef, incoming, muted, revision, video, camera, remoteVideo, cameraRef }),
-    async place(rowRef: string, withVideo = false): Promise<boolean> {
+    view: (): CallView => Object.freeze({ state: state === 'idle' && !ports.linked() ? 'unlinked' : state, reason, peerRef, incoming, muted, ringback, revision,
+      video, camera, remoteVideo, cameraRef }),
+    async place(rowRef: string, options?: { video?: boolean }): Promise<boolean> {
       if (!(idleLike() || (retryable.has(state) && !incoming)) || !ports.linked()) return false;
       const to = ports.peer(rowRef);
       if (!to) return false;
       generation++; clearTimer(); dropLeg();
       const g = generation;
-      peerRef = rowRef; aci = to; callId = ports.uuid(); incoming = false; video = withVideo === true; muted = false; offerSdp = null; reason = ''; remote = [];
-      camera = 'off'; remoteVideo = false; cameraRef = '';
+      peerRef = rowRef; aci = to; callId = ports.uuid(); incoming = false; video = options?.video === true; muted = false; offerSdp = null; reason = ''; remote = [];
+      ringbackWanted = false; ringback = false; camera = 'off'; remoteVideo = false; cameraRef = '';
       const sdp = await describe(g, null);
       if (sdp === null || g !== generation) return false;
       if (!await step({ type: 'offer', sdp })) { if (g === generation) finish('failed-signal'); return false; }
       if (g !== generation) return false;
       set('calling');
       arm(offerTimeoutMs, () => finish('timeout', 'timeout'));
+      startRingback(g);
       startCamera(g);
       return true;
     },
@@ -263,6 +290,7 @@ export function createCall(ports: CallPorts): Call {
       if (doc.type === 'answer' && state === 'calling' && leg) {
         if (!secureSdp(doc.sdp, false)) { finish('failed-media', 'hangup'); return; }
         const g = generation;
+        stopRingback(); // queued ahead of accept on the host's in-order channel: no call audio can arrive while the tone plays
         set('connecting');
         arm(connectTimeoutMs, () => finish('timeout', 'timeout'));
         void leg.accept(doc.sdp as string).then(() => { settle(); void flush(g); }, () => { if (g === generation) finish('failed-media', 'hangup'); });

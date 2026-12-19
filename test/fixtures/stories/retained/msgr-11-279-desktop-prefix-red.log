@@ -1,0 +1,381 @@
+# MSGR-11.279-DESKTOP pre-fix red run.
+# Base: 4b974d49a84682d11fcb31cb35840964d3d0f659 (git archive); overlaid tests only: test/story-media-nits.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs, test/fixtures/stories/pick-harness.mjs, test/fixtures/stories/video-host.mjs, test/fixtures/attachments/harness.mjs, test/fixtures/attachments/exif-fixtures.mjs.
+# Command: node --test test/story-media-nits.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 8 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-11.279 N2: Discard after a failed post
+#   MSGR-11.279 N2: a newer pick
+#   MSGR-11.279 N2: main.ts wires
+#   MSGR-11.279 N3: load() posts an exact
+#   MSGR-11.279 N3: a video pick hands
+#   MSGR-11.279 N4
+#   MSGR-11.279 N6
+#   MSGR-11.279 N7: a group selected on Text
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✖ MSGR-11.279 N2: Discard after a failed post zeroes the retained ciphertext and file key, and the old ref can no longer be posted (352.680916ms)
+✖ MSGR-11.279 N2: a newer pick replacing the old one, and clear() on unlink, zero it too (328.853083ms)
+✖ MSGR-11.279 N2: a landed post still answers posted (the no-op release behind it never deadlocks the chain) and its upload is zeroed (325.653209ms)
+✖ MSGR-11.279 N2: main.ts wires the REQUIRED released port to the poster's forgetMedia inside the createStoryPick call (0.484542ms)
+✖ MSGR-11.279 N3: load() posts an exact allocation as it is, leaving the zeroing to its caller; a view onto a larger buffer is still copied and the copy zeroed (1.059125ms)
+✖ MSGR-11.279 N3: a video pick hands the probe host the ONE buffer it read, zeroed when the pick returns; the whole read is declined in its source (162.956833ms)
+✖ MSGR-11.279 N4: with a story pick pinned, two chat attachments are still staged and the FIRST is not evicted; the pin survives (158.552875ms)
+✖ MSGR-11.279 N1: video container metadata is DECLINED in the video branch of pick(), and a picked video is staged exactly as picked (0.401875ms)
+✖ MSGR-11.279 N5: no refusal copy is invented for an unsupported pick (DECLINED at pickMedia); the state word reaches data-pick and the note stays empty (0.272292ms)
+✖ MSGR-11.279 N6: #story-canvas is the tabs' role=tabpanel and its aria-labelledby follows the selected tab (also after a reopen) (3.946042ms)
+✖ MSGR-11.279 N7: a group selected on Text is selected again when Photo / Video hand back to Text, and a Text post goes to it (3.168084ms)
+✔ MSGR-11.279 N7: a list selected on Text is kept across the tabs (it is a valid media audience) (2.849125ms)
+✔ MSGR-11.279 N7: a choice made on Photo / Video (click or arrow keys) is never undone by the parked group (3.387333ms)
+✔ MSGR-11.279 N7: a group no longer offered stays My story, and a reopened dialog starts on My story (3.987208ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 3
+ℹ fail 11
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1509.800041
+
+✖ failing tests:
+
+test at test/story-media-nits.test.mjs:36:1
+✖ MSGR-11.279 N2: Discard after a failed post zeroes the retained ciphertext and file key, and the old ref can no longer be posted (352.680916ms)
+  AssertionError [ERR_ASSERTION]: the ciphertext is zeroed
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:48:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-nits.test.mjs:56:1
+✖ MSGR-11.279 N2: a newer pick replacing the old one, and clear() on unlink, zero it too (328.853083ms)
+  AssertionError [ERR_ASSERTION]: the replaced pick's upload is zeroed
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:64:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-nits.test.mjs:77:1
+✖ MSGR-11.279 N2: a landed post still answers posted (the no-op release behind it never deadlocks the chain) and its upload is zeroed (325.653209ms)
+  AssertionError [ERR_ASSERTION]: the poster's own release went through forget(), once
+  + actual - expected
+  
+  + []
+  - [
+  -   '7160890c1fe05b923e21f646fa1b5ffe'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:85:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ '7160890c1fe05b923e21f646fa1b5ffe' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-nits.test.mjs:92:1
+✖ MSGR-11.279 N2: main.ts wires the REQUIRED released port to the poster's forgetMedia inside the createStoryPick call (0.484542ms)
+  AssertionError [ERR_ASSERTION]: bound to storyPoster.forgetMedia, never awaited (it queues behind a running post)
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:95:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-media-nits.test.mjs:100:1
+✖ MSGR-11.279 N3: load() posts an exact allocation as it is, leaving the zeroing to its caller; a view onto a larger buffer is still copied and the copy zeroed (1.059125ms)
+  AssertionError [ERR_ASSERTION]: the very buffer the caller passed is what the host was handed: no second copy
+  + actual - expected
+  
+    Uint8Array(64) [
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0,
+  +   0
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7,
+  -   7
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:104:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: Uint8Array(64) [
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0
+    ],
+    expected: Uint8Array(64) [
+      7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+      7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+      7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+      7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+      7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+      7, 7, 7, 7
+    ],
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-nits.test.mjs:117:1
+✖ MSGR-11.279 N3: a video pick hands the probe host the ONE buffer it read, zeroed when the pick returns; the whole read is declined in its source (162.956833ms)
+  AssertionError [ERR_ASSERTION]: the host was handed the pick's own buffer, not a second copy of up to 100 MiB
+  + actual - expected
+  
+  + Uint8Array(4096) [
+  - Buffer(4096) [Uint8Array] [
+      0,
+      0,
+      0,
+      0,
+      0,
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:125:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: Uint8Array(4096) [
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0,
+      ... 3996 more items
+    ],
+    expected: <Buffer 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ... 4046 more bytes>,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-nits.test.mjs:139:1
+✖ MSGR-11.279 N4: with a story pick pinned, two chat attachments are still staged and the FIRST is not evicted; the pin survives (158.552875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:557:15)
+      at Object.call (file://<base>/test/fixtures/attachments/harness.mjs:243:43)
+      at append (file://<base>/test/story-media-nits.test.mjs:142:29)
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:147:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-nits.test.mjs:171:1
+✖ MSGR-11.279 N1: video container metadata is DECLINED in the video branch of pick(), and a picked video is staged exactly as picked (0.401875ms)
+  AssertionError [ERR_ASSERTION]: the decline sits on the video branch
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:174:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-media-nits.test.mjs:183:1
+✖ MSGR-11.279 N5: no refusal copy is invented for an unsupported pick (DECLINED at pickMedia); the state word reaches data-pick and the note stays empty (0.272292ms)
+  AssertionError [ERR_ASSERTION]: the decline sits inside pickMedia
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:186:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-media-nits.test.mjs:197:1
+✖ MSGR-11.279 N6: #story-canvas is the tabs' role=tabpanel and its aria-labelledby follows the selected tab (also after a reopen) (3.946042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 'tabpanel'
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:201:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'tabpanel',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-nits.test.mjs:225:1
+✖ MSGR-11.279 N7: a group selected on Text is selected again when Photo / Video hand back to Text, and a Text post goes to it (3.168084ms)
+  AssertionError [ERR_ASSERTION]: Text selects the group again
+  + actual - expected
+  
+    [
+  +   'false',
+      'true',
+  +   '-1'
+  -   'false',
+  -   '0'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-nits.test.mjs:232:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'false', 'true', '-1' ],
+    expected: [ 'true', 'false', '0' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

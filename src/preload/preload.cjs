@@ -60,6 +60,8 @@
 // groups.disband disbands a group by its row ref (an admin only, re-checked in main from the stored roster; MSGR-33.5-DESKTOP).
 // groups.addCandidates and groups.addMembers list the Add members dialog's people by opaque per-launch person refs and add the picked
 // ones (re-checked in main against the stored roster: a caller who may not add is refused with no request; MSGR-15.6-DESKTOP).
+// groups.invite, groups.inviteSet, groups.inviteApproval, groups.approve and groups.refuse show and change a group's invite link,
+// admin approval and a pending joiner (admins only, re-checked in main), groups.join joins by a pasted link (MSGR-15.5-DESKTOP).
 // call.status, call.place, call.accept, call.end, call.mute and call.peer place a voice call to a listed direct chat by its row ref,
 // answer / end / mute the one current call and show its state and peer: never an aci, call id, SDP, ICE candidate or key (MSGR-15.9-DESKTOP);
 // call.place and call.accept open the microphone, so invoke refuses them: only this preload's trusted listeners on #call-place /
@@ -71,6 +73,14 @@
 // only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
 // screenshots.status and screenshots.set are a chat's "Require screenshot blocking" switch and its lock card / banner state by the chat's
 // opaque row ref; every decision (the role of a group admin included) is re-checked in the main process (MSGR-33.11-DESKTOP).
+// nicknames.status and nicknames.set read and save a direct contact's private nickname by its row ref; display strings and a state
+// word only, never an aci or key; the nickname syncs to this account's own devices only (MSGR-18.6-DESKTOP).
+// stories.open, stories.view, stories.markViewed, stories.media and stories.openLink are the story viewer: a row's stories by the
+// list's opaque row ref, one story by an opaque story ref, its local viewed mark, a photo's protected pixels and its link opened
+// in the default browser; never an aci, timestamp, pointer, key or URL (MSGR-23.13-DESKTOP). stories.reply and stories.react send ONE
+// 1:1 text / reaction to a story's author by that opaque story ref, only on an explicit Enter / click (MSGR-23.7-DESKTOP). stories.video,
+// stories.frame and stories.playback (MSGR-23.25-DESKTOP) play a video story: main decodes it in a private host and answers only a state
+// word and the latest decoded frame (bounded RGBA bytes); no sealed byte or compressed plaintext crosses, and no new route or port exists.
 const { contextBridge, ipcRenderer } = require('electron');
 const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagnostics.setConsent',
   'update.status', 'update.install', 'link.status', 'link.newCode', 'settings.devices', 'unlink.confirm', 'idle.status',
@@ -90,16 +100,20 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'appearance.status', 'appearance.set', 'voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status',
   'voice.recordStatus', 'voice.recordList', 'voice.recordDevice', 'voice.recordChoose',
   'voice.recordStart', 'voice.recordStop', 'voice.recordCancel', 'voice.recordSend',
-  'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post', 'stories.postMedia', 'stories.ownMedia',
+  'stories.status', 'stories.list', 'stories.setEnabled', 'stories.post', 'stories.postMedia', 'stories.ownMedia', 'stories.pickMedia', 'stories.mediaPreview', 'stories.dropMedia',
   'stories.customLists', 'stories.customList', 'stories.listCandidates', 'stories.listCandidate', 'stories.createList', 'stories.groupAudiences', 'stories.groupAudience',
   'privacy.status', 'privacy.set', 'notify.next', 'profiles.view',
   'profiles.editView', 'profiles.editSave', 'profiles.pickPicture',
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
   'groups.addCandidates', 'groups.addMembers',
+  'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join',
   'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer', 'call.camera', 'call.switchCamera', 'call.videoArea',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
-  'screenshots.status', 'screenshots.set']);
+  'screenshots.status', 'screenshots.set',
+  'nicknames.status', 'nicknames.set',
+  'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink', 'stories.video', 'stories.frame', 'stories.playback',
+  'stories.reply', 'stories.react']);
 // The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.
 // MSGR-15.10-DESKTOP: call.camera and call.switchCamera open the camera, so they are reached the same way (call:trusted-camera /

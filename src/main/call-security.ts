@@ -15,7 +15,7 @@ const s = 'string', n = 'number', b = 'boolean';
  * the camera, so IPC reaches them only as call:trusted-camera / call:trusted-switch-camera) and call.videoArea {x, y, width, height}
  * (the rectangle of the workspace the video shows in; no capture, so an ordinary channel). No device ID, label or frame crosses.
  */
-const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, revision: n, video: b, camera: s, remoteVideo: b, cameraRef: s });
+const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, ringback: b, revision: n, video: b, camera: s, remoteVideo: b, cameraRef: s });
 export const callCapabilities = Object.freeze({
   'call.status': Object.freeze({ request: Object.freeze({}), response: callView }),
   'call.place': Object.freeze({ request: Object.freeze({ ref: s, video: b }), response: Object.freeze({ schemaVersion: n, placed: b, state: s }) }),
@@ -29,7 +29,7 @@ export const callCapabilities = Object.freeze({
   'call.switchCamera': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, done: b, camera: s }) }),
   'call.videoArea': Object.freeze({ request: Object.freeze({ x: n, y: n, width: n, height: n }), response: Object.freeze({ schemaVersion: n, done: b }) }),
 } as const);
-type CallStatusView = { schemaVersion: number; state: string; reason: string; incoming: boolean; muted: boolean; revision: number;
+type CallStatusView = { schemaVersion: number; state: string; reason: string; incoming: boolean; muted: boolean; ringback: boolean; revision: number;
   video: boolean; camera: string; remoteVideo: boolean; cameraRef: string };
 export type CallPeerView = { schemaVersion: number; state: string; width: number; height: number; rgba: string; found: boolean; name: string; about: string;
   members: number; sharedName: string; username: string; allowsShots: boolean; revision: number };
@@ -65,7 +65,9 @@ export function callRequestOk(channel: string, payload: Record<string, unknown>)
   if (channel === 'call.videoArea') return edge(payload.x) && edge(payload.y) && edge(payload.width) && edge(payload.height);
   return true;
 }
-/** Response bounds: schema version 1, a closed state word, a reason exactly when ended. call.peer is bounded by profile-security.ts. */
+/** Response bounds: schema version 1, a closed state word, a reason exactly when ended; MSGR-15.17-DESKTOP: `ringback` a boolean that is
+ * true only while an outgoing call is `calling` (any other state or an incoming call claiming it is refused whole).
+ * call.peer is bounded by profile-security.ts. */
 export function callResponseOk(channel: string, value: Record<string, unknown>): boolean {
   if (value.schemaVersion !== 1 || channel === 'call.peer') return value.schemaVersion === 1;
   if (channel === 'call.mute' || channel === 'call.videoArea') return true;
@@ -73,6 +75,7 @@ export function callResponseOk(channel: string, value: Record<string, unknown>):
   if (!word(value.state)) return false;
   if (channel !== 'call.status') return true;
   return Number.isSafeInteger(value.revision) && Number(value.revision) >= 0
+    && typeof value.ringback === 'boolean' && (value.ringback === false || (value.state === 'calling' && value.incoming === false))
     && (value.state === 'ended' ? (callEndReasons as readonly unknown[]).includes(value.reason) : value.reason === '')
     && (cameraStates as readonly unknown[]).includes(value.camera) && (value.cameraRef === '' || rowRef(value.cameraRef))
     && (value.camera === 'on' || value.cameraRef === '') && (value.video === true || (value.camera === 'off' && value.remoteVideo === false));

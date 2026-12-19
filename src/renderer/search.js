@@ -187,16 +187,16 @@
   // MSGR-14.4-DESKTOP quoted replies: a quoting row's bubble carries the quote block (MSGR-11.89-DESKTOP: its FIRST child, so
   // DOM, Tab and reading order put it before the reply's text, as it shows; no CSS order) with the QUOTED author and the live original's text as the main process resolved them, or the
   // "not available" line when the original is gone (deleted, disappeared) or its author is not in the chat; nothing is
-  // cached here. Every row also carries the hover Reply action (an icon button outside the text, quote.js handles it).
+  // cached here. Every row also carries the hover Reply action (an icon button outside the text, quote.js handles it). MSGR-23.7-DESKTOP: a reply to a story (data-state `story`) shows ONE line main wrote ("Story · <first line | Photo | Video>", "Your story · <excerpt>" or "Story no longer available"), never navigable.
   const quoteGone = 'Original message not available';
   const paintQuote = (q, m) => {
-    const state = str(m.quoteState), on = state === 'available', [who, said] = q.children, name = on ? str(m.quoteSender) : '';
-    write(who, name); write(said, on ? str(m.quoteText) : quoteGone);
+    const state = str(m.quoteState), on = state === 'available', [who, said] = q.children, name = on ? str(m.quoteSender) : '', off = state !== 'story' ? quoteGone : str(m.quoteSender) === '' ? str(m.quoteText) : `${str(m.quoteSender)} · ${str(m.quoteText)}`;
+    write(who, name); write(said, on ? str(m.quoteText) : off);
     q.dataset.state = state; q.dataset.quoteRef = on ? str(m.quoteRef) : ''; q.tabIndex = on ? 0 : -1;
-    if (on) q.removeAttribute('aria-disabled'); else q.setAttribute('aria-disabled', 'true');
-    q.setAttribute('aria-label', on ? `Replying to ${name}: ${str(m.quoteText)}. Show the original message` : quoteGone);
+    if (state === 'story') for (const a of ['role', 'aria-disabled', 'aria-label']) q.removeAttribute(a); else { q.setAttribute('role', 'button'); if (on) q.removeAttribute('aria-disabled'); else q.setAttribute('aria-disabled', 'true'); }
+    if (state !== 'story') q.setAttribute('aria-label', on ? `Replying to ${name}: ${str(m.quoteText)}. Show the original message` : off); // MSGR-11.276-DESKTOP nit 3: a story quote is plain text (no role, aria-disabled or aria-label: its visible line is the accessible text; tabIndex -1)
   };
-  const quoteBlock = (m) => { const q = el('span', 'msg-quote'); q.setAttribute('role', 'button'); q.append(el('span', 'msg-quote-author'), el('span', 'msg-quote-text')); paintQuote(q, m); return q; };
+  const quoteBlock = (m) => { const q = el('span', 'msg-quote'); q.append(el('span', 'msg-quote-author'), el('span', 'msg-quote-text')); paintQuote(q, m); return q; };
   // MSGR-11.112-DESKTOP nit 7: the ONE quiet icon-button builder the Reply and Delete for me actions share (class, data-action,
   // label as aria-label + title, extra attributes, one 18 x 18 path icon); only the class, label, attributes and path differ.
   const iconAction = (cls, action, label, d, attrs = []) => {

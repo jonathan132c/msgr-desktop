@@ -33,12 +33,14 @@ const measure = `(() => { const cs = (el) => getComputedStyle(el), probe = docum
   return { theme: document.documentElement.dataset.theme, fade, onWarn, warn, confirm: surface(document.getElementById('folder-delete-ok')),
     menuDelete: surface(document.getElementById('folder-menu-delete')) }; })()`;
 const frames = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))';
+const maxRecaptures = 20;
 
 export async function probeWarnFade({ win, run, check, report, reportsDir }) {
   const ids = ['folder-menu', 'folder-delete-confirm'];
   const before = await run(`(() => ({ theme: document.documentElement.getAttribute('data-theme'), hidden: ${JSON.stringify(ids)}.map((id) => document.getElementById(id).hidden),
     name: document.getElementById('folder-delete-name').textContent }))()`, 'state before the warn-fade shots');
   const files = warnFadeShots(report.platform, report.arch), measured = {};
+  let previous = null;
   try {
     for (const [i, theme] of ['dark', 'light'].entries()) {
       // Style is computed synchronously after the writes, so the measurement cannot be re-hidden by a poll; the capture then waits for
@@ -47,7 +49,15 @@ export async function probeWarnFade({ win, run, check, report, reportsDir }) {
         for (const id of ${JSON.stringify(ids)}) document.getElementById(id).hidden = false;
         document.getElementById('folder-delete-name').textContent = 'Work';
         const m = ${measure}; return ${frames}.then(() => m); })()`, `warn-fade ${theme} computed paint`);
-      const image = await win.webContents.capturePage(); await writeEvidence(new URL(files[i], reportsDir), image.toPNG());
+      // Two frames are not always enough: capturePage can still hand back the previous theme's composited frame (a CI run retained
+      // the dark frame as the light shot). Wait on the signal itself: re-capture after more frames until the shot differs from the
+      // previous theme's, bounded; a frame still identical after the bound is kept, so the gate fails loudly instead of passing.
+      let png = (await win.webContents.capturePage()).toPNG();
+      for (let tries = 0; previous && png.equals(previous) && tries < maxRecaptures; tries++) {
+        await run(frames, `warn-fade ${theme} repainted (re-capture ${tries + 1} of ${maxRecaptures})`);
+        png = (await win.webContents.capturePage()).toPNG();
+      }
+      await writeEvidence(new URL(files[i], reportsDir), png); previous = png;
     }
   } finally {
     await run(`(() => { const html = document.documentElement; ${JSON.stringify(ids)}.forEach((id, i) => { document.getElementById(id).hidden = ${JSON.stringify(before.hidden)}[i]; });

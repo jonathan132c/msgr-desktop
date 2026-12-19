@@ -9,7 +9,7 @@
 // name, and the decrypted profile picture painted with putImageData, else the name's initials), the state line, Accept for an
 // incoming call (the preload's trusted listener, ONE call:trusted-accept), the Mute microphone toggle (aria-pressed; trusted, ONE call.mute) once connecting, End (Decline while it
 // rings; trusted, ONE call.end), which also dismisses an ended card. Each state line is said once in #call-live (a ringing one with the caller's name). iOS
-// CallPresenter's copy where iOS has it; the rest is desktop-proposed (contracts/msgr-15-9-desktop.yaml copy). No SDP, ICE,
+// CallPresenter's copy where iOS has it (Call is disabled while a call is live, except an outgoing call's recoverable states: mic-denied and relay-unavailable, MSGR-11.272-DESKTOP); the rest is desktop-proposed (contracts/msgr-15-9-desktop.yaml copy). No SDP, ICE,
 // aci or key ever reaches this script; nothing is stored or logged.
 // MSGR-15.10-DESKTOP: video. #call-video (Video call, beside Call) is placed by the preload's trusted listener like Call; once the
 // media is connecting the card shows #call-video-area (the region the private media host's view is drawn over: this script only
@@ -36,6 +36,9 @@
   const ended = Object.freeze({ hangup: 'Call ended', 'peer-hangup': 'Call ended', timeout: 'No answer', busy: 'Busy', unlinked: 'Call ended: this computer was unlinked',
     'failed-signal': 'Couldn’t reach them. Try again.', 'failed-media': 'The call couldn’t connect securely.' });
   const active = new Set(['fetching-relay', 'requesting-mic', 'calling', 'ringing', 'connecting', 'in-call', 'signaling-reconnecting', 'mic-denied', 'mic-off', 'relay-unavailable']);
+  // MSGR-11.272-DESKTOP nit 1: mirrors call.ts (`retryable`): place() accepts these states for an OUTGOING call (`retryable.has(state) && !incoming`;
+  // MSGR-15.10-DESKTOP added mic-off).
+  const retryable = new Set(['mic-denied', 'mic-off', 'relay-unavailable']);
   const inMedia = new Set(['connecting', 'in-call', 'signaling-reconnecting']);
   let shown = { state: 'idle', reason: '', revision: -1, video: false, camera: 'off', cameraRef: '' }, peerRevision = -1, said = '', heard = null, painted = '', asking = false, timer = null, ticks = 0;
   let listed = [];
@@ -47,8 +50,10 @@
   const syncPlace = () => {
     const ref = selectedDirect();
     place.hidden = ref === null;
-    place.disabled = active.has(shown.state);
-    if (placeVideo) { placeVideo.hidden = ref === null; placeVideo.disabled = active.has(shown.state); }
+    // MSGR-11.272-DESKTOP nit 1: an outgoing call stopped at a recoverable state re-enables Call (and Video call), so the card's "try again"
+    // copy is actionable (main's place() accepts it); an incoming one keeps Call disabled, its retry is Accept (main refuses place while incoming).
+    place.disabled = active.has(shown.state) && !(retryable.has(shown.state) && shown.incoming !== true);
+    if (placeVideo) { placeVideo.hidden = ref === null; placeVideo.disabled = place.disabled; }
   };
   /** The cameras listed for THIS call: one row per listed camera, the call's own camera checked (never Settings' choice). */
   function paintCameras() {

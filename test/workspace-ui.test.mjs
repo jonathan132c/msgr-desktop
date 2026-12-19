@@ -335,9 +335,15 @@ test('the composer is the workspace\'s one multi-line field (MSGR-14.1-DESKTOP; 
     '<input id="group-create-filter" class="group-search-field" type="search" autocomplete="off" spellcheck="false" placeholder="Search name or username" aria-label="Search name or username" aria-controls="group-create-list">',
     '<input id="search-field" class="list-search-field" type="search" placeholder="Search on this device" aria-label="Search on this device" autocomplete="off" spellcheck="false" aria-controls="search-results">',
     '<input id="chat-search-field" class="chat-search-field" type="search" placeholder="Search in this chat" aria-label="Search in this chat" autocomplete="off" spellcheck="false">',
+    // MSGR-18.6-DESKTOP: the contact profile's nickname field (contact-profile.js; saved in main, synced sealed to own devices only).
+    '<input id="nickname-field" class="cp-input" type="text" autocomplete="off" spellcheck="false" aria-describedby="nickname-count">',
     // MSGR-15.3-DESKTOP: a group's name / description in the details panel's edit (groups.js; shown only for canEdit, sealed in main).
     '<input id="group-edit-name" class="group-field" type="text" maxlength="4096" autocomplete="off" spellcheck="false">',
     '<input id="group-edit-about" class="group-field" type="text" maxlength="4096" autocomplete="off" spellcheck="false">',
+    // MSGR-15.5-DESKTOP: the admin's invite link, read-only and shown only while this computer minted an enabled link (group-invite.js).
+    '<input id="group-invite-link" class="group-field" type="text" readonly spellcheck="false" aria-labelledby="group-invite-title" hidden>',
+    // MSGR-23.7-DESKTOP: the story viewer's Reply field (story-viewer.js; the text leaves only through stories.reply, sealed 1:1 to the story's author).
+    '<input id="story-reply" class="dsv-reply-field" type="text" autocomplete="off" spellcheck="true" maxlength="4096" aria-label="Reply to this story" placeholder="Reply…" aria-keyshortcuts="R">',
     // MSGR-12.13-DESKTOP: onboarding's username field (onboarding.js; the nickname leaves only through onboarding.username to
     // the main process, which asks the server; shown only in the onboarding view).
     '<input id="onboarding-name" class="onboarding-input" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="onboarding-help">',
@@ -359,9 +365,14 @@ test('the composer is the workspace\'s one multi-line field (MSGR-14.1-DESKTOP; 
     '<input id="profile-edit-first" class="profile-edit-input" type="text" autocomplete="given-name">',
     '<input id="profile-edit-last" class="profile-edit-input" type="text" autocomplete="family-name">',
     '<input id="profile-edit-about" class="profile-edit-input" type="text" maxlength="140" placeholder="Floor 3 rep, coffee person">',
+    // MSGR-15.5-DESKTOP: Join with link's invite link field (group-invite.js; labelled by its <label for>, leaves only through
+    // groups.join to the main process, which parses it strictly before any request).
+    '<input id="group-join-link" class="group-field" type="text" maxlength="512" autocomplete="off" spellcheck="false" aria-describedby="group-join-note">',
     // MSGR-15.6-DESKTOP: Add members' local name filter (groups-add.js; filters the offered names on this computer, never sent), in the page-level dialog.
     '<input id="group-add-filter" class="group-search-field" type="search" autocomplete="off" spellcheck="false" placeholder="Search name or username" aria-label="Search name or username" aria-controls="group-add-list">',
-    '<input id="story-media-file" type="file" accept="image/*,video/*" hidden>',
+    // MSGR-23.21-DESKTOP: New story's caption field (story-compose.js; Photo / Video, hidden until media is picked, leaves only through stories.postMedia).
+    // The legacy <input type="file"> (story-media-file) is removed: the OS file dialog opens in the main process.
+    '<input id="story-media-caption" class="story-media-caption" type="text" maxlength="200" autocomplete="off" placeholder="Add a caption" aria-label="Caption" hidden>',
     // MSGR-23.20-DESKTOP: New story's link field (story-compose.js; https only, leaves only through stories.post to the main process).
     '<input id="story-link-input" class="story-link-input" type="url" placeholder="Paste an https link" aria-label="Link address" aria-describedby="story-link-note">',
     // MSGR-23.22-DESKTOP: New custom list's name field (story-compose.js; a list's own name, leaves only through stories.createList to the main process).

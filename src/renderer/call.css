@@ -7,7 +7,8 @@
    header's Call control (#call-place) is the artboard's accent call button itself (Desktop.dc.html:60, workspace.css
    .button-accent, its disabled look workspace.css .button-accent:disabled); End is the destructive warn fade (tokens.css
    --color-warn-fade, the iOS call's End); a resting Mute rests on --color-neutral-fade (MSGR-27.6-DESKTOP) and a pressed Mute takes the
-   accent fade with its on-accent ink (MSGR-27.16-DESKTOP; far from the neutral fade in both themes, so a sighted user sees Mute is on). */
+   accent fade with its on-accent ink (MSGR-27.16-DESKTOP; far from the neutral fade in both themes, so a sighted user sees Mute is on)
+   plus a check glyph (MSGR-11.272-DESKTOP nit 2); the ended card's Close rests on the neutral fade (nit 3). */
 :root {
   --call-name-size: 1.0625rem;  /* Desktop.dc.html:56 the header title (17 px at the 16 px base, so it follows the OS text size) */
   --call-state-size: 0.8125rem; /* Desktop.dc.html:57 the header subtitle (13 px at the 16 px base) */
@@ -35,7 +36,14 @@
 .call-button { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-control);
   background: var(--color-neutral-fade); color: var(--color-text); font: inherit; font-weight: var(--call-name-weight); cursor: pointer; }
 .call-button[aria-pressed="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
+/* MSGR-11.272-DESKTOP nit 2: colour alone must not say "muted" (WCAG 1.4.1), so a pressed Mute also shows a check glyph. Named gap: no
+   DesktopCall artboard draws it, so it is the platform check mark (U+2713) and no token value is invented. The CSS alt text is empty:
+   the accessible name stays the ONE fixed "Mute microphone" and aria-pressed alone carries the state (call.js). press.css owns ::after. */
+.call-button[aria-pressed="true"]::before { content: "\2713" / ""; margin-inline-end: var(--space-1); }
 .call-end { background: var(--color-warn-fade); color: var(--color-on-warn); }
+/* MSGR-11.272-DESKTOP nit 3: the ended card's button reads Close (call.js writes data-state="ended"): dismissing is not destructive, so it
+   rests on the neutral fade of a resting .call-button, not the warn fade. End and Decline keep the warn fade. */
+.call-panel[data-state="ended"] .call-end { background: var(--color-neutral-fade); color: var(--color-text); }
 .call-place { flex-shrink: 0; }
 /* The always-present polite status region: read, never seen (clipped, as the workspace's other live regions). */
 .call-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

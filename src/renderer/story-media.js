@@ -1,18 +1,19 @@
 'use strict';
+// The My story row's preview and the own-story viewer (MSGR-23.19-DESKTOP). MSGR-23.21-DESKTOP removed this script's file picker, its
+// FileReader staging and its stories.postMedia call: a photo or video is now picked, read, sanitized and posted by the main process
+// through story-compose.js's Photo / Video tabs, so this script holds no file, path or bytes-to-send. Its early-return guard depends ONLY
+// on the own-story nodes below (a missing picker node must never silently stop the preview and the viewer).
 (() => {
   const by = (id) => document.getElementById(id);
-  const pick = by('stories-photos'), input = by('story-media-file'), mine = by('stories-mine');
-  const compose = by('story-media-compose'), preview = by('story-media-preview'), progress = by('story-media-progress');
-  const post = by('story-media-post'), cancel = by('story-media-cancel');
+  const mine = by('stories-mine');
   const viewer = by('story-own-viewer'), stage = by('story-own-stage'), previous = by('story-own-previous'), next = by('story-own-next');
   const thumbnail = by('story-own-thumbnail');
   const info = mine?.querySelector('.stories-mine-sub');
   const emptyInfo = info?.textContent;
   // MSGR-23.19-DESKTOP: window.msgr is read at each call (as story-compose.js does), never captured once at load.
   const bridge = { invoke: async (...args) => window.msgr.invoke(...args) };
-  if (!pick || !input || !mine || !compose || !viewer || !thumbnail || !info) return;
-  const sizeCap = 100 * 1024 * 1024, chunk = 3 * 1024 * 1024;
-  let selected = null, staged = '', posting = false, count = 0, index = 0, version = 0, thumbnailRevision = null;
+  if (!mine || !viewer || !thumbnail || !info) return;
+  let count = 0, index = 0, version = 0, thumbnailRevision = null;
   const urls = new Map();
   const clear = (container) => {
     if (urls.has(container)) URL.revokeObjectURL(urls.get(container));
@@ -76,65 +77,6 @@
       latest?.bytes?.fill(0);
     }
   };
-  const closeCompose = () => {
-    if (posting) return;
-    compose.close();
-  };
-  const openPicker = (event) => { if (event.isTrusted && !posting) input.click(); };
-  pick.addEventListener('click', openPicker);
-  input.addEventListener('change', () => {
-    selected = input.files?.[0] ?? null;
-    input.value = '';
-    if (!selected) return;
-    staged = '';
-    progress.textContent = '';
-    if (!/^(image|video)\//.test(selected.type) || selected.size > sizeCap) {
-      selected = null;
-      progress.textContent = 'Choose a photo or video up to 100 MB';
-    }
-    post.disabled = !selected;
-    if (selected) render(preview, selected, selected.type, true);
-    compose.showModal();
-  });
-  const encode = (part) => new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(',')[1]);
-    reader.onerror = reject;
-    reader.readAsDataURL(part);
-  });
-  const stageFile = async (file) => {
-    const opened = await bridge.invoke('attachments.begin', { name: file.name, type: file.type, size: file.size });
-    if (opened.state !== 'open') return '';
-    for (let at = 0; at < file.size; at += chunk) {
-      await bridge.invoke('attachments.append', { ref: opened.ref, bytes: await encode(file.slice(at, at + chunk)) });
-    }
-    return opened.ref;
-  };
-  post.addEventListener('click', async (event) => {
-    if (!event.isTrusted || posting || !selected) return;
-    posting = true;
-    post.disabled = true;
-    cancel.disabled = true;
-    progress.textContent = 'Preparing media…';
-    try {
-      staged ||= await stageFile(selected);
-      if (!staged) throw new Error('media unavailable');
-      progress.textContent = 'Posting to My story…';
-      const result = await bridge.invoke('stories.postMedia', { ref: staged, audience: 'my-story' });
-      if (result.state !== 'posted') throw new Error('post unsuccessful');
-      compose.close();
-      void refreshCount();
-    } catch {
-      progress.textContent = 'Couldn’t post the story. Try again.';
-    } finally {
-      posting = false;
-      post.disabled = !selected;
-      cancel.disabled = false;
-    }
-  });
-  cancel.addEventListener('click', closeCompose);
-  compose.addEventListener('cancel', (event) => { if (posting) event.preventDefault(); });
-  compose.addEventListener('close', () => { selected = null; staged = ''; clear(preview); });
   const showOwn = async (at) => {
     const revision = ++version;
     clear(stage);
@@ -167,11 +109,8 @@
   by('story-own-close').addEventListener('click', () => viewer.close());
   viewer.addEventListener('close', () => { version++; clear(stage); mine.focus(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { viewer.close(); clearThumbnail(); clear(preview); }
-    else {
-      if (compose.open && selected) render(preview, selected, selected.type, true);
-      void refreshCount();
-    }
+    if (document.hidden) { viewer.close(); clearThumbnail(); }
+    else void refreshCount();
   });
   const poll = () => { void refreshCount().finally(() => setTimeout(poll, 1000)); };
   poll();

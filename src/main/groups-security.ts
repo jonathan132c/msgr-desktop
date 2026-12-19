@@ -26,6 +26,14 @@ export const groupCapabilities = Object.freeze({
   'groups.addCandidates': Object.freeze({ request: Object.freeze({ ref: s }),
     response: Object.freeze({ schemaVersion: n, found: b, allowed: b, count: n, rows: 'addRows' }) }),
   'groups.addMembers': Object.freeze({ request: Object.freeze({ ref: s, refs: s }), response: Object.freeze({ schemaVersion: n, state: s, notice: s }) }),
+  // MSGR-15.5-DESKTOP (groups-invite-boundary.ts): the invite link row, create / reset / disable, the approval switch, Approve / Refuse
+  // of a pending joiner and Join with link; appended after groups.addMembers so they land last in the registry.
+  'groups.invite': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, found: b, manage: b, enabled: b, approval: b, link: s }) }),
+  'groups.inviteSet': Object.freeze({ request: Object.freeze({ ref: s, action: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
+  'groups.inviteApproval': Object.freeze({ request: Object.freeze({ ref: s, on: b }), response: Object.freeze({ schemaVersion: n, state: s }) }),
+  'groups.approve': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
+  'groups.refuse': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
+  'groups.join': Object.freeze({ request: Object.freeze({ link: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
 } as const);
 type GroupChange = { schemaVersion: number; state: string };
 type MemberRowView = Readonly<{ name: string; role: string; memberRef: string; mine: boolean }>;
@@ -78,6 +86,12 @@ export interface GroupsContract {
   'groups.disband': { request: { ref: string }; response: GroupChange };
   'groups.addCandidates': { request: { ref: string }; response: { schemaVersion: number; found: boolean; allowed: boolean; count: number; rows: readonly AddRowView[] } };
   'groups.addMembers': { request: { ref: string; refs: string }; response: { schemaVersion: number; state: string; notice: string } };
+  'groups.invite': { request: { ref: string }; response: { schemaVersion: number; found: boolean; manage: boolean; enabled: boolean; approval: boolean; link: string } };
+  'groups.inviteSet': { request: { ref: string; action: string }; response: GroupChange };
+  'groups.inviteApproval': { request: { ref: string; on: boolean }; response: GroupChange };
+  'groups.approve': { request: { ref: string; memberRef: string }; response: GroupChange };
+  'groups.refuse': { request: { ref: string; memberRef: string }; response: GroupChange };
+  'groups.join': { request: { link: string }; response: GroupChange };
 }
 const memberChange = ['saved', 'unchanged', 'forbidden', 'stale', 'invalid', 'offline', 'unavailable'];
 /** The closed state words each channel may answer. */
@@ -88,7 +102,10 @@ export const groupStates: Readonly<Record<string, readonly string[]>> = Object.f
   'groups.setRole': memberChange, 'groups.remove': memberChange, 'groups.setPermission': memberChange,
   'groups.leave': ['left', 'admins', 'stale', 'offline', 'unavailable'],
   'groups.disband': ['disbanded', 'forbidden', 'offline', 'gone', 'unavailable'],
-  'groups.addMembers': ['added', 'forbidden', 'stale', 'invalid', 'offline', 'unavailable'] });
+  'groups.addMembers': ['added', 'forbidden', 'stale', 'invalid', 'offline', 'unavailable'],
+  'groups.inviteSet': ['saved', 'forbidden', 'offline', 'gone', 'unavailable'],
+  'groups.inviteApproval': memberChange, 'groups.approve': memberChange, 'groups.refuse': memberChange,
+  'groups.join': ['joined', 'pending', 'expired', 'full', 'invalid', 'offline', 'unavailable'] });
 /** groups-codec.ts permissionKeys / permissionLevels (msgr-server GROUP_PERMISSION_KEYS / PERMISSION_LEVELS), as IPC words. */
 const permissionWords = ['addMembers', 'sendMessages', 'editInfo', 'pinMessages'], levelWords = ['admins', 'members'];
 const levelsOk = (v: unknown) => typeof v === 'string' && /^(admins|members)( (admins|members)){3}$/.test(v);
@@ -107,13 +124,19 @@ export function groupRequestOk(channel: string, payload: Record<string, unknown>
   if (channel === 'groups.setRole') return ref(payload.ref) && ref(payload.memberRef) && ['admin', 'member'].includes(payload.role as string);
   if (channel === 'groups.remove') return ref(payload.ref) && ref(payload.memberRef);
   if (channel === 'groups.setPermission') return ref(payload.ref) && permissionWords.includes(payload.permission as string) && levelWords.includes(payload.level as string);
-  if (channel === 'groups.leave' || channel === 'groups.disband' || channel === 'groups.addCandidates') return ref(payload.ref);
+  if (channel === 'groups.leave' || channel === 'groups.disband' || channel === 'groups.addCandidates' || channel === 'groups.invite') return ref(payload.ref);
   if (channel === 'groups.addMembers') {
     const refs = typeof payload.refs === 'string' ? payload.refs.split(' ') : [];
     return ref(payload.ref) && refs.length >= 1 && refs.length < 1000 && refs.every(ref) && new Set(refs).size === refs.length;
   }
+  if (channel === 'groups.inviteSet') return ref(payload.ref) && ['create', 'reset', 'disable'].includes(payload.action as string);
+  if (channel === 'groups.inviteApproval') return ref(payload.ref) && typeof payload.on === 'boolean';
+  if (channel === 'groups.approve' || channel === 'groups.refuse') return ref(payload.ref) && ref(payload.memberRef);
+  if (channel === 'groups.join') return bounded(payload.link, 512);
   return true;
 }
+/** MSGR-15.5-DESKTOP: a shown invite link is exactly https://<host>/g/<32 lowercase hex>, at most 512 characters. */
+const shownLink = (v: unknown) => typeof v === 'string' && v.length <= 512 && /^https:\/\/[^/?#\s]+\/g\/[0-9a-f]{32}$/.test(v);
 /** Response bounds: schema version 1, a closed state word, bounded strings, the info's closed picture / role words. */
 export function groupResponseOk(channel: string, value: Record<string, unknown>): boolean {
   if (value.schemaVersion !== 1) return false;
@@ -138,6 +161,12 @@ export function groupResponseOk(channel: string, value: Record<string, unknown>)
     const count = value.count as number, rows = value.rows as readonly unknown[];
     return value.found === true && value.allowed === true ? count === rows.length : value.found === true ? value.allowed === false && count === 0 && rows.length === 0
       : value.allowed === false && count === 0 && rows.length === 0;
+  }
+  // MSGR-15.5-DESKTOP: a found:false invite answer is wholly empty; `link` is '' unless this account manages the group AND a link is
+  // enabled (an enabled link only for an admin); a shown link is always this server's shape.
+  if (channel === 'groups.invite') {
+    if (value.found !== true) return value.found === false && value.manage === false && value.enabled === false && value.approval === false && value.link === '';
+    return (value.enabled !== true || value.manage === true) && (value.link === '' || (value.manage === true && value.enabled === true && shownLink(value.link)));
   }
   if (!groupStates[channel]?.includes(value.state as string)) return false;
   // The notice is the "You added ..." sentence on `added` and nothing else.

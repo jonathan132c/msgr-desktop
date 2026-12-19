@@ -9,6 +9,7 @@ import { appearanceBoundary } from '../dist/main/appearance-boundary.js';
 import { storiesBoundary } from '../dist/main/stories-boundary.js';
 import { storyListsBoundary } from '../dist/main/story-lists-boundary.js';
 import { storyGroupsBoundary } from '../dist/main/story-groups-boundary.js';
+import { createStoryPick } from '../dist/main/story-media-pick.js';
 import { createChatActions } from '../dist/main/chat-actions.js';
 import { chatActionsBoundary } from '../dist/main/chat-actions-boundary.js';
 import { createChatFolders } from '../dist/main/chat-folders.js';
@@ -51,6 +52,8 @@ import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
 import { groupsBoundary } from '../dist/main/groups-boundary.js';
 import { groupMembersBoundary } from '../dist/main/groups-members-boundary.js';
 import { groupDisbandBoundary } from '../dist/main/group-disband-boundary.js';
+import { storyViewerBoundary } from '../dist/main/stories-viewer-boundary.js';
+import { groupInviteBoundary } from '../dist/main/groups-invite-boundary.js';
 import { pinsBoundary } from '../dist/main/pins-boundary.js';
 import { createMessageSearch } from '../dist/main/search.js';
 import { searchBoundary } from '../dist/main/search-boundary.js';
@@ -73,6 +76,7 @@ import { voiceRecordBoundary } from '../dist/main/voice-record-boundary.js';
 import { createVoiceRecorder } from '../dist/main/voice-record.js';
 import { callDevicesBoundary } from '../dist/main/call-devices-boundary.js'; // MSGR-15.14-DESKTOP
 import { screenshotBoundary } from '../dist/main/screenshot-boundary.js'; // MSGR-33.11-DESKTOP
+import { nicknameBoundary } from '../dist/main/nickname-boundary.js'; // MSGR-18.6-DESKTOP
 import { createCallDevices } from '../dist/main/call-devices.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
@@ -150,6 +154,9 @@ const appearanceHandlers = appearanceBoundary(() => createAppearance({ store: ()
 const storiesHandlers = storiesBoundary(() => null);
 const storyListsHandlers = storyListsBoundary(() => null); // MSGR-23.22-DESKTOP: the custom-list channels (a separate table)
 const storyGroupsHandlers = storyGroupsBoundary(() => null); // MSGR-23.10-DESKTOP: the group-audience channels (a separate table)
+// MSGR-23.21-DESKTOP: the story pick's three channels (a separate table); with no store nothing is picked and nothing is previewed or dropped.
+const storyPickHandlers = createStoryPick({ dialogs: () => ({ pick: async () => null, saveTo: async () => null }), read: async () => null, attachments: () => null,
+  media: { prepare: async () => { throw new Error('unused'); } }, video: () => ({ load: async () => { throw new Error('unused'); }, stop() {} }), allowed: () => false, store: () => null }).handlers;
 
 test('MSGR-15.7-DESKTOP: on an unlinked computer chats.blockStatus is unknown, Block / Unblock are done: false (unavailable), a malformed ref refuses whole', async () => {
   const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
@@ -207,7 +214,7 @@ test('MSGR-15.9-DESKTOP: on an unlinked computer call.status is unlinked, place 
   const entry = 'file:///app/dist/renderer/index.html';
   // trustedCall: call.place / call.accept as the preload's trusted routes deliver them (calls-capability.test.mjs pins the refusal).
   const call = (channel, payload) => dispatchCapability(callHandlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall: true });
-  assert.deepEqual(await call('call.status', {}), { schemaVersion: 1, state: 'unlinked', reason: '', incoming: false, muted: false, revision: 0, video: false, camera: 'off', remoteVideo: false, cameraRef: '' });
+  assert.deepEqual(await call('call.status', {}), { schemaVersion: 1, state: 'unlinked', reason: '', incoming: false, muted: false, ringback: false, revision: 0, video: false, camera: 'off', remoteVideo: false, cameraRef: '' });
   assert.deepEqual(await call('call.place', { ref: 'a'.repeat(32), video: false }), { schemaVersion: 1, placed: false, state: 'unlinked' });
   // MSGR-15.10-DESKTOP: no call service = nothing to place, switch or draw; a malformed ref or rectangle refuses whole.
   assert.deepEqual(await call('call.place', { ref: 'a'.repeat(32), video: true }), { schemaVersion: 1, placed: false, state: 'unlinked' });
@@ -239,6 +246,30 @@ test('MSGR-15.4-DESKTOP: on an unlinked computer the member channels answer not 
   assert.deepEqual(await call('groups.leave', { ref }), { schemaVersion: 1, state: 'unavailable' });
   await assert.rejects(call('groups.setRole', { ref, memberRef, role: 'owner' }), /capability refused/);
   await assert.rejects(call('groups.setPermission', { ref, permission: 'sendMessages', level: 'everyone' }), /capability refused/);
+});
+
+// MSGR-23.13-DESKTOP: the story viewer with no service composed (unlinked): nothing found, marked, fetched or opened.
+const storyViewerHandlers = storyViewerBoundary(() => null);
+
+test('MSGR-23.21-DESKTOP: on an unlinked computer (no store) the story pick opens no dialog, previews nothing as protected and drops nothing', async () => {
+  const ref = 'a'.repeat(32);
+  const entry = 'file:///app/dist/renderer/index.html';
+  const call = (channel, payload) => dispatchCapability(storyPickHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('stories.pickMedia', { kind: 'photo' }), { schemaVersion: 1, state: 'unavailable', ref: '', kind: 'photo', note: '' });
+  assert.deepEqual(await call('stories.mediaPreview', { ref }), { schemaVersion: 1, state: 'protected', width: 0, height: 0, rgba: '' });
+  assert.deepEqual(await call('stories.dropMedia', { ref }), { schemaVersion: 1, done: false });
+  await assert.rejects(call('stories.pickMedia', { kind: 'audio' }), /capability refused/);
+});
+
+test('MSGR-23.13-DESKTOP: on an unlinked computer the story viewer finds nothing and marks, fetches or opens nothing; a malformed ref refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
+  const call = (channel, payload) => dispatchCapability(storyViewerHandlers, { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('stories.open', { ref }), { schemaVersion: 1, found: false, name: '', count: 0, start: 0 });
+  assert.equal((await call('stories.view', { ref, index: 0 })).found, false);
+  assert.deepEqual(await call('stories.markViewed', { storyRef: ref }), { schemaVersion: 1, done: false });
+  assert.deepEqual(await call('stories.media', { storyRef: ref }), { schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '' });
+  assert.deepEqual(await call('stories.openLink', { storyRef: ref }), { schemaVersion: 1, opened: false });
+  await assert.rejects(call('stories.open', { ref: 'not-a-ref' }), /capability refused/);
 });
 
 test('MSGR-15.3-DESKTOP: on an unlinked computer groups answer unavailable / not found; a malformed ref or picture refuses whole', async () => {
@@ -310,9 +341,13 @@ test('the boundary tables and inline disband handlers cover the capability regis
     actionsHandlers, previewHandlers, reactionsHandlers, pinsHandlers, timersHandlers, reportHandlers, deleteHandlers, usernameHandlers, blockHandlers, aboutHandlers, backupsHandlers,
     appearanceHandlers, voiceHandlers, voiceRecordBoundary(createVoiceRecorder({ allowed: () => false })),
     storiesHandlers, storyListsHandlers, storyGroupsHandlers, privacyHandlers, notifyHandlers, profileHandlers, profileEditHandlers, groupsHandlers, groupMembersHandlers, groupDisbandHandlers,
+    groupInviteBoundary(() => null, () => null), // MSGR-15.5-DESKTOP: the six invite channels
     callHandlers, callDevicesBoundary(createCallDevices({ store: () => null, allowed: () => false, list: () => undefined, ask: async () => false,
       acquire: () => ({ dispose: () => undefined }), timer: () => () => undefined }), () => false),
-    screenshotBoundary(() => null)].map((table) => Object.keys(table)); // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set
+    screenshotBoundary(() => null), // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set
+    nicknameBoundary(() => null), // MSGR-18.6-DESKTOP: nicknames.status / nicknames.set
+    storyPickHandlers, // MSGR-23.21-DESKTOP: stories.pickMedia / mediaPreview / dropMedia (story-media-pick.ts)
+    storyViewerHandlers].map((table) => Object.keys(table)); // MSGR-23.13-DESKTOP: the story viewer
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   const disbandHandlers = Array.from(main.matchAll(/^\s+'([^']+)': (?:async )?\(\{ ref \}\) => .*conversationDisbands\./gm), (match) => match[1]);
   assert.deepEqual(disbandHandlers, ['chats.disbandAllowed', 'chats.disband']);

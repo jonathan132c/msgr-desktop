@@ -1,0 +1,563 @@
+# MSGR-23.21-DESKTOP pre-fix red run.
+# Base: abff64f (git archive); overlaid tests only: test/story-media-pick.test.mjs, test/story-media-post.test.mjs, test/story-media-compose-ui.test.mjs, test/story-media-contract.test.mjs, test/fixtures/settings/dom.mjs, test/fixtures/settings/settings-ui.mjs, test/fixtures/messages/harness.mjs, test/fixtures/stories/post-harness.mjs, test/fixtures/stories/story-compose-ui.mjs, test/fixtures/stories/pick-harness.mjs, test/fixtures/stories/video-host.mjs, test/fixtures/attachments/harness.mjs, test/fixtures/attachments/exif-fixtures.mjs.
+# Command: node --test test/story-media-pick.test.mjs test/story-media-post.test.mjs test/story-media-compose-ui.test.mjs test/story-media-contract.test.mjs (exit 1)
+# Receipt rule: written only because the base build succeeded AND each of these 30 named acceptance tests failed on it (assertion or refusal, not an import):
+#   MSGR-23.21 AC1: the header shows Text, Photo, Video tabs
+#   MSGR-23.21 AC1: stories.pickMedia opens the dialog in main
+#   MSGR-23.21 AC1: the OS dialog filters are Images
+#   MSGR-23.21 AC1: a ref staged through the chat
+#   MSGR-23.21 AC1: stories.mediaPreview asks protection FIRST
+#   MSGR-23.21 AC1: a trusted Choose click sends exactly ONE stories.pickMedia
+#   MSGR-23.21 AC1: the renderer holds no filesystem or network capability
+#   MSGR-23.21 AC1: the photo preview is wiped while the page is hidden
+#   MSGR-23.21 AC2: a picked GPS-EXIF JPEG is staged sanitized
+#   MSGR-23.21 AC2: a picked GPS-EXIF JPEG uploads with no location
+#   MSGR-23.21 AC2: a 31 s video answers tooLong
+#   MSGR-23.21 AC2: a 31 s video shows the main-process note
+#   MSGR-23.21 AC2: the probe's failure modes stay distinct
+#   MSGR-23.21 AC2: a photo past the image cap
+#   MSGR-23.21 AC3: a picked image to My story with three accepted recipients uploads once
+#   MSGR-23.21 AC4: Photo and Video with no picked media keep Post disabled
+#   MSGR-23.21 AC4: the caption accepts at most 200 characters
+#   MSGR-23.21 AC4: a caption of 201 code units is refused
+#   MSGR-23.21 AC4: a picked image or video, with or without a caption, asks Discard this story?
+#   MSGR-23.21 AC5: a relay refusal keeps the dialog
+#   MSGR-23.21 AC5: a relay refusal keeps the pending media and caption
+#   MSGR-23.21 AC5: the same pick with another caption is a NEW story
+#   MSGR-23.21 AC5: an UPLOAD failure and an ENVELOPE failure are distinct
+#   MSGR-23.21 AC5: a send stalled past storySendDeadlineMs fails
+#   MSGR-23.21 AC6: encodeMediaStory reproduces the story-photo-group vector byte for byte
+#   MSGR-23.21 AC6: encodeMediaStory throws on anything a receiver would drop whole
+#   MSGR-23.21 AC6: the contract records still declare the story send side
+#   MSGR-23.21 AC6: no log line carries attachment data
+#   MSGR-23.21 AC7: a 409 device mismatch refreshes Alice
+#   MSGR-23.21 AC7: a 410 stale device is re-sealed
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted.
+✖ MSGR-23.21 AC1: the header shows Text, Photo, Video tabs, Text selected, as the artboard's segmented control (6.361083ms)
+✖ MSGR-23.21 AC1: a trusted Choose click sends exactly ONE stories.pickMedia and the dialog is the main process's; the photo preview is painted from stories.mediaPreview (3.637917ms)
+✖ MSGR-23.21 AC1: the renderer holds no filesystem or network capability: no global of that kind is looked up across open, tab, choose, caption and post (3.565667ms)
+✖ MSGR-23.21: every id in index.html is unique (a caption field once shadowed the story viewer's #story-caption, so its photo caption never showed) (1.109458ms)
+✖ MSGR-23.21 AC4: Photo and Video with no picked media keep Post disabled; a picked photo then switching to Video is still disabled; Text keeps its blank-text rule (2.284ms)
+✖ MSGR-23.21 AC4: the caption accepts at most 200 characters, and the posted payload's caption is at most 200 (1.879708ms)
+✖ MSGR-23.21 AC4: a picked image or video, with or without a caption, asks Discard this story? on Esc and on Cancel; Keep editing keeps it; Discard sends ONE stories.dropMedia (2.03375ms)
+✖ MSGR-23.21 AC2: a 31 s video shows the main-process note and picks nothing; the next pick clears it; other refusals pick nothing and show no invented copy (1.995375ms)
+✖ MSGR-23.21 AC5: a relay refusal keeps the dialog, the picture and the caption with the note; the accepted retry closes it (2.533458ms)
+✖ MSGR-23.21 AC1: the photo preview is wiped while the page is hidden and asked again when it shows, never painted while protected (2.114042ms)
+✖ MSGR-23.21: on Photo and Video a group row is hidden and aria-disabled and a selected group falls back to My story; the Text tab offers it again (5.387334ms)
+✖ MSGR-23.21 AC6: encodeMediaStory reproduces the story-photo-group vector byte for byte, and decodes through the producer's own reading rules (1.77675ms)
+✖ MSGR-23.21 AC6: encodeMediaStory throws on anything a receiver would drop whole (0.317167ms)
+✖ MSGR-23.21 AC6: the contract records still declare the story send side and its media variant, and own the three pick channels (1.670917ms)
+✖ MSGR-23.21 AC6: no log line carries attachment data, captions, names or keys, across pick, post, refusal and retry (621.015333ms)
+✖ MSGR-23.21 AC1: stories.pickMedia opens the dialog in main and returns only an opaque ref (505.171083ms)
+✖ MSGR-23.21 AC1: the OS dialog filters are Images (jpg, jpeg, png) and Videos (mp4, m4v, mov); the chat's own pickers are unchanged (1.454125ms)
+✖ MSGR-23.21 AC1: a ref staged through the chat's attachments.begin / append is never the pick's: only the dialog path mints refs (329.111708ms)
+✖ MSGR-23.21 AC2: a picked GPS-EXIF JPEG is staged sanitized (no location bytes), and a refusal / worker failure keeps its own state (276.783917ms)
+✖ MSGR-23.21 AC2: a 31 s video answers tooLong with the main-process note; nothing is staged, nothing uploaded; the 30 000 / 30 001 ms boundary (287.702084ms)
+✖ MSGR-23.21 AC2: the probe's failure modes stay distinct: a host decode refusal is unsupported, a crash or a missed deadline is failed (309.290084ms)
+✖ MSGR-23.21 AC2: a photo past the image cap and a video past the 100 MiB cap are tooLarge before anything is read (288.290875ms)
+✖ MSGR-23.21: a cancelled dialog answers none and keeps the earlier pick; a pick asked while one is open is unavailable (single flight) (300.549084ms)
+✖ MSGR-23.21: a newer pick drops the earlier one; stories.dropMedia and clear() release the pinned slot (313.128ms)
+✖ MSGR-23.21 R5: chat attachments keep working while a story pick holds its slot; begin() never evicts the pinned stage (295.723041ms)
+✖ MSGR-23.21 AC1: stories.mediaPreview asks protection FIRST and answers the thumbnail only while the window may reveal it (274.467041ms)
+✖ MSGR-23.21 AC3: a picked image to My story with three accepted recipients uploads once and every device envelope carries the same pointer (600.275917ms)
+✖ MSGR-23.21 AC2: a picked GPS-EXIF JPEG uploads with no location and the document carries an attachment and no text (401.16075ms)
+✖ MSGR-23.21 AC4: a caption of 201 code units is refused by the dispatcher and by the poster, with no upload; a blank caption is omitted (394.345375ms)
+✖ MSGR-23.21 R11: a ref staged through attachments.begin / append is refused by stories.postMedia with no upload (the dialog and the 30 s rule cannot be skipped) (405.450875ms)
+✖ MSGR-23.21 AC5: a relay refusal keeps the pending media and caption; the retry reuses the upload and the timestamp and posts to the unreached only (390.526584ms)
+✖ MSGR-23.21 AC5: the same pick with another caption is a NEW story (new timestamp, everyone again) over the SAME upload (417.810666ms)
+✖ MSGR-23.21 AC5: an UPLOAD failure and an ENVELOPE failure are distinct: the retry re-uploads after the first and never after the second (419.501375ms)
+✖ MSGR-23.21 AC5: a send stalled past storySendDeadlineMs fails; poster.clear() drops the pending post, so a retry does not resume it (281.638ms)
+✖ MSGR-23.21 AC7: a 409 device mismatch refreshes Alice's devices, re-sends one envelope per current device with the same pointer and does not upload again (232.341417ms)
+✖ MSGR-23.21 AC7: a 410 stale device is re-sealed under a fresh session and the pointer re-sent without a second upload (232.761542ms)
+✖ MSGR-23.21 R6: six media stories post and their protected own copies expire (227.17175ms)
+✖ MSGR-23.21: a posted pick is spent (its ref is no longer owned) and a group audience is still refused before any upload (236.648875ms)
+✖ MSGR-23.21: encodeMediaStory's document is what a recipient's own codec reads as a story with an attachment and the caption (226.581625ms)
+ℹ tests 39
+ℹ suites 0
+ℹ pass 0
+ℹ fail 39
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4642.46875
+
+✖ failing tests:
+
+test at test/story-media-compose-ui.test.mjs:21:1
+✖ MSGR-23.21 AC1: the header shows Text, Photo, Video tabs, Text selected, as the artboard's segmented control (6.361083ms)
+  TypeError [Error]: Cannot read properties of null (reading 'getAttribute')
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:24:26)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-media-compose-ui.test.mjs:43:1
+✖ MSGR-23.21 AC1: a trusted Choose click sends exactly ONE stories.pickMedia and the dialog is the main process's; the photo preview is painted from stories.mediaPreview (3.637917ms)
+  AssertionError [ERR_ASSERTION]: ONE call, the kind only: no path, name or bytes
+  + actual - expected
+  
+  + []
+  - [
+  -   {
+  -     channel: 'stories.pickMedia',
+  -     payload: {
+  -       kind: 'photo'
+  -     }
+  -   }
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:50:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ { channel: 'stories.pickMedia', payload: [Object] } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-compose-ui.test.mjs:61:1
+✖ MSGR-23.21 AC1: the renderer holds no filesystem or network capability: no global of that kind is looked up across open, tab, choose, caption and post (3.565667ms)
+  TypeError [Error]: Cannot set properties of null (setting 'value')
+      at Object.typeCaption (file://<base>/test/fixtures/stories/story-compose-ui.mjs:164:68)
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:64:24)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-compose-ui.test.mjs:80:1
+✖ MSGR-23.21: every id in index.html is unique (a caption field once shadowed the story viewer's #story-caption, so its photo caption never showed) (1.109458ms)
+  AssertionError [ERR_ASSERTION]: the viewer's caption and the composer's are two nodes
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:86:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/story-media-compose-ui.test.mjs:89:1
+✖ MSGR-23.21 AC4: Photo and Video with no picked media keep Post disabled; a picked photo then switching to Video is still disabled; Text keeps its blank-text rule (2.284ms)
+  AssertionError [ERR_ASSERTION]: photo picked on Photo
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:98:37)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-compose-ui.test.mjs:107:1
+✖ MSGR-23.21 AC4: the caption accepts at most 200 characters, and the posted payload's caption is at most 200 (1.879708ms)
+  TypeError [Error]: Cannot read properties of null (reading 'getAttribute')
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:110:44)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-compose-ui.test.mjs:121:1
+✖ MSGR-23.21 AC4: a picked image or video, with or without a caption, asks Discard this story? on Esc and on Cancel; Keep editing keeps it; Discard sends ONE stories.dropMedia (2.03375ms)
+  TypeError [Error]: Cannot read properties of null (reading 'dataset')
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:125:42)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-compose-ui.test.mjs:149:1
+✖ MSGR-23.21 AC2: a 31 s video shows the main-process note and picks nothing; the next pick clears it; other refusals pick nothing and show no invented copy (1.995375ms)
+  TypeError [Error]: Cannot read properties of null (reading 'textContent')
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:153:41)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-compose-ui.test.mjs:166:1
+✖ MSGR-23.21 AC5: a relay refusal keeps the dialog, the picture and the caption with the note; the accepted retry closes it (2.533458ms)
+  TypeError [Error]: Cannot set properties of null (setting 'value')
+      at Object.typeCaption (file://<base>/test/fixtures/stories/story-compose-ui.mjs:164:68)
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:168:24)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-compose-ui.test.mjs:185:1
+✖ MSGR-23.21 AC1: the photo preview is wiped while the page is hidden and asked again when it shows, never painted while protected (2.114042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:188:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-compose-ui.test.mjs:200:1
+✖ MSGR-23.21: on Photo and Video a group row is hidden and aria-disabled and a selected group falls back to My story; the Text tab offers it again (5.387334ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   false,
+  +   null
+  -   true,
+  -   'true'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-compose-ui.test.mjs:209:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ false, null ],
+    expected: [ true, 'true' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-contract.test.mjs:25:1
+✖ MSGR-23.21 AC6: encodeMediaStory reproduces the story-photo-group vector byte for byte, and decodes through the producer's own reading rules (1.77675ms)
+  AssertionError [ERR_ASSERTION]: byte for byte, padded
+  
+  -1 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-contract.test.mjs:29:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: -1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-contract.test.mjs:47:1
+✖ MSGR-23.21 AC6: encodeMediaStory throws on anything a receiver would drop whole (0.317167ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception: a 201-unit caption
+      at TestContext.<anonymous> (file://<base>/test/story-media-contract.test.mjs:52:98)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at test/story-media-contract.test.mjs:57:1
+✖ MSGR-23.21 AC6: the contract records still declare the story send side and its media variant, and own the three pick channels (1.670917ms)
+  AssertionError [ERR_ASSERTION]: the record's document order is the codec's
+  + actual - expected
+  
+  + undefined
+  - [
+  -   'v',
+  -   'kind',
+  -   'timestamp',
+  -   'attachment'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-contract.test.mjs:62:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: [ 'v', 'kind', 'timestamp', 'attachment' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-contract.test.mjs:82:1
+✖ MSGR-23.21 AC6: no log line carries attachment data, captions, names or keys, across pick, post, refusal and retry (621.015333ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async file://<base>/test/story-media-contract.test.mjs:94:14
+      at async spy (file://<base>/test/story-media-contract.test.mjs:88:11)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-contract.test.mjs:93:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-pick.test.mjs:22:1
+✖ MSGR-23.21 AC1: stories.pickMedia opens the dialog in main and returns only an opaque ref (505.171083ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:26:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-media-pick.test.mjs:40:1
+✖ MSGR-23.21 AC1: the OS dialog filters are Images (jpg, jpeg, png) and Videos (mp4, m4v, mov); the chat's own pickers are unchanged (1.454125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      [
+        {
+          extensions: [
+  +         'mp4',
+  +         'mov',
+  +         'webm',
+  +         'm4v'
+  -         'jpg',
+  -         'jpeg',
+  -         'png'
+          ],
+  +       name: 'Videos'
+  -       name: 'Images'
+        }
+      ],
+      [
+        {
+          extensions: [
+            'mp4',
+  +         'mov',
+  +         'webm',
+            'm4v',
+  -         'mov'
+          ],
+          name: 'Videos'
+        }
+      ],
+      [
+  
+      at TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:44:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ [Object] ], [ [Object] ], [ [Object] ], null ],
+    expected: [ [ [Object] ], [ [Object] ], [ [Object] ], null ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/story-media-pick.test.mjs:48:1
+✖ MSGR-23.21 AC1: a ref staged through the chat's attachments.begin / append is never the pick's: only the dialog path mints refs (329.111708ms)
+  TypeError [Error]: Cannot read properties of null (reading 'owns')
+      at TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:54:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-pick.test.mjs:62:1
+✖ MSGR-23.21 AC2: a picked GPS-EXIF JPEG is staged sanitized (no location bytes), and a refusal / worker failure keeps its own state (276.783917ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:67:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-pick.test.mjs:84:1
+✖ MSGR-23.21 AC2: a 31 s video answers tooLong with the main-process note; nothing is staged, nothing uploaded; the 30 000 / 30 001 ms boundary (287.702084ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:88:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-pick.test.mjs:105:1
+✖ MSGR-23.21 AC2: the probe's failure modes stay distinct: a host decode refusal is unsupported, a crash or a missed deadline is failed (309.290084ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:109:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-pick.test.mjs:124:1
+✖ MSGR-23.21 AC2: a photo past the image cap and a video past the 100 MiB cap are tooLarge before anything is read (288.290875ms)
+  Error: fixture: this base has no story pick service
+      at Object.call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:129:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-pick.test.mjs:138:1
+✖ MSGR-23.21: a cancelled dialog answers none and keeps the earlier pick; a pick asked while one is open is unavailable (single flight) (300.549084ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:141:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-pick.test.mjs:156:1
+✖ MSGR-23.21: a newer pick drops the earlier one; stories.dropMedia and clear() release the pinned slot (313.128ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:159:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-pick.test.mjs:175:1
+✖ MSGR-23.21 R5: chat attachments keep working while a story pick holds its slot; begin() never evicts the pinned stage (295.723041ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:178:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-pick.test.mjs:189:1
+✖ MSGR-23.21 AC1: stories.mediaPreview asks protection FIRST and answers the thumbnail only while the window may reveal it (274.467041ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-pick.test.mjs:192:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:22:1
+✖ MSGR-23.21 AC3: a picked image to My story with three accepted recipients uploads once and every device envelope carries the same pointer (600.275917ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:25:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/story-media-post.test.mjs:42:1
+✖ MSGR-23.21 AC2: a picked GPS-EXIF JPEG uploads with no location and the document carries an attachment and no text (401.16075ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:47:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:62:1
+✖ MSGR-23.21 AC4: a caption of 201 code units is refused by the dispatcher and by the poster, with no upload; a blank caption is omitted (394.345375ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:65:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:81:1
+✖ MSGR-23.21 R11: a ref staged through attachments.begin / append is refused by stories.postMedia with no upload (the dialog and the 30 s rule cannot be skipped) (405.450875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:535:15)
+      at call (file://<base>/test/fixtures/stories/post-harness.mjs:183:43)
+      at Object.post (file://<base>/test/fixtures/stories/post-harness.mjs:188:28)
+      at TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:87:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:93:1
+✖ MSGR-23.21 AC5: a relay refusal keeps the pending media and caption; the retry reuses the upload and the timestamp and posts to the unreached only (390.526584ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:96:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:112:1
+✖ MSGR-23.21 AC5: the same pick with another caption is a NEW story (new timestamp, everyone again) over the SAME upload (417.810666ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:115:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:129:1
+✖ MSGR-23.21 AC5: an UPLOAD failure and an ENVELOPE failure are distinct: the retry re-uploads after the first and never after the second (419.501375ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:132:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:142:1
+✖ MSGR-23.21 AC5: a send stalled past storySendDeadlineMs fails; poster.clear() drops the pending post, so a retry does not resume it (281.638ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:145:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:161:1
+✖ MSGR-23.21 AC7: a 409 device mismatch refreshes Alice's devices, re-sends one envelope per current device with the same pointer and does not upload again (232.341417ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:164:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:188:1
+✖ MSGR-23.21 AC7: a 410 stale device is re-sealed under a fresh session and the pointer re-sent without a second upload (232.761542ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:191:39)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:203:1
+✖ MSGR-23.21 R6: six media stories post and their protected own copies expire (227.17175ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:208:22)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:229:1
+✖ MSGR-23.21: a posted pick is spent (its ref is no longer owned) and a group audience is still refused before any upload (236.648875ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:232:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/story-media-post.test.mjs:242:1
+✖ MSGR-23.21: encodeMediaStory's document is what a recipient's own codec reads as a story with an attachment and the caption (226.581625ms)
+  Error: fixture: this base has no story pick service
+      at call (file://<base>/test/fixtures/stories/pick-harness.mjs:31:25)
+      at Object.pick (file://<base>/test/fixtures/stories/pick-harness.mjs:37:139)
+      at async photo (file://<base>/test/story-media-post.test.mjs:19:51)
+      at async TestContext.<anonymous> (file://<base>/test/story-media-post.test.mjs:245:39)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

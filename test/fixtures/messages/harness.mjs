@@ -54,6 +54,8 @@ const groupDisbandModule = await import('../../../dist/main/group-disband.js').c
 // MSGR-33.11-DESKTOP: likewise (a pre-fix base has no screenshot composition: no `screenshots` port, no screenshots.* handlers; retained red run
 // fixtures/screenshot-policy/prefix-red.mjs).
 const screenshotComposeModule = await import('../../../dist/main/screenshot-compose.js').catch(() => ({}));
+// MSGR-23.7-DESKTOP: likewise (a pre-fix base has no story-reply module: no `storyReaction` / `storyExcerpt` port, no read-time story rule).
+const storyReplyModule = await import('../../../dist/main/story-reply.js').catch(() => ({}));
 
 export { alice, bob, entrypoint };
 export const groupId = '44444444-4444-4444-8444-444444444444', cara = '33333333-3333-4333-8333-333333333333';
@@ -205,9 +207,15 @@ function compose(h, state) {
   // timer port is the scenario's own (storyTimers: armed here, fired only by advance() once due). Read through the namespace,
   // so this harness still loads on a pre-fix base (no stories module: no story port, as before) for the retained red run.
   const storyTimers = [];
-  const stories = storiesModule.createStories?.({ store: () => h.store(), now: () => h.clock.now, members: () => h.chats.members(),
+  // MSGR-23.7-DESKTOP: `ownAci` as main.ts passes it (this account's own saved stories are never a received row; saveOwn keeps one).
+  const stories = storiesModule.createStories?.({ store: () => h.store(), now: () => h.clock.now, members: () => h.chats.members(), ownAci: () => h.ctx.aci,
     timer: (fn, ms) => { const t = { at: h.clock.now + ms, fn, cancelled: false }; storyTimers.push(t); return () => { t.cancelled = true; }; } }) ?? null;
   if (stories) { gate.stories = () => stories; h.hooks.settled.push(() => stories.settled()); }
+  // MSGR-23.7-DESKTOP: the story reaction / own-story excerpt ports composed as main.ts composes them (absent on a pre-fix base).
+  if (stories && storyReplyModule.receivedStoryReaction) {
+    gate.storyReaction = (conversationId, aci, own, doc) => storyReplyModule.receivedStoryReaction(h.search, (id) => h.chats.members().find((m) => m.id === id)?.row.title ?? '', conversationId, aci, own, doc, h.clock.now);
+    gate.storyExcerpt = (timestamp) => { const s = storyReplyModule.ownStory(stories, h.ctx.aci, h.clock.now, timestamp); return s ? storyReplyModule.storyExcerpt(s) : ''; };
+  }
   // MSGR-11.82-DESKTOP: the message path's chat-list reads (chats().members(), each a chats.ts row rebuild) are COUNTED, a spy
   // like `decrypts`; every call still reaches the production chat list.
   // MSGR-19.6-DESKTOP: the reaction notifier composed as main.ts composes it (the chat list, the search history, the sealed
@@ -235,6 +243,10 @@ function compose(h, state) {
     gate.groupDisband = () => groupDisband; h.hooks.syncPorts.groupDisband = () => groupDisband; h.hooks.settled.push(() => groupDisband.settled());
     h.hooks.answered.push((entry, answer) => groupDisband.answered(entry, answer)); h.hooks.connected.push(() => { void groupDisband.resume(); });
   }
+  // MSGR-15.5-DESKTOP: the link joiner's journal (groups-join.ts) is composed by fixtures/groups/state.mjs over this message path and set here
+  // (absent: no pending joins, exactly the pre-15.5 path); messages.ts reads it lazily through the optional `groupJoins` port, as main.ts binds it.
+  const joinsHolder = { current: null };
+  gate.groupJoins = () => joinsHolder.current;
   // MSGR-33.11-DESKTOP: the screenshot requirement composed as main.ts composes it: the same store, chat list, search, the message path's lane, the
   // account sync's emit and the production group client over the harness's http (its `seen` observer = screenshots.observed); `groups` is the info()
   // refresh port (`h.hooks.groups`, set by fixtures/groups/state.mjs when a group service exists; else none). `platform` defaults to 'linux' (MSGR-33.12-DESKTOP: darwin and win32
@@ -277,7 +289,8 @@ function compose(h, state) {
   const lockedRef = (ref) => screenshots?.lockedRef(ref) ?? false;
   const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing, () => safety, () => null, () => screenshots?.lockedMember ?? null, () => screenshots?.redactedMember ?? null), ...messageDeleteBoundary(() => deletes),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
-    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci, () => 0, screenshots?.searchLocks),
+    ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci, () => 0, screenshots?.searchLocks,
+      (aci, timestamp) => storyReplyModule.ownStory?.(stories, aci, h.clock.now, timestamp) != null),
     ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now, lockedRef), ...(state.typing ? typingBoundary(() => typing, (ref) => screenshots?.lock.lockedRef(ref) ?? false) : {}),
     ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now, lockedRef) : {}),
     ...(screenshots ? screenshots.boundary : {}),
@@ -300,7 +313,7 @@ function compose(h, state) {
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
-    reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels,
+    reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
     /** MSGR-33.11-DESKTOP: the screenshot composition (null on a pre-fix base), the group GET observer the group clients pass as `seen`, and the platform seam. */
     screenshots, seenGroup, setPlatform(platform) { state.platform = platform; }, setWindow(window) { state.window = window; },
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
