@@ -23,7 +23,7 @@ import type { RecordPorts } from './voice-record.js';
  *     before anything is stored or requested (`too-large`: nothing written, nothing sent). The bytes are sealed AS THEY
  *     ARRIVE with a fresh random key + base nonce (chunked AEAD); at most one plaintext chunk is held, in memory, zeroed once
  *     sealed or dropped (MSGR-14.19-DESKTOP). No plaintext temporary file ever exists, so an interrupted ingest leaves nothing
- *     on disk; a staged (sealed, in-memory) attachment is bounded (maxStaged: a full begin() evicts the oldest slot nobody can retry, never a failed upload
+ *     on disk; a staged (sealed, in-memory) attachment is bounded (maxStaged, a pinned story pick not counted: a full begin() evicts the oldest slot nobody can retry, never a failed upload
  *     the renderer holds a retry ref for nor one in flight, and is refused only while every slot is one) and dropped on stop().
  *   - send: POST upload-url for the exact sealed length, PUT the ciphertext to the signed URL (exactly its signed headers,
  *     never an Authorization header). A failed upload is `failed` and stays staged, so a retry of the same ref re-issues
@@ -267,7 +267,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
   const createSealer = ports.createSealer ?? createChunkSealer;
   const staged = new Map<string, Staged>(), inFlight = new Set<Promise<unknown>>(), downloading = new Set<string>(), revs = new Map<string, number>();
   const aborts = new AbortController(), waiting: Array<() => void> = [];
-  const storyPins = new Set<string>(); // MSGR-23.21-DESKTOP: story picks' staged refs, never evicted by begin() until dropped, posted or cleared
+  const storyPins = new Set<string>(); // MSGR-23.21-DESKTOP: story picks' staged refs, never evicted by begin() and (MSGR-11.279-DESKTOP nit 4) not counted against maxStaged, until dropped, posted or cleared
   let stopped = false, rev = 0, running = 0;
   const track = <T>(p: Promise<T>) => { inFlight.add(p); void p.finally(() => inFlight.delete(p)).catch(() => undefined); return p; };
   const drop = (ref: string) => {
@@ -501,7 +501,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (stopped || !ports.store()) return Object.freeze({ state: 'unavailable' as const, ref: '' });
       // Full: the oldest slot nobody can retry (an abandoned ingest, an `unavailable` or refused send) goes; a held one never
       // does, so while every slot is a failed upload awaiting Send (or one in flight) the new file is refused instead.
-      if (staged.size >= maxStaged) {
+      if (staged.size - storyPins.size >= maxStaged) { // MSGR-11.279-DESKTOP nit 4: a pinned story pick holds none of the chat's slots
         const free = [...staged].find(([r, s]) => !s.held && !storyPins.has(r))?.[0];
         if (free === undefined) return Object.freeze({ state: 'unavailable' as const, ref: '' });
         drop(free);
