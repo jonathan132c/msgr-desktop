@@ -308,12 +308,14 @@ test('MSGR-15.3 AC2 stale / offline: a 409 re-reads the record once and answers 
   } finally { await x.cleanup(); }
 });
 
-test('MSGR-15.3 AC2 avatar: a picked photo is sanitized in the isolated worker, sealed under the group avatar key and uploaded; Keep keeps it; a PNG is refused', async () => {
+test('MSGR-15.3 AC2 avatar: a picked photo is sanitized in the isolated worker, sealed under the group avatar key and uploaded; Keep keeps it; AVIF stays unsupported', async () => {
   const x = await groupsFixture();
   try {
     const answer = await created(x), id = groupIdOf(x), key = Buffer.from(x.group(id).key, 'base64');
-    await x.choose('photo.png', pngFixture());
-    assert.equal((await x.call('groups.pickPicture')).state, 'unsupported', 'a PNG is not the JPEG avatar');
+    // MSGR-6.15-DESKTOP: a PNG is accepted now (test/group-avatar.test.mjs); an AVIF or JPEG XL photo is still the generic `unsupported`.
+    const ftyp = (brand) => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from(`ftyp${brand}`, 'latin1'), Buffer.alloc(12)]);
+    await x.choose('photo.avif', ftyp('avif'));
+    assert.equal((await x.call('groups.pickPicture')).state, 'unsupported', 'AVIF is not the HEIC answer: the worker names it unsupported');
     await x.choose('photo.jpg', jpegFixture({ metadata: true }));
     assert.equal((await x.call('groups.pickPicture')).state, 'picked');
     assert.equal((await x.call('groups.edit', { ref: answer.ref, name: NAME, about: '', picture: 'new' })).state, 'saved');

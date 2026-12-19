@@ -105,7 +105,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'groups.create', 'groups.info', 'groups.pickPicture', 'groups.edit',
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
   'groups.addCandidates', 'groups.addMembers',
-  'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join',
+  'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join', 'groups.avatar',
   'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
   'screenshots.status', 'screenshots.set',
