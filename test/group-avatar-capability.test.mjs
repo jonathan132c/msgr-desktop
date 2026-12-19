@@ -11,10 +11,11 @@ const refused = /capability refused/, REF = 'ab'.repeat(16);
 const rgba = (w, h) => Buffer.alloc(w * h * 4, 7).toString('base64');
 const ready = (w, h, extra = {}) => ({ schemaVersion: 1, found: true, state: 'ready', width: w, height: h, rgba: rgba(w, h), stamp: '0123456789abcdef', ...extra });
 const empty = (state, extra = {}) => ({ schemaVersion: 1, found: true, state, width: 0, height: 0, rgba: '', stamp: '', ...extra });
-const ask = (answer, payload = { ref: REF }) => dispatchCapability({ 'groups.avatar': async () => answer }, { senderUrl: entrypoint, entrypoint, channel: 'groups.avatar', payload });
+// MSGR-11.280-DESKTOP: the request carries the painted stamp ('' or 16 hex), so every payload below names one.
+const ask = (answer, payload = { ref: REF, stamp: '' }) => dispatchCapability({ 'groups.avatar': async () => answer }, { senderUrl: entrypoint, entrypoint, channel: 'groups.avatar', payload });
 
 test('MSGR-6.15 the registry holds groups.avatar with its exact reviewed shape', () => {
-  assert.deepEqual(capabilities['groups.avatar'], { request: { ref: 'string' }, response: { schemaVersion: 'number', found: 'boolean', state: 'string', width: 'number',
+  assert.deepEqual(capabilities['groups.avatar'], { request: { ref: 'string', stamp: 'string' }, response: { schemaVersion: 'number', found: 'boolean', state: 'string', width: 'number',
     height: 'number', rgba: 'string', stamp: 'string' } });
   assert.deepEqual(capabilities['groups.pickPicture'], { request: {}, response: { schemaVersion: 'number', state: 'string' } });
 });
@@ -37,10 +38,13 @@ test('MSGR-6.15 a malformed or out-of-bounds answer is refused whole', async () 
 test('MSGR-6.15 a malformed ref or an extra request field is refused before the handler runs; the boundary answers an unlinked computer found:false none', async () => {
   let ran = 0;
   const run = (payload) => dispatchCapability({ 'groups.avatar': async () => { ran++; return empty('none', { found: false }); } }, { senderUrl: entrypoint, entrypoint, channel: 'groups.avatar', payload });
-  for (const payload of [{}, { ref: '' }, { ref: 'AB'.repeat(16) }, { ref: 'ab'.repeat(15) }, { ref: `${REF} ` }, { ref: 7 }, { ref: REF, extra: 1 }]) await assert.rejects(run(payload), refused, JSON.stringify(payload));
+  const stamp = '';
+  for (const payload of [{}, { stamp }, { ref: '', stamp }, { ref: 'AB'.repeat(16), stamp }, { ref: 'ab'.repeat(15), stamp }, { ref: `${REF} `, stamp }, { ref: 7, stamp }, { ref: REF, stamp, extra: 1 },
+    { ref: REF }, { ref: REF, stamp: 'ABCDEF0123456789' }, { ref: REF, stamp: '0123456789abcde' }, { ref: REF, stamp: 7 }]) await assert.rejects(run(payload), refused, JSON.stringify(payload));
   assert.equal(ran, 0);
-  await assert.rejects(dispatchCapability({ 'groups.avatar': async () => empty('none') }, { senderUrl: 'https://example.com/', entrypoint, channel: 'groups.avatar', payload: { ref: REF } }), refused, 'foreign sender');
+  await assert.rejects(dispatchCapability({ 'groups.avatar': async () => empty('none') }, { senderUrl: 'https://example.com/', entrypoint, channel: 'groups.avatar', payload: { ref: REF, stamp } }), refused, 'foreign sender');
   const unlinked = groupsBoundary(() => null);
-  assert.deepEqual(await dispatchCapability(unlinked, { senderUrl: entrypoint, entrypoint, channel: 'groups.avatar', payload: { ref: REF } }), empty('none', { found: false }));
-  await assert.rejects(dispatchCapability(unlinked, { senderUrl: entrypoint, entrypoint, channel: 'groups.avatar', payload: { ref: 'nope' } }), refused);
+  assert.deepEqual(await dispatchCapability(unlinked, { senderUrl: entrypoint, entrypoint, channel: 'groups.avatar', payload: { ref: REF, stamp } }), empty('none', { found: false }));
+  assert.deepEqual(await dispatchCapability(unlinked, { senderUrl: entrypoint, entrypoint, channel: 'groups.avatar', payload: { ref: REF, stamp: '0123456789abcdef' } }), empty('none', { found: false }));
+  await assert.rejects(dispatchCapability(unlinked, { senderUrl: entrypoint, entrypoint, channel: 'groups.avatar', payload: { ref: 'nope', stamp } }), refused);
 });

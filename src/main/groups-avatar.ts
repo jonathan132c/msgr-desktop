@@ -22,7 +22,11 @@ import type { DeviceAuth } from './unlink.js';
  *   4. One load per (group, id) at a time. download-url + the signed GET: any failure (including a 404, the suspected 45-day expiry
  *      of the relay's attachment, a named gap: no re-upload) answers `transport`, kept DISTINCT from `decrypt` (an AEAD tag that does
  *      not open under the key bound to this attachment id, or a blob too short to be one) and from `failed` (the isolated worker).
- *      A failed id is not asked of the relay again before retryEveryMs on the injected clock.
+ *      A `transport` or `failed` id is not asked of the relay again before retryEveryMs on the injected clock (a download or the worker
+ *      may recover). MSGR-11.280-DESKTOP nit 1: a `decrypt` and an undecodable `none` are FINAL for (group, attachment id): the same
+ *      bytes can never open or decode, so polling would re-download them forever. A final gate ends on clear() (a store change or
+ *      stop()), on a new attachment id (a new key), or on eviction from the failed map, bounded at maxCachedAvatars * 4 entries,
+ *      the oldest first (one re-download then).
  *      The published group state carries NO digest of the blob (a named gap): the integrity proof is the per-chunk AEAD tag.
  *   5. The plaintext JPEG goes to the isolated media worker (prepare: sanitize + a thumbnail from the sanitized bytes); only the
  *      thumbnail (<= 160 px) is kept and answered. Every buffer holding the blob, the key or the plaintext is zeroed on every path.
@@ -42,7 +46,7 @@ export interface AvatarDeps {
   transfer: Pick<SignedTransfer, 'get'>;
   media: Pick<MediaDecoder, 'prepare'>;
   now(): number;
-  /** How long a failed id is left alone (groups.ts refreshEveryMs). */
+  /** How long a `transport` / `failed` id is left alone (groups.ts refreshEveryMs); `decrypt` and `none` gates are final (see the header). */
   retryEveryMs: number;
 }
 export type AvatarTarget = Readonly<{ store: object; groupId: string; groupKey: string; revision: number;
@@ -53,7 +57,7 @@ export type AvatarTarget = Readonly<{ store: object; groupId: string; groupKey: 
 const empty = (state: AvatarState): AvatarAnswer => Object.freeze({ state, width: 0, height: 0, rgba: new Uint8Array(0), stamp: '' });
 
 export function createGroupAvatars(deps: AvatarDeps) {
-  const stampKey = randomBytes(32), cache = new Map<string, Thumb>(), failed = new Map<string, { at: number; state: AvatarState }>();
+  const stampKey = randomBytes(32), cache = new Map<string, Thumb>(), failed = new Map<string, { at: number; state: AvatarState; final: boolean }>();
   const inflight = new Map<string, Promise<AvatarAnswer>>();
   let cacheStore: object | null = null, abort = new AbortController();
   const clear = () => { for (const t of cache.values()) t.rgba.fill(0); cache.clear(); failed.clear(); };
@@ -63,7 +67,7 @@ export function createGroupAvatars(deps: AvatarDeps) {
   async function load(t: AvatarTarget, id: string, key: string): Promise<AvatarAnswer> {
     const fail = (state: AvatarState) => {
       if (failed.size >= maxCachedAvatars * 4) failed.delete(failed.keys().next().value as string); // bounded: the oldest gate goes first
-      failed.set(key, { at: deps.now(), state }); return empty(state);
+      failed.set(key, { at: deps.now(), state, final: state === 'decrypt' || state === 'none' }); return empty(state);
     };
     const routes = deps.routes(), auth = deps.auth();
     if (!routes || !auth) return fail('transport');
@@ -101,7 +105,7 @@ export function createGroupAvatars(deps: AvatarDeps) {
       const key = `${t.groupId}:${id}`, hit = cache.get(key);
       if (hit) { cache.delete(key); cache.set(key, hit); return answer(hit); } // LRU: a hit moves to the newest end
       const gate = failed.get(key);
-      if (gate && deps.now() - gate.at < deps.retryEveryMs) return empty(gate.state);
+      if (gate && (gate.final || deps.now() - gate.at < deps.retryEveryMs)) return empty(gate.state);
       let run = inflight.get(key);
       if (!run) {
         run = load(t, id, key).catch(() => empty('failed')).finally(() => inflight.delete(key));

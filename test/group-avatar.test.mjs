@@ -50,7 +50,7 @@ test('MSGR-6.15 AC1: a member (editInfo members) sets a JPEG; the upload is a JP
     assert.equal(sanitizeImage(jpeg).ok, true);
     const state = openGroupState(Buffer.from(x.relay.groups.get(bookClub).stateCiphertext, 'base64'), bookClubKey);
     assert.equal(state.avatarAttachmentId, idOf(x), 'the PATCHed state names the blob');
-    const a = await x.call('groups.avatar', { ref });
+    const a = await x.call('groups.avatar', { ref, stamp: '' });
     assert.equal(a.state, 'ready'); assert.equal(a.found, true);
     assert.ok(a.width >= 1 && a.width <= 160 && a.height >= 1 && a.height <= 160);
     const own = pixels(a), thumb = decodeThumbnail('jpeg', jpeg);
@@ -60,7 +60,7 @@ test('MSGR-6.15 AC1: a member (editInfo members) sets a JPEG; the upload is a JP
     assert.ok(new Set(own.filter((_, i) => i % 4 === 0)).size > 1, 'not one flat colour');
     assert.match(a.stamp, /^[0-9a-f]{16}$/);
     const before = x.relay.downloads;
-    const again = await x.call('groups.avatar', { ref });
+    const again = await x.call('groups.avatar', { ref, stamp: '' });
     assert.equal(again.stamp, a.stamp); assert.equal(x.relay.downloads, before, 'a poll answers from the pixel cache: no second download');
     assert.ok(!JSON.stringify(a).includes(idOf(x)) && !JSON.stringify(a).includes(bookClub), 'no attachment id or group id in the answer');
   } finally { await x.cleanup(); }
@@ -76,7 +76,7 @@ test('MSGR-6.15 AC1: a PNG is accepted, re-encoded to a sanitized JPEG with alph
     assert.equal(jpeg.includes(Buffer.from('IHDR')), false);
     const s = sanitizeImage(jpeg);
     assert.equal(s.ok, true); assert.deepEqual([s.width, s.height], [pngSize.width, pngSize.height]);
-    const a = await x.call('groups.avatar', { ref }), p = pixels(a);
+    const a = await x.call('groups.avatar', { ref, stamp: '' }), p = pixels(a);
     assert.equal(a.state, 'ready'); assert.deepEqual([a.width, a.height], [pngSize.width, pngSize.height]);
     const at = (px, py) => [...p.subarray((py * a.width + px) * 4, (py * a.width + px) * 4 + 3)];
     // (0,0) is opaque blue in the PNG; (7,3) is fully transparent (stored 210,180,45): over white it is white, not the stored colour.
@@ -117,17 +117,17 @@ test('MSGR-6.15 AC1 refresh: a phone-synced group answers none, causes ONE relay
   const x = await groupsFixture();
   try {
     const ref = await x.ref('Book club');
-    assert.equal((await x.call('groups.avatar', { ref })).state, 'none', 'no info record yet');
+    assert.equal((await x.call('groups.avatar', { ref, stamp: '' })).state, 'none', 'no info record yet');
     await settleRefresh(x);
     assert.equal(gets(x), 1, 'exactly one GET');
     seedPhoto(x, jpegFixture({ metadata: false }));
-    for (let i = 0; i < 3; i++) assert.equal((await x.call('groups.avatar', { ref })).state, 'none');
+    for (let i = 0; i < 3; i++) assert.equal((await x.call('groups.avatar', { ref, stamp: '' })).state, 'none');
     await settleRefresh(x);
     assert.equal(gets(x), 1, 'negative control: no GET while the clock is under refreshEveryMs');
     x.advanceGroups(refreshEveryMs);
-    await x.call('groups.avatar', { ref }); await settleRefresh(x);
+    await x.call('groups.avatar', { ref, stamp: '' }); await settleRefresh(x);
     assert.equal(gets(x), 2, 'one more GET once the gate expired');
-    assert.equal((await x.call('groups.avatar', { ref })).state, 'ready');
+    assert.equal((await x.call('groups.avatar', { ref, stamp: '' })).state, 'ready');
   } finally { await x.cleanup(); }
 });
 
@@ -136,14 +136,14 @@ test('MSGR-6.15 AC2: another desktop member shows the same photo (byte-identical
   try {
     const refA = await setPhoto(a, jpegFixture({ metadata: true }), 'photo.jpg'), refB = await b.ref('Book club');
     // B has read the relay once before A's save landed (its refresh gate is open from that read).
-    assert.equal((await b.call('groups.avatar', { ref: refB })).state, 'none'); await settleRefresh(b);
+    assert.equal((await b.call('groups.avatar', { ref: refB, stamp: '' })).state, 'none'); await settleRefresh(b);
     b.relay.groups.set(bookClub, structuredClone(a.relay.groups.get(bookClub))); b.relay.uploads.push(...a.relay.uploads);
     const before = gets(b);
-    assert.equal((await b.call('groups.avatar', { ref: refB })).state, 'none'); await settleRefresh(b);
+    assert.equal((await b.call('groups.avatar', { ref: refB, stamp: '' })).state, 'none'); await settleRefresh(b);
     assert.equal(gets(b), before, 'negative control: not read again before the next group refresh');
     b.advanceGroups(refreshEveryMs);
-    await b.call('groups.avatar', { ref: refB }); await settleRefresh(b);
-    const shown = await b.call('groups.avatar', { ref: refB }), mine = await a.call('groups.avatar', { ref: refA });
+    await b.call('groups.avatar', { ref: refB, stamp: '' }); await settleRefresh(b);
+    const shown = await b.call('groups.avatar', { ref: refB, stamp: '' }), mine = await a.call('groups.avatar', { ref: refA, stamp: '' });
     assert.equal(shown.state, 'ready'); assert.equal(shown.rgba, mine.rgba, 'the same pixels as the setter shows');
     assert.equal(shown.stamp.length, 16);
   } finally { await a.cleanup(); await b.cleanup(); }
@@ -168,9 +168,9 @@ test('MSGR-6.15 AC4: Remove photo clears it: none with no download, on the sette
   const a = await member(), b = await member();
   try {
     const refA = await setPhoto(a, jpegFixture({ metadata: true }), 'photo.jpg'), refB = await b.ref('Book club');
-    assert.equal((await a.call('groups.avatar', { ref: refA })).state, 'ready');
+    assert.equal((await a.call('groups.avatar', { ref: refA, stamp: '' })).state, 'ready');
     assert.equal((await a.call('groups.edit', { ref: refA, name: 'Book club', about: 'Tuesdays', picture: 'remove' })).state, 'saved'); await a.settled('removed');
-    const downloads = a.relay.downloads, gone = await a.call('groups.avatar', { ref: refA });
+    const downloads = a.relay.downloads, gone = await a.call('groups.avatar', { ref: refA, stamp: '' });
     assert.deepEqual([gone.state, gone.width, gone.height, gone.rgba, gone.stamp], ['none', 0, 0, '', '']);
     assert.equal(a.relay.downloads, downloads, 'no download, and no stale pixels (the cache is keyed by the attachment id)');
     assert.equal((await a.call('groups.info', { ref: refA })).picture, 'none');
@@ -178,12 +178,12 @@ test('MSGR-6.15 AC4: Remove photo clears it: none with no download, on the sette
     b.relay.groups.set(bookClub, structuredClone(a.relay.groups.get(bookClub))); b.relay.uploads.push(...a.relay.uploads);
     const record = b.relay.groups.get(bookClub);
     record.stateCiphertext = sealGroupState({ name: 'Book club', description: 'Tuesdays', timerSeconds: 0, avatarAttachmentId: idOf(a) }, bookClubKey).toString('base64'); record.revision -= 1;
-    await b.call('groups.avatar', { ref: refB }); await settleRefresh(b); b.advanceGroups(refreshEveryMs);
-    await b.call('groups.avatar', { ref: refB }); await settleRefresh(b);
-    assert.equal((await b.call('groups.avatar', { ref: refB })).state, 'ready', 'B shows the photo');
+    await b.call('groups.avatar', { ref: refB, stamp: '' }); await settleRefresh(b); b.advanceGroups(refreshEveryMs);
+    await b.call('groups.avatar', { ref: refB, stamp: '' }); await settleRefresh(b);
+    assert.equal((await b.call('groups.avatar', { ref: refB, stamp: '' })).state, 'ready', 'B shows the photo');
     b.relay.groups.set(bookClub, structuredClone(a.relay.groups.get(bookClub)));
-    b.advanceGroups(refreshEveryMs); await b.call('groups.avatar', { ref: refB }); await settleRefresh(b);
-    assert.equal((await b.call('groups.avatar', { ref: refB })).state, 'none', 'B clears it after its next refresh');
+    b.advanceGroups(refreshEveryMs); await b.call('groups.avatar', { ref: refB, stamp: '' }); await settleRefresh(b);
+    assert.equal((await b.call('groups.avatar', { ref: refB, stamp: '' })).state, 'none', 'B clears it after its next refresh');
   } finally { await a.cleanup(); await b.cleanup(); }
 });
 
@@ -200,28 +200,30 @@ test('MSGR-6.15 failure boundaries: transport (no download URL, signed GET fails
   try {
     // The relay's download-url 404 (the suspected 45-day expiry of the blob) and a failing signed GET are both `transport`.
     x.relay.mode.download = '404';
-    assert.equal((await x.call('groups.avatar', { ref })).state, 'transport'); assert.equal(x.relay.downloads, 0, 'no GET without a URL');
+    assert.equal((await x.call('groups.avatar', { ref, stamp: '' })).state, 'transport'); assert.equal(x.relay.downloads, 0, 'no GET without a URL');
     x.relay.mode.download = 'ok'; x.relay.mode.fetch = 'throw';
     x.advanceGroups(refreshEveryMs);
-    assert.equal((await x.call('groups.avatar', { ref })).state, 'transport'); assert.equal(x.relay.downloads, 1);
-    for (let i = 0; i < 4; i++) assert.equal((await x.call('groups.avatar', { ref })).state, 'transport');
+    assert.equal((await x.call('groups.avatar', { ref, stamp: '' })).state, 'transport'); assert.equal(x.relay.downloads, 1);
+    for (let i = 0; i < 4; i++) assert.equal((await x.call('groups.avatar', { ref, stamp: '' })).state, 'transport');
     assert.equal(x.relay.downloads, 1, 'the 3 s poll never hammers the relay: one download per refreshEveryMs');
     x.relay.mode.fetch = 'ok'; x.advanceGroups(refreshEveryMs);
-    assert.equal((await x.call('groups.avatar', { ref })).state, 'ready'); assert.equal(x.relay.downloads, 2, 'retried once the clock passed refreshEveryMs');
+    assert.equal((await x.call('groups.avatar', { ref, stamp: '' })).state, 'ready'); assert.equal(x.relay.downloads, 2, 'retried once the clock passed refreshEveryMs');
   } finally { await x.cleanup(); }
   const t = await relaunched();
   try {
     t.x.relay.uploads[0].bytes[nonceBytes + 5] ^= 1; // one flipped ciphertext byte
-    assert.equal((await t.x.call('groups.avatar', { ref: t.ref })).state, 'decrypt'); assert.equal(t.x.relay.downloads, 1);
-    t.x.advanceGroups(refreshEveryMs);
+    assert.equal((await t.x.call('groups.avatar', { ref: t.ref, stamp: '' })).state, 'decrypt'); assert.equal(t.x.relay.downloads, 1);
+    // MSGR-11.280 nit 1: a decrypt (and an undecodable none) is final for the attachment id, so each case below starts from a fresh service
+    // (an empty gate) instead of waiting out refreshEveryMs; the state words asserted are unchanged.
+    await t.x.relaunch();
     t.x.relay.uploads[0].bytes = sealGroupAvatar(bookClubKey, randomUUID(), jpegFixture({ metadata: false })); // sealed under ANOTHER attachment id
-    assert.equal((await t.x.call('groups.avatar', { ref: t.ref })).state, 'decrypt', 'a blob bound to a different id never opens');
-    t.x.advanceGroups(refreshEveryMs);
+    assert.equal((await t.x.call('groups.avatar', { ref: t.ref, stamp: '' })).state, 'decrypt', 'a blob bound to a different id never opens');
+    await t.x.relaunch();
     t.x.relay.uploads[0].bytes = Buffer.alloc(8);
-    assert.equal((await t.x.call('groups.avatar', { ref: t.ref })).state, 'decrypt', 'too short to be a sealed blob');
-    t.x.advanceGroups(refreshEveryMs);
+    assert.equal((await t.x.call('groups.avatar', { ref: t.ref, stamp: '' })).state, 'decrypt', 'too short to be a sealed blob');
+    await t.x.relaunch();
     t.x.relay.uploads[0].bytes = sealGroupAvatar(bookClubKey, idOf(t.x), Buffer.from('this is not an image at all'));
-    const none = await t.x.call('groups.avatar', { ref: t.ref });
+    const none = await t.x.call('groups.avatar', { ref: t.ref, stamp: '' });
     assert.deepEqual([none.state, none.width, none.rgba], ['none', 0, ''], 'authentic but not decodable: the worker refuses it, initials stay');
   } finally { await t.x.cleanup(); }
 });
@@ -230,14 +232,14 @@ test('MSGR-6.15 protection: hidden = protected with ZERO downloads; protection b
   const { x, ref } = await relaunched();
   try {
     x.dialog.hidden = true;
-    const p = await x.call('groups.avatar', { ref });
+    const p = await x.call('groups.avatar', { ref, stamp: '' });
     assert.deepEqual([p.state, p.width, p.rgba, p.stamp], ['protected', 0, '', '']); assert.equal(x.relay.downloads, 0);
     x.dialog.hidden = false;
     const get = x.relay.transfer.get;
     x.relay.transfer.get = async (...args) => { const blob = await get(...args); x.dialog.hidden = true; return blob; }; // protection begins after the download
-    assert.equal((await x.call('groups.avatar', { ref })).state, 'protected'); assert.equal(x.relay.downloads, 1);
+    assert.equal((await x.call('groups.avatar', { ref, stamp: '' })).state, 'protected'); assert.equal(x.relay.downloads, 1);
     x.relay.transfer.get = get; x.dialog.hidden = false;
-    assert.equal((await x.call('groups.avatar', { ref })).state, 'ready', 'nothing was cached while protected: the next ask decodes again');
+    assert.equal((await x.call('groups.avatar', { ref, stamp: '' })).state, 'ready', 'nothing was cached while protected: the next ask decodes again');
     assert.equal(x.relay.downloads, 2);
   } finally { await x.cleanup(); }
 });
@@ -261,8 +263,8 @@ test('MSGR-6.15 nothing logs: a full set, show and clear never writes to the con
   const x = await member();
   try {
     const ref = await setPhoto(x, jpegFixture({ metadata: true }), 'photo.jpg');
-    await x.call('groups.avatar', { ref });
-    x.relay.mode.fetch = 'throw'; await x.relaunch(); await x.call('groups.avatar', { ref: await x.ref('Book club') });
+    await x.call('groups.avatar', { ref, stamp: '' });
+    x.relay.mode.fetch = 'throw'; await x.relaunch(); await x.call('groups.avatar', { ref: await x.ref('Book club'), stamp: '' });
     assert.equal(spies.reduce((n, s) => n + s.mock.callCount(), 0), 0);
   } finally { mock.restoreAll(); await x.cleanup(); }
 });

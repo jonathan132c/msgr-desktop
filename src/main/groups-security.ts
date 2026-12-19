@@ -35,7 +35,8 @@ export const groupCapabilities = Object.freeze({
   'groups.refuse': Object.freeze({ request: Object.freeze({ ref: s, memberRef: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   'groups.join': Object.freeze({ request: Object.freeze({ link: s }), response: Object.freeze({ schemaVersion: n, state: s }) }),
   // MSGR-6.15-DESKTOP (groups-boundary.ts): the group's photo thumbnail (a state word, its size and RGBA); appended LAST.
-  'groups.avatar': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, found: b, state: s, width: n, height: n, rgba: s, stamp: s }) }),
+  // MSGR-11.280-DESKTOP: the request gains the painted `stamp` ('' or 16 hex), the groups.members rule; a matching one answers `unchanged`.
+  'groups.avatar': Object.freeze({ request: Object.freeze({ ref: s, stamp: s }), response: Object.freeze({ schemaVersion: n, found: b, state: s, width: n, height: n, rgba: s, stamp: s }) }),
 } as const);
 type GroupChange = { schemaVersion: number; state: string };
 type MemberRowView = Readonly<{ name: string; role: string; memberRef: string; mine: boolean }>;
@@ -94,7 +95,7 @@ export interface GroupsContract {
   'groups.approve': { request: { ref: string; memberRef: string }; response: GroupChange };
   'groups.refuse': { request: { ref: string; memberRef: string }; response: GroupChange };
   'groups.join': { request: { link: string }; response: GroupChange };
-  'groups.avatar': { request: { ref: string }; response: { schemaVersion: number; found: boolean; state: string; width: number; height: number; rgba: string; stamp: string } };
+  'groups.avatar': { request: { ref: string; stamp: string }; response: { schemaVersion: number; found: boolean; state: string; width: number; height: number; rgba: string; stamp: string } };
 }
 const memberChange = ['saved', 'unchanged', 'forbidden', 'stale', 'invalid', 'offline', 'unavailable'];
 /** The closed state words each channel may answer. */
@@ -123,7 +124,8 @@ export function groupRequestOk(channel: string, payload: Record<string, unknown>
     const refs = typeof payload.refs === 'string' ? payload.refs.split(' ') : [];
     return refs.length >= 1 && refs.length < 1000 && refs.every(ref) && bounded(payload.name);
   }
-  if (channel === 'groups.info' || channel === 'groups.avatar') return ref(payload.ref);
+  if (channel === 'groups.info') return ref(payload.ref);
+  if (channel === 'groups.avatar') return ref(payload.ref) && (payload.stamp === '' || stampOk(payload.stamp));
   if (channel === 'groups.edit') return ref(payload.ref) && bounded(payload.name) && bounded(payload.about) && ['keep', 'new', 'remove'].includes(payload.picture as string);
   if (channel === 'groups.members') return ref(payload.ref) && (payload.stamp === '' || stampOk(payload.stamp));
   if (channel === 'groups.setRole') return ref(payload.ref) && ref(payload.memberRef) && ['admin', 'member'].includes(payload.role as string);
@@ -146,11 +148,13 @@ const shownLink = (v: unknown) => typeof v === 'string' && v.length <= 512 && /^
 export function groupResponseOk(channel: string, value: Record<string, unknown>): boolean {
   if (value.schemaVersion !== 1) return false;
   // MSGR-6.15-DESKTOP: a `ready` photo is 1..160 px a side with RGBA of exactly width x height x 4 bytes (strict base64) and a 16-hex stamp;
-  // every other state, and a found:false answer (state none), is wholly empty (0, 0, '', '').
+  // every other state, and a found:false answer (state none), is wholly empty (0, 0, '', ''). MSGR-11.280-DESKTOP: `unchanged` (the asked
+  // stamp is still current) is found:true, 0, 0, '' and the 16-hex stamp: the renderer keeps what it painted.
   if (channel === 'groups.avatar') {
     const w = value.width as number, h = value.height as number, rgba = value.rgba, blank = w === 0 && h === 0 && rgba === '' && value.stamp === '';
-    if (!['ready', 'none', 'protected', 'transport', 'decrypt', 'failed'].includes(value.state as string)) return false;
+    if (!['ready', 'unchanged', 'none', 'protected', 'transport', 'decrypt', 'failed'].includes(value.state as string)) return false;
     if (value.found !== true) return value.found === false && value.state === 'none' && blank;
+    if (value.state === 'unchanged') return w === 0 && h === 0 && rgba === '' && stampOk(value.stamp);
     if (value.state !== 'ready') return blank;
     const edge = (v: number) => Number.isSafeInteger(v) && v >= 1 && v <= maxAvatarEdge;
     return edge(w) && edge(h) && typeof rgba === 'string' && rgba.length === 4 * Math.ceil((w * h * 4) / 3) && Buffer.from(rgba, 'base64').length === w * h * 4
