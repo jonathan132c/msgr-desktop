@@ -1,7 +1,10 @@
 'use strict';
 
 // MSGR-6.15-DESKTOP: the group photo, shown wherever the group appears: the avatar of each group row in the chat list, the
-// conversation header's avatar while a group is selected, and the Group details head's avatar while details are open. The
+// conversation header's avatar while a group is selected, the Group details head's avatar while details are open and (MSGR-11.280-
+// DESKTOP) the header avatar of each Multi preview column of a group. The poll sends the stamp it painted ('' unless every node of that
+// group holds an attached painting of it) and main answers `unchanged` for a matching one, so a steady page moves no pixels; a canvas a
+// text write detached asks with '' and is repainted. The
 // initials the other scripts write stay as the fallback; this script only appends one canvas (decorative, aria-hidden) over
 // them. Only protected, already-decoded thumbnail pixels cross the boundary (groups.avatar over window.msgr.invoke, the one
 // authority this script holds): a `protected` answer (window hidden, screen locked, computer unlinked) withdraws every canvas,
@@ -11,6 +14,7 @@
 (() => {
   const by = (id) => document.getElementById(id);
   const rows = by('chat-rows'), header = by('conversation-avatar'), portrait = by('details-avatar'), workspace = by('workspace');
+  const columns = by('columns'); // optional (MSGR-11.280-DESKTOP): a page without it shows no preview-column photos
   const bridge = window.msgr;
   if (!bridge || !rows || !header || !portrait || !workspace) return;
   const refPattern = /^[0-9a-f]{32}$/;
@@ -58,7 +62,23 @@
       list.push({ node: header, ref: selected });
       if (workspace.dataset.details === 'open') list.push({ node: portrait, ref: selected });
     }
+    // MSGR-11.280-DESKTOP: a Multi preview column's header avatar (multichat.js: section.column-preview[data-ref] > header > span.avatar) for a
+    // listed group; the active column is #conversation-avatar's, already above.
+    for (const column of columns?.children ?? []) {
+      const ref = column.dataset.ref ?? '';
+      if (!String(column.className).includes('column-preview') || !groups.has(ref)) continue;
+      const head = [...column.children].find((child) => child.localName === 'header');
+      const node = head && [...head.children].find((child) => String(child.className).includes('avatar'));
+      if (node) list.push({ node, ref });
+    }
     return list;
+  }
+  // MSGR-11.280-DESKTOP: does `node` still show a canvas painted with `stamp`? (a text write by chats.js / profile.js / multichat.js detaches it)
+  const holds = (node, stamp) => { const p = paintings.get(node); return Boolean(p) && p.stamp === stamp && p.canvas.parentNode === node; };
+  // The stamp this page can say it shows for `ref`: only when EVERY node of the ref holds the same attached painting, else '' (full pixels).
+  function known(list, ref) {
+    const mine = list.filter((t) => t.ref === ref), first = paintings.get(mine[0]?.node)?.stamp;
+    return first && mine.every((t) => holds(t.node, first)) ? first : '';
   }
   async function refresh() {
     if (!visible()) { withdraw(); return; }
@@ -71,14 +91,16 @@
       const refs = [...new Set(list.map((t) => t.ref))], answers = new Map();
       for (let i = 0; i < refs.length; i += 8) {
         const batch = refs.slice(i, i + 8);
-        const got = await Promise.all(batch.map((ref) => bridge.invoke('groups.avatar', { ref }).catch(() => null)));
+        const got = await Promise.all(batch.map((ref) => bridge.invoke('groups.avatar', { ref, stamp: known(list, ref) }).catch(() => null)));
         if (started !== generation || !visible()) return;
         if (got.some((a) => a?.state === 'protected')) { withdraw(); return; }
         batch.forEach((ref, j) => answers.set(ref, got[j]));
       }
       for (const { node, ref } of list) {
         const answer = answers.get(ref);
-        if (answer?.found === true && answer.state === 'ready') paint(node, answer); else clear(node);
+        if (answer?.found === true && answer.state === 'ready') paint(node, answer);
+        else if (answer?.found === true && answer.state === 'unchanged') { if (!holds(node, answer.stamp)) clear(node); } // kept: nothing moved; else the next pass asks with ''
+        else clear(node);
       }
     } finally { // one pass at a time; a withdrawal mid-pass (generation moved) ends it at its next check
       pending = false;
@@ -89,6 +111,7 @@
   rows.addEventListener('msgr:chats', () => { void refresh(); });
   new MutationObserver(() => { void refresh(); }).observe(header, { attributes: true, attributeFilter: ['data-profile-ref'] });
   new MutationObserver(() => { void refresh(); }).observe(workspace, { attributes: true, attributeFilter: ['data-details'] });
+  if (columns) new MutationObserver(() => { void refresh(); }).observe(columns, { childList: true }); // a preview column opened or closed
   new MutationObserver(() => { void refresh(); }).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
   // The poll stops while the page is hidden (visibilitychange restarts it) and backs off from 500 ms to 3 s while nothing
   // changes; main answers from its pixel cache, so a poll costs no download.

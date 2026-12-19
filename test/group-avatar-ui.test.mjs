@@ -3,19 +3,14 @@
 // production dispatcher over the production group service (fixtures/groups/state.mjs) and its real worker. The node DOM does no layout:
 // element presence, the canvas's pixel data and text are asserted here; the measured layout is the Electron probe's (test/layout, which
 // needs the Electron runtime and is reported separately). The HEIC / PNG copy is groups.js's, over the same real handlers.
+// MSGR-11.280-DESKTOP: the harness (loadAvatarUi) moved to fixtures/groups/avatar-ui.mjs, unchanged, and the request gained `stamp`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import vm from 'node:vm';
-import { dispatchCapability } from '../dist/main/security.js';
 import { jpegFixture, pngFixture } from './fixtures/attachments/exif-fixtures.mjs';
 import { refreshEveryMs } from '../dist/main/groups.js';
-import { createDom } from './fixtures/settings/dom.mjs';
-import { groupsFixture, within } from './fixtures/groups/state.mjs';
+import { groupsFixture } from './fixtures/groups/state.mjs';
 import { loadGroupsUi } from './fixtures/groups/groups-ui.mjs';
-
-const entry = 'file:///app/dist/renderer/index.html';
-const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+import { loadAvatarUi, read } from './fixtures/groups/avatar-ui.mjs';
 
 async function member() { const x = await groupsFixture(); await x.bookClubRole('member', 2, 'members'); return x; }
 async function setPhoto(x) {
@@ -26,62 +21,11 @@ async function setPhoto(x) {
   await x.settled('photo saved');
   return ref;
 }
-/** The production group-avatar.js over a fake DOM: a Book club row, an Alice row, the header avatar, the details avatar and #workspace. */
-async function loadAvatarUi(x, refs) {
-  const [html, script] = await Promise.all([read('src/renderer/index.html'), read('src/renderer/group-avatar.js')]);
-  const dom = createDom(), body = dom.body;
-  body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
-  const header = dom.parse(html, '<span id="conversation-avatar"', 'span'), portrait = dom.parse(html, '<span id="details-avatar"', 'span');
-  const workspace = dom.element('div', { id: 'workspace' });
-  for (const n of [header, portrait, workspace]) body.appendChild(n);
-  body.dataset.view = 'workspace';
-  // The platform canvas as far as group-avatar.js paints: getContext('2d') over ONE bitmap, reset by a width / height assignment.
-  dom.document.createElement = (tag) => {
-    const node = dom.element(tag);
-    if (tag === 'canvas') {
-      let width = 300, height = 150;
-      Object.defineProperty(node, 'width', { get: () => width, set: (v) => { width = Number(v); node.bitmap = null; } });
-      Object.defineProperty(node, 'height', { get: () => height, set: (v) => { height = Number(v); node.bitmap = null; } });
-      node.bitmap = null;
-      node.getContext = (kind) => (kind === '2d' ? { createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
-        putImageData: (img) => { node.bitmap = Uint8ClampedArray.from(img.data); } } : null);
-    }
-    return node;
-  };
-  const rows = dom.byId.get('chat-rows'), inflight = new Set(), timers = [], calls = [], documentListeners = {};
-  const addDocumentListener = dom.document.addEventListener;
-  dom.document.addEventListener = (type, fn) => { (documentListeners[type] ??= []).push(fn); addDocumentListener(type, fn); };
-  const invoke = (channel, payload) => {
-    calls.push({ channel, payload: structuredClone(payload) });
-    const answer = (async () => structuredClone(await dispatchCapability(x.handlers, { senderUrl: entry, entrypoint: entry, channel, payload: structuredClone(payload) })))();
-    const settled = answer.then(() => undefined, () => undefined);
-    inflight.add(settled); void settled.then(() => inflight.delete(settled));
-    return answer;
-  };
-  rows.dispatchEvent = (event) => dom.dispatch(rows, event.type, { detail: event.detail });
-  const rowFor = (title, ref, kind) => {
-    const row = dom.element('div', { class: 'chat-row', 'data-kind': kind, 'data-title': title });
-    const avatar = dom.element('span', { class: 'avatar', 'data-profile-ref': ref }); avatar.textContent = title.slice(0, 2).toUpperCase();
-    row.appendChild(avatar); row.appendChild(dom.element('span', { class: 'chat-row-text' }));
-    return { row, avatar };
-  };
-  const list = refs.map(([title, ref, kind]) => rowFor(title, ref, kind));
-  for (const r of list) rows.appendChild(r.row);
-  const context = vm.createContext({ window: { msgr: Object.freeze({ invoke }) }, document: dom.document, setTimeout: (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return t; },
-    clearTimeout: (t) => { if (t) t.cancelled = true; }, MutationObserver: dom.MutationObserver, atob: globalThis.atob, Promise });
-  vm.runInContext(script, context, { filename: 'group-avatar.js' });
-  const idle = (name) => within((async () => { for (;;) { while (inflight.size > 0) await Promise.all([...inflight]); await new Promise((r) => setImmediate(r)); if (inflight.size === 0) return; } })(), name);
-  const canvases = (node) => node.children.filter((c) => c.localName === 'canvas');
-  return { dom, list, rows, header, portrait, workspace, calls, idle, canvases, tick() { const due = timers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); return due.length; },
-    announce: () => dom.dispatch(rows, 'msgr:chats', { detail: {} }),
-    /** The page's visibility: document.hidden, then the document's visibilitychange listeners (the platform event). */
-    setHidden: (v) => { dom.document.hidden = Boolean(v); for (const fn of documentListeners.visibilitychange ?? []) fn({ type: 'visibilitychange' }); } };
-}
 
 test('MSGR-6.15 AC1 (UI): the photo paints the group row, the header and the details head with the main process\'s own pixels; initials stay the fallback', async () => {
   const x = await member();
   try {
-    const ref = await setPhoto(x), alice = await x.ref('Alice Liddell'), answer = await x.call('groups.avatar', { ref });
+    const ref = await setPhoto(x), alice = await x.ref('Alice Liddell'), answer = await x.call('groups.avatar', { ref, stamp: '' });
     const bytes = Uint8ClampedArray.from(Buffer.from(answer.rgba, 'base64'));
     const ui = await loadAvatarUi(x, [['Book club', ref, 'group'], ['Alice Liddell', alice, 'direct']]);
     await ui.idle('first pass');
@@ -92,7 +36,7 @@ test('MSGR-6.15 AC1 (UI): the photo paints the group row, the header and the det
     assert.deepEqual([...canvas.bitmap], [...bytes], 'the canvas holds exactly the pixels groups.avatar answered');
     assert.equal(group.avatar.textContent, 'BO', 'the initials stay in the node as the fallback');
     assert.equal(ui.canvases(direct.avatar).length, 0, 'a direct chat\'s avatar is never touched');
-    assert.deepEqual(ui.calls.filter((c) => c.channel === 'groups.avatar').map((c) => c.payload), [{ ref }], 'one ask per group ref, never the direct row');
+    assert.deepEqual(ui.calls.filter((c) => c.channel === 'groups.avatar').map((c) => c.payload), [{ ref, stamp: '' }], 'one ask per group ref, never the direct row');
     assert.equal(ui.canvases(ui.header).length, 0, 'no chat is selected yet: the header stays empty');
     // Selecting the group puts the same photo in the header, opening the details puts it in the Group details head.
     ui.header.dataset.profileRef = ref; await ui.idle('header');

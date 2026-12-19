@@ -160,7 +160,13 @@ export function createGroups(ports: GroupsPorts) {
     const group = readApplied(r.store)?.groups.find((g) => g.groupId === m.groupId);
     return group ? { group, title: m.row.title } : null;
   };
-  /** groupOf without the title, for the per-row avatar poll: ONE chats.ts listedChat lookup (no chat list built, the linked state read once). */
+  /** groupOf without the title, for the per-row avatar poll: ONE chats.ts listedChat lookup (no chat list built, the linked state read once).
+   *  MSGR-11.280-DESKTOP nit 3 DECLINED (a memo of the listed chat, or one batched lookup for every row): the linked state carries no write
+   *  epoch, so a memo fails OPEN, a deleted, left, disbanded or wiped group answering its photo until the memo lapsed (the reason
+   *  MSGR-11.269 nit 2 and MSGR-11.271 nit 1 were declined); a batched groups.avatar needs a new list-shaped answer of up to 500 x 136 KB
+   *  and a multi-ref lookup in chats.ts (its own size gate and MSGR-11.235 tests). The `unchanged` answer already removes the per-poll
+   *  pixel encode, validation and IPC copy; the read that remains is the same fresh listedChat read every per-row boundary makes, bounded
+   *  by the visible page and the poll's 3 s backoff. Pinned by MSGR-11.280 N3. */
   const listedGroup = (ref: string) => {
     if (!isRef(ref)) throw refused();
     const m = ports.chats().listedChat(ref);
@@ -250,10 +256,14 @@ export function createGroups(ports: GroupsPorts) {
     if (last !== undefined && now - last < refreshEveryMs) return;
     refreshedAt.set(groupId, now);
     const run = (async () => {
-      const client = ports.client();
-      if (!client || !heldGroup(r, groupId)) return;
+      const client = ports.client(), held = heldGroup(r, groupId);
+      if (!client || !held) return;
       const fresh = await client.get(groupId);
       if (fresh.state !== 'found') return;
+      // MSGR-11.280-DESKTOP nit 4: an older answer, or the same revision whose info record is already held, needs no serial() slot and no
+      // second decode of the linked state; serial()'s own re-check below stays (the group may have moved while the GET was in flight).
+      if (fresh.record.revision < held.revision) return;
+      if (fresh.record.revision === held.revision && readInfoRecord(r.store, groupId)?.revision === held.revision) return;
       await serial(async () => {
         const current = heldGroup(r, groupId);
         if (!current || fresh.record.revision < current.revision) return;
@@ -423,6 +433,11 @@ export function createGroups(ports: GroupsPorts) {
       try { info = readInfoRecord(r.store, group.groupId); } catch { info = null; }
       // Member convergence: the relay record is read at most every refreshEveryMs per group (info()'s own gate), so a photo another member
       // set shows after this computer's next refresh even while Group info is closed; the chat row's poll costs no request in between.
+      // MSGR-11.280-DESKTOP nit 4 (the cadence DECLINED): this per-row refresh is MSGR-6.15's convergence path (group-avatar.test.mjs AC1
+      // refresh, AC2, AC4 drive groups.avatar only with Group info closed). The relay has no batched or change-feed route, and the renderer
+      // does not tell main which group is selected or visible, so limiting it to the selected group would leave a row's photo stale. The cost
+      // is one GET per group per refreshEveryMs, only while the page is visible and media protection is off; what is fixed is refreshSoon's
+      // unchanged-revision answer, which no longer takes a serial() slot or decodes the linked state twice.
       if (ports.allowed()) refreshSoon(r, group.groupId); // protected: no read, no network
       return avatars.avatar({ store: r.store, groupId: group.groupId, groupKey: group.key, revision: group.revision, info, live: () => ready()?.store === r.store });
     },
