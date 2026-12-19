@@ -63,13 +63,16 @@ function mediaPorts() {
     return file ? { name: 'ignored', type: file.type, size: file.size, chunks: async function* () { yield Buffer.alloc(file.size, 1); } } : null;
   };
   const dialogs = { pick: async (filter) => { dialog.count++; dialog.filters.push(filter); return dialog.path; }, saveTo: async () => null };
-  const service = pickModule.createStoryPick?.({ dialogs: () => dialogs, read, attachments: () => attachments, media, video: () => host, allowed: () => protection.allowed, store: () => staging }) ?? null;
+  // MSGR-11.279-DESKTOP nit 2: `wire.released` is main.ts's `released` port, set once the poster exists (loadComposeUi), late-bound like main.ts.
+  const wire = { released: null };
+  const service = pickModule.createStoryPick?.({ dialogs: () => dialogs, read, attachments: () => attachments, media, video: () => host, released: (ref) => wire.released?.(ref),
+    allowed: () => protection.allowed, store: () => staging }) ?? null;
   const upload = async () => {
     uploads.count++;
     return { file: { attachmentId: '5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c', contentType: 'image/jpeg', digest: Buffer.alloc(32, 3), key: Buffer.alloc(32, 1), nonce: Buffer.alloc(12, 2), size: 100,
       viewOnce: false, fileName: null, duration: null, width: 2, height: 2 }, sealed: Buffer.alloc(8) };
   };
-  return { service, dialog, files, video, protection, staging, uploads, upload };
+  return { service, dialog, files, video, protection, staging, uploads, upload, wire };
 }
 
 /** answers: the relay's answer kinds, one per send, in order (then 'sent'); bridge: false = no window.msgr. */
@@ -111,6 +114,7 @@ export async function loadComposeUi({ answers = [], bridge = true, lists = false
   const poster = postModule.createStoryPoster?.({ store: () => store, ownAci: () => own, now: () => 1_800_000_000_000,
     lane: () => lane, members: () => members, timer: () => () => {}, lists: () => service, groups: () => groupService,
     ...(pick ? { media: { upload: pick.upload, owns: (ref) => pick.service?.owns(ref) === true, release: (ref) => pick.service?.release(ref), save: async () => true } } : {}) }) ?? null;
+  if (pick) pick.wire.released = (ref) => { void poster?.forgetMedia?.(ref); };
   const handlers = handlerTable ?? Object.freeze({ ...storiesBoundary(() => null, () => poster), ...(service ? listsBoundary.storyListsBoundary?.(() => service) ?? {} : {}),
     ...(groupService ? groupsBoundary.storyGroupsBoundary?.(() => groupService) ?? {} : {}), ...(pick?.service?.handlers ?? {}) });
   const calls = [], inflight = new Set();

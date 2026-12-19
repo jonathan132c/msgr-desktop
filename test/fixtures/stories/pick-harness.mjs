@@ -16,17 +16,20 @@ import { fakeVideoHost } from './video-host.mjs';
 
 const pickModule = await import('../../../dist/main/story-media-pick.js').catch(() => ({}));
 
-/** `a` = an attachmentsFixture(); `host` = a fakeVideoHost() (default: ready, 9 s). */
-export function pickHarness(a, { host = fakeVideoHost() } = {}) {
+/**
+ * `a` = an attachmentsFixture(); `host` = a fakeVideoHost() (default: ready, 9 s); `released` = what main.ts wires to the poster's forgetMedia
+ * (MSGR-11.279-DESKTOP nit 2): the REQUIRED `released` port is always passed, and every ref it was told is in `staged.released`.
+ */
+export function pickHarness(a, { host = fakeVideoHost(), released = null } = {}) {
   const dialog = { path: null, filters: [], count: 0, beforeReturn: null };
   const dialogs = { pick: async (filter) => { dialog.count++; dialog.filters.push(filter); await dialog.beforeReturn?.(); return dialog.path; }, saveTo: async () => null };
   // The pick service's only door to the staging slots, counted: what it staged, pinned and released (the real attachments.ts behind it).
-  const staged = { begins: 0, appended: [], pins: [], releases: [] };
+  const staged = { begins: 0, appended: [], pins: [], releases: [], released: [] };
   const attachments = { begin: (file) => { staged.begins++; return a.attachments.begin(file); },
     append: (ref, bytes) => { staged.appended.push(Buffer.from(bytes)); return a.attachments.append(ref, bytes); },
     pinStory: (ref) => { staged.pins.push(ref); return a.attachments.pinStory(ref); }, releaseStory: (ref) => { staged.releases.push(ref); return a.attachments.releaseStory(ref); } };
   const service = pickModule.createStoryPick?.({ dialogs: () => dialogs, read: (path) => readPicked(path), attachments: () => attachments, media: a.media,
-    video: () => host.video, allowed: () => a.protection.revealAllowed(), store: () => a.h.store() }) ?? null;
+    video: () => host.video, released: (ref) => { staged.released.push(ref); released?.(ref); }, allowed: () => a.protection.revealAllowed(), store: () => a.h.store() }) ?? null;
   const call = (channel, payload = {}) => {
     if (!service) throw new Error('fixture: this base has no story pick service');
     return dispatchCapability(service.handlers, { senderUrl: entrypoint, entrypoint, channel, payload });

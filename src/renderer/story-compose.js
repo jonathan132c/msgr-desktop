@@ -46,7 +46,7 @@
 //     answer picks nothing and shows the main process's own note ('' except the too-long video's; data-pick carries the state word).
 //     Post on Photo / Video is enabled only with media of that tab's kind picked and sends ONE stories.postMedia {ref, audience, caption}
 //     (My story or a list; group rows are hidden and aria-disabled there, a selected group falls back to My story: a photo / video
-//     story to a group is not offered). Any answer but `posted` keeps the media and caption and shows the note; editing the caption
+//     story to a group is not offered; MSGR-11.279-DESKTOP nit 7: that group is parked and selected again on Text unless another row was chosen meanwhile). Any answer but `posted` keeps the media and caption and shows the note; editing the caption
 //     clears it. Cancel / Escape with picked media asks "Discard this story?" like text; Discard sends ONE stories.dropMedia then closes.
 // Signals: #story-compose data-state closed | open | posting | failed and data-posts (answers received).
 (() => {
@@ -73,6 +73,7 @@
   let listsAsk = 0, candidatesAsk = 0, candidates = [], listSaving = false, saves = 0;
   // MSGR-23.21-DESKTOP: the tab, the ONE picked media ({ref, kind, painted}; the ref is opaque, the file never reaches this script) and in-flight asks.
   let mode = 'text', media = null, picking = false, pickAsk = 0, previewAsk = 0;
+  let parked = null; // MSGR-11.279-DESKTOP nit 7: the ref of a group row selected on Text, set aside while Photo / Video hide it
   const captionMax = 200;
 
   const shown = (node) => { for (let at = node; at && at !== scrim.parentNode; at = at.parentNode) if (at.hidden) return false; return true; };
@@ -101,14 +102,24 @@
     if (focus) row.focus();
   };
   const selectedRow = () => rows().find((r) => r.getAttribute('aria-checked') === 'true') ?? mine;
-  /** On Photo / Video a group row is hidden and aria-disabled (postMedia refuses a group), and a selected group falls back to My story. */
+  /** A row the USER chose (click or arrow keys): any group parked by a tab change is forgotten (MSGR-11.279-DESKTOP nit 7). */
+  const pickRow = (row, focus = false) => { parked = null; chooseRow(row, focus); };
+  /**
+   * On Photo / Video a group row is hidden and aria-disabled (postMedia refuses a group), and a selected group falls back to My story.
+   * MSGR-11.279-DESKTOP nit 7: that group is PARKED (its ref) and comes back on Text when it is still offered and nothing else was chosen meanwhile.
+   */
   const applyAudience = () => {
     const off = mode !== 'text';
     for (const r of rows()) {
       if (!String(r.dataset.audience).startsWith('group-')) continue;
       r.hidden = off; r.setAttribute('aria-disabled', off ? 'true' : 'false');
     }
-    if (off && String(selectedRow().dataset.audience).startsWith('group-')) chooseRow(mine);
+    if (off && String(selectedRow().dataset.audience).startsWith('group-')) { parked = selectedRow().dataset.audience; chooseRow(mine); }
+    else if (!off && parked !== null) {
+      const back = rows().find((r) => r.dataset.audience === parked);
+      if (back && selectedRow() === mine) chooseRow(back);
+      parked = null;
+    }
   };
   const showLink = (url) => { link = url; chipText.textContent = url; chip.hidden = url === ''; };
   const closeForm = () => { linkForm.hidden = true; linkButton.setAttribute('aria-expanded', 'false'); };
@@ -155,6 +166,7 @@
   const applyMode = (next) => {
     mode = next; scrim.dataset.mode = next;
     tabs.forEach((tab, i) => { const on = modes[i] === next; tab.setAttribute('aria-selected', on ? 'true' : 'false'); tab.setAttribute('tabindex', on ? '0' : '-1'); });
+    canvas.setAttribute('aria-labelledby', `story-tab-${next}`); // MSGR-11.279-DESKTOP nit 6: the one tabpanel is labelled by the selected tab
     textPane.hidden = extra.hidden = next !== 'text'; pane.hidden = next === 'text';
     mediaNote.textContent = ''; showMedia(); applyAudience(); refresh();
   };
@@ -185,12 +197,16 @@
       await paintPreview();
       return;
     }
+    // MSGR-11.279-DESKTOP nit 5 DECLINED: no visible feedback for an unsupported / tooLarge / failed / unavailable pick. This script holds no refusal
+    // copy: StoryCompose.dc.html has none (the named gap of MSGR-23.21), inventing words is not allowed, and the dispatcher pins note === '' for every
+    // state but tooLong (stories-security.ts, contracts/msgr-23-21-desktop.yaml), so the state word stays on #story-media-pane data-pick only
+    // (as MSGR-11.257 nit 4).
     mediaNote.textContent = answer && typeof answer.note === 'string' ? answer.note : '';
     refresh();
   };
   const focusPrimary = () => (mode === 'text' ? text : media && media.kind === mode ? caption : choose).focus();
   const reset = () => {
-    pickAsk++; previewAsk++; picking = false; choose.removeAttribute('aria-busy'); media = null; caption.value = ''; pane.dataset.pick = 'none';
+    pickAsk++; previewAsk++; parked = null; picking = false; choose.removeAttribute('aria-busy'); media = null; caption.value = ''; pane.dataset.pick = 'none';
     try { preview.getContext?.('2d')?.clearRect(0, 0, preview.width, preview.height); } catch { /* nothing painted */ }
     text.value = ''; setFont(fonts[0]); select(0); showLink(''); closeForm(); linkInput.value = '';
     linkNote.textContent = ''; linkInput.removeAttribute('aria-invalid'); note.textContent = ''; discard.hidden = true;
@@ -241,7 +257,7 @@
     radio.className = 'story-radio'; radio.setAttribute('aria-hidden', 'true'); dot.className = 'story-radio-dot'; radio.appendChild(dot);
     body.className = 'story-audience-text'; title.className = 'story-audience-name'; title.textContent = name; sub.className = 'story-audience-sub'; sub.textContent = meta;
     body.appendChild(title); body.appendChild(sub); row.appendChild(radio); row.appendChild(body);
-    row.addEventListener('click', (event) => { if (event.isTrusted) chooseRow(row, true); });
+    row.addEventListener('click', (event) => { if (event.isTrusted) pickRow(row, true); });
     return row;
   };
   /**
@@ -315,7 +331,7 @@
     if (answer && answer.state === 'saved' && typeof answer.ref === 'string') {
       resetList(); await loadLists(answer.ref);
       const row = rows().find((r) => r.dataset.audience === answer.ref);
-      if (row) chooseRow(row, true); else newList.focus();
+      if (row) pickRow(row, true); else newList.focus();
       return;
     }
     setListState('failed'); listNote.textContent = "Couldn't save the list."; refreshSave();
@@ -359,13 +375,13 @@
     if (next === undefined) return;
     event.preventDefault(); select((next + swatches.length) % swatches.length, true);
   });
-  mine.addEventListener('click', (event) => { if (event.isTrusted) chooseRow(mine, true); });
+  mine.addEventListener('click', (event) => { if (event.isTrusted) pickRow(mine, true); });
   radios.addEventListener('keydown', (event) => {
     const list = navRows(), at = list.indexOf(event.target), last = list.length - 1;
     if (!event.isTrusted || at < 0) return;
     const next = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: last }[event.key];
     if (next === undefined) return;
-    event.preventDefault(); chooseRow(list[(next + list.length) % list.length], true);
+    event.preventDefault(); pickRow(list[(next + list.length) % list.length], true);
   });
   newList.addEventListener('click', (event) => { if (event.isTrusted) openList(); });
   nameField.addEventListener('input', () => { refreshSave(); if (dialog.dataset.state === 'failed') setListState('open'); });
