@@ -28,7 +28,8 @@ import { mediaProtocol, type MediaFramesReply, type MediaPreviewReply, type Medi
  * MSGR-6.15-DESKTOP: a request with purpose 'jpeg' (a group photo) answers like a plain prepare with `format` always jpeg: a JPEG is
  * sanitized and returned; a PNG is sanitized, decoded at most viewEdge, composited over white (image-jpeg-encode.ts), encoded and
  * sanitized AGAIN, so the bytes that leave are this worker's own sanitized JPEG; a GIF, a PNG this build cannot decode (interlaced,
- * over maxDecodePixels) and every other kind answer `unsupported`.
+ * over maxDecodePixels), a JPEG it cannot thumbnail (progressive / arithmetic-coded, over
+ * maxDecodePixels) and every other kind answer `unsupported`.
  */
 export function prepareMedia(request: unknown): MediaReply | MediaViewReply | MediaFramesReply | MediaPreviewReply {
   const id = typeof request === 'object' && request !== null && Number.isSafeInteger((request as { id?: unknown }).id) ? (request as { id: number }).id : 0;
@@ -76,6 +77,8 @@ function avatarJpeg(id: number, bytes: Uint8Array): MediaReply {
   }
   let thumb: ReturnType<typeof decodeThumbnail> = null;
   try { thumb = decodeThumbnail('jpeg', s.bytes); } catch { thumb = null; }
+  // A JPEG no desktop could show (progressive / arithmetic-coded, over maxDecodePixels: no thumbnail) is refused, never published unseen.
+  if (!thumb) { s.bytes.fill(0); return { v: mediaProtocol, id, ok: false, reason: 'unsupported' }; }
   return { v: mediaProtocol, id, ok: true, format: 'jpeg', bytes: s.bytes, width: s.width, height: s.height, thumb };
 }
 

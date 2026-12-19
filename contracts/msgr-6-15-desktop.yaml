@@ -24,7 +24,7 @@ exposes: []
 dependsOn: []
 
 # This record stores nothing new: the avatar's attachment id is read from MSGR-15.3-DESKTOP's inbox/group-info/<groupId> record; the
-# decoded thumbnail lives only in main-process memory (at most 64, zeroed on stop) and is never written.
+# decoded thumbnail lives only in main-process memory (at most maxListedChats = 500, LRU, zeroed on stop) and is never written.
 storedFormats: none
 
 readSide:

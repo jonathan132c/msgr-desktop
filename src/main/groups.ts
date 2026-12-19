@@ -71,7 +71,7 @@ type Ready = { store: SyncStore; aci: string; ctx: Extract<LinkedDeviceContext, 
 export interface GroupsPorts {
   store(): SyncStore | null;
   context(): LinkedDeviceContext;
-  chats(): Pick<Chats, 'members' | 'offeredAcis' | 'recordConversationActivity'>;
+  chats(): Pick<Chats, 'members' | 'listedChat' | 'offeredAcis' | 'recordConversationActivity'>;
   /** The MSGR-6.1 relay client (groups-ports.ts); null when unconfigured (nothing leaves: `offline`). */
   client(): GroupsClient | null;
   /** sync.ts exclusive(): the applied linked state is written on the initial sync's serial queue, never beside its apply. */
@@ -159,6 +159,14 @@ export function createGroups(ports: GroupsPorts) {
     if (m.row.kind !== 'group' || !m.groupId) throw refused();
     const group = readApplied(r.store)?.groups.find((g) => g.groupId === m.groupId);
     return group ? { group, title: m.row.title } : null;
+  };
+  /** groupOf without the title, for the per-row avatar poll: ONE chats.ts listedChat lookup (no chat list built, the linked state read once). */
+  const listedGroup = (ref: string) => {
+    if (!isRef(ref)) throw refused();
+    const m = ports.chats().listedChat(ref);
+    if (!m) return null;
+    if (m.kind !== 'group' || !m.groupId) throw refused();
+    return m.group;
   };
   /** Writes `group` (and its conversation's title) into the applied linked state on the initial sync's queue; its conversation id. */
   const applyGroup = (r: Ready, group: SyncedGroup) => ports.exclusive(async () => {
@@ -408,10 +416,9 @@ export function createGroups(ports: GroupsPorts) {
       const r = ready();
       if (!isRef(ref)) throw refused();
       if (!r) return null;
-      let found: ReturnType<typeof groupOf>;
-      try { found = groupOf(r, ref); } catch (error) { if ((error as Error).message === 'group refused') throw error; return null; }
-      if (!found) return null;
-      const { group } = found;
+      let group: ReturnType<typeof listedGroup>;
+      try { group = listedGroup(ref); } catch (error) { if ((error as Error).message === 'group refused') throw error; return null; }
+      if (!group) return null;
       let info: InfoRecord | null = null;
       try { info = readInfoRecord(r.store, group.groupId); } catch { info = null; }
       // Member convergence: the relay record is read at most every refreshEveryMs per group (info()'s own gate), so a photo another member

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { AttachmentRoutes, SignedTransfer } from './attachment-ports.js';
 import { maxImageBytes } from './attachment-thumbs.js';
+import { maxListedChats } from './chats-boundary.js';
 import { nonceBytes, tagBytes } from './attachments-codec.js';
 import { groupAvatarLength, openGroupAvatar } from './groups-codec.js';
 import type { MediaDecoder } from './media-decoder.js';
@@ -15,7 +16,8 @@ import type { DeviceAuth } from './unlink.js';
  *      meanwhile never reveals (the decoded picture is dropped, nothing cached).
  *   2. The avatar id comes from the info record at the group's CURRENT revision; a record that is missing or older answers `none` (groups.ts
  *      refreshes the relay record at most once per refreshEveryMs and records it); a null id is `none`.
- *   3. A pixel cache keyed (group, attachment id) holds at most maxCached thumbnails (cleared with the store and on stop()), so a
+ *   3. A pixel cache keyed (group, attachment id) holds at most maxCachedAvatars thumbnails (chats-boundary.ts maxListedChats, the
+ *      least recently asked evicted first; cleared with the store and on stop()), so a
  *      removed or replaced photo can never answer the old pixels (a new id is a new key) and a poll costs no download.
  *   4. One load per (group, id) at a time. download-url + the signed GET: any failure (including a 404, the suspected 45-day expiry
  *      of the relay's attachment, a named gap: no re-upload) answers `transport`, kept DISTINCT from `decrypt` (an AEAD tag that does
@@ -29,7 +31,8 @@ import type { DeviceAuth } from './unlink.js';
  */
 export type AvatarState = 'ready' | 'none' | 'protected' | 'transport' | 'decrypt' | 'failed';
 export type AvatarAnswer = Readonly<{ state: AvatarState; width: number; height: number; rgba: Uint8Array; stamp: string }>;
-export const maxCachedAvatars = 64;
+/** As many thumbnails as the chat list can list (every group row is polled in list order, so a smaller cache misses every pass). */
+export const maxCachedAvatars = maxListedChats;
 type Thumb = Readonly<{ width: number; height: number; rgba: Uint8Array; stamp: string }>;
 export interface AvatarDeps {
   /** media-protection.ts revealAllowed(): false while the window is hidden, the screen locked or the computer unlinked. */
@@ -96,7 +99,7 @@ export function createGroupAvatars(deps: AvatarDeps) {
       const id = t.info.avatarAttachmentId;
       if (id === null) return empty('none');
       const key = `${t.groupId}:${id}`, hit = cache.get(key);
-      if (hit) return answer(hit);
+      if (hit) { cache.delete(key); cache.set(key, hit); return answer(hit); } // LRU: a hit moves to the newest end
       const gate = failed.get(key);
       if (gate && deps.now() - gate.at < deps.retryEveryMs) return empty(gate.state);
       let run = inflight.get(key);
