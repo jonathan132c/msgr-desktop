@@ -1,0 +1,80 @@
+# Blackboard contract record for MSGR-23.21-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# The photo / video SEND side of stories on desktop: the New story dialog's Text / Photo / Video control, a photo or video picked through the
+# OS file dialog IN THE MAIN PROCESS (the renderer holds no file input, path or file bytes), a photo sanitized in the isolated media worker
+# (Exif / GPS dropped), a video's duration probed in the story-video host (at most 30 s), the story's caption (at most 200 characters), ONE
+# upload and the same pointer to every recipient. The `story` content kind and the story envelope type are MSGR-23.2-ANDROID's, read by
+# MSGR-23.4-DESKTOP; the fan-out, the 409 / 410 correction and the retry are MSGR-23.20-DESKTOP's (contracts/msgr-23-20-desktop.yaml sendSide
+# mediaFieldOrder / attachmentFieldOrder / mediaVector). stories.postMedia itself belongs to contracts/story-media-capabilities.yaml and is
+# WIDENED in place here with the caption (no ownership moves).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in src/main/security.ts
+# (shapes in src/main/stories-security.ts) in agreement; test/story-media-pick.test.mjs pins the main-process behaviour over the production
+# dispatcher, test/story-media-post.test.mjs the post path (AC3, AC5, AC7), test/story-media-compose-ui.test.mjs the renderer, and
+# test/story-media-contract.test.mjs the codec's byte parity with the story-photo-group vector and this record.
+# No new wire, stored or serialized format: the document is the published `story` kind. No receipts script: this record publishes no producer.
+key: MSGR-23.21-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated, schemaVersion 1):
+#   stories.pickMedia {kind photo|video} -> {state picked|none|tooLong|tooLarge|unsupported|failed|unavailable, ref, kind, note}: the OS dialog
+#     opens in main; `ref` (32 hex, an opaque staged-slot handle) only on `picked`; `note` is exactly "Videos can be up to 30 seconds" on
+#     `tooLong` and '' otherwise. No path, file name, size, key or byte crosses.
+#   stories.mediaPreview {ref} -> {state ready|none|protected, width, height, rgba}: a photo's thumbnail (long edge <= 160, size-consistent
+#     base64 as attachments.thumbnail); `protected` with zeros while media protection is on.
+#   stories.dropMedia {ref} -> {done}: releases the pick (Discard).
+exposedSurface:
+  capabilities:
+    - stories.pickMedia
+    - stories.mediaPreview
+    - stories.dropMedia
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+dependsOn:
+- name: content-document-story
+  requires:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - attachment
+    - caption
+    - groupId
+    vectors:
+    - story-photo-group
+
+pick:
+  dialog: 'src/main/attachment-ports.ts electronDialogs pick(filter): "photo" (jpg, jpeg, png) or "story-video" (mp4, m4v, mov), opened by src/main/story-media-pick.ts in the main process; the filter only guides the user, main re-derives the type by signature (photo) or host decode (video)'
+  photo: 'at most maxImageBytes (else tooLarge), sanitized in the isolated media worker (media-decoder.ts prepare; not decodable = unsupported, a worker failure = failed, a GIF is not a story photo) and ONLY the sanitized bytes are staged (attachments.begin / append, pinned against eviction); its thumbnail is kept for stories.mediaPreview'
+  video: 'at most the 100 MiB cap (else tooLarge), staged raw, its duration probed by src/main/story-video.ts load() then stop() (the playback host used as a probe; one host at a time): decode = unsupported, host crash / deadline = failed, duration over 30000 ms = tooLong with nothing staged or uploaded; exactly 30000 ms is accepted'
+  ownership: 'only a ref the pick minted is posted: stories-post.ts asks media.owns(ref) before any upload, so a ref staged through attachments.begin / append is refused'
+  lifecycle: 'a newer accepted pick, stories.dropMedia, a post that landed, an unlink or a store change release the pick and its pinned slot; at most one pick per store'
+
+sendSide:
+  mediaFieldOrder:
+  - v
+  - kind
+  - timestamp
+  - attachment
+  - caption
+  - groupId
+  attachmentFieldOrder:
+  - attachmentId
+  - key
+  - nonce
+  - digest
+  - size
+  - contentType
+  - viewOnce
+  - width
+  - height
+  vector: story-photo-group
+  encoding: 'src/main/messages-codec.ts encodeMediaStory(timestamp, file, {caption?, groupId?}) writes the producer field order, the pointer in the story-photo-group vector order, no fileName and no duration (no vector shows where the producer writes a video duration: a named gap), a blank caption omitted; it reproduces the vector byte for byte (406 bytes, padded 480); groupId is admitted so the contract test can reproduce the vector, while stories-post.ts still refuses a group audience for media'
+  caption: 'at most 200 UTF-16 code units (maxStoryCaptionLength), trimmed by the main process; bounded by the dispatcher, by the codec and again by the poster'
+  outcome: 'one upload per pick; the same caption and audience retries with the same timestamp to the unreached recipients only; another caption or audience over the same pick is a new story (new timestamp) reusing the upload; the own copy keeps the caption'
+
+prerequisites:
+  receiveSide: 'MSGR-23.4-DESKTOP: the story kind with an attachment pointer; the viewer plays it (MSGR-23.13-DESKTOP, MSGR-23.25-DESKTOP)'
+  sendSide: 'MSGR-23.20-DESKTOP (blocked-by): the audience, the lane, the 409 / 410 correction and the retry'
+  designArtboard: 'design of record: subprojects/boards/MSGR/design/msgr/StoryCompose.dc.html (claude.ai artifact JFYEPyG36XYffcSr2oavRU): the header segmented control (Text / Photo / Video)'
+  namedGaps: 'no artboard for the Photo / Video canvas, the Choose button and its copy, the caption field, the photo preview or a video poster; no refusal copy beyond the ticket''s own too-long note; a photo / video story to a group is not offered; no video duration in the pointer; the real decode of a 31 s H.264 file in the playback host and the real OS dialog are attended (docs/manual-tests.md)'
+  deferredObservations: 'NOT established here: a live phone receiving a desktop photo or video story over the live relay'

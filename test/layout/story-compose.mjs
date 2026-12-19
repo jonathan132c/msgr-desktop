@@ -170,6 +170,65 @@ export async function probeStoryLists({ app, win, run, until, check, report }) {
   storyGroupsVerdict(m).forEach((pass, i) => check(storyGroupsChecks[i], pass, m));
 }
 
+// MSGR-23.21-DESKTOP: the header's Text / Photo / Video segmented control MEASURED (StoryCompose.dc.html lines 24-27) by REAL input: New story is
+// opened by a click, the tablist's computed values are read (3 px padding, 14 px radius, 14 px / 600 type, the surface background; the selected
+// tab on the raised surface with an 11 px radius and 8px 16px padding, the others muted), a real click on Photo moves the raised background
+// to the Photo tab and off Text, the media pane takes the canvas box (on the surface, a Choose button), and a real Escape with nothing picked
+// closes the dialog. The layout window has no preload, so no pick is asked here (the pick's behaviour is test/story-media-compose-ui.test.mjs).
+// There is no artboard for the Photo / Video canvas (named gap): only the tablist's values are measured against the design.
+export const storyTabsChecks = Object.freeze([
+  'MSGR-23.21: the Text / Photo / Video tablist is a 3 px-padded, 14 px-radius, 14 px 600 segmented control on the surface; Text is selected on the raised surface with an 11 px radius and 8px 16px padding, the others muted',
+  'MSGR-23.21: a real click on Photo moves the raised background to the Photo tab and off Text, hides the text pane, shows the Choose pane in the canvas on the surface, and a real Escape with nothing picked closes the dialog',
+]);
+
+/** The two checks' verdicts over the retained measurement (the probe and test/workspace-layout.test.mjs both use it). */
+export function storyTabsVerdict(m) {
+  const c = m.colors, list = m.tablist, [text, photo, video] = m.tabs, after = m.afterPhoto, [aText, aPhoto] = after.tabs;
+  const near = (a, b, tol = 1) => typeof a === 'number' && Math.abs(a - b) <= tol;
+  const control = list.radius === '14px' && list.padding === '3px' && list.size === '14px' && list.weight === '600' && list.bg === c.surface
+    && m.tabs.length === 3 && m.tabs.map((t) => t.text).join('|') === 'Text|Photo|Video' && m.tabs.every((t) => t.padding === '8px 16px' && t.radius === '11px')
+    && text.selected === 'true' && text.bg === c.raised && text.color === c.text && [photo, video].every((t) => t.selected === 'false' && t.bg === 'rgba(0, 0, 0, 0)' && t.color === c.muted)
+    && near(list.box.h, text.box.h + 6) && list.box.w > 0 && m.cancel.w === 44 && m.cancel.h === 44 && near(m.spacer.w, 44);
+  const moved = after.mode === 'photo' && aPhoto.selected === 'true' && aPhoto.bg === c.raised && aPhoto.color === c.text && aText.selected === 'false' && aText.bg === 'rgba(0, 0, 0, 0)'
+    && aText.color === c.muted && near(aPhoto.box.x, photo.box.x) && after.textPaneShown === false && after.mediaPaneShown === true && after.chooseText === 'Choose photo'
+    && after.chooseBox.w > 0 && after.chooseBox.h >= 40 && after.canvasBg === c.surface && after.canvas.h === 440 && after.captionShown === false && after.postDisabled === true
+    && m.closedByEscape === true && m.focusOnNew === true;
+  return [control, moved];
+}
+
+export async function probeStoryTabs({ app, win, run, until, check, report }) {
+  const wc = win.webContents;
+  if (process.platform === 'darwin') app?.focus?.({ steal: true });
+  win.show(); win.focus(); wc.focus();
+  await until('document.hasFocus()', 'story tabs: window focused');
+  const clickAt = async (selector, name) => {
+    const p = await run(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`, `${name}: target`);
+    wc.sendInputEvent({ type: 'mouseDown', ...p, button: 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', ...p, button: 'left', clickCount: 1 });
+  };
+  await clickAt('#stories-compose', 'New story (tabs)');
+  await until("document.getElementById('story-compose').dataset.state === 'open'", 'story tabs: New story opened by a real click');
+  const resolver = `const probe = document.createElement('span'); document.body.append(probe);
+    const resolve = (property, v) => { probe.style[property] = 'var(' + v + ')'; return getComputedStyle(probe)[property]; };`;
+  const read = `const L = window.__layout, q = (s) => document.querySelector(s), cs = (el) => getComputedStyle(el);
+    const tab = (el) => ({ text: el.textContent, selected: el.getAttribute('aria-selected'), box: L.box(el), radius: cs(el).borderTopLeftRadius, padding: cs(el).paddingTop + ' ' + cs(el).paddingRight, bg: cs(el).backgroundColor, color: cs(el).color });`;
+  const first = await run(`(() => { ${read} ${resolver}
+    const list = q('#story-tabs'), out = { colors: { surface: resolve('backgroundColor', '--color-surface'), raised: resolve('backgroundColor', '--color-raised'), muted: resolve('color', '--color-muted'), text: resolve('color', '--color-text') },
+      tablist: { box: L.box(list), radius: cs(list).borderTopLeftRadius, padding: cs(list).paddingTop, size: cs(list).fontSize, weight: cs(list).fontWeight, bg: cs(list).backgroundColor },
+      tabs: [...list.querySelectorAll('[role=tab]')].map(tab), cancel: L.box(q('#story-compose-cancel')), spacer: L.box(q('.story-compose-spacer')) };
+    probe.remove(); return out; })()`, 'story tabs: the segmented control');
+  await clickAt('#story-tab-photo', 'Photo tab');
+  await until("document.getElementById('story-compose').dataset.mode === 'photo'", 'story tabs: Photo selected by a real click');
+  const afterPhoto = await run(`(() => { ${read}
+    return { mode: q('#story-compose').dataset.mode, tabs: [...q('#story-tabs').querySelectorAll('[role=tab]')].map(tab), textPaneShown: !q('#story-text-pane').hidden, mediaPaneShown: !q('#story-media-pane').hidden,
+      chooseText: q('#story-media-choose').textContent, chooseBox: L.box(q('#story-media-choose')), canvasBg: cs(q('#story-canvas')).backgroundColor, canvas: L.box(q('#story-canvas')),
+      captionShown: !q('#story-media-caption').hidden, postDisabled: q('#story-post').disabled }; })()`, 'story tabs: after a real click on Photo');
+  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+  await until("document.getElementById('story-compose').hidden && document.activeElement === document.getElementById('stories-compose')", 'story tabs: closed by a real Escape with nothing picked, focus on New story');
+  const m = { ...first, afterPhoto, closedByEscape: true, focusOnNew: true };
+  report.measurements.storyTabs = m;
+  storyTabsVerdict(m).forEach((pass, i) => check(storyTabsChecks[i], pass, m));
+}
+
 // MSGR-23.10-DESKTOP: the group row ("Tenants Union" / "Group story · 23 members", the artboard's third Send to row) MEASURED in the same
 // controlled-bridge window: the production script renders it from the two group channels, after the list row, with the Send to row's values.
 export const storyGroupsChecks = Object.freeze([

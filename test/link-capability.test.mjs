@@ -132,14 +132,18 @@ test('AC1: the link screen has no input of any kind; secrets are never typed on 
       // MSGR-15.1-DESKTOP: Settings > Profile's fields, in a settings-only section hidden in the markup.
       'profile-edit-first', 'profile-edit-last', 'profile-edit-about',
       // MSGR-15.5-DESKTOP: Join with link's field, inside the page-level #group-join-dialog hidden in the markup; it leaves only through groups.join.
-      'group-join-link', 'group-add-filter', 'story-media-file',
+      'group-join-link', 'group-add-filter',
+      // MSGR-23.21-DESKTOP: New story's caption field (Photo / Video, at most 200 characters), inside the same hidden dialog; it leaves only through stories.postMedia.
+      // The legacy file input (story-media-file) is gone: the renderer holds no file picker and no file bytes.
+      'story-media-caption',
       // MSGR-23.20-DESKTOP: New story's link field, inside the #story-compose dialog hidden in the markup (asserted below).
       'story-link-input',
       // MSGR-23.22-DESKTOP: New custom list's name field, inside the same hidden dialog; it holds a list's own name and leaves only through stories.createList.
       'story-list-name']);
   assert.match(html, /<div id="group-join-dialog" class="folder-confirm" role="dialog" aria-modal="true" aria-labelledby="group-join-title" hidden>/, 'the join dialog is hidden in the markup');
   assert.match(html, /<input id="group-invite-link" class="group-field" type="text" readonly /, 'the invite link field is read-only');
-  assert.match(html, /<input id="story-media-file" type="file" accept="image\/\*,video\/\*" hidden>/);
+  assert.doesNotMatch(html, /type="file"/i, 'MSGR-23.21: no file input anywhere: the OS dialog opens in the main process');
+  assert.match(html, /<input id="story-media-caption" class="story-media-caption" type="text" maxlength="200" [^>]* hidden>/, 'the caption field is hidden until media is picked');
   assert.match(html, /<section id="story-compose" class="story-compose"[^>]* hidden>/, 'the New story dialog is hidden in the markup');
   assert.match(html, /<section id="profile" class="devices settings-section profile-edit"[^>]* hidden>/, 'the profile section is hidden in the markup');
   assert.match(html, /<section id="username" class="devices username"[^>]* hidden>/, 'the username section is hidden in the markup');

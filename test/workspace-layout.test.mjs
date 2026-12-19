@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { authorVerdict, layoutDigest, reportName, reportsDir as reportsBase, repoRoot, requiredChecks, rowTypingVerdict, shotName, ticket, tolerance, widths } from './layout/evidence.mjs';
 import { toastShots } from './layout/toasts.mjs';
-import { storyComposeVerdict, storyGroupsVerdict, storyListsVerdict } from './layout/story-compose.mjs';
+import { storyComposeVerdict, storyGroupsVerdict, storyListsVerdict, storyTabsVerdict } from './layout/story-compose.mjs';
 import { myStoryVerdict } from './layout/my-story.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
@@ -125,6 +125,17 @@ for (const { name, report } of reports) {
     assert.deepEqual([g.radio.w, g.radio.h, g.radio.border], [20, 20, '2px']);
     assert.deepEqual([g.name, g.meta, m.groupCount, g.afterList], ['Tenants Union', 'Group story · 23 members', 1, true]);
     assert.deepEqual([m.groupSelected.radioBorder === m.colors.accent, m.groupSelected.dotImage === m.colors.fade, m.groupSelected.mine, m.groupSelected.listChecked], [true, true, 'false', 'false']);
+  });
+  // MSGR-23.21-DESKTOP AC1: the header's segmented control MEASURED (separate from the fake-DOM presence proof), re-derived from the retained measurement.
+  test(`MSGR-23.21 ${name}: the Text / Photo / Video tablist measures 3 px padding, a 14 px radius and 14 px 600 type on the surface; the selected tab sits on the raised surface (11 px radius), and a real click on Photo moves it`, () => {
+    const m = report.measurements.storyTabs;
+    assert.ok(m, 'the report measured the tabs');
+    assert.deepEqual(storyTabsVerdict(m), [true, true]);
+    assert.deepEqual([m.tablist.radius, m.tablist.padding, m.tablist.size, m.tablist.weight, m.tablist.bg === m.colors.surface], ['14px', '3px', '14px', '600', true]);
+    assert.deepEqual(m.tabs.map((t) => [t.text, t.radius, t.padding, t.bg === m.colors.raised]), [['Text', '11px', '8px 16px', true], ['Photo', '11px', '8px 16px', false], ['Video', '11px', '8px 16px', false]]);
+    assert.notEqual(m.colors.surface, m.colors.raised, 'the two surfaces are distinguishable, so the selected background really moved');
+    assert.deepEqual(m.afterPhoto.tabs.map((t) => t.bg === m.colors.raised), [false, true, false]);
+    assert.ok(m.closedByEscape && m.focusOnNew);
   });
   // MSGR-23.19-DESKTOP AC1-AC4: the driven post-then-row flow, re-derived from the retained measurement (never the pass flags alone).
   test(`MSGR-23.19 ${name}: before a post the row has the dashed ring and the bottom-left plus; two posts make it active with the newest preview; the image opens the first story, the rest of the row New story`, () => {

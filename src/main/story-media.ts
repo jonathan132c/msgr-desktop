@@ -24,7 +24,7 @@ export function storyMedia(
 ) {
   let reading = false;
   return Object.freeze({
-    async save(store: StoriesStore, author: string, timestamp: number, upload: MediaUpload): Promise<boolean> {
+    async save(store: StoriesStore, author: string, timestamp: number, upload: MediaUpload, caption: string | null = null): Promise<boolean> {
       const s = currentStore();
       if (!s || s !== store || ownAci() !== author || !stories().enabled()) return false;
       const id = storyMediaRef(author, timestamp);
@@ -32,7 +32,7 @@ export function storyMedia(
       let published = false;
       try {
         published = await stories().saveOwn({ authorAci: author, timestamp, groupId: null, text: null,
-          attachment: encodeFileValue(upload.file), caption: null, link: null,
+          attachment: encodeFileValue(upload.file), caption, link: null,
           receivedAt: timestamp, expiresAt: timestamp + storyLifetimeMs, viewed: true }, store);
         return published;
       } finally {

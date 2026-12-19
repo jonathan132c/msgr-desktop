@@ -175,3 +175,30 @@ build, both on the live relay, with Stories on and the two accounts in an accept
 Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: a
 phone-posted story is not held on the computer, so a reply to the computer's own story from the phone reads "Story
 no longer available" only where the computer never held it.
+
+## MSGR-23.21-DESKTOP — Post a photo or video story, with a phone
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/story-media-pick.test.mjs` (the dialog opened by the main process, the sanitized staging,
+the 30 s probe over a controlled playback host, the pinned slot), `test/story-media-post.test.mjs` (one upload, the same
+pointer to every recipient device, relay refusal, 409 / 410, decrypted by real libsignal devices),
+`test/story-media-compose-ui.test.mjs` (the dialog over the shipped markup and script on a fake DOM) and
+`test/story-media-contract.test.mjs` (the story-photo-group vector byte for byte); the segmented control is measured in
+`npm run layout`. None of them can show the real OS file dialog, Chromium decoding a real 31 s H.264 file in the
+private playback host, or a real phone receiving the story. Needs one linked computer (macOS, Windows or Linux), one
+phone on the live relay with Stories on, and the two accounts in an accepted 1:1 chat, a JPEG with GPS Exif (a phone
+camera photo), a 20 s `.mp4` / `.mov` (H.264 + AAC) and a 31 s one.
+
+1. Computer: Stories, New story, Photo, Choose photo. The OS dialog lists images (jpg, jpeg, png); pick the GPS photo.
+   The preview shows; type a 201-character caption: 200 stay. Post: the phone shows the story with the caption.
+   Save the phone's copy and inspect it: no GPS Exif (the computer sanitized it before it was sealed).
+2. Computer: Video, Choose video, pick the 31 s file: the line "Videos can be up to 30 seconds" shows, nothing is
+   picked and Post stays disabled. Pick the 20 s file: Post is enabled; post it; the phone plays it.
+3. With the network cut, Post: "Couldn't post. Check your connection." and the picture and caption stay; restore
+   the network and Post again: the dialog closes and the phone shows ONE story (never two).
+4. Pick a photo, press Esc: "Discard this story?" appears; Keep editing keeps the picture and caption, Discard closes.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no
+artboard draws the Photo / Video canvas, the preview or a video poster (a picked video shows no picture), and no
+`duration` is written into a video pointer (no producer vector shows where it goes).

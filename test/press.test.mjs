@@ -295,7 +295,7 @@ test('MSGR-11.237 N2: the --raised list no longer names .username-copy / .msg-ac
   assert.deepEqual(ghostList, ['.rail-item:not([aria-current="page"])', '.link-new-code', '.onboarding-skip', '.column-close', '.msg-reply', '.msg-react', '.msg-delete',
     '.msg-file-action', '.msg-gif-play', '.reaction-option:not([aria-pressed="true"])', '.reaction-more', '.toast-dismiss', '.privacy-switch', '.pinned-open',
     '.chat-row:not([aria-selected="true"])', '.settings-nav-item:not([aria-current="true"])', '.story-row:not([aria-current="true"])', '.picker-option:not([aria-selected="true"])',
-    '.group-person:not([aria-checked="true"])', 'button.details-row', '.folder-menu-item', ...noFill11246, '.dsv-menu-item',
+    '.group-person:not([aria-checked="true"])', 'button.details-row', '.folder-menu-item', ...noFill11246, '.dsv-menu-item', '.story-tab:not([aria-selected="true"])', // MSGR-23.21-DESKTOP: an unselected Text / Photo / Video tab has no fill
     '.button-icon:where(.chat-search *, .composer-quote-cancel, .composer-preview-remove, .cp-back)']);
   for (const g of ['.username-copy', '.msg-actions']) assert.ok(!ghostList.includes(g), `${g} is not a --raised control`);
   const tintPrelude = '&:where(.username-copy, .msg-actions, .msg-own .msg-file-action, .msg-own .msg-gif-play)::after';
@@ -331,7 +331,7 @@ test('MSGR-27.3: press.js listens in the capture phase on the window, so no cont
 const declined11246 = {
   '.story-audience-row': 'a div role=radio: press.js (closest button) neither holds nor measures it', '.toast-open': 'its own overflow-y scroll box would gain a 1px scroll range',
   '.story-tool': 'on the story canvas under --sc-ink: no on-ink press token', '.story-link-remove': 'on the story canvas under --sc-ink: no on-ink press token',
-  '#story-media-cancel': 'unstyled minimal photo/video dialog', '#story-media-post': 'unstyled minimal photo/video dialog',
+  // MSGR-23.21-DESKTOP: #story-media-cancel and #story-media-post left with the legacy photo / video dialog (the Photo / Video tabs replace it).
   '#story-own-previous': 'unstyled minimal own-story viewer', '#story-own-next': 'unstyled minimal own-story viewer', '#story-own-close': 'unstyled minimal own-story viewer',
   // MSGR-23.13-DESKTOP's story viewer: only its on-ink stage controls are declined (named in press.css's comment); its surface
   // buttons (.dsv-flank, .dsv-close, .dsv-menu-item) are press hosts (MSGR-23.13 round 2 nit, below).

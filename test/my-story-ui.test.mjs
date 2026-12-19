@@ -20,8 +20,9 @@ async function load({ stories = [], lateBridge = false } = {}) {
   const html = await readFile(new URL('src/renderer/index.html', repo), 'utf8');
   const dom = createDom();
   dom.body.appendChild(dom.parse(html, '<section id="stories"', 'section'));
-  for (const marker of ['<dialog id="story-media-compose"', '<dialog id="story-own-viewer"']) dom.body.appendChild(dom.parse(html, marker, 'dialog'));
-  dom.body.appendChild(dom.element('input', { id: 'story-media-file' }));
+  // MSGR-23.21 R4: ONLY the own-story nodes are present. The legacy picker's nodes (#stories-photos, #story-media-compose, #story-media-file) are gone
+  // from index.html, and story-media.js's early-return guard must not depend on them, or the My story preview and viewer would silently never run.
+  dom.body.appendChild(dom.parse(html, '<dialog id="story-own-viewer"', 'dialog'));
   dom.body.dataset.view = 'stories';
   const by = (id) => dom.byId.get(id);
   const mine = by('stories-mine'), viewer = by('story-own-viewer');
@@ -245,6 +246,18 @@ test('MSGR-11.252 N1 (control): the none state draws no story ring; the dashed o
   assert.doesNotMatch(css, /^\.story-ring-mine\s*\{/m);
   assert.match(workspace, /^\.story-ring-mine \{ border: var\(--st-ring-mine\) dashed var\(--color-line-strong\); \}/m);
   assert.match(css, /MSGR-11\.252-DESKTOP nit 1 declined[\s\S]*\.stories-mine\[data-own-story="active"\] \.story-ring-mine \{/);
+});
+
+test('MSGR-23.21 R4: with the legacy picker gone from index.html the My story preview and viewer still run (the early-return guard needs only the own-story nodes)', async () => {
+  const html = await readFile(new URL('src/renderer/index.html', repo), 'utf8');
+  for (const gone of ['id="stories-photos"', 'id="story-media-compose"', 'id="story-media-file"', 'type="file"']) assert.equal(html.includes(gone), false, `${gone} is removed`);
+  assert.ok(html.includes('id="story-own-viewer"'), 'the own-story viewer stays');
+  const u = await load({ stories: [text('first'), png] });
+  await u.poll();
+  assert.equal(u.mine.dataset.ownStory, 'active');
+  u.press(u.avatar);
+  await u.idle('the viewer opened');
+  assert.equal(u.viewer.open, true);
 });
 
 test('MSGR-23.19 window.msgr is read at each call, not captured at load', async () => {
