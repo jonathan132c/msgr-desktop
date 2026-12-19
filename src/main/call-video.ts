@@ -71,6 +71,8 @@ export function bindCallMedia(ports: { devices: VideoDevices; host: CallHost }):
       accept: (sdp: string) => (host ? host.accept(sdp) : Promise.reject(new Error('call media not open'))),
       candidates: (list: readonly CallCandidate[]) => (host ? host.candidates(list) : Promise.resolve()),
       mute: (on: boolean) => (host ? host.mute(on) : Promise.reject(new Error('call media not open'))),
+      // MSGR-15.17-DESKTOP: the outgoing ringback goes to the call's own host, voice or video alike.
+      ringback: (on: boolean) => (host ? host.ringback(on) : Promise.reject(new Error('call media not open'))),
       async camera(on: boolean, ref?: string): Promise<CameraOutcome> {
         const h = host;
         if (!video || stopped || !h) return null;

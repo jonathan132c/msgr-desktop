@@ -44,7 +44,7 @@ async function setup({ choose = true, devices = null, script = {}, present } = {
   const record = () => JSON.stringify(d.data.get('inbox/call-devices') ?? null);
   /** An outgoing video call carried to in-call: placed, answered, media connected. */
   const inCall = async () => {
-    assert.equal(await call.place(rowRef, true), true);
+    assert.equal(await call.place(rowRef, { video: true }), true);
     call.received(peerAci, { callId, type: 'answer', video: true, sdp: videoSdp('CD') }, f.clock.now);
     await f.settle();
     hosts.at(-1).events.state('connected');
@@ -55,7 +55,7 @@ async function setup({ choose = true, devices = null, script = {}, present } = {
 
 test('MSGR-15.10 AC1 the call acquires the microphone, speaker and camera chosen in MSGR-15.14 through CallDevices.forCall: exactly them, also after a relaunch', async () => {
   const t = await setup();
-  assert.equal(await t.call.place(rowRef, true), true);
+  assert.equal(await t.call.place(rowRef, { video: true }), true);
   await t.f.settle();
   const h = t.hosts[0];
   assert.deepEqual(h.media, { microphone: 'raw-mic-b', speaker: 'raw-spk-b', video: true }, 'the host is opened with exactly the chosen devices');
@@ -65,21 +65,21 @@ test('MSGR-15.10 AC1 the call acquires the microphone, speaker and camera chosen
   assert.deepEqual(t.d.acquisitions, [], 'the MSGR-15.14 acquiring host is not used: the call\'s own host takes the selection');
   // A relaunch: every per-launch ref changed, the sealed choice is what reaches the call (forCall\'s one-shot enumeration).
   const again = await setup({ choose: false, devices: relaunch(t.d) });
-  assert.equal(await again.call.place(rowRef, true), true);
+  assert.equal(await again.call.place(rowRef, { video: true }), true);
   assert.deepEqual(again.hosts[0].media, { microphone: 'raw-mic-b', speaker: 'raw-spk-b', video: true });
   assert.deepEqual(again.hosts[0].cameraCalls, [[true, 'raw-cam-b']]);
 });
 
 test('MSGR-15.10 AC1 a microphone nobody chose is mic-off, distinct from mic-denied: the host is never opened and nothing is sent', async () => {
   const off = await setup({ choose: false });
-  assert.equal(await off.call.place(rowRef, true), false);
+  assert.equal(await off.call.place(rowRef, { video: true }), false);
   assert.deepEqual([off.call.view().state, off.hosts.length, off.f.sent.length], ['mic-off', 0, 0]);
   const denied = await setup({ script: { offer: { kind: 'denied' } } });
-  assert.equal(await denied.call.place(rowRef, true), false);
+  assert.equal(await denied.call.place(rowRef, { video: true }), false);
   assert.equal(denied.call.view().state, 'mic-denied');
   // Recoverable: choose a microphone, call again.
   await off.d.open('microphone'); await off.d.pick('microphone', 1);
-  assert.equal(await off.call.place(rowRef, true), true);
+  assert.equal(await off.call.place(rowRef, { video: true }), true);
   assert.equal(off.hosts[0].media.microphone, 'raw-mic-b');
 });
 
@@ -96,7 +96,7 @@ test('MSGR-15.10 AC1 the selected camera and the toggle affect only this call: t
   assert.deepEqual([t.record(), t.d.writes.length], [before, writes], 'neither the switch nor the toggle wrote the sealed record');
   assert.equal(t.d.service.device('camera', 1).selected, true, 'Settings still shows the chosen camera');
   t.call.end(); t.call.end();
-  assert.equal(await t.call.place(rowRef, true), true);
+  assert.equal(await t.call.place(rowRef, { video: true }), true);
   await t.f.settle();
   assert.deepEqual(t.hosts[1].cameraCalls, [[true, 'raw-cam-b']], 'the next call: Settings\' camera on again, not the switched camera or the toggled-off state');
 });
@@ -196,15 +196,15 @@ test('MSGR-15.10 AC2 unlinking stops everything synchronously, sends nothing and
 
 test('MSGR-15.10 AC2 video follows the existing encrypted media policy: a video description that is not DTLS-SRTP, or carries a non-relay candidate, ends failed-media', async () => {
   const unsecured = await setup();
-  assert.equal(await unsecured.call.place(rowRef, true), true);
+  assert.equal(await unsecured.call.place(rowRef, { video: true }), true);
   unsecured.call.received(peerAci, { callId, type: 'answer', video: true, sdp: videoSdp('CD').replace('m=video 9 UDP/TLS/RTP/SAVPF 96', 'm=video 9 RTP/AVP 96') }, unsecured.f.clock.now);
   await unsecured.f.settle();
   assert.deepEqual([unsecured.call.view().state, unsecured.call.view().reason], ['ended', 'failed-media']);
   const direct = await setup({ script: { offer: { kind: 'sdp', sdp: videoSdp().replace('typ relay', 'typ host') } } });
-  assert.equal(await direct.call.place(rowRef, true), false);
+  assert.equal(await direct.call.place(rowRef, { video: true }), false);
   assert.deepEqual([direct.call.view().state, direct.call.view().reason, direct.f.sent.length], ['ended', 'failed-media', 0], 'nothing was sent');
   const srtp = await setup({ script: { offer: { kind: 'sdp', sdp: `${videoSdp()}a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:c3ludGhldGljLWtleS1zeW50aGV0aWMta2V5\r\n` } } });
-  assert.equal(await srtp.call.place(rowRef, true), false, 'no SDES');
+  assert.equal(await srtp.call.place(rowRef, { video: true }), false, 'no SDES');
 });
 
 test('MSGR-15.10 AC2 video:true rides every step of a video call and video:false every step of a voice call (MSGR-8.4-IOS)', async () => {
@@ -235,7 +235,7 @@ test('MSGR-15.10 AC2 video:true rides every step of a video call and video:false
 
 test('MSGR-15.10 the video area is forwarded to the host only while a video call is connecting or connected', async () => {
   const t = await setup();
-  assert.equal(await t.call.place(rowRef, true), true);
+  assert.equal(await t.call.place(rowRef, { video: true }), true);
   assert.equal(t.call.videoArea({ x: 1, y: 2, width: 3, height: 4 }), false, 'nothing to draw while calling');
   t.call.received(peerAci, { callId, type: 'answer', video: true, sdp: videoSdp('CD') }, t.f.clock.now);
   await t.f.settle();

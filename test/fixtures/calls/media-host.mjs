@@ -65,7 +65,8 @@ export function mediaHost({ sampleRate = 8000 } = {}) {
   }
   const track = { enabled: true };
   const microphone = { getAudioTracks: () => [track] };
-  const sandbox = { document: { createElement: () => player, body: { appendChild() {} } }, AudioContext: FakeAudioContext, RTCPeerConnection: FakePeerConnection,
+  // MSGR-15.10-DESKTOP: the host page's video elements (#remote-video, #self-tile, ...) are absent here, so getElementById finds none.
+  const sandbox = { document: { createElement: () => player, getElementById: () => null, body: { appendChild() {} } }, AudioContext: FakeAudioContext, RTCPeerConnection: FakePeerConnection,
     MediaStream: class { constructor() { this.label = 'built-remote'; } }, navigator: { mediaDevices: { getUserMedia: async () => microphone } },
     setTimeout, clearTimeout, Float32Array, Math, Promise, Map, Array, String, Number, Object };
   sandbox.window = sandbox;

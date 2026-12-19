@@ -112,7 +112,7 @@ async function childMain() {
       return { a: machines.a, b: machines.b, wcs, legs, held, sent };
     };
     const connect = async (p, expectCamera) => {
-      if (!await p.a.place(refs.b, true)) throw new Error(`the call was not placed: ${p.a.view().state} ${p.a.view().reason}`);
+      if (!await p.a.place(refs.b, { video: true })) throw new Error(`the call was not placed: ${p.a.view().state} ${p.a.view().reason}`);
       await until(() => p.b.view().state, (s) => s === 'ringing', 10_000, 'the callee rings');
       if (!await p.b.accept()) throw new Error(`the callee could not answer: ${p.b.view().state}`);
       await until(() => [p.a.view().state, p.b.view().state], (s) => s.every((x) => x === 'in-call'), 30_000, 'both peers in-call (DTLS connected)');
