@@ -83,7 +83,9 @@ function compose(f, relay, media, dialog) {
   const gone = (id) => f.groupDisband?.gone(id);
   const groups = createGroups({ store: () => f.h.store(), context: () => f.h.context(), chats: () => f.h.chats, client: () => httpsGroups(f.h.http, auth, gone, f.seenGroup),
     exclusive: (work) => f.h.sync.exclusive(work), lane: () => (dialog.laneDown ? null : dialog.lane ?? f.messages.pinLane()), media, pick: async () => { dialog.opened++; return dialog.next; },
-    read: readPicked, attachments: () => attachmentRoutes(f.h.http), transfer: relay.transfer, now: () => f.h.clock.now, timer });
+    read: readPicked, attachments: () => attachmentRoutes(f.h.http), transfer: relay.transfer, now: () => f.h.clock.now, timer,
+    // MSGR-6.15-DESKTOP: media protection as main.ts passes it (`dialog.hidden` = the window hidden, the screen locked or the computer unlinked).
+    allowed: () => !dialog.hidden });
   // MSGR-15.4-DESKTOP: the member service exactly as main.ts composes it (same relay client, the initial sync's lane).
   // MSGR-15.6-DESKTOP review: `dialog.storeView` (when set) wraps the store the member service reads (a read counter) and
   // `dialog.history` replaces the search history at that edge (a history that refuses).
@@ -135,7 +137,7 @@ export async function groupsFixture(options) {
     exits.push(once(cp, 'exit'));
     return utilityChannel({ postMessage: (m) => cp.send(m), on: (name, listener) => cp.on(name, listener), kill: () => cp.kill() });
   });
-  const dialog = { next: null, opened: 0, laneDown: false, lane: null, history: null, storeView: null, shots: null, timers: [], disbandTimers: [] };
+  const dialog = { next: null, opened: 0, hidden: false, laneDown: false, lane: null, history: null, storeView: null, shots: null, timers: [], disbandTimers: [] };
   const state = { f, ...compose(f, relay, media, dialog) };
   f.h.hooks.groups = () => state.groups; // MSGR-33.11-DESKTOP: the screenshot policy's bounded group-flag refresh calls the group service's info()
   const x = {
@@ -200,12 +202,16 @@ export async function groupsFixture(options) {
       return out;
     },
     /** A NEWER phone snapshot naming this account `role` in the Book club (editInfo admins), over the production sync path. */
-    async bookClubRole(role, extra = 2) {
+    async bookClubRole(role, extra = 2, editInfo = undefined) {
       const doc = JSON.parse(vector.snapshot);
-      for (const g of doc.groups) for (const m of g.members) if (m.aci === vector.ownAci) { m.aci = own; m.role = role; }
+      for (const g of doc.groups) {
+        for (const m of g.members) if (m.aci === vector.ownAci) { m.aci = own; m.role = role; }
+        if (editInfo) g.permissions = { ...g.permissions, editInfo }; // MSGR-6.15-DESKTOP: the Book club's editInfo level (members = a plain member may edit)
+      }
       await state.f.h.deliver(await state.f.h.frames(chunkSnapshot(Buffer.from(JSON.stringify(doc), 'utf8'), { timestamp: vector.timestamp + extra })));
       await state.f.settled('book club role applied');
       const g = relay.groups.get(bookClub); g.members = g.members.map((m) => (m.aci === own ? { ...m, role } : m));
+      if (editInfo) g.permissions = { ...g.permissions, editInfo };
     },
     /** Puts `bytes` in a real file and makes it the OS dialog's next pick. */
     async choose(name, bytes) { const path = join(files, name); await writeFile(path, bytes); dialog.next = path; return path; },

@@ -1,0 +1,45 @@
+# Blackboard contract record for MSGR-6.15-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# A group photo set on desktop is shown (the read side the MSGR-15.3-DESKTOP avatar upload never had), and a PNG photo is accepted.
+# This record adds ONE renderer-reachable capability, groups.avatar, and widens MSGR-15.3-DESKTOP's groups.pickPicture answer with the
+# state `heic` (the registry channel and its other states are 15.3's, contracts/msgr-15-3-desktop.yaml, unchanged). It publishes no new
+# producer shape: the avatar key and blob layout stay the desktop-PROPOSED ones MSGR-15.3-DESKTOP wrote (src/main/groups-codec.ts
+# groupAvatarKey / sealGroupAvatar), which MSGR-6.16-IOS adopts or replaces. test/architecture-record.test.mjs keeps the capability list
+# below and the registry in src/main/security.ts in agreement; test/group-avatar*.test.mjs pin the behavior below.
+key: MSGR-6.15-DESKTOP
+
+# The renderer-reachable capability this ticket adds over window.msgr.invoke (dispatcher-validated, answers re-derived):
+#   groups.avatar {ref} -> {found, state, width, height, rgba, stamp}: the group chat's photo thumbnail. ref is the chat list's opaque
+#   32-hex row ref of a GROUP chat. state is ready | none | protected | transport | decrypt | failed. A `ready` answer is 1..160 px a
+#   side with rgba the base64 of exactly width x height x 4 bytes and a 16-hex stamp that changes exactly when the photo does; every
+#   other state, and found:false (state none), carries 0, 0, '' and ''. `protected` = media protection holds (window hidden, screen
+#   locked, computer unlinked): nothing was read, downloaded or decoded. No aci, group id, attachment id, key or revision crosses.
+#   groups.pickPicture's answer gains `heic` (a HEIC / HEIF photo by its ftyp brands: its own message, nothing decoded or sent).
+exposedSurface:
+  capabilities:
+    - groups.avatar
+  registrationApi: false
+  recoveryKeyApi: false
+
+exposes: []
+dependsOn: []
+
+# This record stores nothing new: the avatar's attachment id is read from MSGR-15.3-DESKTOP's inbox/group-info/<groupId> record; the
+# decoded thumbnail lives only in main-process memory (at most maxListedChats = 500, LRU, zeroed on stop) and is never written.
+storedFormats: none
+
+readSide:
+  source: 'the info record msgr-group-info/1 {revision, avatarAttachmentId} at the group''s CURRENT revision (a missing or older record answers none; groups.ts refreshes the relay record at most every refreshEveryMs (30 s) per group, so a member''s photo set elsewhere shows after that member''s next group refresh)'
+  download: 'GET /v1/attachments/<id>/download-url (device auth), then the signed GET (https, no credential, bounded by groupAvatarLength(maxImageBytes)); any failure, including the relay''s 404 (the SUSPECTED 45-day expiry of an avatar blob, no re-upload on expiry) = `transport`; a failed id is not asked again before refreshEveryMs on the injected clock'
+  open: 'nonce (12 bytes) || chunked AEAD under groupAvatarKey(groupKey, attachmentId); a blob too short to be one, a tag that does not open, a blob sealed under another attachment id = `decrypt`, kept distinct from `transport`'
+  decode: 'the plaintext JPEG goes to the isolated media worker (prepare: sanitize, thumbnail from the sanitized bytes); only the thumbnail is kept; an undecodable photo = none, a worker failure = `failed`'
+  protection: 'media-protection.ts revealAllowed() is asked FIRST and again AFTER the decode; nothing is cached while protected'
+  namedGaps: 'the published group state carries NO digest or size of the blob, so the integrity proof is the per-chunk AEAD tag under a key bound to the attachment id, not a sha-256 comparison; the avatar key and blob layout are desktop-PROPOSED (MSGR-6.16-IOS); a blob that expired on the relay is not re-uploaded'
+
+pickSide:
+  png: 'a PNG is sanitized, decoded at most 1600 px, composited over white (a JPEG has no alpha) and encoded as a baseline JFIF (src/main/image-jpeg-encode.ts, loaded only by the media worker), then sanitized again before it is sealed; an interlaced PNG or one past 24 megapixels = `unsupported`'
+  heic: 'a HEIC / HEIF photo (ftyp major or compatible brand heic heix hevc hevx heim heis mif1 msf1 heif mif2) answers `heic` in main, before any worker call or network; AVIF and JPEG XL keep the generic `unsupported`'
+  namedGaps: 'the HEIC and "Choose a JPEG or PNG photo." copy is renderer copy with no artboard; no desktop HEIC decode'
+
+prerequisites:
+  blockedBy: 'MSGR-15.3-DESKTOP (the set flow and the avatar key), MSGR-14.20-DESKTOP (the media worker and media protection)'
+  namedGaps: 'no artboard draws a group photo: it fills the existing avatar box; the measured Electron layout of the painted photo is incomplete where the Electron runtime is not installed; the real OS dialog picking a PNG / HEIC and iOS display (MSGR-6.16-IOS) are attended'

@@ -235,7 +235,7 @@ type SyncConversationRow = Readonly<{ title: string; kind: 'direct' | 'group' | 
  * own name / about prefill and picture state, the main-process OS picker (checked and stripped in the isolated media worker)
  * and the publish of name / about / picture through the shared profile codec (PUT /v1/profile + the presigned avatar PUT,
  * main process only). State words and the prefill text out; no key, ciphertext, aci, path, URL, avatarKey or byte crosses.
- * groups.create / groups.info / groups.pickPicture / groups.edit (MSGR-15.3-DESKTOP, groups-boundary.ts, shapes in groups-security.ts):
+ * groups.create / groups.info / groups.pickPicture / groups.edit (MSGR-15.3-DESKTOP; groups.avatar, MSGR-6.15-DESKTOP; groups-boundary.ts, shapes in groups-security.ts):
  * create a group of picker contacts by opaque refs, a group chat's details and an edit of its name / about / picture. No aci, groupId or key.
  * call.status / call.place / call.accept / call.end / call.mute / call.peer (MSGR-15.9-DESKTOP, call-boundary.ts, shapes in call-security.ts):
  * place a voice call to a listed direct chat by its opaque row ref, answer / end / mute the one current call, its state words,

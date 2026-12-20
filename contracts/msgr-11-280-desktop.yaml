@@ -1,0 +1,33 @@
+# Proposed LOCAL request/response revision. No peer wire format changes and no new capability ownership:
+# MSGR-6.15-DESKTOP continues to own groups.avatar (contracts/msgr-6-15-desktop.yaml); this ticket revises its request and its answer words.
+key: MSGR-11.280-DESKTOP
+
+localRequest:
+  channel: groups.avatar
+  exactFields:
+    ref: string
+    stamp: string
+  ref: 'the chat list row ref, lowercase 32-hex, a listed group chat'
+  stamp: "'' (the page holds no painting of the group) or the 16 lowercase hex stamp it last painted; the stamp is an HMAC under a per-launch key, never an id or key"
+  refused: 'extra/missing/mistyped fields, an uppercase, short, long or non-string stamp, a malformed ref, an invalid sender; no error detail crosses'
+
+localResponse:
+  channel: groups.avatar
+  exactFields: 'unchanged: schemaVersion, found, state, width, height, rgba, stamp'
+  newState: 'unchanged'
+  unchanged: 'found true, width 0, height 0, rgba empty, stamp the 16-hex stamp asked; answered only when the current photo is ready AND its stamp equals the asked one (media protection is asked first, so protected is never turned into unchanged)'
+  everyOtherState: 'ready, none, protected, transport, decrypt, failed and found:false none keep their MSGR-6.15 shapes'
+
+retryPolicy:
+  final: 'decrypt (a blob that cannot open under the key bound to its attachment id, or too short) and an undecodable none (sanitizer refusal, non-JPEG, no thumbnail) are final for (group, attachment id); they end on a new attachment id, a store change, clear()/stop() or eviction from the bounded failed map (maxCachedAvatars * 4, oldest first)'
+  timed: 'transport (no routes/auth, download-url or signed GET failure) and failed (the isolated worker rejected) are retried after refreshEveryMs on the injected clock'
+
+invariants:
+  protection: 'media-protection.ts unchanged; revealAllowed before load and after decode; a protected answer carries nothing'
+  authority: 'no new channel, no preload or security.ts change; the renderer holds no identifier of the group, attachment or key'
+  convergence: 'MSGR-6.15 per-row refresh cadence unchanged (one GET per group per refreshEveryMs while the page is visible and protection is off)'
+
+verification:
+  suites: 'test/group-avatar-nits.test.mjs, test/group-avatar-nits-ui.test.mjs plus the MSGR-6.15 suites (group-avatar, -ui, -capability, -review)'
+  prefixRed: 'test/fixtures/groups/retained/msgr-11-280-prefix-red.log (test/fixtures/groups/prefix-red-msgr-11-280.mjs): N1, N2, N4 (decode count) and N5 red against the base; the declined N3 / N4 comments red as absent; transport and worker retries green'
+  namedGaps: 'the childList observer of #columns is real-DOM only (the fake DOM delivers attribute mutations), so the immediate repaint on opening a column is not proven here; no measured Electron layout of the painted preview header'

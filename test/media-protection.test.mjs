@@ -115,6 +115,8 @@ test('isolation: the sanitizers and the decoders are imported ONLY by the media 
   // The worker gets no key, store, network or electron module.
   const worker = await read('main/media-worker.ts');
   assert.deepEqual(worker.match(/^import [^\n]+$/gm), ["import { decodeRendition, decodeThumbnail, thumbEdge, viewEdge } from './image-decode.js';",
+    // MSGR-6.15-DESKTOP: the baseline JPEG encoder of a PNG group photo (imported nowhere else: test/image-jpeg-encode.test.mjs).
+    "import { encodeJpeg } from './image-jpeg-encode.js';",
     "import { animBudget, animEdge, gifFrames, gifRendition, isGif, sanitizeGif } from './image-gif.js';", "import { sanitizeImage } from './image-metadata.js';",
     // MSGR-14.16-DESKTOP: the link preview page parser (text only, imported nowhere else: test/link-preview-fetch.test.mjs).
     "import { parsePreviewHtml } from './link-preview-html.js';",

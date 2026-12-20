@@ -244,3 +244,27 @@ camera photo), a 20 s `.mp4` / `.mov` (H.264 + AAC) and a 31 s one.
 Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no
 artboard draws the Photo / Video canvas, the preview or a video poster (a picked video shows no picture), and no
 `duration` is written into a video pointer (no producer vector shows where it goes).
+
+## MSGR-6.15-DESKTOP — A group photo, with the real OS dialog and an independent decoder
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+The automated proof is `test/group-avatar.test.mjs` (the production service and the real isolated worker; the relay and the
+object store faked), `test/group-avatar-ui.test.mjs`, `test/group-avatar-capability.test.mjs` and
+`test/image-jpeg-encode.test.mjs` (the encoder read back through this repo's own decoder). None of them can show the real OS
+file dialog, a real HEIC file, the JPEG a PNG becomes opened by an INDEPENDENT decoder, the painted pixels measured in the
+Electron window (`npm run layout`, which needs the Electron runtime) or the relay's real 45-day expiry. Needs one linked
+computer (macOS, Windows or Linux) in a group where its account may edit info, a second linked computer or phone in the same
+group, a PNG with transparency, a JPEG with GPS Exif and an iPhone HEIC photo.
+
+1. Computer: Group info, Edit, Choose photo, pick the PNG, Save. The chat row, the header and Group info show the photo
+   and the transparent areas are white. Open the uploaded copy on another computer (or Preview / Quick Look) and confirm it is
+   a normal JPEG: this is the independent decoder check of the worker's encoder.
+2. Choose the HEIC photo: the line "HEIC photos aren’t supported. Choose a JPEG or PNG photo." shows and nothing is picked.
+3. The other member's computer shows the same photo in its chat row and header after its next group refresh (up to 30 s).
+4. Remove photo, Save: the photo disappears from the row, the header and Group info on both computers (initials remain).
+5. Lock the screen or hide the window: no photo is drawn while it is hidden (the avatar shows initials) and it returns after.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no artboard
+draws a group photo (it fills the avatar's own box) and the suspected 45-day expiry of the relay's attachment (an expired
+blob shows initials; it is not re-uploaded).

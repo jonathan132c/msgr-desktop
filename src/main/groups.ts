@@ -8,7 +8,8 @@ import { defaultPermissions, encodeCreateBody, encodePatchBody, groupAvatarLengt
   maxGroupText, openGroupState, sealGroupAvatar, sealGroupState, type GroupRecord, type GroupState } from './groups-codec.js';
 import type { GroupsClient } from './groups-ports.js';
 import type { LinkedDeviceContext } from './identity-adapter.js';
-import type { MediaDecoder } from './media-decoder.js';
+import { createGroupAvatars, type AvatarAnswer } from './groups-avatar.js';
+import { isHeifPhoto, kindPrefix, type MediaDecoder } from './media-decoder.js';
 import type { PinLane } from './pins.js';
 import { isLowerUuid, strictBase64, type SyncedGroup } from './sync-codec.js';
 import { readApplied, type SyncStore } from './sync.js';
@@ -43,6 +44,9 @@ import { readApplied, type SyncStore } from './sync.js';
  *     (else one GET reads it). A new picture is the main-process picker's file, checked + metadata-stripped in the isolated
  *     media worker (a sanitized JPEG only), sealed under groupAvatarKey with a fresh random nonce (desktop-PROPOSED) and uploaded over MSGR-5.1's
  *     upload-url route; `upload` / `offline` / `refused` / `picture` distinct.
+ *   - MSGR-6.15-DESKTOP: a JPEG or a PNG may be picked (a PNG is decoded, composited over white and re-encoded to a sanitized JPEG in
+ *     the media worker; a HEIC photo answers `heic`, never reaching the worker), and avatar(ref) shows the stored photo (groups-avatar.ts:
+ *     download, AEAD open, isolated decode, thumbnail only, behind media protection) in the chat row, header and Group info.
  * Off-schema records fail closed and are never overwritten; everything is wiped with the store. Keys and buffers are zeroed.
  * Nothing logs. Roles, removal, permissions and leave are groups-members.ts (MSGR-15.4-DESKTOP); out of scope (15.5): invite links.
  */
@@ -55,7 +59,7 @@ export const refreshEveryMs = 30_000;
 /** The ONE bound on how long Create (or resume()) waits for the lane to take a new group's keys (group-key-handoff.ts owns it). */
 export { handOffDeadlineMs };
 export type EditState = 'saved' | 'forbidden' | 'stale' | 'offline' | 'refused' | 'picture' | 'upload' | 'unavailable';
-export type PickState = 'picked' | 'none' | 'refused' | 'unsupported' | 'failed' | 'unavailable';
+export type PickState = 'picked' | 'none' | 'refused' | 'unsupported' | 'heic' | 'failed' | 'unavailable';
 export type PictureChoice = 'keep' | 'new' | 'remove';
 export type GroupInfo = Readonly<{ name: string; about: string; picture: 'none' | 'set' | 'unknown'; members: number; role: 'admin' | 'member' | 'pending' | 'none';
   canEdit: boolean; timerLabel: string }>;
@@ -67,18 +71,20 @@ type Ready = { store: SyncStore; aci: string; ctx: Extract<LinkedDeviceContext, 
 export interface GroupsPorts {
   store(): SyncStore | null;
   context(): LinkedDeviceContext;
-  chats(): Pick<Chats, 'members' | 'offeredAcis' | 'recordConversationActivity'>;
+  chats(): Pick<Chats, 'members' | 'listedChat' | 'offeredAcis' | 'recordConversationActivity'>;
   /** The MSGR-6.1 relay client (groups-ports.ts); null when unconfigured (nothing leaves: `offline`). */
   client(): GroupsClient | null;
   /** sync.ts exclusive(): the applied linked state is written on the initial sync's serial queue, never beside its apply. */
   exclusive<T>(work: () => Promise<T>): Promise<T>;
   /** messages.ts pinLane(): the 1:1 seal-and-queue lane the groupKey hand-off rides; null while the message path is down. */
   lane(): Pick<PinLane, 'ready' | 'stamp' | 'queue'> | null;
-  media: Pick<MediaDecoder, 'prepare'>;
+  media: Pick<MediaDecoder, 'prepare' | 'avatarJpeg'>;
   pick(): Promise<string | null>;
   read(path: string): Promise<PickedFile | null>;
   attachments(): AttachmentRoutes | null;
-  transfer: Pick<SignedTransfer, 'put'>;
+  transfer: Pick<SignedTransfer, 'put' | 'get'>;
+  /** MSGR-6.15-DESKTOP: media-protection.ts revealAllowed(): REQUIRED, so a composition that forgets it cannot compile (a photo is never revealed while protected). */
+  allowed(): boolean;
   now(): number;
   /** Arms `fn` after `ms` (the hand-off deadline); returns its cancel. Defaults to an unref'd setTimeout. */
   timer?(fn: () => void, ms: number): () => void;
@@ -138,6 +144,8 @@ export function createGroups(ports: GroupsPorts) {
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   const drop = () => { picked?.jpeg.fill(0); picked = null; };
+  const avatars = createGroupAvatars({ allowed: () => ports.allowed(), routes: () => ports.attachments(), auth: () => ready()?.ctx.deviceAuth() ?? null,
+    transfer: ports.transfer, media: ports.media, now: () => ports.now(), retryEveryMs: refreshEveryMs });
   function ready(): Ready | null {
     if (stopped) return null;
     const store = ports.store(), ctx = ports.context();
@@ -151,6 +159,20 @@ export function createGroups(ports: GroupsPorts) {
     if (m.row.kind !== 'group' || !m.groupId) throw refused();
     const group = readApplied(r.store)?.groups.find((g) => g.groupId === m.groupId);
     return group ? { group, title: m.row.title } : null;
+  };
+  /** groupOf without the title, for the per-row avatar poll: ONE chats.ts listedChat lookup (no chat list built, the linked state read once).
+   *  MSGR-11.280-DESKTOP nit 3 DECLINED (a memo of the listed chat, or one batched lookup for every row): the linked state carries no write
+   *  epoch, so a memo fails OPEN, a deleted, left, disbanded or wiped group answering its photo until the memo lapsed (the reason
+   *  MSGR-11.269 nit 2 and MSGR-11.271 nit 1 were declined); a batched groups.avatar needs a new list-shaped answer of up to 500 x 136 KB
+   *  and a multi-ref lookup in chats.ts (its own size gate and MSGR-11.235 tests). The `unchanged` answer already removes the per-poll
+   *  pixel encode, validation and IPC copy; the read that remains is the same fresh listedChat read every per-row boundary makes, bounded
+   *  by the visible page and the poll's 3 s backoff. Pinned by MSGR-11.280 N3. */
+  const listedGroup = (ref: string) => {
+    if (!isRef(ref)) throw refused();
+    const m = ports.chats().listedChat(ref);
+    if (!m) return null;
+    if (m.kind !== 'group' || !m.groupId) throw refused();
+    return m.group;
   };
   /** Writes `group` (and its conversation's title) into the applied linked state on the initial sync's queue; its conversation id. */
   const applyGroup = (r: Ready, group: SyncedGroup) => ports.exclusive(async () => {
@@ -234,10 +256,14 @@ export function createGroups(ports: GroupsPorts) {
     if (last !== undefined && now - last < refreshEveryMs) return;
     refreshedAt.set(groupId, now);
     const run = (async () => {
-      const client = ports.client();
-      if (!client || !heldGroup(r, groupId)) return;
+      const client = ports.client(), held = heldGroup(r, groupId);
+      if (!client || !held) return;
       const fresh = await client.get(groupId);
       if (fresh.state !== 'found') return;
+      // MSGR-11.280-DESKTOP nit 4: an older answer, or the same revision whose info record is already held, needs no serial() slot and no
+      // second decode of the linked state; serial()'s own re-check below stays (the group may have moved while the GET was in flight).
+      if (fresh.record.revision < held.revision) return;
+      if (fresh.record.revision === held.revision && readInfoRecord(r.store, groupId)?.revision === held.revision) return;
       await serial(async () => {
         const current = heldGroup(r, groupId);
         if (!current || fresh.record.revision < current.revision) return;
@@ -382,9 +408,11 @@ export function createGroups(ports: GroupsPorts) {
       const file = await ports.read(path).catch(() => null);
       const raw = file ? await readWhole(file) : null;
       if (!raw) return 'refused';
-      let result: Awaited<ReturnType<MediaDecoder['prepare']>>;
-      try { result = await ports.media.prepare(raw); } catch { return 'failed'; } finally { raw.fill(0); }
-      if (!result.ok) return 'refused';
+      // MSGR-6.15-DESKTOP: a HEIC photo has its own answer (no worker call, nothing sent); a PNG is re-encoded to a sanitized JPEG in the worker.
+      if (isHeifPhoto(raw.subarray(0, kindPrefix))) { raw.fill(0); return 'heic'; }
+      let result: Awaited<ReturnType<MediaDecoder['avatarJpeg']>>;
+      try { result = await ports.media.avatarJpeg(raw); } catch { return 'failed'; } finally { raw.fill(0); }
+      if (!result.ok) return result.reason === 'unsupported' ? 'unsupported' : 'refused';
       const jpeg = Buffer.from(result.bytes);
       if (result.bytes instanceof Uint8Array) result.bytes.fill(0);
       if (result.format !== 'jpeg') { jpeg.fill(0); return 'unsupported'; }
@@ -392,6 +420,26 @@ export function createGroups(ports: GroupsPorts) {
       drop();
       picked = { store: r.store, jpeg };
       return 'picked';
+    },
+    /** MSGR-6.15-DESKTOP: the listed group's photo as a thumbnail (groups-avatar.ts); null when not listed / unlinked; throws on a malformed ref or a non-group chat. */
+    async avatar(ref: string): Promise<AvatarAnswer | null> {
+      const r = ready();
+      if (!isRef(ref)) throw refused();
+      if (!r) return null;
+      let group: ReturnType<typeof listedGroup>;
+      try { group = listedGroup(ref); } catch (error) { if ((error as Error).message === 'group refused') throw error; return null; }
+      if (!group) return null;
+      let info: InfoRecord | null = null;
+      try { info = readInfoRecord(r.store, group.groupId); } catch { info = null; }
+      // Member convergence: the relay record is read at most every refreshEveryMs per group (info()'s own gate), so a photo another member
+      // set shows after this computer's next refresh even while Group info is closed; the chat row's poll costs no request in between.
+      // MSGR-11.280-DESKTOP nit 4 (the cadence DECLINED): this per-row refresh is MSGR-6.15's convergence path (group-avatar.test.mjs AC1
+      // refresh, AC2, AC4 drive groups.avatar only with Group info closed). The relay has no batched or change-feed route, and the renderer
+      // does not tell main which group is selected or visible, so limiting it to the selected group would leave a row's photo stale. The cost
+      // is one GET per group per refreshEveryMs, only while the page is visible and media protection is off; what is fixed is refreshSoon's
+      // unchanged-revision answer, which no longer takes a serial() slot or decodes the linked state twice.
+      if (ports.allowed()) refreshSoon(r, group.groupId); // protected: no read, no network
+      return avatars.avatar({ store: r.store, groupId: group.groupId, groupKey: group.key, revision: group.revision, info, live: () => ready()?.store === r.store });
     },
     /** Edits the listed group's name / about / picture; throws (refused whole) on a malformed input. */
     edit(ref: string, name: string, about: string, picture: PictureChoice): Promise<EditState> {
@@ -404,7 +452,7 @@ export function createGroups(ports: GroupsPorts) {
     },
     async settled(): Promise<void> { await Promise.all([...refreshing]); await queue.catch(() => undefined); await creating?.catch(() => undefined); },
     /** Drops the staged picture (zeroed) and waits for running work; the wipe recomposes the service. */
-    async stop(): Promise<void> { stopped = true; drop(); await queue.catch(() => undefined); await creating?.catch(() => undefined); },
+    async stop(): Promise<void> { stopped = true; drop(); avatars.clear(); await queue.catch(() => undefined); await creating?.catch(() => undefined); },
   });
 }
 export type Groups = ReturnType<typeof createGroups>;

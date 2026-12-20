@@ -598,6 +598,9 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const groupInvite = await readFile(new URL('contracts/msgr-15-5-desktop.yaml', root), 'utf8');
   const groupInviteList = own([...(groupInvite.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(groupInviteList, ['groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join']);
+  // MSGR-6.15-DESKTOP: a group's photo, the group family's newest channel.
+  const groupAvatar = await readFile(new URL('contracts/msgr-6-15-desktop.yaml', root), 'utf8');
+  assert.deepEqual(own([...(groupAvatar.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['groups.avatar']);
   // MSGR-15.14-DESKTOP: Settings > Calls' device pickers, appended after them.
   const callsRecord = await readFile(new URL('contracts/msgr-15-14-desktop.yaml', root), 'utf8');
   const callsList = own([...(callsRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
