@@ -115,6 +115,8 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
       ['src="./appearance.js" defer', ''],
       // MSGR-14.24-DESKTOP: the received voice-note controls, deferred last (it owns only the transcript's voice controls).
       ['src="./voice.js" defer', ''], ['src="./profile.js" defer', ''],
+      // MSGR-6.15-DESKTOP: the group photo (groups.avatar over the avatars profile.js also paints), deferred right after profile.js.
+      ['src="./group-avatar.js" defer', ''],
       // MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2, Settings > Profile), deferred last.
       ['src="./profile-edit.js" defer', ''],
       // MSGR-15.3-DESKTOP: New group and the details panel's group info, deferred last (its row listener follows ui.js's).
@@ -134,7 +136,7 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'groups-add.js', 'group-invite.js', 'contact-profile.js', 'story-compose.js', 'story-media.js', 'story-viewer.js', 'call.js', 'call-media.js', 'press.js', 'call-settings.js', 'screenshot-lock.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'group-avatar.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'groups-add.js', 'group-invite.js', 'contact-profile.js', 'story-compose.js', 'story-media.js', 'story-viewer.js', 'call.js', 'call-media.js', 'press.js', 'call-settings.js', 'screenshot-lock.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

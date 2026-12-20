@@ -40,8 +40,10 @@ export const mediaTimeoutMs = 15_000;
 export const maxFrameJobs = 2, maxFrameInput = 32 * 1_048_576, maxFrameInputs = 64 * 1_048_576;
 /** Admission pressure is distinct from a worker failure; only the main service translates it to an IPC state. */
 export class MediaFramesBusy extends Error { constructor() { super('media frames busy'); } }
+/** MSGR-6.15-DESKTOP: a purpose 'jpeg' reply (a group photo as a JPEG) may be larger than its PNG input; it is bounded by the image cap instead (mirrors attachment-thumbs.ts maxImageBytes). */
+export const maxJpegReplyBytes = 32 * 1_048_576;
 export type MediaFormat = 'jpeg' | 'png' | 'gif';
-export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' | 'preview' }>;
+export type MediaRequest = Readonly<{ v: typeof mediaProtocol; id: number; bytes: Uint8Array; purpose?: 'view' | 'frames' | 'preview' | 'jpeg' }>;
 /** MSGR-14.16-DESKTOP: a preview field's bound in a worker reply (mirrors link-preview-html.ts maxPreviewField, pinned equal by a test). */
 export const maxPreviewField = 1000;
 export type MediaPreview = Readonly<{ title: string | null; description: string | null }>;
@@ -87,6 +89,8 @@ export function utilityChannel(child: UtilityChild): MediaChannel {
 export interface MediaDecoder {
   /** The sanitized image + its dimensions and thumbnail, or why the worker refused it; rejects on any transport failure. */
   prepare(bytes: Uint8Array): Promise<MediaResult>;
+  /** MSGR-6.15-DESKTOP: the image as a SANITIZED JPEG (a JPEG as prepare() gives it; a PNG decoded, composited over white and re-encoded in the worker; a GIF or an undecodable PNG is `unsupported`); rejects like prepare(). */
+  avatarJpeg(bytes: Uint8Array): Promise<MediaResult>;
   /** MSGR-14.11-DESKTOP: the viewer rendition (long edge <= viewEdge) of the SANITIZED image, or why the worker refused it; rejects like prepare(). */
   view(bytes: Uint8Array): Promise<MediaViewResult>;
   /** MSGR-14.12-DESKTOP: the inline player's frames of the SANITIZED GIF (bounded by animEdge / animBudget / gifMaxFrames), or why the worker refused it; rejects like prepare(). */
@@ -103,17 +107,24 @@ const text = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.
 const isGifSig = (b: Uint8Array) => b.length >= 6 && text(b, 0, 4) === 'GIF8' && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61;
 /** ISO-BMFF brands of HEIF / AVIF / JPEG XL (MSGR-11.83-DESKTOP: heif, mif2, avio, jxl). */
 const heifBrands = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis', 'heif', 'mif2', 'avio', 'jxl '];
+/** MSGR-6.15-DESKTOP: the HEIF / HEIC photo brands alone (a phone camera's), apart from AVIF and JPEG XL, which keep the generic `unsupported` answer. */
+const heicBrands = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'heif', 'mif2'], avifFamilyBrands = ['avif', 'avis', 'avio', 'jxl '];
 /**
  * MSGR-11.83-DESKTOP: an ftyp box whose major brand (byte 8) or any compatible brand (from byte 16 to the box's declared
  * size, never past the bytes given) is a HEIF / AVIF / JPEG XL brand.
  */
-function heifFtyp(b: Uint8Array): boolean {
+function heifFtyp(b: Uint8Array, brands: readonly string[] = heifBrands): boolean {
   if (b.length < 12 || text(b, 4, 4) !== 'ftyp') return false;
-  if (heifBrands.includes(text(b, 8, 4))) return true;
+  if (brands.includes(text(b, 8, 4))) return true;
   const size = (((b[0] as number) << 24) >>> 0) + ((b[1] as number) << 16) + ((b[2] as number) << 8) + (b[3] as number);
-  for (let at = 16, end = Math.min(size, b.length); at + 4 <= end; at += 4) if (heifBrands.includes(text(b, at, 4))) return true;
+  for (let at = 16, end = Math.min(size, b.length); at + 4 <= end; at += 4) if (brands.includes(text(b, at, 4))) return true;
   return false;
 }
+/**
+ * MSGR-6.15-DESKTOP: the first bytes (kindPrefix) name a HEIF / HEIC photo by its ftyp major or a compatible brand, never AVIF or JPEG XL:
+ * a real AVIF lists mif1 beside avif, so any AVIF / JPEG XL brand rules the box out.
+ */
+export const isHeifPhoto = (prefix: Uint8Array): boolean => heifFtyp(prefix, heicBrands) && !heifFtyp(prefix, avifFamilyBrands);
 /** MSGR-11.83-DESKTOP: a bare JPEG XL codestream, and the 12-byte JPEG XL container signature box. */
 const jxlCodestream = [0xff, 0x0a], jxlContainer = [0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a];
 /**
@@ -141,11 +152,14 @@ export function imageKind(prefix: Uint8Array): MediaFormat | 'other' | null {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const dim = (v: unknown, max: number) => Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= max;
 /** The reply's shape re-derived against the request; null when anything does not fit (the reply is then not used). */
-export function checkReply(reply: unknown, id: number, input: Uint8Array): MediaResult | null {
+export function checkReply(reply: unknown, id: number, input: Uint8Array): MediaResult | null { return checkImageReply(reply, id, input.length); }
+/** MSGR-6.15-DESKTOP: a purpose 'jpeg' reply re-derived: checkReply's shape, format `jpeg` only, bounded by maxJpegReplyBytes (a re-encode can exceed its PNG input). */
+export function checkJpegReply(reply: unknown, id: number): MediaResult | null { return checkImageReply(reply, id, maxJpegReplyBytes, 'jpeg'); }
+function checkImageReply(reply: unknown, id: number, limit: number, only?: MediaFormat): MediaResult | null {
   if (!isObject(reply) || reply.v !== mediaProtocol || reply.id !== id || typeof reply.ok !== 'boolean') return null;
   if (!reply.ok) return reply.reason === 'not-image' || reply.reason === 'unsupported' || reply.reason === 'malformed' ? { ok: false, reason: reply.reason } : null;
   const { format, bytes, width, height, thumb } = reply;
-  if ((format !== 'jpeg' && format !== 'png' && format !== 'gif') || !(bytes instanceof Uint8Array) || bytes.length > input.length
+  if ((format !== 'jpeg' && format !== 'png' && format !== 'gif') || !(bytes instanceof Uint8Array) || bytes.length > limit || (only !== undefined && format !== only)
     || !(format === 'gif' ? isGifSig(bytes) : has(bytes, format === 'jpeg' ? jpegSig : pngSig))) return null;
   if (!dim(width, 0x7fffffff) || !dim(height, 0x7fffffff)) return null;
   let checked: MediaThumb | null = null;
@@ -201,13 +215,13 @@ export function checkPreviewReply(reply: unknown, id: number): MediaPreview | nu
 export function createMediaDecoder(spawn: () => MediaChannel, options: { timeoutMs?: number; timer?: (fn: () => void, ms: number) => () => void } = {}): MediaDecoder {
   const timeoutMs = options.timeoutMs ?? mediaTimeoutMs;
   const timer = options.timer ?? ((fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); });
-  type Purpose = 'prepare' | 'view' | 'frames' | 'preview';
+  type Purpose = 'prepare' | 'view' | 'frames' | 'preview' | 'jpeg';
   type Job = { bytes: Uint8Array | null; size: number; purpose: Purpose; signal?: AbortSignal; detach: () => void;
     resolve: (r: unknown) => void; reject: (e: Error) => void };
   const queue: Job[] = [];
   let channel: MediaChannel | null = null, next = 1, stopped = false, frameJobs = 0, frameBytes = 0;
   let pending: { id: number; job: Job; cancel: () => void } | null = null;
-  const checks: Record<Purpose, (reply: unknown, id: number, input: Uint8Array) => unknown> = { prepare: checkReply,
+  const checks: Record<Purpose, (reply: unknown, id: number, input: Uint8Array) => unknown> = { prepare: checkReply, jpeg: (reply, id) => checkJpegReply(reply, id),
     view: (reply, id) => checkViewReply(reply, id), frames: (reply, id) => checkFramesReply(reply, id), preview: (reply, id) => checkPreviewReply(reply, id) };
   const finish = (job: Job, error: Error | null, result?: unknown) => {
     job.detach(); job.detach = () => undefined; job.signal = undefined; job.bytes = null;
@@ -277,6 +291,7 @@ export function createMediaDecoder(spawn: () => MediaChannel, options: { timeout
   };
   return Object.freeze({
     prepare: (bytes: Uint8Array) => enqueue(bytes, 'prepare') as Promise<MediaResult>,
+    avatarJpeg: (bytes: Uint8Array) => enqueue(bytes, 'jpeg') as Promise<MediaResult>,
     view: (bytes: Uint8Array) => enqueue(bytes, 'view') as Promise<MediaViewResult>,
     frames: (bytes: Uint8Array, signal?: AbortSignal) => enqueue(bytes, 'frames', signal) as Promise<MediaFramesResult>,
     preview: (page: Uint8Array) => enqueue(page, 'preview') as Promise<MediaPreview>,

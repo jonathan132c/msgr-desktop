@@ -1,0 +1,543 @@
+# MSGR-11.280-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 5e7daed272e975fcad9c77d85860e401a120631d (git archive), overlaid with ONLY: test/group-avatar-nits.test.mjs, test/group-avatar-nits-ui.test.mjs, test/fixtures/groups/avatar-ui.mjs; built with the base sources.
+# Command: node --test --test-reporter=tap test/group-avatar-nits.test.mjs test/group-avatar-nits-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/groups/prefix-red-msgr-11-280.mjs.
+# as expected: MSGR-11.280 N1: a decrypt failure is red (want red)
+# as expected: MSGR-11.280 N1: a blob too short is red (want red)
+# as expected: MSGR-11.280 N1: an undecodable photo (a sanitizer refusal) is red (want red)
+# as expected: MSGR-11.280 N1: an undecodable photo (a non-JPEG answer) is red (want red)
+# as expected: MSGR-11.280 N1: an undecodable photo (a photo with no thumbnail) is red (want red)
+# as expected: MSGR-11.280 N1: a final gate ends is red (want red)
+# as expected: MSGR-11.280 N1: through the production service is red (want red)
+# as expected: MSGR-11.280 N2: the registry is red (want red)
+# as expected: MSGR-11.280 N2: `unchanged` is accepted is red (want red)
+# as expected: MSGR-11.280 N2: the boundary answers is red (want red)
+# as expected: MSGR-11.280 N2: R2-b is red (want red)
+# as expected: MSGR-11.280 N2: R2-c is red (want red)
+# as expected: MSGR-11.280 N2 (UI): a painted page is red (want red)
+# as expected: MSGR-11.280 N2 (UI): R2-e is red (want red)
+# as expected: MSGR-11.280 N3 (declined): the reason is red (want red)
+# as expected: MSGR-11.280 N3 (declined): one listed-chat is red (want red)
+# as expected: MSGR-11.280 N4 (cadence declined): the reason is red (want red)
+# as expected: MSGR-11.280 N4 (cadence declined): one GET is red (want red)
+# as expected: MSGR-11.280 N4: an unchanged-revision is red (want red)
+# as expected: MSGR-11.280 N5: a preview column is red (want red)
+# as expected: MSGR-11.280 N5: R5-b is red (want red)
+# as expected: MSGR-11.280 N5: R5-c is red (want red)
+# as expected: MSGR-11.280 N1: transport is green (want green)
+# as expected: MSGR-11.280 N1: a worker failure is green (want green)
+# as expected: MSGR-11.280 N5: the fake preview column is green (want green)
+# as expected: MSGR-11.280 N5: R5-e is green (want green)
+TAP version 13
+# Subtest: MSGR-11.280 N2 (UI): a painted page sends the stamp it holds; the `unchanged` answer keeps the SAME canvas and creates none
+not ok 1 - MSGR-11.280 N2 (UI): a painted page sends the stamp it holds; the `unchanged` answer keeps the SAME canvas and creates none
+  ---
+  duration_ms: 615.249291
+  type: 'test'
+  location: '<base>/test/group-avatar-nits-ui.test.mjs:26:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:120:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:149:95)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits-ui.test.mjs:29:91)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.280 N2 (UI): R2-e a canvas a text write detached asks with '' and is repainted; R2-f unchanged answers leave the poll's backoff alone
+not ok 2 - MSGR-11.280 N2 (UI): R2-e a canvas a text write detached asks with '' and is repainted; R2-f unchanged answers leave the poll's backoff alone
+  ---
+  duration_ms: 532.504042
+  type: 'test'
+  location: '<base>/test/group-avatar-nits-ui.test.mjs:50:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the painting is detached: full pixels are asked for
+    
+    undefined !== ''
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ''
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits-ui.test.mjs:59:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N5: the fake preview column is built as multichat.js preview() builds one (a source-shape tie)
+ok 3 - MSGR-11.280 N5: the fake preview column is built as multichat.js preview() builds one (a source-shape tie)
+  ---
+  duration_ms: 0.616209
+  type: 'test'
+  ...
+# Subtest: MSGR-11.280 N5: a preview column's header avatar of a group shows the photo (one canvas, the main process's pixels, initials stay), one ask per group
+not ok 4 - MSGR-11.280 N5: a preview column's header avatar of a group shows the photo (one canvas, the main process's pixels, initials stay), one ask per group
+  ---
+  duration_ms: 506.354917
+  type: 'test'
+  location: '<base>/test/group-avatar-nits-ui.test.mjs:78:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:120:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:149:95)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits-ui.test.mjs:81:91)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N5: R5-b closing the column clears its canvas; a reopened column is painted again
+not ok 5 - MSGR-11.280 N5: R5-b closing the column clears its canvas; a reopened column is painted again
+  ---
+  duration_ms: 551.152458
+  type: 'test'
+  location: '<base>/test/group-avatar-nits-ui.test.mjs:97:1'
+  failureType: 'testCodeFailure'
+  error: 'painted'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits-ui.test.mjs:103:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N5: R5-c protected withdraws the preview canvas with the rest and it repaints when access returns; R5-d a hidden page withdraws it and asks nothing
+not ok 6 - MSGR-11.280 N5: R5-c protected withdraws the preview canvas with the rest and it repaints when access returns; R5-d a hidden page withdraws it and asks nothing
+  ---
+  duration_ms: 516.968583
+  type: 'test'
+  location: '<base>/test/group-avatar-nits-ui.test.mjs:112:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        1,
+        1,
+        1,
+    +   0
+    -   1
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: 1
+    2: 1
+    3: 1
+  actual:
+    0: 1
+    1: 1
+    2: 1
+    3: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits-ui.test.mjs:118:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N5: R5-e a page without \#columns still runs and paints the row, the header and the details
+ok 7 - MSGR-11.280 N5: R5-e a page without \#columns still runs and paints the row, the header and the details
+  ---
+  duration_ms: 534.696709
+  type: 'test'
+  ...
+# Subtest: MSGR-11.280 N1: a decrypt failure (a blob bound to another id) is final: it is not downloaded again however long the clock runs
+not ok 8 - MSGR-11.280 N1: a decrypt failure (a blob bound to another id) is final: it is not downloaded again however long the clock runs
+  ---
+  duration_ms: 2.822167
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:45:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the same bytes can never open: no second download
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:51:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: MSGR-11.280 N1: a blob too short to be sealed is final the same way
+not ok 9 - MSGR-11.280 N1: a blob too short to be sealed is final the same way
+  ---
+  duration_ms: 0.176834
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:54:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:57:58)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N1: an undecodable photo (a sanitizer refusal) is final: neither downloaded nor handed to the worker again
+not ok 10 - MSGR-11.280 N1: an undecodable photo (a sanitizer refusal) is final: neither downloaded nor handed to the worker again
+  ---
+  duration_ms: 0.679125
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:61:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    no second download, no second worker call
+    + actual - expected
+    
+      [
+    +   2,
+    +   2
+    -   1,
+    -   1
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: 1
+  actual:
+    0: 2
+    1: 2
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:66:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N1: an undecodable photo (a non-JPEG answer) is final: neither downloaded nor handed to the worker again
+not ok 11 - MSGR-11.280 N1: an undecodable photo (a non-JPEG answer) is final: neither downloaded nor handed to the worker again
+  ---
+  duration_ms: 0.281333
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:61:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    no second download, no second worker call
+    + actual - expected
+    
+      [
+    +   2,
+    +   2
+    -   1,
+    -   1
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: 1
+  actual:
+    0: 2
+    1: 2
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:66:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N1: an undecodable photo (a photo with no thumbnail) is final: neither downloaded nor handed to the worker again
+not ok 12 - MSGR-11.280 N1: an undecodable photo (a photo with no thumbnail) is final: neither downloaded nor handed to the worker again
+  ---
+  duration_ms: 0.2765
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:61:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    no second download, no second worker call
+    + actual - expected
+    
+      [
+    +   2,
+    +   2
+    -   1,
+    -   1
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 1
+    1: 1
+  actual:
+    0: 2
+    1: 2
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:66:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N1: a final gate ends on a new attachment id, clear(), a store change; it never ends by the clock alone
+not ok 13 - MSGR-11.280 N1: a final gate ends on a new attachment id, clear(), a store change; it never ends by the clock alone
+  ---
+  duration_ms: 0.192541
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:70:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    timer expiry is not an explicit stop
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:74:58)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N1: transport (no download URL, a failing signed GET) is still retried once refreshEveryMs passed, and stays distinct from decrypt
+ok 14 - MSGR-11.280 N1: transport (no download URL, a failing signed GET) is still retried once refreshEveryMs passed, and stays distinct from decrypt
+  ---
+  duration_ms: 0.40325
+  type: 'test'
+  ...
+# Subtest: MSGR-11.280 N1: a worker failure (`failed`) is still retried once the clock passed
+ok 15 - MSGR-11.280 N1: a worker failure (`failed`) is still retried once the clock passed
+  ---
+  duration_ms: 0.180875
+  type: 'test'
+  ...
+# Subtest: MSGR-11.280 N1: through the production service a flipped ciphertext byte is downloaded ONCE however long refresh time passes
+not ok 16 - MSGR-11.280 N1: through the production service a flipped ciphertext byte is downloaded ONCE however long refresh time passes
+  ---
+  duration_ms: 617.882167
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:119:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:120:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:149:95)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:123:27)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N2: the registry holds groups.avatar with the stamp in its request; '' and 16 lowercase hex pass, everything else is refused before the handler
+not ok 17 - MSGR-11.280 N2: the registry holds groups.avatar with the stamp in its request; '' and 16 lowercase hex pass, everything else is refused before the handler
+  ---
+  duration_ms: 0.444125
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:136:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      {
+        ref: 'string',
+    -   stamp: 'string'
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    ref: 'string'
+    stamp: 'string'
+  actual:
+    ref: 'string'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:137:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N2: `unchanged` is accepted only as found:true, 0 x 0, no pixels and a 16-hex stamp; anything else is refused whole
+not ok 18 - MSGR-11.280 N2: `unchanged` is accepted only as found:true, 0 x 0, no pixels and a 16-hex stamp; anything else is refused whole
+  ---
+  duration_ms: 0.113333
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:147:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    ask (file://<base>/test/group-avatar-nits.test.mjs:133:34)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:148:26)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N2: the boundary answers `unchanged` for the stamp it last gave, with no pixels and no download; a ready answer still carries them
+not ok 19 - MSGR-11.280 N2: the boundary answers `unchanged` for the stamp it last gave, with no pixels and no download; a ready answer still carries them
+  ---
+  duration_ms: 532.862417
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:168:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:120:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:149:95)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:171:27)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N2: R2-b a replaced photo answers the OLD stamp with the full new photo, never `unchanged`
+not ok 20 - MSGR-11.280 N2: R2-b a replaced photo answers the OLD stamp with the full new photo, never `unchanged`
+  ---
+  duration_ms: 518.252292
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:183:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:120:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:149:95)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:186:25)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N2: R2-c while media protection holds a matching stamp is `protected`, never `unchanged`; R2-d an unlisted ref is found:false none
+not ok 21 - MSGR-11.280 N2: R2-c while media protection holds a matching stamp is `protected`, never `unchanged`; R2-d an unlisted ref is found:false none
+  ---
+  duration_ms: 528.191792
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:194:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:120:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:149:95)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:197:27)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N3 (declined): the reason is a source comment on listedGroup, where the nit applies
+not ok 22 - MSGR-11.280 N3 (declined): the reason is a source comment on listedGroup, where the nit applies
+  ---
+  duration_ms: 0.433416
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:208:1'
+  failureType: 'testCodeFailure'
+  error: 'listedGroup and the declined note exist'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:210:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N3 (declined): one listed-chat lookup per call (a stamped ask too), no chat list built, and a group that left the list answers found:false at once
+not ok 23 - MSGR-11.280 N3 (declined): one listed-chat lookup per call (a stamped ask too), no chat list built, and a group that left the list answers found:false at once
+  ---
+  duration_ms: 515.056458
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:215:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:120:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:149:95)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:219:27)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N4 (cadence declined): the reason is a source comment at the avatar() refreshSoon call, where the nit applies
+not ok 24 - MSGR-11.280 N4 (cadence declined): the reason is a source comment at the avatar() refreshSoon call, where the nit applies
+  ---
+  duration_ms: 0.363166
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:233:1'
+  failureType: 'testCodeFailure'
+  error: 'the call and the declined note exist'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:235:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N4 (cadence declined): one GET per group per refreshEveryMs however many polls, and none while protected
+not ok 25 - MSGR-11.280 N4 (cadence declined): one GET per group per refreshEveryMs however many polls, and none while protected
+  ---
+  duration_ms: 548.566458
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:240:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:120:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:149:95)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:246:13)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: MSGR-11.280 N4: an unchanged-revision refresh decodes the linked state ONCE; a newer relay revision still applies
+not ok 26 - MSGR-11.280 N4: an unchanged-revision refresh decodes the linked state ONCE; a newer relay revision still applies
+  ---
+  duration_ms: 292.328958
+  type: 'test'
+  location: '<base>/test/group-avatar-nits.test.mjs:262:1'
+  failureType: 'testCodeFailure'
+  error: 'capability refused'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    dispatchCapability (file://<base>/dist/main/security.js:535:15)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:120:26)
+    Object.call (file://<base>/test/fixtures/groups/state.mjs:149:95)
+    TestContext.<anonymous> (file://<base>/test/group-avatar-nits.test.mjs:269:13)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 4
+# fail 22
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3708.543459

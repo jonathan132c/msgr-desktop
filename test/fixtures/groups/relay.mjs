@@ -169,6 +169,14 @@ export function groupRelay(f, { own, accounts }) {
       relay.calls.push({ method, path, body: { contentLength } });
       return json(200, { attachmentId, uploadUrl: `https://objects.example/attachments/${attachmentId}?X-Amz-Signature=1`, uploadHeaders: { 'content-length': String(contentLength) } });
     }
+    // MSGR-6.15-DESKTOP: GET /v1/attachments/:id/download-url (msgr-server src/attachments/routes.ts): a signed https URL for a blob this relay
+    // holds (relay.uploads), 404 for any other id; `mode.download` '404' models the suspected 45-day expiry (every id 404s) and counts as no blob.
+    const download = /^\/v1\/attachments\/([0-9a-f-]{36})\/download-url$/.exec(path);
+    if (method === 'GET' && download) {
+      relay.calls.push({ method, path, body: null });
+      if (relay.mode.download === '404' || !relay.uploads.some((u) => u.url.includes(`/attachments/${download[1]}?`))) return json(404, error('NOT_FOUND'));
+      return json(200, { downloadUrl: `https://objects.example/attachments/${download[1]}?X-Amz-Signature=2` });
+    }
     return undefined;
   };
   const chain = (h) => {
@@ -179,7 +187,17 @@ export function groupRelay(f, { own, accounts }) {
   return Object.assign(relay, {
     chain,
     /** The object store's signed PUT (the attachment-ports signedTransfer seam): records exactly what was put. */
-    transfer: { put: async (url, headers, bytes) => { relay.uploads.push({ url, headers: { ...headers }, bytes: Buffer.from(bytes) }); } },
+    // MSGR-6.15-DESKTOP: its signed GET returns a copy of the newest blob put under the URL's attachment id (`downloads` counts the calls);
+    // `mode.fetch` 'throw' models a store that cannot be reached. A test tampers with a blob through relay.uploads[i].bytes.
+    transfer: { put: async (url, headers, bytes) => { relay.uploads.push({ url, headers: { ...headers }, bytes: Buffer.from(bytes) }); },
+      get: async (url, limit) => {
+        relay.downloads += 1;
+        if (relay.mode.fetch === 'throw') throw new Error('attachment transport failed');
+        const id = /\/attachments\/([0-9a-f-]{36})\?/.exec(url)?.[1], blob = [...relay.uploads].reverse().find((u) => id && u.url.includes(`/attachments/${id}?`));
+        if (!blob || blob.bytes.length > limit) throw new Error('attachment transport failed');
+        return Buffer.from(blob.bytes);
+      } },
+    downloads: 0,
     /** Seeds a group the relay already holds (the phone created it). */
     seed(id, record) { relay.groups.set(id, { inviteLinkApproval: false, blockScreenshotters: false, ...record }); },
     /** MSGR-33.14-DESKTOP: the admin's DELETE /v1/groups/<id> -> 204: the group and its roster are gone, so every group route answers 404 for it. */
