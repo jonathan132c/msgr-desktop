@@ -1,0 +1,307 @@
+# MSGR-11.284-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 2f3ddb2 (git archive), overlaid with ONLY these test files: test/call-history-ui.test.mjs; not built (the suite reads src/ with readFile).
+# Command: node --test --test-name-pattern=^MSGR-11\.284 N test/call-history-ui.test.mjs   (exit 1)
+# Red set (8, each an ERR_ASSERTION, none cancelled): MSGR-11.284 N1a; MSGR-11.284 N2a; MSGR-11.284 N2b; MSGR-11.284 N2d; MSGR-11.284 N3a; MSGR-11.284 N3c; MSGR-11.284 N3e; MSGR-11.284 N4.
+# Outside the red set, green before and after: N1b (the Chats entry restores the pane only while the chat is selected), N1c (an already-selected chat's row ends on the conversation pane), N2c (ready never shows the unavailable line), N3b (narrow: Back keeps focus), N3d (focus outside the column is not moved), N3f (the stand-in matches search.js / ui.js).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-11-284.mjs.
+✖ MSGR-11.284 N1a on a narrow window with a conversation open, Calls shows the column (pane list), not a column the stylesheet hides (4.186625ms)
+✔ MSGR-11.284 N1b closing Calls restores the conversation pane only while the chat is still selected; from the list it closes back to the list (2.011959ms)
+✔ MSGR-11.284 N1c activating the already-selected chat's call row from a narrow window ends on the conversation pane (0.695209ms)
+✖ MSGR-11.284 N2a an answered history that is not ready says "Calls could not be loaded." instead of a blank column (0.64525ms)
+✖ MSGR-11.284 N2b a status call the bridge refuses says the same line (0.755333ms)
+✔ MSGR-11.284 N2c ready shows rows or "No calls yet" and never the unavailable line; the next poll clears it; a refused row only drops that row (2.308625ms)
+✖ MSGR-11.284 N2d the unavailable line is index.html's own markup (msgr-ios copy), reusing the empty line's class; call-history.js holds no copy (0.661666ms)
+✖ MSGR-11.284 N3a on a wide window activating a row by keyboard moves focus to the opened chat's row, not <body> (2.844916ms)
+✔ MSGR-11.284 N3b on a narrow window ui.js moves focus to Back and activate() leaves it there (0.766375ms)
+✖ MSGR-11.284 N3c on a narrow window an already-selected chat has no rendered row: focus goes to Back (0.709333ms)
+✔ MSGR-11.284 N3d focus that was not in the column (a pointer activation) is not moved (0.711416ms)
+✖ MSGR-11.284 N3e when the chat is not listed, focus goes to the Chats entry (0.603209ms)
+✔ MSGR-11.284 N3f the stand-in matches production: search.js clicks only an unselected row before it awaits; ui.js sets the conversation pane then focuses Back when stacked (0.746042ms)
+✖ MSGR-11.284 N4 the markup comment names the real channels (3.139042ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 6
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 83.583792
+
+✖ failing tests:
+
+test at test/call-history-ui.test.mjs:149:1
+✖ MSGR-11.284 N1a on a narrow window with a conversation open, Calls shows the column (pane list), not a column the stylesheet hides (4.186625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'conversation',
+  -   'list',
+      'calls',
+      false
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-ui.test.mjs:153:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'conversation', 'calls', false ],
+    expected: [ 'list', 'calls', false ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-history-ui.test.mjs:181:1
+✖ MSGR-11.284 N2a an answered history that is not ready says "Calls could not be loaded." instead of a blank column (0.64525ms)
+  AssertionError [ERR_ASSERTION]: {"state":"unavailable","count":0,"revision":0}
+  + actual - expected
+  
+    [
+      'unavailable',
+  -   false,
+      true,
+  +   true,
+      0
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-ui.test.mjs:185:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'unavailable', true, true, 0 ],
+    expected: [ 'unavailable', false, true, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-history-ui.test.mjs:190:1
+✖ MSGR-11.284 N2b a status call the bridge refuses says the same line (0.755333ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'unavailable',
+  -   false,
+      true,
+  +   true,
+      0
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-ui.test.mjs:193:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'unavailable', true, true, 0 ],
+    expected: [ 'unavailable', false, true, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-history-ui.test.mjs:215:1
+✖ MSGR-11.284 N2d the unavailable line is index.html's own markup (msgr-ios copy), reusing the empty line's class; call-history.js holds no copy (0.661666ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /<p id="call-history-unavailable" class="call-history-empty" role="status" hidden>Calls could not be loaded\.<\/p>/. Input:
+  
+  '<!doctype html>\n' +
+    '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n' +
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">\n` +
+    '<title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css"><link rel="stylesheet" href="./workspace.css"><link rel="stylesheet" href="./time-gaps.css"><link rel="stylesheet" href="./conversation-video.css"><link rel="stylesheet" href="./story-media.css"><link rel="stylesheet" href="./onboarding.css"><link rel="stylesheet" href="./profile-edit.css"><link rel="stylesheet" href="./username.css"><link rel="stylesheet" href="./settings.css"><link rel="stylesheet" href="./call-settings.css"><link rel="stylesheet" href="./toasts.css"><link rel="stylesheet" href="./groups.css"><link rel="stylesheet" href="./groups-add.css"><link rel="stylesheet" href="./call.css"><link rel="stylesheet" href="./contact-profile.css"><link rel="stylesheet" href="./story-compose.css"><link rel="stylesheet" href="./story-viewer.css"><link rel="stylesheet" href="./verified-badge.css"><link rel="stylesheet" href="./shots-dot.css"><link rel="stylesheet" href="./screenshot-lock.css"><link rel="stylesheet" href="./call-history.css"><link rel="stylesheet" href="./press.css">\n' +
+    '<script src="./update-offer.js" defer></script><script src="./emoji-only.js" defer></script><script src="./time-gaps.js" defer></script><script src="./verified-badge.js" defer></script><script src="./shots-dot.js" defer></script><script src="./update.js" defer></script><script src="./link.js" defer></script><script src="./settings.js" defer></script><script src="./footer.js" defer></script><script src="./delivery.js" defer></script><script src="./sync.js" defer></script><script src="./onboarding.js" defer></script><script src="./chats.js" defer></script><script src="./ui.js" defer></script><script src="./search.js" defer></script><script src="./conversation-video.js" defer></script><script src="./multichat.js" defer></script><script src="./folders.js" defer></script><script src="./transcript.js" defer></script><script src="./requests.js" defer></script><script src="./compose.js" defer></script><script src="./typing.js" defer></script><script src="./quote.js" defer></script><script src="./viewer.js" defer></script><script src="./gif.js" defer></script><script src="./preview.js" defer></script><script src="./reactions.js" defer></script><script src="./pins.js" defer></script><script src="./delete.js" defer></script><script src="./toasts.js" defer></script></head>\n' +
+    '<body data-view="link"><div id="toasts" role="region" aria-label="Notifications"></div>\n' +
+    `<!-- MSGR-15.10-DESKTOP: a video call adds #call-video (Video call, beside #call-place), the card's #call-video-area (the region the private media host's view is drawn over; its self view is draggable inside it), #call-camera (Turn camera on / off: this call's camera only), #call-camera-choose with the #call-cameras listbox (a camera for THIS call; never Settings' choice) and the host's "Camera off" badge (Call.dc.html:53). Named gap: no desktop video artboard (call.css). -->\n` +
+    "<!-- MSGR-15.9-DESKTOP: the voice call card (call.js over call.status / call.peer / call.accept / call.mute / call.end; call.css): the peer's picture (call.peer's decrypted RGBA painted on #call-picture) or initials, its MSGR-15.18-DESKTOP display name, the state line, Accept (an incoming call), Mute and End; #call-live (always present, outside the card) says each state change once. Named gap: no DesktopCall artboard (call.css). -->\n" +
+    '<section id="call-panel" class="call-panel" aria-label="Call" hidden><span id="call-avatar" class="call-avatar" aria-hidden="true"><canvas id="call-picture" class="call-picture" width="0" height="0" hidden></canvas><span id="call-initials" class="call-initials"></span></span><div class="call-text"><span id="call-peer" class="call-peer"></span><span id="call-state" class="call-state"></span></div><div id="call-video-area" class="call-video-area" hidden></div><div class="call-actions"><button id="call-accept" class="button-accent" type="button" hidden>Accept</button><button id="call-mute" class="call-button" type="button" aria-pressed="false" hidden>Mute</button><button id="call-camera" class="call-button call-camera" type="button" hidden>Turn camera on</button><button id="call-camera-choose" class="call-button call-camera-choose" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="call-cameras" hidden>Choose camera</button><button id="call-end" class="call-button call-end" type="button">End</button></div><ul id="call-cameras" class="call-cameras" role="listbox" aria-label="Camera for this call" hidden></ul></section>\n' +
+    '<p id="call-live" class="call-live" role="status" aria-live="polite" aria-atomic="true"></p><div class="app">\n' +
+    '<nav id="rail" class="rail" data-region="rail" aria-label="App" data-stories="disabled">\n' +
+    '<button id="rail-chats" class="rail-item" type="button" aria-label="Chats" aria-current="page"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg></button>\n' +
+    '<button id="rail-calls" class="rail-item" type="button" aria-label="Calls" disabled><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></button>\n' +
+    '<button id="rail-stories" class="rail-item rail-stories" type="button" aria-label="Stories"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="4 3"/><circle cx="12" cy="12" r="3.5"/></svg></button>\n' +
+    '<button id="rail-theme" class="rail-item rail-theme" type="button" aria-label="Switch to light mode"><svg class="icon theme-moon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="icon theme-sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>\n' +
+    '<button id="rail-settings" class="rail-item" type="button" aria-label="Settings"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>\n' +
+    "<!-- Named gap (MSGR-13.1-DESKTOP, MSGR-15.18-DESKTOP): profile.js fills this square with the account's own profile (initials, portrait) only through the listed Note to Self row (profiles.view index 0, which needs that row's ref); with no Note to Self row listed (none synced, or removed here) no capability carries the own profile, so the square stays empty (workspace.css .rail-profile). -->\n" +
+    '<span id="rail-profile" class="rail-item rail-profile" role="img" aria-label="Your profile"></span>\n' +
+    '</nav>\n' +
+    '<div id="workspace" class="workspace" data-region="workspace" data-pane="list" data-details="open">\n' +
+    `<!-- MSGR-15.15-DESKTOP: the Calls column (call-history.js over call.history / call.historyRow; call-history.css), shown in the chat list's place while the rail's Calls entry is on (#workspace data-list="calls"). Rows reuse the chat row vocabulary (Desktop.dc.html row geometry, :37-41); the design of record has no Calls-list artboard (named gap), only the chat row's "Missed voice call" preview (:135) and the transcript's centred 13 px muted system row (:72). -->\n` +
+    '<section id="call-history" class="call-history" data-region="calls" aria-labelledby="call-history-title" hidden>\n' +
+    '<div class="list-head"><h1 id="call-history-title">Calls</h1></div>\n' +
+    '<div id="call-history-rows" class="chat-rows call-history-rows" role="group" aria-label="Recent calls"></div>\n' +
+    '<p id="call-history-empty" class="call-history-empty" role="status" hidden>No calls yet</p>\n' +
+    '</section>\n' +
+    '<aside id="chat-list" class="chat-list" data-region="list" aria-labelledby="chats-title">\n' +
+    '<div class="list-head"><h1 id="chats-title">Chats</h1><button id="multi-toggle" class="multi-toggle" type="button" aria-pressed="false" aria-label="Multi-chat" title="Multi-chat: open up to 3 chats side by side" aria-controls="columns"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/></svg>Multi</button><button id="new-message" class="button-accent button-icon" type="button" aria-label="New message" aria-haspopup="dialog" aria-expanded="false" aria-controls="picker" disabled><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/></svg></button></div>\n' +
+    "<!-- Named gap (MSGR-13.2-DESKTOP): the design of record has no recipient-picker artboard; this panel reuses the list's search-field and row vocabulary (workspace.css .picker) until one exists. -->\n" +
+    '<div id="picker" class="picker" role="dialog" aria-labelledby="picker-title" hidden><div class="picker-head"><h2 id="picker-title" class="picker-title">New message</h2><button id="picker-close" class="button-icon picker-close" type="button" aria-label="Close New message"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>\n' +
+    '<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">\n' +
+    '<div id="picker-list" class="picker-list" role="listbox" aria-label="Contacts"></div><p id="picker-empty" class="picker-empty" hidden>No matching contact on'... 124544 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-ui.test.mjs:217:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">\n<title>Link desktop to phone</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./link.css"><link rel="stylesheet" href="./workspace.css"><link rel="stylesheet" href="./time-gaps.css"><link rel="stylesheet" href="./conversation-video.css"><link rel="stylesheet" href="./story-media.css"><link rel="stylesheet" href="./onboarding.css"><link rel="stylesheet" href="./profile-edit.css"><link rel="stylesheet" href="./username.css"><link rel="stylesheet" href="./settings.css"><link rel="stylesheet" href="./call-settings.css"><link rel="stylesheet" href="./toasts.css"><link rel="stylesheet" href="./groups.css"><link rel="stylesheet" href="./groups-add.css"><link rel="stylesheet" href="./call.css"><link rel="stylesheet" href="./contact-profile.css"><link rel="stylesheet" href="./story-compose.css"><link rel="stylesheet" href="./story-viewer.css"><link rel="stylesheet" href="./verified-badge.css"><link rel="stylesheet" href="./shots-dot.css"><link rel="stylesheet" href="./screenshot-lock.css"><link rel="stylesheet" href="./call-history.css"><link rel="stylesheet" href="./press.css">\n<script src="./update-offer.js" defer></script><script src="./emoji-only.js" defer></script><script src="./time-gaps.js" defer></script><script src="./verified-badge.js" defer></script><script src="./shots-dot.js" defer></script><script src="./update.js" defer></script><script src="./link.js" defer></script><script src="./settings.js" defer></script><script src="./footer.js" defer></script><script src="./delivery.js" defer></script><script src="./sync.js" defer></script><script src="./onboarding.js" defer></script><script src="./chats.js" defer></script><script src="./ui.js" defer></script><script src="./search.js" defer></script><script src="./conversation-video.js" defer></script><script src="./multichat.js" defer></script><script src="./folders.js" defer></script><script src="./transcript.js" defer></script><script src="./requests.js" defer></script><script src="./compose.js" defer></script><script src="./typing.js" defer></script><script src="./quote.js" defer></script><script src="./viewer.js" defer></script><script src="./gif.js" defer></script><script src="./preview.js" defer></script><script src="./reactions.js" defer></script><script src="./pins.js" defer></script><script src="./delete.js" defer></script><script src="./toasts.js" defer></script></head>\n<body data-view="link"><div id="toasts" role="region" aria-label="Notifications"></div>\n<!-- MSGR-15.10-DESKTOP: a video call adds #call-video (Video call, beside #call-place), the card's #call-video-area (the region the private media host's view is drawn over; its self view is draggable inside it), #call-camera (Turn camera on / off: this call's camera only), #call-camera-choose with the #call-cameras listbox (a camera for THIS call; never Settings' choice) and the host's "Camera off" badge (Call.dc.html:53). Named gap: no desktop video artboard (call.css). -->\n<!-- MSGR-15.9-DESKTOP: the voice call card (call.js over call.status / call.peer / call.accept / call.mute / call.end; call.css): the peer's picture (call.peer's decrypted RGBA painted on #call-picture) or initials, its MSGR-15.18-DESKTOP display name, the state line, Accept (an incoming call), Mute and End; #call-live (always present, outside the card) says each state change once. Named gap: no DesktopCall artboard (call.css). -->\n<section id="call-panel" class="call-panel" aria-label="Call" hidden><span id="call-avatar" class="call-avatar" aria-hidden="true"><canvas id="call-picture" class="call-picture" width="0" height="0" hidden></canvas><span id="call-initials" class="call-initials"></span></span><div class="call-text"><span id="call-peer" class="call-peer"></span><span id="call-state" class="call-state"></span></div><div id="call-video-area" class="call-video-area" hidden></div><div class="call-actions"><button id="call-accept" class="button-accent" type="button" hidden>Accept</button><button id="call-mute" class="call-button" type="button" aria-pressed="false" hidden>Mute</button><button id="call-camera" class="call-button call-camera" type="button" hidden>Turn camera on</button><button id="call-camera-choose" class="call-button call-camera-choose" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="call-cameras" hidden>Choose camera</button><button id="call-end" class="call-button call-end" type="button">End</button></div><ul id="call-cameras" class="call-cameras" role="listbox" aria-label="Camera for this call" hidden></ul></section>\n<p id="call-live" class="call-live" role="status" aria-live="polite" aria-atomic="true"></p><div class="app">\n<nav id="rail" class="rail" data-region="rail" aria-label="App" data-stories="disabled">\n<button id="rail-chats" class="rail-item" type="button" aria-label="Chats" aria-current="page"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3V6z"/></svg></button>\n<button id="rail-calls" class="rail-item" type="button" aria-label="Calls" disabled><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg></button>\n<button id="rail-stories" class="rail-item rail-stories" type="button" aria-label="Stories"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="4 3"/><circle cx="12" cy="12" r="3.5"/></svg></button>\n<button id="rail-theme" class="rail-item rail-theme" type="button" aria-label="Switch to light mode"><svg class="icon theme-moon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="icon theme-sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>\n<button id="rail-settings" class="rail-item" type="button" aria-label="Settings"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>\n<!-- Named gap (MSGR-13.1-DESKTOP, MSGR-15.18-DESKTOP): profile.js fills this square with the account's own profile (initials, portrait) only through the listed Note to Self row (profiles.view index 0, which needs that row's ref); with no Note to Self row listed (none synced, or removed here) no capability carries the own profile, so the square stays empty (workspace.css .rail-profile). -->\n<span id="rail-profile" class="rail-item rail-profile" role="img" aria-label="Your profile"></span>\n</nav>\n<div id="workspace" class="workspace" data-region="workspace" data-pane="list" data-details="open">\n<!-- MSGR-15.15-DESKTOP: the Calls column (call-history.js over call.history / call.historyRow; call-history.css), shown in the chat list's place while the rail's Calls entry is on (#workspace data-list="calls"). Rows reuse the chat row vocabulary (Desktop.dc.html row geometry, :37-41); the design of record has no Calls-list artboard (named gap), only the chat row's "Missed voice call" preview (:135) and the transcript's centred 13 px muted system row (:72). -->\n<section id="call-history" class="call-history" data-region="calls" aria-labelledby="call-history-title" hidden>\n<div class="list-head"><h1 id="call-history-title">Calls</h1></div>\n<div id="call-history-rows" class="chat-rows call-history-rows" role="group" aria-label="Recent calls"></div>\n<p id="call-history-empty" class="call-history-empty" role="status" hidden>No calls yet</p>\n</section>\n<aside id="chat-list" class="chat-list" data-region="list" aria-labelledby="chats-title">\n<div class="list-head"><h1 id="chats-title">Chats</h1><button id="multi-toggle" class="multi-toggle" type="button" aria-pressed="false" aria-label="Multi-chat" title="Multi-chat: open up to 3 chats side by side" aria-controls="columns"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/></svg>Multi</button><button id="new-message" class="button-accent button-icon" type="button" aria-label="New message" aria-haspopup="dialog" aria-expanded="false" aria-controls="picker" disabled><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/></svg></button></div>\n<!-- Named gap (MSGR-13.2-DESKTOP): the design of record has no recipient-picker artboard; this panel reuses the list's search-field and row vocabulary (workspace.css .picker) until one exists. -->\n<div id="picker" class="picker" role="dialog" aria-labelledby="picker-title" hidden><div class="picker-head"><h2 id="picker-title" class="picker-title">New message</h2><button id="picker-close" class="button-icon picker-close" type="button" aria-label="Close New message"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>\n<input id="picker-filter" class="picker-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Find a contact on this device" aria-controls="picker-list">\n<div id="picker-list" class="picker-list" role="listbox" aria-label="Contacts"></div><p id="picker-empty" class="picker-empty" hidden>No matching contact on`... 124544 more characters,
+    expected: /<p id="call-history-unavailable" class="call-history-empty" role="status" hidden>Calls could not be loaded\.<\/p>/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/call-history-ui.test.mjs:222:1
+✖ MSGR-11.284 N3a on a wide window activating a row by keyboard moves focus to the opened chat's row, not <body> (2.844916ms)
+  AssertionError [ERR_ASSERTION]: focus lands on the chat's selected row
+  + actual - expected
+  
+  + El {
+  - <ref *1> El {
+      _hidden: false,
+  +   attrs: {},
+  -   attrs: {
+  -     'aria-selected': 'true',
+  -     role: 'option'
+  -   },
+      children: [],
+      className: '',
+      dataset: {
+  +     view: 'workspace'
+  -     ref: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+      },
+      disabled: false,
+      id: '',
+      listeners: {},
+  +   parentNode: null,
+  -   parentNode: El {
+  -     _hidden: false,
+  -     attrs: {},
+  -     children: [
+  -       [Circular *1]
+  -     ],
+  -     className: '',
+  -     dataset: {},
+  -     disabled: false,
+  -     id: 'chat-rows',
+  -     listeners: {},
+  -     parentNode: null,
+  -     renders: [Function (anonymous)],
+  -     tagName: 'DIV',
+  -     textContent: '',
+  -     type: ''
+  -   },
+      renders: null,
+  +   tagName: 'BODY',
+  -   tagName: 'DIV',
+      textContent: '',
+      type: ''
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-ui.test.mjs:228:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [El],
+    expected: [El],
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-history-ui.test.mjs:239:1
+✖ MSGR-11.284 N3c on a narrow window an already-selected chat has no rendered row: focus goes to Back (0.709333ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be reference-equal to "expected":
+  + actual - expected
+  
+    El {
+      _hidden: false,
+      attrs: {},
+      children: [],
+      className: '',
+  +   dataset: {
+  +     view: 'workspace'
+  +   },
+  -   dataset: {},
+      disabled: false,
+  +   id: '',
+  -   id: 'conversation-back',
+      listeners: {},
+      parentNode: null,
+  +   renders: null,
+  +   tagName: 'BODY',
+  -   renders: [Function (anonymous)],
+  -   tagName: 'BUTTON',
+      textContent: '',
+      type: ''
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-ui.test.mjs:243:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [El],
+    expected: [El],
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-history-ui.test.mjs:254:1
+✖ MSGR-11.284 N3e when the chat is not listed, focus goes to the Chats entry (0.603209ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be reference-equal to "expected":
+  + actual - expected
+  
+    El {
+      _hidden: false,
+  +   attrs: {},
+  -   attrs: {
+  -     'aria-current': 'page'
+  -   },
+      children: [],
+      className: '',
+  +   dataset: {
+  +     view: 'workspace'
+  +   },
+  -   dataset: {},
+      disabled: false,
+  +   id: '',
+  +   listeners: {},
+  -   id: 'rail-chats',
+  -   listeners: {
+  -     click: [
+  -       [Function (anonymous)]
+  -     ]
+  -   },
+      parentNode: null,
+      renders: null,
+  +   tagName: 'BODY',
+  -   tagName: 'BUTTON',
+      textContent: '',
+      type: ''
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-ui.test.mjs:258:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [El],
+    expected: [El],
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-history-ui.test.mjs:267:1
+✖ MSGR-11.284 N4 the markup comment names the real channels (3.139042ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(html.includes('callHistory.status / callHistory.row'))
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-ui.test.mjs:269:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
