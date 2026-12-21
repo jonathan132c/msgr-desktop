@@ -1,9 +1,10 @@
-import { BrowserWindow, MessageChannelMain, WebContentsView, session, systemPreferences } from 'electron';
+import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, session, systemPreferences } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { createCall, type Call, type CallPorts } from './call.js';
+import { createCall, type CallPorts } from './call.js';
 import type { CallDevices } from './call-devices.js';
 import { createElectronCallMedia } from './call-media-electron.js';
 import { callPeers } from './call-ports.js';
+import { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';
 import { bindCallMedia } from './call-video.js';
 import type { ChatMember } from './chats.js';
 
@@ -16,16 +17,27 @@ import type { ChatMember } from './chats.js';
  * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the
  * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over the workspace window (`window`,
  * shown only while `allowed()`), and macOS asks the OS camera permission when the call's camera is turned on.
+ * MSGR-15.13-DESKTOP: the call is built through call-ring.ts withRinging: an incoming call rings once (the card while the workspace window
+ * is focused, else ONE OS notification with Answer / Decline where the platform has actions); Answer surfaces the workspace window (`open`
+ * when it is closed) before answering; `redacted` / `screenLocked` keep a locked chat's or a locked screen's notification generic; the
+ * `before-quit` hook latches the ringer off. A process that is not running cannot ring (no push wake).
  */
 export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn'> & { members(): readonly ChatMember[]; blocked(aci: string): boolean;
-  devices: CallDevices; window(): BrowserWindow | null; allowed(): boolean }): Call {
+  devices: CallDevices; window(): BrowserWindow | null; allowed(): boolean; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void }): RingingCall {
   const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },
     { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),
       camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),
       window: () => ports.window(), allowed: () => ports.allowed() });
   const media = bindCallMedia({ devices: ports.devices, host });
-  return createCall({ now: Date.now, uuid: randomUUID, linked: () => ports.linked(),
+  const focused = () => { const w = ports.window(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); };
+  const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),
-    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn() });
+    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn() },
+  { focused, members: () => ports.members(), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),
+    actions: process.platform === 'darwin' || process.platform === 'win32',
+    notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },
+    surface: () => surfaceWindow(ports.window(), ports.open) });
+  app.on('before-quit', () => call.stop());
+  return call;
 }

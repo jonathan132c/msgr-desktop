@@ -147,6 +147,44 @@ with TURN (MSGR-8.1-SERVER), speakers or headphones, and a second device of a li
 
 Record the date, OS and result here, then change the status to PASSED or FAILED.
 
+## MSGR-15.13-DESKTOP — Incoming call notification
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+Incoming calls ring only while the app runs; there is no push wake, so a quit or crashed app cannot ring and a missed call is only
+the peer's own timeout. The automated proof is `test/call-ring.test.mjs` (the production `withRinging(createCall)` over a fake
+Notification class and fake windows: one notification per ring for a hidden, minimized, unfocused or closed window and none while
+the card is in front, Answer surfaces the window before the one answer, Decline is one hangup, a locked chat or screen is generic,
+quit latches the ringer off) and `test/call-ring-ui.test.mjs` (the shipped call card over the same ring). Neither can show what the
+OS draws or plays: the real notification, its buttons, its sound, the lock-screen preview, Focus / Do Not Disturb and a really
+absent process are only observed here. Known limits: the separate call window (MSGR-15.11-DESKTOP) and the tray icon
+(MSGR-16.8-DESKTOP) are unbuilt, so Answer brings the workspace window forward; Windows notification buttons need an
+AppUserModelID or an installed shortcut and may be absent from a development run; Linux has no notification actions.
+
+Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account, a configured msgr-server
+with TURN (MSGR-8.1-SERVER), notifications allowed for the app in the OS, and a second device of a linked contact that can call.
+
+macOS:
+1. With the app focused, have the contact call. Expect the call card and no OS notification.
+2. Hide the app (Cmd+H), then minimize it, then focus another app, then close the window (it stays in the Dock), and have the
+   contact call each time. Expect ONE notification each time, reading the contact's name and "Incoming voice call" (or
+   "Incoming video call"), with Answer and Decline (they may sit under an Options menu), and the default sound once.
+3. Press Answer. Expect the workspace window to come to the front and focus (reopened if it was closed), the card to read
+   Connecting and the call to connect with the phone offline.
+4. Repeat 2 and press Decline. Expect the contact's phone to stop ringing once and the notification to go away.
+5. Repeat 2 and dismiss the notification. Expect the call to keep ringing on the contact's side until the 60 second timeout.
+6. Repeat 2 and let it ring out. Expect the notification to disappear at the timeout (the card says No answer).
+7. Lock the screen (or a protected or locked chat) and have the contact call. Expect only "Incoming voice call" with no name.
+8. Quit the app and have the contact call. Expect no notification: no push wake.
+
+Windows: repeat 2 to 5 with the window minimized and with another app focused; note whether Answer and Decline appear (they
+need an AppUserModelID or an installed shortcut: a named gap) and record what the toast offers.
+
+Linux: repeat 2 with the window hidden. Expect one notification without buttons; clicking it should bring the window forward to
+the card, whose Accept and Decline answer or decline.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED.
+
 ## MSGR-33.12-DESKTOP — Screenshot a protected chat
 
 Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.

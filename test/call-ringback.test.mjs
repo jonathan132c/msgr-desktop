@@ -178,7 +178,8 @@ test('MSGR-15.17 AC4d the caller hanging up (an explicit stop) ends the ringback
 
 test('MSGR-15.17 AC4e closing the window / quitting ends the call (main.ts), and End silences the ringback', async () => {
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /mainWindow\.on\('closed', \(\) => \{ mainWindow = null; call\.end\(\);/, 'the workspace window closing ends the call');
+  // MSGR-15.13-DESKTOP: windowClosed() ends every call but a RINGING one (the OS notification takes that over); an outgoing call is never ringing.
+  assert.match(main, /mainWindow\.on\('closed', \(\) => \{ mainWindow = null; call\.windowClosed\(\);/, 'the workspace window closing ends the call');
   assert.match(main, /app\.on\('before-quit', \(\) => \{[^}]*call\.end\(\);/, 'quitting ends the call');
   const f = await placed();
   assert.equal(f.call.view().ringback, true);
