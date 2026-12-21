@@ -11,22 +11,37 @@
 // rings; trusted, ONE call.end), which also dismisses an ended card. Each state line is said once in #call-live (a ringing one with the caller's name). iOS
 // CallPresenter's copy where iOS has it (Call is disabled while a call is live, except an outgoing call's recoverable states: mic-denied and relay-unavailable, MSGR-11.272-DESKTOP); the rest is desktop-proposed (contracts/msgr-15-9-desktop.yaml copy). No SDP, ICE,
 // aci or key ever reaches this script; nothing is stored or logged.
+// MSGR-15.10-DESKTOP: video. #call-video (Video call, beside Call) is placed by the preload's trusted listener like Call; once the
+// media is connecting the card shows #call-video-area (the region the private media host's view is drawn over: this script only
+// REPORTS its rectangle, call.videoArea, when it changes while a video call is visible, see reportArea), #call-camera (Turn camera on / off: the preload's
+// trusted listener, THIS call's camera only) and #call-camera-choose, whose #call-cameras listbox lists the cameras for THIS call
+// (calls.allow after the trusted click, then calls.devices / calls.device; the checked row is call.status's cameraRef, never
+// Settings' selection; a row's trusted activation switches this call's camera and nothing else). A denied or unavailable camera is
+// said beside the state line and never ends the call. Nothing is asked while document.hidden. Copy: Call.dc.html's "Turn camera on" and
+// "Camera off"; the rest is desktop-proposed (contracts/msgr-15-10-desktop.yaml).
 (() => {
   const by = (id) => document.getElementById(id);
   const place = by('call-place'), panel = by('call-panel'), rows = by('chat-rows');
   if (!place || !panel || !rows) return;
   const picture = by('call-picture'), initials = by('call-initials'), peerName = by('call-peer'), stateLine = by('call-state');
   const accept = by('call-accept'), mute = by('call-mute'), end = by('call-end'), live = by('call-live');
+  const placeVideo = by('call-video'), area = by('call-video-area'), camera = by('call-camera'), choose = by('call-camera-choose'), cameras = by('call-cameras');
   const bridge = () => window.msgr;
   const copy = Object.freeze({ 'fetching-relay': 'Connecting…', 'requesting-mic': 'Connecting…', calling: 'Calling…', ringing: 'Incoming voice call',
     connecting: 'Connecting…', 'in-call': 'On call', 'signaling-reconnecting': 'Reconnecting…',
-    'mic-denied': 'Microphone access is off. Allow it in your system settings, then try again.', 'relay-unavailable': 'Calls can’t connect right now. Try again.' });
+    'mic-denied': 'Microphone access is off. Allow it in your system settings, then try again.', 'relay-unavailable': 'Calls can’t connect right now. Try again.',
+    'mic-off': 'No microphone is chosen. Choose one in Settings > Calls, then try again.' });
+  const cameraNote = Object.freeze({ denied: 'Camera access is off. Allow it in your system settings; the call goes on.', unavailable: 'Camera unavailable; the call goes on.',
+    protected: 'Camera stopped while this window was hidden or locked.' });
   const ended = Object.freeze({ hangup: 'Call ended', 'peer-hangup': 'Call ended', timeout: 'No answer', busy: 'Busy', unlinked: 'Call ended: this computer was unlinked',
     'failed-signal': 'Couldn’t reach them. Try again.', 'failed-media': 'The call couldn’t connect securely.' });
-  const active = new Set(['fetching-relay', 'requesting-mic', 'calling', 'ringing', 'connecting', 'in-call', 'signaling-reconnecting', 'mic-denied', 'relay-unavailable']);
-  // MSGR-11.272-DESKTOP nit 1: mirrors call.ts (`retryable`): place() accepts these two states for an OUTGOING call (`retryable.has(state) && !incoming`).
-  const retryable = new Set(['mic-denied', 'relay-unavailable']);
-  let shown = { state: 'idle', reason: '', revision: -1 }, peerRevision = -1, said = '', heard = null, painted = '', asking = false, timer = null, ticks = 0;
+  const active = new Set(['fetching-relay', 'requesting-mic', 'calling', 'ringing', 'connecting', 'in-call', 'signaling-reconnecting', 'mic-denied', 'mic-off', 'relay-unavailable']);
+  // MSGR-11.272-DESKTOP nit 1: mirrors call.ts (`retryable`): place() accepts these states for an OUTGOING call (`retryable.has(state) && !incoming`;
+  // MSGR-15.10-DESKTOP added mic-off).
+  const retryable = new Set(['mic-denied', 'mic-off', 'relay-unavailable']);
+  const inMedia = new Set(['connecting', 'in-call', 'signaling-reconnecting']);
+  let shown = { state: 'idle', reason: '', revision: -1, video: false, camera: 'off', cameraRef: '' }, peerRevision = -1, said = '', heard = null, painted = '', asking = false, timer = null, ticks = 0;
+  let listed = [];
   const write = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
   const selectedDirect = () => {
     const row = Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true');
@@ -35,10 +50,74 @@
   const syncPlace = () => {
     const ref = selectedDirect();
     place.hidden = ref === null;
-    // MSGR-11.272-DESKTOP nit 1: an outgoing call stopped at mic-denied / relay-unavailable re-enables Call, so the card's "try again"
+    // MSGR-11.272-DESKTOP nit 1: an outgoing call stopped at a recoverable state re-enables Call (and Video call), so the card's "try again"
     // copy is actionable (main's place() accepts it); an incoming one keeps Call disabled, its retry is Accept (main refuses place while incoming).
     place.disabled = active.has(shown.state) && !(retryable.has(shown.state) && shown.incoming !== true);
+    if (placeVideo) { placeVideo.hidden = ref === null; placeVideo.disabled = place.disabled; }
   };
+  /** The cameras listed for THIS call: one row per listed camera, the call's own camera checked (never Settings' choice). */
+  function paintCameras() {
+    if (!cameras) return;
+    // The ARIA listbox model: ONE Tab stop (the focused row, else the call's own camera, else the first row); the arrow keys move it
+    // (below). The poll repaints the rows, so a focused row keeps its focus across the repaint.
+    const focused = cameras.contains(document.activeElement) ? document.activeElement.dataset.ref : null;
+    const at = (ref) => listed.findIndex((row) => row.ref === ref);
+    const current = Math.max(0, focused !== null && at(focused) >= 0 ? at(focused) : at(shown.cameraRef));
+    const options = listed.map((row, index) => {
+      const li = document.createElement('li');
+      li.className = 'call-camera-option'; li.setAttribute('role', 'option'); li.tabIndex = index === current ? 0 : -1; li.dataset.ref = row.ref;
+      li.setAttribute('aria-selected', String(row.ref === shown.cameraRef)); li.textContent = row.label;
+      return li;
+    });
+    cameras.textContent = '';
+    for (const option of options) cameras.appendChild(option);
+    if (focused !== null) options[current]?.focus();
+  }
+  const closeCameras = () => { if (!choose || !cameras) return; cameras.hidden = true; choose.setAttribute('aria-expanded', 'false'); listed = []; paintCameras(); };
+  async function openCameras() {
+    const b = bridge();
+    if (!b || !choose || !cameras) return;
+    try { await b.invoke('calls.allow', { kind: 'camera' }); } catch { /* refused: nothing is listed */ }
+    let rowsOut = [];
+    try {
+      const view = await b.invoke('calls.devices', { revision: -1 });
+      if (view.cameraState === 'ready') {
+        const answers = await Promise.all(Array.from({ length: view.cameras }, (_, index) => b.invoke('calls.device', { kind: 'camera', index }).catch(() => null)));
+        rowsOut = answers.filter((a) => a && a.found).map((a) => ({ ref: a.ref, label: a.label }));
+      }
+    } catch { /* nothing listed */ }
+    listed = rowsOut; paintCameras();
+    cameras.hidden = false; choose.setAttribute('aria-expanded', 'true');
+    [...cameras.children].find((option) => option.tabIndex === 0)?.focus(); // focus moves into the opened list
+  }
+  /** ArrowUp / ArrowDown move the one Tab stop and the focus between the rows (no wrap). Space (the preload's pick) never scrolls. */
+  function moveCamera(event) {
+    if (event.key === ' ') { event.preventDefault(); return; }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const options = [...cameras.children], from = options.indexOf(event.target);
+    if (from < 0) return;
+    event.preventDefault();
+    const to = Math.min(options.length - 1, Math.max(0, from + (event.key === 'ArrowDown' ? 1 : -1)));
+    for (const [index, option] of options.entries()) option.tabIndex = index === to ? 0 : -1;
+    options[to].focus();
+  }
+  /**
+   * Where the video is drawn: the card's reserved region, reported only while a video call is connected and the page is visible,
+   * and only when the rectangle CHANGED (a poll, the area's ResizeObserver or a window resize notices it at once). An unchanged
+   * rectangle is re-sent only every `areaEvery`th poll, the backstop that lets main re-attach the view once the window may reveal media
+   * again (a lock ends with no change here); becoming visible again also re-sends it.
+   */
+  const areaEvery = 5;
+  let reported = '', areaPolls = 0;
+  async function reportArea(b, poll = false) {
+    if (!b || !area || !shown.video || !inMedia.has(shown.state) || document.hidden) { reported = ''; return; }
+    const box = area.getBoundingClientRect(), whole = (n) => Math.max(0, Math.round(n));
+    if (box.width <= 0 || box.height <= 0) return;
+    const rect = { x: whole(box.left), y: whole(box.top), width: whole(box.width), height: whole(box.height) }, key = `${rect.x},${rect.y},${rect.width},${rect.height}`;
+    if (key === reported && !(poll && ++areaPolls >= areaEvery)) return;
+    reported = key; areaPolls = 0;
+    try { await b.invoke('call.videoArea', rect); } catch { reported = ''; /* the next poll reports again */ }
+  }
   const initialsOf = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join('');
   function paintPeer(view) {
     // An unchanged answer (same found / state / revision / name) repaints nothing: no decode, no putImageData.
@@ -59,14 +138,18 @@
     picture.hidden = false; initials.hidden = true;
   }
   function render(status) {
-    const changed = status.state !== shown.state || status.reason !== shown.reason;
+    const changed = status.state !== shown.state || status.reason !== shown.reason || (status.video === true && status.camera !== shown.camera);
     shown = status;
     panel.dataset.state = status.state;
     panel.hidden = !(active.has(status.state) || status.state === 'ended');
-    const line = status.state === 'ended' ? ended[status.reason] || 'Call ended' : copy[status.state] || '';
+    const media = status.video === true && inMedia.has(status.state);
+    const base = status.state === 'ended' ? ended[status.reason] || 'Call ended' : status.state === 'ringing' && status.video ? 'Incoming video call' : copy[status.state] || '';
+    const line = media && cameraNote[status.camera] ? `${base} · ${cameraNote[status.camera]}` : base;
     write(stateLine, line);
-    accept.hidden = !(status.incoming && (status.state === 'ringing' || status.state === 'mic-denied' || status.state === 'relay-unavailable'));
-    mute.hidden = !(status.state === 'connecting' || status.state === 'in-call' || status.state === 'signaling-reconnecting');
+    accept.hidden = !(status.incoming && (status.state === 'ringing' || status.state === 'mic-denied' || status.state === 'mic-off' || status.state === 'relay-unavailable'));
+    mute.hidden = !inMedia.has(status.state);
+    if (area && camera && choose) { area.hidden = !media; camera.hidden = !media; choose.hidden = !media; if (!media) closeCameras(); }
+    if (media && camera) { camera.dataset.camera = status.camera === 'on' ? 'on' : 'off'; write(camera, status.camera === 'on' ? 'Turn camera off' : 'Turn camera on'); paintCameras(); }
     // ONE fixed name; aria-pressed alone carries the state ("Mute microphone, toggle button, pressed" reads one way only).
     mute.setAttribute('aria-pressed', String(status.muted === true));
     write(mute, 'Mute microphone');
@@ -88,6 +171,7 @@
     try {
       const status = await b.invoke('call.status', {});
       if (status.revision !== shown.revision || status.state !== shown.state) render(status);
+      await reportArea(b, true);
       // The peer is re-asked on every call change and every fifth poll (a profile name or picture that arrived meanwhile);
       // paintPeer repaints only when the answer changed.
       if (!panel.hidden && (status.revision !== peerRevision || ++ticks % 5 === 0)) {
@@ -110,12 +194,21 @@
   const answered = () => { shown = { ...shown, revision: -1 }; void refresh(); };
   place.addEventListener('call-trusted', answered);
   accept.addEventListener('call-trusted', answered);
+  if (placeVideo) placeVideo.addEventListener('call-trusted', answered);
+  if (camera) camera.addEventListener('call-trusted', answered);
+  if (cameras) cameras.addEventListener('call-trusted', answered); // a row's trusted activation switched THIS call's camera
+  if (choose) choose.addEventListener('click', (event) => { if (event.isTrusted) { if (choose.getAttribute('aria-expanded') === 'true') closeCameras(); else void openCameras(); } });
+  if (cameras) cameras.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeCameras(); choose.focus(); } else moveCamera(event); });
   mute.addEventListener('click', act('call.mute', () => ({ on: mute.getAttribute('aria-pressed') !== 'true' })));
   end.addEventListener('click', act('call.end'));
   rows.addEventListener('click', () => queueMicrotask(syncPlace));
   rows.addEventListener('keydown', () => queueMicrotask(syncPlace));
   new MutationObserver(syncPlace).observe(rows, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reported = ''; void refresh(); } });
+  // A card reflow or a window resize moves the area between polls: it is reported at once, not up to a poll later.
+  const relayout = () => { void reportArea(bridge()); };
+  if (area && typeof ResizeObserver === 'function') new ResizeObserver(relayout).observe(area);
+  if (typeof window.addEventListener === 'function') window.addEventListener('resize', relayout);
   syncPlace();
   void refresh().finally(schedule);
 })();

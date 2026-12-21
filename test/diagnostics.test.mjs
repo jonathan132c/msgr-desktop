@@ -623,6 +623,10 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const call = await readFile(new URL('contracts/msgr-15-9-desktop.yaml', root), 'utf8');
   const callList = own([...(call.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(callList, ['call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer']);
+  // MSGR-15.10-DESKTOP: the camera controls and the video area, owned by their own record.
+  const callVideo = await readFile(new URL('contracts/msgr-15-10-desktop.yaml', root), 'utf8');
+  const callVideoList = own([...(callVideo.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
+  assert.deepEqual(callVideoList, ['call.camera', 'call.switchCamera', 'call.videoArea']);
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });

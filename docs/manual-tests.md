@@ -77,6 +77,48 @@ A headless run, or a host whose audio capture is unavailable, writes `status: in
 incomplete evidence, never a failed criterion. Record the date, host (`<os>-<arch>`), Electron version and result here, then
 change the status to PASSED or FAILED.
 
+## MSGR-15.10-DESKTOP — Video call, camera and self view
+
+Status: **PENDING (attended; nothing here was run on real hardware).** The controlled proofs are
+`test/call-video.test.mjs` (the real call-device service and the call state machine over a recording media host),
+`test/call-media-host.test.mjs` (the production `call-media.js` over fake tracks and senders: switch, lock, unlink, unplug and the
+self view's drag), `test/call-video-media.test.mjs`, `test/call-video-ui.test.mjs` and `test/call-video-public.test.mjs` (pre-fix
+red run retained in `test/fixtures/calls/retained/msgr-15-10-prefix-red.log`). Two measured Electron proofs need the pinned runtime
+(`node node_modules/electron/install.js`): `npm run layout` measures the video card's area against every control at 1120 / 767 / 480 px
+and drives the self view by real pointer and key input (`test/layout/call-video.mjs`), and `npm run call:video` runs two production
+call machines over the production hosts with Chromium's FAKE cameras and the loopback TURN fixture, writing
+`test/call-media/reports/msgr-15-10-<os>-<arch>.json` (decoded frames at both hosts, the self view dragged inside the real view, the
+camera switch's track states, a denied camera, a lock and an unlink; a host with no camera capture records it as incomplete, never
+failed). Neither uses a real camera, the OS camera prompt or an OS screen lock, so everything below stays INCOMPLETE until an operator
+records it.
+
+On macOS 13+, Windows 10/11 and Linux, each with a real camera, a microphone and a second camera if available, signed in to a
+phone-linked account, choose a microphone, a speaker and a camera in Settings > Calls first:
+
+1. Select a direct chat and press Video call. The OS camera prompt appears only now (macOS: the TCC prompt), never at launch or
+   when placing a voice call. Expect: the self view shows your camera, the peer sees you, Mute and End stay under the video.
+2. Refuse the camera prompt (or turn the camera permission off in the system settings and place a call). Expect "Camera access
+   is off", the call goes on and Mute works; unplug the camera mid-call: "Camera unavailable", the call goes on.
+3. Drag the self view with the pointer to every corner and past the edges, then move it with the arrow keys. Expect it stays inside
+   the video area and no control (Mute, Turn camera off, Choose camera, End) is covered.
+4. Turn the camera off and on; Choose camera lists the cameras for this call with this call's camera checked (not Settings'
+   choice); pick the other one. Expect the first camera's indicator light goes off the moment the second is on, and Settings > Calls
+   still shows your original choice after the call ends and for the next call.
+5. Lock the screen (and minimize, and hide the window) during a video call. Expect the camera indicator goes out at once, the call
+   and your microphone continue, the video shows nothing while locked, and after unlock the peer's video returns but your camera
+   stays off until you press Turn camera on.
+6. Unlink this computer from the phone during a video call. Expect the call ends, every indicator goes out and nothing is sent.
+7. With nothing chosen in Settings > Calls, press Call: expect "No microphone is chosen", nothing sent.
+8. Choose a NON-default microphone and camera in Settings > Calls, quit and relaunch, and place a video call, then end it and place a
+   second one without quitting. Expect both calls open exactly those devices. Chromium's device IDs are salted per profile, so the IDs
+   Settings > Calls lists (partition `msgr-call-devices`) must be accepted by the call's host (partition `msgr-call-media`): a fresh
+   profile's first launch and a cleared salt did NOT agree in this ticket's experiments (`npm run call:video` found that clearing the
+   host's storage after a call broke it; that clear is gone), so a failure here (a call that ends "couldn't connect securely" or a
+   camera that says unavailable with a device chosen) is the first thing to look for.
+
+Record the date, OS, camera model and result here, then change the status to PASSED or FAILED. Windows, Linux, two real cameras
+and a desktop <-> iOS video call (m=video interop) are not covered by anything above.
+
 ## MSGR-15.17-DESKTOP — Outgoing ringback
 
 Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
@@ -87,9 +129,9 @@ answer is applied and never restarts, and every exit ends it) and `test/call-rin
 run in a fake WebAudio realm: a looped 6 s buffer of 2 s 440 + 480 Hz then 4 s of silence into the call's own `<audio>` player,
 stopped before the answer and before remote audio is attached; the Electron host is muted and destroyed synchronously). Neither
 can show what is heard: audibility, the real output device and the acoustic hand-over to the call's voice are only observed here.
-Known limits: video placement has no user path until MSGR-15.10-DESKTOP, so step 5 is blocked on it; Settings > Calls' speaker
-choice is not applied to calls yet (the tone, like the call, uses the system default output); the cadence (2 s on, 4 s off) is
-taken from msgr-ios and proposed here; the tone is not gated by Settings > Sounds.
+Known limits: the cadence (2 s on, 4 s off) is taken from msgr-ios and proposed here; the tone is not gated by Settings > Sounds.
+Since MSGR-15.10-DESKTOP, Video call places a video call (step 5) and Settings > Calls' speaker choice is set on the call's one
+`<audio>` player, which the tone shares, so the tone leaves through the chosen speaker like the call.
 
 Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account, a configured msgr-server
 with TURN (MSGR-8.1-SERVER), speakers or headphones, and a second device of a linked contact that you can leave unanswered.
@@ -101,7 +143,7 @@ with TURN (MSGR-8.1-SERVER), speakers or headphones, and a second device of a li
 3. Place a call and decline it on the other device. Expect the tone to stop at once. Repeat with the caller pressing End, with
    no answer for 60 seconds (the tone stops when the card says No answer), and by closing the window while it rings.
 4. Place a call to a contact who is already on a call (busy). Expect the tone to stop at once.
-5. (Blocked on MSGR-15.10-DESKTOP.) Place a video call and leave it ringing. Expect the same tone.
+5. Place a video call (Video call, MSGR-15.10-DESKTOP) and leave it ringing. Expect the same tone.
 
 Record the date, OS and result here, then change the status to PASSED or FAILED.
 

@@ -18,6 +18,13 @@ const read = (path) => readFile(new URL(path, repo), 'utf8');
 export async function loadCallUi({ invoke = null } = {}) {
   const html = await read('src/renderer/index.html');
   const dom = createDom();
+  // MSGR-15.10-DESKTOP: the camera list's rows are made by call.js (createElement) and the preload finds one with Element.closest(.class).
+  const createElement = dom.document.createElement;
+  dom.document.createElement = (tag) => {
+    const node = createElement(tag);
+    node.closest = (selector) => { for (let at = node; at; at = at.parentNode) if ((at.className ?? '').split(' ').includes(selector.replace(/^\./, ''))) return at; return null; };
+    return node;
+  };
   const header = dom.parse(html, '<header class="conversation-head"', 'header');
   const panel = dom.parse(html, '<section id="call-panel"', 'section'), live = dom.parse(html, '<p id="call-live"', 'p');
   const rows = dom.element('div', { id: 'chat-rows', role: 'listbox' });
@@ -34,7 +41,9 @@ export async function loadCallUi({ invoke = null } = {}) {
   // The bridge is the SHIPPED preload's (src/preload/preload.cjs, run verbatim): its invoke refuses call.place / call.accept, and
   // its own trusted listeners send the routes call:trusted-place / call:trusted-accept, relayed as the channel with trustedCall
   // (bindWorkspaceCapabilities' rule) and recorded as that channel.
-  const routed = { 'call:trusted-place': 'call.place', 'call:trusted-accept': 'call.accept' };
+  // MSGR-15.10-DESKTOP: the camera routes (the toggle and a row of the call card's camera list) are trusted the same way.
+  const routed = { 'call:trusted-place': 'call.place', 'call:trusted-accept': 'call.accept', 'call:trusted-camera': 'call.camera', 'call:trusted-switch-camera': 'call.switchCamera',
+    'calls:trusted-allow': 'calls.allow' }; // MSGR-15.14's in-context consent route, the Choose camera press (recorded as the channel)
   const ipcInvoke = (route, payload) => {
     const channel = routed[route] ?? route, trustedCall = Object.hasOwn(routed, route);
     calls.push({ channel, payload: structuredClone(payload) });
@@ -47,14 +56,17 @@ export async function loadCallUi({ invoke = null } = {}) {
   const preloadListeners = {};
   const preloadDocument = { get hidden() { return dom.document.hidden; }, body: dom.body, getElementById: (id) => dom.byId.get(id) ?? null,
     addEventListener: (type, fn) => { (preloadListeners[type] ??= []).push(fn); } };
-  for (const id of ['call-place', 'call-accept']) { const node = dom.byId.get(id); node.dispatchEvent = (event) => dom.dispatch(node, event.type, { isTrusted: false }); }
+  for (const id of ['call-place', 'call-accept', 'call-video', 'call-camera', 'call-cameras']) { const node = dom.byId.get(id); node.dispatchEvent = (event) => dom.dispatch(node, event.type, { isTrusted: false }); }
   if (invoke) {
     vm.runInNewContext(await read('src/preload/preload.cjs'), { require: () => ({ contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
       ipcRenderer: { invoke: ipcInvoke } }), document: preloadDocument, Event: class { constructor(type) { this.type = type; } } }, { filename: 'preload.cjs' });
     for (const fn of preloadListeners.DOMContentLoaded ?? []) fn({ type: 'DOMContentLoaded' });
   }
   const window = bridge ? { msgr: bridge } : {};
-  const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, Promise, atob, Uint8ClampedArray, queueMicrotask,
+  // MSGR-15.10-DESKTOP: the platform's ResizeObserver as far as call.js uses it (observe); resize() fires every observer, as a reflow would.
+  const observers = [];
+  class ResizeObserver { constructor(fn) { this.fn = fn; observers.push(this); } observe() {} disconnect() {} }
+  const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, ResizeObserver, Promise, atob, Uint8ClampedArray, queueMicrotask,
     setTimeout: (fn) => { const t = { fn, cancelled: false }; timers.push(t); return t; }, clearTimeout: (t) => { if (t) t.cancelled = true; } });
   vm.runInContext(await read('src/renderer/call.js'), context, { filename: 'call.js' });
   const by = (id) => dom.byId.get(id) ?? null;
@@ -76,6 +88,8 @@ export async function loadCallUi({ invoke = null } = {}) {
       for (const fn of preloadListeners.pointerdown ?? []) fn({ type: 'pointerdown', isTrusted: true, button: 0, composedPath: () => [node] });
       for (const fn of preloadListeners.pointerup ?? []) fn({ type: 'pointerup', isTrusted: true, button: 0, composedPath: () => [node] });
     }
+    // The preload's own capture-phase click listener (the Choose gesture of calls.allow) hears a real click before the node does.
+    if (!untrusted) for (const fn of preloadListeners.click ?? []) fn({ type: 'click', isTrusted: true, target: node });
     dom.dispatch(node, 'click', { isTrusted: !untrusted });
     await idle('clicked');
   };
@@ -83,6 +97,12 @@ export async function loadCallUi({ invoke = null } = {}) {
     peer: by('call-peer').textContent, initials: dom.visible(by('call-initials')) ? by('call-initials').textContent : null, picture: dom.visible(canvas),
     state: by('call-state').textContent, accept: dom.visible(by('call-accept')), mute: dom.visible(by('call-mute')) ? by('call-mute').textContent : null,
     end: dom.visible(by('call-end')) ? by('call-end').textContent : null, live: live.textContent });
+  /** MSGR-15.10-DESKTOP: the video controls as the card shows them. */
+  const video = () => ({ place: dom.visible(by('call-video')) ? (by('call-video').disabled ? 'disabled' : 'enabled') : 'hidden', area: dom.visible(by('call-video-area')),
+    camera: dom.visible(by('call-camera')) ? by('call-camera').textContent : null, choose: dom.visible(by('call-camera-choose')), list: dom.visible(by('call-cameras')),
+    options: by('call-cameras').children.map((o) => [o.textContent, o.getAttribute('aria-selected'), o.dataset.ref]) });
+  /** A layout change of the observed area: every ResizeObserver callback runs, then idle. */
+  const resize = async () => { for (const o of observers) o.fn([]); await idle('resized'); };
   await idle('call.js loaded (its first call.status answered, the poll armed)');
-  return { dom, by, idle, tick, row, select, click, shows, calls, canvas, window };
+  return { dom, by, idle, tick, row, select, click, shows, video, calls, canvas, window, resize };
 }

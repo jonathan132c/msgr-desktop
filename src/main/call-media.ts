@@ -1,5 +1,9 @@
 import { maxCandidates, type CallCandidate } from './call-codec.js';
 import type { CallLeg, IceServer, LegAnswer, MediaState } from './call.js';
+// MSGR-15.10-DESKTOP: msgr-call-media/1 is widened IN PLACE (no new protocol name): offer / answer may carry `microphone` ('' = the
+// default, else the exact device ID), `speaker` ('' = the default output) and `video`; the new commands are `camera {on, device}`
+// (answered by a `camera` {state}), `protect` (posted at once, never queued, never answered) and `reveal` (answered by `done`); the new unsolicited id-0 replies are `camera`
+// {state} (an unplugged camera) and `video` {remote}. Every reply is still re-derived with an exact key list (callMediaReply).
 
 /**
  * MSGR-15.9-DESKTOP: the private typed media channel msgr-call-media/1 between the main process and the call's hidden,
@@ -28,22 +32,43 @@ const keys = (v: Record<string, unknown>, list: string) => Object.keys(v).sort()
 const short = (v: unknown, max = 64) => typeof v === 'string' && v.length <= max && !/[\r\n]/.test(v);
 const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
+/** MSGR-15.10-DESKTOP: the camera words a host reply may carry (a reply to `camera`, or the unsolicited id-0 event of an unplug). */
+export const hostCameraStates = Object.freeze(['on', 'off', 'denied', 'unavailable'] as const);
+/** MSGR-15.10-DESKTOP: what a host is asked to open (main re-derives each from the MSGR-15.14 selection; raw IDs stay inside the private host). */
+export type HostMedia = Readonly<{ microphone: string; speaker: string; video: boolean }>;
+export type CallMediaEvents = { state(s: MediaState): void; camera?(s: (typeof hostCameraStates)[number]): void; remoteVideo?(on: boolean): void };
+/** The reply kinds that may arrive unsolicited (id 0) and those that may only answer a request. */
+const eventKinds: readonly string[] = ['state', 'camera', 'video'];
+
 /** Exactly one of the host's reply shapes, else null. */
 export function callMediaReply(v: unknown): ({ id: number; kind: string } & Record<string, unknown>) | null {
   if (!object(v) || v.v !== callMediaProtocol || !Number.isSafeInteger(v.id) || Number(v.id) < 0 || typeof v.kind !== 'string') return null;
   const ok = v.kind === 'sdp' ? keys(v, 'id,kind,sdp,v') && typeof v.sdp === 'string' && v.sdp.length > 0 && v.sdp.length <= 32_768
     : v.kind === 'denied' || v.kind === 'done' || v.kind === 'failed' ? keys(v, 'id,kind,v')
     : v.kind === 'state' ? keys(v, 'id,kind,state,v') && v.id === 0 && (mediaStates as readonly unknown[]).includes(v.state)
+    : v.kind === 'camera' ? keys(v, 'id,kind,state,v') && (hostCameraStates as readonly unknown[]).includes(v.state)
+    : v.kind === 'video' ? keys(v, 'id,kind,remote,v') && v.id === 0 && typeof v.remote === 'boolean'
     : v.kind === 'stats' ? keys(v, 'cipher,codec,dtls,energy,id,kind,output,packets,pair,peakHz,v') && short(v.pair) && short(v.dtls) && short(v.cipher)
       && short(v.codec) && short(v.output) && Number.isSafeInteger(v.packets) && Number(v.packets) >= 0 && finite(v.energy) && finite(v.peakHz)
     : false;
-  return ok && (v.kind === 'state' || v.id !== 0) ? v as { id: number; kind: string } & Record<string, unknown> : null;
+  return ok && (eventKinds.includes(v.kind) ? v.id === 0 || v.kind === 'camera' : v.id !== 0) ? v as { id: number; kind: string } & Record<string, unknown> : null;
 }
 
-export type CallMediaLeg = CallLeg & { stats(): Promise<CallMediaStats> };
+/** The host's own leg (MSGR-15.10-DESKTOP: video and camera commands; the CallLeg the call.ts state machine sees is call-video.ts's wrapper). */
+export type CallMediaLeg = Omit<CallLeg, 'offer' | 'answer' | 'camera' | 'protectCamera' | 'videoArea'> & {
+  offer(iceServers: readonly IceServer[], media?: HostMedia): Promise<LegAnswer>;
+  answer(iceServers: readonly IceServer[], sdp: string, media?: HostMedia): Promise<LegAnswer>;
+  /** Opens (`on`) the camera `device`, or closes it; replies with the camera state the host reached. */
+  camera(on: boolean, device: string): Promise<(typeof hostCameraStates)[number]>;
+  /** Stops the camera track and detaches every video sink NOW on the host's side (fire and forget: the channel is ordered). */
+  protect(): void;
+  /** Re-attaches the REMOTE video only (never starts a camera). */
+  reveal(): Promise<void>;
+  stats(): Promise<CallMediaStats>;
+};
 /** One call's leg over `channel`; `events.state` hears connected / disconnected / failed (a terminated host is failed). */
 export function createCallMediaLeg(channel: CallMediaChannel, timer: (fn: () => void, ms: number) => () => void,
-  events: { state(s: MediaState): void }, output: CallOutput = 'speaker'): CallMediaLeg {
+  events: CallMediaEvents, output: CallOutput = 'speaker'): CallMediaLeg {
   let id = 0, dead = false;
   let pending: { id: number; expect: readonly string[]; resolve(v: Record<string, unknown>): void; reject(e: Error): void; cancel(): void } | null = null;
   /** Requests wait their turn in order (one on the wire at a time, at most callMediaQueue waiting), so a peer's trickled
@@ -67,6 +92,8 @@ export function createCallMediaLeg(channel: CallMediaChannel, timer: (fn: () => 
     const reply = callMediaReply(value);
     if (!reply) { fail(); return; }
     if (reply.kind === 'state') { events.state(reply.state as MediaState); return; }
+    if (reply.kind === 'video') { events.remoteVideo?.(reply.remote as boolean); return; }
+    if (reply.kind === 'camera' && reply.id === 0) { events.camera?.(reply.state as (typeof hostCameraStates)[number]); return; }
     const p = pending;
     if (!p || reply.id !== p.id || !p.expect.includes(reply.kind)) { fail(); return; }
     p.cancel(); pending = null;
@@ -88,10 +115,23 @@ export function createCallMediaLeg(channel: CallMediaChannel, timer: (fn: () => 
     });
   };
   const servers = (list: readonly IceServer[]) => list.map((s) => ({ urls: [...s.urls], username: s.username, credential: s.credential }));
+  const hostMedia = (m?: HostMedia): Record<string, unknown> => (m ? { microphone: m.microphone, speaker: m.speaker, video: m.video === true } : {});
   const described = (r: Record<string, unknown>): LegAnswer => (r.kind === 'denied' ? { kind: 'denied' } : { kind: 'sdp', sdp: r.sdp as string });
   return Object.freeze({
-    offer: (iceServers: readonly IceServer[]) => request('offer', ['sdp', 'denied'], { iceServers: servers(iceServers), output }).then(described),
-    answer: (iceServers: readonly IceServer[], sdp: string) => request('answer', ['sdp', 'denied'], { iceServers: servers(iceServers), sdp, output }).then(described),
+    // `media` (MSGR-15.10) adds exactly its three fields; a voice call that names none posts the MSGR-15.9 request unchanged.
+    offer: (iceServers: readonly IceServer[], media?: HostMedia) => request('offer', ['sdp', 'denied'], { iceServers: servers(iceServers), output, ...hostMedia(media) }).then(described),
+    answer: (iceServers: readonly IceServer[], sdp: string, media?: HostMedia) => request('answer', ['sdp', 'denied'], { iceServers: servers(iceServers), sdp, output, ...hostMedia(media) }).then(described),
+    camera: (on: boolean, device: string) => request('camera', ['camera'], { on: on === true, device: on === true ? String(device) : '' }).then((r) => r.state as (typeof hostCameraStates)[number]),
+    // Never queued behind a request in flight (a camera that is still opening must not outlive a lock) and never answered: the
+    // host stops the camera and drops every video sink on receipt; an opening that finishes afterwards is stopped by the host.
+    // A camera-on still queued behind another request is dropped here (answered `unavailable`): it never reaches the host after protect.
+    protect: () => {
+      if (dead) return;
+      for (const w of waiting.filter((q) => q.command === 'camera' && q.fields.on === true)) {
+        waiting.splice(waiting.indexOf(w), 1); w.resolve({ kind: 'camera', state: 'unavailable' });
+      }
+      try { channel.post({ v: callMediaProtocol, id: ++id, command: 'protect' }); } catch { fail(); } },
+    reveal: () => request('reveal', ['done']).then(() => undefined),
     accept: (sdp: string) => request('accept', ['done'], { sdp }).then(() => undefined),
     candidates: (list: readonly CallCandidate[]) => (list.length === 0 || list.length > maxCandidates ? Promise.resolve()
       : request('candidates', ['done'], { candidates: list.map((c) => ({ ...c })) }).then(() => undefined)),

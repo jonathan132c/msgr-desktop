@@ -14,14 +14,15 @@ import { assertPreloadRun, assertRegistryRun } from './capability-pin.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
 const channels = ['call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer'];
-const fakeCall = (view) => ({ view: () => view, place: async () => true, accept: async () => true, end: () => true, mute: async () => true });
+const idleView = { video: false, camera: 'off', remoteVideo: false, cameraRef: '' };
+const fakeCall = (view) => ({ view: () => ({ ringback: false, ...idleView, ...view }), place: async () => true, accept: async () => true, end: () => true, mute: async () => true });
 // call.place / call.accept open the microphone: only the preload's trusted route sets trustedCall (bindWorkspaceCapabilities).
 const dispatch = (handlers, channel, payload, trustedCall = true) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall });
 
 test('MSGR-15.9 the registry\'s call channels: exact shapes, no secret-shaped field, no field containing "pin"', () => {
   assert.deepEqual(channels.map((c) => [c, Object.keys(capabilities[c].request), Object.keys(capabilities[c].response)]), [
-    ['call.status', [], ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision']],
-    ['call.place', ['ref'], ['schemaVersion', 'placed', 'state']],
+    ['call.status', [], ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef']],
+    ['call.place', ['ref', 'video'], ['schemaVersion', 'placed', 'state']],
     ['call.accept', [], ['schemaVersion', 'accepted', 'state']],
     ['call.end', [], ['schemaVersion', 'done', 'state']],
     ['call.mute', ['on'], ['schemaVersion', 'done', 'muted']],
@@ -34,8 +35,8 @@ test('MSGR-15.9 the registry\'s call channels: exact shapes, no secret-shaped fi
 });
 
 test('MSGR-15.9 requests refused whole: a malformed ref, an extra field, a mistyped flag', () => {
-  assert.equal(validateCapabilityRequest('call.place', { ref }).ok, true);
-  for (const [channel, payload] of [['call.place', { ref: 'A'.repeat(32) }], ['call.place', { ref, aci: 'x' }], ['call.place', {}], ['call.mute', { on: 'yes' }],
+  assert.equal(validateCapabilityRequest('call.place', { ref, video: false }).ok, true);
+  for (const [channel, payload] of [['call.place', { ref: 'A'.repeat(32), video: false }], ['call.place', { ref, video: false, aci: 'x' }], ['call.place', {}], ['call.place', { ref }], ['call.place', { ref, video: 'yes' }], ['call.mute', { on: 'yes' }],
     ['call.accept', { sdp: 'v=0' }], ['call.status', { callId: 'x' }]]) {
     assert.deepEqual(validateCapabilityRequest(channel, payload), { ok: false, reason: 'malformed-request' }, `${channel} ${JSON.stringify(payload)}`);
   }
@@ -46,7 +47,7 @@ test('MSGR-15.9 responses re-derived: every state word with its reason passes; a
     const reasons = state === 'ended' ? callEndReasons : [''];
     for (const reason of reasons) {
       const handlers = callBoundary(() => fakeCall({ state, reason, peerRef: '', incoming: false, muted: false, ringback: false, revision: 3 }), () => { throw new Error('unused'); });
-      assert.deepEqual(await dispatch(handlers, 'call.status', {}), { schemaVersion: 1, state, reason, incoming: false, muted: false, ringback: false, revision: 3 });
+      assert.deepEqual(await dispatch(handlers, 'call.status', {}), { schemaVersion: 1, state, reason, incoming: false, muted: false, ringback: false, revision: 3, ...idleView });
     }
   }
   for (const view of [{ state: 'ringing', reason: 'hangup' }, { state: 'ended', reason: '' }, { state: 'on-hold', reason: '' }, { state: 'ended', reason: 'declined' }]) {
@@ -79,12 +80,12 @@ test('MSGR-15.9 forged IPC cannot open the microphone: call.place / call.accept 
   const acted = [];
   const handlers = callBoundary(() => ({ ...fakeCall({ state: 'idle', reason: '', peerRef: '', incoming: false, muted: false, revision: 0 }),
     place: async (r) => { acted.push(['place', r]); return true; }, accept: async () => { acted.push(['accept']); return true; } }), () => { throw new Error('unused'); });
-  await assert.rejects(dispatch(handlers, 'call.place', { ref }, false), /capability refused/);
+  await assert.rejects(dispatch(handlers, 'call.place', { ref, video: false }, false), /capability refused/);
   await assert.rejects(dispatch(handlers, 'call.accept', {}, false), /capability refused/);
   await assert.rejects(dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel: 'call.accept', payload: {}, trustedRecord: true }), /capability refused/,
     'the recorder\'s flag is not the call\'s');
   assert.deepEqual(acted, []);
-  assert.equal((await dispatch(handlers, 'call.place', { ref })).placed, true);
+  assert.equal((await dispatch(handlers, 'call.place', { ref, video: false })).placed, true);
   assert.equal((await dispatch(handlers, 'call.end', {}, false)).done, true, 'End and Mute stay on the generic bridge');
 });
 
@@ -94,19 +95,19 @@ test('MSGR-15.9 the IPC routes: call.place / call.accept only as call:trusted-pl
   let focused = false;
   const win = { isFocused: () => focused, isDestroyed: () => false, webContents: sender };
   const handlers = callBoundary(() => ({ ...fakeCall({ state: 'idle', reason: '', peerRef: '', incoming: false, muted: false, revision: 0 }),
-    place: async (r) => { acted.push(['place', r]); return true; }, accept: async () => { acted.push(['accept']); return true; } }), () => { throw new Error('unused'); });
+    place: async (r, options) => { acted.push(['place', r, options?.video]); return true; }, accept: async () => { acted.push(['accept']); return true; } }), () => { throw new Error('unused'); });
   bindWorkspaceCapabilities(handlers, { entrypoint: entry, window: () => win, eligible: () => false, consent: createVoiceRecordConsent(),
     ipc: { handle: (route, fn) => routes.set(route, fn), removeHandler: (route) => routes.delete(route) }, dialog: { showMessageBox: () => assert.fail('no dialog') } });
   assert.deepEqual([routes.has('call.place'), routes.has('call.accept'), routes.has('call:trusted-place'), routes.has('call:trusted-accept'), routes.has('call.end')],
     [false, false, true, true, true]);
-  await assert.rejects(routes.get('call:trusted-place')({ sender, senderFrame: frame }, { ref }), /capability refused/, 'an unfocused window');
+  await assert.rejects(routes.get('call:trusted-place')({ sender, senderFrame: frame }, { ref, video: false }), /capability refused/, 'an unfocused window');
   focused = true;
   await assert.rejects(routes.get('call:trusted-accept')({ sender, senderFrame: { url: entry } }, {}), /capability refused/, 'a frame that is not the main frame');
-  await assert.rejects(routes.get('call:trusted-place')({ sender: {}, senderFrame: frame }, { ref }), /capability refused/, 'another sender');
+  await assert.rejects(routes.get('call:trusted-place')({ sender: {}, senderFrame: frame }, { ref, video: false }), /capability refused/, 'another sender');
   assert.deepEqual(acted, []);
-  assert.equal((await routes.get('call:trusted-place')({ sender, senderFrame: frame }, { ref })).placed, true);
+  assert.equal((await routes.get('call:trusted-place')({ sender, senderFrame: frame }, { ref, video: false })).placed, true);
   assert.equal((await routes.get('call:trusted-accept')({ sender, senderFrame: frame }, {})).accepted, true);
-  assert.deepEqual(acted, [['place', ref], ['accept']]);
+  assert.deepEqual(acted, [['place', ref, false], ['accept']]);
 });
 
 test('MSGR-15.9 the preload: invoke refuses call.place / call.accept; only a trusted pointer or key gesture on #call-place / #call-accept reaches the trusted routes', async () => {
@@ -128,7 +129,7 @@ test('MSGR-15.9 the preload: invoke refuses call.place / call.accept; only a tru
   place.addEventListener('call-trusted', () => done.push('place')); accept.addEventListener('call-trusted', () => done.push('accept'));
   await assert.rejects(bridge.invoke('call.place', { ref }), /capability refused/);
   await assert.rejects(bridge.invoke('call.accept', {}), /capability refused/);
-  await assert.rejects(bridge.invoke('call:trusted-place', { ref }), /capability refused/);
+  await assert.rejects(bridge.invoke('call:trusted-place', { ref, video: false }), /capability refused/);
   const press = (node, at = node) => { document.emit('pointerdown', { isTrusted: true, button: 0, composedPath: () => [node] }); document.emit('pointerup', { isTrusted: true, composedPath: () => [at] }); };
   place.emit('click', { isTrusted: true });
   place.emit('click', { isTrusted: false });
@@ -142,7 +143,7 @@ test('MSGR-15.9 the preload: invoke refuses call.place / call.accept; only a tru
   assert.deepEqual(sent, [], 'a disabled control, a hidden card or another view places nothing');
   press(place); place.emit('click', { isTrusted: true });
   document.emit('keydown', { isTrusted: true, target: accept, key: 'Enter' }); accept.emit('click', { isTrusted: true });
-  assert.deepEqual(sent, [['call:trusted-place', { ref }], ['call:trusted-accept', {}]]);
+  assert.deepEqual(sent, [['call:trusted-place', { ref, video: false }], ['call:trusted-accept', {}]]);
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(done, ['place', 'accept'], 'call.js is told to refresh');
   rows.children[0].dataset.kind = 'group';
