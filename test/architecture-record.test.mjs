@@ -159,6 +159,8 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(reportOwned, ['chats.report'], 'MSGR-15.8-DESKTOP owns Report on a message request');
   const deleteOwned = await owned('msgr-14-7-desktop.yaml');
   assert.deepEqual(deleteOwned, ['messages.delete'], 'MSGR-14.7-DESKTOP owns Delete for me');
+  const callHistoryOwned = await owned('msgr-15-15-desktop.yaml');
+  assert.deepEqual(callHistoryOwned, ['callHistory.status', 'callHistory.row'], 'MSGR-15.15-DESKTOP owns the call history');
   const usernameOwned = await owned('msgr-16-4-desktop.yaml');
   const voiceOwned = await owned('msgr-14-24-desktop.yaml');
   assert.deepEqual(voiceOwned, ['voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status']);

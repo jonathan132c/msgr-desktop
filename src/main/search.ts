@@ -103,7 +103,7 @@ const validStored = (v: unknown): v is Stored => isObject(v) && storedShapes.som
   && (v.preview === undefined || validPreview(v.preview)) && (v.reactions === undefined || validReactions(v.reactions))
   && (v.sending === undefined || (v.sending === true && v.outgoing === true))
   && (v.system === undefined || (time(v.system) && v.text === '' && v.expiresAt === null))
-  && (v.notice === undefined || (noticeOk(v.notice) && v.text === '' && v.expiresAt === null && v.outgoing === false))
+  && (v.notice === undefined || (noticeOk(v.notice) && v.text === '' && v.outgoing === false)) // MSGR-15.15: a missed-call notice may carry the chat's disappearing expiry
   && ident(v.id) && time(v.at)
   && typeof v.outgoing === 'boolean' && typeof v.text === 'string' && v.text.length <= maxTextLength && (v.expiresAt === null || time(v.expiresAt));
 const validSlot = (v: unknown): v is Slot => validStored(v) || (isObject(v) && keysAre(v, ['id']) && ident(v.id));
@@ -172,7 +172,7 @@ const validInput = (m: unknown): m is MessageInput => isObject(m) && ident(m.con
   && (m.story === undefined || m.story === null || (validStory(m.story) && !m.quote && m.viewOnce !== true && !m.preview && !m.system && !m.notice))
   && (m.sending === undefined || (m.sending === true && m.outgoing === true))
   && (m.system === undefined || m.system === null || (time(m.system) && m.text === '' && m.expiresAt === null && !m.quote && m.viewOnce !== true && !m.preview && !m.sending))
-  && (m.notice === undefined || m.notice === null || (noticeOk(m.notice) && m.text === '' && m.expiresAt === null && !m.outgoing && !m.quote && m.viewOnce !== true
+  && (m.notice === undefined || m.notice === null || (noticeOk(m.notice) && m.text === '' && !m.outgoing && !m.quote && m.viewOnce !== true
     && !m.preview && !m.sending && (m.system === undefined || m.system === null)));
 
 /** Transcript revisions are numbered across every search instance of the process (a relink composes a new one), so a

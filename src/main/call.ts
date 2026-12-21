@@ -29,6 +29,11 @@ import { relayCandidates, secureSdp, type CallCandidate, type CallDocument, type
  * changes the call. The token never leaves the main process (CallView and call.status are unchanged): acceptRing / declineRing act only
  * for the CURRENT ringing token (a stale notification action is inert) and delegate to accept() / end(), so the refOf re-check and the
  * secureSdp gate stay the only gates and a decline still sends exactly one hangup (call-ring.ts owns the OS notification).
+ * MSGR-15.15-DESKTOP: the optional `history` port hears ONE CallRecord per callId at that call's terminal transition (finish(), or a stale offer
+ * of a listed peer: a missed call that never rang); the outcome mirrors msgr-ios CallHistoryRecorder (completed when media connected; else an
+ * outgoing call is unanswered, busy or failed, an incoming one failed once accepted, declined when THIS side ended it while ringing, missed when
+ * the ring timer fired or the peer hung up). unlinked records nothing (the store is being wiped); a throw is swallowed. The optional `seen`
+ * port names a callId that already has an entry or tombstone: such an offer is dropped (no ring, no busy, no second record).
  */
 export const offerTimeoutMs = 60_000, connectTimeoutMs = 30_000, reconnectWindowMs = 15_000, staleOfferMs = 60_000;
 /** The callIds already answered busy during THIS call (oldest forgotten first); cleared when the call ends. */
@@ -69,7 +74,16 @@ export interface CallLeg {
 }
 /** MSGR-15.13-DESKTOP: an incoming call began ringing. `token` is the call's generation: it names THIS ring for acceptRing / declineRing. */
 export type RingEvent = Readonly<{ token: number; peerRef: string; video: boolean }>;
+export const callOutcomes = Object.freeze(['completed', 'declined', 'missed', 'unanswered', 'busy', 'failed'] as const);
+export type CallOutcome = typeof callOutcomes[number];
+/** MSGR-15.15-DESKTOP: what the history port hears (main process only): the peer's aci is never shown to the renderer. */
+export type CallRecord = Readonly<{ callId: string; peerAci: string; direction: 'incoming' | 'outgoing'; video: boolean; startedAt: number;
+  connectedAt: number | null; endedAt: number | null; outcome: CallOutcome }>;
 export interface CallPorts {
+  /** MSGR-15.15-DESKTOP: ONE record per callId at its terminal transition (never for an unlink). Optional; a throw is swallowed. */
+  history?(event: CallRecord): void;
+  /** MSGR-15.15-DESKTOP: true for a callId that already has a history entry or tombstone (absent port: every callId is unseen). */
+  seen?(callId: string): boolean;
   /** MSGR-15.13-DESKTOP: a RingEvent on entering `ringing`, null on the first exit from it. Optional; a throw is swallowed. */
   ring?(event: RingEvent | null): void;
   now(): number;
@@ -116,6 +130,7 @@ const inMedia = new Set<CallState>(['connecting', 'in-call', 'signaling-reconnec
 export function createCall(ports: CallPorts): Call {
   let state: CallState = 'idle', reason: CallEndReason | '' = '', peerRef = '', aci = '', callId = '', incoming = false, video = false, muted = false, ringback = false, ringbackWanted = false;
   let camera: CameraState = 'off', remoteVideo = false, cameraRef = '';
+  let recordable = false, accepted = false, connectedAt: number | null = null, startedAt = 0; // MSGR-15.15-DESKTOP: the history record of the current call
   let revision = 0, generation = 0, offerSdp: string | null = null, leg: CallLeg | null = null, mediaUp = false;
   let cancelTimer: (() => void) | null = null, remote: CallCandidate[] = [], applying = false;
   const busied = new Set<string>();
@@ -161,7 +176,21 @@ export function createCall(ports: CallPorts): Call {
     if (ringback) { ringback = false; revision++; }
     try { void leg?.ringback(false).catch(() => undefined); } catch { /* the host is gone either way */ }
   };
+  const emit = (event: CallRecord) => { try { ports.history?.(event); } catch { /* a history port never changes the call */ } };
+  /** Exactly once per call, before the state clears; an unlink writes nothing (the store is being wiped). */
+  const record = (why: CallEndReason) => {
+    const was = recordable; recordable = false;
+    if (!was || why === 'unlinked' || !aci || !callId) return;
+    let outcome: CallOutcome;
+    if (why === 'busy') outcome = 'busy';
+    else if (why === 'failed-signal' || why === 'failed-media') outcome = 'failed';
+    else if (connectedAt !== null) outcome = 'completed';
+    else if (!incoming) outcome = 'unanswered';
+    else outcome = accepted ? 'failed' : why === 'hangup' ? 'declined' : 'missed';
+    emit(Object.freeze({ callId, peerAci: aci, direction: incoming ? 'incoming' : 'outgoing', video, startedAt, connectedAt, endedAt: ports.now(), outcome }));
+  };
   const finish = (why: CallEndReason, notify: false | 'hangup' | 'timeout' = false) => {
+    record(why);
     if (notify && aci && callId) void step(notify === 'timeout' ? { type: 'hangup', reason: 'timeout' } : { type: 'hangup' });
     generation++; clearTimer(); dropLeg(); offerSdp = null; muted = false; remote = []; busied.clear(); ringbackWanted = false; ringback = false;
     camera = 'off'; remoteVideo = false; cameraRef = '';
@@ -186,7 +215,7 @@ export function createCall(ports: CallPorts): Call {
   /** connecting / in-call / signaling-reconnecting from the media link: up = in-call; lost mid-call = reconnecting (bounded). */
   const settle = () => {
     if (state !== 'connecting' && state !== 'in-call' && state !== 'signaling-reconnecting') return;
-    if (mediaUp) { if (state !== 'in-call') { clearTimer(); set('in-call'); } return; }
+    if (mediaUp) { if (state !== 'in-call') { clearTimer(); connectedAt ??= ports.now(); set('in-call'); } return; }
     if (state === 'in-call') { set('signaling-reconnecting'); arm(reconnectWindowMs, () => finish('timeout', 'timeout')); }
   };
   /** TURN credentials, then the host's description; null (with the recoverable state set) when it cannot go on. */
@@ -223,10 +252,12 @@ export function createCall(ports: CallPorts): Call {
       const g = generation;
       peerRef = rowRef; aci = to; callId = ports.uuid(); incoming = false; video = options?.video === true; muted = false; offerSdp = null; reason = ''; remote = [];
       ringbackWanted = false; ringback = false; camera = 'off'; remoteVideo = false; cameraRef = '';
+      recordable = false; accepted = false; connectedAt = null;
       const sdp = await describe(g, null);
       if (sdp === null || g !== generation) return false;
       if (!await step({ type: 'offer', sdp })) { if (g === generation) finish('failed-signal'); return false; }
       if (g !== generation) return false;
+      recordable = true; startedAt = ports.now(); // an outgoing call exists for the history once its offer was accepted for sending
       set('calling');
       arm(offerTimeoutMs, () => finish('timeout', 'timeout'));
       startRingback(g);
@@ -242,7 +273,7 @@ export function createCall(ports: CallPorts): Call {
       if (sdp === null || g !== generation) return false;
       if (!await step({ type: 'answer', sdp })) { if (g === generation) finish('failed-signal'); return false; }
       if (g !== generation) return false;
-      offerSdp = null; set('connecting');
+      offerSdp = null; accepted = true; set('connecting');
       arm(connectTimeoutMs, () => finish('timeout', 'timeout'));
       settle(); void flush(g); startCamera(g);
       return true;
@@ -286,8 +317,13 @@ export function createCall(ports: CallPorts): Call {
     received(from: string, doc: CallDocument, sentAt: number): void {
       if (doc.type === 'offer') {
         if (doc.callId === callId && from === aci) return; // a replayed copy of the ringing offer
-        // A stale (or future-dated) offer is a missed call, never media (nor a busy send): bounded both ways.
-        if (Math.abs(ports.now() - sentAt) > staleOfferMs || !ports.linked()) return;
+        if (ports.seen?.(doc.callId) === true) return; // MSGR-15.15: a re-delivered offer of a call already recorded: no ring, no busy, no second entry
+        if (!ports.linked()) return;
+        // A stale (or future-dated) offer is a missed call, never media (nor a busy send): bounded both ways; ONE missed record for a listed peer.
+        if (Math.abs(ports.now() - sentAt) > staleOfferMs) {
+          if (ports.refOf(from)) emit(Object.freeze({ callId: doc.callId, peerAci: from, direction: 'incoming', video: doc.video, startedAt: sentAt, connectedAt: null, endedAt: null, outcome: 'missed' }));
+          return;
+        }
         if (!idleLike()) {
           if (busied.has(doc.callId)) return;
           if (busied.size >= maxBusied) busied.delete(busied.values().next().value as string);
@@ -298,6 +334,7 @@ export function createCall(ports: CallPorts): Call {
         if (!ref) return;
         generation++; clearTimer(); dropLeg();
         peerRef = ref; aci = from; callId = doc.callId; incoming = true; video = doc.video; muted = false; offerSdp = doc.sdp ?? null; reason = ''; remote = [];
+        recordable = true; accepted = false; connectedAt = null; startedAt = sentAt;
         set('ringing');
         arm(offerTimeoutMs, () => finish('timeout'));
         return;

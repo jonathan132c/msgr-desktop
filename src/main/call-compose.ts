@@ -21,8 +21,9 @@ import type { ChatMember } from './chats.js';
  * is focused, else ONE OS notification with Answer / Decline where the platform has actions); Answer surfaces the workspace window (`open`
  * when it is closed) before answering; `redacted` / `screenLocked` keep a locked chat's or a locked screen's notification generic; the
  * `before-quit` hook latches the ringer off. A process that is not running cannot ring (no push wake).
+ * MSGR-15.15-DESKTOP: `history` / `seen` are call-history.ts record() / known() (main.ts builds the service); call.ts calls them, nothing else does.
  */
-export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn'> & { members(): readonly ChatMember[]; blocked(aci: string): boolean;
+export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 'history' | 'seen'> & { members(): readonly ChatMember[]; blocked(aci: string): boolean;
   devices: CallDevices; window(): BrowserWindow | null; allowed(): boolean; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void }): RingingCall {
   const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },
     { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),
@@ -33,7 +34,8 @@ export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn'> &
   const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),
-    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn() },
+    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn(),
+    history: (event) => ports.history?.(event), seen: (callId) => ports.seen?.(callId) === true }, // MSGR-15.15-DESKTOP: the call history (call-history.ts), one record per callId
   { focused, members: () => ports.members(), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),
     actions: process.platform === 'darwin' || process.platform === 'win32',
     notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },
