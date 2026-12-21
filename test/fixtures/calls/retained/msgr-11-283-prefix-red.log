@@ -1,0 +1,257 @@
+# MSGR-11.283-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: ed97282fb7eff56030acce6b6e8848769a25cb74 (git archive), overlaid with ONLY these test files: test/call-ring-nits.test.mjs, test/fixtures/calls/ring.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-11\.283 N test/call-ring-nits.test.mjs   (exit 1)
+# Red set (10, each an ERR_ASSERTION, none cancelled): MSGR-11.283 N1a; MSGR-11.283 N1b; MSGR-11.283 N1c; MSGR-11.283 N1d; MSGR-11.283 N1e; MSGR-11.283 N1h; MSGR-11.283 N2a; MSGR-11.283 N2b; MSGR-11.283 N2c; MSGR-11.283 N2d.
+# Outside the red set, green before and after: N1f (no lock: one notification across re-checks), N1g (a generic or card ring arms no re-check), N1i (the re-check never outlives the ring), N2e (the lock rules through the new port).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-11-283.mjs.
+✖ MSGR-11.283 N1a a screen lock arriving while the named notification shows replaces it within ringRecheckMs with ONE generic one (1.616208ms)
+✖ MSGR-11.283 N1b a chat lock or protection arriving mid-ring does the same, and a video call says so (0.14325ms)
+✖ MSGR-11.283 N1c doubt replaces the named notification with the generic one; a chat no longer listed closes it and shows nothing (0.135625ms)
+✖ MSGR-11.283 N1d the replacement answers and declines through the same seams; the closed named notification's buttons do nothing (0.132084ms)
+✖ MSGR-11.283 N1e the downgrade is one way: after the generic replacement a lifted lock never names it again and the re-check is gone (0.128292ms)
+✔ MSGR-11.283 N1f guard: with no lock the named notification stays the ONE notification across many re-checks (3.092792ms)
+✔ MSGR-11.283 N1g guard: a generic-at-show notification and a card ring arm no re-check (0.201334ms)
+✖ MSGR-11.283 N1h wiring: call-compose.ts gives the ring a real, unref'd timer port and the one-chat lookup (0.274833ms)
+✔ MSGR-11.283 N1i guard: the re-check timer never outlives the ring (quit, expiry, decline, answer, peer hangup) (0.769791ms)
+✖ MSGR-11.283 N2a the ring names its chat through the ONE-chat lookup, once, and never builds the whole list (0.338083ms)
+✖ MSGR-11.283 N2b listedMember answers exactly what members() holds for that ref, and null for everything else (127.779166ms)
+✖ MSGR-11.283 N2c measured cost: one chat titles ONE row and reads the drafts once, where members() titles every row (152.020958ms)
+✖ MSGR-11.283 N2d wiring: call-compose.ts hands the ring `member`, main.ts passes chats.listedMember in place, and the peer list for the offer is unchanged (2.364667ms)
+✔ MSGR-11.283 N2e guard: the lock rules and doubt still read through the new port (generic), an unlisted chat shows nothing, the redaction rule is asked once (1.841791ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 4
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 414.594375
+
+✖ failing tests:
+
+test at test/call-ring-nits.test.mjs:25:1
+✖ MSGR-11.283 N1a a screen lock arriving while the named notification shows replaces it within ringRecheckMs with ONE generic one (1.616208ms)
+  AssertionError [ERR_ASSERTION]: the re-check period is exported
+  + actual - expected
+  
+  + undefined
+  - 1000
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:27:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ring-nits.test.mjs:42:1
+✖ MSGR-11.283 N1b a chat lock or protection arriving mid-ring does the same, and a video call says so (0.14325ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 1000
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:44:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ring-nits.test.mjs:53:1
+✖ MSGR-11.283 N1c doubt replaces the named notification with the generic one; a chat no longer listed closes it and shows nothing (0.135625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 1000
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:55:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ring-nits.test.mjs:76:1
+✖ MSGR-11.283 N1d the replacement answers and declines through the same seams; the closed named notification's buttons do nothing (0.132084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 1000
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:78:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ring-nits.test.mjs:101:1
+✖ MSGR-11.283 N1e the downgrade is one way: after the generic replacement a lifted lock never names it again and the re-check is gone (0.128292ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 1000
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:103:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ring-nits.test.mjs:141:1
+✖ MSGR-11.283 N1h wiring: call-compose.ts gives the ring a real, unref'd timer port and the one-chat lookup (0.274833ms)
+  AssertionError [ERR_ASSERTION]: the ring's own timer port
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:144:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "{ focused, members: () => ports.members(), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),\n    actions: process.platform === 'darwin' || process.platform === 'win32',\n    notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },\n    surface: () => surfaceWindow(ports.window(), ports.open) });\n  app.on('before-quit', () => call.stop());\n  return call;\n}\n",
+    expected: /timer: \(fn, ms\) => \{ const t = setTimeout\(fn, ms\); t\.unref\(\); return \(\) => clearTimeout\(t\); \}/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/call-ring-nits.test.mjs:170:1
+✖ MSGR-11.283 N2a the ring names its chat through the ONE-chat lookup, once, and never builds the whole list (0.338083ms)
+  AssertionError [ERR_ASSERTION]: one lookup, of the ringing chat's own ref
+  + actual - expected
+  
+  + []
+  - [
+  -   'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:174:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ring-nits.test.mjs:179:1
+✖ MSGR-11.283 N2b listedMember answers exactly what members() holds for that ref, and null for everything else (127.779166ms)
+  AssertionError [ERR_ASSERTION]: chats.ts exports listedMember
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:182:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ring-nits.test.mjs:212:1
+✖ MSGR-11.283 N2c measured cost: one chat titles ONE row and reads the drafts once, where members() titles every row (152.020958ms)
+  AssertionError [ERR_ASSERTION]: chats.ts exports listedMember
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:219:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-ring-nits.test.mjs:233:1
+✖ MSGR-11.283 N2d wiring: call-compose.ts hands the ring `member`, main.ts passes chats.listedMember in place, and the peer list for the offer is unchanged (2.364667ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /member: \(ref\) => ports\.member\(ref\), redacted: \(m\) => ports\.redacted\(m\)/. Input:
+  
+  "import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, session, systemPreferences } from 'electron';\n" +
+    "import { randomUUID } from 'node:crypto';\n" +
+    "import { createCall, type CallPorts } from './call.js';\n" +
+    "import type { CallDevices } from './call-devices.js';\n" +
+    "import { createElectronCallMedia } from './call-media-electron.js';\n" +
+    "import { callPeers } from './call-ports.js';\n" +
+    "import { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';\n" +
+    "import { bindCallMedia } from './call-video.js';\n" +
+    "import type { ChatMember } from './chats.js';\n" +
+    '\n' +
+    '/**\n' +
+    " * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over\n" +
+    ' * listed, accepted, unblocked direct chats (call-ports.ts callPeers over the chat list and the block rule); call steps sealed per\n' +
+    ' * peer device through the message path (envelope type `call`, never the outbox); TURN credentials from GET /v1/calling/turn;\n' +
+    ' * media in ONE private sandboxed host per call (relay only, DTLS-SRTP, Opus; macOS asks the OS microphone permission first).\n' +
+    " * Unlink, revocation, idle expiry and the wipe end it synchronously (main.ts protectVoice's callers); nothing logs.\n" +
+    " * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the\n" +
+    " * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over the workspace window (`window`,\n" +
+    " * shown only while `allowed()`), and macOS asks the OS camera permission when the call's camera is turned on.\n" +
+    ' * MSGR-15.13-DESKTOP: the call is built through call-ring.ts withRinging: an incoming call rings once (the card while the workspace window\n' +
+    ' * is focused, else ONE OS notification with Answer / Decline where the platform has actions); Answer surfaces the workspace window (`open`\n' +
+    " * when it is closed) before answering; `redacted` / `screenLocked` keep a locked chat's or a locked screen's notification generic; the\n" +
+    ' * `before-quit` hook latches the ringer off. A process that is not running cannot ring (no push wake).\n' +
+    ' */\n' +
+    "export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn'> & { members(): readonly ChatMember[]; blocked(aci: string): boolean;\n" +
+    '  devices: CallDevices; window(): BrowserWindow | null; allowed(): boolean; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void }): RingingCall {\n' +
+    '  const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },\n' +
+    "    { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),\n" +
+    "      camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),\n" +
+    '      window: () => ports.window(), allowed: () => ports.allowed() });\n' +
+    '  const media = bindCallMedia({ devices: ports.devices, host });\n' +
+    '  const focused = () => { const w = ports.window(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); };\n' +
+    '  const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),\n' +
+    '    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n' +
+    '    ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),\n' +
+    '    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn() },\n' +
+    '  { focused, members: () => ports.members(), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),\n' +
+    "    actions: process.platform === 'darwin' || process.platform === 'win32',\n" +
+    '    notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },\n' +
+    '    surface: () => surfaceWindow(ports.window(), ports.open) });\n' +
+    "  app.on('before-quit', () => call.stop());\n" +
+    '  return call;\n' +
+    '}\n'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring-nits.test.mjs:235:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, session, systemPreferences } from 'electron';\nimport { randomUUID } from 'node:crypto';\nimport { createCall, type CallPorts } from './call.js';\nimport type { CallDevices } from './call-devices.js';\nimport { createElectronCallMedia } from './call-media-electron.js';\nimport { callPeers } from './call-ports.js';\nimport { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';\nimport { bindCallMedia } from './call-video.js';\nimport type { ChatMember } from './chats.js';\n\n/**\n * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over\n * listed, accepted, unblocked direct chats (call-ports.ts callPeers over the chat list and the block rule); call steps sealed per\n * peer device through the message path (envelope type `call`, never the outbox); TURN credentials from GET /v1/calling/turn;\n * media in ONE private sandboxed host per call (relay only, DTLS-SRTP, Opus; macOS asks the OS microphone permission first).\n * Unlink, revocation, idle expiry and the wipe end it synchronously (main.ts protectVoice's callers); nothing logs.\n * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the\n * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over the workspace window (`window`,\n * shown only while `allowed()`), and macOS asks the OS camera permission when the call's camera is turned on.\n * MSGR-15.13-DESKTOP: the call is built through call-ring.ts withRinging: an incoming call rings once (the card while the workspace window\n * is focused, else ONE OS notification with Answer / Decline where the platform has actions); Answer surfaces the workspace window (`open`\n * when it is closed) before answering; `redacted` / `screenLocked` keep a locked chat's or a locked screen's notification generic; the\n * `before-quit` hook latches the ringer off. A process that is not running cannot ring (no push wake).\n */\nexport function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn'> & { members(): readonly ChatMember[]; blocked(aci: string): boolean;\n  devices: CallDevices; window(): BrowserWindow | null; allowed(): boolean; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void }): RingingCall {\n  const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },\n    { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),\n      camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),\n      window: () => ports.window(), allowed: () => ports.allowed() });\n  const media = bindCallMedia({ devices: ports.devices, host });\n  const focused = () => { const w = ports.window(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); };\n  const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),\n    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n    ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),\n    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn() },\n  { focused, members: () => ports.members(), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),\n    actions: process.platform === 'darwin' || process.platform === 'win32',\n    notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },\n    surface: () => surfaceWindow(ports.window(), ports.open) });\n  app.on('before-quit', () => call.stop());\n  return call;\n}\n",
+    expected: /member: \(ref\) => ports\.member\(ref\), redacted: \(m\) => ports\.redacted\(m\)/,
+    operator: 'match',
+    diff: 'simple'
+  }

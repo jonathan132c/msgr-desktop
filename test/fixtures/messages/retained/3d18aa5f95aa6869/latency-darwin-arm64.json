@@ -1,0 +1,260 @@
+{
+  "schema": "msgr-message-latency/1",
+  "ticket": "MSGR-14.1-DESKTOP",
+  "platform": "darwin",
+  "arch": "arm64",
+  "device": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "memoryBytes": 137438953472
+  },
+  "build": {
+    "node": "26.13.1",
+    "sourceDigest": "3d18aa5f95aa68695b14141d826f8c17ca3c52b5c7c8140d8f4f56af3eeb1862"
+  },
+  "network": "controlled: fixtures/sync/harness.mjs in-process relay fake answering as msgr-server (no network delay, no loss); real-network latency is not measured here",
+  "metrics": {
+    "send": "messages.send (production dispatcher) called -> the delivery session reported the 200 answer to its PUT /v1/messages/<peer> (sealed to every device)",
+    "receive": "pushed 1:1 frame handed to the socket sink -> persisted, acknowledged, decrypted and written to the history and chat activity (every consumer settled)"
+  },
+  "proposedTargetMs": 1000,
+  "runs": 20,
+  "raw": {
+    "coldSend": [
+      {
+        "run": 0,
+        "start": 337.32,
+        "end": 447.64
+      }
+    ],
+    "send": [
+      {
+        "run": 1,
+        "start": 523.59,
+        "end": 594.12
+      },
+      {
+        "run": 2,
+        "start": 663.07,
+        "end": 727.28
+      },
+      {
+        "run": 3,
+        "start": 801.65,
+        "end": 867.93
+      },
+      {
+        "run": 4,
+        "start": 937.1,
+        "end": 1003.21
+      },
+      {
+        "run": 5,
+        "start": 1073.47,
+        "end": 1134.76
+      },
+      {
+        "run": 6,
+        "start": 1205.12,
+        "end": 1273.2
+      },
+      {
+        "run": 7,
+        "start": 1342.58,
+        "end": 1405.89
+      },
+      {
+        "run": 8,
+        "start": 1479.96,
+        "end": 1543.32
+      },
+      {
+        "run": 9,
+        "start": 1611.53,
+        "end": 1681.88
+      },
+      {
+        "run": 10,
+        "start": 1755.25,
+        "end": 1822.39
+      },
+      {
+        "run": 11,
+        "start": 1896.5,
+        "end": 1964.83
+      },
+      {
+        "run": 12,
+        "start": 2034.08,
+        "end": 2105.84
+      },
+      {
+        "run": 13,
+        "start": 2215.68,
+        "end": 2282.75
+      },
+      {
+        "run": 14,
+        "start": 2350.03,
+        "end": 2412.24
+      },
+      {
+        "run": 15,
+        "start": 2487.91,
+        "end": 3068.81
+      },
+      {
+        "run": 16,
+        "start": 6376.47,
+        "end": 6635.3
+      },
+      {
+        "run": 17,
+        "start": 6734.12,
+        "end": 6815.4
+      },
+      {
+        "run": 18,
+        "start": 6892.42,
+        "end": 6958.41
+      },
+      {
+        "run": 19,
+        "start": 7031.62,
+        "end": 7095.54
+      },
+      {
+        "run": 20,
+        "start": 7161.14,
+        "end": 7226.17
+      }
+    ],
+    "receive": [
+      {
+        "run": 0,
+        "start": 7301.87,
+        "end": 7402.03
+      },
+      {
+        "run": 1,
+        "start": 7402.16,
+        "end": 7513.64
+      },
+      {
+        "run": 2,
+        "start": 7514.72,
+        "end": 7646.91
+      },
+      {
+        "run": 3,
+        "start": 7647.45,
+        "end": 7809.63
+      },
+      {
+        "run": 4,
+        "start": 7810.41,
+        "end": 7940.29
+      },
+      {
+        "run": 5,
+        "start": 7940.68,
+        "end": 8037.59
+      },
+      {
+        "run": 6,
+        "start": 8037.73,
+        "end": 8136.21
+      },
+      {
+        "run": 7,
+        "start": 8136.35,
+        "end": 8233.38
+      },
+      {
+        "run": 8,
+        "start": 8233.53,
+        "end": 8331.05
+      },
+      {
+        "run": 9,
+        "start": 8331.21,
+        "end": 8428.58
+      },
+      {
+        "run": 10,
+        "start": 8428.69,
+        "end": 8526.2
+      },
+      {
+        "run": 11,
+        "start": 8526.33,
+        "end": 8622.68
+      },
+      {
+        "run": 12,
+        "start": 8622.84,
+        "end": 8719.18
+      },
+      {
+        "run": 13,
+        "start": 8719.3,
+        "end": 8816.69
+      },
+      {
+        "run": 14,
+        "start": 8816.8,
+        "end": 8915.27
+      },
+      {
+        "run": 15,
+        "start": 8915.41,
+        "end": 9011.23
+      },
+      {
+        "run": 16,
+        "start": 9011.35,
+        "end": 9109.43
+      },
+      {
+        "run": 17,
+        "start": 9109.56,
+        "end": 9208.1
+      },
+      {
+        "run": 18,
+        "start": 9208.25,
+        "end": 9305.46
+      },
+      {
+        "run": 19,
+        "start": 9305.86,
+        "end": 9405.22
+      }
+    ]
+  },
+  "summary": {
+    "coldSend": {
+      "count": 1,
+      "p50Ms": 110.32,
+      "p95Ms": 110.32,
+      "maxMs": 110.32,
+      "metProposed": true
+    },
+    "send": {
+      "count": 20,
+      "p50Ms": 66.28,
+      "p95Ms": 258.83,
+      "maxMs": 580.9,
+      "metProposed": true
+    },
+    "receive": {
+      "count": 20,
+      "p50Ms": 97.52,
+      "p95Ms": 132.19,
+      "maxMs": 162.18,
+      "metProposed": true
+    }
+  },
+  "status": "measured against the proposed target over a controlled network; not a verified pass; real-network latency pending",
+  "producedAt": "2026-12-21T14:16:58.380Z"
+}

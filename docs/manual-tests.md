@@ -175,6 +175,9 @@ macOS:
 5. Repeat 2 and dismiss the notification. Expect the call to keep ringing on the contact's side until the 60 second timeout.
 6. Repeat 2 and let it ring out. Expect the notification to disappear at the timeout (the card says No answer).
 7. Lock the screen (or a protected or locked chat) and have the contact call. Expect only "Incoming voice call" with no name.
+7b. (MSGR-11.283-DESKTOP) With the window hidden, have the contact call so the named notification shows, then lock the screen while it
+   still shows. Expect it to be replaced within about 1 s by the generic "Incoming voice call" notification (no name, still Answer /
+   Decline on macOS and Windows), never two at once and never the name again after unlocking; the default sound may play once more.
 8. Quit the app and have the contact call. Expect no notification: no push wake.
 
 Windows: repeat 2 to 5 with the window minimized and with another app focused; note whether Answer and Decline appear (they
