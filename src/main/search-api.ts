@@ -95,6 +95,11 @@ export interface MessageSearch {
   quotable(chatRef: string, messageRef: string): TranscriptMessage | null;
   /** MSGR-33.11-DESKTOP: `messageRef` is a LIVE message of the chat `chatRef`, view-once and system rows included (the lock's lookup); builds no view. */
   holds(chatRef: string, messageRef: string): boolean;
+  /** MSGR-15.15-DESKTOP: holds() for several refs of ONE chat, over ONE derive that is never cached (a poll never evicts the open chat's);
+   * null when the chat could not be read (unlinked, closed, off-schema), so a caller never takes that for a dead row. */
+  holdsMany(chatRef: string, messageRefs: readonly string[]): readonly boolean[] | null;
+  /** MSGR-15.15-DESKTOP: a number that moves with every history write (delete, purge, sweep included); reads nothing. */
+  epoch(): number;
   /** Main-process only: identity of the current live derive (store, writes and natural expiry); builds no transcript window. */
   liveToken(chatRef: string): symbol | null;
   /** The typed production writer of message history and its index; resolves to how many messages were new. */

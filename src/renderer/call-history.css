@@ -18,3 +18,9 @@
 .call-history-rows { display: flex; flex-direction: column; }
 .call-history-empty { margin: 0; padding: var(--space-3); color: var(--ch-empty-color); font-size: var(--ch-empty-size); text-align: center; }
 .call-history-empty[hidden] { display: none; }
+/* Below 640 px the column stacks like the chat list it replaces (workspace.css's narrow rule): full width, no right border, hidden beside
+   an open conversation. */
+@media (max-width: 639.98px) {
+  .call-history { flex: 1 1 auto; width: auto; border-right: 0; }
+  .workspace[data-pane="conversation"] .call-history { display: none; }
+}

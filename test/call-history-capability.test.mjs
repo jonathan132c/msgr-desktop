@@ -78,6 +78,7 @@ test('MSGR-15.15 AC2i the answers follow an unlink: unavailable and empty, and t
   await twoChats(rig);
   assert.equal((await call('callHistory.status', {})).count, 2);
   rig.f.state.linked = false;
+  assert.equal((await call('callHistory.row', { index: 0 })).found, false, 'an unlink refuses the snapshot even before the next status (review nit)');
   assert.deepEqual(await call('callHistory.status', {}), { schemaVersion: 1, state: 'unavailable', count: 0, revision: 0 });
   assert.equal((await call('callHistory.row', { index: 0 })).found, false, 'the old index is refused');
 });

@@ -20,18 +20,21 @@
   const isRef = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
   const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
   const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
-  const initials = (title) => Array.from(title.trim()).slice(0, 1).join('').toUpperCase();
+  // The avatar (initials, ref tint) is chats.js's ONE rule, asked over its synchronous msgr:avatar event on #chat-requests (requests.js's way).
+  const requests = by('chat-requests');
+  const avatarOf = (ref, title) => { const detail = { ref, title, initials: '', tint: '' }; requests?.dispatchEvent(new CustomEvent('msgr:avatar', { detail })); return detail; };
 
   const activate = (r) => {
     close();
     document.dispatchEvent(new CustomEvent('msgr:open-message', { detail: { chatRef: r.chatRef, messageRef: r.messageRef } }));
   };
   const row = (r) => {
-    const item = el('button', 'chat-row call-row'), avatar = el('span', 'avatar'), content = el('span', 'chat-row-text'), top = el('span', 'chat-row-top');
+    const look = avatarOf(r.chatRef, r.title);
+    const item = el('button', 'chat-row call-row'), avatar = el('span', look.tint ? `avatar tint-${look.tint}` : 'avatar'), content = el('span', 'chat-row-text'), top = el('span', 'chat-row-top');
     const name = el('span', 'chat-row-name'), time = el('span', 'chat-row-time'), preview = el('span', 'chat-row-preview');
     item.type = 'button'; item.dataset.ref = r.chatRef; item.dataset.outcome = r.outcome; item.dataset.direction = r.direction;
     item.setAttribute('aria-label', `${r.title}, ${r.label}, ${r.timeLabel}`);
-    avatar.setAttribute('aria-hidden', 'true'); avatar.textContent = initials(r.title);
+    avatar.setAttribute('aria-hidden', 'true'); avatar.textContent = look.initials;
     name.textContent = r.title; time.textContent = r.timeLabel; preview.textContent = r.label;
     top.append(name, time); content.append(top, preview); item.append(avatar, content);
     item.addEventListener('click', () => activate(r));

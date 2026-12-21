@@ -321,20 +321,23 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     return removed;
   };
 
-  /** The chat's live messages (cached, see above); 'empty' for a chat with no history yet; null when unreadable/unknown. Throws on off-schema. */
-  const derive = (ref: string): Derived | 'empty' | null => {
+  /** The chat's live messages (cached, see above); 'empty' for a chat with no history yet; null when unreadable/unknown. Throws on off-schema.
+   * MSGR-15.15-DESKTOP: keep false (holdsMany) reuses a fresh cached derive but caches nothing it builds, so a poll never evicts the open chat's. */
+  const derive = (ref: string, keep = true): Derived | 'empty' | null => {
     const store = readable();
     if (!store) { derived.clear(); shown.clear(); located = null; framed = null; return null; }
     if (!isRef(ref)) return null;
     const manifestToken = store.recordToken?.(searchNamespace, manifestRecordId);
-    if (located === null || located.store !== store || located.generation !== generation || located.manifestToken !== manifestToken || located.ref !== ref) {
+    let at = located;
+    if (at === null || at.store !== store || at.generation !== generation || at.manifestToken !== manifestToken || at.ref !== ref) {
       const manifest = readManifest(store), n = manifest.findIndex((c) => chatRef(c.id) === ref), c = manifest[n];
       // MSGR-14.1-DESKTOP: a chat with no history yet is an empty transcript (its first sent or received message then
       // moves the revision), not an unknown one; whether the chat is listed at all is the boundary's decision.
       if (!c) return 'empty';
-      located = { store, generation, manifestToken, ref, n, c };
+      at = { store, generation, manifestToken, ref, n, c };
+      if (keep) located = at;
     }
-    const { n, c } = located, now = ports.now();
+    const { n, c } = at, now = ports.now();
     // MSGR-19.3-DESKTOP: the last few chats derived are kept by id, so an in-app notification's read of another chat neither
     // evicts the open chat's derive nor moves its revision (which would make the renderer re-fetch its whole window).
     let cached = derived.get(c.id) ?? null;
@@ -358,6 +361,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         byRef: new Map(refs.map((r, i) => [r, i])), until, revision, sequence };
     }
     for (const [id, d] of derived) if (d.store !== store || d.generation !== generation || d.manifestToken !== manifestToken) derived.delete(id);
+    if (!keep) return cached;
     derived.delete(c.id); derived.set(c.id, cached);
     for (const id of derived.keys()) { if (derived.size <= maxDerived) break; derived.delete(id); }
     return cached;
@@ -449,6 +453,10 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     },
     holds: (ref: string, focusRef: string) => {
       try { const d = isRef(focusRef) ? derive(ref) : null; return d !== null && d !== 'empty' && d.byRef.has(focusRef); } catch { return false; }
+    },
+    epoch: () => generation,
+    holdsMany: (ref: string, focusRefs: readonly string[]) => {
+      try { const d = derive(ref, false); return d === null ? null : focusRefs.map((r) => d !== 'empty' && d.byRef.has(r)); } catch { return null; }
     },
     liveToken: (ref: string) => {
       try { const d = derive(ref); return d === null ? null : d === 'empty' ? null : d.token; } catch { return null; }

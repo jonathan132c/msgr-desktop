@@ -1,6 +1,6 @@
 import { callOutcomes, type CallOutcome, type CallRecord } from './call.js';
 import { timeLabel } from './chats-boundary.js';
-import type { Chats, ChatsStore } from './chats.js';
+import type { ChatMember, Chats, ChatsStore } from './chats.js';
 import { messageRef } from './search.js';
 import type { MessageSearch } from './search-api.js';
 
@@ -17,7 +17,7 @@ import type { MessageSearch } from './search-api.js';
  *     is set), moves the chat row up (recordConversationActivity, unread unchanged) and LAST seals the entry: the commit point, so a crash
  *     replays only idempotent steps (search.ts never stores a known or tombstoned id again). Every other outcome writes only the entry.
  *   - view() lists the unexpired entries of chats listed now, newest first: label, time label, outcome word and the chat's opaque row ref
- *     (never an aci, callId, conversation id or SDP). A missed call's messageRef opens its system row while that row is live, else ''.
+ *     (never an aci, callId, conversation id or SDP). A missed call's messageRef opens its system row while that row is live, else '' (liveness memoised per callId, see `live`).
  *   - forgetConversation(id) (a deleted chat, inside chat-actions.ts's journalled purge) and sweep(now) (disappearing.ts) drop entries and keep
  *     their callIds in `seen`. Account sync never writes here: msgr-ios's linked-account-state inventory has no call-history event.
  */
@@ -38,7 +38,7 @@ export interface CallHistoryPorts {
   linked(): boolean;
   now(): number;
   chats(): Pick<Chats, 'members' | 'activity' | 'recordConversationActivity'>;
-  search(): Pick<MessageSearch, 'recordMessageHistory' | 'holds'> | null;
+  search(): Pick<MessageSearch, 'recordMessageHistory' | 'holdsMany' | 'epoch'> | null;
 }
 export interface CallHistoryService {
   /** Idempotent per callId; never throws (a failed write forgets the id so a replay completes it). */
@@ -46,6 +46,8 @@ export interface CallHistoryService {
   /** True for a callId that has an entry or a tombstone (false when unlinked, closed or unreadable). */
   known(callId: string): boolean;
   view(): CallHistoryView;
+  /** The open, linked store view() reads now (an opaque identity, null when unlinked or closed): a snapshot is valid only while it is unchanged. */
+  source(): object | null;
   forgetConversation(conversationId: string): Promise<void>;
   sweep(now: number): Promise<void>;
   release(): void;
@@ -94,6 +96,10 @@ export function createCallHistory(ports: CallHistoryPorts): CallHistoryService {
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   /** The callIds with an entry or a tombstone, for the store they were read from. */
   let known: { store: ChatsStore; ids: Set<string> } | null = null;
+  /** Whether each missed call's system row (by its message ref) is live, for the store it was read from. A dead row never lives again
+   * (search.ts never stores a known or tombstoned id again), so false is kept; true holds while search.ts's epoch (every history write,
+   * delete and sweep) is unchanged. Without it every 1 s poll re-derived each missed call's chat and churned search.ts's derive cache. */
+  let live: { store: ChatsStore; rows: Map<string, { ok: boolean; epoch: number }> } | null = null;
   const store = () => { try { return ports.linked() ? ports.store() : null; } catch { return null; } };
   const readable = (s: ChatsStore): Stored | undefined | null => { try { return read(s); } catch { return null; } };
   const ids = (s: ChatsStore): Set<string> | null => {
@@ -141,20 +147,31 @@ export function createCallHistory(ports: CallHistoryPorts): CallHistoryService {
       const s = store();
       const stored = s ? readable(s) : null;
       if (!s || stored === null) return Object.freeze({ state: 'unavailable', rows: Object.freeze([]), revision: 0 });
-      const now = ports.now(), members = ports.chats().members();
-      const rows: CallHistoryRow[] = [];
-      for (const e of [...(stored?.entries ?? [])].sort((a, b) => b.startedAt - a.startedAt || (a.callId < b.callId ? -1 : 1))) {
-        if (e.expiresAt !== null && e.expiresAt <= now) continue;
-        const member = members.find((m) => m.row.kind === 'direct' && m.aci === e.peerAci);
-        if (!member) continue;
-        let ref = '';
-        if (e.outcome === 'missed') {
-          const candidate = messageRef(member.id, `system-call:${e.callId}`);
-          try { ref = ports.search()?.holds(member.row.ref, candidate) === true ? candidate : ''; } catch { ref = ''; }
-        }
-        rows.push(Object.freeze({ chatRef: member.row.ref, messageRef: ref, title: member.row.title || 'Unknown', label: callLabel(e), timeLabel: timeLabel(e.startedAt, now),
-          outcome: e.outcome, direction: e.direction, video: e.video }));
+      const now = ports.now(), byAci = new Map<string, ChatMember>();
+      for (const m of ports.chats().members()) if (m.row.kind === 'direct' && m.aci !== null && !byAci.has(m.aci)) byAci.set(m.aci, m); // find()'s first-one-wins
+      const listed = [...(stored?.entries ?? [])].sort((a, b) => b.startedAt - a.startedAt || (a.callId < b.callId ? -1 : 1))
+        .flatMap((e) => { const member = byAci.get(e.peerAci); return member && (e.expiresAt === null || e.expiresAt > now)
+          ? [{ e, member, ref: e.outcome === 'missed' ? messageRef(member.id, `system-call:${e.callId}`) : '' }] : []; });
+      if (live?.store !== s) live = { store: s, rows: new Map() };
+      const memo = live.rows, search = ports.search();
+      let epoch: number | null = null;
+      try { epoch = search?.epoch() ?? null; } catch { epoch = null; }
+      // ONE non-caching lookup per chat with an unchecked or stale row (search.ts holdsMany), so a poll never evicts the open chat's derive.
+      const due = new Map<string, typeof listed>();
+      for (const x of listed) {
+        const seen = x.ref === '' ? undefined : memo.get(x.ref);
+        if (x.ref !== '' && (!seen || (seen.ok && seen.epoch !== epoch))) due.set(x.member.row.ref, [...(due.get(x.member.row.ref) ?? []), x]);
       }
+      for (const [chat, group] of due) {
+        let answers: readonly boolean[] | null = null;
+        try { answers = epoch === null ? null : search?.holdsMany(chat, group.map((x) => x.ref)) ?? null; } catch { answers = null; }
+        // An unreadable chat or store (null) is no answer: nothing is kept, so it is asked again, never taken for a dead row.
+        group.forEach((x, i) => { if (epoch !== null && answers?.length === group.length) memo.set(x.ref, { ok: answers[i] === true, epoch }); else memo.delete(x.ref); });
+      }
+      const refs = new Set(listed.map((x) => x.ref));
+      for (const ref of memo.keys()) if (!refs.has(ref)) memo.delete(ref);
+      const rows: CallHistoryRow[] = listed.map((x) => Object.freeze({ chatRef: x.member.row.ref, messageRef: x.ref !== '' && memo.get(x.ref)?.ok === true ? x.ref : '',
+        title: x.member.row.title || 'Unknown', label: callLabel(x.e), timeLabel: timeLabel(x.e.startedAt, now), outcome: x.e.outcome, direction: x.e.direction, video: x.e.video }));
       return Object.freeze({ state: 'ready', rows: Object.freeze(rows), revision: digest(JSON.stringify(rows)) });
     },
     forgetConversation: (conversationId: string) => serial(async () => {
@@ -172,7 +189,8 @@ export function createCallHistory(ports: CallHistoryPorts): CallHistoryService {
       if (!stored || gone.length === 0) return;
       await seal(s, stored.entries.filter((e) => !gone.includes(e)), [...stored.seen, ...gone.map((e) => e.callId)]);
     }),
-    release: () => { known = null; },
+    source: () => store(),
+    release: () => { known = null; live = null; },
     settled: async () => { await queue.catch(() => undefined); },
   });
 }

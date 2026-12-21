@@ -18,6 +18,7 @@ class El {
   replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   click() { for (const fn of this.listeners.click ?? []) fn({ type: 'click', target: this, isTrusted: false }); }
+  dispatchEvent(event) { for (const fn of this.listeners[event.type] ?? []) fn(event); return true; }
 }
 
 async function ui(answers, { view = 'workspace', rows = [] } = {}) {
@@ -25,6 +26,8 @@ async function ui(answers, { view = 'workspace', rows = [] } = {}) {
   for (const id of ['rail-calls', 'rail-chats']) make(id, 'button');
   for (const id of ['call-history', 'call-history-rows', 'call-history-empty', 'workspace']) make(id);
   ids['call-history'].hidden = true; ids['call-history-empty'].hidden = true; ids['rail-calls'].disabled = true;
+  // chats.js's msgr:avatar answerer on #chat-requests (the ONE avatar rule; here a stand-in that names what it was asked).
+  make('chat-requests').addEventListener('msgr:avatar', (e) => { e.detail.initials = `${e.detail.title.slice(0, 1)}*`; e.detail.tint = e.detail.ref.endsWith('a') ? 'green' : ''; });
   const body = new El('body'); body.dataset.view = view;
   const docListeners = {};
   const document = { body, hidden: false, getElementById: (id) => ids[id] ?? null, createElement: (tag) => new El(tag),
@@ -57,7 +60,8 @@ test('MSGR-15.15 AC2c the rail Calls entry is enabled once the workspace shows; 
   const shown = v.ids['call-history-rows'].children;
   assert.deepEqual(shown.map((b) => [b.tagName, b.getAttribute('aria-label'), b.dataset.ref, b.dataset.outcome, b.type]),
     [['BUTTON', 'Alice Liddell, Missed voice call, 10:02', ref('a'), 'missed', 'button'], ['BUTTON', 'Bob Stone, Outgoing voice call · 1:02, 10:02', ref('b'), 'completed', 'button']]);
-  assert.deepEqual([shown[0].children[0].textContent, shown[0].children[1].children[1].textContent, v.ids['call-history'].dataset.state], ['A', 'Missed voice call', 'ready']);
+  assert.deepEqual([shown[0].children[0].textContent, shown[0].children[1].children[1].textContent, v.ids['call-history'].dataset.state], ['A*', 'Missed voice call', 'ready']);
+  assert.deepEqual(shown.map((b) => b.children[0].className), ['avatar tint-green', 'avatar'], 'the avatar is chats.js\'s, asked over msgr:avatar (review nit)');
   assert.deepEqual(v.calls.map((c) => c[0]), ['callHistory.status', 'callHistory.row', 'callHistory.row']);
 });
 
@@ -107,6 +111,8 @@ test('MSGR-15.15 the shipped files: index.html carries the rail entry, the colum
   for (const needle of ['id="rail-calls"', 'id="call-history"', 'id="call-history-rows"', 'id="call-history-empty"', 'No calls yet', './call-history.css', './call-history.js']) assert.ok(html.includes(needle), needle);
   assert.match(search, /addEventListener\('msgr:open-message'/);
   assert.match(css, /--ch-width: var\(--ws-list-width\)/);
+  assert.match(css, /@media \(max-width: 639\.98px\) \{\s*\.call-history \{ flex: 1 1 auto; width: auto; border-right: 0; \}\s*\.workspace\[data-pane="conversation"\] \.call-history \{ display: none; \}/,
+    'below 640 px the column stacks as workspace.css\'s chat list does (review nit)');
   assert.doesNotMatch(js, /\.style\.|#[0-9a-fA-F]{3,6}\b|\bpx\b/, 'the script holds no visual value');
   assert.doesNotMatch(js, /console\.|localStorage|fetch\(|innerHTML/, 'no log, storage, network or markup injection');
 });
