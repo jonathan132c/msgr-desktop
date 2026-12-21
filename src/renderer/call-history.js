@@ -8,15 +8,19 @@
 // newest message (messageRef ''). No aci, callId or conversation id exists here: only the opaque row ref and message ref main answers.
 // Signals: #call-history data-state (empty | ready | unavailable) and data-revision, written once per painted snapshot; a poll that finds the
 // same revision paints nothing. The poll runs only while the column is shown and the page visible. Nothing is stored or logged here.
+// MSGR-11.284-DESKTOP (review nits of MSGR-15.15): nit 1, show() sets #workspace data-pane 'list' (on a narrow window call-history.css hides the
+// column beside an open conversation) and close() restores 'conversation' only while a chat is still selected; nit 2, an unavailable history says
+// #call-history-unavailable (msgr-ios's failed-load copy, held in index.html) instead of drawing a blank column; nit 3,
+// activate() moves focus it was holding in the column to the opened chat's row, else Back, else the Chats entry, never to <body>.
 (() => {
   const by = (id) => document.getElementById(id);
-  const entry = by('rail-calls'), column = by('call-history'), list = by('call-history-rows'), empty = by('call-history-empty'), workspace = by('workspace'), chats = by('rail-chats');
+  const entry = by('rail-calls'), column = by('call-history'), list = by('call-history-rows'), empty = by('call-history-empty'), failed = by('call-history-unavailable'), workspace = by('workspace'), chats = by('rail-chats');
   const bridge = window.msgr;
   if (!bridge || !entry || !column || !list || !empty || !workspace) return;
   const pollMs = 1000, maxRows = 500;
   const body = document.body;
   const shownViews = ['workspace', 'settings', 'stories'];
-  let open = false, revision = -1, token = 0, timer = null;
+  let open = false, revision = -1, token = 0, timer = null, paneBefore = null;
   const isRef = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
   const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
   const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
@@ -24,9 +28,19 @@
   const requests = by('chat-requests');
   const avatarOf = (ref, title) => { const detail = { ref, title, initials: '', tint: '' }; requests?.dispatchEvent(new CustomEvent('msgr:avatar', { detail })); return detail; };
 
+  // 'Rendered' is the layout's own answer (offsetParent), so the narrow breakpoint is not repeated here.
+  const rendered = (n) => !!n && n.offsetParent != null;
   const activate = (r) => {
+    const held = column.contains(document.activeElement);
     close();
     document.dispatchEvent(new CustomEvent('msgr:open-message', { detail: { chatRef: r.chatRef, messageRef: r.messageRef } }));
+    if (!held) return; // a pointer click that did not focus the row steals nothing
+    const now = document.activeElement;
+    if (now && now !== body && !column.contains(now)) return; // ui.js already moved focus (Back on a narrow window)
+    const chatRows = by('chat-rows');
+    const opened = chatRows ? Array.from(chatRows.children).find((n) => n.dataset.ref === r.chatRef && n.getAttribute('aria-selected') === 'true') : null;
+    const target = [opened, by('conversation-back')].find(rendered) ?? chats; // the Chats entry (close() just made it current) is always there
+    if (target) target.focus();
   };
   const row = (r) => {
     const look = avatarOf(r.chatRef, r.title);
@@ -44,6 +58,7 @@
   const paint = (state, rows, rev) => {
     list.replaceChildren(...rows.map(row));
     empty.hidden = !(state === 'ready' && rows.length === 0);
+    if (failed) failed.hidden = state !== 'unavailable';
     column.dataset.state = state === 'ready' && rows.length === 0 ? 'empty' : state; column.dataset.revision = String(rev);
   };
   /** One snapshot: callHistory.status, then (only when its revision moved) every row of it. A stale answer (the column closed or reopened meanwhile) paints nothing. */
@@ -71,12 +86,15 @@
     open = false; token++; revision = -1;
     if (timer !== null) { clearTimeout(timer); timer = null; }
     column.hidden = true; delete workspace.dataset.list; entry.setAttribute('aria-current', 'false');
+    if (paneBefore === 'conversation' && workspace.dataset.selected === 'true') workspace.dataset.pane = 'conversation';
+    paneBefore = null;
     if (chats) chats.setAttribute('aria-current', body.dataset.view === 'workspace' ? 'page' : 'false');
   }
   const show = () => {
     if (body.dataset.view !== 'workspace' && chats) chats.click(); // ui.js shows the workspace (only for a linked, routed account)
     if (body.dataset.view !== 'workspace' || open) return;
     open = true; revision = -1;
+    paneBefore = workspace.dataset.pane ?? null; workspace.dataset.pane = 'list';
     column.hidden = false; workspace.dataset.list = 'calls';
     entry.setAttribute('aria-current', 'page'); if (chats) chats.setAttribute('aria-current', 'false');
     void refresh().finally(schedule);
