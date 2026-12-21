@@ -13,7 +13,7 @@
 // aci or key ever reaches this script; nothing is stored or logged.
 // MSGR-15.10-DESKTOP: video. #call-video (Video call, beside Call) is placed by the preload's trusted listener like Call; once the
 // media is connecting the card shows #call-video-area (the region the private media host's view is drawn over: this script only
-// REPORTS its rectangle, call.videoArea, on each visible poll of a video call), #call-camera (Turn camera on / off: the preload's
+// REPORTS its rectangle, call.videoArea, when it changes while a video call is visible, see reportArea), #call-camera (Turn camera on / off: the preload's
 // trusted listener, THIS call's camera only) and #call-camera-choose, whose #call-cameras listbox lists the cameras for THIS call
 // (calls.allow after the trusted click, then calls.devices / calls.device; the checked row is call.status's cameraRef, never
 // Settings' selection; a row's trusted activation switches this call's camera and nothing else). A denied or unavailable camera is
@@ -101,12 +101,22 @@
     for (const [index, option] of options.entries()) option.tabIndex = index === to ? 0 : -1;
     options[to].focus();
   }
-  /** Where the video is drawn: the card's reserved region, reported only while a video call is connected and the page is visible. */
-  async function reportArea(b) {
-    if (!area || !shown.video || !inMedia.has(shown.state) || document.hidden) return;
+  /**
+   * Where the video is drawn: the card's reserved region, reported only while a video call is connected and the page is visible,
+   * and only when the rectangle CHANGED (a poll, the area's ResizeObserver or a window resize notices it at once). An unchanged
+   * rectangle is re-sent only every `areaEvery`th poll, the backstop that lets main re-attach the view once the window may reveal media
+   * again (a lock ends with no change here); becoming visible again also re-sends it.
+   */
+  const areaEvery = 5;
+  let reported = '', areaPolls = 0;
+  async function reportArea(b, poll = false) {
+    if (!b || !area || !shown.video || !inMedia.has(shown.state) || document.hidden) { reported = ''; return; }
     const box = area.getBoundingClientRect(), whole = (n) => Math.max(0, Math.round(n));
     if (box.width <= 0 || box.height <= 0) return;
-    try { await b.invoke('call.videoArea', { x: whole(box.left), y: whole(box.top), width: whole(box.width), height: whole(box.height) }); } catch { /* the next poll reports again */ }
+    const rect = { x: whole(box.left), y: whole(box.top), width: whole(box.width), height: whole(box.height) }, key = `${rect.x},${rect.y},${rect.width},${rect.height}`;
+    if (key === reported && !(poll && ++areaPolls >= areaEvery)) return;
+    reported = key; areaPolls = 0;
+    try { await b.invoke('call.videoArea', rect); } catch { reported = ''; /* the next poll reports again */ }
   }
   const initialsOf = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join('');
   function paintPeer(view) {
@@ -161,7 +171,7 @@
     try {
       const status = await b.invoke('call.status', {});
       if (status.revision !== shown.revision || status.state !== shown.state) render(status);
-      await reportArea(b);
+      await reportArea(b, true);
       // The peer is re-asked on every call change and every fifth poll (a profile name or picture that arrived meanwhile);
       // paintPeer repaints only when the answer changed.
       if (!panel.hidden && (status.revision !== peerRevision || ++ticks % 5 === 0)) {
@@ -194,7 +204,11 @@
   rows.addEventListener('click', () => queueMicrotask(syncPlace));
   rows.addEventListener('keydown', () => queueMicrotask(syncPlace));
   new MutationObserver(syncPlace).observe(rows, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reported = ''; void refresh(); } });
+  // A card reflow or a window resize moves the area between polls: it is reported at once, not up to a poll later.
+  const relayout = () => { void reportArea(bridge()); };
+  if (area && typeof ResizeObserver === 'function') new ResizeObserver(relayout).observe(area);
+  if (typeof window.addEventListener === 'function') window.addEventListener('resize', relayout);
   syncPlace();
   void refresh().finally(schedule);
 })();

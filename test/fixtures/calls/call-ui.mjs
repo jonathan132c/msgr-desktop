@@ -63,7 +63,10 @@ export async function loadCallUi({ invoke = null } = {}) {
     for (const fn of preloadListeners.DOMContentLoaded ?? []) fn({ type: 'DOMContentLoaded' });
   }
   const window = bridge ? { msgr: bridge } : {};
-  const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, Promise, atob, Uint8ClampedArray, queueMicrotask,
+  // MSGR-15.10-DESKTOP: the platform's ResizeObserver as far as call.js uses it (observe); resize() fires every observer, as a reflow would.
+  const observers = [];
+  class ResizeObserver { constructor(fn) { this.fn = fn; observers.push(this); } observe() {} disconnect() {} }
+  const context = vm.createContext({ window, document: dom.document, MutationObserver: dom.MutationObserver, ResizeObserver, Promise, atob, Uint8ClampedArray, queueMicrotask,
     setTimeout: (fn) => { const t = { fn, cancelled: false }; timers.push(t); return t; }, clearTimeout: (t) => { if (t) t.cancelled = true; } });
   vm.runInContext(await read('src/renderer/call.js'), context, { filename: 'call.js' });
   const by = (id) => dom.byId.get(id) ?? null;
@@ -98,6 +101,8 @@ export async function loadCallUi({ invoke = null } = {}) {
   const video = () => ({ place: dom.visible(by('call-video')) ? (by('call-video').disabled ? 'disabled' : 'enabled') : 'hidden', area: dom.visible(by('call-video-area')),
     camera: dom.visible(by('call-camera')) ? by('call-camera').textContent : null, choose: dom.visible(by('call-camera-choose')), list: dom.visible(by('call-cameras')),
     options: by('call-cameras').children.map((o) => [o.textContent, o.getAttribute('aria-selected'), o.dataset.ref]) });
+  /** A layout change of the observed area: every ResizeObserver callback runs, then idle. */
+  const resize = async () => { for (const o of observers) o.fn([]); await idle('resized'); };
   await idle('call.js loaded (its first call.status answered, the poll armed)');
-  return { dom, by, idle, tick, row, select, click, shows, video, calls, canvas, window };
+  return { dom, by, idle, tick, row, select, click, shows, video, calls, canvas, window, resize };
 }

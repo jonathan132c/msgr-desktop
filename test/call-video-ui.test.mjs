@@ -64,15 +64,24 @@ test('MSGR-15.10 AC1 Call places a voice call: video false, and the card shows n
   assert.equal(f.legs[0].areas.length, 0);
 });
 
-test('MSGR-15.10 AC1 the video area is reported on each visible poll of a video call only, from its measured rectangle; nothing is asked while the page is hidden', async () => {
+test('MSGR-15.10 AC1 the video area is reported for a visible video call only, from its measured rectangle, when it changes; nothing is asked while the page is hidden', async () => {
   const t = await ui();
-  t.u.by('call-video-area').getBoundingClientRect = () => ({ left: 10.4, top: 20.6, width: 300.2, height: 225 });
+  let box = { left: 10.4, top: 20.6, width: 300.2, height: 225 };
+  t.u.by('call-video-area').getBoundingClientRect = () => box;
   await connected(t);
   assert.equal(t.u.video().area, true);
   assert.deepEqual(t.f.legs[0].areas.at(-1), { x: 10, y: 21, width: 300, height: 225 });
   const reported = t.f.legs[0].areas.length;
-  await t.u.tick();
-  assert.equal(t.f.legs[0].areas.length, reported + 1, 'every visible poll reports it again');
+  await t.u.tick(); await t.u.tick();
+  assert.equal(t.f.legs[0].areas.length, reported, 'an unchanged rectangle is not sent again on every poll');
+  box = { left: 10, top: 40, width: 280, height: 210 };
+  await t.u.resize();
+  assert.equal(t.f.legs[0].areas.length, reported + 1, 'a reflow reports at once, before the next poll');
+  assert.deepEqual(t.f.legs[0].areas.at(-1), { x: 10, y: 40, width: 280, height: 210 });
+  await t.u.resize();
+  assert.equal(t.f.legs[0].areas.length, reported + 1, 'the same rectangle again sends nothing');
+  for (let i = 0; i < 5; i++) await t.u.tick();
+  assert.equal(t.f.legs[0].areas.length, reported + 2, 'one unchanged re-send per five polls, the backstop that re-attaches the view after a lock');
   t.u.dom.document.hidden = true;
   const asked = t.u.calls.length;
   await t.u.tick();

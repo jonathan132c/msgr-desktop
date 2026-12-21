@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "a7e8f55e59a65e1849457832762905c47e58e3f88a53a5ce9675c3df36aa378e",
-  "startedAt": "2026-12-21T08:25:49.959Z",
+  "sourceDigest": "eac9e4a3006c793a9f0c541414d2976a08d10247d5cd1c1978c3a4f7324b1318",
+  "startedAt": "2026-12-21T09:57:01.128Z",
   "result": "pass",
   "checks": [
     {
@@ -4751,7 +4751,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0034794, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0033492, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -5689,19 +5689,19 @@
       "pass": true,
       "observed": {
         "heldBefore": {
-          "transform": "matrix(0.0048392, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0050064, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "heldAfter": {
-          "transform": "matrix(0.0048392, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0050064, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "released": {
-          "transform": "matrix(0.211398, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.208277, 0, 0, 1, 0, 0)",
           "held": "",
           "active": "",
           "value": ""
@@ -5993,17 +5993,17 @@
       "pass": true,
       "observed": {
         "menuBefore": {
-          "transform": "matrix(0.0050062, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0049932, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "menuAfter": {
-          "transform": "matrix(0.0050062, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0049932, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "menuReleased": {
-          "transform": "matrix(0.205023, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.206592, 0, 0, 1, 0, 0)",
           "held": "",
           "expanded": "false"
         }
@@ -11687,7 +11687,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -11781,7 +11781,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -11869,7 +11869,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -11957,7 +11957,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(91, 102, 99)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -12275,7 +12275,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -12345,7 +12345,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -12415,7 +12415,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -12491,7 +12491,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -12561,7 +12561,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -12631,7 +12631,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -12949,7 +12949,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13019,7 +13019,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13089,7 +13089,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13165,7 +13165,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13235,7 +13235,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13305,7 +13305,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -13509,25 +13509,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 97,
+                  "band": 91,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 97,
+                  "band": 91,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 97,
+                  "band": 91,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 97,
+                  "band": 91,
                   "beyond": 0
                 }
               ],
@@ -13647,7 +13647,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -13723,7 +13723,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -13799,7 +13799,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -13881,7 +13881,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -13957,7 +13957,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -14033,7 +14033,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -14237,25 +14237,25 @@
                 {
                   "side": "top",
                   "at": "mid",
-                  "band": 670,
+                  "band": 669,
                   "beyond": 0
                 },
                 {
                   "side": "right",
                   "at": "mid",
-                  "band": 670,
+                  "band": 669,
                   "beyond": 0
                 },
                 {
                   "side": "bottom",
                   "at": "mid",
-                  "band": 670,
+                  "band": 669,
                   "beyond": 0
                 },
                 {
                   "side": "left",
                   "at": "mid",
-                  "band": 670,
+                  "band": 669,
                   "beyond": 0
                 }
               ],
@@ -14375,7 +14375,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -14451,7 +14451,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -14527,7 +14527,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -14609,7 +14609,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -14685,7 +14685,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -14761,7 +14761,7 @@
                   ]
                 ],
                 "padding": "0px 14px 0px 14px",
-                "outline": "none 3px 0px rgb(255, 255, 255)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   1,
                   1,
@@ -15151,7 +15151,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -15239,7 +15239,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -15327,7 +15327,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -15421,7 +15421,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -15509,7 +15509,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -15597,7 +15597,7 @@
                   ]
                 ],
                 "padding": "0px 0px 0px 0px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -17232,7 +17232,7 @@
                   ]
                 ],
                 "padding": "8px 8px 8px 8px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   0,
                   0,
@@ -18134,7 +18134,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -18348,7 +18348,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -18562,7 +18562,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -18786,7 +18786,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -19000,7 +19000,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -19214,7 +19214,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -19780,7 +19780,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -19910,7 +19910,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -20040,7 +20040,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -20180,7 +20180,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -20310,7 +20310,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -20440,7 +20440,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "solid 2px 2px rgb(242, 244, 241)",
                 "border": [
                   0,
                   0,
@@ -20867,7 +20867,7 @@
                   ]
                 ],
                 "padding": "8px 8px 8px 8px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -20961,7 +20961,7 @@
                   ]
                 ],
                 "padding": "8px 8px 8px 8px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -21055,7 +21055,7 @@
                   ]
                 ],
                 "padding": "8px 8px 8px 8px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -21159,7 +21159,7 @@
                   ]
                 ],
                 "padding": "8px 8px 8px 8px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -21253,7 +21253,7 @@
                   ]
                 ],
                 "padding": "8px 8px 8px 8px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -21347,7 +21347,7 @@
                   ]
                 ],
                 "padding": "8px 8px 8px 8px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   0,
                   0,
@@ -22249,7 +22249,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -22463,7 +22463,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -22677,7 +22677,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -22901,7 +22901,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -23115,7 +23115,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -23329,7 +23329,7 @@
                   ]
                 ],
                 "padding": "0px 16px 0px 16px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -23895,7 +23895,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -24025,7 +24025,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -24155,7 +24155,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -24295,7 +24295,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -24425,7 +24425,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -24555,7 +24555,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "solid 2px 2px rgb(20, 26, 22)",
                 "border": [
                   0,
                   0,
@@ -26302,7 +26302,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   1,
                   1,
@@ -26361,7 +26361,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   1,
                   1,
@@ -26414,7 +26414,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(238, 241, 236)",
+                "outline": "auto 1px 0px rgb(153, 200, 255)",
                 "border": [
                   1,
                   1,
@@ -26669,7 +26669,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -26728,7 +26728,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -26781,7 +26781,7 @@
                   ]
                 ],
                 "padding": "0px 12px 0px 12px",
-                "outline": "none 3px 0px rgb(20, 26, 22)",
+                "outline": "auto 1px 0px rgb(229, 151, 0)",
                 "border": [
                   1,
                   1,
@@ -35775,7 +35775,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0034794, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0033492, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -36312,19 +36312,19 @@
       },
       "held": {
         "heldBefore": {
-          "transform": "matrix(0.0048392, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0050064, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "heldAfter": {
-          "transform": "matrix(0.0048392, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0050064, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "released": {
-          "transform": "matrix(0.211398, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.208277, 0, 0, 1, 0, 0)",
           "held": "",
           "active": "",
           "value": ""
@@ -36332,17 +36332,17 @@
       },
       "menu": {
         "heldBefore": {
-          "transform": "matrix(0.0050062, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0049932, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "heldAfter": {
-          "transform": "matrix(0.0050062, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0049932, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "released": {
-          "transform": "matrix(0.205023, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.206592, 0, 0, 1, 0, 0)",
           "held": "",
           "expanded": "false"
         }
@@ -41870,7 +41870,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -41964,7 +41964,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -42052,7 +42052,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -42140,7 +42140,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(91, 102, 99)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -42458,7 +42458,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -42528,7 +42528,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -42598,7 +42598,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -42674,7 +42674,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -42744,7 +42744,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -42814,7 +42814,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -43132,7 +43132,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -43202,7 +43202,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -43272,7 +43272,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -43348,7 +43348,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -43418,7 +43418,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -43488,7 +43488,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -43692,25 +43692,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 97,
+                "band": 91,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 97,
+                "band": 91,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 97,
+                "band": 91,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 97,
+                "band": 91,
                 "beyond": 0
               }
             ],
@@ -43830,7 +43830,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -43906,7 +43906,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -43982,7 +43982,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -44064,7 +44064,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -44140,7 +44140,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -44216,7 +44216,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -44420,25 +44420,25 @@
               {
                 "side": "top",
                 "at": "mid",
-                "band": 670,
+                "band": 669,
                 "beyond": 0
               },
               {
                 "side": "right",
                 "at": "mid",
-                "band": 670,
+                "band": 669,
                 "beyond": 0
               },
               {
                 "side": "bottom",
                 "at": "mid",
-                "band": 670,
+                "band": 669,
                 "beyond": 0
               },
               {
                 "side": "left",
                 "at": "mid",
-                "band": 670,
+                "band": 669,
                 "beyond": 0
               }
             ],
@@ -44558,7 +44558,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -44634,7 +44634,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -44710,7 +44710,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -44792,7 +44792,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -44868,7 +44868,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -44944,7 +44944,7 @@
                 ]
               ],
               "padding": "0px 14px 0px 14px",
-              "outline": "none 3px 0px rgb(255, 255, 255)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 1,
                 1,
@@ -45334,7 +45334,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -45422,7 +45422,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -45510,7 +45510,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -45604,7 +45604,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -45692,7 +45692,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -45780,7 +45780,7 @@
                 ]
               ],
               "padding": "0px 0px 0px 0px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -47062,7 +47062,7 @@
                 ]
               ],
               "padding": "8px 8px 8px 8px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 0,
                 0,
@@ -47964,7 +47964,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -48178,7 +48178,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -48392,7 +48392,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -48616,7 +48616,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -48830,7 +48830,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -49044,7 +49044,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -49610,7 +49610,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -49740,7 +49740,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -49870,7 +49870,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -50010,7 +50010,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -50140,7 +50140,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -50270,7 +50270,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "solid 2px 2px rgb(242, 244, 241)",
               "border": [
                 0,
                 0,
@@ -50697,7 +50697,7 @@
                 ]
               ],
               "padding": "8px 8px 8px 8px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -50791,7 +50791,7 @@
                 ]
               ],
               "padding": "8px 8px 8px 8px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -50885,7 +50885,7 @@
                 ]
               ],
               "padding": "8px 8px 8px 8px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -50989,7 +50989,7 @@
                 ]
               ],
               "padding": "8px 8px 8px 8px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -51083,7 +51083,7 @@
                 ]
               ],
               "padding": "8px 8px 8px 8px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -51177,7 +51177,7 @@
                 ]
               ],
               "padding": "8px 8px 8px 8px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 0,
                 0,
@@ -52079,7 +52079,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -52293,7 +52293,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -52507,7 +52507,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -52731,7 +52731,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -52945,7 +52945,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -53159,7 +53159,7 @@
                 ]
               ],
               "padding": "0px 16px 0px 16px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -53725,7 +53725,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -53855,7 +53855,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -53985,7 +53985,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -54125,7 +54125,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -54255,7 +54255,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -54385,7 +54385,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "solid 2px 2px rgb(20, 26, 22)",
               "border": [
                 0,
                 0,
@@ -56124,7 +56124,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 1,
                 1,
@@ -56183,7 +56183,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 1,
                 1,
@@ -56236,7 +56236,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(238, 241, 236)",
+              "outline": "auto 1px 0px rgb(153, 200, 255)",
               "border": [
                 1,
                 1,
@@ -56491,7 +56491,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -56550,7 +56550,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
@@ -56603,7 +56603,7 @@
                 ]
               ],
               "padding": "0px 12px 0px 12px",
-              "outline": "none 3px 0px rgb(20, 26, 22)",
+              "outline": "auto 1px 0px rgb(229, 151, 0)",
               "border": [
                 1,
                 1,
