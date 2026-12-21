@@ -549,7 +549,7 @@ const quoteAuthors = createQuoteAuthors({ own: ownAci,
   store: () => openStore, members: () => chats.members(), profileName: shownName });
 const call = composeCall({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync', members: () => chats.members(), // Voice calls (MSGR-15.9-DESKTOP; call-compose.ts)
   blocked: (aci) => { const c = link.context(); return !openStore || c.state !== 'ready-for-initial-sync' || blockedDirect({ ctx: c, store: openStore }, aci); }, send: (aci, doc) => messages.callSignal(aci, doc),
-  devices: callDevices, window: () => mainWindow, allowed: () => protection.revealAllowed(), turn: httpsTurn(observingCompat(httpsAuthed(deliveryOrigin, 20_000, turnResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)), () => deviceAuth(), Date.now) });
+  devices: callDevices, window: () => mainWindow, allowed: () => protection.revealAllowed(), redacted: (m) => screenshots.redactedMember(m), screenLocked: () => protection.reasons().locked, open: () => void openWindow(), turn: httpsTurn(observingCompat(httpsAuthed(deliveryOrigin, 20_000, turnResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)), () => deviceAuth(), Date.now) });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
@@ -611,7 +611,7 @@ async function openWindow(pending?: Promise<number>): Promise<void> {
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   bindWindow(mainWindow, protection); // Keep media protected until the window shows.
   mainWindow.on('focus', () => { void conversationDisbands.sync(); });
-  mainWindow.on('closed', () => { mainWindow = null; call.end(); }); // MSGR-15.9: no card left to end it, so the hidden call host goes too
+  mainWindow.on('closed', () => { mainWindow = null; call.windowClosed(); }); // MSGR-15.9: no card left to end it, so the hidden call host goes too (MSGR-15.13: a RINGING call goes to the OS notification instead)
   void mainWindow.loadURL(entrypoint);
 }
 void app.whenReady().then(async () => {

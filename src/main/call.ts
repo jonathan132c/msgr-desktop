@@ -24,6 +24,11 @@ import { relayCandidates, secureSdp, type CallCandidate, type CallDocument, type
  * offer was accepted for sending (`calling`) and stops it before the peer's answer is applied (so before any call audio can
  * arrive); the host's destruction ends it on every other exit. `ringback` in the view is true only while the host ACKNOWLEDGED the
  * tone for the current `calling` generation (a request alone never claims playback), and nothing restarts it after `calling`.
+ * MSGR-15.13-DESKTOP: the optional `ring` port hears ONLY the transitions of an incoming call: a RingEvent (token = the call's generation)
+ * on entering `ringing`, null on the first exit from it (accept, decline, timeout, peer hang-up, unlink, failure); a throwing port never
+ * changes the call. The token never leaves the main process (CallView and call.status are unchanged): acceptRing / declineRing act only
+ * for the CURRENT ringing token (a stale notification action is inert) and delegate to accept() / end(), so the refOf re-check and the
+ * secureSdp gate stay the only gates and a decline still sends exactly one hangup (call-ring.ts owns the OS notification).
  */
 export const offerTimeoutMs = 60_000, connectTimeoutMs = 30_000, reconnectWindowMs = 15_000, staleOfferMs = 60_000;
 /** The callIds already answered busy during THIS call (oldest forgotten first); cleared when the call ends. */
@@ -62,7 +67,11 @@ export interface CallLeg {
   /** Synchronous: the host is gone (process destroyed) when it returns. */
   stop(): void;
 }
+/** MSGR-15.13-DESKTOP: an incoming call began ringing. `token` is the call's generation: it names THIS ring for acceptRing / declineRing. */
+export type RingEvent = Readonly<{ token: number; peerRef: string; video: boolean }>;
 export interface CallPorts {
+  /** MSGR-15.13-DESKTOP: a RingEvent on entering `ringing`, null on the first exit from it. Optional; a throw is swallowed. */
+  ring?(event: RingEvent | null): void;
   now(): number;
   timer(fn: () => void, ms: number): () => void;
   uuid(): string;
@@ -84,6 +93,10 @@ export interface Call {
   place(rowRef: string, options?: { video?: boolean }): Promise<boolean>;
   accept(): Promise<boolean>;
   end(): boolean;
+  /** MSGR-15.13-DESKTOP: accept() only while `token` is the current ringing incoming call; anything else is false and changes nothing. */
+  acceptRing(token: number): Promise<boolean>;
+  /** MSGR-15.13-DESKTOP: end() (ONE hangup) only while `token` is the current ringing incoming call; anything else is false. */
+  declineRing(token: number): boolean;
   mute(on: boolean): Promise<boolean>;
   /** MSGR-15.10-DESKTOP: this call's camera on / off (video calls, while connecting / in-call / reconnecting); true = answered, see view().camera. */
   camera(on: boolean): Promise<boolean>;
@@ -117,9 +130,13 @@ export function createCall(ports: CallPorts): Call {
       }
     } finally { applying = false; }
   };
+  const ring = (event: RingEvent | null) => { try { ports.ring?.(event); } catch { /* a ring port never changes the call */ } };
   const set = (next: CallState, why: CallEndReason | '' = '') => {
     if (next === state && why === reason) return;
+    const was = state;
     state = next; reason = why; revision++;
+    if (next === 'ringing' && was !== 'ringing') ring(Object.freeze({ token: generation, peerRef, video }));
+    else if (was === 'ringing' && next !== 'ringing') ring(null);
   };
   const clearTimer = () => { cancelTimer?.(); cancelTimer = null; };
   const arm = (ms: number, fire: () => void) => { clearTimer(); const g = generation; cancelTimer = ports.timer(() => { if (g === generation) fire(); }, ms); };
@@ -195,8 +212,8 @@ export function createCall(ports: CallPorts): Call {
   }
   const idleLike = () => state === 'idle' || state === 'ended' || state === 'unlinked';
 
-  return Object.freeze({
-    view: (): CallView => Object.freeze({ state: state === 'idle' && !ports.linked() ? 'unlinked' : state, reason, peerRef, incoming, muted, ringback, revision,
+  const api: Call = Object.freeze({
+    view:(): CallView => Object.freeze({ state: state === 'idle' && !ports.linked() ? 'unlinked' : state, reason, peerRef, incoming, muted, ringback, revision,
       video, camera, remoteVideo, cameraRef }),
     async place(rowRef: string, options?: { video?: boolean }): Promise<boolean> {
       if (!(idleLike() || (retryable.has(state) && !incoming)) || !ports.linked()) return false;
@@ -235,6 +252,8 @@ export function createCall(ports: CallPorts): Call {
       if (state === 'ended') { set('idle'); peerRef = ''; return true; }
       return false;
     },
+    acceptRing: (token: number): Promise<boolean> => (token === generation && state === 'ringing' && incoming ? api.accept() : Promise.resolve(false)),
+    declineRing: (token: number): boolean => (token === generation && state === 'ringing' && incoming ? api.end() : false),
     async mute(on: boolean): Promise<boolean> {
       if (!leg || !(state === 'connecting' || state === 'in-call' || state === 'signaling-reconnecting')) return false;
       try { await leg.mute(on); } catch { return false; }
@@ -298,4 +317,5 @@ export function createCall(ports: CallPorts): Call {
     },
     unlinked(): void { if (live.has(state) || retryable.has(state)) finish('unlinked'); },
   });
+  return api;
 }

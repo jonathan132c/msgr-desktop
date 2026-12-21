@@ -1,0 +1,460 @@
+# MSGR-15.13-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 1df48c7 (git archive), overlaid with ONLY these test files: test/call-ring.test.mjs, test/call-ring-ui.test.mjs, test/fixtures/calls/ring.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-15\.13  test/call-ring.test.mjs test/call-ring-ui.test.mjs   (exit 1)
+# Red set (25, each an ERR_ASSERTION, none cancelled): MSGR-15.13 AC1a; MSGR-15.13 AC1b; MSGR-15.13 AC1c; MSGR-15.13 AC1d; MSGR-15.13 AC1e; MSGR-15.13 AC1f; MSGR-15.13 AC1g; MSGR-15.13 AC1h; MSGR-15.13 AC1i; MSGR-15.13 AC1j; MSGR-15.13 AC1k; MSGR-15.13 AC1l; MSGR-15.13 AC1m; MSGR-15.13 AC1n; MSGR-15.13 AC1o; MSGR-15.13 AC1p; MSGR-15.13 AC1q; MSGR-15.13 AC2a; MSGR-15.13 AC2b; MSGR-15.13 AC2c; MSGR-15.13 AC2d; MSGR-15.13 AC2e; MSGR-15.13 AC2f; MSGR-15.13 AC2g; MSGR-15.13 AC2h.
+# Outside the red set, green before and after: R1 (the card's Accept answers once and Decline sends one hangup, the state machine alone), R2 (CallView, the state words and the call.* channels unchanged), R8 (closing the window during a connected call hangs up exactly once).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-15-13.mjs.
+✖ MSGR-15.13 AC1n the running fixture rings once: the card shows Accept / Decline, no notification, and #call-live says it ONCE across polls and a replayed offer (0.841541ms)
+✖ MSGR-15.13 AC1o an Answer from the notification answers the same call: the card moves to connecting with Mute, and the notification is closed (0.207458ms)
+✖ MSGR-15.13 AC1p the card's Accept or Decline closes the notification, and a Decline there is the one hangup (0.195375ms)
+✖ MSGR-15.13 AC1q a mic-denied Answer leaves Accept on the card, and the second ring of another call is announced as its own (0.184209ms)
+✖ MSGR-15.13 AC1a a ring while the workspace window is shown and focused is the card alone: no OS notification, the call is ringing and incoming (0.959833ms)
+✖ MSGR-15.13 AC1b a ring with the window hidden makes exactly ONE notification, and no second one for a replay, a refocus or a second hide (0.218042ms)
+✖ MSGR-15.13 AC1c a ring with the window minimized makes exactly ONE notification, and no second one for a replay, a refocus or a second hide (0.170417ms)
+✖ MSGR-15.13 AC1d a ring with the window unfocused makes exactly ONE notification, and no second one for a replay, a refocus or a second hide (0.142042ms)
+✖ MSGR-15.13 AC1m a video call says so, in the generic title-only form too (0.178208ms)
+✖ MSGR-15.13 AC1e a running process with NO workspace window (closed to the dock, a tray with no window) rings once (0.137542ms)
+✖ MSGR-15.13 AC1f closing the window while a call rings hands the ring to ONE notification: no hangup, still ringing; one already shown makes no second (0.15825ms)
+✖ MSGR-15.13 AC1g the notification offers Answer and Decline where the platform has actions; elsewhere a click opens the card; both Electron action shapes work (0.17525ms)
+✖ MSGR-15.13 AC1h Answer brings the existing window forward BEFORE the answer: restore / show / focus, or open when closed, never a second window; one answer, notification closed (0.185375ms)
+✖ MSGR-15.13 AC1i Answer is refused whole when the ring is stale, over, or no longer eligible; a denied microphone leaves Accept on the card (0.207125ms)
+✖ MSGR-15.13 AC1j Decline sends ONE hangup (no reason), also after a double action or the card's Decline; the notification is closed (0.147333ms)
+✖ MSGR-15.13 AC1k timeout, decline, dismissal and the peer hanging up stay distinct: only a decline sends (0.575708ms)
+✖ MSGR-15.13 AC2a nothing in src claims a push wake or a ring while the app is closed (18.99825ms)
+✖ MSGR-15.13 AC2b an offer delivered at launch that is older than the stale bound (or dated in the future) is a missed call: no ring, no notification, no busy (0.165334ms)
+✖ MSGR-15.13 AC2c before-quit latches the ringer off: the shown notification is closed and no later ring makes one; the wiring is in call-compose.ts (0.099292ms)
+✖ MSGR-15.13 AC2d the docs say it rings only while the app runs, with no push wake, and claim nothing more (1.625917ms)
+✖ MSGR-15.13 AC2e a replayed offer is one notification; a second call is busy with no notification of its own and the first still answers; the options hold no identity or SDP (0.582792ms)
+✖ MSGR-15.13 AC2f an expired ring closes its notification, so no caller name lingers, and a late Answer sends nothing (0.109666ms)
+✖ MSGR-15.13 AC2g a locked or protected chat, a locked screen, or any doubt shows only the generic copy; an unlisted chat shows nothing; no extra field; nothing logs (0.137083ms)
+✖ MSGR-15.13 AC2h the contract record owns nothing and its claims are the code's (2.106209ms)
+✖ MSGR-15.13 AC1l the production wiring: call-compose builds the call through withRinging; main.ts routes the closed window to windowClosed and passes the lock rules (0.555875ms)
+✔ MSGR-15.13 R1 the card's Accept answers once and its Decline sends one hangup (the state machine alone, no ring) (1.145875ms)
+✔ MSGR-15.13 R2 CallView, the state words and the call.* channels are unchanged: no new capability, no token (0.100125ms)
+✔ MSGR-15.13 R8 closing the window during a connected call still hangs up exactly once (0.2195ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 3
+ℹ fail 25
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 102.650291
+
+✖ failing tests:
+
+test at test/call-ring-ui.test.mjs:26:1
+✖ MSGR-15.13 AC1n the running fixture rings once: the card shows Accept / Decline, no notification, and #call-live says it ONCE across polls and a replayed offer (0.841541ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async ui (file://<base>/test/call-ring-ui.test.mjs:16:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring-ui.test.mjs:27:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring-ui.test.mjs:37:1
+✖ MSGR-15.13 AC1o an Answer from the notification answers the same call: the card moves to connecting with Mute, and the notification is closed (0.207458ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async ui (file://<base>/test/call-ring-ui.test.mjs:16:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring-ui.test.mjs:38:22)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring-ui.test.mjs:50:1
+✖ MSGR-15.13 AC1p the card's Accept or Decline closes the notification, and a Decline there is the one hangup (0.195375ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async ui (file://<base>/test/call-ring-ui.test.mjs:16:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring-ui.test.mjs:51:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring-ui.test.mjs:66:1
+✖ MSGR-15.13 AC1q a mic-denied Answer leaves Accept on the card, and the second ring of another call is announced as its own (0.184209ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async ui (file://<base>/test/call-ring-ui.test.mjs:16:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring-ui.test.mjs:67:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:20:1
+✖ MSGR-15.13 AC1a a ring while the workspace window is shown and focused is the card alone: no OS notification, the call is ringing and incoming (0.959833ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:21:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:29:3
+✖ MSGR-15.13 AC1b a ring with the window hidden makes exactly ONE notification, and no second one for a replay, a refocus or a second hide (0.218042ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:30:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:29:3
+✖ MSGR-15.13 AC1c a ring with the window minimized makes exactly ONE notification, and no second one for a replay, a refocus or a second hide (0.170417ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:30:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:29:3
+✖ MSGR-15.13 AC1d a ring with the window unfocused makes exactly ONE notification, and no second one for a replay, a refocus or a second hide (0.142042ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:30:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:44:1
+✖ MSGR-15.13 AC1m a video call says so, in the generic title-only form too (0.178208ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:45:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:54:1
+✖ MSGR-15.13 AC1e a running process with NO workspace window (closed to the dock, a tray with no window) rings once (0.137542ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:55:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:60:1
+✖ MSGR-15.13 AC1f closing the window while a call rings hands the ring to ONE notification: no hangup, still ringing; one already shown makes no second (0.15825ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:61:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:80:1
+✖ MSGR-15.13 AC1g the notification offers Answer and Decline where the platform has actions; elsewhere a click opens the card; both Electron action shapes work (0.17525ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:81:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:104:1
+✖ MSGR-15.13 AC1h Answer brings the existing window forward BEFORE the answer: restore / show / focus, or open when closed, never a second window; one answer, notification closed (0.185375ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:106:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:121:1
+✖ MSGR-15.13 AC1i Answer is refused whole when the ring is stale, over, or no longer eligible; a denied microphone leaves Accept on the card (0.207125ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:122:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:164:1
+✖ MSGR-15.13 AC1j Decline sends ONE hangup (no reason), also after a double action or the card's Decline; the notification is closed (0.147333ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:165:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:184:1
+✖ MSGR-15.13 AC1k timeout, decline, dismissal and the peer hanging up stay distinct: only a decline sends (0.575708ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:185:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:201:1
+✖ MSGR-15.13 AC2a nothing in src claims a push wake or a ring while the app is closed (18.99825ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:209:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:213:1
+✖ MSGR-15.13 AC2b an offer delivered at launch that is older than the stale bound (or dated in the future) is a missed call: no ring, no notification, no busy (0.165334ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:215:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:222:1
+✖ MSGR-15.13 AC2c before-quit latches the ringer off: the shown notification is closed and no later ring makes one; the wiring is in call-compose.ts (0.099292ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:223:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:238:1
+✖ MSGR-15.13 AC2d the docs say it rings only while the app runs, with no push wake, and claim nothing more (1.625917ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /ring only while the (app|process) runs/. Input:
+  
+  '@AGENTS.md\n' +
+    '\n' +
+    '# msgr-desktop\n' +
+    '\n' +
+    'Messenger Desktop: an Electron/TypeScript linked-device client for macOS 13+, Windows 10/11 and Linux. It is currently a sandboxed, local-only shell window with a hardened main process; the renderer has no Node, network or file authority, and its only privileged surface is the reviewed, typed IPC capability registry (boundary.status, MSGR-12.1-DESKTOP; link status/new code, MSGR-12.6-DESKTOP; diagnostics consent, MSGR-16.15-DESKTOP; signed-update status/install, MSGR-16.17-DESKTOP; Settings > Linked devices view/unlink confirm, MSGR-12.9-DESKTOP; idle-expiry status, MSGR-12.10-DESKTOP; delivery status, MSGR-12.12-DESKTOP; synced conversation list, MSGR-12.7-DESKTOP; chat list rows and New message, MSGR-13.2-DESKTOP; on-device search and the transcript a result opens, MSGR-13.3-DESKTOP; multi-chat column layout restore/save, MSGR-13.8-DESKTOP; chat folders, MSGR-13.4-DESKTOP; the confirmed folder delete\'s five-second Undo, MSGR-13.5-DESKTOP; the message requests list and Accept, MSGR-13.6-DESKTOP; the composer\'s send and per-chat drafts, MSGR-14.1-DESKTOP; encrypted attachments by opaque refs, MSGR-14.10-DESKTOP; an image attachment\'s protected thumbnail, MSGR-14.20-DESKTOP; the image viewer\'s protected picture, MSGR-14.11-DESKTOP; the inline GIF player\'s protected frames, MSGR-14.12-DESKTOP; opening a message link in the OS default browser, MSGR-14.15-DESKTOP; marking the active chat read, MSGR-14.2-DESKTOP; the composer\'s typing report and the typing indicator, MSGR-14.3-DESKTOP; editing an own message within 24 hours, MSGR-14.6-DESKTOP; quoted replies widen messages.send / messages.list, MSGR-14.4-DESKTOP; a direct chat\'s safety number, Mark as verified and Accept of a changed one, MSGR-15.2-DESKTOP; launch routing and the username claim of onboarding, MSGR-12.13-DESKTOP; the chat row menu\'s Pin / Unpin and Delete (this device only), MSGR-13.7-DESKTOP; the composer\'s Generate preview / Remove and a stored link preview card, MSGR-14.16-DESKTOP; reacting to a message, MSGR-14.5-DESKTOP; pinning a message and the pinned banner, MSGR-14.8-DESKTOP; a chat\'s disappearing-message timer and the default for new chats, MSGR-14.9-DESKTOP; Report on a direct message request, MSGR-15.8-DESKTOP; Delete for me of one message, MSGR-14.7-DESKTOP; Settings > Username view / change / copy / reset of its opaque link and QR, MSGR-16.4-DESKTOP; Block / Unblock of a direct chat or request, MSGR-15.7-DESKTOP; Settings > Help and About\'s app version and fixed license link, MSGR-16.12-DESKTOP; Settings > Secure backups\' phone-synced status, read-only, MSGR-16.9-DESKTOP; this computer\'s System / Light / Dark appearance restore/save, MSGR-16.5-DESKTOP; received voice notes\' play / pause / speed / stop / status, MSGR-14.24-DESKTOP; recording and sending a voice note with the chosen microphone, MSGR-14.13-DESKTOP; the Stories list and its local Settings > Privacy switch, MSGR-23.4-DESKTOP; the story viewer\'s row, story, local viewed mark, protected photo and link, MSGR-23.13-DESKTOP; a video story\'s private playback (stories.video / frame / playback), MSGR-23.25-DESKTOP; Settings > Privacy\'s four synced settings, MSGR-16.1-DESKTOP; the next in-window reaction notification, MSGR-19.6-DESKTOP; editing and publishing this account\'s own encrypted profile, MSGR-15.1-DESKTOP; creating a group of picker contacts and a group chat\'s info / edit, MSGR-15.3-DESKTOP; a group\'s members, admin-only roles / removal / permissions and Leave group, MSGR-15.4-DESKTOP; the contact profile, whose profiles.view answer is widened with the peer\'s profile name and username, MSGR-18.3-DESKTOP; posting a text story to My story, MSGR-23.20-DESKTOP; posting a photo or video story (picked by the main process\'s own OS dialog, a photo sanitized, a video of at most 30 seconds, a caption of at most 200 characters), MSGR-23.21-DESKTOP; saving a custom list of accepted direct chats and posting a story to just that list, MSGR-23.22-DESKTOP; posting a story to a group this account is an active member of as ONE group send naming its groupId, MSGR-23.10-DESKTOP; an admin disbanding a group from its details panel, MSGR-33.5-DESKTOP; adding members to a group, MSGR-15.6-DESKTOP; a group\'s invite link (Create / Reset / Turn off, the admin-approval switch, Approve / Refuse of a pending joiner) and Join with link, MSGR-15.5-DESKTOP; Settings > Calls\' microphone, speaker and camera pickers, MSGR-15.14-DESKTOP; placing, answering, muting and ending a 1:1 voice call and its card\'s state and peer, MSGR-15.9-DESKTOP; Video call, this call\'s camera toggle / switch and the reported video area, MSGR-15.10-DESKTOP; a direct contact\'s private nickname, nicknames.status / nicknames.set, MSGR-18.6-DESKTOP; a group\'s photo shown in the chat row, the header and Group info, and a PNG photo accepted when one is set, groups.avatar, MSGR-6.15-DESKTOP). The main process holds an encrypted device store whose key is wrapped by the OS secret store (MSGR-12.4-DESKTOP). The first screen links the computer to the phone by QR (MSGR-12.6-DESKTOP), ending at an encrypted linked identity in `ready-for-initial-sync`, after which the main process publishes and rotates prekeys (MSGR-12.5-DESKTOP) and, over the one authenticated socket, persists-then-acknowledges pushed ciphertext envelopes and flushes an encrypted outbox of already-encrypted sends (MSGR-12.12-DESKTOP). Once linked it imports the phone\'s initial state (contacts/discovery matches, groups, conversation list, account settings) once, over an own-device libsignal session, into the encrypted store, and lists the conversations read-only (MSGR-12.7-DESKTOP). When the phone consents, it then imports the phone\'s encrypted history archive: all text and the media of the last 45 days, over the link session\'s one-time key (MSGR-12.8-DESKTOP). It sends and receives encrypted 1:1 text over peer libsignal sessions, sends and receives group text over sender keys (PUT /v1/groups/:id/messages), and keeps per-chat drafts synced to this account\'s other computers (MSGR-14.1-DESKTOP). An accepted group text or attachment sent here also reaches this account\'s other devices as msgr-ios\'s published group sentSync (the phone shows it), and the phone\'s own group texts show here in the held group\'s chat (MSGR-6.20-DESKTOP). It sends and receives encrypted 1:1 and group attachments up to 100 MiB (picker, drag/drop, paste; a group image uploads once and goes as ONE sender-key batch, MSGR-6.13-DESKTOP) over the published MSGR-5.5-IOS chunked AEAD and the MSGR-5.1-SERVER object store, saving plaintext only on an explicit Save (MSGR-14.10-DESKTOP). A JPEG or PNG is stripped of its Exif/GPS and other metadata in an isolated media-decoder process before it is sealed, and images show an inline thumbnail, derived from the sanitized image only, that is never revealed while the window is hidden, the screen is locked or the computer is unlinked (MSGR-14.20-DESKTOP). A thumbnail opens the zoomable image viewer (wheel / pinch zoom, arrow-key previous / next, Esc to close with focus return), whose picture is decoded on demand in the same isolated worker under the same protection (MSGR-14.11-DESKTOP). A GIF is sanitized in the same worker (comments, plain text, XMP and other application blocks dropped) before it is sealed, and plays inline and loops as it says, pausing while the window is hidden and never autoplaying while the OS asks for reduced motion (MSGR-14.12-DESKTOP). It applies peers\' delivery/read receipts to its own messages, acknowledges received texts with delivery receipts, and marks the active chat read (a read receipt only with the synced read-receipts setting on, MSGR-14.2-DESKTOP). It shows and sends privacy-gated typing indicators (MSGR-14.3-DESKTOP), and a direct chat\'s row in the chat list says "typing" while its peer types (MSGR-22.5-DESKTOP); a group chat\'s row says who is typing ("Ines is typing", "Ines and Jonas are typing", "3 people are typing") and this computer\'s own typing in a group reaches its members (MSGR-22.3-DESKTOP). It edits this account\'s own messages for 24 hours (the menu on an own bubble, or Up in the empty composer), sends the published content-schema `edit` to the peer and the sentSync edit to its own devices, and applies peers\' and the phone\'s edits in place (MSGR-14.6-DESKTOP). It deletes any message for this account after a confirm (the row\'s Delete for me action or the message menus), removing it here and syncing the published deleteSync to its own devices only (the other people keep their copy), and applies the phone\'s deletes; no redelivered, replayed or re-imported copy comes back (MSGR-14.7-DESKTOP). It sends and shows quoted replies (MSGR-14.4-DESKTOP). It reacts to messages with the six-emoji row or the full picker (a row\'s hover React action, right-click or press-and-hold), sends the published content-schema `reaction` to the peer and the sentSync reaction to its own devices, and shows peers\' and the phone\'s reactions as chips (MSGR-14.5-DESKTOP); a peer\'s reaction to this account\'s own message is notified as an OS notification while the window is unfocused, or as the in-window toast while it is focused on another chat (MSGR-19.6-DESKTOP). It pins up to three messages per chat (the message menu\'s Pin / Unpin; a fourth only by an explicitly confirmed replacement of the oldest), sends the published content-schema `pin` to the peer and the sentSync pin to its own devices, and shows the chat\'s pins in the header banner, whose activation opens the pinned message (MSGR-14.8-DESKTOP). It builds private link previews only on the sending computer, automatically once composing pauses or on an explicit Generate preview (MSGR-14.27-DESKTOP; the synced setting stays the consent gate), through a validated main-process fetch read as text in the isolated media worker, and shows received cards from storage only (MSGR-14.16-DESKTOP). It shows a direct contact\'s 60-digit safety number and QR (for the phone to scan; no desktop cam'... 536377 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:240:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '@AGENTS.md\n\n# msgr-desktop\n\nMessenger Desktop: an Electron/TypeScript linked-device client for macOS 13+, Windows 10/11 and Linux. It is currently a sandboxed, local-only shell window with a hardened main process; the renderer has no Node, network or file authority, and its only privileged surface is the reviewed, typed IPC capability registry (boundary.status, MSGR-12.1-DESKTOP; link status/new code, MSGR-12.6-DESKTOP; diagnostics consent, MSGR-16.15-DESKTOP; signed-update status/install, MSGR-16.17-DESKTOP; Settings > Linked devices view/unlink confirm, MSGR-12.9-DESKTOP; idle-expiry status, MSGR-12.10-DESKTOP; delivery status, MSGR-12.12-DESKTOP; synced conversation list, MSGR-12.7-DESKTOP; chat list rows and New message, MSGR-13.2-DESKTOP; on-device search and the transcript a result opens, MSGR-13.3-DESKTOP; multi-chat column layout restore/save, MSGR-13.8-DESKTOP; chat folders, MSGR-13.4-DESKTOP; the confirmed folder delete\'s five-second Undo, MSGR-13.5-DESKTOP; the message requests list and Accept, MSGR-13.6-DESKTOP; the composer\'s send and per-chat drafts, MSGR-14.1-DESKTOP; encrypted attachments by opaque refs, MSGR-14.10-DESKTOP; an image attachment\'s protected thumbnail, MSGR-14.20-DESKTOP; the image viewer\'s protected picture, MSGR-14.11-DESKTOP; the inline GIF player\'s protected frames, MSGR-14.12-DESKTOP; opening a message link in the OS default browser, MSGR-14.15-DESKTOP; marking the active chat read, MSGR-14.2-DESKTOP; the composer\'s typing report and the typing indicator, MSGR-14.3-DESKTOP; editing an own message within 24 hours, MSGR-14.6-DESKTOP; quoted replies widen messages.send / messages.list, MSGR-14.4-DESKTOP; a direct chat\'s safety number, Mark as verified and Accept of a changed one, MSGR-15.2-DESKTOP; launch routing and the username claim of onboarding, MSGR-12.13-DESKTOP; the chat row menu\'s Pin / Unpin and Delete (this device only), MSGR-13.7-DESKTOP; the composer\'s Generate preview / Remove and a stored link preview card, MSGR-14.16-DESKTOP; reacting to a message, MSGR-14.5-DESKTOP; pinning a message and the pinned banner, MSGR-14.8-DESKTOP; a chat\'s disappearing-message timer and the default for new chats, MSGR-14.9-DESKTOP; Report on a direct message request, MSGR-15.8-DESKTOP; Delete for me of one message, MSGR-14.7-DESKTOP; Settings > Username view / change / copy / reset of its opaque link and QR, MSGR-16.4-DESKTOP; Block / Unblock of a direct chat or request, MSGR-15.7-DESKTOP; Settings > Help and About\'s app version and fixed license link, MSGR-16.12-DESKTOP; Settings > Secure backups\' phone-synced status, read-only, MSGR-16.9-DESKTOP; this computer\'s System / Light / Dark appearance restore/save, MSGR-16.5-DESKTOP; received voice notes\' play / pause / speed / stop / status, MSGR-14.24-DESKTOP; recording and sending a voice note with the chosen microphone, MSGR-14.13-DESKTOP; the Stories list and its local Settings > Privacy switch, MSGR-23.4-DESKTOP; the story viewer\'s row, story, local viewed mark, protected photo and link, MSGR-23.13-DESKTOP; a video story\'s private playback (stories.video / frame / playback), MSGR-23.25-DESKTOP; Settings > Privacy\'s four synced settings, MSGR-16.1-DESKTOP; the next in-window reaction notification, MSGR-19.6-DESKTOP; editing and publishing this account\'s own encrypted profile, MSGR-15.1-DESKTOP; creating a group of picker contacts and a group chat\'s info / edit, MSGR-15.3-DESKTOP; a group\'s members, admin-only roles / removal / permissions and Leave group, MSGR-15.4-DESKTOP; the contact profile, whose profiles.view answer is widened with the peer\'s profile name and username, MSGR-18.3-DESKTOP; posting a text story to My story, MSGR-23.20-DESKTOP; posting a photo or video story (picked by the main process\'s own OS dialog, a photo sanitized, a video of at most 30 seconds, a caption of at most 200 characters), MSGR-23.21-DESKTOP; saving a custom list of accepted direct chats and posting a story to just that list, MSGR-23.22-DESKTOP; posting a story to a group this account is an active member of as ONE group send naming its groupId, MSGR-23.10-DESKTOP; an admin disbanding a group from its details panel, MSGR-33.5-DESKTOP; adding members to a group, MSGR-15.6-DESKTOP; a group\'s invite link (Create / Reset / Turn off, the admin-approval switch, Approve / Refuse of a pending joiner) and Join with link, MSGR-15.5-DESKTOP; Settings > Calls\' microphone, speaker and camera pickers, MSGR-15.14-DESKTOP; placing, answering, muting and ending a 1:1 voice call and its card\'s state and peer, MSGR-15.9-DESKTOP; Video call, this call\'s camera toggle / switch and the reported video area, MSGR-15.10-DESKTOP; a direct contact\'s private nickname, nicknames.status / nicknames.set, MSGR-18.6-DESKTOP; a group\'s photo shown in the chat row, the header and Group info, and a PNG photo accepted when one is set, groups.avatar, MSGR-6.15-DESKTOP). The main process holds an encrypted device store whose key is wrapped by the OS secret store (MSGR-12.4-DESKTOP). The first screen links the computer to the phone by QR (MSGR-12.6-DESKTOP), ending at an encrypted linked identity in `ready-for-initial-sync`, after which the main process publishes and rotates prekeys (MSGR-12.5-DESKTOP) and, over the one authenticated socket, persists-then-acknowledges pushed ciphertext envelopes and flushes an encrypted outbox of already-encrypted sends (MSGR-12.12-DESKTOP). Once linked it imports the phone\'s initial state (contacts/discovery matches, groups, conversation list, account settings) once, over an own-device libsignal session, into the encrypted store, and lists the conversations read-only (MSGR-12.7-DESKTOP). When the phone consents, it then imports the phone\'s encrypted history archive: all text and the media of the last 45 days, over the link session\'s one-time key (MSGR-12.8-DESKTOP). It sends and receives encrypted 1:1 text over peer libsignal sessions, sends and receives group text over sender keys (PUT /v1/groups/:id/messages), and keeps per-chat drafts synced to this account\'s other computers (MSGR-14.1-DESKTOP). An accepted group text or attachment sent here also reaches this account\'s other devices as msgr-ios\'s published group sentSync (the phone shows it), and the phone\'s own group texts show here in the held group\'s chat (MSGR-6.20-DESKTOP). It sends and receives encrypted 1:1 and group attachments up to 100 MiB (picker, drag/drop, paste; a group image uploads once and goes as ONE sender-key batch, MSGR-6.13-DESKTOP) over the published MSGR-5.5-IOS chunked AEAD and the MSGR-5.1-SERVER object store, saving plaintext only on an explicit Save (MSGR-14.10-DESKTOP). A JPEG or PNG is stripped of its Exif/GPS and other metadata in an isolated media-decoder process before it is sealed, and images show an inline thumbnail, derived from the sanitized image only, that is never revealed while the window is hidden, the screen is locked or the computer is unlinked (MSGR-14.20-DESKTOP). A thumbnail opens the zoomable image viewer (wheel / pinch zoom, arrow-key previous / next, Esc to close with focus return), whose picture is decoded on demand in the same isolated worker under the same protection (MSGR-14.11-DESKTOP). A GIF is sanitized in the same worker (comments, plain text, XMP and other application blocks dropped) before it is sealed, and plays inline and loops as it says, pausing while the window is hidden and never autoplaying while the OS asks for reduced motion (MSGR-14.12-DESKTOP). It applies peers\' delivery/read receipts to its own messages, acknowledges received texts with delivery receipts, and marks the active chat read (a read receipt only with the synced read-receipts setting on, MSGR-14.2-DESKTOP). It shows and sends privacy-gated typing indicators (MSGR-14.3-DESKTOP), and a direct chat\'s row in the chat list says "typing" while its peer types (MSGR-22.5-DESKTOP); a group chat\'s row says who is typing ("Ines is typing", "Ines and Jonas are typing", "3 people are typing") and this computer\'s own typing in a group reaches its members (MSGR-22.3-DESKTOP). It edits this account\'s own messages for 24 hours (the menu on an own bubble, or Up in the empty composer), sends the published content-schema `edit` to the peer and the sentSync edit to its own devices, and applies peers\' and the phone\'s edits in place (MSGR-14.6-DESKTOP). It deletes any message for this account after a confirm (the row\'s Delete for me action or the message menus), removing it here and syncing the published deleteSync to its own devices only (the other people keep their copy), and applies the phone\'s deletes; no redelivered, replayed or re-imported copy comes back (MSGR-14.7-DESKTOP). It sends and shows quoted replies (MSGR-14.4-DESKTOP). It reacts to messages with the six-emoji row or the full picker (a row\'s hover React action, right-click or press-and-hold), sends the published content-schema `reaction` to the peer and the sentSync reaction to its own devices, and shows peers\' and the phone\'s reactions as chips (MSGR-14.5-DESKTOP); a peer\'s reaction to this account\'s own message is notified as an OS notification while the window is unfocused, or as the in-window toast while it is focused on another chat (MSGR-19.6-DESKTOP). It pins up to three messages per chat (the message menu\'s Pin / Unpin; a fourth only by an explicitly confirmed replacement of the oldest), sends the published content-schema `pin` to the peer and the sentSync pin to its own devices, and shows the chat\'s pins in the header banner, whose activation opens the pinned message (MSGR-14.8-DESKTOP). It builds private link previews only on the sending computer, automatically once composing pauses or on an explicit Generate preview (MSGR-14.27-DESKTOP; the synced setting stays the consent gate), through a validated main-process fetch read as text in the isolated media worker, and shows received cards from storage only (MSGR-14.16-DESKTOP). It shows a direct contact\'s 60-digit safety number and QR (for the phone to scan; no desktop cam'... 536377 more characters,
+    expected: /ring only while the (app|process) runs/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:249:1
+✖ MSGR-15.13 AC2e a replayed offer is one notification; a second call is busy with no notification of its own and the first still answers; the options hold no identity or SDP (0.582792ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:250:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:267:1
+✖ MSGR-15.13 AC2f an expired ring closes its notification, so no caller name lingers, and a late Answer sends nothing (0.109666ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:268:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:278:1
+✖ MSGR-15.13 AC2g a locked or protected chat, a locked screen, or any doubt shows only the generic copy; an unlisted chat shows nothing; no extra field; nothing logs (0.137083ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)
+      at ringRig (file://<base>/test/fixtures/calls/ring.mjs:51:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:286:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:306:1
+✖ MSGR-15.13 AC2h the contract record owns nothing and its claims are the code's (2.106209ms)
+  AssertionError [ERR_ASSERTION]: contracts/msgr-15-13-desktop.yaml exists
+      at TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:308:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-ring.test.mjs:322:1
+✖ MSGR-15.13 AC1l the production wiring: call-compose builds the call through withRinging; main.ts routes the closed window to windowClosed and passes the lock rules (0.555875ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /withRinging\(createCall,/. Input:
+  
+  "import { BrowserWindow, MessageChannelMain, WebContentsView, session, systemPreferences } from 'electron';\n" +
+    "import { randomUUID } from 'node:crypto';\n" +
+    "import { createCall, type Call, type CallPorts } from './call.js';\n" +
+    "import type { CallDevices } from './call-devices.js';\n" +
+    "import { createElectronCallMedia } from './call-media-electron.js';\n" +
+    "import { callPeers } from './call-ports.js';\n" +
+    "import { bindCallMedia } from './call-video.js';\n" +
+    "import type { ChatMember } from './chats.js';\n" +
+    '\n' +
+    '/**\n' +
+    " * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over\n" +
+    ' * listed, accepted, unblocked direct chats (call-ports.ts callPeers over the chat list and the block rule); call steps sealed per\n' +
+    ' * peer device through the message path (envelope type `call`, never the outbox); TURN credentials from GET /v1/calling/turn;\n' +
+    ' * media in ONE private sandboxed host per call (relay only, DTLS-SRTP, Opus; macOS asks the OS microphone permission first).\n' +
+    " * Unlink, revocation, idle expiry and the wipe end it synchronously (main.ts protectVoice's callers); nothing logs.\n" +
+    " * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the\n" +
+    " * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over the workspace window (`window`,\n" +
+    " * shown only while `allowed()`), and macOS asks the OS camera permission when the call's camera is turned on.\n" +
+    ' */\n' +
+    "export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn'> & { members(): readonly ChatMember[]; blocked(aci: string): boolean;\n" +
+    '  devices: CallDevices; window(): BrowserWindow | null; allowed(): boolean }): Call {\n' +
+    '  const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },\n' +
+    "    { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),\n" +
+    "      camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),\n" +
+    '      window: () => ports.window(), allowed: () => ports.allowed() });\n' +
+    '  const media = bindCallMedia({ devices: ports.devices, host });\n' +
+    '  return createCall({ now: Date.now, uuid: randomUUID, linked: () => ports.linked(),\n' +
+    '    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n' +
+    '    ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),\n' +
+    '    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn() });\n' +
+    '}\n'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-ring.test.mjs:324:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { BrowserWindow, MessageChannelMain, WebContentsView, session, systemPreferences } from 'electron';\nimport { randomUUID } from 'node:crypto';\nimport { createCall, type Call, type CallPorts } from './call.js';\nimport type { CallDevices } from './call-devices.js';\nimport { createElectronCallMedia } from './call-media-electron.js';\nimport { callPeers } from './call-ports.js';\nimport { bindCallMedia } from './call-video.js';\nimport type { ChatMember } from './chats.js';\n\n/**\n * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over\n * listed, accepted, unblocked direct chats (call-ports.ts callPeers over the chat list and the block rule); call steps sealed per\n * peer device through the message path (envelope type `call`, never the outbox); TURN credentials from GET /v1/calling/turn;\n * media in ONE private sandboxed host per call (relay only, DTLS-SRTP, Opus; macOS asks the OS microphone permission first).\n * Unlink, revocation, idle expiry and the wipe end it synchronously (main.ts protectVoice's callers); nothing logs.\n * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the\n * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over the workspace window (`window`,\n * shown only while `allowed()`), and macOS asks the OS camera permission when the call's camera is turned on.\n */\nexport function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn'> & { members(): readonly ChatMember[]; blocked(aci: string): boolean;\n  devices: CallDevices; window(): BrowserWindow | null; allowed(): boolean }): Call {\n  const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },\n    { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),\n      camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),\n      window: () => ports.window(), allowed: () => ports.allowed() });\n  const media = bindCallMedia({ devices: ports.devices, host });\n  return createCall({ now: Date.now, uuid: randomUUID, linked: () => ports.linked(),\n    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n    ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),\n    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn() });\n}\n",
+    expected: /withRinging\(createCall,/,
+    operator: 'match',
+    diff: 'simple'
+  }

@@ -106,7 +106,8 @@ test('MSGR-15.9 the shipped CSS keeps a hidden #call-place and card hidden, and 
 
 test('MSGR-15.9 closing the workspace window ends the call (no card left to end it), and the Dock reopens it whatever hidden host is alive', async () => {
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /mainWindow\.on\('closed', \(\) => \{ mainWindow = null; call\.end\(\); \}\);/, 'the hidden call host is destroyed with the call, so window-all-closed fires');
+  // MSGR-15.13-DESKTOP: windowClosed() = end() for every call except a RINGING one, which the OS notification takes over (test/call-ring.test.mjs R8 / AC1f).
+  assert.match(main, /mainWindow\.on\('closed', \(\) => \{ mainWindow = null; call\.windowClosed\(\); \}\);/, 'the hidden call host is destroyed with the call, so window-all-closed fires');
   assert.match(main, /app\.on\('activate', \(\) => \{ if \(mainWindow === null\) void openWindow\(\); \}\);/, 'a hidden media host never counts as the workspace');
   assert.doesNotMatch(main, /getAllWindows\(\)\.length === 0/);
 });
