@@ -18,11 +18,11 @@
 <span id="rail-profile" class="rail-item rail-profile" role="img" aria-label="Your profile"></span>
 </nav>
 <div id="workspace" class="workspace" data-region="workspace" data-pane="list" data-details="open">
-<!-- MSGR-15.15-DESKTOP: the Calls column (call-history.js over call.history / call.historyRow; call-history.css), shown in the chat list's place while the rail's Calls entry is on (#workspace data-list="calls"). Rows reuse the chat row vocabulary (Desktop.dc.html row geometry, :37-41); the design of record has no Calls-list artboard (named gap), only the chat row's "Missed voice call" preview (:135) and the transcript's centred 13 px muted system row (:72). -->
+<!-- MSGR-15.15-DESKTOP: the Calls column (call-history.js over callHistory.status / callHistory.row; call-history.css), shown in the chat list's place while the rail's Calls entry is on (#workspace data-list="calls"). Rows reuse the chat row vocabulary (Desktop.dc.html row geometry, :37-41); the design of record has no Calls-list artboard (named gap), only the chat row's "Missed voice call" preview (:135) and the transcript's centred 13 px muted system row (:72). MSGR-11.284-DESKTOP: #call-history-unavailable is the failed-load line (msgr-ios CallHistoryModel.failedText). -->
 <section id="call-history" class="call-history" data-region="calls" aria-labelledby="call-history-title" hidden>
 <div class="list-head"><h1 id="call-history-title">Calls</h1></div>
 <div id="call-history-rows" class="chat-rows call-history-rows" role="group" aria-label="Recent calls"></div>
-<p id="call-history-empty" class="call-history-empty" role="status" hidden>No calls yet</p>
+<p id="call-history-empty" class="call-history-empty" role="status" hidden>No calls yet</p><p id="call-history-unavailable" class="call-history-empty" role="status" hidden>Calls could not be loaded.</p>
 </section>
 <aside id="chat-list" class="chat-list" data-region="list" aria-labelledby="chats-title">
 <div class="list-head"><h1 id="chats-title">Chats</h1><button id="multi-toggle" class="multi-toggle" type="button" aria-pressed="false" aria-label="Multi-chat" title="Multi-chat: open up to 3 chats side by side" aria-controls="columns"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/></svg>Multi</button><button id="new-message" class="button-accent button-icon" type="button" aria-label="New message" aria-haspopup="dialog" aria-expanded="false" aria-controls="picker" disabled><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/></svg></button></div>
