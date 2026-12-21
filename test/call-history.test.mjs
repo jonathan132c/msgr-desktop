@@ -100,6 +100,21 @@ test('MSGR-15.15 AC1e a STALE offer is a missed call: no ring, no busy, no media
   assert.deepEqual([other.rows().length, other.notices().length, other.store.get('inbox', 'call-history')], [0, 0, undefined]);
 });
 
+test('MSGR-15.15 AC1e a FUTURE-dated offer is recorded as missed NOW: the sender\'s clock never dates the entry, row, activity or expiry ahead', async (t) => {
+  for (const ahead of [staleOfferMs + 1, Number.MAX_SAFE_INTEGER]) {
+    const { rig } = await rigFor(t, { timers: { alice: 30 } });
+    const now = rig.f.clock.now, sentAt = ahead === Number.MAX_SAFE_INTEGER ? ahead : now + ahead;
+    rig.call.received(peerAci, rig.offer(), sentAt);
+    await rig.settle();
+    assert.deepEqual([rig.call.view().state, rig.f.legs.length, types(rig)], ['idle', 0, []], 'a future offer never rings');
+    assert.deepEqual(words(rig), ['Missed voice call']);
+    const [entry] = rig.store.get('inbox', 'call-history').entries;
+    assert.deepEqual([entry.startedAt, entry.expiresAt], [now, now + 30_000], 'dated at this computer\'s now; the timer counts from it');
+    assert.deepEqual(rig.notices().map((m) => [m.notice, m.at, m.expiresAt]), [['Missed voice call', now, now + 30_000]]);
+    assert.deepEqual(rig.activityLog.map(([, a]) => a.at), [now], 'the chat row is not pinned to the top by a future date');
+  }
+});
+
 test('MSGR-15.15 AC1f a DUPLICATED invite of a call already ended does not ring, busy or record again', async (t) => {
   const { rig } = await rigFor(t);
   rig.ring();

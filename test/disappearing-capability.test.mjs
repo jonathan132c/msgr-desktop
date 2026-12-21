@@ -36,7 +36,7 @@ test('the preload bridges the three channels; main.ts composes the boundary over
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
   assertPreloadRun(preload, channels);
   assert.match(main, /\.\.\.disappearingBoundary\(\(\) => disappearing\)/);
-  assert.match(main, /const disappearing = createDisappearing\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', now: Date\.now,\n\s+search: \(\) => search, chats: \(\) => chats, emit: \(event\) => accountSync\.emit\(event\)(?:, callHistory: \(\) => callHistory)? \}\);/); // MSGR-15.15-DESKTOP: the optional call-history sweep port
+  assert.match(main, /const disappearing = createDisappearing\(\{ store: \(\) => openStore, linked: \(\) => link\.context\(\)\.state === 'ready-for-initial-sync', now: Date\.now,\n\s+search: \(\) => search, chats: \(\) => chats, emit: \(event\) => accountSync\.emit\(event\), callHistory: \(\) => callHistory \}\);/); // MSGR-15.15-DESKTOP: the call-history sweep port is required in main.ts
   assert.match(main, /app\.on\('will-quit', \(\) => \{[^\n]*disappearing\.stop\(\);/);
 });
 

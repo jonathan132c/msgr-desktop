@@ -320,8 +320,9 @@ export function createCall(ports: CallPorts): Call {
         if (ports.seen?.(doc.callId) === true) return; // MSGR-15.15: a re-delivered offer of a call already recorded: no ring, no busy, no second entry
         if (!ports.linked()) return;
         // A stale (or future-dated) offer is a missed call, never media (nor a busy send): bounded both ways; ONE missed record for a listed peer.
-        if (Math.abs(ports.now() - sentAt) > staleOfferMs) {
-          if (ports.refOf(from)) emit(Object.freeze({ callId: doc.callId, peerAci: from, direction: 'incoming', video: doc.video, startedAt: sentAt, connectedAt: null, endedAt: null, outcome: 'missed' }));
+        const now = ports.now();
+        if (Math.abs(now - sentAt) > staleOfferMs) { // a future-dated one is recorded as now: the sender's clock never dates the row, activity, expiry or cap order ahead
+          if (ports.refOf(from)) emit(Object.freeze({ callId: doc.callId, peerAci: from, direction: 'incoming', video: doc.video, startedAt: Math.min(sentAt, now), connectedAt: null, endedAt: null, outcome: 'missed' }));
           return;
         }
         if (!idleLike()) {
