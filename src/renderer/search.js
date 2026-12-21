@@ -547,7 +547,7 @@
   });
   // MSGR-19.3-DESKTOP: toasts.js (loaded later) reads arrivals over THIS lane: its synchronous `msgr:arrivals-lane` on
   // #transcript receives the shared window reader (one lane with navigation and refresh) and the in-place reconciler.
-  transcript.addEventListener('msgr:arrivals-lane', (event) => { if (event.detail && typeof event.detail === 'object') Object.assign(event.detail, { readWindow, reconcile }); });
+  transcript.addEventListener('msgr:arrivals-lane', (event) => { if (event.detail && typeof event.detail === 'object') Object.assign(event.detail, { readWindow, reconcile }); }); document.addEventListener('msgr:open-message', (event) => { const d = event.detail; if (d && typeof d.chatRef === 'string') void open({ chatRef: d.chatRef, messageRef: typeof d.messageRef === 'string' ? d.messageRef : '' }); }); // MSGR-15.15-DESKTOP: call-history.js opens a call's conversation (a missed call at its system row, else the newest message)
   // MSGR-14.8-DESKTOP: the pinned banner's button (pins.js names the shown pin in its data-message-ref) opens that message of the
   // open chat by the same navigation as a search result, only on a TRUSTED click or Enter / Space (no held-key repeat).
   const pinned = by('conversation-pinned-open');

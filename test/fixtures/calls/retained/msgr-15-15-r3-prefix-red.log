@@ -1,0 +1,71 @@
+# MSGR-15.15-DESKTOP review round 3 pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 78e0d0ab323244770db1c59c10a7fdd3c61a10be (git archive), overlaid with ONLY these test files: test/call-history-poll.test.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-15\.15  test/call-history-poll.test.mjs   (exit 1)
+# Red set (3, each an ERR_ASSERTION, none cancelled): MSGR-15.15 review: a deleted system row; MSGR-15.15 R3 a write to an UNRELATED chat; MSGR-15.15 R3 controls:.
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-15-15-r3.mjs.
+✔ MSGR-15.15 review: a 1 s poll does no history lookup once each missed row was checked, and never evicts the open chat's derive (181.428625ms)
+✖ MSGR-15.15 review: a deleted system row reads messageRef '' on the next check and stays dead; release() forgets the memo (231.000625ms)
+✖ MSGR-15.15 R3 a write to an UNRELATED chat (a new message, a receipt ack, a delete) makes the next poll read no history segment (238.160666ms)
+✖ MSGR-15.15 R3 controls: the chat's OWN change re-asks only it (a new message; a delete in an older segment) (220.045333ms)
+✔ MSGR-15.15 R3 control: a store without record tokens re-asks each live row after any history write (the safe fallback) (237.221584ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 2
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1207.424041
+
+✖ failing tests:
+
+test at test/call-history-poll.test.mjs:73:1
+✖ MSGR-15.15 review: a deleted system row reads messageRef '' on the next check and stays dead; release() forgets the memo (231.000625ms)
+  AssertionError [ERR_ASSERTION]: the dead row's chat not asked, no other chat changed
+  
+  5 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-poll.test.mjs:87:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 5,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-history-poll.test.mjs:98:1
+✖ MSGR-15.15 R3 a write to an UNRELATED chat (a new message, a receipt ack, a delete) makes the next poll read no history segment (238.160666ms)
+  AssertionError [ERR_ASSERTION]: a new message in the open chat: no chat with a missed call is asked again
+  
+  6 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-poll.test.mjs:109:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 6,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-history-poll.test.mjs:114:1
+✖ MSGR-15.15 R3 controls: the chat's OWN change re-asks only it (a new message; a delete in an older segment) (220.045333ms)
+  AssertionError [ERR_ASSERTION]: only the written chat is asked again
+  
+  6 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/call-history-poll.test.mjs:121:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 6,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

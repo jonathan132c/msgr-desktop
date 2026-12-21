@@ -23,8 +23,9 @@ import type { ChatMember } from './chats.js';
  * `before-quit` hook latches the ringer off. A process that is not running cannot ring (no push wake).
  * MSGR-11.283-DESKTOP: the ring names its chat through the one-chat `member` port (chats.ts listedMember, not the whole list) and
  * re-checks a shown named notification on the `timer` port every ringRecheckMs (a lock arriving mid-ring replaces it with the generic one).
+ * MSGR-15.15-DESKTOP: `history` / `seen` are call-history.ts record() / known() (main.ts builds the service); call.ts calls them, nothing else does.
  */
-export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn'> & { members(): readonly ChatMember[]; member(ref: string): ChatMember | null; blocked(aci: string): boolean;
+export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 'history' | 'seen'> & { members(): readonly ChatMember[]; member(ref: string): ChatMember | null; blocked(aci: string): boolean;
   devices: CallDevices; window(): BrowserWindow | null; allowed(): boolean; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void }): RingingCall {
   const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },
     { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),
@@ -35,7 +36,8 @@ export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn'> &
   const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),
-    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn() },
+    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn(),
+    history: (event) => ports.history?.(event), seen: (callId) => ports.seen?.(callId) === true }, // MSGR-15.15-DESKTOP: the call history (call-history.ts), one record per callId
   { focused, member: (ref) => ports.member(ref), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
     actions: process.platform === 'darwin' || process.platform === 'win32',

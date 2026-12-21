@@ -309,3 +309,30 @@ group, a PNG with transparency, a JPEG with GPS Exif and an iPhone HEIC photo.
 Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no artboard
 draws a group photo (it fills the avatar's own box) and the suspected 45-day expiry of the relay's attachment (an expired
 blob shows initials; it is not re-uploaded).
+
+## MSGR-15.15-DESKTOP — Call history, with a phone
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+Every call is recorded exactly once on THIS computer (its own sealed record; account sync does not carry call history, so the list
+is per computer and the phone keeps its own). The automated proof is `test/call-history.test.mjs` / `test/call-history-clear.test.mjs`
+(the production call machine, history service, system-row writer and real encrypted store over a fake clock, timers and sealed
+steps), `test/call-history-capability.test.mjs` (the production dispatcher) and `test/call-history-ui.test.mjs` (the shipped
+script over a fake DOM). They cannot show a real two-party call, what the OS draws or the measured layout of the Calls column
+(no measured Electron layout of the column exists yet: it needs the Electron runtime and a GUI session, so the column's box, its 64 px rows and the
+centred 13 px system row are observed here, and the layout evidence stays incomplete).
+
+Set up: a built app linked to a test account, a configured msgr-server with TURN, and a linked contact's phone (msgr-ios).
+1. Place a voice call from the phone, answer it on the computer, talk for about a minute, hang up. Open the rail's Calls entry.
+   Expect ONE row for the contact reading "Incoming voice call · 1:0x", and no system row in the conversation.
+2. Call again and press Decline: ONE row "Incoming voice call · Declined". Call and let it ring out (60 s) or have the caller hang
+   up first: ONE row "Missed voice call" and ONE centred muted "Missed voice call" row in the conversation, the chat moved up.
+3. Place a call from the computer, have the phone decline or not answer: ONE row each ("Busy" / "No answer"), none duplicated.
+4. Quit the app, have the phone call (it cannot ring), reopen it: a call older than a minute becomes ONE missed row once.
+5. Activate a missed row: the chat opens at its "Missed voice call" row; any other row opens the conversation.
+6. Set the chat's timer, miss a call, wait past it: the row and the system row go. Delete the chat: its calls go. Unlink and relink:
+   the Calls column is empty.
+7. Compare the phone's own history: it records its own calls separately (no convergence is claimed).
+
+Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no Calls-list artboard
+(the column reuses the chat row vocabulary), the chat row preview does not show "Missed voice call" (it shows the draft only).

@@ -103,7 +103,7 @@ const validStored = (v: unknown): v is Stored => isObject(v) && storedShapes.som
   && (v.preview === undefined || validPreview(v.preview)) && (v.reactions === undefined || validReactions(v.reactions))
   && (v.sending === undefined || (v.sending === true && v.outgoing === true))
   && (v.system === undefined || (time(v.system) && v.text === '' && v.expiresAt === null))
-  && (v.notice === undefined || (noticeOk(v.notice) && v.text === '' && v.expiresAt === null && v.outgoing === false))
+  && (v.notice === undefined || (noticeOk(v.notice) && v.text === '' && v.outgoing === false)) // MSGR-15.15: a missed-call notice may carry the chat's disappearing expiry
   && ident(v.id) && time(v.at)
   && typeof v.outgoing === 'boolean' && typeof v.text === 'string' && v.text.length <= maxTextLength && (v.expiresAt === null || time(v.expiresAt));
 const validSlot = (v: unknown): v is Slot => validStored(v) || (isObject(v) && keysAre(v, ['id']) && ident(v.id));
@@ -172,7 +172,7 @@ const validInput = (m: unknown): m is MessageInput => isObject(m) && ident(m.con
   && (m.story === undefined || m.story === null || (validStory(m.story) && !m.quote && m.viewOnce !== true && !m.preview && !m.system && !m.notice))
   && (m.sending === undefined || (m.sending === true && m.outgoing === true))
   && (m.system === undefined || m.system === null || (time(m.system) && m.text === '' && m.expiresAt === null && !m.quote && m.viewOnce !== true && !m.preview && !m.sending))
-  && (m.notice === undefined || m.notice === null || (noticeOk(m.notice) && m.text === '' && m.expiresAt === null && !m.outgoing && !m.quote && m.viewOnce !== true
+  && (m.notice === undefined || m.notice === null || (noticeOk(m.notice) && m.text === '' && !m.outgoing && !m.quote && m.viewOnce !== true
     && !m.preview && !m.sending && (m.system === undefined || m.system === null)));
 
 /** Transcript revisions are numbered across every search instance of the process (a relink composes a new one), so a
@@ -229,6 +229,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   const digestOf = (live: readonly Stored[]) => live.reduce((h, m) => h.update(JSON.stringify([m.id, m.at, m.text, m.outgoing, m.editedAt, m.sending, m.reactions])),
     createHash('sha256')).digest('base64');
   let located: { store: SearchStore; generation: number; manifestToken: symbol | undefined; ref: string; n: number; c: Conversation } | null = null;
+  // MSGR-15.15-DESKTOP: chatStamp's manifest lookup (each chat's number and segment count; ids only), valid while the manifest record is unchanged.
+  let stamps: { store: SearchStore; manifestToken: symbol; chats: Map<string, { n: number; segments: number }> } | null = null;
   let framed: { revision: number; sequence: number; focusRef: string | null; result: Transcript } | null = null;
   const readable = () => (ports.linked() ? ports.store() : null);
   const writable = () => { const store = ports.store(); if (!store) throw new Error('device store closed'); return store; };
@@ -321,20 +323,23 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     return removed;
   };
 
-  /** The chat's live messages (cached, see above); 'empty' for a chat with no history yet; null when unreadable/unknown. Throws on off-schema. */
-  const derive = (ref: string): Derived | 'empty' | null => {
+  /** The chat's live messages (cached, see above); 'empty' for a chat with no history yet; null when unreadable/unknown. Throws on off-schema.
+   * MSGR-15.15-DESKTOP: keep false (holdsMany) reuses a fresh cached derive but caches nothing it builds, so a poll never evicts the open chat's. */
+  const derive = (ref: string, keep = true): Derived | 'empty' | null => {
     const store = readable();
     if (!store) { derived.clear(); shown.clear(); located = null; framed = null; return null; }
     if (!isRef(ref)) return null;
     const manifestToken = store.recordToken?.(searchNamespace, manifestRecordId);
-    if (located === null || located.store !== store || located.generation !== generation || located.manifestToken !== manifestToken || located.ref !== ref) {
+    let at = located;
+    if (at === null || at.store !== store || at.generation !== generation || at.manifestToken !== manifestToken || at.ref !== ref) {
       const manifest = readManifest(store), n = manifest.findIndex((c) => chatRef(c.id) === ref), c = manifest[n];
       // MSGR-14.1-DESKTOP: a chat with no history yet is an empty transcript (its first sent or received message then
       // moves the revision), not an unknown one; whether the chat is listed at all is the boundary's decision.
       if (!c) return 'empty';
-      located = { store, generation, manifestToken, ref, n, c };
+      at = { store, generation, manifestToken, ref, n, c };
+      if (keep) located = at;
     }
-    const { n, c } = located, now = ports.now();
+    const { n, c } = at, now = ports.now();
     // MSGR-19.3-DESKTOP: the last few chats derived are kept by id, so an in-app notification's read of another chat neither
     // evicts the open chat's derive nor moves its revision (which would make the renderer re-fetch its whole window).
     let cached = derived.get(c.id) ?? null;
@@ -358,6 +363,7 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
         byRef: new Map(refs.map((r, i) => [r, i])), until, revision, sequence };
     }
     for (const [id, d] of derived) if (d.store !== store || d.generation !== generation || d.manifestToken !== manifestToken) derived.delete(id);
+    if (!keep) return cached;
     derived.delete(c.id); derived.set(c.id, cached);
     for (const id of derived.keys()) { if (derived.size <= maxDerived) break; derived.delete(id); }
     return cached;
@@ -449,6 +455,21 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     },
     holds: (ref: string, focusRef: string) => {
       try { const d = isRef(focusRef) ? derive(ref) : null; return d !== null && d !== 'empty' && d.byRef.has(focusRef); } catch { return false; }
+    },
+    chatStamp: (ref: string) => {
+      try {
+        const store = readable();
+        if (!store || !isRef(ref)) return null;
+        const manifestToken = store.recordToken?.(searchNamespace, manifestRecordId);
+        if (manifestToken === undefined) return [generation];
+        if (stamps?.store !== store || stamps.manifestToken !== manifestToken)
+          stamps = { store, manifestToken, chats: new Map(readManifest(store).map((c, n) => [chatRef(c.id), { n, segments: c.segments }])) };
+        const at = stamps.chats.get(ref);
+        return at ? [at.n, at.segments, ...Array.from({ length: at.segments }, (_, s) => store.recordToken?.(searchNamespace, historyRecordId(at.n, s)))] : ['empty'];
+      } catch { return null; }
+    },
+    holdsMany: (ref: string, focusRefs: readonly string[]) => {
+      try { const d = derive(ref, false); return d === null ? null : focusRefs.map((r) => d !== 'empty' && d.byRef.has(r)); } catch { return null; }
     },
     liveToken: (ref: string) => {
       try { const d = derive(ref); return d === null ? null : d === 'empty' ? null : d.token; } catch { return null; }
@@ -654,6 +675,6 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     settled: async () => { await queue.catch(() => undefined); },
     // MSGR-11.76-DESKTOP: derive() purges only when it runs unreadable, and after an unlink nothing runs it until a chat is
     // opened again, so the wipe purges explicitly; expiry and write invalidation are unchanged.
-    release: () => { derived.clear(); shown.clear(); located = null; framed = null; sendingLocations = null; editIds = null; },
+    release: () => { derived.clear(); shown.clear(); located = null; framed = null; sendingLocations = null; editIds = null; stamps = null; },
   });
 }
