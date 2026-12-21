@@ -547,7 +547,7 @@ const groupDisbander = createGroupDisbander({ store: () => openStore, context: (
   send: (input) => delivery.sendNow(input), timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 const quoteAuthors = createQuoteAuthors({ own: ownAci,
   store: () => openStore, members: () => chats.members(), profileName: shownName });
-const call = composeCall({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync', members: () => chats.members(), // Voice calls (MSGR-15.9-DESKTOP; call-compose.ts)
+const call = composeCall({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync', members: () => chats.members(), member: (r) => chats.listedMember(r), // Voice calls (MSGR-15.9-DESKTOP; call-compose.ts)
   blocked: (aci) => { const c = link.context(); return !openStore || c.state !== 'ready-for-initial-sync' || blockedDirect({ ctx: c, store: openStore }, aci); }, send: (aci, doc) => messages.callSignal(aci, doc),
   history: (event) => callHistory.record(event), seen: (callId) => callHistory.known(callId), devices: callDevices, window: () => mainWindow, allowed: () => protection.revealAllowed(), redacted: (m) => screenshots.redactedMember(m), screenLocked: () => protection.reasons().locked, open: () => void openWindow(), turn: httpsTurn(observingCompat(httpsAuthed(deliveryOrigin, 20_000, turnResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)), () => deviceAuth(), Date.now) });
 function composeUnlink(): UnlinkService {
