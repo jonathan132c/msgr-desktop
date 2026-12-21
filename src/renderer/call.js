@@ -58,14 +58,20 @@
   /** The cameras listed for THIS call: one row per listed camera, the call's own camera checked (never Settings' choice). */
   function paintCameras() {
     if (!cameras) return;
-    const options = listed.map((row) => {
+    // The ARIA listbox model: ONE Tab stop (the focused row, else the call's own camera, else the first row); the arrow keys move it
+    // (below). The poll repaints the rows, so a focused row keeps its focus across the repaint.
+    const focused = cameras.contains(document.activeElement) ? document.activeElement.dataset.ref : null;
+    const at = (ref) => listed.findIndex((row) => row.ref === ref);
+    const current = Math.max(0, focused !== null && at(focused) >= 0 ? at(focused) : at(shown.cameraRef));
+    const options = listed.map((row, index) => {
       const li = document.createElement('li');
-      li.className = 'call-camera-option'; li.setAttribute('role', 'option'); li.tabIndex = 0; li.dataset.ref = row.ref;
+      li.className = 'call-camera-option'; li.setAttribute('role', 'option'); li.tabIndex = index === current ? 0 : -1; li.dataset.ref = row.ref;
       li.setAttribute('aria-selected', String(row.ref === shown.cameraRef)); li.textContent = row.label;
       return li;
     });
     cameras.textContent = '';
     for (const option of options) cameras.appendChild(option);
+    if (focused !== null) options[current]?.focus();
   }
   const closeCameras = () => { if (!choose || !cameras) return; cameras.hidden = true; choose.setAttribute('aria-expanded', 'false'); listed = []; paintCameras(); };
   async function openCameras() {
@@ -82,6 +88,18 @@
     } catch { /* nothing listed */ }
     listed = rowsOut; paintCameras();
     cameras.hidden = false; choose.setAttribute('aria-expanded', 'true');
+    [...cameras.children].find((option) => option.tabIndex === 0)?.focus(); // focus moves into the opened list
+  }
+  /** ArrowUp / ArrowDown move the one Tab stop and the focus between the rows (no wrap). Space (the preload's pick) never scrolls. */
+  function moveCamera(event) {
+    if (event.key === ' ') { event.preventDefault(); return; }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const options = [...cameras.children], from = options.indexOf(event.target);
+    if (from < 0) return;
+    event.preventDefault();
+    const to = Math.min(options.length - 1, Math.max(0, from + (event.key === 'ArrowDown' ? 1 : -1)));
+    for (const [index, option] of options.entries()) option.tabIndex = index === to ? 0 : -1;
+    options[to].focus();
   }
   /** Where the video is drawn: the card's reserved region, reported only while a video call is connected and the page is visible. */
   async function reportArea(b) {
@@ -170,7 +188,7 @@
   if (camera) camera.addEventListener('call-trusted', answered);
   if (cameras) cameras.addEventListener('call-trusted', answered); // a row's trusted activation switched THIS call's camera
   if (choose) choose.addEventListener('click', (event) => { if (event.isTrusted) { if (choose.getAttribute('aria-expanded') === 'true') closeCameras(); else void openCameras(); } });
-  if (cameras) cameras.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeCameras(); choose.focus(); } });
+  if (cameras) cameras.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeCameras(); choose.focus(); } else moveCamera(event); });
   mute.addEventListener('click', act('call.mute', () => ({ on: mute.getAttribute('aria-pressed') !== 'true' })));
   end.addEventListener('click', act('call.end'));
   rows.addEventListener('click', () => queueMicrotask(syncPlace));

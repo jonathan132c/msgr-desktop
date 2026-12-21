@@ -25,7 +25,7 @@
 (() => {
   const protocol = 'msgr-call-media/1', gatherMs = 10000, sinkName = 'synthetic-analyser-sink', nudge = 16;
   let port = null, pc = null, stream = null, context = null, analyser = null, player = null, output = 'speaker';
-  let video = false, sender = null, camera = null, remoteTrack = null, epoch = 0, hidden = false;
+  let video = false, sender = null, camera = null, remoteTrack = null, attached = null, epoch = 0, hidden = false;
   let ring = null, ringbackOver = false, remoteAttached = false;
   const by = (id) => document.getElementById(id);
   const reply = (id, fields) => { if (port) port.postMessage({ v: protocol, id, ...fields }); };
@@ -86,7 +86,9 @@
     const element = by('remote-video'), badge = by('remote-badge');
     if (!element) return;
     const live = !!remoteTrack && !remoteTrack.muted && remoteTrack.readyState === 'live' && !hidden;
-    element.srcObject = remoteTrack && !hidden ? new MediaStream([remoteTrack]) : null;
+    // A new srcObject restarts the element's load, so it is replaced only when the track or `hidden` changed; a mute only moves the badge.
+    const attach = remoteTrack && !hidden ? remoteTrack : null;
+    if (attach !== attached) { attached = attach; element.srcObject = attach ? new MediaStream([attach]) : null; }
     if (badge) badge.hidden = live;
   }
   function onRemoteVideo(track) {
@@ -193,6 +195,7 @@
     showSelf(null);
     const element = by('remote-video');
     if (element) element.srcObject = null;
+    attached = null; // so reveal() attaches the peer's track again
   }
   function reveal(id) { hidden = false; showRemote(); reply(id, { kind: 'done' }); }
 

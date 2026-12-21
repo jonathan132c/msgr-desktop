@@ -117,6 +117,19 @@ test('MSGR-15.10 AC2 protect (lock, hide, minimize) stops the camera at once, em
   assert.deepEqual([h.byId['self-view'].srcObject, h.requests.length], [null, opened], 'a camera is never started again by itself');
 });
 
+test('MSGR-15.10 review: a remote mute / unmute only moves the "Camera off" badge; the <video> keeps its srcObject (no reload) for the same track', async () => {
+  const h = await onCall();
+  const remote = h.track('video', 'remote');
+  h.RTCPeerConnection.last.ontrack({ track: remote, streams: [] });
+  const first = h.byId['remote-video'].srcObject;
+  assert.equal(first.getTracks()[0], remote);
+  remote.muted = true; remote.onmute();
+  assert.equal(h.byId['remote-badge'].hidden, false, 'muted: the badge shows');
+  remote.muted = false; remote.onunmute();
+  assert.equal(h.byId['remote-badge'].hidden, true, 'unmuted: the badge hides');
+  assert.equal(h.byId['remote-video'].srcObject, first, 'the same MediaStream: the element was not re-attached');
+});
+
 test('MSGR-15.10 AC2 a camera that finishes opening after a lock is stopped, never attached', async () => {
   const h = await onCall({ camera: false });
   const gate = h.gate('raw-cam-a');

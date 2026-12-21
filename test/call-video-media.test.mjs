@@ -80,6 +80,32 @@ test('MSGR-15.10 the media host\'s permission is per call: audio by default, vid
   assert.equal(callMediaPermission(true, 'geolocation', entry, entry, true, ['video'], ['video']), false);
 });
 
+test('MSGR-15.10 review: the production host revokes THIS call\'s video grant when the camera is turned off, and only the next camera-on grants it again', async () => {
+  const entry = new URL('../dist/renderer/call-media.html', import.meta.url).href;
+  let check = null, loaded = null, receive = null;
+  const contents = { setWindowOpenHandler() {}, on() {}, once: (name, fn) => { if (name === 'did-finish-load') loaded = fn; }, getURL: () => entry,
+    isDestroyed: () => false, setAudioMuted() {}, mainFrame: { url: entry, postMessage() {} }, loadURL: () => new Promise(() => undefined) };
+  const win = { webContents: contents, on() {}, isDestroyed: () => false, destroy() {} };
+  // The fake host answers each camera request it is posted (the leg runs one request at a time).
+  const port1 = { postMessage: (v) => queueMicrotask(() => receive({ data: { v: callMediaProtocol, id: v.id, kind: 'camera', state: v.on ? 'on' : 'off' } })),
+    on: (name, fn) => { if (name === 'message') receive = fn; }, start() {}, close() {} };
+  const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler: (fn) => { check = fn; }, webRequest: { onBeforeRequest() {} } };
+  const runtime = { BrowserWindow: function BrowserWindow() { return win; }, MessageChannelMain: function MessageChannelMain() { return { port1, port2: { close() {} } }; },
+    session: { fromPartition: () => session } };
+  const { createElectronCallMedia } = await import('../dist/main/call-media-electron.js');
+  const leg = createElectronCallMedia(runtime, { camera: () => Promise.resolve(true) })({ state() {} });
+  loaded();
+  const video = () => check(contents, 'media', entry, { requestingUrl: entry, isMainFrame: true, mediaType: 'video' });
+  assert.equal(video(), false, 'no camera consent yet');
+  assert.equal(await leg.camera(true, 'raw-cam-b'), 'on');
+  assert.equal(video(), true, 'camera-on grants video to this call');
+  assert.equal(await leg.camera(false, ''), 'off');
+  assert.equal(video(), false, 'camera-off revokes it: the host page can no longer open the camera');
+  assert.equal(await leg.camera(true, 'raw-cam-b'), 'on');
+  assert.equal(video(), true, 'the next camera-on grants it again');
+  leg.stop();
+});
+
 test('MSGR-15.10 the media host loads exactly its entrypoint, script and the two theme files', () => {
   const entry = 'file:///app/dist/renderer/call-media.html';
   for (const file of ['call-media.html', 'call-media.js', 'tokens.css', 'call.css']) assert.equal(mayCallMediaRequest(`file:///app/dist/renderer/${file}`, entry), true, file);

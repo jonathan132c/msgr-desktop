@@ -130,7 +130,8 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
       answer: (servers: readonly IceServer[], sdp: string, media?: HostMedia) => guarded<LegAnswer>(() => { chosen(media); return leg.answer(servers, sdp, media); }, { kind: 'denied' }),
       /** On: the OS camera consent in context, then THIS call's video grant, then the host opens `device`; a refusal is `denied`. */
       camera: async (on: boolean, device: string) => {
-        if (!on) return leg.camera(false, '');
+        // Off revokes THIS call's video grant, as protect() does: only the next camera-on (below) grants it again.
+        if (!on) { grants.get(contents)?.delete('video'); return leg.camera(false, ''); }
         const consent = options.camera ?? (() => Promise.resolve(true));
         if (!await consent().catch(() => false)) return 'denied' as const;
         if (dead) return 'unavailable' as const;

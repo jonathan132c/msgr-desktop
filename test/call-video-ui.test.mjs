@@ -131,6 +131,30 @@ test('MSGR-15.10 AC1 the camera list is for THIS call: opened by the trusted Cho
   assert.deepEqual([t.u.video().list, t.u.by('call-camera-choose').getAttribute('aria-expanded')], [false, 'false'], 'the same control closes it');
 });
 
+test('MSGR-15.10 review: the camera listbox is ONE Tab stop, opening it focuses this call\'s camera, ArrowUp / ArrowDown move focus, Space picks without scrolling', async () => {
+  const t = await ui();
+  await connected(t);
+  await t.u.click(t.u.by('call-camera-choose'));
+  const list = t.u.by('call-cameras'), [a, b] = list.children, stops = () => list.children.map((o) => o.tabIndex);
+  assert.deepEqual(stops(), [0, -1], 'only the call\'s own camera is tabbable');
+  assert.equal(t.u.dom.document.activeElement, a, 'focus moved into the opened list');
+  const down = t.u.dom.dispatch(a, 'keydown', { key: 'ArrowDown' });
+  assert.deepEqual([down.defaultPrevented, stops(), t.u.dom.document.activeElement], [true, [-1, 0], b]);
+  t.u.dom.dispatch(b, 'keydown', { key: 'ArrowDown' });
+  assert.deepEqual([stops(), t.u.dom.document.activeElement], [[-1, 0], b], 'no wrap past the last row');
+  await t.u.click(t.u.by('call-mute')); // a state change: the card re-reads and repaints the rows (a script click moves no focus here)
+  const [a2, b2] = list.children;
+  assert.notEqual(b2, b, 'the rows were repainted');
+  assert.deepEqual([stops(), t.u.dom.document.activeElement], [[-1, 0], b2], 'the focused row keeps focus and the Tab stop across the repaint');
+  t.u.dom.dispatch(b2, 'keydown', { key: 'ArrowUp' });
+  assert.deepEqual([stops(), t.u.dom.document.activeElement], [[0, -1], a2]);
+  t.u.dom.dispatch(a2, 'keydown', { key: 'ArrowDown' });
+  const space = t.u.dom.dispatch(b2, 'keydown', { key: ' ' });
+  await t.u.idle('picked');
+  assert.equal(space.defaultPrevented, true, 'Space does not scroll the page');
+  assert.deepEqual(t.u.calls.filter((c) => c.channel === 'call.switchCamera').map((c) => c.payload), [{ ref: refB }]);
+});
+
 test('MSGR-15.10 a microphone nobody chose says where to choose one; Accept stays so the user can try again', async () => {
   const t = await ui();
   t.f.state.next.push({ kind: 'off' });
@@ -152,4 +176,16 @@ test('MSGR-15.10 the shipped theme: every video value is a named var in call.css
   assert.match(host, /style-src 'self'/);
   assert.deepEqual([...host.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]), ['./tokens.css', './call.css']);
   assert.match(host, /id="self-tile"[^>]*tabindex="0"[^>]*role="group"/);
+});
+
+test('MSGR-15.10 review: the camera row focus ring is the accent ring, and the "Camera off" badge text is fixed light on its fixed dark chip', async () => {
+  const css = await readFile(new URL('../src/renderer/call.css', import.meta.url), 'utf8');
+  const rule = (selector) => (css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`)) ?? [])[1] ?? '';
+  const focus = rule('.call-camera-option:focus-visible');
+  assert.match(focus, /outline: var\(--ws-focus-ring\) solid var\(--color-accent\)/, 'the workspace accent focus ring');
+  assert.doesNotMatch(focus, /--color-line/, 'never the hairline border colour (about 1.3:1)');
+  const badge = rule('.call-badge');
+  assert.match(badge, /background: var\(--call-badge-bg\)/);
+  assert.match(badge, /color: var\(--call-badge-fg\)/, 'a fixed text colour, not the theme-switching --color-text');
+  assert.match(css, /--call-badge-fg: var\(--dark-color-text\);/, 'Call.dc.html:53 #EEF1EC, the dark palette text token in every theme');
 });
