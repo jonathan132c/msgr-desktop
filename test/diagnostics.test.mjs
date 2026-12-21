@@ -629,6 +629,9 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   const callVideo = await readFile(new URL('contracts/msgr-15-10-desktop.yaml', root), 'utf8');
   const callVideoList = own([...(callVideo.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(callVideoList, ['call.camera', 'call.switchCamera', 'call.videoArea']);
+  // MSGR-15.11-DESKTOP: the call window's Return to call / Back to chat, owned by its own record.
+  const callWindow = await readFile(new URL('contracts/msgr-15-11-desktop.yaml', root), 'utf8');
+  assert.deepEqual(own([...(callWindow.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['call.window']);
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });

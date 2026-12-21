@@ -325,7 +325,7 @@ test('MSGR-15.13 AC1l the production wiring: call-compose builds the call throug
   assert.match(compose, /surface: \(\) => surfaceWindow\(ports\.window\(\), ports\.open\)/);
   assert.match(compose, /actions: process\.platform === 'darwin' \|\| process\.platform === 'win32'/);
   assert.match(main, /redacted: \(m\) => screenshots\.redactedMember\(m\), screenLocked: \(\) => protection\.reasons\(\)\.locked, open: \(\) => void openWindow\(\)/);
-  assert.match(main, /mainWindow = null; call\.windowClosed\(\);/);
+  assert.match(main, /mainWindow = null; if \(call\.windows\.word\(\) === 'none'\) call\.windowClosed\(\);/, 'MSGR-15.11-DESKTOP: only a call with no window of its own');
   assert.ok(main.split('\n').length <= 700, 'main.ts stays within the size gate');
 });
 
@@ -345,7 +345,8 @@ test('MSGR-15.13 R2 CallView, the state words and the call.* channels are unchan
   assert.deepEqual(Object.keys(f.call.view()), viewKeys);
   assert.deepEqual([...callStates], ['unlinked', 'idle', 'fetching-relay', 'relay-unavailable', 'requesting-mic', 'mic-denied', 'mic-off', 'calling', 'ringing', 'connecting', 'in-call', 'signaling-reconnecting', 'ended']);
   const names = Object.keys(capabilities).filter((c) => c.startsWith('call.')).sort();
-  assert.deepEqual(names, ['call.accept', 'call.camera', 'call.end', 'call.mute', 'call.peer', 'call.place', 'call.status', 'call.switchCamera', 'call.videoArea']);
+  // MSGR-15.11-DESKTOP added call.window (the call window's show / Back to chat); the ring itself still adds no channel.
+  assert.deepEqual(names, ['call.accept', 'call.camera', 'call.end', 'call.mute', 'call.peer', 'call.place', 'call.status', 'call.switchCamera', 'call.videoArea', 'call.window']);
 });
 
 test('MSGR-15.13 R8 closing the window during a connected call still hangs up exactly once', async () => {

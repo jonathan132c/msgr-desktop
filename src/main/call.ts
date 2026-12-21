@@ -34,6 +34,9 @@ import { relayCandidates, secureSdp, type CallCandidate, type CallDocument, type
  * outgoing call is unanswered, busy or failed, an incoming one failed once accepted, declined when THIS side ended it while ringing, missed when
  * the ring timer fired or the peer hung up). unlinked records nothing (the store is being wiped); a throw is swallowed. The optional `seen`
  * port names a callId that already has an entry or tombstone: such an offer is dropped (no ring, no busy, no second record).
+ * MSGR-15.11-DESKTOP: the call lives in its own OS window (call-window.ts): subscribe(fn) lets that controller follow every revision move
+ * and protectCamera() is the call window's hide / minimize / lock hook. No state word and no wire step was added: the window is a view
+ * of this one state machine, never a second owner of call state (contracts/msgr-15-11-desktop.yaml).
  */
 export const offerTimeoutMs = 60_000, connectTimeoutMs = 30_000, reconnectWindowMs = 15_000, staleOfferMs = 60_000;
 /** The callIds already answered busy during THIS call (oldest forgotten first); cleared when the call ends. */
@@ -121,6 +124,10 @@ export interface Call {
   received(aci: string, doc: CallDocument, sentAt: number): void;
   /** Unlink / revocation / idle expiry / wipe: the host destroyed synchronously, ended(unlinked), nothing sent. */
   unlinked(): void;
+  /** MSGR-15.11-DESKTOP: `fn` runs synchronously after every revision move (never with an argument); returns the unsubscribe. */
+  subscribe(fn: () => void): () => void;
+  /** MSGR-15.11-DESKTOP: the call window was hidden / minimized / locked: THIS call's camera stops now, the call and the microphone go on. */
+  protectCamera(): void;
 }
 
 const live = new Set<CallState>(['fetching-relay', 'requesting-mic', 'calling', 'ringing', 'connecting', 'in-call', 'signaling-reconnecting']);
@@ -133,7 +140,9 @@ export function createCall(ports: CallPorts): Call {
   let recordable = false, accepted = false, connectedAt: number | null = null, startedAt = 0; // MSGR-15.15-DESKTOP: the history record of the current call
   let revision = 0, generation = 0, offerSdp: string | null = null, leg: CallLeg | null = null, mediaUp = false;
   let cancelTimer: (() => void) | null = null, remote: CallCandidate[] = [], applying = false;
-  const busied = new Set<string>();
+  const busied = new Set<string>(), watchers = new Set<() => void>();
+  /** Every revision move: MSGR-15.11-DESKTOP, the call window controller follows the one view (synchronously, a throwing watcher changes nothing). */
+  const bump = () => { revision++; for (const fn of [...watchers]) { try { fn(); } catch { /* a watcher never breaks the call */ } } };
   /** The peer's trickled candidates wait until the host holds both descriptions (connecting on), then go in arrival order. */
   const flush = async (g: number) => {
     if (applying) return;
@@ -149,7 +158,7 @@ export function createCall(ports: CallPorts): Call {
   const set = (next: CallState, why: CallEndReason | '' = '') => {
     if (next === state && why === reason) return;
     const was = state;
-    state = next; reason = why; revision++;
+    state = next; reason = why; bump();
     if (next === 'ringing' && was !== 'ringing') ring(Object.freeze({ token: generation, peerRef, video }));
     else if (was === 'ringing' && next !== 'ringing') ring(null);
   };
@@ -167,13 +176,13 @@ export function createCall(ports: CallPorts): Call {
     let asked: Promise<void>;
     try { asked = l.ringback(true); } catch { return; }
     asked.then(() => {
-      if (g === generation && leg === l && state === 'calling' && ringbackWanted && !ringback) { ringback = true; revision++; }
+      if (g === generation && leg === l && state === 'calling' && ringbackWanted && !ringback) { ringback = true; bump(); }
     }, () => undefined);
   };
   /** Latched off first, so a late acknowledgement can never claim playback; the off command is best effort (a destroyed host is silent). */
   const stopRingback = () => {
     ringbackWanted = false;
-    if (ringback) { ringback = false; revision++; }
+    if (ringback) { ringback = false; bump(); }
     try { void leg?.ringback(false).catch(() => undefined); } catch { /* the host is gone either way */ }
   };
   const emit = (event: CallRecord) => { try { ports.history?.(event); } catch { /* a history port never changes the call */ } };
@@ -198,14 +207,14 @@ export function createCall(ports: CallPorts): Call {
   };
   const iceServers = (t: TurnCredential): IceServer[] => [{ urls: t.uris, username: t.username, credential: t.password }];
   /** The camera as the leg reports it; a change moves the revision once. A camera event never ends a call. */
-  const setCamera = (next: CameraState, ref: string) => { if (next !== camera || ref !== cameraRef) { camera = next; cameraRef = next === 'on' ? ref : ''; revision++; } };
+  const setCamera = (next: CameraState, ref: string) => { if (next !== camera || ref !== cameraRef) { camera = next; cameraRef = next === 'on' ? ref : ''; bump(); } };
   const legEvents = (g: number): LegEvents => ({ state: (s: MediaState) => {
     if (g !== generation || !leg) return;
     if (s === 'failed') { finish('failed-media', 'hangup'); return; }
     mediaUp = s === 'connected';
     settle();
   }, camera: (s, ref) => { if (g === generation && leg && video) setCamera(s, ref); },
-  remoteVideo: (on) => { if (g === generation && leg && video && on !== remoteVideo) { remoteVideo = on; revision++; } } });
+  remoteVideo: (on) => { if (g === generation && leg && video && on !== remoteVideo) { remoteVideo = on; bump(); } } });
   /** A video call's camera starts on its own once the descriptions are exchanged; a refusal is the card's state, never the call's end. */
   const startCamera = (g: number) => {
     const l = leg;
@@ -288,7 +297,7 @@ export function createCall(ports: CallPorts): Call {
     async mute(on: boolean): Promise<boolean> {
       if (!leg || !(state === 'connecting' || state === 'in-call' || state === 'signaling-reconnecting')) return false;
       try { await leg.mute(on); } catch { return false; }
-      if (muted !== on) { muted = on; revision++; }
+      if (muted !== on) { muted = on; bump(); }
       return true;
     },
     async camera(on: boolean): Promise<boolean> {
@@ -354,6 +363,8 @@ export function createCall(ports: CallPorts): Call {
       }
     },
     unlinked(): void { if (live.has(state) || retryable.has(state)) finish('unlinked'); },
+    subscribe(fn: () => void): () => void { watchers.add(fn); return () => { watchers.delete(fn); }; },
+    protectCamera(): void { if (video && leg) { try { leg?.protectCamera?.(); } catch { /* the host is gone either way */ } } },
   });
   return api;
 }

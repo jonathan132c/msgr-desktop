@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Call</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./call-window.css"><script src="./call-window.js" defer></script></head>
+<!-- MSGR-15.11-DESKTOP: the call's OWN window (call-window.js over call.status / call.peer / call.mute / call.end / call.window, its own preload call-window.cjs;
+  call-window.css is the ONE theme file). Named gap: the board has no DesktopCall artboard (design/msgr/Desktop.dc.html has none, only the pinned-banner
+  vocabulary the workspace's Return to call uses), so this is the ONE-TO-ONE subset of the board's nearest call screen, iPadCall.dc.html: Back to chat, the peer's
+  name and the encrypted line, the peer tile, the control bar (Mute microphone, Turn camera on / off + Choose camera, Share screen, Raise hand, Leave). The
+  group-only chrome (People, Call link, the participant grid, "More call options") is not drawn. Share screen is rendered DISABLED (MSGR-15.12-DESKTOP owns it:
+  no listener, no channel here) and so is Raise hand (a one-to-one call has no wire form for it). Every state line is said once in #call-live. -->
+<body class="call-window">
+<p id="call-live" class="cw-live" role="status" aria-live="polite" aria-atomic="true"></p>
+<header class="cw-header">
+<button id="call-back" class="cw-back" type="button" aria-label="Back to chat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<div class="cw-title"><h1 id="call-peer" class="cw-peer"></h1><span class="cw-sub"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>End-to-end encrypted · relayed</span><span aria-hidden="true">·</span><span id="call-state" class="cw-state"></span></span></div>
+</header>
+<main class="cw-stage">
+<div class="cw-tile"><span id="call-avatar" class="cw-avatar" aria-hidden="true"><canvas id="call-picture" class="cw-picture" width="0" height="0" hidden></canvas><span id="call-initials" class="cw-initials"></span></span><div id="call-video-area" class="cw-video-area" hidden></div></div>
+<p id="call-note" class="cw-note"></p>
+</main>
+<footer class="cw-footer">
+<div class="cw-bar" role="toolbar" aria-label="Call controls">
+<button id="call-mute" class="cw-button call-mute" type="button" aria-pressed="false" aria-label="Mute microphone" disabled><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+<button id="call-camera" class="cw-button call-camera" type="button" aria-label="Turn camera on" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="M15 10l6-3v10l-6-3"/></svg></button>
+<button id="call-camera-choose" class="cw-button call-camera-choose" type="button" aria-label="Choose camera" aria-haspopup="listbox" aria-expanded="false" aria-controls="call-cameras" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<button id="call-share" class="cw-button" type="button" aria-label="Share screen" aria-describedby="call-share-note" title="Screen sharing comes in a later update" disabled><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 14V8M9 11l3-3 3 3M8 21h8"/></svg></button>
+<button id="call-hand" class="cw-button" type="button" aria-label="Raise hand" aria-describedby="call-hand-note" title="Raising a hand is not available in a one-to-one call" disabled><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7 6 6 0 0 1-5-3l-2.5-4a1.5 1.5 0 0 1 2.5-1.5L8 13"/></svg></button>
+<span class="cw-rule" aria-hidden="true"></span>
+<button id="call-leave" class="cw-leave" type="button">Leave</button>
+</div>
+<ul id="call-cameras" class="cw-cameras call-cameras" role="listbox" aria-label="Camera for this call" hidden></ul>
+<span id="call-share-note" class="cw-hint">Screen sharing comes in a later update</span>
+<span id="call-hand-note" class="cw-hint">Raising a hand is not available in a one-to-one call</span>
+</footer>
+</body></html>

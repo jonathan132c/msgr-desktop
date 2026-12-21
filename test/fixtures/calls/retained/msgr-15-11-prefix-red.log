@@ -1,0 +1,125 @@
+# MSGR-15.11-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 1df48c7b2abd85dcc291b8313a56e843db0c41bc (git archive), overlaid with ONLY these test files: test/call-window.test.mjs, test/call-window-capability.test.mjs, test/call-window-ui.test.mjs, test/calls-ui.test.mjs, test/warn-fade.test.mjs, test/fixtures/calls/call-window-ui.mjs, test/fixtures/calls/call-ui.mjs, test/fixtures/calls/state.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-15\.11  test/call-window.test.mjs test/call-window-capability.test.mjs test/call-window-ui.test.mjs test/calls-ui.test.mjs test/warn-fade.test.mjs   (exit 1)
+# Red set: no MSGR-15.11 test passes on the base. test/call-window.test.mjs, test/call-window-capability.test.mjs, test/call-window-ui.test.mjs, test/calls-ui.test.mjs fail to load (the base has no dist/main/call-window.js: ERR_MODULE_NOT_FOUND), and the warn-fade test fails on the missing call-window.html / call-window.css.
+# Not run here: test/call-window-layout.test.mjs (it re-reads the retained Electron report only the new layout probe, test/layout/call-window.mjs, produces).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-15-11.mjs.
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/call-window.js' imported from <base>/test/call-window-capability.test.mjs
+Did you mean to import "../../dist/main/call-window.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/call-window.js'
+}
+
+Node.js v26.13.1
+✖ test/call-window-capability.test.mjs (64.031209ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/call-window.js' imported from <base>/test/call-window-ui.test.mjs
+Did you mean to import "../../dist/main/call-window.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/call-window.js'
+}
+
+Node.js v26.13.1
+✖ test/call-window-ui.test.mjs (62.005167ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/call-window.js' imported from <base>/test/call-window.test.mjs
+Did you mean to import "../../dist/main/call-window.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/call-window.js'
+}
+
+Node.js v26.13.1
+✖ test/call-window.test.mjs (61.258333ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/call-window.js' imported from <base>/test/calls-ui.test.mjs
+Did you mean to import "../../dist/main/call-window.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/call-window.js'
+}
+
+Node.js v26.13.1
+✖ test/calls-ui.test.mjs (61.881625ms)
+✖ MSGR-15.11 AC2: the call window's Leave and its pressed Mute microphone are the warn fade with on-warn ink in every context, never the flat warn; Close and the resting controls are not (1.320667ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 0
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 89.163334
+
+✖ failing tests:
+
+test at test/call-window-capability.test.mjs:1:1
+✖ test/call-window-capability.test.mjs (64.031209ms)
+  'test failed'
+
+test at test/call-window-ui.test.mjs:1:1
+✖ test/call-window-ui.test.mjs (62.005167ms)
+  'test failed'
+
+test at test/call-window.test.mjs:1:1
+✖ test/call-window.test.mjs (61.258333ms)
+  'test failed'
+
+test at test/calls-ui.test.mjs:1:1
+✖ test/calls-ui.test.mjs (61.881625ms)
+  'test failed'
+
+test at test/warn-fade.test.mjs:53:1
+✖ MSGR-15.11 AC2: the call window's Leave and its pressed Mute microphone are the warn fade with on-warn ink in every context, never the flat warn; Close and the resting controls are not (1.320667ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/call-window.html'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/call-window.html' }

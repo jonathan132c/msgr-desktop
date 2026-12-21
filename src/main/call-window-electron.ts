@@ -1,0 +1,63 @@
+import type electron from 'electron';
+import type { BrowserWindow } from 'electron';
+import { fileURLToPath } from 'node:url';
+import type { CallWindowHandle } from './call-window.js';
+import { bindScreenLock, bindWindow, createMediaProtection, type MediaProtection } from './media-protection.js';
+import { mayNavigate, windowOpenAction, windowPreferences } from './security.js';
+import { voiceProtection } from './voice-lifecycle.js';
+
+/**
+ * MSGR-15.11-DESKTOP: the Electron factory behind call-window.ts: ONE sandboxed BrowserWindow per call (src/renderer/call-window.html,
+ * its own preload src/preload/call-window.cjs: a frozen window.msgr.invoke over callWindowChannels only, never the workspace's registry),
+ * in the default session (the renderer-directory-only request filter already serves its bundled file). window.open is denied, navigation is
+ * allowed to its own entrypoint only, redirects and <webview> are refused, and it holds no store, key, credential or network authority.
+ * Its OWN media protection (media-protection.ts, the ONE policy, bound to THIS window and the screen lock) decides whether the call's video
+ * view may show in it, and a hide / minimize / lock of this window stops THIS call's camera (Call.protectCamera) while the call and the
+ * microphone go on; a crashed page closes the window, which ends the call explicitly (a window without controls must not outlive them).
+ * Named gap: the board has no DesktopCall artboard, so the sizes below are desktop-proposed (the iPad call's 1180 x 820 preview scaled to a
+ * window a laptop holds); nothing else reads them.
+ */
+export const callWindowEntrypoint = new URL('../renderer/call-window.html', import.meta.url).href;
+export const callWindowSize = Object.freeze({ width: 960, height: 660, minWidth: 560, minHeight: 480 });
+type Runtime = Pick<typeof electron, 'BrowserWindow' | 'powerMonitor'>;
+export type CallWindowDeps = Readonly<{ /** The computer is linked with an open store right now. */ linked(): boolean;
+  /** This window was hidden, minimized or the screen locked: the call's camera stops, the call goes on. */ protectCamera(): void }>;
+
+export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps): (onClosed: () => void) => CallWindowHandle<BrowserWindow> {
+  const protections = new Set<MediaProtection>();
+  let locked = false, bound = false;
+  /** ONE screen-lock subscription for every call window this process ever creates (powerMonitor has no remove): each window's policy follows it while it lives. */
+  const bindLock = () => {
+    if (bound) return;
+    bound = true;
+    bindScreenLock(runtime.powerMonitor, { screenLocked: (value: boolean) => { locked = value; for (const p of [...protections]) p.screenLocked(value); } });
+  };
+  return (onClosed: () => void): CallWindowHandle<BrowserWindow> => {
+    const win = new runtime.BrowserWindow({ ...callWindowSize, show: false, title: 'Call',
+      webPreferences: { ...windowPreferences(), preload: fileURLToPath(new URL('../preload/call-window.cjs', import.meta.url)) } });
+    const contents = win.webContents;
+    contents.setWindowOpenHandler(() => windowOpenAction());
+    contents.on('will-navigate', (event, target) => { if (!mayNavigate(target, callWindowEntrypoint)) event.preventDefault(); });
+    contents.on('will-redirect', (event) => event.preventDefault());
+    contents.on('will-attach-webview', (event) => event.preventDefault());
+    contents.on('render-process-gone', () => { try { win.close(); } catch { /* already closed */ } });
+    const policy = createMediaProtection({ linked: deps.linked }, { hidden: true, locked });
+    const protection = voiceProtection(policy, { protect: deps.protectCamera });
+    bindWindow(win, protection);
+    bindLock();
+    protections.add(protection);
+    win.once('closed', () => { protections.delete(protection); onClosed(); });
+    void contents.loadURL(callWindowEntrypoint).catch(() => { try { win.close(); } catch { /* already closed */ } });
+    // Shown at once (the call just left this computer), so a video call's camera, started right after, finds a window that may reveal it.
+    win.show();
+    protection.windowHidden(!win.isVisible());
+    return Object.freeze({
+      window: win,
+      show: () => { if (win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); },
+      isMinimized: () => !win.isDestroyed() && win.isMinimized(),
+      isDestroyed: () => win.isDestroyed(),
+      destroy: () => { if (!win.isDestroyed()) win.destroy(); },
+      mayReveal: () => !win.isDestroyed() && protection.revealAllowed(),
+    });
+  };
+}

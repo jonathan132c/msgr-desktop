@@ -1,0 +1,45 @@
+# Blackboard contract record for MSGR-15.11-DESKTOP (proposed copy of the board's declared record, updated to the interface the code
+# actually exposes; the lane's Contracts phase gates and publishes it). test/architecture-record.test.mjs keeps the capability list
+# below, the other tickets' lists and the registry in src/main/security.ts in agreement; test/call-window-capability.test.mjs pins the
+# shapes and the call window's sender allowlist, test/call-window.test.mjs the window policy. This record OWNS call.window and WIDENS
+# msgr-15-9-desktop.yaml's call.status IN PLACE (call.status stays owned by 15.9). There is NO wire change: the call window is a view of the
+# one main-process Call, so no content-schema document, field or step was added, and nothing is dependsOn.
+key: MSGR-15.11-DESKTOP
+status: proposed
+calls:
+  windows: src/main/call-window.ts
+  windowFactory: src/main/call-window-electron.ts
+  windowPage: src/renderer/call-window.html
+  windowScript: src/renderer/call-window.js
+  windowTheme: src/renderer/call-window.css
+  windowPreload: src/preload/call-window.cjs
+  process: main
+  oneWindowPerCall: 'ONE separate OS window per call: created when the call leaves this computer (an outgoing offer was sent: calling; an incoming one answered: connecting), so a call that never left (relay-unavailable, mic-denied, mic-off) opens none and a ringing call shows only the workspace window''s banner (Accept / Decline). open() while a window exists only focuses it; a new window only after the previous one was destroyed. Navigation in the workspace window (view or chat switch, Settings, reload) never opens, duplicates or recreates it'
+  minimize: 'PRESERVES the call: nothing ends, no hangup is sent. The call window''s own protection (media-protection.ts, the one policy, bound to THAT window and the screen lock) stops THIS call''s camera on its hide / minimize / lock (Call.protectCamera) and voice goes on; restoring never turns the camera back on by itself. The workspace window''s hide / minimize leaves a call that has its own window alone (CallDevices callOwned)'
+  close: 'the window''s close button ENDS the call explicitly through Call.end(): ONE sealed hangup (reason hangup) while live; on an already-ended call it dismisses to idle and sends nothing. Never a timer: a timeout (No answer) and an explicit stop (hangup) stay distinguishable'
+  ended: 'an ended call (timeout, peer-hangup, busy, failed-*) keeps its window open, showing the ended line and Close, until the user closes it; Close (call.end on an ended call) or the call going idle destroys it; unlink, revocation, idle expiry and the wipe destroy it synchronously and silently (resetWindows never loads the workspace into it)'
+  returnBanner: 'the workspace window''s call card becomes data-mode banner while call.status window is shown or minimized: the peer, the state line and Return to call (call.window {action: show} restores and focuses the SAME window); Mute, the camera and the video area live in the call window alone, so no call state is duplicated. A main window closed while a call has its own window no longer ends the call'
+  mainWindow: 'Back to chat (call.window {action: chat}) shows and focuses the workspace window, reopening it when it was closed; the call goes on'
+exposedSurface:
+  capabilities:
+  - call.window
+  widens:
+    call.status: 'window (REQUIRED closed word: none | shown | minimized; never shown or minimized while the call is idle or unlinked, re-derived by the dispatcher)'
+  senders: 'the call window''s main frame at call-window.html is a SECOND sender, admitted only for call.status, call.peer, call.end, call.mute, call.videoArea, call.window, call.camera, call.switchCamera, calls.devices, calls.device and calls.allow (call-security.ts callWindowChannels, enforced per sender by voice-record-boundary.ts bindWorkspaceCapabilities, only while it is the current call window); every other channel from it, and call.place / call.accept, is refused'
+  trustedGesture: 'unchanged: call.camera, call.switchCamera and calls.allow stay trusted routes (call:trusted-camera, call:trusted-switch-camera, calls:trusted-allow); from the call window they are sent by ITS preload''s trusted listeners and only while that window is current and focused (calls.allow: the camera only)'
+  registrationApi: false
+  recoveryKeyApi: false
+exposes: []
+security: 'a sandboxed window (windowPreferences(): sandbox, contextIsolation, no node), its own preload, window.open denied, navigation allowed to its own entrypoint only, redirects and <webview> refused, no store, key, credential or network authority; the default session''s renderer-directory-only request filter serves its bundled page'
+screenShare: 'Share screen is rendered DISABLED with an accessible reason; this window has no listener, no channel and no capture code for it. MSGR-15.12-DESKTOP owns enabling it and its permission flow; there is no reverse dependency on it'
+raiseHand: 'Raise hand is rendered DISABLED with an accessible reason: calls are 1:1 only, the published call document has no raise-hand step (call-codec.ts: offer, answer, ice, hangup, busy) and the board defers it to group calls (MSGR-10.4-XREPO). No wire field was invented; the AC2 raise-hand clause (operate with synced signaling) is INCOMPLETE pending a spec decision'
+sync: 'Mute and the camera operate on the active call through the one main-process Call: the next call.status in BOTH windows shows the change (its revision moves once). The wire carries no mute or camera field (MSGR-8.4-IOS), so nothing peer-visible beyond the media itself is claimed'
+namedGaps:
+- 'The board has no DesktopCall artboard (Desktop.dc.html has no call screen, only the pinned banner and accent button the return banner borrows): the window is the one-to-one subset of iPadCall.dc.html (cited by line in call-window.css); group-only chrome (People, Call link, the participant grid, More call options, Hand raised tags) is not drawn; the window sizes are desktop-proposed'
+- 'Call duration is not shown: no timestamp crosses the boundary'
+- 'Share screen (MSGR-15.12-DESKTOP) and Raise hand (no one-to-one wire form) are disabled; the delegation of screen share to its permission flow is that ticket''s'
+- 'The video view is a native overlay clamped to 480 x 360 (call-media-electron.ts), so a larger call window shows it at that size over the reported area'
+- 'Real window-manager minimize / close / Dock / taskbar behaviour on macOS, Windows and Linux, and a real peer hearing mute and receiving exactly one hangup, are attended proofs (docs/manual-tests.md MSGR-15.11-DESKTOP) and remain incomplete'
+evidence:
+  status: incomplete
+  reason: 'Unit proofs run over fake windows and the real call state machine; the Electron layout flow needs the downloaded Electron runtime; the window manager, a real peer and a real camera are attended and outstanding.'

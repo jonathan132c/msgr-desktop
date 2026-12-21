@@ -1,4 +1,5 @@
 import { callEndReasons, callStates, cameraStates } from './call.js';
+import { callWindowWords } from './call-window.js';
 
 /**
  * MSGR-15.9-DESKTOP: the call channels' reviewed shapes and bounds, split out of security.ts for its size gate and spread into its
@@ -15,7 +16,12 @@ const s = 'string', n = 'number', b = 'boolean';
  * the camera, so IPC reaches them only as call:trusted-camera / call:trusted-switch-camera) and call.videoArea {x, y, width, height}
  * (the rectangle of the workspace the video shows in; no capture, so an ordinary channel). No device ID, label or frame crosses.
  */
-const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, ringback: b, revision: n, video: b, camera: s, remoteVideo: b, cameraRef: s });
+/*
+ * MSGR-15.11-DESKTOP widens call.status IN PLACE with the REQUIRED closed word `window` (none | shown | minimized: whether the call has its own
+ * OS window and whether it is minimized), and appends call.window {action: show | chat} -> {done, window} after call.videoArea. `show` is the main
+ * window banner's Return to call, `chat` the call window's Back to chat; neither ends anything. No wire document, ref or handle crosses.
+ */
+const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, ringback: b, revision: n, video: b, camera: s, remoteVideo: b, cameraRef: s, window: s });
 export const callCapabilities = Object.freeze({
   'call.status': Object.freeze({ request: Object.freeze({}), response: callView }),
   'call.place': Object.freeze({ request: Object.freeze({ ref: s, video: b }), response: Object.freeze({ schemaVersion: n, placed: b, state: s }) }),
@@ -28,9 +34,11 @@ export const callCapabilities = Object.freeze({
   'call.camera': Object.freeze({ request: Object.freeze({ on: b }), response: Object.freeze({ schemaVersion: n, done: b, camera: s }) }),
   'call.switchCamera': Object.freeze({ request: Object.freeze({ ref: s }), response: Object.freeze({ schemaVersion: n, done: b, camera: s }) }),
   'call.videoArea': Object.freeze({ request: Object.freeze({ x: n, y: n, width: n, height: n }), response: Object.freeze({ schemaVersion: n, done: b }) }),
+  // MSGR-15.11-DESKTOP: appended AFTER call.videoArea.
+  'call.window': Object.freeze({ request: Object.freeze({ action: s }), response: Object.freeze({ schemaVersion: n, done: b, window: s }) }),
 } as const);
 type CallStatusView = { schemaVersion: number; state: string; reason: string; incoming: boolean; muted: boolean; ringback: boolean; revision: number;
-  video: boolean; camera: string; remoteVideo: boolean; cameraRef: string };
+  video: boolean; camera: string; remoteVideo: boolean; cameraRef: string; window: string };
 export type CallPeerView = { schemaVersion: number; state: string; width: number; height: number; rgba: string; found: boolean; name: string; about: string;
   members: number; sharedName: string; username: string; allowsShots: boolean; revision: number };
 export interface CallContract {
@@ -39,6 +47,7 @@ export interface CallContract {
   'call.camera': { request: { on: boolean }; response: { schemaVersion: number; done: boolean; camera: string } };
   'call.switchCamera': { request: { ref: string }; response: { schemaVersion: number; done: boolean; camera: string } };
   'call.videoArea': { request: { x: number; y: number; width: number; height: number }; response: { schemaVersion: number; done: boolean } };
+  'call.window': { request: { action: string }; response: { schemaVersion: number; done: boolean; window: string } };
   'call.accept': { request: Record<string, never>; response: { schemaVersion: number; accepted: boolean; state: string } };
   'call.end': { request: Record<string, never>; response: { schemaVersion: number; done: boolean; state: string } };
   'call.mute': { request: { on: boolean }; response: { schemaVersion: number; done: boolean; muted: boolean } };
@@ -53,6 +62,17 @@ export interface CallContract {
 export const trustedCallRoutes: Readonly<Record<string, string>> = Object.freeze({ 'call.place': 'call:trusted-place', 'call.accept': 'call:trusted-accept',
   'call.camera': 'call:trusted-camera', 'call.switchCamera': 'call:trusted-switch-camera' });
 export const trustedCallOnly = (channel: unknown): channel is string => typeof channel === 'string' && Object.hasOwn(trustedCallRoutes, channel);
+/**
+ * MSGR-15.11-DESKTOP: the ONLY channels the call window's own sender may reach (a closed allowlist; voice-record-boundary.ts
+ * bindWorkspaceCapabilities refuses every other channel from it, and call.place / call.accept are deliberately absent: a call is placed
+ * and answered from the workspace window's trusted press only). call.camera / call.switchCamera / calls.allow stay trusted routes: the
+ * call window's preload sends them from ITS trusted listeners, and only while that window is the current, focused one (calls.allow:
+ * the camera only, the one consent a call needs).
+ */
+export const callWindowChannels: readonly string[] = Object.freeze(['call.status', 'call.peer', 'call.end', 'call.mute', 'call.videoArea', 'call.window',
+  'call.camera', 'call.switchCamera', 'calls.devices', 'calls.device', 'calls.allow']);
+export const mayCallWindowSender = (channel: unknown): boolean => typeof channel === 'string' && callWindowChannels.includes(channel);
+const windowWord = (v: unknown) => (callWindowWords as readonly unknown[]).includes(v);
 const rowRef = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const word = (v: unknown) => (callStates as readonly unknown[]).includes(v);
 /** The largest rectangle edge or offset the workspace may report (a window is never wider; a bound, not a layout). */
@@ -63,6 +83,7 @@ export function callRequestOk(channel: string, payload: Record<string, unknown>)
   if (channel === 'call.place') return rowRef(payload.ref);
   if (channel === 'call.switchCamera') return rowRef(payload.ref);
   if (channel === 'call.videoArea') return edge(payload.x) && edge(payload.y) && edge(payload.width) && edge(payload.height);
+  if (channel === 'call.window') return payload.action === 'show' || payload.action === 'chat';
   return true;
 }
 /** Response bounds: schema version 1, a closed state word, a reason exactly when ended; MSGR-15.17-DESKTOP: `ringback` a boolean that is
@@ -71,10 +92,13 @@ export function callRequestOk(channel: string, payload: Record<string, unknown>)
 export function callResponseOk(channel: string, value: Record<string, unknown>): boolean {
   if (value.schemaVersion !== 1 || channel === 'call.peer') return value.schemaVersion === 1;
   if (channel === 'call.mute' || channel === 'call.videoArea') return true;
+  if (channel === 'call.window') return windowWord(value.window);
   if (channel === 'call.camera' || channel === 'call.switchCamera') return (cameraStates as readonly unknown[]).includes(value.camera);
   if (!word(value.state)) return false;
   if (channel !== 'call.status') return true;
+  // MSGR-15.11-DESKTOP: `window` is re-derived here, never trusted: a closed word, and no window while the call is idle / unlinked.
   return Number.isSafeInteger(value.revision) && Number(value.revision) >= 0
+    && windowWord(value.window) && (value.window === 'none' || (value.state !== 'idle' && value.state !== 'unlinked'))
     && typeof value.ringback === 'boolean' && (value.ringback === false || (value.state === 'calling' && value.incoming === false))
     && (value.state === 'ended' ? (callEndReasons as readonly unknown[]).includes(value.reason) : value.reason === '')
     && (cameraStates as readonly unknown[]).includes(value.camera) && (value.cameraRef === '' || rowRef(value.cameraRef))

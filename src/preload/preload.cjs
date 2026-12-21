@@ -68,6 +68,8 @@
 // #call-accept reach their routes call:trusted-place / call:trusted-accept. MSGR-15.10-DESKTOP: #call-video places a VIDEO call the same
 // way (call:trusted-place {ref, video: true}); call.camera and call.switchCamera (THIS call's camera: #call-camera, a row of #call-cameras)
 // open the camera, so only call:trusted-camera / call:trusted-switch-camera reach them; call.videoArea only reports a rectangle.
+// MSGR-15.11-DESKTOP: call.window {action: show | chat} is the main window banner's Return to call (and the call window's Back to chat); an
+// ordinary bridge call that only shows / focuses a window, never a trusted one. The call's own window has its OWN preload (call-window.cjs).
 // calls.devices, calls.device, calls.allow and calls.choose are Settings > Calls: the microphone, speaker and camera lists by opaque
 // per-launch refs, the in-context permission ask and the user's explicit choice (never a device ID; MSGR-15.14-DESKTOP); calls.allow
 // only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
@@ -108,7 +110,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
   'groups.addCandidates', 'groups.addMembers',
   'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join', 'groups.avatar',
-  'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer', 'call.camera', 'call.switchCamera', 'call.videoArea',
+  'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer', 'call.camera', 'call.switchCamera', 'call.videoArea', 'call.window',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
   'screenshots.status', 'screenshots.set',
   'nicknames.status', 'nicknames.set',

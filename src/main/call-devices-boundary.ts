@@ -39,7 +39,7 @@ export function callDevicesBoundary(devices: CallDevices, focused: () => boolean
 
 /** main.ts's one composition: the pure service over the production Electron hosts (its only authority: the private host windows). */
 export function composeCallDevices(runtime: Parameters<typeof createElectronCallDevices>[0],
-  base: { store(): ChatsStore | null; allowed(): boolean }): CallDevices {
+  base: { store(): ChatsStore | null; allowed(): boolean; callOwned?(): boolean }): CallDevices {
   return createCallDevices({ ...base, ...createElectronCallDevices(runtime),
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 }

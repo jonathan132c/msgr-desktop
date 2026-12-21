@@ -75,6 +75,19 @@
 .call-camera-option { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-control); cursor: pointer; }
 .call-camera-option[aria-selected="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
 .call-camera-option:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }
+/* MSGR-15.11-DESKTOP: the return banner. Once the call has its own window (call.js sets data-mode="banner" from call.status `window`) the card is the
+   board's pinned-banner vocabulary, Desktop.dc.html:65-68 (one row: 44 px minimum height, 14 px radius, 0 14 px padding, 10 px gap, the surface fill) with
+   the peer, the state line and Return to call (the artboard's accent button, :60, workspace.css .button-accent). Mute, the camera and the video area
+   are hidden: that state lives in the call window alone. Named gap: the artboard has no call banner, only the pinned-message one. */
+:root {
+  --call-banner-radius: 0.875rem; /* Desktop.dc.html:65 (14 px) */
+  --call-banner-pad: 0.875rem;    /* Desktop.dc.html:65 (0 14 px) */
+  --call-banner-gap: 0.625rem;    /* Desktop.dc.html:65 (10 px) */
+}
+.call-panel[data-mode="banner"] { flex-wrap: nowrap; align-items: center; gap: var(--call-banner-gap); min-height: var(--size-control); padding: 0 var(--call-banner-pad);
+  border-radius: var(--call-banner-radius); background: var(--color-surface); }
+.call-panel[data-mode="banner"] .call-actions { flex: 0 0 auto; }
+.call-return { flex-shrink: 0; }
 /* The private media host page: the video area itself (a view over the workspace card). */
 .call-media-host { margin: 0; height: 100vh; overflow: hidden; background: var(--color-raised); color: var(--color-text); font-family: var(--font-body); }
 .call-stage { position: relative; width: 100%; height: 100%; }

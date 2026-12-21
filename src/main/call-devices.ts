@@ -88,6 +88,8 @@ export interface CallPorts {
   /** Acquires exactly the selected devices in the private host; media never reaches this process. */
   acquire(selection: CallSelection, events: AcquireEvents): Acquired;
   timer(fn: () => void, ms: number): () => void;
+  /** MSGR-15.11-DESKTOP: the current call has its own OS window, whose own protection owns its camera (absent = false). */
+  callOwned?(): boolean;
 }
 export type CallView = Readonly<{ schemaVersion: 1; microphoneState: CallState; speakerState: CallState; cameraState: CallState;
   microphones: number; speakers: number; cameras: number; microphone: number; speaker: number; camera: number; notice: string; revision: number }>;
@@ -158,7 +160,9 @@ export function createCallDevices(ports: CallPorts) {
     // MSGR-15.10-DESKTOP: a call's own acquirer with a `protect` hook stays registered for the whole call (its camera stops,
     // the call goes on), so every later hide, minimize or lock reaches it again; the call frees the devices itself on stop().
     const held = call;
-    if (held?.protect) { try { held.protect(); } catch { /* the call's camera is stopped either way */ } return; }
+    // MSGR-15.11-DESKTOP: a call that lives in its OWN window (`callOwned`) is not this window's: the workspace window's hide / minimize leaves
+    // its camera on (the call window's own protection stops it on THAT window's hide / minimize / lock); unlink and quit end the call itself.
+    if (held?.protect) { if (ports.callOwned?.() !== true) { try { held.protect(); } catch { /* the call's camera is stopped either way */ } } return; }
     call = null;
     try { held?.dispose(); } catch { /* The host is retired before disposing. */ }
   };
