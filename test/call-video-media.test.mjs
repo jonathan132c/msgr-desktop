@@ -80,22 +80,82 @@ test('MSGR-15.10 the media host\'s permission is per call: audio by default, vid
   assert.equal(callMediaPermission(true, 'geolocation', entry, entry, true, ['video'], ['video']), false);
 });
 
-test('MSGR-15.10 review: the production host revokes THIS call\'s video grant when the camera is turned off, and only the next camera-on grants it again', async () => {
+/** The production host (dist/main/call-media-electron.js) over a fake Electron runtime whose page answers each camera request it is
+ * posted; `posted` records the commands that reached the page, `video()` asks the partition's permission check for a video request. */
+async function productionHost(options) {
   const entry = new URL('../dist/renderer/call-media.html', import.meta.url).href;
   let check = null, loaded = null, receive = null;
+  const posted = [];
   const contents = { setWindowOpenHandler() {}, on() {}, once: (name, fn) => { if (name === 'did-finish-load') loaded = fn; }, getURL: () => entry,
     isDestroyed: () => false, setAudioMuted() {}, mainFrame: { url: entry, postMessage() {} }, loadURL: () => new Promise(() => undefined) };
   const win = { webContents: contents, on() {}, isDestroyed: () => false, destroy() {} };
-  // The fake host answers each camera request it is posted (the leg runs one request at a time).
-  const port1 = { postMessage: (v) => queueMicrotask(() => receive({ data: { v: callMediaProtocol, id: v.id, kind: 'camera', state: v.on ? 'on' : 'off' } })),
+  // The fake host answers each camera request it is posted (the leg runs one request at a time); protect is never answered.
+  const port1 = { postMessage: (v) => { posted.push(v.command === 'camera' ? `camera:${v.on}` : v.command);
+    if (v.command === 'camera') queueMicrotask(() => receive({ data: { v: callMediaProtocol, id: v.id, kind: 'camera', state: v.on ? 'on' : 'off' } })); },
     on: (name, fn) => { if (name === 'message') receive = fn; }, start() {}, close() {} };
   const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler: (fn) => { check = fn; }, webRequest: { onBeforeRequest() {} } };
   const runtime = { BrowserWindow: function BrowserWindow() { return win; }, MessageChannelMain: function MessageChannelMain() { return { port1, port2: { close() {} } }; },
     session: { fromPartition: () => session } };
   const { createElectronCallMedia } = await import('../dist/main/call-media-electron.js');
-  const leg = createElectronCallMedia(runtime, { camera: () => Promise.resolve(true) })({ state() {} });
+  const leg = createElectronCallMedia(runtime, options)({ state() {} });
   loaded();
-  const video = () => check(contents, 'media', entry, { requestingUrl: entry, isMainFrame: true, mediaType: 'video' });
+  return { leg, posted, video: () => check(contents, 'media', entry, { requestingUrl: entry, isMainFrame: true, mediaType: 'video' }) };
+}
+/** A camera consent prompt the test answers: `asked` counts prompts, `answer(v)` resolves the pending one. */
+function deferredConsent() {
+  const c = { asked: 0, answer: null };
+  c.camera = () => { c.asked++; return new Promise((resolve) => { c.answer = resolve; }); };
+  return c;
+}
+
+test('MSGR-15.10 review (thread 136): a protect while the camera consent is pending refuses the camera-on: no grant, no camera command after protect', async () => {
+  const consent = deferredConsent();
+  const { leg, posted, video } = await productionHost({ camera: consent.camera, allowed: () => true });
+  const on = leg.camera(true, 'raw-cam-b');
+  assert.equal(consent.asked, 1);
+  leg.protect(); // a lock, hide or minimize while macOS asks
+  consent.answer(true);
+  assert.notEqual(await on, 'on', 'the camera did not start after the protect');
+  assert.equal(video(), false, 'the video grant was not restored');
+  assert.deepEqual(posted, ['protect'], 'no camera command reached the host');
+  leg.stop();
+});
+
+test('MSGR-15.10 review (thread 136): media no longer revealable when the consent resolves refuses the camera-on', async () => {
+  const consent = deferredConsent();
+  let allowed = true;
+  const { leg, posted, video } = await productionHost({ camera: consent.camera, allowed: () => allowed });
+  const on = leg.camera(true, 'raw-cam-b');
+  allowed = false; // the screen locked while macOS asked
+  consent.answer(true);
+  assert.notEqual(await on, 'on');
+  assert.deepEqual([video(), posted], [false, []]);
+  leg.stop();
+});
+
+test('MSGR-15.10 review (thread 136): a camera-on while media may not be revealed is refused at once, without a consent prompt or a grant', async () => {
+  const consent = deferredConsent();
+  const { leg, posted, video } = await productionHost({ camera: consent.camera, allowed: () => false });
+  leg.protect();
+  assert.notEqual(await leg.camera(true, 'raw-cam-b'), 'on');
+  assert.deepEqual([consent.asked, video(), posted], [0, false, ['protect']]);
+  leg.stop();
+});
+
+test('MSGR-15.10 review (thread 136): a camera-on queued behind another request when protect runs never reaches the host', async () => {
+  const { c, leg, reply } = channel();
+  const ringback = leg.ringback(true);
+  const on = leg.camera(true, 'raw-cam-b'); // queued behind the ringback request in flight
+  leg.protect();
+  reply({ id: 1, kind: 'done' });
+  await ringback;
+  assert.notEqual(await on, 'on');
+  assert.deepEqual(c.posted.map((p) => p.command), ['ringback', 'protect'], 'the queued camera command was dropped, never posted after protect');
+  assert.equal(c.stopped, 0);
+});
+
+test('MSGR-15.10 review: the production host revokes THIS call\'s video grant when the camera is turned off, and only the next camera-on grants it again', async () => {
+  const { leg, video } = await productionHost({ camera: () => Promise.resolve(true), allowed: () => true });
   assert.equal(video(), false, 'no camera consent yet');
   assert.equal(await leg.camera(true, 'raw-cam-b'), 'on');
   assert.equal(video(), true, 'camera-on grants video to this call');

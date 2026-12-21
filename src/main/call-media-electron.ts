@@ -72,7 +72,7 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
     grants.set(contents, new Set(['audio']));
 
     // The video view: attached to the current main window only while a video area is reported and media may be revealed.
-    let area: VideoArea | null = null, attachedTo: BrowserWindow | null = null, shown = false, protectedNow = false;
+    let area: VideoArea | null = null, attachedTo: BrowserWindow | null = null, shown = false, protectedNow = false, protects = 0;
     const detach = () => {
       const w = attachedTo; attachedTo = null; shown = false;
       try { if (view && w && !w.isDestroyed()) w.contentView.removeChildView(view); } catch { /* the window is going */ }
@@ -132,14 +132,20 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
       camera: async (on: boolean, device: string) => {
         // Off revokes THIS call's video grant, as protect() does: only the next camera-on (below) grants it again.
         if (!on) { grants.get(contents)?.delete('video'); return leg.camera(false, ''); }
-        const consent = options.camera ?? (() => Promise.resolve(true));
+        // Media that may not be revealed now (hidden, minimized, locked, unlinked) never starts a camera, nor asks the OS for one; a
+        // protect while the consent is pending refuses it too, so no grant is restored and no camera command follows the protect.
+        const revealable = () => options.allowed?.() === true;
+        if (!revealable()) return 'unavailable' as const;
+        const mine = protects, consent = options.camera ?? (() => Promise.resolve(true));
         if (!await consent().catch(() => false)) return 'denied' as const;
-        if (dead) return 'unavailable' as const;
+        if (dead || mine !== protects || !revealable()) return 'unavailable' as const;
         grants.get(contents)?.add('video'); captured = true;
         return leg.camera(true, device);
       },
       // The video grant goes with the camera: only the user's next camera-on (above) grants it again.
-      protect: () => { protectedNow = true; hide(); grants.get(contents)?.delete('video'); leg.protect(); },
+      protect: () => { protects++; protectedNow = true; hide(); grants.get(contents)?.delete('video'); leg.protect(); },
+      /** Whether media may be revealed now: call-video.ts reports a camera-on refused while it may not as `protected`. */
+      revealable: () => options.allowed?.() === true,
       videoArea: (next: VideoArea) => { area = Object.freeze({ x: next.x, y: next.y, width: next.width, height: next.height }); layout(); },
     });
   };

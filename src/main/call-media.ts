@@ -124,7 +124,13 @@ export function createCallMediaLeg(channel: CallMediaChannel, timer: (fn: () => 
     camera: (on: boolean, device: string) => request('camera', ['camera'], { on: on === true, device: on === true ? String(device) : '' }).then((r) => r.state as (typeof hostCameraStates)[number]),
     // Never queued behind a request in flight (a camera that is still opening must not outlive a lock) and never answered: the
     // host stops the camera and drops every video sink on receipt; an opening that finishes afterwards is stopped by the host.
-    protect: () => { if (dead) return; try { channel.post({ v: callMediaProtocol, id: ++id, command: 'protect' }); } catch { fail(); } },
+    // A camera-on still queued behind another request is dropped here (answered `unavailable`): it never reaches the host after protect.
+    protect: () => {
+      if (dead) return;
+      for (const w of waiting.filter((q) => q.command === 'camera' && q.fields.on === true)) {
+        waiting.splice(waiting.indexOf(w), 1); w.resolve({ kind: 'camera', state: 'unavailable' });
+      }
+      try { channel.post({ v: callMediaProtocol, id: ++id, command: 'protect' }); } catch { fail(); } },
     reveal: () => request('reveal', ['done']).then(() => undefined),
     accept: (sdp: string) => request('accept', ['done'], { sdp }).then(() => undefined),
     candidates: (list: readonly CallCandidate[]) => (list.length === 0 || list.length > maxCandidates ? Promise.resolve()

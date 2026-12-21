@@ -160,6 +160,43 @@ test('MSGR-15.10 AC2 locking stops the camera synchronously and leaves the call 
   assert.deepEqual([h.cameraCalls.at(-1), t.call.view().camera], [[true, 'raw-cam-b'], 'on']);
 });
 
+test('MSGR-15.10 review (thread 136): a lock while the camera-on is pending keeps the card protected; the refused outcome never overwrites it', async () => {
+  let answer = null;
+  const t = await setup({ script: { camera: (_device, n) => (n === 3 ? new Promise((resolve) => { answer = resolve; }) : 'on') } });
+  const h = await t.inCall();
+  await t.f.settle();
+  assert.equal(await t.call.camera(false), true);
+  const on = t.call.camera(true); // the user's camera-on, still waiting for the host
+  await t.f.settle();
+  t.d.service.protect();
+  assert.equal(t.call.view().camera, 'protected');
+  answer('unavailable'); // the host refused it because of the lock
+  await on;
+  assert.deepEqual([t.call.view().camera, h.protects], ['protected', 1], 'the lock\'s state stays: the camera was stopped by the lock, not unavailable');
+});
+
+/** As the production host (call-media-electron.ts): while media may not be revealed it refuses a camera-on `unavailable`. */
+const lockedHost = (h, locked) => {
+  const camera = h.camera;
+  h.revealable = () => !locked();
+  h.camera = async (on, device) => (on && locked() ? (h.cameraCalls.push([on, device]), 'unavailable') : camera(on, device));
+};
+
+test('MSGR-15.10 readiness (repair 3): a camera-on while still locked keeps the card protected, never unavailable', async () => {
+  let locked = false;
+  const t = await setup();
+  const h = await t.inCall();
+  await t.f.settle();
+  lockedHost(h, () => locked);
+  locked = true; t.d.service.protect();
+  assert.equal(t.call.view().camera, 'protected');
+  await t.call.camera(true); // the user presses Turn camera on while the window is still hidden or locked
+  assert.deepEqual([t.call.view().camera, h.cameraCalls.length], ['protected', 1], 'no camera was tried and the lock\'s state stays');
+  locked = false; t.d.service.revalidate();
+  assert.equal(await t.call.camera(true), true, 'once revealable, the user turns it back on');
+  assert.equal(t.call.view().camera, 'on');
+});
+
 test('MSGR-15.10 AC2 every lock stops the camera: lock, unlock, camera on, lock again', async () => {
   const t = await setup();
   const h = await t.inCall();
