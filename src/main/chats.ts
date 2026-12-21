@@ -132,6 +132,12 @@ export interface Chats {
    * chat has that ref or the state is unreadable. groups-members.ts reads a group's roster and its names through it.
    */
   listedChat(ref: string): ListedChat | null;
+  /**
+   * MSGR-11.283-DESKTOP nit 2 (main process only, fail closed; the MSGR-11.235 listedChat precedent): exactly the ChatMember
+   * `members().find((m) => m.row.ref === ref)` finds, built from ONE read with the one row's own title and draft (no other row
+   * titled, nothing sorted); null when unlinked, unreadable, unlisted or malformed. call-ring.ts names a ringing chat through it.
+   */
+  listedMember(ref: string): ChatMember | null;
   /** How many message requests pending() lists (never among the rows). */
   requests(): number;
   /** MSGR-13.6-DESKTOP: the message requests (pending, not blocked, not accepted), newest first; [] when unlinked or unreadable. */
@@ -351,13 +357,20 @@ export function createChats(ports: ChatsPorts): Chats {
     const hidden = hiddenIn(v);
     return [...synced, ...local].filter((c) => !hidden(c.id, lastActivity(activity.get(c.id), c.since)));
   };
-  function membersOf(v: View): ChatMember[] {
-    const activity = new Map(v.activity.map((a) => [a.conversationId, a])), draftText = new Map(drafts().map((d) => [d.conversationId, d.text]));
+  /**
+   * MSGR-11.283-DESKTOP nit 2: THE row rule (title, pin, activity, draft) shared by membersOf (every listed chat) and listedMember
+   * (one) over ONE view: byte-identical rows, the drafts read at most once per call (on first use).
+   */
+  const rowRule = (v: View) => {
+    const activity = new Map(v.activity.map((a) => [a.conversationId, a]));
+    let draftText: Map<string, string> | null = null;
     // One aci -> username map per build, so titling the local starts is linear, not started x contacts.
     const username = new Map((v.applied?.contacts ?? []).map((c) => [c.aci, c.username ?? '']));
     const labels = ports.profileName ? phoneLabels(v.applied?.conversations ?? []) : null;
-    const rows = listedOf(v, activity, (aci) => username.get(aci) ?? '').map((c) => {
+    const listed = () => listedOf(v, activity, (aci) => username.get(aci) ?? '');
+    const build = (c: Listed) => {
       const a = activity.get(c.id), aci = c.kind === 'direct' ? c.aci : null, groupId = c.kind === 'group' ? c.groupId : null;
+      draftText ??= new Map(drafts().map((d) => [d.conversationId, d.text]));
       // Note to Self keeps its label (Desktop.dc.html); the profile fallback names people only.
       const title = c.kind === 'noteToSelf' ? c.title || 'Note to Self'
         : nameOf(v, aci, username.get(aci ?? ''), c.title || labels?.get(aci ?? ''), c.title);
@@ -365,11 +378,17 @@ export function createChats(ports: ChatsPorts): Chats {
         row: Object.freeze({ ref: chatRef(c.id), title, kind: c.kind, pinned: pinnedIn(v, c.kind, aci, groupId, c.pinned),
           lastActivityAt: lastActivity(a, c.since), unreadCount: a?.unreadCount ?? 0, mentioned: a?.mentioned ?? false,
           draft: draftText.get(c.id) ?? '' }) };
-    });
+    };
+    return { listed, build };
+  };
+  const frozenMember = (r: ReturnType<ReturnType<typeof rowRule>['build']>): ChatMember => Object.freeze({ row: r.row, aci: r.aci, groupId: r.groupId, id: r.id, timerSeconds: r.timerSeconds });
+  function membersOf(v: View): ChatMember[] {
+    const { listed, build } = rowRule(v);
+    const rows = listed().map(build);
     // Pinned first; then newest (never-active last); then the conversation id, so equal times never reorder by arrival.
     rows.sort((x, y) => (x.row.pinned !== y.row.pinned ? (x.row.pinned ? -1 : 1)
       : (y.row.lastActivityAt ?? -1) - (x.row.lastActivityAt ?? -1) || byText(x.id, y.id)));
-    return rows.map((r) => Object.freeze({ row: r.row, aci: r.aci, groupId: r.groupId, id: r.id, timerSeconds: r.timerSeconds }));
+    return rows.map(frozenMember);
   }
   const rowsOf = (v: View): ChatRow[] => membersOf(v).map((m) => m.row);
   function contactsOf(v: View): Contact[] {
@@ -426,6 +445,10 @@ export function createChats(ports: ChatsPorts): Chats {
       return Object.freeze({ kind: c.kind, groupId, group: groupId ? v.applied?.groups.find((g) => g.groupId === groupId) ?? null : null, aci: c.kind === 'direct' ? c.aci : null,
         // The names of THIS read; never throws, as memberNames never does.
         names: (acis: readonly string[]) => { try { return namesIn(v, acis); } catch { return new Map<string, string>(); } } });
+    }, null),
+    listedMember: (ref: string) => safe<ChatMember | null>((v) => {
+      const { listed, build } = rowRule(v), c = listed().find((x) => chatRef(x.id) === ref);
+      return c ? frozenMember(build(c)) : null;
     }, null),
     requests: () => safe(requestsOf, 0),
     pending: () => Object.freeze(safe(pendingOf, [])),

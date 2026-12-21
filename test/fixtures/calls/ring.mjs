@@ -51,10 +51,15 @@ export async function ringRig({ window = 'focused', actions = true, supported = 
   assert.ok(ring && typeof ring.withRinging === 'function', 'dist/main/call-ring.js exports withRinging (MSGR-15.13-DESKTOP)');
   const f = callPorts(call), windows = fakeWindows(window), notes = fakeNotifications({ supported });
   // `sw` = the switches the ringer's ports read (the call ports' own switches stay `state`, fixtures/calls/state.mjs).
-  const sw = { members, redacted: false, locked: false, redactedThrows: false, membersThrows: false, spy: [] };
+  // MSGR-11.283-DESKTOP: `reads` counts every chat lookup of the ring (either port), `lookups` the refs asked of the one-chat `member`
+  // port, `listBuilds` the whole-list `members` port (the base ring's only port; the fixed ring never calls it). `timer` is the call's
+  // own hand-fired clock, so rig.advance(ms) fires the ring's re-check too.
+  const sw = { members, redacted: false, locked: false, redactedThrows: false, membersThrows: false, spy: [], reads: 0, lookups: [], listBuilds: 0 };
   const ringing = ring.withRinging(createCall, f.ports, {
     focused: () => { const w = windows.current(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); },
-    members: () => { if (sw.membersThrows) throw new Error('list unreadable'); return sw.members; },
+    members: () => { sw.reads++; sw.listBuilds++; if (sw.membersThrows) throw new Error('list unreadable'); return sw.members; },
+    member: (ref) => { sw.reads++; sw.lookups.push(ref); if (sw.membersThrows) throw new Error('list unreadable'); return sw.members.find((m) => m.row.ref === ref) ?? null; },
+    timer: f.ports.timer,
     redacted: (m) => { if (sw.redactedThrows) throw new Error('lock unreadable'); sw.spy.push(m); return sw.redacted; },
     screenLocked: () => sw.locked, actions, notify: notes.notify, surface: () => ring.surfaceWindow(windows.current(), windows.open) });
   return { ...f, ring, call: ringing, windows, notes, sw };
