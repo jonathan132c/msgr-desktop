@@ -62,7 +62,7 @@
   --call-badge-radius: 0.5rem;  /* Call.dc.html:53 (8 px) */
   --call-badge-inset: 0.625rem; /* Call.dc.html:53 left / bottom (10 px) */
   --call-badge-bg: rgba(10, 13, 14, 0.7); /* Call.dc.html:53; no token carries it yet: a named gap */
-  --call-badge-fg: var(--dark-color-text); /* Call.dc.html:53 #EEF1EC: fixed in every theme, as its chip is */
+  --call-badge-fg: var(--dark-color-text); /* Call.dc.html:53 the dark primary text: fixed in every theme, as its chip is */
   --call-video-aspect: 4 / 3;   /* named gap: no desktop video artboard */
   --call-self-width: 6.5rem;    /* named gap: the self view (104 px at the 16 px base) */
   --call-self-ratio: 3 / 4;     /* named gap */
