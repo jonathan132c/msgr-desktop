@@ -98,8 +98,10 @@ export interface MessageSearch {
   /** MSGR-15.15-DESKTOP: holds() for several refs of ONE chat, over ONE derive that is never cached (a poll never evicts the open chat's);
    * null when the chat could not be read (unlinked, closed, off-schema), so a caller never takes that for a dead row. */
   holdsMany(chatRef: string, messageRefs: readonly string[]): readonly boolean[] | null;
-  /** MSGR-15.15-DESKTOP: a number that moves with every history write (delete, purge, sweep included); reads nothing. */
-  epoch(): number;
+  /** MSGR-15.15-DESKTOP: ONE chat's change stamp: element-wise equal stamps of a chat mean its history records were not rewritten since, so
+   * every holds() answer still stands. Built from the chat's manifest slot and its segments' record tokens (no segment read, nothing
+   * decrypted); a store without record tokens stamps with every history write instead. null when unreadable or the ref is malformed. */
+  chatStamp(chatRef: string): readonly unknown[] | null;
   /** Main-process only: identity of the current live derive (store, writes and natural expiry); builds no transcript window. */
   liveToken(chatRef: string): symbol | null;
   /** The typed production writer of message history and its index; resolves to how many messages were new. */

@@ -2,745 +2,745 @@ TAP version 13
 # Subtest: the published chunked-AEAD vector: 1,048,676 bytes of n mod 251 seal to 1,048,708 bytes with the pinned SHA-256, and open back
 ok 1 - the published chunked-AEAD vector: 1,048,676 bytes of n mod 251 seal to 1,048,708 bytes with the pinned SHA-256, and open back
   ---
-  duration_ms: 2.897583
+  duration_ms: 2.918875
   type: 'test'
   ...
 # Subtest: the streaming sealer fed in uneven pieces yields the same bytes as one pass
 ok 2 - the streaming sealer fed in uneven pieces yields the same bytes as one pass
   ---
-  duration_ms: 1.717375
+  duration_ms: 0.965542
   type: 'test'
   ...
 # Subtest: nonce and AAD vectors of the schema: index 16909060 XORs the last 4 bytes; AAD is BE index + final flag
 ok 3 - nonce and AAD vectors of the schema: index 16909060 XORs the last 4 bytes; AAD is BE index + final flag
   ---
-  duration_ms: 0.101083
+  duration_ms: 0.065875
   type: 'test'
   ...
 # Subtest: the sealed length is size + 16 per chunk (an empty input is one empty final chunk); the 100 MiB cap applies to it
 ok 4 - the sealed length is size + 16 per chunk (an empty input is one empty final chunk); the 100 MiB cap applies to it
   ---
-  duration_ms: 0.284209
+  duration_ms: 0.14525
   type: 'test'
   ...
 # Subtest: opening fails closed on reordered, dropped, truncated, appended or tampered chunks
 ok 5 - opening fails closed on reordered, dropped, truncated, appended or tampered chunks
   ---
-  duration_ms: 62.41175
+  duration_ms: 57.61925
   type: 'test'
   ...
 # Subtest: native provisional plaintext is erased after successful authentication, a bad tag and a wrong key
 ok 6 - native provisional plaintext is erased after successful authentication, a bad tag and a wrong key
   ---
-  duration_ms: 18.395208
+  duration_ms: 18.589333
   type: 'test'
   ...
 # Subtest: ciphertext digest cancellation stops at its own yield before reading another slice
 ok 7 - ciphertext digest cancellation stops at its own yield before reading another slice
   ---
-  duration_ms: 3.717917
+  duration_ms: 3.618625
   type: 'test'
   ...
 # Subtest: the sealer refuses bytes past the declared size and a finish short of it
 ok 8 - the sealer refuses bytes past the declared size and a finish short of it
   ---
-  duration_ms: 0.229625
+  duration_ms: 0.167917
   type: 'test'
   ...
 # Subtest: MSGR-14.19 lifecycle: dispose zeros the whole partial allocation, is idempotent and refuses reuse
 ok 9 - MSGR-14.19 lifecycle: dispose zeros the whole partial allocation, is idempotent and refuses reuse
   ---
-  duration_ms: 21.390917
+  duration_ms: 21.136667
   type: 'test'
   ...
 # Subtest: MSGR-14.19 lifecycle: finishing, short finish, overrun and cipher failure clear the allocation and refuse reuse
 ok 10 - MSGR-14.19 lifecycle: finishing, short finish, overrun and cipher failure clear the allocation and refuse reuse
   ---
-  duration_ms: 0.465458
+  duration_ms: 0.369792
   type: 'test'
   ...
 # Subtest: MSGR-14.19 lifecycle: cipher failure during full-chunk emission clears the allocation and refuses reuse
 ok 11 - MSGR-14.19 lifecycle: cipher failure during full-chunk emission clears the allocation and refuses reuse
   ---
-  duration_ms: 5.230958
+  duration_ms: 5.423458
   type: 'test'
   ...
 # Subtest: the producer's photo and voice vectors decode, and re-encode to exactly their bytes at their padded lengths (480)
 ok 12 - the producer's photo and voice vectors decode, and re-encode to exactly their bytes at their padded lengths (480)
   ---
-  duration_ms: 0.967625
+  duration_ms: 0.971208
   type: 'test'
   ...
 # Subtest: reading rules: an empty/missing attachments list, a mistyped or missing field, a non-UUID id or a wrong key/nonce/digest length is Unsupported
 ok 13 - reading rules: an empty/missing attachments list, a mistyped or missing field, a non-UUID id or a wrong key/nonce/digest length is Unsupported
   ---
-  duration_ms: 0.280209
+  duration_ms: 1.016959
   type: 'test'
   ...
 # Subtest: route bodies: upload-url carries the sealed length; its answer must be a UUID, an https URL and exactly that signed content-length
 ok 14 - route bodies: upload-url carries the sealed length; its answer must be a UUID, an https URL and exactly that signed content-length
   ---
-  duration_ms: 0.229916
+  duration_ms: 0.258
   type: 'test'
   ...
 # Subtest: voice encoder refuses malformed optional metadata and body rather than emitting a document its reader rejects
 ok 15 - voice encoder refuses malformed optional metadata and body rather than emitting a document its reader rejects
   ---
-  duration_ms: 0.226459
+  duration_ms: 0.235375
   type: 'test'
   ...
 # Subtest: picked video preserves the expiry field used by iOS and rejects it on other files
 ok 16 - picked video preserves the expiry field used by iOS and rejects it on other files
   ---
-  duration_ms: 0.161166
+  duration_ms: 0.150625
   type: 'test'
   ...
 # Subtest: MSGR-14.24: history voice durationMs uses the shared encrypted attachment metadata in milliseconds
 ok 17 - MSGR-14.24: history voice durationMs uses the shared encrypted attachment metadata in milliseconds
   ---
-  duration_ms: 962.043416
+  duration_ms: 1205.338667
   type: 'test'
   ...
 # Subtest: AC1: with consent the whole archive imports: all text of every conversation once, media inside the window, nothing plaintext at rest
 ok 18 - AC1: with consent the whole archive imports: all text of every conversation once, media inside the window, nothing plaintext at rest
   ---
-  duration_ms: 1059.093
+  duration_ms: 1274.412708
   type: 'test'
   ...
 # Subtest: AC1 boundary: media at exactly mediaCutoff imports; one millisecond earlier it never downloads and stays unavailable locally
 ok 19 - AC1 boundary: media at exactly mediaCutoff imports; one millisecond earlier it never downloads and stays unavailable locally
   ---
-  duration_ms: 811.225083
+  duration_ms: 994.562958
   type: 'test'
   ...
 # Subtest: AC2: Start fresh imports nothing and holds no key; the decision timer is cancelled
 ok 20 - AC2: Start fresh imports nothing and holds no key; the decision timer is cancelled
   ---
-  duration_ms: 119.225167
+  duration_ms: 116.586417
   type: 'test'
   ...
 # Subtest: AC2: the decision timer expiring (the phone's Cancel sends nothing) imports nothing; a late envelope is never opened
 ok 21 - AC2: the decision timer expiring (the phone's Cancel sends nothing) imports nothing; a late envelope is never opened
   ---
-  duration_ms: 110.001542
+  duration_ms: 164.839041
   type: 'test'
   ...
 # Subtest: AC2 rejection: a decision for another account, device or link session, or a malformed one, is refused before any download
 ok 22 - AC2 rejection: a decision for another account, device or link session, or a malformed one, is refused before any download
   ---
-  duration_ms: 614.944417
+  duration_ms: 706.168458
   type: 'test'
   ...
 # Subtest: AC2 expiry: a transfer at expiresAt is refused before any part is downloaded or decrypted; one millisecond before it imports
 ok 23 - AC2 expiry: a transfer at expiresAt is refused before any part is downloaded or decrypted; one millisecond before it imports
   ---
-  duration_ms: 849.351583
+  duration_ms: 993.786208
   type: 'test'
   ...
 # Subtest: AC2 corrupt archive: a digest or tag mismatch is `decrypt`: nothing imports and the key is disposed
 ok 24 - AC2 corrupt archive: a digest or tag mismatch is `decrypt`: nothing imports and the key is disposed
   ---
-  duration_ms: 574.564583
+  duration_ms: 1132.942542
   type: 'test'
   ...
 # Subtest: AC2 transport: a download failure is `transport`, distinct from decrypt: nothing imports, the sealed key waits, and a retry completes
 ok 25 - AC2 transport: a download failure is `transport`, distinct from decrypt: nothing imports, the sealed key waits, and a retry completes
   ---
-  duration_ms: 752.545833
+  duration_ms: 1467.57
   type: 'test'
   ...
 # Subtest: AC2 interruption: a relaunch mid-archive resumes the authenticated retry, never re-fetches a completed part, and stages no plaintext
 ok 26 - AC2 interruption: a relaunch mid-archive resumes the authenticated retry, never re-fetches a completed part, and stages no plaintext
   ---
-  duration_ms: 754.220166
+  duration_ms: 1027.403166
   type: 'test'
   ...
 # Subtest: AC2 retry without duplicates: an import interrupted AFTER it applied re-applies on retry and adds no duplicate message
 ok 27 - AC2 retry without duplicates: an import interrupted AFTER it applied re-applies on retry and adds no duplicate message
   ---
-  duration_ms: 784.607583
+  duration_ms: 1100.963208
   type: 'test'
   ...
 # Subtest: AC2 one-time key: disposed after use (record, disk, holder), and a second decision or archive under the session is refused
 ok 28 - AC2 one-time key: disposed after use (record, disk, holder), and a second decision or archive under the session is refused
   ---
-  duration_ms: 849.162792
+  duration_ms: 991.027708
   type: 'test'
   ...
 # Subtest: stop() during a pending decision releases the key and settles at once, even when the channel never answers next()
 ok 29 - stop() during a pending decision releases the key and settles at once, even when the channel never answers next()
   ---
-  duration_ms: 71.970667
+  duration_ms: 140.496167
   type: 'test'
   ...
 # Subtest: MSGR-11.96 R2: a transfer whose expiresAt lies past this clock's expiry window is refused before any download, holding no key
 ok 30 - MSGR-11.96 R2: a transfer whose expiresAt lies past this clock's expiry window is refused before any download, holding no key
   ---
-  duration_ms: 863.973541
+  duration_ms: 1051.695625
   type: 'test'
   ...
 # Subtest: MSGR-11.96 R4: the fetched-part bitmap is persisted in batches, not one whole-record rewrite per part; a transport failure still persists every finished part
 ok 31 - MSGR-11.96 R4: the fetched-part bitmap is persisted in batches, not one whole-record rewrite per part; a transport failure still persists every finished part
   ---
-  duration_ms: 3242.43425
+  duration_ms: 4317.197458
   type: 'test'
   ...
 # Subtest: MSGR-11.96 R5: resume() calls that pile up while a run is queued share it: the manifest is read and decrypted once, and a later resume still runs
 ok 32 - MSGR-11.96 R5: resume() calls that pile up while a run is queued share it: the manifest is read and decrypted once, and a later resume still runs
   ---
-  duration_ms: 332.284833
+  duration_ms: 485.045917
   type: 'test'
   ...
 # Subtest: AC2 initial state first: an accepted transfer waits until the initial state applied, then imports
 ok 33 - AC2 initial state first: an accepted transfer waits until the initial state applied, then imports
   ---
-  duration_ms: 331.820917
+  duration_ms: 626.397625
   type: 'test'
   ...
 # Subtest: MSGR-14.13 the shipped composer exposes a Record control
 ok 34 - MSGR-14.13 the shipped composer exposes a Record control
   ---
-  duration_ms: 1.541417
+  duration_ms: 1.556875
   type: 'test'
   ...
 # Subtest: MSGR-14.13 the public registry accepts a recording start for an opaque chat
 ok 35 - MSGR-14.13 the public registry accepts a recording start for an opaque chat
   ---
-  duration_ms: 0.314083
+  duration_ms: 0.455625
   type: 'test'
   ...
 # Subtest: MSGR-14.13 an eligible sent voice note supports projection independently of the recorder
 ok 36 - MSGR-14.13 an eligible sent voice note supports projection independently of the recorder
   ---
-  duration_ms: 1946.448291
+  duration_ms: 2173.697167
   type: 'test'
   ...
 # Subtest: MSGR-14.13 an eligible sent voice note supports playback independently of the recorder
 ok 37 - MSGR-14.13 an eligible sent voice note supports playback independently of the recorder
   ---
-  duration_ms: 1448.377667
+  duration_ms: 1610.939167
   type: 'test'
   ...
 # Subtest: MSGR-14.13 an outgoing voice attachment preserves duration independently of the recorder
 ok 38 - MSGR-14.13 an outgoing voice attachment preserves duration independently of the recorder
   ---
-  duration_ms: 1329.523083
+  duration_ms: 1513.689542
   type: 'test'
   ...
 # Subtest: reviewed voice surface has only opaque refs, rates, revision and bounded playback state
 ok 39 - reviewed voice surface has only opaque refs, rates, revision and bounded playback state
   ---
-  duration_ms: 0.912625
+  duration_ms: 0.912583
   type: 'test'
   ...
 # Subtest: malformed voice refs, speeds and revisions are refused before the handler runs
 ok 40 - malformed voice refs, speeds and revisions are refused before the handler runs
   ---
-  duration_ms: 0.269291
+  duration_ms: 0.301125
   type: 'test'
   ...
 # Subtest: voice replies refuse content-bearing states, invalid refs and non-finite or unbounded numbers
 ok 41 - voice replies refuse content-bearing states, invalid refs and non-finite or unbounded numbers
   ---
-  duration_ms: 0.322541
+  duration_ms: 0.356167
   type: 'test'
   ...
 # Subtest: received voice contract: duration milliseconds and viewOnce persist encrypted; playback uses stored ciphertext offline
 ok 42 - received voice contract: duration milliseconds and viewOnce persist encrypted; playback uses stored ciphertext offline
   ---
-  duration_ms: 1981.215542
+  duration_ms: 2362.129875
   type: 'test'
   ...
 # Subtest: cached voice playback authenticates each native chunk once before handing plaintext to isolated output
 ok 43 - cached voice playback authenticates each native chunk once before handing plaintext to isolated output
   ---
-  duration_ms: 1618.095292
+  duration_ms: 1786.628541
   type: 'test'
   ...
 # Subtest: lock during the real cached ciphertext digest cancels before native opening; a fresh authorized play remains possible
 ok 44 - lock during the real cached ciphertext digest cancels before native opening; a fresh authorized play remains possible
   ---
-  duration_ms: 1524.792333
+  duration_ms: 1591.888583
   type: 'test'
   ...
 # Subtest: encrypted metadata survives store reopen; missing historical duration is readable; missing viewOnce is fail-closed for playback
 ok 45 - encrypted metadata survives store reopen; missing historical duration is readable; missing viewOnce is fail-closed for playback
   ---
-  duration_ms: 1371.33
+  duration_ms: 2744.032791
   type: 'test'
   ...
 # Subtest: a second received note in the same chat lands as its own voice row; playing it replaces the first note's output
 ok 46 - a second received note in the same chat lands as its own voice row; playing it replaces the first note's output
   ---
-  duration_ms: 1737.3285
+  duration_ms: 2332.735084
   type: 'test'
   ...
 # Subtest: view-once messages cannot become ordinary playable voice notes
 ok 47 - view-once messages cannot become ordinary playable voice notes
   ---
-  duration_ms: 1324.432708
+  duration_ms: 1629.712959
   type: 'test'
   ...
 # Subtest: live production voice authorization refuses a foreign-chat target before opening ciphertext
 ok 48 - live production voice authorization refuses a foreign-chat target before opening ciphertext
   ---
-  duration_ms: 1061.999208
+  duration_ms: 1492.929875
   type: 'test'
   ...
 # Subtest: live production voice authorization refuses a blocked target before opening ciphertext
 ok 49 - live production voice authorization refuses a blocked target before opening ciphertext
   ---
-  duration_ms: 996.141042
+  duration_ms: 1675.225208
   type: 'test'
   ...
 # Subtest: live production voice authorization refuses a pending target before opening ciphertext
 ok 50 - live production voice authorization refuses a pending target before opening ciphertext
   ---
-  duration_ms: 868.113
+  duration_ms: 1262.231125
   type: 'test'
   ...
 # Subtest: live production voice authorization refuses a deleted target before opening ciphertext
 ok 51 - live production voice authorization refuses a deleted target before opening ciphertext
   ---
-  duration_ms: 681.803583
+  duration_ms: 1180.449333
   type: 'test'
   ...
 # Subtest: live production voice authorization refuses a expired target before opening ciphertext
 ok 52 - live production voice authorization refuses a expired target before opening ciphertext
   ---
-  duration_ms: 482.773333
+  duration_ms: 655.198291
   type: 'test'
   ...
 # Subtest: production received voice failure: refuse
 ok 53 - production received voice failure: refuse
   ---
-  duration_ms: 2090.926958
+  duration_ms: 2385.683583
   type: 'test'
   ...
 # Subtest: production received voice failure: drop
 ok 54 - production received voice failure: drop
   ---
-  duration_ms: 1522.971917
+  duration_ms: 1920.165
   type: 'test'
   ...
 # Subtest: production received voice failure: truncate
 ok 55 - production received voice failure: truncate
   ---
-  duration_ms: 1456.136458
+  duration_ms: 1672.642667
   type: 'test'
   ...
 # Subtest: production received voice failure: ticket
 ok 56 - production received voice failure: ticket
   ---
-  duration_ms: 1301.1275
+  duration_ms: 2524.796542
   type: 'test'
   ...
 # Subtest: production received voice failure: digest
 ok 57 - production received voice failure: digest
   ---
-  duration_ms: 1261.071708
+  duration_ms: 1807.748708
   type: 'test'
   ...
 # Subtest: production received voice failure: tag
 ok 58 - production received voice failure: tag
   ---
-  duration_ms: 1388.919
+  duration_ms: 1738.327042
   type: 'test'
   ...
 # Subtest: production received voice failure: key
 ok 59 - production received voice failure: key
   ---
-  duration_ms: 1187.941458
+  duration_ms: 1337.718167
   type: 'test'
   ...
 # Subtest: authenticated malformed audio is a decode failure, after transport and native AEAD succeed
 ok 60 - authenticated malformed audio is a decode failure, after transport and native AEAD succeed
   ---
-  duration_ms: 870.27675
+  duration_ms: 1618.2815
   type: 'test'
   ...
 # Subtest: corrupt cached ciphertext becomes retryable without output or automatic fetch; explicit retry restores playback
 ok 61 - corrupt cached ciphertext becomes retryable without output or automatic fetch; explicit retry restores playback
   ---
-  duration_ms: 1033.864167
+  duration_ms: 1332.638208
   type: 'test'
   ...
 # Subtest: private media deadline fires through its production timer; crash and malformed/foreign replies independently dispose
 ok 62 - private media deadline fires through its production timer; crash and malformed/foreign replies independently dispose
   ---
-  duration_ms: 1.291208
+  duration_ms: 1.336959
   type: 'test'
   ...
 # Subtest: private reply with uncoercible object state disposes and settles the pending request without throwing
 ok 63 - private reply with uncoercible object state disposes and settles the pending request without throwing
   ---
-  duration_ms: 0.2265
+  duration_ms: 0.266417
   type: 'test'
   ...
 # Subtest: private reply with array state disposes and settles the pending request without throwing
 ok 64 - private reply with array state disposes and settles the pending request without throwing
   ---
-  duration_ms: 0.114125
+  duration_ms: 0.111334
   type: 'test'
   ...
 # Subtest: private reply with boxed string state disposes and settles the pending request without throwing
 ok 65 - private reply with boxed string state disposes and settles the pending request without throwing
   ---
-  duration_ms: 0.085542
+  duration_ms: 0.092917
   type: 'test'
   ...
 # Subtest: decode refusal is distinct; a natural ended event disposes without a stop command
 ok 66 - decode refusal is distinct; a natural ended event disposes without a stop command
   ---
-  duration_ms: 0.184666
+  duration_ms: 0.219417
   type: 'test'
   ...
 # Subtest: speed acknowledgement must preserve the private host's paused state
 ok 67 - speed acknowledgement must preserve the private host's paused state
   ---
-  duration_ms: 0.116959
+  duration_ms: 0.126708
   type: 'test'
   ...
 # Subtest: speed acknowledgement must preserve the private host's playing state
 ok 68 - speed acknowledgement must preserve the private host's playing state
   ---
-  duration_ms: 0.095125
+  duration_ms: 0.122375
   type: 'test'
   ...
 # Subtest: private commands refuse invalid positions, rates and a second load before posting any bytes
 ok 69 - private commands refuse invalid positions, rates and a second load before posting any bytes
   ---
-  duration_ms: 0.245708
+  duration_ms: 0.468209
   type: 'test'
   ...
 # Subtest: load acknowledgement cannot invent initial playback or a decoded error duration: {"position":1}
 ok 70 - load acknowledgement cannot invent initial playback or a decoded error duration: {"position":1}
   ---
-  duration_ms: 0.078125
+  duration_ms: 0.174083
   type: 'test'
   ...
 # Subtest: load acknowledgement cannot invent initial playback or a decoded error duration: {"state":"decode","duration":1000}
 ok 71 - load acknowledgement cannot invent initial playback or a decoded error duration: {"state":"decode","duration":1000}
   ---
-  duration_ms: 0.08475
+  duration_ms: 0.112125
   type: 'test'
   ...
 # Subtest: disposing an outstanding private request settles it and ignores late acknowledgements, ended events and crashes
 ok 72 - disposing an outstanding private request settles it and ignores late acknowledgements, ended events and crashes
   ---
-  duration_ms: 0.070875
+  duration_ms: 0.117541
   type: 'test'
   ...
 # Subtest: private decoder rejects before allocation: sample count exceeds duration at the declared low audio rate
 ok 73 - private decoder rejects before allocation: sample count exceeds duration at the declared low audio rate
   ---
-  duration_ms: 4.987
+  duration_ms: 10.611375
   type: 'test'
   ...
 # Subtest: private decoder rejects before allocation: resampled stereo PCM exceeds its allocation cap
 ok 74 - private decoder rejects before allocation: resampled stereo PCM exceeds its allocation cap
   ---
-  duration_ms: 1.412166
+  duration_ms: 0.6095
   type: 'test'
   ...
 # Subtest: private decoder rejects before allocation: timeline alone exceeds the PCM allocation cap
 ok 75 - private decoder rejects before allocation: timeline alone exceeds the PCM allocation cap
   ---
-  duration_ms: 2.43
+  duration_ms: 0.428916
   type: 'test'
   ...
 # Subtest: private decoder rejects before allocation: duplicate sample descriptions cannot replace the checked rate
 ok 76 - private decoder rejects before allocation: duplicate sample descriptions cannot replace the checked rate
   ---
-  duration_ms: 1.578917
+  duration_ms: 0.426334
   type: 'test'
   ...
 # Subtest: private decoder admits genuine AAC fixture to the controlled decoder edge
 ok 77 - private decoder admits genuine AAC fixture to the controlled decoder edge
   ---
-  duration_ms: 2.387542
+  duration_ms: 1.006833
   type: 'test'
   ...
 # Subtest: private decoder admits bounded differing timescale to the controlled decoder edge
 ok 78 - private decoder admits bounded differing timescale to the controlled decoder edge
   ---
-  duration_ms: 0.576375
+  duration_ms: 0.409125
   type: 'test'
   ...
 # Subtest: private process keeps sandbox and exact assets; conversation renderer never decodes, receives audio bytes or creates media URLs
 ok 79 - private process keeps sandbox and exact assets; conversation renderer never decodes, receives audio bytes or creates media URLs
   ---
-  duration_ms: 0.668916
+  duration_ms: 0.568708
   type: 'test'
   ...
 # Subtest: lock alone immediately stops active output and clears state; unlock never resumes
 ok 80 - lock alone immediately stops active output and clears state; unlock never resumes
   ---
-  duration_ms: 2.142542
+  duration_ms: 1.576208
   type: 'test'
   ...
 # Subtest: lock alone immediately stops paused output and clears state; unlock never resumes
 ok 81 - lock alone immediately stops paused output and clears state; unlock never resumes
   ---
-  duration_ms: 1.18075
+  duration_ms: 0.24625
   type: 'test'
   ...
 # Subtest: late fetch result cannot play after lock and unlock
 ok 82 - late fetch result cannot play after lock and unlock
   ---
-  duration_ms: 0.233334
+  duration_ms: 0.201541
   type: 'test'
   ...
 # Subtest: late decode result cannot play after lock and unlock
 ok 83 - late decode result cannot play after lock and unlock
   ---
-  duration_ms: 0.137584
+  duration_ms: 2.030625
   type: 'test'
   ...
 # Subtest: late start acknowledgement cannot restore output after lock and fresh playback
 ok 84 - late start acknowledgement cannot restore output after lock and fresh playback
   ---
-  duration_ms: 0.311667
+  duration_ms: 0.42275
   type: 'test'
   ...
 # Subtest: late start refusal cannot restore output after lock and fresh playback
 ok 85 - late start refusal cannot restore output after lock and fresh playback
   ---
-  duration_ms: 0.196083
+  duration_ms: 0.195666
   type: 'test'
   ...
 # Subtest: late resume acknowledgement cannot restore output after lock and fresh playback
 ok 86 - late resume acknowledgement cannot restore output after lock and fresh playback
   ---
-  duration_ms: 0.167584
+  duration_ms: 0.184458
   type: 'test'
   ...
 # Subtest: late resume refusal cannot restore output after lock and fresh playback
 ok 87 - late resume refusal cannot restore output after lock and fresh playback
   ---
-  duration_ms: 0.127541
+  duration_ms: 0.13425
   type: 'test'
   ...
 # Subtest: late pause acknowledgement cannot restore output after lock and fresh playback
 ok 88 - late pause acknowledgement cannot restore output after lock and fresh playback
   ---
-  duration_ms: 0.165167
+  duration_ms: 0.162
   type: 'test'
   ...
 # Subtest: late pause refusal cannot restore output after lock and fresh playback
 ok 89 - late pause refusal cannot restore output after lock and fresh playback
   ---
-  duration_ms: 0.922416
+  duration_ms: 0.146
   type: 'test'
   ...
 # Subtest: late speed acknowledgement cannot restore output after lock and fresh playback
 ok 90 - late speed acknowledgement cannot restore output after lock and fresh playback
   ---
-  duration_ms: 0.184875
+  duration_ms: 0.163583
   type: 'test'
   ...
 # Subtest: late speed refusal cannot restore output after lock and fresh playback
 ok 91 - late speed refusal cannot restore output after lock and fresh playback
   ---
-  duration_ms: 0.119541
+  duration_ms: 0.366125
   type: 'test'
   ...
 # Subtest: confirmed unlink stops before a held marker/DELETE
 ok 92 - confirmed unlink stops before a held marker/DELETE
   ---
-  duration_ms: 0.3585
+  duration_ms: 0.26
   type: 'test'
   ...
 # Subtest: production idle check expires playback through the shared unlink entry
 ok 93 - production idle check expires playback through the shared unlink entry
   ---
-  duration_ms: 0.324042
+  duration_ms: 0.312375
   type: 'test'
   ...
 # Subtest: remote revocation stops playback through the production watcher and wipe entry
 ok 94 - remote revocation stops playback through the production watcher and wipe entry
   ---
-  duration_ms: 0.166083
+  duration_ms: 0.16525
   type: 'test'
   ...
 # Subtest: late open after unlink and relink cannot replace a fresh authorized note
 ok 95 - late open after unlink and relink cannot replace a fresh authorized note
   ---
-  duration_ms: 0.096417
+  duration_ms: 0.114958
   type: 'test'
   ...
 # Subtest: expiry timer, live message deletion and explicit stop independently dispose output
 ok 96 - expiry timer, live message deletion and explicit stop independently dispose output
   ---
-  duration_ms: 0.134041
+  duration_ms: 0.146292
   type: 'test'
   ...
 # Subtest: four-week expiry keeps active playback valid across Node's timer limit
 ok 97 - four-week expiry keeps active playback valid across Node's timer limit
   ---
-  duration_ms: 0.112625
+  duration_ms: 0.11175
   type: 'test'
   ...
 # Subtest: four-week expiry keeps paused playback valid across Node's timer limit
 ok 98 - four-week expiry keeps paused playback valid across Node's timer limit
   ---
-  duration_ms: 0.05975
+  duration_ms: 0.066292
   type: 'test'
   ...
 # Subtest: expiry rechecks the wall deadline after an early wake caused by a backward clock change
 ok 99 - expiry rechecks the wall deadline after an early wake caused by a backward clock change
   ---
-  duration_ms: 0.061708
+  duration_ms: 0.063208
   type: 'test'
   ...
 # Subtest: main.ts wires recording and playback invalidation into the production composition
 ok 100 - main.ts wires recording and playback invalidation into the production composition
   ---
-  duration_ms: 0.33625
+  duration_ms: 0.322292
   type: 'test'
   ...
 # Subtest: lock cancels a rescheduled four-week expiry and its late callback cannot stop a fresh note
 ok 101 - lock cancels a rescheduled four-week expiry and its late callback cannot stop a fresh note
   ---
-  duration_ms: 0.072584
+  duration_ms: 0.068958
   type: 'test'
   ...
 # Subtest: a phone snapshot making the chat pending cancels playing output before held progress writes, without a status poll
 ok 102 - a phone snapshot making the chat pending cancels playing output before held progress writes, without a status poll
   ---
-  duration_ms: 2155.107208
+  duration_ms: 2618.77425
   type: 'test'
   ...
 # Subtest: a phone snapshot making the chat pending cancels paused output before held progress writes, without a status poll
 ok 103 - a phone snapshot making the chat pending cancels paused output before held progress writes, without a status poll
   ---
-  duration_ms: 1670.722042
+  duration_ms: 1941.704708
   type: 'test'
   ...
 # Subtest: a phone snapshot making the chat blocked cancels playing output before held progress writes, without a status poll
 ok 104 - a phone snapshot making the chat blocked cancels playing output before held progress writes, without a status poll
   ---
-  duration_ms: 1627.063209
+  duration_ms: 2352.792375
   type: 'test'
   ...
 # Subtest: a phone snapshot making the chat blocked cancels paused output before held progress writes, without a status poll
 ok 105 - a phone snapshot making the chat blocked cancels paused output before held progress writes, without a status poll
   ---
-  duration_ms: 1534.299083
+  duration_ms: 2593.173667
   type: 'test'
   ...
 # Subtest: a snapshot store refusal leaves still-authorized playback intact
 ok 106 - a snapshot store refusal leaves still-authorized playback intact
   ---
-  duration_ms: 1474.60025
+  duration_ms: 1945.602917
   type: 'test'
   ...
 # Subtest: phone-capture driver self-check: a desktop-built capture of the AAC fixture plays through the production path
 ok 107 - phone-capture driver self-check: a desktop-built capture of the AAC fixture plays through the production path
   ---
-  duration_ms: 2049.318833
+  duration_ms: 2355.59475
   type: 'test'
   ...
 # Subtest: a retained MSGR-5.5-IOS phone voice note plays through the production path (incomplete until a real phone capture is retained)
 ok 108 - a retained MSGR-5.5-IOS phone voice note plays through the production path (incomplete until a real phone capture is retained) # SKIP INCOMPLETE: no retained MSGR-5.5-IOS phone capture (test/fixtures/voice-notes/phone/capture.json); real phone send pending
   ---
-  duration_ms: 0.893
+  duration_ms: 2.428958
   type: 'test'
   ...
 # Subtest: production dispatcher/controller: play, pause, resume and all rates use the output acknowledgements and media clock
 ok 109 - production dispatcher/controller: play, pause, resume and all rates use the output acknowledgements and media clock
   ---
-  duration_ms: 2.24975
+  duration_ms: 2.150833
   type: 'test'
   ...
 # Subtest: a burst of history writes re-derives the playing target once per turn, and a removed note still stops before the writer resumes
 ok 110 - a burst of history writes re-derives the playing target once per turn, and a removed note still stops before the writer resumes
   ---
-  duration_ms: 0.231875
+  duration_ms: 0.224625
   type: 'test'
   ...
 # Subtest: MSGR-11.186 N1 a burst of history writes queued through search.ts serial() re-derives a paused note once when the queue drains
 ok 111 - MSGR-11.186 N1 a burst of history writes queued through search.ts serial() re-derives a paused note once when the queue drains
   ---
-  duration_ms: 2544.302834
+  duration_ms: 2977.806167
   type: 'test'
   ...
 # Subtest: another received note replaces the first; natural completion is an output signal, independent of explicit stop
 ok 112 - another received note replaces the first; natural completion is an output signal, independent of explicit stop
   ---
-  duration_ms: 0.320916
+  duration_ms: 0.757417
   type: 'test'
   ...
 # Subtest: unsupported and non-finite rates, malformed refs, foreign chats, and off-schema requests are refused
 ok 113 - unsupported and non-finite rates, malformed refs, foreign chats, and off-schema requests are refused
   ---
-  duration_ms: 0.423875
+  duration_ms: 0.977167
   type: 'test'
   ...
 # Subtest: concurrent status consumers receive the reset and playback transitions without displacing each other
 ok 114 - concurrent status consumers receive the reset and playback transitions without displacing each other
   ---
-  duration_ms: 0.24125
+  duration_ms: 0.508916
   type: 'test'
   ...
 # Subtest: concurrent status consumers share one deadline and can wait again after it expires
 ok 115 - concurrent status consumers share one deadline and can wait again after it expires
   ---
-  duration_ms: 0.154042
+  duration_ms: 0.326791
   type: 'test'
   ...
 # Subtest: lock immediately settles all concurrent status consumers with the protected reset
 ok 116 - lock immediately settles all concurrent status consumers with the protected reset
   ---
-  duration_ms: 0.165625
+  duration_ms: 0.328541
   type: 'test'
   ...
 # Subtest: production receive/play creates no plaintext file or relay content; scanner first detects a planted canary
 ok 117 - production receive/play creates no plaintext file or relay content; scanner first detects a planted canary
   ---
-  duration_ms: 2060.837375
+  duration_ms: 2455.582042
   type: 'test'
   ...
 # Subtest: production conversation scripts/dispatcher: visible-control model, trusted Enter/Space and speed selection reach playback
 ok 118 - production conversation scripts/dispatcher: visible-control model, trusted Enter/Space and speed selection reach playback
   ---
-  duration_ms: 2126.6135
+  duration_ms: 2652.87475
   type: 'test'
   ...
 # Subtest: voice controls keep keyboard focus and one toggle model: speed never disabled, held Enter swallowed, label-only state
 ok 119 - voice controls keep keyboard focus and one toggle model: speed never disabled, held Enter swallowed, label-only state
   ---
-  duration_ms: 1628.00775
+  duration_ms: 1815.556209
   type: 'test'
   ...
 # Subtest: cached corruption shows a usable Try again in the production conversation and recovers through that control
 ok 120 - cached corruption shows a usable Try again in the production conversation and recovers through that control
   ---
-  duration_ms: 1754.377125
+  duration_ms: 2656.400417
   type: 'test'
   ...
 # Subtest: production chat-switch cancels pending playback before play/status replies reach the controls
 ok 121 - production chat-switch cancels pending playback before play/status replies reach the controls
   ---
-  duration_ms: 1385.551042
+  duration_ms: 2357.230125
   type: 'test'
   ...
 # Subtest: production row-removal cancels pending playback before play/status replies reach the controls
 ok 122 - production row-removal cancels pending playback before play/status replies reach the controls
   ---
-  duration_ms: 1511.088834
+  duration_ms: 1992.983291
   type: 'test'
   ...
 # Subtest: MSGR-11.186 N2 the voice.status loop issues no call while document.hidden and resumes with one once visible
 ok 123 - MSGR-11.186 N2 the voice.status loop issues no call while document.hidden and resumes with one once visible
   ---
-  duration_ms: 1513.93075
+  duration_ms: 1762.80075
   type: 'test'
   ...
 # Subtest: the Electron voice probe geometry expression evaluates after two layout frames
 ok 124 - the Electron voice probe geometry expression evaluates after two layout frames
   ---
-  duration_ms: 4.77075
+  duration_ms: 2.938917
   type: 'test'
   ...
 1..124
@@ -751,4 +751,4 @@ ok 124 - the Electron voice probe geometry expression evaluates after two layout
 # cancelled 0
 # skipped 1
 # todo 0
-# duration_ms 13906.087958
+# duration_ms 18931.897625

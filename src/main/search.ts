@@ -229,6 +229,8 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
   const digestOf = (live: readonly Stored[]) => live.reduce((h, m) => h.update(JSON.stringify([m.id, m.at, m.text, m.outgoing, m.editedAt, m.sending, m.reactions])),
     createHash('sha256')).digest('base64');
   let located: { store: SearchStore; generation: number; manifestToken: symbol | undefined; ref: string; n: number; c: Conversation } | null = null;
+  // MSGR-15.15-DESKTOP: chatStamp's manifest lookup (each chat's number and segment count; ids only), valid while the manifest record is unchanged.
+  let stamps: { store: SearchStore; manifestToken: symbol; chats: Map<string, { n: number; segments: number }> } | null = null;
   let framed: { revision: number; sequence: number; focusRef: string | null; result: Transcript } | null = null;
   const readable = () => (ports.linked() ? ports.store() : null);
   const writable = () => { const store = ports.store(); if (!store) throw new Error('device store closed'); return store; };
@@ -454,7 +456,18 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     holds: (ref: string, focusRef: string) => {
       try { const d = isRef(focusRef) ? derive(ref) : null; return d !== null && d !== 'empty' && d.byRef.has(focusRef); } catch { return false; }
     },
-    epoch: () => generation,
+    chatStamp: (ref: string) => {
+      try {
+        const store = readable();
+        if (!store || !isRef(ref)) return null;
+        const manifestToken = store.recordToken?.(searchNamespace, manifestRecordId);
+        if (manifestToken === undefined) return [generation];
+        if (stamps?.store !== store || stamps.manifestToken !== manifestToken)
+          stamps = { store, manifestToken, chats: new Map(readManifest(store).map((c, n) => [chatRef(c.id), { n, segments: c.segments }])) };
+        const at = stamps.chats.get(ref);
+        return at ? [at.n, at.segments, ...Array.from({ length: at.segments }, (_, s) => store.recordToken?.(searchNamespace, historyRecordId(at.n, s)))] : ['empty'];
+      } catch { return null; }
+    },
     holdsMany: (ref: string, focusRefs: readonly string[]) => {
       try { const d = derive(ref, false); return d === null ? null : focusRefs.map((r) => d !== 'empty' && d.byRef.has(r)); } catch { return null; }
     },
@@ -662,6 +675,6 @@ export function createMessageSearch(ports: SearchPorts): MessageSearch {
     settled: async () => { await queue.catch(() => undefined); },
     // MSGR-11.76-DESKTOP: derive() purges only when it runs unreadable, and after an unlink nothing runs it until a chat is
     // opened again, so the wipe purges explicitly; expiry and write invalidation are unchanged.
-    release: () => { derived.clear(); shown.clear(); located = null; framed = null; sendingLocations = null; editIds = null; },
+    release: () => { derived.clear(); shown.clear(); located = null; framed = null; sendingLocations = null; editIds = null; stamps = null; },
   });
 }

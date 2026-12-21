@@ -38,7 +38,7 @@ export interface CallHistoryPorts {
   linked(): boolean;
   now(): number;
   chats(): Pick<Chats, 'members' | 'activity' | 'recordConversationActivity'>;
-  search(): Pick<MessageSearch, 'recordMessageHistory' | 'holdsMany' | 'epoch'> | null;
+  search(): Pick<MessageSearch, 'recordMessageHistory' | 'holdsMany' | 'chatStamp'> | null;
 }
 export interface CallHistoryService {
   /** Idempotent per callId; never throws (a failed write forgets the id so a replay completes it). */
@@ -89,6 +89,8 @@ export function callLabel(e: Pick<CallEntry, 'direction' | 'video' | 'outcome' |
     default: return `${head} · Failed`;
   }
 }
+/** Two search.ts chatStamp() answers name the same chat state (element-wise identical; null never matches). */
+const sameStamp = (a: readonly unknown[] | null, b: readonly unknown[] | null) => a !== null && b !== null && a.length === b.length && a.every((v, i) => v === b[i]);
 const digest = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0; return h; };
 
 export function createCallHistory(ports: CallHistoryPorts): CallHistoryService {
@@ -97,9 +99,10 @@ export function createCallHistory(ports: CallHistoryPorts): CallHistoryService {
   /** The callIds with an entry or a tombstone, for the store they were read from. */
   let known: { store: ChatsStore; ids: Set<string> } | null = null;
   /** Whether each missed call's system row (by its message ref) is live, for the store it was read from. A dead row never lives again
-   * (search.ts never stores a known or tombstoned id again), so false is kept; true holds while search.ts's epoch (every history write,
-   * delete and sweep) is unchanged. Without it every 1 s poll re-derived each missed call's chat and churned search.ts's derive cache. */
-  let live: { store: ChatsStore; rows: Map<string, { ok: boolean; epoch: number }> } | null = null;
+   * (search.ts never stores a known or tombstoned id again), so false is kept; true holds while THAT chat's search.ts chatStamp (its
+   * manifest slot and segment record tokens: a write, delete or sweep of the chat) is unchanged, so traffic in other chats re-asks
+   * nothing. Without it every 1 s poll re-derived each missed call's chat and churned search.ts's derive cache. */
+  let live: { store: ChatsStore; rows: Map<string, { ok: boolean; stamp: readonly unknown[] }> } | null = null;
   const store = () => { try { return ports.linked() ? ports.store() : null; } catch { return null; } };
   const readable = (s: ChatsStore): Stored | undefined | null => { try { return read(s); } catch { return null; } };
   const ids = (s: ChatsStore): Set<string> | null => {
@@ -153,20 +156,24 @@ export function createCallHistory(ports: CallHistoryPorts): CallHistoryService {
         .flatMap((e) => { const member = byAci.get(e.peerAci); return member && (e.expiresAt === null || e.expiresAt > now)
           ? [{ e, member, ref: e.outcome === 'missed' ? messageRef(member.id, `system-call:${e.callId}`) : '' }] : []; });
       if (live?.store !== s) live = { store: s, rows: new Map() };
-      const memo = live.rows, search = ports.search();
-      let epoch: number | null = null;
-      try { epoch = search?.epoch() ?? null; } catch { epoch = null; }
-      // ONE non-caching lookup per chat with an unchecked or stale row (search.ts holdsMany), so a poll never evicts the open chat's derive.
+      const memo = live.rows, search = ports.search(), stamps = new Map<string, readonly unknown[] | null>();
+      const stampOf = (chat: string) => {
+        if (!stamps.has(chat)) { let v: readonly unknown[] | null = null; try { v = search?.chatStamp(chat) ?? null; } catch { v = null; } stamps.set(chat, v); }
+        return stamps.get(chat) ?? null;
+      };
+      // ONE non-caching lookup per chat with an unchecked row, or a live one whose chat's stamp moved (search.ts holdsMany), so a poll never
+      // evicts the open chat's derive and a write to another chat re-asks nothing.
       const due = new Map<string, typeof listed>();
       for (const x of listed) {
         const seen = x.ref === '' ? undefined : memo.get(x.ref);
-        if (x.ref !== '' && (!seen || (seen.ok && seen.epoch !== epoch))) due.set(x.member.row.ref, [...(due.get(x.member.row.ref) ?? []), x]);
+        if (x.ref !== '' && (!seen || (seen.ok && !sameStamp(seen.stamp, stampOf(x.member.row.ref))))) due.set(x.member.row.ref, [...(due.get(x.member.row.ref) ?? []), x]);
       }
       for (const [chat, group] of due) {
+        const stamp = stampOf(chat);
         let answers: readonly boolean[] | null = null;
-        try { answers = epoch === null ? null : search?.holdsMany(chat, group.map((x) => x.ref)) ?? null; } catch { answers = null; }
+        try { answers = stamp === null ? null : search?.holdsMany(chat, group.map((x) => x.ref)) ?? null; } catch { answers = null; }
         // An unreadable chat or store (null) is no answer: nothing is kept, so it is asked again, never taken for a dead row.
-        group.forEach((x, i) => { if (epoch !== null && answers?.length === group.length) memo.set(x.ref, { ok: answers[i] === true, epoch }); else memo.delete(x.ref); });
+        group.forEach((x, i) => { if (stamp !== null && answers?.length === group.length) memo.set(x.ref, { ok: answers[i] === true, stamp }); else memo.delete(x.ref); });
       }
       const refs = new Set(listed.map((x) => x.ref));
       for (const ref of memo.keys()) if (!refs.has(ref)) memo.delete(ref);
