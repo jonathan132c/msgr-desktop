@@ -32,6 +32,8 @@ export interface CallWindowHandle<W> {
   destroy(): void;
   /** The window is shown, the screen unlocked and the computer linked (the window's own media protection says so). */
   mayReveal(): boolean;
+  /** Re-asks the window's screenshot shield (the peer's requirement can flip mid-call); called on every call revision move while it exists. */
+  refresh?(): void;
 }
 export interface CallWindowPorts<W> {
   call: Pick<Call, 'view' | 'end' | 'subscribe'>;
@@ -84,6 +86,7 @@ export function createCallWindows<W>(ports: CallWindowPorts<W>): CallWindows<W> 
     const v = ports.call.view();
     if (live.has(v.state)) ensure();
     else if (v.state === 'idle' || v.state === 'unlinked' || (v.state === 'ended' && v.reason === 'unlinked')) release();
+    try { alive()?.refresh?.(); } catch { /* the window's own refresh fails closed */ }
   };
   ports.call.subscribe(sync);
   const word = (): CallWindowWord => { const h = alive(); return h === null ? 'none' : h.isMinimized() ? 'minimized' : 'shown'; };

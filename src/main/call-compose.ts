@@ -29,7 +29,8 @@ import type { ChatMember } from './chats.js';
  * MSGR-15.11-DESKTOP: the media window is now the CALL's own OS window (call-window.ts over call-window-electron.ts, `windows` on the answer):
  * the video view attaches to it and its own protection (hide / minimize / lock of THAT window) decides whether it may show; the workspace
  * window (`window`) no longer owns the call's media, it only decides where the ring shows. `focusMain` is Back to chat (main.ts shows and
- * focuses, or reopens, the workspace window).
+ * focuses, or reopens, the workspace window). The call window carries its OWN screenshot shield: content protection ON (before it is shown,
+ * re-asked on every revision move) while the peer's chat requires blocking (`redacted` over `member`, an unlisted chat or a throw protects).
  */
 export type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }> }>;
 
@@ -53,8 +54,10 @@ export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 
     notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },
     surface: () => surfaceWindow(ports.window(), ports.open) });
   app.on('before-quit', () => call.stop());
+  // The call window's screenshot shield: the peer's listed chat requires blocking (the ring's `redacted` rule); unlisted or any doubt = protect.
+  const shielded = (): boolean => { try { const m = ports.member(call.view().peerRef); return m === null || ports.redacted(m); } catch { return true; } };
   const made = createCallWindows<BrowserWindow>({ call, focusMain: () => ports.focusMain(),
-    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera() }) });
+    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded }) });
   windows = made;
   return Object.freeze({ ...call, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });
 }

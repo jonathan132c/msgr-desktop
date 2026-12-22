@@ -59,10 +59,12 @@ html, body { margin: 0; height: 100%; }
 .cw-button { width: var(--cw-button-size); height: var(--cw-button-size); border-radius: var(--cw-button-radius); background: var(--color-neutral-fade); color: var(--color-text); }
 /* Share screen and Raise hand are disabled: flat, never a fade (MSGR-27.6-DESKTOP), and never pretending to be pressable. */
 .cw-button:disabled { background: var(--color-raised); color: var(--color-muted); cursor: default; }
-/* A pressed Mute is destructive-looking state: the warn fade with its on-warn ink, plus a check glyph so colour alone never says "muted"
-   (MSGR-11.272-DESKTOP nit 2; the accessible name stays the ONE fixed "Mute microphone", aria-pressed alone carries the state). */
+/* A pressed Mute is destructive-looking state: the warn fade with its on-warn ink, plus the design's slash stroke so colour alone never says
+   "muted" (iPadCall.dc.html:61 `M4 4l16 16`, opacity micSlash; the accessible name stays the ONE fixed "Mute microphone", aria-pressed alone
+   carries the state). The icon-only camera shows off the same way (iPadCall.dc.html:62 `M3 3l18 18`, opacity camSlash, by data-camera). */
 .cw-button[aria-pressed="true"] { background: var(--color-warn-fade); color: var(--color-on-warn); }
-.cw-button[aria-pressed="true"]::before { content: "\2713" / ""; margin-inline-end: var(--cw-sub-gap); }
+.cw-slash { opacity: 0; }
+.cw-button[aria-pressed="true"] .cw-slash, .call-camera[data-camera="off"] .cw-slash { opacity: 1; }
 .cw-rule { width: 1px; height: var(--cw-rule-height); margin: 0 var(--cw-rule-margin); background: var(--color-line); }
 .cw-leave { min-width: var(--cw-leave-width); height: var(--cw-button-size); padding: 0 var(--cw-bar-pad); border-radius: var(--cw-button-radius);
   background: var(--color-warn-fade); color: var(--color-on-warn); }

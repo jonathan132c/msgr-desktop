@@ -635,7 +635,7 @@ void app.whenReady().then(async () => {
       ownAci, () => profiles.revision(), screenshots.searchLocks, (aci, timestamp) => ownStory(stories, aci, Date.now(), timestamp) !== null), ...chatLayoutBoundary(() => chatLayout), ...screenshots.boundary,
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing, screenshots.lock.lockedRef),...attachmentsBoundary(() => attachments, () => protection, screenshots.lockedMessage), ...safetyBoundary(() => safety),
-    ...voiceBoundary(() => voice, screenshots.lockedRef), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true || call.windows.current()?.isFocused() === true),
+    ...voiceBoundary(() => voice, screenshots.lockedRef), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true || call.windows.current()?.isFocused() === true, () => mainWindow?.isFocused() === true),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     'chats.disbandAllowed': ({ ref }) => ({ schemaVersion: 1, done: conversationDisbands.allowed(ref) }),
     'chats.disband': async ({ ref }) => ({ schemaVersion: 1, done: await conversationDisbands.disband(ref) }),

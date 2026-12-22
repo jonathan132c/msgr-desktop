@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "b9f046ab09474c75341d846e97a32231ddb5aa74e112d54c796f5bc22c55feea",
-  "startedAt": "2026-12-21T22:37:19.694Z",
+  "sourceDigest": "b9d49d9f9963ac366066f3dcf8ab8d06a557d84518ee74ea32558e4c2981c2db",
+  "startedAt": "2026-12-22T00:01:52.958Z",
   "result": "pass",
   "checks": [
     {
@@ -4751,7 +4751,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0036088, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0033386, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -5689,19 +5689,19 @@
       "pass": true,
       "observed": {
         "heldBefore": {
-          "transform": "matrix(0.0046096, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0050156, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "heldAfter": {
-          "transform": "matrix(0.0046096, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0050156, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "released": {
-          "transform": "matrix(0.202674, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.201624, 0, 0, 1, 0, 0)",
           "held": "",
           "active": "",
           "value": ""
@@ -5993,17 +5993,17 @@
       "pass": true,
       "observed": {
         "menuBefore": {
-          "transform": "matrix(0.004999, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0049734, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "menuAfter": {
-          "transform": "matrix(0.004999, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0049734, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "menuReleased": {
-          "transform": "matrix(0.205121, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.206416, 0, 0, 1, 0, 0)",
           "held": "",
           "expanded": "false"
         }
@@ -36219,7 +36219,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0036088, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0033386, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -36756,19 +36756,19 @@
       },
       "held": {
         "heldBefore": {
-          "transform": "matrix(0.0046096, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0050156, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "heldAfter": {
-          "transform": "matrix(0.0046096, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0050156, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "released": {
-          "transform": "matrix(0.202674, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.201624, 0, 0, 1, 0, 0)",
           "held": "",
           "active": "",
           "value": ""
@@ -36776,17 +36776,17 @@
       },
       "menu": {
         "heldBefore": {
-          "transform": "matrix(0.004999, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0049734, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "heldAfter": {
-          "transform": "matrix(0.004999, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0049734, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "released": {
-          "transform": "matrix(0.205121, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.206416, 0, 0, 1, 0, 0)",
           "held": "",
           "expanded": "false"
         }
