@@ -1,0 +1,536 @@
+# MSGR-12.2-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 8d50411dbedaf6d0b07b1e042903066d000aef95 (git archive), overlaid with ONLY these test files: test/protection-capability.test.mjs, test/reauth-capability.test.mjs, test/protection-evidence.test.mjs, test/fixtures/protection/hosts.mjs, test/fixtures/protection/evidence.mjs, test/fixtures/protection/write-report.mjs, contracts/msgr-12-2-desktop.yaml; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-12.2 test/protection-capability.test.mjs test/reauth-capability.test.mjs test/protection-evidence.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/protection/prefix-red-msgr-12-2.mjs.
+✖ MSGR-12.2 AC1 report: a versioned report keeps the three protection capabilities apart for every target (1.269125ms)
+✖ MSGR-12.2 AC1 targets: a host identity belongs to a listed target or to none (0.133542ms)
+✖ MSGR-12.2 AC1 baseline: unknown, or unsupported where this build has no OS API; evidence null, never certified (0.101834ms)
+✖ MSGR-12.2 AC1 never from a window flag: an API being present is recorded and never counts as an observation (0.131167ms)
+✖ MSGR-12.2 AC1 never from a simulated adapter: a simulated observation changes no row and is listed under refused (0.070042ms)
+✖ MSGR-12.2 AC1 identical host identity: another build, probe, unlisted host or second host is refused as host-mismatch (0.139875ms)
+✖ MSGR-12.2 AC1 observations: only an executed native result of the right kind marks a row observed; other targets stay unexecuted (0.086458ms)
+✖ MSGR-12.2 AC1 bypasses: each OS lists its documented bypasses (0.069834ms)
+✖ MSGR-12.2 AC3 matrix: every row is exactly {capability, status in unknown|unsupported|observed, result, apiPresent, evidence, reason, certified}; the parser is strict (0.133458ms)
+✖ MSGR-12.2 AC3 baseline withholds: protected display is denied over the baseline and every non-certified row, for the right reason (0.144875ms)
+✖ MSGR-12.2 AC3 certification: no record exists in this build, and an allow needs one for exactly that target and capability (0.082917ms)
+✖ MSGR-12.2 AC3 release: blocked, owned by MSGR-16.14-DESKTOP, listing every target and capability not certified (0.077ms)
+✔ MSGR-12.2 R1 control: screenshotProtectionAvailable still answers by platform alone (MSGR-33.12 behaviour is unchanged) (0.816709ms)
+✔ MSGR-12.2 R2 control: the secret store still refuses the Linux basic_text and unknown backends (31.481791ms)
+✔ MSGR-12.2 R3 control: the window media protection module keeps its public functions (0.889375ms)
+✔ MSGR-12.2 R4 control: no new renderer capability exists for protection or reauthentication (34.999542ms)
+✖ MSGR-12.2 AC1 retained report: the current set re-derives through the production parser and matches its native files (0.633708ms)
+✖ MSGR-12.2 AC1 current host and other targets: an executed target has a native file; every other target is incomplete with its commands (0.142042ms)
+✖ MSGR-12.2 AC1 documented bypasses are rendered in the readable report for every target (0.074ms)
+✖ MSGR-12.2 AC3 release stays blocked in the retained report and nothing is certified (8.983917ms)
+✔ MSGR-12.2 AC1 producers: a native file that is off-schema, for other sources or simulated never becomes evidence quietly (2.173667ms)
+✖ MSGR-12.2 AC1 the probes are wired as scripts and the report, not the Electron probe, is the registered gate producer (18.602958ms)
+✖ MSGR-12.2 AC2 storage is not authentication: an available OS secret store never unlocks, and the matrix lists them apart (0.802917ms)
+✖ MSGR-12.2 AC2 touch id: one OS prompt, an outcome word only, no password or secret anywhere in the result (0.110167ms)
+✖ MSGR-12.2 AC2 failures fail closed: cancelled, failed and unavailable are distinct and each is denied (0.681291ms)
+✖ MSGR-12.2 AC2 platforms without an API: the macOS password, Windows Hello and Linux answer unavailable with a requirement word (0.087541ms)
+✖ MSGR-12.2 AC2 unknown input: an unknown method word, a bad reason or a bad session throws, never maps to a lookalike (0.0905ms)
+✖ MSGR-12.2 AC2 stale: another session nonce, a result older than the freshness window or from the future is denied (0.069542ms)
+✖ MSGR-12.2 AC2 simulated: a successful fake prompt is never certified, and a simulated result is refused outright (0.075834ms)
+✖ MSGR-12.2 AC3 unlock: denied for missing capability evidence, an unsupported row, another host or an unobserved row (0.074334ms)
+✖ MSGR-12.2 AC2 no password in the renderer: no capability field names one, and the new modules take, return and log none (0.110542ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 5
+ℹ fail 26
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 276.954042
+
+✖ failing tests:
+
+test at test/protection-capability.test.mjs:13:1
+✖ MSGR-12.2 AC1 report: a versioned report keeps the three protection capabilities apart for every target (1.269125ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at baseline (file://<base>/test/protection-capability.test.mjs:10:24)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:14:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:26:1
+✖ MSGR-12.2 AC1 targets: a host identity belongs to a listed target or to none (0.133542ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:27:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:41:1
+✖ MSGR-12.2 AC1 baseline: unknown, or unsupported where this build has no OS API; evidence null, never certified (0.101834ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at baseline (file://<base>/test/protection-capability.test.mjs:10:24)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:42:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:58:1
+✖ MSGR-12.2 AC1 never from a window flag: an API being present is recorded and never counts as an observation (0.131167ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:59:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:68:1
+✖ MSGR-12.2 AC1 never from a simulated adapter: a simulated observation changes no row and is listed under refused (0.070042ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:69:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:75:1
+✖ MSGR-12.2 AC1 identical host identity: another build, probe, unlisted host or second host is refused as host-mismatch (0.139875ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at refusals (file://<base>/test/protection-capability.test.mjs:76:29)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:77:20)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:84:1
+✖ MSGR-12.2 AC1 observations: only an executed native result of the right kind marks a row observed; other targets stay unexecuted (0.086458ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:85:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:101:1
+✖ MSGR-12.2 AC1 bypasses: each OS lists its documented bypasses (0.069834ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at baseline (file://<base>/test/protection-capability.test.mjs:10:24)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:102:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:109:1
+✖ MSGR-12.2 AC3 matrix: every row is exactly {capability, status in unknown|unsupported|observed, result, apiPresent, evidence, reason, certified}; the parser is strict (0.133458ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:110:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:133:1
+✖ MSGR-12.2 AC3 baseline withholds: protected display is denied over the baseline and every non-certified row, for the right reason (0.144875ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at baseline (file://<base>/test/protection-capability.test.mjs:10:24)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:134:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:152:1
+✖ MSGR-12.2 AC3 certification: no record exists in this build, and an allow needs one for exactly that target and capability (0.082917ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:153:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-capability.test.mjs:162:1
+✖ MSGR-12.2 AC3 release: blocked, owned by MSGR-16.14-DESKTOP, listing every target and capability not certified (0.077ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-capability.test.mjs:9:29)
+      at TestContext.<anonymous> (file://<base>/test/protection-capability.test.mjs:163:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-evidence.test.mjs:19:1
+✖ MSGR-12.2 AC1 retained report: the current set re-derives through the production parser and matches its native files (0.633708ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-evidence.test.mjs:13:27)
+      at TestContext.<anonymous> (file://<base>/test/protection-evidence.test.mjs:20:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-evidence.test.mjs:32:1
+✖ MSGR-12.2 AC1 current host and other targets: an executed target has a native file; every other target is incomplete with its commands (0.142042ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-evidence.test.mjs:13:27)
+      at TestContext.<anonymous> (file://<base>/test/protection-evidence.test.mjs:33:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-evidence.test.mjs:58:1
+✖ MSGR-12.2 AC1 documented bypasses are rendered in the readable report for every target (0.074ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-evidence.test.mjs:13:27)
+      at TestContext.<anonymous> (file://<base>/test/protection-evidence.test.mjs:59:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-evidence.test.mjs:64:1
+✖ MSGR-12.2 AC3 release stays blocked in the retained report and nothing is certified (8.983917ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts is built
+      at need (file://<base>/test/protection-evidence.test.mjs:13:27)
+      at TestContext.<anonymous> (file://<base>/test/protection-evidence.test.mjs:65:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protection-evidence.test.mjs:81:1
+✖ MSGR-12.2 AC1 the probes are wired as scripts and the report, not the Electron probe, is the registered gate producer (18.602958ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /electron test\/probe\/protection-native\.mjs$/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file://<base>/test/protection-evidence.test.mjs:83:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /electron test\/probe\/protection-native\.mjs$/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/reauth-capability.test.mjs:19:1
+✖ MSGR-12.2 AC2 storage is not authentication: an available OS secret store never unlocks, and the matrix lists them apart (0.802917ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts and src/main/reauth-native.ts are built
+      at need (file://<base>/test/reauth-capability.test.mjs:11:29)
+      at TestContext.<anonymous> (file://<base>/test/reauth-capability.test.mjs:20:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/reauth-capability.test.mjs:31:1
+✖ MSGR-12.2 AC2 touch id: one OS prompt, an outcome word only, no password or secret anywhere in the result (0.110167ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts and src/main/reauth-native.ts are built
+      at need (file://<base>/test/reauth-capability.test.mjs:11:29)
+      at TestContext.<anonymous> (file://<base>/test/reauth-capability.test.mjs:32:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/reauth-capability.test.mjs:43:1
+✖ MSGR-12.2 AC2 failures fail closed: cancelled, failed and unavailable are distinct and each is denied (0.681291ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts and src/main/reauth-native.ts are built
+      at need (file://<base>/test/reauth-capability.test.mjs:11:29)
+      at TestContext.<anonymous> (file://<base>/test/reauth-capability.test.mjs:44:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/reauth-capability.test.mjs:60:1
+✖ MSGR-12.2 AC2 platforms without an API: the macOS password, Windows Hello and Linux answer unavailable with a requirement word (0.087541ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts and src/main/reauth-native.ts are built
+      at need (file://<base>/test/reauth-capability.test.mjs:11:29)
+      at TestContext.<anonymous> (file://<base>/test/reauth-capability.test.mjs:61:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/reauth-capability.test.mjs:71:1
+✖ MSGR-12.2 AC2 unknown input: an unknown method word, a bad reason or a bad session throws, never maps to a lookalike (0.0905ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts and src/main/reauth-native.ts are built
+      at need (file://<base>/test/reauth-capability.test.mjs:11:29)
+      at TestContext.<anonymous> (file://<base>/test/reauth-capability.test.mjs:72:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/reauth-capability.test.mjs:85:1
+✖ MSGR-12.2 AC2 stale: another session nonce, a result older than the freshness window or from the future is denied (0.069542ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts and src/main/reauth-native.ts are built
+      at need (file://<base>/test/reauth-capability.test.mjs:11:29)
+      at TestContext.<anonymous> (file://<base>/test/reauth-capability.test.mjs:86:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/reauth-capability.test.mjs:96:1
+✖ MSGR-12.2 AC2 simulated: a successful fake prompt is never certified, and a simulated result is refused outright (0.075834ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts and src/main/reauth-native.ts are built
+      at need (file://<base>/test/reauth-capability.test.mjs:11:29)
+      at TestContext.<anonymous> (file://<base>/test/reauth-capability.test.mjs:97:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/reauth-capability.test.mjs:109:1
+✖ MSGR-12.2 AC3 unlock: denied for missing capability evidence, an unsupported row, another host or an unobserved row (0.074334ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts and src/main/reauth-native.ts are built
+      at need (file://<base>/test/reauth-capability.test.mjs:11:29)
+      at TestContext.<anonymous> (file://<base>/test/reauth-capability.test.mjs:110:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/reauth-capability.test.mjs:119:1
+✖ MSGR-12.2 AC2 no password in the renderer: no capability field names one, and the new modules take, return and log none (0.110542ms)
+  AssertionError [ERR_ASSERTION]: src/main/protection-capability.ts and src/main/reauth-native.ts are built
+      at need (file://<base>/test/reauth-capability.test.mjs:11:29)
+      at TestContext.<anonymous> (file://<base>/test/reauth-capability.test.mjs:120:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

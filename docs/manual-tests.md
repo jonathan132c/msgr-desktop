@@ -378,3 +378,36 @@ Set up: a built app linked to a test account, a configured msgr-server with TURN
 
 Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no Calls-list artboard
 (the column reuses the chat row vocabulary), the chat row preview does not show "Missed voice call" (it shows the draft only).
+
+## MSGR-12.2-DESKTOP — Native protection and authentication probes
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR. Release is BLOCKED until
+MSGR-16.14-DESKTOP records attended certification (and any explicit operator-approved exception) for every target below.
+
+The automated proof is `test/protection-capability.test.mjs`, `test/reauth-capability.test.mjs` and `test/protection-evidence.test.mjs`
+(the production policy and adapters over controlled inputs and a fake `systemPreferences` / `safeStorage`). They prove the rules (a window
+flag, a present API or a simulated adapter never counts; storage is never reauthentication; the baseline withholds protected display and
+denies unlock). They cannot observe what an operating system really captures or what a person really authenticates with. Only the probes do,
+and ONLY on the host they ran on: a Windows or Linux row of the retained report is `executed: false` (incomplete) until someone runs it there.
+
+Per target, on that host, after `npm ci --ignore-scripts` and `node node_modules/electron/install.js`:
+
+1. `npm run protection:native-evidence` records screenshot exclusion from captured pixels (a positive control first: the capturer must see
+   the window with protection off) into `test/fixtures/protection/retained/<digest16>/native-<platform>-<arch>.json`; recording history and
+   the view-once window are recorded `unknown` (they need an attended recorder and the protected viewer of MSGR-16.2).
+2. `npm run auth:native-evidence` (attended: touch the sensor when asked, within 60 seconds) records credential storage and, on macOS,
+   Touch ID into `native-auth-<platform>-<arch>.json`. Without `--attended` the Touch ID row stays `unknown` (`attended-required`).
+3. `npm run protection:report` rebuilds `capability-report.json` and `capability-report.md` from the files of that directory.
+
+| Target | Host requirement |
+| --- | --- |
+| macOS 13+ | Electron 45 runtime; Screen Recording permission granted to the Electron process (otherwise `screen-permission-<status>`, unknown); Touch ID hardware and enrolled finger for the attended step |
+| Windows 10 (version 2004+) / Windows 11 | the same commands in a desktop session; before version 2004 a window is shown black, not excluded; Windows Hello has no Electron 45 API (`unsupported`) |
+| Debian x64 and Ubuntu x64, X11 and Wayland | a desktop session of that compositor with Secret Service (libsecret) running; screenshot exclusion has no OS API (`unsupported`); Wayland capture asks through a portal |
+
+Documented bypasses to confirm or refute on each host: macOS ScreenCaptureKit capturers and an external camera; Windows Recall / history
+and remote desktop; X11 framebuffer readers and Wayland compositor dependence. The macOS account password, Windows Hello and Linux
+reauthentication have no Electron 45 API and answer `unavailable`; real support needs a reviewed native addon (a later ticket).
+
+Record the date, host, retained directory and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no
+Windows or Linux host was available to the lane; no certification record exists (MSGR-16.14-DESKTOP owns it).

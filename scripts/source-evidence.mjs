@@ -24,6 +24,7 @@ import * as edit from '../test/fixtures/profile-edit/evidence.mjs';
 import * as transcript from '../test/fixtures/transcript/bench-evidence.mjs';
 import * as search from '../test/fixtures/search/bench-evidence.mjs';
 import * as messages from '../test/fixtures/messages/latency-evidence.mjs';
+import * as protection from '../test/fixtures/protection/evidence.mjs';
 
 const host = `${process.platform}-${process.arch}`;
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -42,6 +43,8 @@ export async function evidenceSets() {
     ['transcript bench', transcript.retainedDir, await transcript.benchDigest(), [['bench:transcript', transcript.reportName(process.platform, process.arch)]]],
     ['search bench', search.retainedDir, await search.benchDigest(), [['bench:search', search.reportName(process.platform, process.arch)]]],
     ['messages latency', messages.retainedDir, await messages.latencyDigest(), [['messages:evidence', messages.reportName(process.platform, process.arch)]]],
+    // The capability report only (node, no Electron); the native probes depend on TCC and an operator and stay unregistered (voice-native precedent).
+    ['protection capability', protection.retained, await protection.digest(), [['protection:report', 'capability-report.json']]],
   ];
 }
 
