@@ -19,10 +19,11 @@ import { mayNavigate, windowOpenAction, windowPreferences } from './security.js'
  * destroys a hidden window synchronously (a video view is closed at once, see below).
  *
  * MSGR-15.10-DESKTOP: a VIDEO call hosts the same page in a WebContentsView of the same partition instead of the hidden window
- * (a voice call is byte-for-byte what MSGR-15.9 shipped). The view is attached to the CURRENT main window's contentView only
- * while the workspace reports a video area AND the window may reveal media (shown, unlocked, linked); its bounds are the reported
- * rectangle times the window's zoom, clamped to the window's content and to maxVideoWidth / maxVideoHeight (a named gap: the board
- * has no desktop call artboard, so the call card's own width bounds it). protect() hides it at once and stops the camera; stop()
+ * (a voice call is byte-for-byte what MSGR-15.9 shipped). MSGR-15.11-DESKTOP / MSGR-11.282-DESKTOP nit 1: the view is attached to the
+ * contentView of the CALL's own window (call-window.ts current(); call-compose.ts wires `window` to it, never to the workspace window)
+ * only while that window reports a video area AND may reveal media (call-window.ts mayReveal(): shown, unlocked, linked); its bounds are
+ * the reported rectangle times that window's zoom, clamped to the window's content and to maxVideoWidth / maxVideoHeight (a named gap:
+ * the board has no desktop call artboard, so the call card's own width bounds it). protect() hides it at once and stops the camera; stop()
  * removes it, crashes a renderer that was granted capture (the call-devices-host.ts pattern: a granted renderer can still own a
  * device after permission is revoked) and closes it; Electron reports the renderer gone a moment later (npm run call:video measures that), so the
  * view path is "requested at once", not "gone in the same turn". macOS asks the OS camera permission when the user turns THIS
@@ -30,6 +31,8 @@ import { mayNavigate, windowOpenAction, windowPreferences } from './security.js'
  */
 export const callMediaPartition = 'msgr-call-media';
 export const maxVideoWidth = 480, maxVideoHeight = 360;
+/** MSGR-11.282-DESKTOP nit 2: call-window.css --cw-tile-radius (1.5rem at the 16 px base, iPadCall.dc.html:51): the radius of the .cw-video-area the view covers. */
+export const callTileRadius = 24;
 type Runtime = Pick<typeof electron, 'BrowserWindow' | 'MessageChannelMain' | 'session'> & { WebContentsView?: typeof electron.WebContentsView };
 export type CallHostOptions = Readonly<{ output?: CallOutput; microphone?: () => Promise<boolean>; camera?: () => Promise<boolean>;
   window?: () => BrowserWindow | null; allowed?: () => boolean }>;
@@ -71,8 +74,10 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
     win?.on('closed', fault);
     grants.set(contents, new Set(['audio']));
 
-    // The video view: attached to the current main window only while a video area is reported and media may be revealed.
-    let area: VideoArea | null = null, attachedTo: BrowserWindow | null = null, shown = false, protectedNow = false, protects = 0;
+    // The video view: attached to the window options.window() answers only while a video area is reported and media may be revealed.
+    // MSGR-11.282-DESKTOP nit 1: that is the CALL's own window (a page with no full-window overlay); the workspace window, whose #viewer, details
+    // slide-over and MSGR-33.12 whiteout would sit under a native view, never parents it, and while the call window is not current layout() only hides.
+    let area: VideoArea | null = null, attachedTo: BrowserWindow | null = null, shown = false, protectedNow = false, protects = 0, rounded = -1;
     const detach = () => {
       const w = attachedTo; attachedTo = null; shown = false;
       try { if (view && w && !w.isDestroyed()) w.contentView.removeChildView(view); } catch { /* the window is going */ }
@@ -88,6 +93,12 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
         height: Math.max(0, Math.min(Math.round(area.height * zoom), maxVideoHeight, height - y)) };
       if (attachedTo !== w) { detach(); w.contentView.addChildView(view); attachedTo = w; }
       view.setBounds(bounds);
+      // MSGR-11.282-DESKTOP nit 2: a native view is square and opaque, so it would paint over the area's rounded corners: round it to the covered
+      // area's radius (scaled by the zoom), once per change and always before the first setVisible(true). An Electron without the API stays square.
+      if (typeof view.setBorderRadius === 'function') {
+        const radius = Math.round(callTileRadius * zoom);
+        if (radius !== rounded) { view.setBorderRadius(radius); rounded = radius; }
+      }
       if (!shown) {
         view.setVisible(true); shown = true;
         if (protectedNow) { protectedNow = false; void leg.reveal().catch(() => undefined); } // the remote video only; never a camera

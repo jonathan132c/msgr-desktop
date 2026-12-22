@@ -17,7 +17,10 @@ export const callVideoWidths = Object.freeze([1120, 767, 480]);
 export const callVideoHeight = 760;
 export const callVideoCheck = `MSGR-15.10 AC1: at ${callVideoWidths.join(' / ')} px wide a connected video call's #call-video-area clears #call-mute, #call-camera, #call-camera-choose and #call-end (no box meets the area, each is hit at its centre, the reported rectangle is the measured one, the opened camera list checks this call's camera and clears the area)`;
 export const selfViewCheck = 'MSGR-15.10 AC1: the self view, dragged by real pointer input to every corner and past the edges and moved by real arrow keys inside a window the size of the video area, moves each time and never leaves the area, so it never covers a control';
-export const callVideoChecks = Object.freeze([callVideoCheck, selfViewCheck]);
+export const selfRingCheck = 'MSGR-11.282 N5: the keyboard-focused self view at the host page\'s top-left edge, over a playing video, shows its focus ring inside the page in --color-text at the --call-focus-ring width';
+export const callVideoChecks = Object.freeze([callVideoCheck, selfViewCheck, selfRingCheck]);
+/** The painted-ring tolerance per channel, and the looser one for the video control sample (a decoded stream is not bit exact). */
+export const ringTolerance = 8, videoTolerance = 24;
 
 const meets = (a, b, tol = 0.5) => a.x < b.right - tol && b.x < a.right - tol && a.y < b.bottom - tol && b.y < a.bottom - tol;
 const inside = (a, b, tol = 0.5) => a.x >= b.x - tol && a.y >= b.y - tol && a.right <= b.right + tol && a.bottom <= b.bottom + tol;
@@ -58,6 +61,22 @@ export function selfViewOk(m) {
   const k = m.keys;
   const keys = k.after && Math.abs(k.after.x - (k.before.x - k.nudge)) <= 1 && Math.abs(k.after.y - (k.before.y - k.nudge)) <= 1 && inside(k.after, page);
   return Boolean(corners && edges && keys && m.stops.every((s) => s.rect.width > 0 && s.rect.height > 0));
+}
+
+const channelsNear = (a, b, tol) => Array.isArray(a) && Array.isArray(b) && a.length === 3 && b.length === 3 && a.every((v, i) => Math.abs(v - b[i]) <= tol);
+
+/**
+ * The focus ring MEASURED (MSGR-11.282-DESKTOP nit 5): the keyboard-focused self view at the page's top-left edge, over a PLAYING video, painted its
+ * ring (a) inside the page (the tile at 0,0, not clipped), (b) in --color-text at the --call-focus-ring width, (c) ABOVE the video (a ring sample is the
+ * ring colour, not the video's), with (d) a control sample just inside the ring showing the video, so a stream that never painted cannot pass vacuously.
+ * Samples are [r, g, b] read from a capturePage bitmap.
+ */
+export function selfRingOk(m) {
+  if (!m || !m.tile || !m.ring || !m.sentinel || !m.samples) return false;
+  const { left, top, control } = m.samples;
+  return Boolean(m.focusVisible === true && m.width === 2 && Math.abs(m.tile.x) <= 0.5 && Math.abs(m.tile.y) <= 0.5 && m.tile.width > 0 && m.tile.height > 0
+    && !channelsNear(m.ring, m.sentinel, 2 * ringTolerance)
+    && channelsNear(left, m.ring, ringTolerance) && channelsNear(top, m.ring, ringTolerance) && channelsNear(control, m.sentinel, videoTolerance));
 }
 
 const bridgeSource = `(() => {
@@ -139,7 +158,58 @@ export async function probeCallVideo({ app, win, run, until, check, report, Brow
     const m = await dragSelfView({ wc: host.webContents, size, reveal: true });
     report.measurements.selfView = m;
     check(selfViewCheck, selfViewOk(m), m);
+    // MSGR-11.282-DESKTOP nit 5: the same production host window, the tile at the page's top-left corner (the one dragSelfView reached by real input)
+    // over a PLAYING synthetic stream, focused by a REAL arrow key; the painted ring is read back from a capture of the page.
+    const ring = await measureSelfRing({ wc: host.webContents, size });
+    report.measurements.selfRing = ring;
+    check(selfRingCheck, selfRingOk(ring), ring);
   } finally { host.destroy(); }
+}
+
+/** The video sentinel: unlike --color-text (near white / near black) and --color-raised, with three distinct channels so a byte-order slip cannot pass. */
+const ringSentinel = [200, 60, 160];
+
+/**
+ * The self view's focus ring painted (MSGR-11.282-DESKTOP nit 5). A 64x64 canvas filled with the sentinel colour is the self view's stream
+ * (canvas.captureStream, repainted every frame so frames keep flowing), the tile is un-hidden as showSelf() does and placed at left 0 / top 0, focused by a
+ * real ArrowLeft (so :focus-visible matches), and capturePage reads the pixels: two on the ring (1 px in from the left and top edges) and a control pixel
+ * well inside it that must be the video. Every wait is on the page's own state, bounded and named.
+ */
+export async function measureSelfRing({ wc, size }) {
+  const hrun = (code, name) => Promise.race([wc.executeJavaScript(code), new Promise((_r, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), 10000).unref())]);
+  const huntil = (expr, name) => hrun(`new Promise((resolve) => { const tick = () => ((${expr}) ? resolve(true) : requestAnimationFrame(tick)); tick(); })`, name);
+  const frames = (name) => hrun('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))', name);
+  await hrun(`(async () => {
+    const tile = document.getElementById('self-tile'), video = document.getElementById('self-view');
+    const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
+    const ctx = canvas.getContext('2d'), sentinel = 'rgb(${ringSentinel.join(', ')})';
+    const paint = () => { ctx.fillStyle = sentinel; ctx.fillRect(0, 0, 64, 64); window.__ringFrame = requestAnimationFrame(paint); };
+    paint();
+    video.srcObject = canvas.captureStream(30);
+    tile.hidden = false; tile.style.right = 'auto'; tile.style.bottom = 'auto'; tile.style.left = '0px'; tile.style.top = '0px';
+    await video.play();
+    return true; })()`, 'self ring: the synthetic stream plays');
+  await huntil(`(() => { const v = document.getElementById('self-view'); return v.readyState >= 2 && v.videoWidth > 0 && !v.paused; })()`, 'self ring: a video frame is ready');
+  await hrun('(() => { document.getElementById("self-tile").focus(); window.__keys = 0; return true; })()', 'self ring: tile focused');
+  wc.focus();
+  const seen = await hrun('window.__keys || 0', 'self ring: keys before');
+  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Left' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Left' });
+  await huntil(`(window.__keys || 0) > ${seen}`, 'self ring: the real ArrowLeft was delivered');
+  await frames('self ring: ring painted');
+  const page = await hrun(`(() => {
+    const tile = document.getElementById('self-tile'), r = tile.getBoundingClientRect(), after = getComputedStyle(tile, '::after');
+    const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;color:var(--color-text)'; document.body.append(probe);
+    const color = getComputedStyle(probe).color; probe.remove();
+    cancelAnimationFrame(window.__ringFrame);
+    return { tile: { x: r.left, y: r.top, width: r.width, height: r.height }, focusVisible: tile.matches(':focus-visible'), color, width: parseFloat(after.borderTopWidth) }; })()`, 'self ring: measure');
+  const rgb = (css) => (/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(css) ?? []).slice(1, 4).map(Number);
+  const rect = { x: 0, y: 0, width: Math.min(size.width, Math.ceil(page.tile.width) + 8), height: Math.min(size.height, Math.ceil(page.tile.height) + 8) };
+  // The capture is BGRA on every platform Electron runs on (test/layout/shots-dot.mjs); the control sample is the proof of the order.
+  const bitmap = (await wc.capturePage(rect)).toBitmap(), scale = Math.sqrt(bitmap.length / 4 / (rect.width * rect.height)), stride = Math.round(rect.width * scale);
+  const at = (x, y) => { const o = (Math.floor(y * scale) * stride + Math.floor(x * scale)) * 4; return [bitmap[o + 2], bitmap[o + 1], bitmap[o]]; };
+  const mid = { x: page.tile.x + page.tile.width / 2, y: page.tile.y + page.tile.height / 2 };
+  return { page: size, scale, tile: page.tile, focusVisible: page.focusVisible, ring: rgb(page.color), width: page.width, sentinel: [...ringSentinel],
+    samples: { left: at(page.tile.x + 1, mid.y), top: at(mid.x, page.tile.y + 1), control: at(page.tile.x + 10, mid.y) } };
 }
 
 /**
