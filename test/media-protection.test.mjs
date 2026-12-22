@@ -70,7 +70,9 @@ test('single implementation: only media-protection.ts computes hidden/locked/unl
   const computing = files.filter((f) => /revealAllowed\s*[:(]\s*\(?\)?\s*=>|function revealAllowed/.test(f.text)).map((f) => f.path);
   assert.deepEqual(computing, ['main/media-protection.ts']);
   const creating = files.filter((f) => /createMediaProtection\(/.test(f.text)).map((f) => f.path).sort();
-  assert.deepEqual(creating, ['main/main.ts', 'main/media-protection.ts'], 'composed once, in main.ts');
+  // MSGR-15.11-DESKTOP: the call's own window keeps ONE instance of the SAME policy per window it creates (call-window-electron.ts: the video view may show in
+  // it only while THAT window is shown, the screen unlocked and the computer linked); it computes nothing itself (the first assertion above still holds).
+  assert.deepEqual(creating, ['main/call-window-electron.ts', 'main/main.ts', 'main/media-protection.ts'], 'composed once for the workspace window, in main.ts, and once per call window');
   const boundary = await read('main/attachments-boundary.ts');
   assert.match(boundary, /import type \{ MediaProtection \} from '\.\/media-protection\.js'/);
   assert.match(boundary, /protection\(\)\.revealAllowed\(\)/, 'the handler consults revealAllowed()');

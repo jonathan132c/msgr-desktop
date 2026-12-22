@@ -1,4 +1,4 @@
-import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, session, systemPreferences } from 'electron';
+import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, powerMonitor, session, systemPreferences } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { createCall, type CallPorts } from './call.js';
 import type { CallDevices } from './call-devices.js';
@@ -6,6 +6,8 @@ import { createElectronCallMedia } from './call-media-electron.js';
 import { callPeers } from './call-ports.js';
 import { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';
 import { bindCallMedia } from './call-video.js';
+import { createCallWindows, type CallWindows } from './call-window.js';
+import { callWindowEntrypoint, createElectronCallWindows } from './call-window-electron.js';
 import type { ChatMember } from './chats.js';
 
 /**
@@ -15,8 +17,8 @@ import type { ChatMember } from './chats.js';
  * media in ONE private sandboxed host per call (relay only, DTLS-SRTP, Opus; macOS asks the OS microphone permission first).
  * Unlink, revocation, idle expiry and the wipe end it synchronously (main.ts protectVoice's callers); nothing logs.
  * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the
- * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over the workspace window (`window`,
- * shown only while `allowed()`), and macOS asks the OS camera permission when the call's camera is turned on.
+ * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over a window (shown only while that window
+ * may reveal media), and macOS asks the OS camera permission when the call's camera is turned on.
  * MSGR-15.13-DESKTOP: the call is built through call-ring.ts withRinging: an incoming call rings once (the card while the workspace window
  * is focused, else ONE OS notification with Answer / Decline where the platform has actions); Answer surfaces the workspace window (`open`
  * when it is closed) before answering; `redacted` / `screenLocked` keep a locked chat's or a locked screen's notification generic; the
@@ -24,13 +26,21 @@ import type { ChatMember } from './chats.js';
  * MSGR-11.283-DESKTOP: the ring names its chat through the one-chat `member` port (chats.ts listedMember, not the whole list) and
  * re-checks a shown named notification on the `timer` port every ringRecheckMs (a lock arriving mid-ring replaces it with the generic one).
  * MSGR-15.15-DESKTOP: `history` / `seen` are call-history.ts record() / known() (main.ts builds the service); call.ts calls them, nothing else does.
+ * MSGR-15.11-DESKTOP: the media window is now the CALL's own OS window (call-window.ts over call-window-electron.ts, `windows` on the answer):
+ * the video view attaches to it and its own protection (hide / minimize / lock of THAT window) decides whether it may show; the workspace
+ * window (`window`) no longer owns the call's media, it only decides where the ring shows. `focusMain` is Back to chat (main.ts shows and
+ * focuses, or reopens, the workspace window). The call window carries its OWN screenshot shield: content protection ON (before it is shown,
+ * re-asked on every revision move and every call.status poll) while the peer's chat requires blocking (`redacted` over `member`, an unlisted chat or a throw protects).
  */
+export type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }> }>;
+
 export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 'history' | 'seen'> & { members(): readonly ChatMember[]; member(ref: string): ChatMember | null; blocked(aci: string): boolean;
-  devices: CallDevices; window(): BrowserWindow | null; allowed(): boolean; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void }): RingingCall {
+  devices: CallDevices; window(): BrowserWindow | null; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void; focusMain(): void }): ComposedCall {
+  let windows: CallWindows<BrowserWindow> | null = null;
   const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },
     { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),
       camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),
-      window: () => ports.window(), allowed: () => ports.allowed() });
+      window: () => windows?.current() ?? null, allowed: () => windows?.mayReveal() === true });
   const media = bindCallMedia({ devices: ports.devices, host });
   const focused = () => { const w = ports.window(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); };
   const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),
@@ -44,5 +54,10 @@ export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 
     notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },
     surface: () => surfaceWindow(ports.window(), ports.open) });
   app.on('before-quit', () => call.stop());
-  return call;
+  // The call window's screenshot shield: the peer's listed chat requires blocking (the ring's `redacted` rule); unlisted or any doubt = protect.
+  const shielded = (): boolean => { try { const m = ports.member(call.view().peerRef); return m === null || ports.redacted(m); } catch { return true; } };
+  const made = createCallWindows<BrowserWindow>({ call, focusMain: () => ports.focusMain(),
+    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded }) });
+  windows = made;
+  return Object.freeze({ ...call, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });
 }

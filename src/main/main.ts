@@ -168,7 +168,7 @@ export const updater = composeUpdater(release, { currentVersion: app.getVersion(
 const confirmVoiceRecord = createVoiceRecordConsent();
 export function serveCapabilities(handlers: CapabilityHandlers): void {
   bindWorkspaceCapabilities(handlers, { ipc: ipcMain, dialog, window: () => mainWindow, entrypoint, consent: confirmVoiceRecord,
-    eligible: (chat) => !voiceSuspended && protection.revealAllowed() && canRecordVoice(chats, chatBlock, chat) });
+    eligible: (chat) => !voiceSuspended && protection.revealAllowed() && canRecordVoice(chats, chatBlock, chat), callWindow: { window: () => call.windows.current(), entrypoint: call.windows.entrypoint } }); // MSGR-15.11-DESKTOP: the call's own window, a second sender (callWindowChannels only)
 }
 // The device link flow (MSGR-12.6-DESKTOP): main-process only. The server origin comes only from the validated
 // build-time dist/server-config.json; without it linking stays `unconfigured` and makes no request.
@@ -377,7 +377,7 @@ const chats = createChats({ store: () => openStore, linked: () => link.context()
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
 const chatLayout = createChatLayout({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   rows: () => chats.rows().map((r) => r.ref) });
-const appearance = createAppearance({ store: () => openStore }); const callDevices = composeCallDevices({ BrowserWindow, MessageChannelMain, session, systemPreferences }, { store: () => openStore, allowed: () => !voiceSuspended && protection.revealAllowed() }); // MSGR-16.5-DESKTOP: this computer's sealed inbox/appearance; never synced, wiped with the store. MSGR-15.14-DESKTOP: callDevices = Settings > Calls' sealed inbox/call-devices (same rules) over its private host window.
+const appearance = createAppearance({ store: () => openStore }); const callDevices = composeCallDevices({ BrowserWindow, MessageChannelMain, session, systemPreferences }, { store: () => openStore, allowed: () => !voiceSuspended && protection.revealAllowed(), callOwned: () => call.windows.word() !== 'none' }); // MSGR-15.11-DESKTOP: a call in its own window keeps its camera through the workspace window's hide. MSGR-16.5-DESKTOP: this computer's sealed inbox/appearance; never synced, wiped with the store. MSGR-15.14-DESKTOP: callDevices = Settings > Calls' sealed inbox/call-devices (same rules) over its private host window.
 // MSGR-16.5-DESKTOP: the session theme is nativeTheme.themeSource, which every window's prefers-color-scheme (so tokens.css
 // without html[data-theme]) follows. Set from the restored record before the first window opens, so a saved Light / Dark is
 // the FIRST paint; then from every appearance.set (saved or not), and back to Match system by a wipe.
@@ -549,7 +549,7 @@ const quoteAuthors = createQuoteAuthors({ own: ownAci,
   store: () => openStore, members: () => chats.members(), profileName: shownName });
 const call = composeCall({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync', members: () => chats.members(), member: (r) => chats.listedMember(r), // Voice calls (MSGR-15.9-DESKTOP; call-compose.ts)
   blocked: (aci) => { const c = link.context(); return !openStore || c.state !== 'ready-for-initial-sync' || blockedDirect({ ctx: c, store: openStore }, aci); }, send: (aci, doc) => messages.callSignal(aci, doc),
-  history: (event) => callHistory.record(event), seen: (callId) => callHistory.known(callId), devices: callDevices, window: () => mainWindow, allowed: () => protection.revealAllowed(), redacted: (m) => screenshots.redactedMember(m), screenLocked: () => protection.reasons().locked, open: () => void openWindow(), turn: httpsTurn(observingCompat(httpsAuthed(deliveryOrigin, 20_000, turnResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)), () => deviceAuth(), Date.now) });
+  history: (event) => callHistory.record(event), seen: (callId) => callHistory.known(callId), devices: callDevices, window: () => mainWindow, redacted: (m) => screenshots.redactedMember(m), screenLocked: () => protection.reasons().locked, open: () => void openWindow(), focusMain: () => { if (mainWindow === null) void openWindow(); else { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } }, turn: httpsTurn(observingCompat(httpsAuthed(deliveryOrigin, 20_000, turnResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)), () => deviceAuth(), Date.now) });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
@@ -563,7 +563,7 @@ function composeUnlink(): UnlinkService {
     // MSGR-15.18-DESKTOP: the profile resolver is stopped (its transfers aborted) once the store is unreachable, and drained before it closes.
     closeStore: async () => { stories.stop(); openStore = null; await storyPoster.clear(); await voice.settled(); await prekeys.stop(); storyPick.clear(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); const groupsStopped = groups.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await storyLists.settled(); await attachments.settled(); await historyImport.settled(); await profileStopped; await editStopped; await groupsStopped; await groupMembers.settled(); await groupJoins.settled(); await groupDisband.settled(); await groupDisbander.settled(); await conversationDisbands.settled(); await screenshots.settled(); await callHistory.settled(); callHistory.release(); search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); groups = composeGroups(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
-    resetWindows: () => { paintTheme('system'); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); },
+    resetWindows: () => { paintTheme('system'); call.windows.closeAll(); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); }, // MSGR-15.11: the call window is destroyed first, never navigated to the workspace
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
   });
   const renewing = renewingPorts({ context: () => link.context(), protect: () => { voiceSuspended = true; protectVoice(); call.unlinked(); }, watch: watchSocket(origin, undefined, undefined, delivery.link(compatHeaders)),
@@ -611,7 +611,7 @@ async function openWindow(pending?: Promise<number>): Promise<void> {
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   bindWindow(mainWindow, protection); // Keep media protected until the window shows.
   mainWindow.on('focus', () => { void conversationDisbands.sync(); });
-  mainWindow.on('closed', () => { mainWindow = null; call.windowClosed(); }); // MSGR-15.9: no card left to end it, so the hidden call host goes too (MSGR-15.13: a RINGING call goes to the OS notification instead)
+  mainWindow.on('closed', () => { mainWindow = null; if (call.windows.word() === 'none') call.windowClosed(); }); // MSGR-15.9: no card left to end it, so the hidden call host goes too (MSGR-15.13: a RINGING call goes to the OS notification instead); MSGR-15.11: a call in its own window goes on
   void mainWindow.loadURL(entrypoint);
 }
 void app.whenReady().then(async () => {
@@ -627,7 +627,7 @@ void app.whenReady().then(async () => {
     ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
     ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing, () => safety, () => profiles, () => screenshots.lockedMember, () => screenshots.redactedMember),
-    ...profileView, ...callHistoryBoundary(() => callHistory), ...callBoundary(() => call, (ref) => profileView['profiles.view']({ ref, index: -1 })), // MSGR-15.9-DESKTOP: the peer as profiles.view shows the row
+    ...profileView, ...callHistoryBoundary(() => callHistory), ...callBoundary(() => call, (ref) => profileView['profiles.view']({ ref, index: -1 }), call.windows), // MSGR-15.9-DESKTOP: the peer as profiles.view shows the row; MSGR-15.11: and the call window's word / actions
     ...profileEditBoundary(() => profileEdit), ...groupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groups : null)),
     ...groupMembersBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupMembers : null)), ...groupInviteBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupInvites : null), () => (link.context().state === 'ready-for-initial-sync' ? groupJoins : null)),
     ...groupDisbandBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupDisbander : null)),
@@ -635,7 +635,7 @@ void app.whenReady().then(async () => {
       ownAci, () => profiles.revision(), screenshots.searchLocks, (aci, timestamp) => ownStory(stories, aci, Date.now(), timestamp) !== null), ...chatLayoutBoundary(() => chatLayout), ...screenshots.boundary,
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
     ...typingBoundary(() => typing, screenshots.lock.lockedRef),...attachmentsBoundary(() => attachments, () => protection, screenshots.lockedMessage), ...safetyBoundary(() => safety),
-    ...voiceBoundary(() => voice, screenshots.lockedRef), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true),
+    ...voiceBoundary(() => voice, screenshots.lockedRef), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true || call.windows.current()?.isFocused() === true, () => mainWindow?.isFocused() === true),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
     'chats.disbandAllowed': ({ ref }) => ({ schemaVersion: 1, done: conversationDisbands.allowed(ref) }),
     'chats.disband': async ({ ref }) => ({ schemaVersion: 1, done: await conversationDisbands.disband(ref) }),

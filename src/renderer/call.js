@@ -26,6 +26,7 @@
   const picture = by('call-picture'), initials = by('call-initials'), peerName = by('call-peer'), stateLine = by('call-state');
   const accept = by('call-accept'), mute = by('call-mute'), end = by('call-end'), live = by('call-live');
   const placeVideo = by('call-video'), area = by('call-video-area'), camera = by('call-camera'), choose = by('call-camera-choose'), cameras = by('call-cameras');
+  const returnToCall = by('call-return');
   const bridge = () => window.msgr;
   const copy = Object.freeze({ 'fetching-relay': 'Connecting…', 'requesting-mic': 'Connecting…', calling: 'Calling…', ringing: 'Incoming voice call',
     connecting: 'Connecting…', 'in-call': 'On call', 'signaling-reconnecting': 'Reconnecting…',
@@ -142,12 +143,20 @@
     shown = status;
     panel.dataset.state = status.state;
     panel.hidden = !(active.has(status.state) || status.state === 'ended');
-    const media = status.video === true && inMedia.has(status.state);
+    // MSGR-15.11-DESKTOP: once the call has its OWN window (call.status `window` shown | minimized) this card is only the return banner (Desktop.dc.html:65-68's
+    // pinned banner vocabulary): the peer, the state line and Return to call. Mute, the camera and the video area live in that window alone, so no call state
+    // is duplicated here; an incoming call still being answered keeps Accept / Decline. `window` only ever comes from main, never from a click.
+    const banner = status.window === 'shown' || status.window === 'minimized';
+    const answering = status.incoming === true && (status.state === 'ringing' || retryable.has(status.state));
+    panel.dataset.mode = banner ? 'banner' : 'card';
+    if (returnToCall) returnToCall.hidden = !banner;
+    const media = !banner && status.video === true && inMedia.has(status.state);
     const base = status.state === 'ended' ? ended[status.reason] || 'Call ended' : status.state === 'ringing' && status.video ? 'Incoming video call' : copy[status.state] || '';
     const line = media && cameraNote[status.camera] ? `${base} · ${cameraNote[status.camera]}` : base;
     write(stateLine, line);
     accept.hidden = !(status.incoming && (status.state === 'ringing' || status.state === 'mic-denied' || status.state === 'mic-off' || status.state === 'relay-unavailable'));
-    mute.hidden = !inMedia.has(status.state);
+    mute.hidden = banner || !inMedia.has(status.state);
+    end.hidden = banner && !answering;
     if (area && camera && choose) { area.hidden = !media; camera.hidden = !media; choose.hidden = !media; if (!media) closeCameras(); }
     if (media && camera) { camera.dataset.camera = status.camera === 'on' ? 'on' : 'off'; write(camera, status.camera === 'on' ? 'Turn camera off' : 'Turn camera on'); paintCameras(); }
     // ONE fixed name; aria-pressed alone carries the state ("Mute microphone, toggle button, pressed" reads one way only).
@@ -199,6 +208,7 @@
   if (cameras) cameras.addEventListener('call-trusted', answered); // a row's trusted activation switched THIS call's camera
   if (choose) choose.addEventListener('click', (event) => { if (event.isTrusted) { if (choose.getAttribute('aria-expanded') === 'true') closeCameras(); else void openCameras(); } });
   if (cameras) cameras.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeCameras(); choose.focus(); } else moveCamera(event); });
+  if (returnToCall) returnToCall.addEventListener('click', act('call.window', { action: 'show' })); // an ordinary bridge call: it only shows the existing window
   mute.addEventListener('click', act('call.mute', () => ({ on: mute.getAttribute('aria-pressed') !== 'true' })));
   end.addEventListener('click', act('call.end'));
   rows.addEventListener('click', () => queueMicrotask(syncPlace));

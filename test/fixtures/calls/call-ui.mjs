@@ -103,6 +103,10 @@ export async function loadCallUi({ invoke = null } = {}) {
     options: by('call-cameras').children.map((o) => [o.textContent, o.getAttribute('aria-selected'), o.dataset.ref]) });
   /** A layout change of the observed area: every ResizeObserver callback runs, then idle. */
   const resize = async () => { for (const o of observers) o.fn([]); await idle('resized'); };
+  /** MSGR-15.11-DESKTOP: the card's mode (card | banner) and which of its controls it shows. */
+  const banner = () => ({ mode: panel.dataset.mode ?? null, ret: dom.visible(by('call-return')) ? by('call-return').textContent : null, mute: dom.visible(by('call-mute')), camera: dom.visible(by('call-camera')),
+    choose: dom.visible(by('call-camera-choose')), area: dom.visible(by('call-video-area')), accept: dom.visible(by('call-accept')), end: dom.visible(by('call-end')) ? by('call-end').textContent : null,
+    peer: by('call-peer').textContent, state: by('call-state').textContent, panel: dom.visible(panel) });
   await idle('call.js loaded (its first call.status answered, the poll armed)');
-  return { dom, by, idle, tick, row, select, click, shows, video, calls, canvas, window, resize };
+  return { dom, by, idle, tick, row, select, click, shows, video, calls, canvas, window, resize, banner };
 }

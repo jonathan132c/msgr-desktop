@@ -1,6 +1,6 @@
 import type { BrowserWindow, Dialog, IpcMain } from 'electron';
 import { capabilities, dispatchCapability, validateCapabilityRequest, type CapabilityHandlers, type CapabilityHandlersFor } from './security.js';
-import { trustedCallOnly, trustedCallRoutes } from './call-security.js';
+import { mayCallWindowSender, trustedCallOnly, trustedCallRoutes } from './call-security.js';
 import type { ChatBlock } from './chat-block.js';
 import type { Chats } from './chats.js';
 import type { VoiceRecorder } from './voice-record.js';
@@ -35,6 +35,12 @@ export function canRecordVoice(chats: Pick<Chats, 'rows'>, blocks: Pick<ChatBloc
 export function bindWorkspaceCapabilities(handlers: Partial<CapabilityHandlers>, ports: {
   ipc: Pick<IpcMain, 'handle' | 'removeHandler'>; dialog: Pick<Dialog, 'showMessageBox'>; entrypoint: string;
   window(): BrowserWindow | null; eligible(chat: string): boolean; consent: ReturnType<typeof createVoiceRecordConsent>;
+  /**
+   * MSGR-15.11-DESKTOP: the call's own window as a SECOND sender: its main frame at `entrypoint` (call-window.html), only while it is the
+   * current call window, and only for callWindowChannels (any other channel from it, and call.place / call.accept, is refused). Its trusted
+   * camera / switch / allow routes need THAT window focused; calls.allow from it asks for the camera only.
+   */
+  callWindow?: { window(): BrowserWindow | null; entrypoint: string };
 }) {
   for (const channel of Object.keys(capabilities)) {
     // MSGR-15.9-DESKTOP: call.place / call.accept open the microphone too, so they are reachable only as their preload-owned trusted routes.
@@ -46,7 +52,13 @@ export function bindWorkspaceCapabilities(handlers: Partial<CapabilityHandlers>,
       const win = ports.window(), frame = event.senderFrame;
       const current = () => win !== null && ports.window() === win && !win.isDestroyed() && event.sender === win.webContents &&
         frame === event.sender.mainFrame && frame.url === ports.entrypoint;
-      const senderUrl = (channel.startsWith('voice.record') && !current()) || (allow && !(current() && win?.isFocused())) ? '' : frame?.url ?? '';
+      const cw = ports.callWindow, cwin = cw?.window() ?? null;
+      const fromCall = cw !== undefined && cwin !== null && !cwin.isDestroyed() && event.sender === cwin.webContents && frame === event.sender.mainFrame && frame.url === cw.entrypoint;
+      const callFocused = cwin !== null && fromCall && cwin.isFocused();
+      const callPayload = fromCall && !(allow && (payload as { kind?: unknown } | null)?.kind !== 'camera');
+      let senderUrl = (channel.startsWith('voice.record') && !current()) || (allow && !(current() && win?.isFocused())) ? '' : frame?.url ?? '';
+      // The call window is admitted as the workspace entrypoint, for its closed allowlist only (calls.allow: focused, the camera only).
+      if (fromCall) senderUrl = mayCallWindowSender(channel) && callPayload && (!allow || callFocused) ? ports.entrypoint : '';
       let trustedRecord = false;
       if (start && current() && win?.isFocused()) {
         const verdict = validateCapabilityRequest(channel, payload);
@@ -60,7 +72,7 @@ export function bindWorkspaceCapabilities(handlers: Partial<CapabilityHandlers>,
       }
       if (channel === 'voice.recordCancel' && current() && validateCapabilityRequest(channel, payload).ok) ports.consent.invalidate();
       // The trusted call routes act only for the current, focused workspace window's own main frame on the bundled entrypoint.
-      const trustedCall = trustedCallRoute !== undefined && current() && win?.isFocused() === true && validateCapabilityRequest(channel, payload).ok;
+      const trustedCall = trustedCallRoute !== undefined && ((current() && win?.isFocused() === true) || (callFocused && senderUrl !== '')) && validateCapabilityRequest(channel, payload).ok;
       return dispatchCapability(handlers, { senderUrl, entrypoint: ports.entrypoint, channel, payload, trustedRecord, trustedCall });
     });
   }

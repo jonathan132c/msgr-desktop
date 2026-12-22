@@ -9,10 +9,13 @@
 // layoutDigest(). Every wait is bounded and named on the effect's own signal (a renderer condition re-checked each
 // animation frame), never a fixed sleep. Exit 1 on any failure.
 // MSGR-13.10-DESKTOP: then the transcript position before/after each relayout (test/layout/anchor.mjs).
-import { app, BrowserWindow, nativeImage, nativeTheme } from 'electron';
+import { app, BrowserWindow, nativeImage, nativeTheme, powerMonitor } from 'electron';
 import { rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
+import { createCallWindows } from '../../dist/main/call-window.js';
+import { createElectronCallWindows } from '../../dist/main/call-window-electron.js';
+import { probeCallWindow } from './call-window.mjs';
 import { probeAccentFade } from './accent-fade.mjs';
 import { probeAnchors } from './anchor.mjs';
 import { probeCallCard, probeCallPlace } from './call-place.mjs';
@@ -509,6 +512,8 @@ async function probe(win) {
   await probeCallPlace({ win, run, until, check, report });
   await probeCallCard({ win, run, check, report });
   await probeCallVideo({ app, win, run, until, check, report, BrowserWindow, windowPreferences, pageUrl: new URL('../../dist/renderer/call-media.html', import.meta.url).href }); // MSGR-15.10-DESKTOP
+  // MSGR-15.11-DESKTOP: the call's own window (the production controller and factory, real minimize / close), its warn-fade Leave and pressed Mute in both themes, and the return banner.
+  await probeCallWindow({ win, run, until, check, report, reportsDir: await evidenceDir, writeEvidence, BrowserWindow, nativeTheme, powerMonitor, windowPreferences, createCallWindows, createElectronCallWindows });
 }
 
 /** MSGR-11.132-DESKTOP: short rows shaped exactly as search.js renders them (messages.list text / caption-less file,

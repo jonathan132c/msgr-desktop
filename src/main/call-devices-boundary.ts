@@ -17,7 +17,9 @@ import type { CapabilityHandlersFor } from './security.js';
 type CallsCapability = 'calls.devices' | 'calls.device' | 'calls.allow' | 'calls.choose';
 const kindOf = (kind: string): CallKind => { if (!isCallKind(kind)) throw new Error('call kind refused'); return kind; };
 
-export function callDevicesBoundary(devices: CallDevices, focused: () => boolean): CapabilityHandlersFor<CallsCapability> {
+/** `focused`: a window that may ask (the workspace or, MSGR-15.11-DESKTOP, the call window) is focused; `mainFocused`: the WORKSPACE window is
+ *  focused. calls.choose is workspace-only (not in call-security.ts callWindowChannels), so a focused call window never lets it write. */
+export function callDevicesBoundary(devices: CallDevices, focused: () => boolean, mainFocused: () => boolean = focused): CapabilityHandlersFor<CallsCapability> {
   return Object.freeze({
     'calls.devices': ({ revision }) => devices.status(revision),
     'calls.device': ({ kind, index }) => devices.device(kindOf(kind), index),
@@ -32,14 +34,14 @@ export function callDevicesBoundary(devices: CallDevices, focused: () => boolean
     // trusted change; a calls:trusted-choose route would widen preload.cjs, voice-record-boundary.ts bindWorkspaceCapabilities and the contract.
     'calls.choose': ({ kind, ref }) => {
       const chosen = kindOf(kind);
-      return focused() ? devices.choose(chosen, ref) : devices.status(-2);
+      return mainFocused() ? devices.choose(chosen, ref) : devices.status(-2);
     },
   });
 }
 
 /** main.ts's one composition: the pure service over the production Electron hosts (its only authority: the private host windows). */
 export function composeCallDevices(runtime: Parameters<typeof createElectronCallDevices>[0],
-  base: { store(): ChatsStore | null; allowed(): boolean }): CallDevices {
+  base: { store(): ChatsStore | null; allowed(): boolean; callOwned?(): boolean }): CallDevices {
   return createCallDevices({ ...base, ...createElectronCallDevices(runtime),
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); } });
 }

@@ -32,8 +32,8 @@ test('MSGR-15.9 contract: states, end reasons and timeouts are call.ts\'s; the e
   assert.deepEqual([record.calls.offerTimeoutMs, record.calls.connectTimeoutMs, record.calls.reconnectWindowMs, record.calls.staleOfferMs].map(Number),
     [offerTimeoutMs, connectTimeoutMs, reconnectWindowMs, staleOfferMs]);
   assert.equal(record.calls.iceTransportPolicy, 'relay');
-  // MSGR-15.10-DESKTOP owns call.camera / call.switchCamera / call.videoArea (msgr-15-10-desktop.yaml); this record keeps its six.
-  assert.deepEqual(record.exposedSurface.capabilities, Object.keys(capabilities).filter((c) => c.startsWith('call.') && !['call.camera', 'call.switchCamera', 'call.videoArea'].includes(c)));
+  // MSGR-15.10-DESKTOP owns call.camera / call.switchCamera / call.videoArea (msgr-15-10-desktop.yaml), MSGR-15.11-DESKTOP call.window (msgr-15-11-desktop.yaml); this record keeps its six.
+  assert.deepEqual(record.exposedSurface.capabilities, Object.keys(capabilities).filter((c) => c.startsWith('call.') && !['call.camera', 'call.switchCamera', 'call.videoArea', 'call.window'].includes(c)));
   assert.equal(String(record.exposedSurface.registrationApi), 'false');
   assert.equal(String(record.exposedSurface.recoveryKeyApi), 'false');
   assert.deepEqual(record.exposes, []);
