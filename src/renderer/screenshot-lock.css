@@ -26,6 +26,8 @@
 /* The image viewer (workspace.css .viewer) is a fixed full-window overlay after #columns at the same z-index, so it paints over every column
    cover; while a cover is on (#columns data-whiteout, screenshot-lock.js) it is hidden instead, so a protected chat's photo is whited out too. */
 body:has(#columns[data-whiteout="on"]) #viewer { visibility: hidden; }
+/* MSGR-14.14-DESKTOP: the view-once viewer (view-once.css, the same fixed overlay after #columns) is hidden under a cover the same way. */
+body:has(#columns[data-whiteout="on"]) #view-once { visibility: hidden; }
 button.shots-switch { width: 100%; min-height: var(--size-control); border: 0; background: none; color: var(--color-text); font: inherit; text-align: left;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 button.shots-switch:disabled { color: var(--color-muted); }

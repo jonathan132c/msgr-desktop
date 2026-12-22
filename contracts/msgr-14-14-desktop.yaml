@@ -1,0 +1,41 @@
+# Blackboard contract record for MSGR-14.14-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs and test/diagnostics.test.mjs keep
+# the capability list below, the other tickets' lists and the registry in src/main/security.ts in agreement; test/view-once.test.mjs,
+# test/view-once-policy.test.mjs and test/view-once-ui.test.mjs pin the behavior. No wire format is produced or consumed: an incoming
+# view-once item is the attachment MSGR-14.10-DESKTOP already stored (ciphertext + pointer), opened once, locally, in main-process memory.
+#
+# RELEASE STAYS BLOCKED. The protected viewer consumes MSGR-12.2-DESKTOP's conservative policy (protection-capability.ts
+# protectedDisplayDecision over the baseline report and certifiedRecords(), which is EMPTY): every ask answers `refused` until
+# MSGR-16.14-DESKTOP records attended certification per OS target (macOS 13+, Windows 10/11, Debian/Ubuntu X11/Wayland). Nothing here
+# is certified, simulated protection never counts, and no platform exception is implied. Owner of the release gate: MSGR-16.14-DESKTOP.
+key: MSGR-14.14-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated; shapes in
+# src/main/view-once-security.ts, handlers in src/main/view-once-boundary.ts).
+#   viewOnce.status {messageRef} -> {state unopened | consumed | refused | protected | transport | decrypt | none, note}:
+#     the tile's state; messageRef '' is the protection-only form (protected | none). Decrypts, decodes and consumes nothing.
+#   viewOnce.open {messageRef} -> {state ready | consumed | refused | protected | transport | decrypt | failed | none, note, width, height, rgba}:
+#     ONE ask of the protected viewer. In order: protection and chat lock (`protected`), the MSGR-12.2 decision (`refused`), the
+#     record (`none` unless an incoming single-file image view-once item), the consume record (`consumed`), the stored file's own
+#     state (`transport` / `decrypt`, neither consumes), digest verify + in-memory open + isolated decode (`decrypt` / `failed`, neither
+#     consumes), every check again (`protected`, not consumed), then the consume record is AWAITED; only after it is durable does the
+#     rendition (<= 1600 px long edge, standard base64 RGBA, painted with putImageData: no image URL, CSP unchanged) cross. Every other
+#     state carries width 0, height 0, rgba ''. `note` is closed main-process copy; the dispatcher refuses any other text.
+# No aci, number, hash, conversation id, message id, path, URL, attachment id, key or image metadata is accepted or returned. Main also
+# tells the page ONE no-payload fact on every protect (hide, minimize, lock, unlink, revocation, idle expiry): it runs a FIXED literal
+# (webContents.executeJavaScript of a constant that dispatches the bare DOM event `view-once:clear`; no data in or out), so the workspace
+# preload gains no listener, route or port. The renderer also polls viewOnce.status '' every 250 ms as a backstop.
+exposedSurface:
+  capabilities:
+    - viewOnce.status
+    - viewOnce.open
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  consumeRecord: 'inbox/view-once/<messageRef> msgr-view-once/1 {format, consumedAt, purged}, sealed in the encrypted device store, written (awaited) before any pixel crosses; off-schema reads as consumed and is never overwritten; wiped with the store'
+  stored: 'no plaintext, cache or thumbnail copy: the rendition is derived in memory and zeroed; a view-once file gets no attachment-thumb record, is never served by attachments.thumbnail / image / animation / save / video, and after its one view its ciphertext is deleted (a crash between the consume write and the delete is swept on the next open or status)'
+  noNetwork: 'opening makes no request; it reads only the ciphertext MSGR-14.10-DESKTOP already stored'
+  isolatedDecoding: 'src/main/media-worker.ts (an Electron utilityProcess, image bytes only) sanitizes and decodes; the main process only opens the stored ciphertext and re-checks the reply shape'
+  dependsOn: 'nothing new: MSGR-14.10-DESKTOP stored ciphertext and MSGR-12.2-DESKTOP protection policy, both read as they are'
+  releaseBlocked: 'MSGR-16.14-DESKTOP owns attended per-OS certification and any explicit operator-approved exception; until then certifiedRecords() is empty and the viewer refuses'

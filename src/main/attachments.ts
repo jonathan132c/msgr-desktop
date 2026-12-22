@@ -2,8 +2,7 @@ import { createHash, randomBytes, type Hash } from 'node:crypto';
 import type { AttachmentDialogs, AttachmentRoutes, PickedFile, SignedTransfer } from './attachment-ports.js';
 import { attachmentMaxBytes, chunkPlaintextBytes, createChunkSealer, encodeAttachment, fitsCap, keyBytes, maxContentType, maxFileName, nonceBytes, openChunks, openedLength,
   sealedDigest, sealedLength, videoLifetimeSeconds, yieldTurn, type AttachmentFile, type ChunkSealer, type PeerAttachment } from './attachments-codec.js';
-import type { ChatMember } from './chats.js';
-import type { RecordingBatch } from './recording-publication.js';
+import type { ChatMember } from './chats.js'; import type { RecordingBatch } from './recording-publication.js';
 import type { DeviceStore } from './device-store.js';
 import { imageKind, kindPrefix, type MediaDecoder, type MediaResult } from './media-decoder.js';
 import { maxImageBytes, readThumb, thumbRecordId, writeThumb, type ImageRefusal, type ThumbRecord } from './attachment-thumbs.js';
@@ -11,7 +10,7 @@ import { createImageViewer, type ViewImage } from './attachment-viewer.js';
 import { createAnimationLoader, type Animation } from './attachment-animation.js';
 import type { AttachmentSink, Messages, SendState } from './messages.js';
 import type { DeviceAuth } from './unlink.js';
-import type { MessageSearch } from './search.js';
+import { isViewOnce, viewOnceOpened } from './view-once-state.js';
 import { voiceLimitMs } from './voice-mux.js';
 import type { RecordPorts } from './voice-record.js';
 
@@ -86,7 +85,7 @@ export { maxImageBytes, thumbRecordId };
 export type BeginState = 'open' | 'too-large' | 'unavailable';
 export type AttachmentSendState = SendState | 'too-large' | 'failed' | 'incomplete' | 'cancelled' | ImageRefusal;
 export type AttachmentState = 'sent' | 'downloading' | 'ready' | 'transport' | 'decrypt';
-export type AttachmentRow = Readonly<{ fileLabel: string; sizeLabel: string; state: AttachmentState; voice?: boolean; video?: boolean; durationMs?: number }>;
+export type AttachmentRow = Readonly<{ fileLabel: string; sizeLabel: string; state: AttachmentState; voice?: boolean; video?: boolean; durationMs?: number; viewOnce?: 'unopened' | 'opened' }>;
 /** Optional tails preserve older encrypted records. Unknown view-once status is never playable. */
 export type StoredFile = { attachmentId: string; contentType: string; key: string; nonce: string; digest: string; size: number; fileName: string | null; stored: boolean;
   duration?: number | null; viewOnce?: boolean };
@@ -95,7 +94,7 @@ export const maxVoiceBytes = 16 * 1_048_576;
 const voiceFile = (f: StoredFile) => f.contentType === 'audio/mp4' && f.viewOnce === false && f.size > 0 && f.size <= maxVoiceBytes;
 const playableVoice = (record: Record_, file: StoredFile) => voiceFile(file) && (!record.outgoing ||
   (record.state === 'sent' && file.stored && typeof file.duration === 'number' && file.duration > 0 && file.duration <= voiceLimitMs));
-type Record_ = { format: typeof attachmentFormat; outgoing: boolean; state: AttachmentState; files: StoredFile[] };
+export type Record_ = { format: typeof attachmentFormat; outgoing: boolean; state: AttachmentState; files: StoredFile[] };
 type Staged = { name: string; type: string; size: number; duration: number | null; key: Buffer; nonce: Buffer; sealer: ChunkSealer | null; sealed: Buffer[]; ciphertext: Buffer | null;
   /** SHA-256 over the ciphertext, fed chunk by chunk as each is sealed (never one call over the whole file); `digest` once finished. */
   hash: Hash; digest: Buffer | null;
@@ -107,7 +106,7 @@ type Staged = { name: string; type: string; size: number; duration: number | nul
   mode: 'pending' | 'stream' | 'image' | 'refused'; head: Buffer[]; received: number; image: Buffer | null; refusal: ImageRefusal | null; thumb: ThumbRecord | null };
 
 export interface AttachmentPorts {
-  store(): Pick<DeviceStore, 'get' | 'put' | 'putAttachment' | 'getAttachment' | 'prepareRecording'> | null;
+  store(): Pick<DeviceStore, 'get' | 'put' | 'putAttachment' | 'getAttachment' | 'deleteAttachment' | 'prepareRecording'> | null;
   /** This linked device's auth, or null when not linked. */
   auth(): DeviceAuth | null;
   routes: AttachmentRoutes;
@@ -133,14 +132,7 @@ export interface AttachmentPorts {
   /** MSGR-14.20-DESKTOP: the isolated media worker (media-decoder.ts): sanitize + dimensions + thumbnail; MSGR-14.11-DESKTOP the viewer rendition. */
   media: Pick<MediaDecoder, 'prepare' | 'view' | 'frames'>;
 }
-/**
- * The production `live` port: `messageRef` is the focused message of one chat the list shows now, in its live history
- * (a deleted or expired message is never there). ponytail: one transcript lookup per listed chat (an explicit Save / Try
- * again only); a messageRef -> chat index if that ever shows up in a profile.
- */
-export function liveMessage(search: Pick<MessageSearch, 'transcript'>, chats: { rows(): readonly { ref: string }[] }, messageRef: string): boolean {
-  return chats.rows().some((r) => { const t = search.transcript(r.ref, messageRef); return t !== null && t.focus >= 0 && t.messages[t.focus]?.messageRef === messageRef; });
-}
+export { liveMessage } from './attachments-live.js'; // MSGR-14.14-DESKTOP: moved unchanged (size gate)
 export interface Attachments {
   /** Declares one file; `too-large` when its sealed size passes the cap. Throws on a malformed declaration (refused whole). */
   begin(file: Readonly<{ name: string; type: string; size: number }>): Readonly<{ state: BeginState; ref: string }>;
@@ -173,6 +165,7 @@ export interface Attachments {
   video(messageRef: string, reveal: () => boolean): Promise<{ mime: string; bytes: Buffer } | null>;
   /** Cancels one opaque animation request; allowed even while media is protected. */
   cancelAnimation(requestRef: string): void;
+  spendViewOnce(messageRef: string): Promise<void>; // MSGR-14.14-DESKTOP (view-once.ts only): a consumed view-once file's ciphertext and thumbnail go
   /** Main-only handoff. Caller owns and zeroes the bytes; abort zeroes an in-flight opening immediately. */
   voice(messageRef: string, signal: AbortSignal): Promise<VoiceFile>;
   /** Only the isolated recorder stages audio with duration metadata. No renderer attachment API can set it. */
@@ -195,7 +188,7 @@ const validFile = (f: unknown): f is StoredFile => isObject(f) && typeof f.attac
   && (f.duration === undefined || f.duration === null || (Number.isSafeInteger(f.duration) && Number(f.duration) >= 0))
   && (f.viewOnce === undefined || typeof f.viewOnce === 'boolean');
 /** missing (or MSGR-13.7-DESKTOP's null tombstone of a chat deleted on this device) -> null; off-schema -> throws (fail closed). */
-function readRecord(store: Pick<DeviceStore, 'get'>, messageRef: string): Record_ | null {
+export function readRecord(store: Pick<DeviceStore, 'get'>, messageRef: string): Record_ | null {
   const v = store.get(attachmentNamespace, attachmentRecordId(messageRef));
   if (v === undefined || v === null) return null;
   if (!isObject(v) || v.format !== attachmentFormat || typeof v.outgoing !== 'boolean' || !states.includes(v.state as AttachmentState)
@@ -235,9 +228,9 @@ async function verifies(sealed: Buffer, file: StoredFile): Promise<boolean> {
  * MSGR-11.83-DESKTOP: `admit` sees the FIRST opened chunk before the buffer is allocated; false = null, nothing more opened
  * (the thumbnail's signature check reads the very chunk this open uses, so no chunk is opened twice).
  */
-async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer>;
-async function openWhole(sealed: Buffer, file: StoredFile, signal: AbortSignal | undefined, admit: (first: Buffer) => boolean): Promise<Buffer | null>;
-async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal, admit?: (first: Buffer) => boolean): Promise<Buffer | null> {
+export async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal): Promise<Buffer>;
+export async function openWhole(sealed: Buffer, file: StoredFile, signal: AbortSignal | undefined, admit: (first: Buffer) => boolean): Promise<Buffer | null>;
+export async function openWhole(sealed: Buffer, file: StoredFile, signal?: AbortSignal, admit?: (first: Buffer) => boolean): Promise<Buffer | null> {
   signal?.throwIfAborted();
   const key = Buffer.from(file.key, 'base64'), nonce = Buffer.from(file.nonce, 'base64');
   let at = 0, plain: Buffer | null = null;
@@ -287,7 +280,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
    * alone, so any other file is never decrypted whole here; an image's first chunk is opened once (the whole open reuses it).
    */
   async function deriveThumb(store: Pick<DeviceStore, 'get' | 'put' | 'getAttachment'>, messageRef: string, file: StoredFile) {
-    if (!file.stored || file.size > maxImageBytes || readThumb(store, messageRef) !== null) return;
+    if (!file.stored || file.size > maxImageBytes || isViewOnce({ outgoing: false }, file) || readThumb(store, messageRef) !== null) return; // MSGR-14.14: a view-once file never gets a thumbnail copy
     const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
     if (!sealed) return;
     const plain = await openWhole(sealed, file, undefined, (first) => sanitizable(imageKind(first.subarray(0, kindPrefix))));
@@ -485,7 +478,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
   }
 
   /** The viewer's and the player's view of a message (attachment-viewer.ts / attachment-animation.ts): its shown state and first file, then that file opened in memory. */
-  const firstFile = (ref: string) => { const store = ports.store(), r = store ? readRecord(store, ref) : null; return r && { state: shown(ref, r), file: r.files[0] as StoredFile }; };
+  const firstFile = (ref: string) => { const store = ports.store(), r = store ? readRecord(store, ref) : null; return r && { state: shown(ref, r), file: r.files[0] as StoredFile, viewOnce: r.files.some((f) => isViewOnce(r, f)) }; };
   const openFile = async (file: Readonly<{ size: number }>, signal?: AbortSignal) => {
     signal?.throwIfAborted();
     const s = ports.store(), f = file as StoredFile, sealed = s ? await s.getAttachment(storedAttachmentId(f.attachmentId)) : null;
@@ -592,7 +585,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       if (!isRef(messageRef)) throw new Error('attachment refused');
       const store = ports.store();
       const record = store ? readRecord(store, messageRef) : null;
-      if (!store || !record || (record.state !== 'ready' && record.state !== 'sent') || !ports.live(messageRef)) return false;
+      if (!store || !record || (record.state !== 'ready' && record.state !== 'sent') || !ports.live(messageRef) || record.files.some((f) => isViewOnce(record, f))) return false; // MSGR-14.14: never a plaintext copy of a view-once file
       const file = record.files[0] as StoredFile;
       const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
       if (!sealed) return false;
@@ -620,14 +613,22 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       let record: Record_ | null;
       try { record = store ? readRecord(store, messageRef) : null; } catch { return Object.freeze({ fileLabel: 'File', sizeLabel: '', state: 'decrypt' }); }
       const first = record?.files[0];
-      return record && Object.freeze({ fileLabel: label(record), sizeLabel: sizeLabel(record.files.reduce((n, f) => n + f.size, 0)), state: shown(messageRef, record),
+      return record && Object.freeze({ fileLabel: first && isViewOnce(record, first) ? kindLabel(first.contentType) : label(record), sizeLabel: sizeLabel(record.files.reduce((n, f) => n + f.size, 0)), state: shown(messageRef, record),
         ...(first && record.files.length === 1 && playableVoice(record, first) ? { voice: true, durationMs: first.duration ?? 0 } : {}),
-        ...(first && record.files.length === 1 && !first.viewOnce && /^video\//i.test(first.contentType) ? { video: true } : {}) });
+        ...(first && record.files.length === 1 && !isViewOnce(record, first) && /^video\//i.test(first.contentType) ? { video: true } : {}),
+        // MSGR-14.14-DESKTOP: a view-once tile is generic (no peer file name) and says only whether it was opened.
+        ...(record.files.some((f) => isViewOnce(record, f)) ? { viewOnce: viewOnceOpened(store as Pick<DeviceStore, 'get'>, messageRef) ? 'opened' as const : 'unopened' as const } : {}) });
     },
     thumbnail(messageRef: string): ThumbRecord | null {
-      const store = ports.store();
+      const store = ports.store(), record = store && isRef(messageRef) ? readRecord(store, messageRef) : null; // MSGR-14.14: never a view-once file's thumbnail (a legacy copy included)
       if (!isRef(messageRef) || !store || !ports.live(messageRef)) throw new Error('attachment refused');
-      return readThumb(store, messageRef);
+      return record?.files.some((f) => isViewOnce(record, f)) ? null : readThumb(store, messageRef);
+    },
+    async spendViewOnce(messageRef: string) { // MSGR-14.14-DESKTOP: the one view is over: ciphertext + any thumbnail deleted, the pointer reads stored:false (idempotent)
+      const store = ports.store(), record = store && isRef(messageRef) ? readRecord(store, messageRef) : null; if (!store) throw new Error('attachments unavailable'); if (!record) return;
+      await write(store, messageRef, { ...record, files: record.files.map((f) => ({ ...f, stored: false })) });
+      if (store.get(attachmentNamespace, thumbRecordId(messageRef))) await store.put(attachmentNamespace, thumbRecordId(messageRef), null);
+      for (const f of record.files) await store.deleteAttachment(storedAttachmentId(f.attachmentId)); moved(messageRef);
     },
     image: (messageRef: string) => viewer.view(messageRef),
     video: (messageRef: string, reveal: () => boolean) => track((async () => {
@@ -635,7 +636,7 @@ export function createAttachments(ports: AttachmentPorts): Attachments {
       const live = () => !stopped && ports.store() === store && reveal() && ports.live(messageRef);
       if (!store || !isRef(messageRef) || !live()) return null;
       const r = readRecord(store, messageRef), file = r?.files[0];
-      if (!r || r.files.length !== 1 || !file?.stored || file.viewOnce || !/^video\//i.test(file.contentType)) return null;
+      if (!r || r.files.length !== 1 || !file?.stored || isViewOnce(r, file) || !/^video\//i.test(file.contentType)) return null;
       const sealed = await store.getAttachment(storedAttachmentId(file.attachmentId));
       if (!sealed || !live() || !(await sealedDigest(sealed, aborts.signal)).equals(Buffer.from(file.digest, 'base64'))) return null;
       if (!live()) return null;

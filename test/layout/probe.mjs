@@ -32,6 +32,7 @@ import { probeTextSize } from './text-size.mjs';
 import { probeShotsDot } from './shots-dot.mjs';
 import { probeVerifiedBadge } from './verified-badge.mjs';
 import { probeTimeGaps } from './time-gaps.mjs';
+import { probeViewOnce } from './view-once.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
 import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
@@ -399,6 +400,8 @@ async function probe(win) {
   await probeShotsDot({ win, run, until, check, report, reportsDir: await evidenceDir });
   // MSGR-34.3-DESKTOP: the transcript's time gaps and separator, rows placed by the production time-gaps.js, in both themes.
   await probeTimeGaps({ win, run, until, check, report, reportsDir: await evidenceDir });
+  // MSGR-14.14-DESKTOP: the view-once viewer opened by a real click on a tile's Open button, then closed by a real Escape, and a refusal.
+  await probeViewOnce({ win, run, until, check, report });
   await shot(1280);
 
   // 800: the details slide-over. Crossing below 900 px re-applies the default (closed), so it never starts out covering.

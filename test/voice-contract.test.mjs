@@ -115,7 +115,7 @@ test('view-once messages cannot become ordinary playable voice notes', async () 
   const f = await receivedVoiceFixture();
   try {
     const { row, chatRef } = await f.receive(undefined, (doc) => { doc.attachments[0].viewOnce = true; });
-    assert.equal(row.kind, 'attachment');
+    assert.equal(row.kind, 'viewOnce'); // MSGR-14.14-DESKTOP: a view-once row is its own kind (neither `voice` nor a plain `attachment`)
     await assert.rejects(f.call('voice.play', { chatRef, messageRef: row.messageRef }), /capability refused/);
     assert.equal(f.sink.hosts.length, 0);
   } finally { await f.cleanup(); }

@@ -69,7 +69,7 @@ const missingMessage: MessageView = Object.freeze({ schemaVersion: 1, found: fal
   kind: '', fileLabel: '', sizeLabel: '', attachmentState: '', editable: false, edited: false, ...noQuote, sender: '', quotable: false, reactions: '', reactable: false, gapAbove: '', dayLabel: '' });
 /** MSGR-14.10-DESKTOP: the attachment view of a transcript row (attachments.ts row()) and the revision its states move. */
 export interface AttachmentRows {
-  row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string; voice?: boolean; video?: boolean }> | null;
+  row(messageRef: string): Readonly<{ fileLabel: string; sizeLabel: string; state: string; voice?: boolean; video?: boolean; viewOnce?: 'unopened' | 'opened' }> | null;
   /** Moves only when the attachment state of one of `messageRefs` changed. */
   revision(messageRefs: readonly string[]): number;
 }
@@ -206,7 +206,9 @@ export function searchBoundary(search: () => MessageSearch, chats: () => Chats, 
           const file = files?.row(m.messageRef) ?? null, receiptState = stateOf.get(m.messageRef) ?? 'sent';
           return Object.freeze({ schemaVersion: 1, found: true, messageRef: m.messageRef, text: m.text, timeLabel: timeLabel(m.at, at), sequence: m.sequence, outgoing: m.outgoing,
             state: m.outgoing ? (m.sending === true && receiptState === 'sent' ? 'sending' : receiptState) : '',
-            kind: file?.voice && m.quotable && (!m.outgoing || file.state === 'sent') ? 'voice' : file?.video ? 'video' : file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '', attachmentState: file?.state ?? '',
+            // MSGR-14.14-DESKTOP: a view-once row is kind `viewOnce` (never voice / video / attachment); its state is unopened | opened once the file is ready, else the file's own state
+            kind: file?.viewOnce ? 'viewOnce' : file?.voice && m.quotable && (!m.outgoing || file.state === 'sent') ? 'voice' : file?.video ? 'video' : file ? 'attachment' : 'text', fileLabel: file?.fileLabel ?? '', sizeLabel: file?.sizeLabel ?? '',
+            attachmentState: file?.viewOnce === 'opened' ? 'opened' : file?.viewOnce && file.state === 'ready' ? 'unopened' : file?.state ?? '',
             editable: editable.has(m.messageRef), edited: m.edited === true, ...(storyViews[i] ?? views?.[i] ?? noQuote), sender: authors?.[i] ?? '', quotable: m.quotable,
             reactions: reactionsValue(summarize(m.reactions, me)), reactable, ...gap });
         })) };
