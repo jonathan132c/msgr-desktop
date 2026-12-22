@@ -64,6 +64,7 @@ import { webcrypto } from 'node:crypto';
 import { within } from '../unlink/harness.mjs';
 import { privacyDisplay as displayFromCss, privacyNodes as buildPrivacyNodes } from '../privacy/privacy-dom.mjs';
 import { contactProfileSection } from '../contact-profile/dom.mjs';
+import { runViewOnce, viewOnceNodes } from '../view-once/ui-parts.mjs'; // MSGR-14.14-DESKTOP
 
 /** MSGR-14.10-DESKTOP: the platform File/Blob a drop or paste hands the page: name, type, size and byte-range slice(). */
 const fakeFile = (name, type, bytes, start) => Object.freeze({ name, type, size: bytes.length, bytes, start,
@@ -81,7 +82,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   composer: withComposer = false, typing: withTyping = false, viewer: withViewer = false, quotes: withQuotes = false, safety: withSafety = false, gif: withGif = false,
   reducedMotion = false, preview: withPreview = false, reactions: withReactions = false, pins: withPins = false, timer: withTimer = false, deletes: withDeletes = false,
   block: withBlock = false, voice: withVoice = false, toasts: withToasts = false, windowFocused = true, privacy: withPrivacy = false,
-  profiles: withProfiles = false, intersection = false, contactProfile: withContact = false, timeGaps = timeGapsOn } = {}) {
+  profiles: withProfiles = false, intersection = false, contactProfile: withContact = false, timeGaps = timeGapsOn, viewOnce: withViewOnce = false } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir), 'utf8');
   const [uiSource, chatsSource, searchSource, multiSource, transcriptSource, foldersSource, requestsSource, composeSource, typingSource, quoteSource] = await Promise.all([read('ui.js'), read('chats.js'), search ? read('search.js') : '',
@@ -102,6 +103,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
   // renderer, which has none, fails on the assertions and not on a load error).
   const shotsSource = await read('shots-dot.js').catch(() => '');
   const viewerSource = withViewer ? await read('viewer.js').catch(() => '') : '';
+  const viewOnceSource = withViewOnce ? await read('view-once.js').catch(() => '') : ''; // MSGR-14.14-DESKTOP ('' before it)
   const safetySource = withSafety ? await read('safety.js').catch(() => '') : '';
   const gifSource = withGif ? await read('gif.js').catch(() => '') : '';
   const previewSource = withPreview ? await read('preview.js').catch(() => '') : '';
@@ -337,6 +339,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     byId.get('viewer-prev').disabled = true; byId.get('viewer-next').disabled = true; byId.get('viewer-canvas')._hidden = true; byId.get('viewer-note')._hidden = true;
     viewerNodes.push(dialog);
   }
+  if (withViewOnce) viewerNodes.push(viewOnceNodes({ element, tree, byId })); // MSGR-14.14-DESKTOP: index.html's #view-once after the image viewer (fixtures/view-once/ui-parts.mjs)
   // MSGR-15.2-DESKTOP: with `safety: true`, index.html's #safety section in #details (hidden): the changed warning (role=alert,
   // hidden, with a disabled Accept), the digits group (its static label), the hidden QR canvas, the state value, the hidden Mark
   // as verified, the hidden help line, the note.
@@ -647,6 +650,7 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     count: byId.get('viewer-count').textContent, prev: !byId.get('viewer-prev').disabled, next: !byId.get('viewer-next').disabled } : null);
   if (viewerNode) watch(viewerNode, signals.viewer, showViewer);
   if (withViewer && viewerSource !== '') vm.runInContext(viewerSource, context);
+  const showViewOnce = runViewOnce({ byId, watch, signals, context, source: viewOnceSource }); // MSGR-14.14-DESKTOP: the production view-once script, its data-state writes logged in signals.viewOnce
   if (withGif && gifSource !== '') vm.runInContext(gifSource, context);
   // MSGR-14.16-DESKTOP: with `preview: true` the production link preview script (src/renderer/preview.js) runs after gif.js, as in
   // index.html; every #composer-preview data-* write (state, answers) wakes until(). MSGR_RENDERER_SRC without a preview.js runs nothing.
@@ -766,6 +770,8 @@ export async function loadChatsUi(answer, { wide = true, stacked = false, search
     scrollWrites, relayout, setHidden, privacyDisplay, rgbaAllocations, gifResourceEvents, setFocus, advance, now: () => clock, toastsLoaded: toastSource !== '', transcriptLoaded: transcriptSource !== '', foldersLoaded: foldersSource !== '',
     showRequestsPanel, requestsLoaded: requestsSource !== '', composeLoaded: composeSource !== '', typingLoaded: typingSource !== '', showTyping, announced, reads,
     privacyLoaded: privacySource !== '', viewerLoaded: viewerSource !== '', reactionsLoaded: reactionsSource !== '', pinsLoaded: pinsSource !== '', timerLoaded: timerSource !== '', gifLoaded: gifSource !== '', previewLoaded: previewSource !== '', showViewer, idle, safetyLoaded: safetySource !== '', quoteLoaded: quoteSource !== '', deleteLoaded: deleteSource !== '', blockLoaded: blockSource !== '', contactLoaded: contactSource !== '', document,
+    /** MSGR-14.14-DESKTOP: what #view-once shows now, whether its script loaded, and a bare document event (the preload's `view-once:clear`). */
+    showViewOnce, viewOnceLoaded: viewOnceSource !== '', fire: (type) => { root.dispatch(type); notify(); },
     /** MSGR-20.3-DESKTOP: the vm context, so fixtures/sounds/sounds-ui.mjs can add the platform's Audio / focus and run sounds.js last. */
     context,
     /** MSGR-22.5-DESKTOP: the rows titled `titles` entered (`on`) or left the viewport (`intersection: true`). */

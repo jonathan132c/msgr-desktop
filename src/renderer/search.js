@@ -98,10 +98,10 @@
   // compose.js handles; nothing is downloaded or decoded here (the file stays in the main process's store). MSGR-14.20-DESKTOP:
   // a ready/sent image's block also shows its THUMBNAIL (see paintThumbs below), pixels the main process derived from the
   // sanitized image in its isolated worker.
-  const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment" });
-  const isFile = (kind) => kind === 'attachment' || kind === 'voice' || kind === 'video';
+  const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment", unopened: 'View once', opened: 'Opened' }); // MSGR-14.14-DESKTOP: a view-once row (kind `viewOnce`) is a tile with NO thumbnail canvas (state unopened | opened, never ready): generic label, "View once" / "Opened", an Open button (view-once.js)
+  const isFile = (kind) => kind === 'attachment' || kind === 'voice' || kind === 'video' || kind === 'viewOnce';
   const paintFile = (box, m) => {
-    const state = str(m.attachmentState), [name, size, said, save, retry] = box.children;
+    const state = str(m.attachmentState), [name, size, said, save, retry, open] = box.children; if (open) open.hidden = state !== 'unopened';
     const voice = String(m.kind === 'voice'); if (box.dataset.voice !== voice) box.dataset.voice = voice;
     const put = (node, value) => { if (node.textContent !== value) node.textContent = value; };
     put(name, str(m.fileLabel)); put(size, str(m.sizeLabel)); put(said, fileStates[state] ?? '');
@@ -110,7 +110,7 @@
   };
   const fileBlock = (m) => {
     const box = el('span', 'msg-file'), button = (action, label) => { const b = el('button', 'msg-file-action', label); b.type = 'button'; b.dataset.action = action; return b; };
-    box.append(el('span', 'msg-file-name'), el('span', 'msg-file-size'), el('span', 'msg-file-state'), button('save', 'Save'), button('retry', 'Try again'));
+    box.append(el('span', 'msg-file-name'), el('span', 'msg-file-size'), el('span', 'msg-file-state'), button('save', 'Save'), button('retry', 'Try again')); if (m.kind === 'viewOnce') box.append(button('open', 'Open'));
     paintFile(box, m);
     return box;
   };

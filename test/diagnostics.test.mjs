@@ -621,6 +621,7 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   assert.deepEqual(own([...(nicknamesRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['nicknames.status', 'nicknames.set']);
   const callHistoryRecord = await readFile(new URL('contracts/msgr-15-15-desktop.yaml', root), 'utf8'); // MSGR-15.15-DESKTOP: the call history
   assert.deepEqual(own([...(callHistoryRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['callHistory.status', 'callHistory.row']);
+  assert.deepEqual(own([...((await readFile(new URL('contracts/msgr-14-14-desktop.yaml', root), 'utf8')).match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['viewOnce.status', 'viewOnce.open']); // MSGR-14.14-DESKTOP: the protected view-once viewer
   // MSGR-15.9-DESKTOP: voice calls.
   const call =await readFile(new URL('contracts/msgr-15-9-desktop.yaml', root), 'utf8');
   const callList = own([...(call.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));

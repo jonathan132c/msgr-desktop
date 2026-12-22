@@ -268,6 +268,39 @@ Windows 10 version 2004 or later, and Windows 11:
 
 Record the date, OS and result here, then change the status to PASSED or FAILED.
 
+## MSGR-14.14-DESKTOP — Open view-once media in a protected viewer
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion. Release stays blocked on it: the certification
+owner is MSGR-16.14-DESKTOP, and until its records exist `certifiedRecords()` is empty, so this build REFUSES every view-once item
+(the tile's Open answers "This computer cannot confirm that view-once media is protected from screen capture, so it is not
+shown."). Nothing here has been marked certified, and no weaker exception is implied.
+
+The automated proof is `test/view-once.test.mjs` (consume-before-reveal, no reopen after close / restart / race, no plaintext copy,
+over the real encrypted store and the production attachment path), `test/view-once-policy.test.mjs` (the MSGR-12.2 policy over
+CONTROLLED fixture reports, hosts and records: unknown / unsupported / unprotected / uncertified / host-mismatch refuse; lock and
+unlink clear the viewer in the same synchronous call), `test/view-once-ui.test.mjs` (the production script over a fake DOM) and
+`test/view-once-layout.test.mjs` (the dialog measured in Electron). None can show what the operating system captures, and no
+fixture here is certification evidence. This entry is the operator's checklist per target (macOS 13+, Windows 10 and 11,
+Debian and Ubuntu on X11 and Wayland, x64): the macOS, Windows and Linux hosts of the MSGR-12.2 capability report
+(`npm run protection:report`) stay unexecuted until an operator runs them.
+
+For each target, with a build whose certification records for that target and both required capabilities
+(`screenshot-exclusion`, `view-once-window`) were added by the MSGR-16.14-DESKTOP review, and a phone sending one view-once photo:
+
+1. Open the tile (Open). Expect the photo in the viewer window only. Take a screenshot with the OS shortcut and start a
+   screen recording: the viewer is absent or blank in both. Photograph the screen with another device and record that the photo
+   IS capturable that way (documented bypass).
+2. Close the viewer. The tile reads "Opened" and there is no Open button; reopening is impossible. Quit and relaunch: still
+   "Opened". In the data directory (`device-store/`) no plaintext image and no thumbnail exists for it.
+3. Send a second view-once photo, open it, then lock the screen (macOS Ctrl+Cmd+Q, Windows Win+L, Linux the desktop's lock):
+   the picture is gone at once on unlock; the tile reads "Opened".
+4. Send a third, open it, then Settings > Linked devices > Unlink: the viewer closes before the unlink completes.
+5. On a target the report lists `unsupported` (Linux X11 and Wayland have no OS exclusion API) or `unknown`: the Open answer
+   is the refusal sentence and nothing is consumed; the tile still reads "View once".
+
+Record the date, OS, compositor, build and result per target here, then set the status. A target that was not run stays
+incomplete; do not generalize one OS's result to another.
+
 ## MSGR-23.7-DESKTOP — Reply to and react to a story, with a phone
 
 Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.

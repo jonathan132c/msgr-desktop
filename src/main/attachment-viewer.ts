@@ -24,7 +24,7 @@ export type ViewFile = Readonly<{ size: number; stored: boolean }>;
 export interface ViewerPorts {
   live(messageRef: string): boolean;
   /** The message's attachment state as its row shows it and its first file; null when it is not an attachment message; throws off-schema. */
-  record(messageRef: string): Readonly<{ state: string; file: ViewFile }> | null;
+  record(messageRef: string): Readonly<{ state: string; file: ViewFile; viewOnce?: boolean }> | null;
   /** The file's whole plaintext opened in memory, null when no ciphertext is stored; throws when it does not open. */
   open(file: ViewFile): Promise<Buffer | null>;
   media: Pick<MediaDecoder, 'view'>;
@@ -34,7 +34,8 @@ const answer = (state: ViewState, view: MediaThumb | null = null): ViewImage => 
 export async function viewImage(messageRef: string, ports: ViewerPorts): Promise<ViewImage> {
   if (typeof messageRef !== 'string' || !/^[0-9a-f]{32}$/.test(messageRef) || !ports.live(messageRef)) throw new Error('attachment refused');
   const r = ports.record(messageRef);
-  if (!r) return answer('none');
+  // MSGR-14.14-DESKTOP: a view-once file opens ONLY in view-once.ts's protected viewer: never decoded here, its file never opened.
+  if (!r || r.viewOnce === true) return answer('none');
   if (r.state === 'transport' || r.state === 'decrypt') return answer(r.state);
   if ((r.state !== 'ready' && r.state !== 'sent') || !r.file.stored || r.file.size > maxImageBytes) return answer('none');
   let plain: Buffer | null;

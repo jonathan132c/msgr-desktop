@@ -167,7 +167,8 @@ function objectStore() {
 
 /** The message fixture + the production attachment path; `dialogs` answers are set per scenario (pickPath, savePath). */
 export async function attachmentsFixture(options) {
-  const f = await messagesFixture(options), h = f.h, store = objectStore(), files = await mkdtemp(join(tmpdir(), 'msgr-attachment-user-'));
+  // MSGR-14.14-DESKTOP: `options.over` composes the attachment path over an already relaunched messages fixture (a restart over the same store).
+  const f = options?.over ?? await messagesFixture(options), h = f.h, store = objectStore(), files = await mkdtemp(join(tmpdir(), 'msgr-attachment-user-'));
   const routeCalls = [];
   const json = (status, value) => ({ status, body: new Uint8Array(Buffer.from(JSON.stringify(value))) });
   const relayed = h.hooks.route;
@@ -222,7 +223,10 @@ export async function attachmentsFixture(options) {
       writes.push({ kind: 'blob', id, size: bytes.length });
       if (writeHooks.blob) await writeHooks.blob();
       await s.putAttachment(id, bytes, batch);
-    }, prepareRecording: () => s.prepareRecording() });
+    },
+    // MSGR-14.14-DESKTOP: a consumed view-once file's ciphertext is deleted (recorded; `writeHooks.delete` may hold or fail it).
+    deleteAttachment: async (id) => { writes.push({ kind: 'delete', id }); if (writeHooks.delete) await writeHooks.delete(); await s.deleteAttachment(id); },
+    prepareRecording: () => s.prepareRecording() });
     wrappers.set(s, wrapped);
     return wrapped;
   };
