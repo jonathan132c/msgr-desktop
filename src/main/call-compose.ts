@@ -30,7 +30,7 @@ import type { ChatMember } from './chats.js';
  * the video view attaches to it and its own protection (hide / minimize / lock of THAT window) decides whether it may show; the workspace
  * window (`window`) no longer owns the call's media, it only decides where the ring shows. `focusMain` is Back to chat (main.ts shows and
  * focuses, or reopens, the workspace window). The call window carries its OWN screenshot shield: content protection ON (before it is shown,
- * re-asked on every revision move) while the peer's chat requires blocking (`redacted` over `member`, an unlisted chat or a throw protects).
+ * re-asked on every revision move and every call.status poll) while the peer's chat requires blocking (`redacted` over `member`, an unlisted chat or a throw protects).
  */
 export type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }> }>;
 

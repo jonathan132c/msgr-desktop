@@ -16,7 +16,7 @@ import { voiceProtection } from './voice-lifecycle.js';
  * view may show in it, and a hide / minimize / lock of this window stops THIS call's camera (Call.protectCamera) while the call and the
  * microphone go on; a crashed page closes the window, which ends the call explicitly (a window without controls must not outlive them).
  * Its OWN screenshot shield (screenshot-window.ts, one per window): `shielded()` (the peer's chat requires screenshot blocking; a throw reads
- * as true) turns content protection ON before the window is first shown and is re-asked on every call revision move (refresh()); it goes off
+ * as true) turns content protection ON before the window is first shown and is re-asked on every call revision move and call.status poll (refresh()); it goes off
  * only when the requirement ends. A protection that cannot be applied fails closed: the video view may not show (mayReveal false).
  * Named gap: the board has no DesktopCall artboard, so the sizes below are desktop-proposed (the iPad call's 1180 x 820 preview scaled to a
  * window a laptop holds); nothing else reads them.

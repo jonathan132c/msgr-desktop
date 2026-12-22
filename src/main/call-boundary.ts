@@ -21,7 +21,10 @@ type Channels = 'call.status' | 'call.place' | 'call.accept' | 'call.end' | 'cal
  * {action} is Return to call (`show`: restores and focuses the SAME window, refused when there is none) and Back to chat (`chat`: focuses the
  * main window, the call goes on). Neither ends or changes the call.
  */
-export type CallWindowsPort = Pick<CallWindows<unknown>, 'open' | 'show' | 'chat' | 'word'>;
+export type CallWindowsPort = Pick<CallWindows<unknown>, 'open' | 'show' | 'chat' | 'word' | 'refresh'>;
+/** Every call.status poll (~1 s from each renderer) re-asks the call window's screenshot shield: a peer's screenshotPolicy moves no call
+ *  revision, so this poll is what applies a mid-call flip. A throwing refresh never stops status from answering. */
+const refreshShield = (windows?: CallWindowsPort) => { try { windows?.refresh(); } catch { /* the window fails closed on its own */ } };
 /*
  * MSGR-15.10-DESKTOP: call.place {ref, video} places a video call when `video`; call.camera {on} / call.switchCamera {ref} act on THIS
  * call's camera only (never Settings' choice) and, like place / accept, open a device, so IPC reaches them only as call:trusted-camera /
@@ -37,7 +40,7 @@ export function callBoundary(call: () => Call | null, peer: (rowRef: string) => 
     video: false, camera: 'off' as const, remoteVideo: false, cameraRef: '' };
   const word = () => (call() ? windows?.word() ?? 'none' : 'none');
   return Object.freeze({
-    'call.status': () => { const v = view(); return { schemaVersion: 1, state: v.state, reason: v.reason, incoming: v.incoming, muted: v.muted, ringback: v.ringback, revision: v.revision,
+    'call.status': () => { if (call()) refreshShield(windows); const v = view(); return { schemaVersion: 1, state: v.state, reason: v.reason, incoming: v.incoming, muted: v.muted, ringback: v.ringback, revision: v.revision,
       video: v.video, camera: v.camera, remoteVideo: v.remoteVideo, cameraRef: v.cameraRef, window: word() }; },
     'call.place': async ({ ref, video }: { ref: string; video: boolean }) => {
       const service = call(), placed = service ? await service.place(ref, { video: video === true }) : false;

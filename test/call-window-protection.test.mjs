@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { createElectronCallWindows } from '../dist/main/call-window-electron.js';
 import { createCallWindows } from '../dist/main/call-window.js';
 import { callDevicesBoundary } from '../dist/main/call-devices-boundary.js';
+import { callBoundary } from '../dist/main/call-boundary.js';
 import { callFixture, rowRef } from './fixtures/calls/state.mjs';
 
 /** The part of electron the factory touches; `throwOn` makes setContentProtection(true) throw (the OS refused it). */
@@ -109,4 +110,47 @@ test('MSGR-15.11 R2 the controller re-asks the window\'s protection on every cal
   assert.notEqual(f.call.view().revision, revision);
   assert.equal(windows.word(), 'shown');
   assert.ok(refreshed.length > before, 'a revision move re-asks');
+});
+
+// Review round 2 (important): a peer's screenshotPolicy moves no call revision, so the shield is also re-asked on the renderers'
+// ~1 s call.status poll (callBoundary -> windows.refresh()). Through the production factory, controller and boundary together.
+const polled = (options) => {
+  const f = callFixture(), e = fakeElectron(options), state = { on: false };
+  const windows = createCallWindows({ call: f.call, focusMain() {},
+    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded: () => state.on }) });
+  return { f, e, state, windows, status: callBoundary(() => f.call, () => ({}), windows)['call.status'] };
+};
+
+test('MSGR-15.11 R2b a mid-call policy flip with NO call revision move protects the window on the next call.status poll', async () => {
+  const p = polled();
+  assert.equal(await p.f.call.place(rowRef), true);
+  assert.deepEqual(p.e.log, ['show'], 'an unprotected peer: no protection yet');
+  const revision = p.f.call.view().revision;
+  p.state.on = true;                                             // the peer's screenshotPolicy arrives; the call itself does not move
+  assert.equal(p.status({}).window, 'shown');
+  assert.equal(p.f.call.view().revision, revision, 'no call revision moved');
+  assert.deepEqual(p.e.log, ['show', 'protect:true'], 'the poll turned content protection on');
+  p.status({});
+  assert.deepEqual(p.e.log, ['show', 'protect:true'], 'an unchanged requirement makes no second call');
+  p.state.on = false; p.windows.refresh();
+  assert.deepEqual(p.e.log, ['show', 'protect:true', 'protect:false'], 'refresh() alone re-asks too');
+});
+
+test('MSGR-15.11 R2b a mid-call flip the OS refuses keeps the video view hidden once polled (fail closed)', async () => {
+  const p = polled({ throwOn: true });
+  assert.equal(await p.f.call.place(rowRef), true);
+  assert.equal(p.windows.mayReveal(), true);
+  p.state.on = true;
+  p.status({});
+  assert.equal(p.windows.mayReveal(), false, 'a protection that cannot be applied hides the video');
+});
+
+test('MSGR-15.11 R2b a throwing window refresh still lets call.status answer; no call = no refresh', async () => {
+  const f = callFixture(); let asked = 0;
+  const windows = { open: () => true, show: () => true, chat: () => true, word: () => 'shown', refresh: () => { asked++; throw new Error('gone'); } };
+  const answer = callBoundary(() => f.call, () => ({}), windows)['call.status']({});
+  assert.equal(answer.window, 'shown');
+  assert.equal(asked, 1);
+  callBoundary(() => null, () => ({}), windows)['call.status']({});
+  assert.equal(asked, 1, 'unlinked (no call service) asks nothing');
 });

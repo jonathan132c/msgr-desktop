@@ -32,7 +32,8 @@ export interface CallWindowHandle<W> {
   destroy(): void;
   /** The window is shown, the screen unlocked and the computer linked (the window's own media protection says so). */
   mayReveal(): boolean;
-  /** Re-asks the window's screenshot shield (the peer's requirement can flip mid-call); called on every call revision move while it exists. */
+  /** Re-asks the window's screenshot shield (the peer's requirement can flip mid-call); called on every call revision move and every
+   *  call.status poll while it exists (CallWindows.refresh). */
   refresh?(): void;
 }
 export interface CallWindowPorts<W> {
@@ -55,6 +56,9 @@ export interface CallWindows<W> {
   mayReveal(): boolean;
   /** Destroys the window now without ending anything (the wipe, the unlink). */
   closeAll(): void;
+  /** Re-asks the window's screenshot shield now. A peer's screenshotPolicy moves no call revision, so call-boundary.ts calls it on every
+   *  call.status poll (~1 s) to apply a mid-call flip; a throwing refresh fails closed inside the window. */
+  refresh(): void;
 }
 const live = new Set(['calling', 'connecting', 'in-call', 'signaling-reconnecting']);
 
@@ -82,11 +86,12 @@ export function createCallWindows<W>(ports: CallWindowPorts<W>): CallWindows<W> 
     handle = null;
     if (h !== null && !h.isDestroyed()) { try { h.destroy(); } catch { /* the window is going either way */ } }
   };
+  const refresh = () => { try { alive()?.refresh?.(); } catch { /* the window's own refresh fails closed */ } };
   const sync = () => {
     const v = ports.call.view();
     if (live.has(v.state)) ensure();
     else if (v.state === 'idle' || v.state === 'unlinked' || (v.state === 'ended' && v.reason === 'unlinked')) release();
-    try { alive()?.refresh?.(); } catch { /* the window's own refresh fails closed */ }
+    refresh();
   };
   ports.call.subscribe(sync);
   const word = (): CallWindowWord => { const h = alive(); return h === null ? 'none' : h.isMinimized() ? 'minimized' : 'shown'; };
@@ -98,5 +103,6 @@ export function createCallWindows<W>(ports: CallWindowPorts<W>): CallWindows<W> 
     current: () => alive()?.window ?? null,
     mayReveal: () => alive()?.mayReveal() ?? false,
     closeAll: release,
+    refresh,
   });
 }
