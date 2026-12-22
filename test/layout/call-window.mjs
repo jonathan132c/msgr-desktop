@@ -11,6 +11,7 @@
 //   banner the workspace window's call card in banner mode (call.js sets data-mode and the hidden flags; the layout window has no bridge, so the probe sets them
 //          the same way): Return to call a non-zero box inside the viewport, hit at its centre, Mute / camera / video area not rendered.
 // Every wait is bounded and named on the effect's own signal (an Electron window state re-checked every 25 ms), never a fixed sleep.
+import { accentFadeExpected } from './accent-fade.mjs';
 /** The window's minimum content size as call-window-electron.ts callWindowSize states it (test/call-window-layout.test.mjs pins the two together). */
 export const callWindowMin = Object.freeze({ width: 560, height: 480 });
 const sizes = Object.freeze({ wide: { width: 1440, height: 900 }, min: callWindowMin });
@@ -19,7 +20,8 @@ export const callWindowChecks = Object.freeze([
   'MSGR-15.11 AC2: in the production window the call window\'s Leave and its pressed Mute microphone compute the warn fade with the on-warn ink in dark AND light (never the flat warn); a resting control rests on the neutral fade and the ended window\'s Close does too',
   'MSGR-15.11 AC2: the real accessibility tree names Back to chat, Mute microphone, Share screen, Raise hand and Leave, and Share screen and Raise hand are disabled',
   'MSGR-15.11 AC1: the control bar and Leave stay inside the call window at 1440 x 900 and at its minimum size and Leave is hit at its centre',
-  'MSGR-15.11 AC1: the workspace window\'s call card in banner mode shows Return to call (a non-zero box inside the viewport, hit at its centre) and renders no Mute, camera or video area'
+  'MSGR-15.11 AC1: the workspace window\'s call card in banner mode shows Return to call (a non-zero box inside the viewport, hit at its centre) and renders no Mute, camera or video area',
+  'MSGR-11.285 N4/N5: the measured Leave is icon-only (no visible text, 88 x 56) and named Leave call; an off camera computes the accent fade with on-accent ink, an on camera the neutral fade'
 ]);
 export const callWindowShots = (platform, arch) => ['dark', 'light'].map((theme) => `${platform}-${arch}-call-window-${theme}.png`);
 
@@ -38,11 +40,15 @@ export function callWindowVerdict(m) {
     && t.leave.h === 56 && t.mutePressed.w === 56 && t.mutePressed.h === 56 && t.leave.w >= 88)
     && themes.length === 2 && themes[0] && themes[1] && themes[0].leave.bg === themes[1].leave.bg;
   const ax = themes.every((t) => t?.ax && t.ax.back?.name === 'Back to chat' && t.ax.mute?.name === 'Mute microphone' && t.ax.share?.name === 'Share screen' && t.ax.hand?.name === 'Raise hand'
-    && t.ax.leave?.name === 'Leave' && t.ax.share.disabled === true && t.ax.hand.disabled === true && t.ax.mute.disabled !== true && t.ax.leave.disabled !== true);
+    && t.ax.leave?.name === 'Leave call' && t.ax.share.disabled === true && t.ax.hand.disabled === true && t.ax.mute.disabled !== true && t.ax.leave.disabled !== true);
   const fits = ['wide', 'min'].every((k) => { const z = s?.sizes?.[k]; return z && inside(z.bar, z.width, z.height) && inside(z.leave, z.width, z.height) && z.hit === true; });
   const banner = !!b && b.ret?.w > 0 && b.ret.h > 0 && inside(b.ret, b.viewport.width, b.viewport.height) && b.hit === true && b.mute.w === 0 && b.mute.h === 0
     && b.camera.w === 0 && b.camera.h === 0 && b.area.w === 0 && b.area.h === 0 && b.minHeight === '44px' && b.radius === '14px';
-  return { flow, fade, ax, fits, banner, ok: flow && fade && ax && fits && banner };
+  // MSGR-11.285-DESKTOP nits 4 / 5: Leave is icon-only (no visible text, a glyph, still 88 x 56) and an off camera paints the accent fade.
+  const icon = themes.every((t, i) => { const want = accentFadeExpected[['dark', 'light'][i]];
+    return !!t && t.leaveInfo?.text === '' && t.leaveInfo.textW === 0 && t.leaveInfo.glyphW > 0 && t.leave.w >= 88 && t.leave.h === 56 && t.ax?.leave?.name === 'Leave call'
+      && t.cameraOff?.bg === want.image && t.cameraOff.color === want.ink && t.cameraOn?.bg === t.muteRest?.bg && t.cameraOn.bg !== t.cameraOff.bg; });
+  return { flow, fade, ax, fits, banner, icon, ok: flow && fade && ax && fits && banner && icon };
 }
 
 const wait = (ok, ms, name) => new Promise((resolve, reject) => {
@@ -118,8 +124,14 @@ export async function probeCallWindow({ win, run, until, check, report, reportsD
       mute.setAttribute('aria-pressed', 'false'); const muteRest = paint(mute);
       mute.setAttribute('aria-pressed', 'true'); const mutePressed = paint(mute);
       const leaveLive = paint(leave); const share = paint(by('call-share'));
+      const text = by('call-leave-text'), glyph = leave.querySelector('.cw-leave-glyph');
+      const leaveInfo = { text: text.textContent, textW: box(text).w, glyphW: box(glyph).w };
       body.dataset.state = 'ended'; const ended = paint(leave); body.dataset.state = 'in-call';
-      return { leave: leaveLive, mutePressed, muteRest, ended, share }; })()`;
+      const camera = by('call-camera'); camera.hidden = false;
+      camera.dataset.camera = 'off'; const cameraOff = paint(camera);
+      camera.dataset.camera = 'on'; const cameraOn = paint(camera);
+      camera.hidden = true; delete camera.dataset.camera;
+      return { leave: leaveLive, leaveInfo, mutePressed, muteRest, ended, share, cameraOff, cameraOn }; })()`;
     for (const theme of ['dark', 'light']) {
       nativeTheme.themeSource = theme;
       await exec(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`, 'two frames');
@@ -167,4 +179,6 @@ export async function probeCallWindow({ win, run, until, check, report, reportsD
   check(callWindowChecks[2], v.ax, { dark: m.styles.dark?.ax, light: m.styles.light?.ax });
   check(callWindowChecks[3], v.fits, m.styles.sizes);
   check(callWindowChecks[4], v.banner, m.banner);
+  check(callWindowChecks[5], v.icon, { dark: { leave: m.styles.dark?.leaveInfo, cameraOff: m.styles.dark?.cameraOff, cameraOn: m.styles.dark?.cameraOn },
+    light: { leave: m.styles.light?.leaveInfo, cameraOff: m.styles.light?.cameraOff, cameraOn: m.styles.light?.cameraOn } });
 }

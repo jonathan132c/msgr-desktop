@@ -79,7 +79,8 @@ export async function loadCallWindowUi({ invoke }) {
   const shows = () => ({ peer: by('call-peer').textContent, state: by('call-state').textContent, live: by('call-live').textContent, note: by('call-note').textContent,
     mute: { name: by('call-mute').getAttribute('aria-label'), pressed: by('call-mute').getAttribute('aria-pressed'), disabled: by('call-mute').disabled },
     camera: dom.visible(by('call-camera')) ? by('call-camera').getAttribute('aria-label') : null, choose: dom.visible(by('call-camera-choose')), area: dom.visible(by('call-video-area')),
-    leave: by('call-leave').textContent, bodyState: dom.body.dataset.state });
+    // MSGR-11.285-DESKTOP nit 4: `leave` is Leave's ACCESSIBLE NAME (it is icon-only while live); `leaveText` is its visible text (only an ended call's Close).
+    leave: by('call-leave').getAttribute('aria-label'), leaveText: by('call-leave-text')?.textContent ?? null, bodyState: dom.body.dataset.state });
   /** A layout change of the observed area: every ResizeObserver callback runs, then idle. */
   const resize = async () => { for (const o of observers) o.fn([]); await idle('resized'); };
   await idle('call-window.js loaded (its first call.status answered, the poll armed)');

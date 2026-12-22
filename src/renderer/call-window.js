@@ -14,7 +14,7 @@
   const by = (id) => document.getElementById(id);
   const back = by('call-back'), peerName = by('call-peer'), stateLine = by('call-state'), live = by('call-live'), note = by('call-note');
   const picture = by('call-picture'), initials = by('call-initials'), area = by('call-video-area');
-  const mute = by('call-mute'), camera = by('call-camera'), choose = by('call-camera-choose'), cameras = by('call-cameras'), leave = by('call-leave');
+  const mute = by('call-mute'), camera = by('call-camera'), choose = by('call-camera-choose'), cameras = by('call-cameras'), leave = by('call-leave'), leaveText = by('call-leave-text');
   if (!back || !peerName || !leave || !mute) return;
   const bridge = () => window.msgr;
   const copy = Object.freeze({ 'fetching-relay': 'Connecting…', 'requesting-mic': 'Connecting…', calling: 'Calling…', ringing: 'Incoming voice call',
@@ -136,7 +136,10 @@
     // ONE fixed accessible name; aria-pressed alone carries the state, and it comes from the status.
     mute.setAttribute('aria-pressed', String(status.muted === true));
     mute.disabled = !inMedia.has(status.state);
-    write(leave, status.state === 'ended' ? 'Close' : status.state === 'ringing' ? 'Decline' : 'Leave');
+    // MSGR-11.285-DESKTOP nit 4: Leave is the design's icon-only button (iPadCall.dc.html:67); its accessible name carries the verb, and only an ended call shows the text Close.
+    const leaveName = status.state === 'ended' ? 'Close' : status.state === 'ringing' ? 'Decline' : 'Leave call';
+    if (leave.getAttribute('aria-label') !== leaveName) leave.setAttribute('aria-label', leaveName);
+    write(leaveText, status.state === 'ended' ? 'Close' : '');
     if (changed) heard = line;
   }
   function say() {

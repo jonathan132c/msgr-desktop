@@ -10,6 +10,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { layoutDigest, reportName, reportsDir as reportsBase } from './layout/evidence.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { callWindowChecks, callWindowMin, callWindowShots, callWindowVerdict } from './layout/call-window.mjs';
+import { accentFadeExpected } from './layout/accent-fade.mjs';
 import { callWindowSize } from '../dist/main/call-window-electron.js';
 
 test('MSGR-15.11 the measured minimum size is the window\'s own (call-window-electron.ts callWindowSize)', () => {
@@ -58,8 +59,19 @@ for (const { name, report } of reports) {
     });
     test(`MSGR-15.11 AC2 ${name} ${theme}: the real accessibility tree names every control, and Share screen and Raise hand are disabled`, () => {
       const { ax } = m.styles[theme];
-      assert.deepEqual(Object.fromEntries(Object.entries(ax).map(([k, n]) => [k, n.name])), { back: 'Back to chat', mute: 'Mute microphone', share: 'Share screen', hand: 'Raise hand', leave: 'Leave' });
+      assert.deepEqual(Object.fromEntries(Object.entries(ax).map(([k, n]) => [k, n.name])), { back: 'Back to chat', mute: 'Mute microphone', share: 'Share screen', hand: 'Raise hand', leave: 'Leave call' });
       assert.deepEqual([ax.share.disabled, ax.hand.disabled, ax.mute.disabled, ax.leave.disabled, ax.back.disabled], [true, true, false, false, false]);
+    });
+    test(`MSGR-11.285 N4/N5 ${name} ${theme}: Leave is icon-only (a glyph, no visible text, 88 x 56); an off camera paints the accent fade with on-accent ink, an on camera the neutral fade`, () => {
+      const s = m.styles[theme], want = accentFadeExpected[theme];
+      assert.deepEqual([s.leaveInfo.text, s.leaveInfo.textW], ['', 0], 'no visible text while live');
+      assert.ok(s.leaveInfo.glyphW > 0, 'the glyph is drawn');
+      assert.ok(s.leave.w >= 88 && s.leave.h === 56, 'still 88 x 56');
+      assert.equal(s.cameraOff.bg, want.image, 'an off camera fills with the accent fade');
+      assert.equal(s.cameraOff.color, want.ink, 'with on-accent ink');
+      assert.equal(s.cameraOn.bg, s.muteRest.bg, 'an on camera rests on the neutral fade');
+      assert.notEqual(s.cameraOff.bg, s.cameraOn.bg);
+      assert.ok(v.icon, JSON.stringify(v));
     });
   }
   test(`MSGR-15.11 AC1 ${name}: the control bar and Leave stay inside the window at 1440 x 900 and at its minimum size, Leave hit at its centre`, () => {

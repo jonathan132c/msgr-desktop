@@ -18,6 +18,9 @@ import { voiceProtection } from './voice-lifecycle.js';
  * Its OWN screenshot shield (screenshot-window.ts, one per window): `shielded()` (the peer's chat requires screenshot blocking; a throw reads
  * as true) turns content protection ON before the window is first shown and is re-asked on every call revision move and call.status poll (refresh()); it goes off
  * only when the requirement ends. A protection that cannot be applied fails closed: the video view may not show (mayReveal false).
+ * MSGR-11.285-DESKTOP (review nits of MSGR-15.11): nit 1 the screen-lock binding runs before the first window's policy is made (a call placed on an
+ * already locked screen starts locked); nit 2 the REQUIRED `protectable` dep keeps mayReveal false where setContentProtection does nothing (Linux)
+ * while the peer requires blocking (missing, throwing or non-true = not protectable).
  * Named gap: the board has no DesktopCall artboard, so the sizes below are desktop-proposed (the iPad call's 1180 x 820 preview scaled to a
  * window a laptop holds); nothing else reads them.
  */
@@ -26,7 +29,8 @@ export const callWindowSize = Object.freeze({ width: 960, height: 660, minWidth:
 type Runtime = Pick<typeof electron, 'BrowserWindow' | 'powerMonitor'>;
 export type CallWindowDeps = Readonly<{ /** The computer is linked with an open store right now. */ linked(): boolean;
   /** This window was hidden, minimized or the screen locked: the call's camera stops, the call goes on. */ protectCamera(): void;
-  /** The call's peer chat requires screenshot blocking now (call-compose.ts: screenshots.redactedMember of the listed chat, true on doubt). */ shielded(): boolean }>;
+  /** The call's peer chat requires screenshot blocking now (call-compose.ts: screenshots.redactedMember of the listed chat, true on doubt). */ shielded(): boolean;
+  /** This computer can block screenshots (screenshot-protection.ts screenshotProtectionAvailable(process.platform)): on Linux nothing protects the window, so a required shield is never "held". */ protectable(): boolean }>;
 
 export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps): (onClosed: () => void) => CallWindowHandle<BrowserWindow> {
   const protections = new Set<MediaProtection>();
@@ -47,7 +51,9 @@ export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps
       let on = true;
       try { on = deps.shielded() !== false; } catch { /* doubt protects */ }
       const applied = shield.apply(on);
-      held = !on || applied;
+      let can = false;
+      try { can = deps.protectable() === true; } catch { /* doubt: this computer cannot block screenshots */ }
+      held = !on || (applied && can);
     };
     refresh(); // before the first show: a protected chat's video, name and picture never reach a capturable window
     const contents = win.webContents;
@@ -56,10 +62,10 @@ export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps
     contents.on('will-redirect', (event) => event.preventDefault());
     contents.on('will-attach-webview', (event) => event.preventDefault());
     contents.on('render-process-gone', () => { try { win.close(); } catch { /* already closed */ } });
+    bindLock(); // BEFORE the policy: the first window's bindScreenLock seeds `locked` from the OS, so a call placed on an already locked screen starts protected
     const policy = createMediaProtection({ linked: deps.linked }, { hidden: true, locked });
     const protection = voiceProtection(policy, { protect: deps.protectCamera });
     bindWindow(win, protection);
-    bindLock();
     protections.add(protection);
     win.once('closed', () => { protections.delete(protection); onClosed(); });
     void contents.loadURL(callWindowEntrypoint).catch(() => { try { win.close(); } catch { /* already closed */ } });

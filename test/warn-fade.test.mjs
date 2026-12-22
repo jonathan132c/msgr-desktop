@@ -52,7 +52,7 @@ test('MSGR-27.10 AC1 named gap: MSGR-15.9-DESKTOP\'s call card ends a call on th
 
 test('MSGR-15.11 AC2: the call window\'s Leave and its pressed Mute microphone are the warn fade with on-warn ink in every context, never the flat warn; Close and the resting controls are not', async () => {
   const windowHtml = await read('src/renderer/call-window.html');
-  assert.match(windowHtml, /<button id="call-leave" class="cw-leave" type="button">Leave<\/button>/, 'the shipped Leave');
+  assert.match(windowHtml, /<button id="call-leave" class="cw-leave" type="button" aria-label="Leave call">/, 'the shipped Leave call (icon-only, MSGR-11.285-DESKTOP)');
   assert.match(windowHtml, /<button id="call-mute" class="cw-button call-mute" type="button" aria-pressed="false" aria-label="Mute microphone"/, 'the shipped Mute microphone');
   assert.ok(componentRules.some((r) => r.file === 'call-window.css'), 'the sweep below reads call-window.css');
   for (const ctx of contexts) {

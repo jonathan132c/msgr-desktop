@@ -38,7 +38,7 @@ test('MSGR-15.11 AC2 every control has an accessible name and the state lines ar
   const s = ui.shows();
   assert.deepEqual([s.peer, s.state, s.live], ['Ines Duarte', 'On call', 'On call']);
   assert.deepEqual(s.mute, { name: 'Mute microphone', pressed: 'false', disabled: false });
-  assert.equal(s.leave, 'Leave');
+  assert.deepEqual([s.leave, s.leaveText], ['Leave call', ''], 'MSGR-11.285 nit 4: icon-only, named Leave call');
   assert.equal(ui.by('call-back').getAttribute('aria-label'), 'Back to chat');
   assert.equal(s.camera, null, 'a voice call has no camera control');
   assert.equal(s.area, false);
