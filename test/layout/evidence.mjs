@@ -7,6 +7,8 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { accentFadeCheck } from './accent-fade.mjs';
 import { callCardCheck, callPlaceCheck } from './call-place.mjs';
+import { callVideoChecks } from './call-video.mjs';
+import { callWindowChecks } from './call-window.mjs';
 import { linkWidthChecks } from './link-width.mjs';
 import { myStoryChecks } from './my-story.mjs';
 import { pressCheck, pressMotionCheck } from './press.mjs';
@@ -52,6 +54,8 @@ import { storyViewerChecks } from './stories-viewer.mjs';
 // MSGR-11.256-DESKTOP with the received bubble's recv fade (explicit and System under each OS scheme) and an aria-disabled voice action's
 // recv-muted ink measured in both themes (test/layout/neutral-fade.mjs recvBubbleCheck);
 // MSGR-15.9-DESKTOP with the header's Call control measured at the media-leg launcher's window size (test/layout/call-place.mjs).
+// MSGR-15.11-DESKTOP with the call's own window: the production controller over the production factory (open / minimize / restore / close counted in real
+// Electron), its warn-fade Leave and pressed Mute in both themes, its accessibility tree and the workspace's return banner (test/layout/call-window.mjs).
 export const ticket = 'MSGR-15.9-DESKTOP';
 export const repoRoot = new URL('../../', import.meta.url);
 export const reportsDir = new URL('reports/', import.meta.url);
@@ -131,6 +135,10 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/screenshot-lock.js', 'src/renderer/screenshot-lock.css',
   // MSGR-15.9-DESKTOP: the call script and theme (the header's #call-place) and its launcher-size measurement and visibility rule.
   'src/renderer/call.js', 'src/renderer/call.css', 'test/layout/call-place.mjs', 'test/call-media/evidence.mjs',
+  // MSGR-15.10-DESKTOP: the video card's measurement and the private host page (its self view) the probe drags.
+  'test/layout/call-video.mjs', 'src/renderer/call-media.html', 'src/renderer/call-media.js',
+  // MSGR-15.11-DESKTOP: the call's own window (page, script, theme file, and the controller / factory the probe drives) and its measurement.
+  'src/renderer/call-window.html', 'src/renderer/call-window.js', 'src/renderer/call-window.css', 'src/main/call-window.ts', 'src/main/call-window-electron.ts', 'test/layout/call-window.mjs',
   // MSGR-23.13-DESKTOP: the story viewer's script and its theme file (the viewer measured by test/layout/stories-viewer.mjs).
   'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css', 'test/layout/stories-viewer.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
@@ -316,6 +324,8 @@ export const requiredChecks = Object.freeze([
   ...toastChecks,
   callPlaceCheck,
   callCardCheck,
+  ...callVideoChecks,
+  ...callWindowChecks,
   'MSGR-16.5 AC2: raising the default text size 16 -> 24 px scales every text-bearing element\'s type by exactly 1.5, none stays fixed, and the shown Settings headings render taller in proportion',
   'MSGR-16.5 AC2: the Appearance previews paint the shared tokens\' light and dark bg / accent in either active theme',
   'MSGR-14.28: a sent 1-emoji and a received 2-emoji row measure twice the regular rows\' text size with no bubble background; 3 emoji and emoji + text stay regular bubbles',

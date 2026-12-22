@@ -114,7 +114,8 @@ test('MSGR-15.17 AC3e once stopped, or once remote audio is attached, a ringback
 test('MSGR-15.17 AC4h the Electron host is muted and destroyed synchronously by stop(), and takes no ringback request afterwards', async () => {
   const log = [], posted = [];
   let destroyed = false;
-  const contents = { setWindowOpenHandler() {}, on() {}, once() {}, getURL: () => '', isDestroyed: () => false, setAudioMuted: (on) => log.push(`setAudioMuted:${on}`), mainFrame: { url: '', postMessage() {} } };
+  const contents = { setWindowOpenHandler() {}, on() {}, once() {}, getURL: () => '', isDestroyed: () => false, setAudioMuted: (on) => log.push(`setAudioMuted:${on}`), mainFrame: { url: '', postMessage() {} },
+    loadURL: () => new Promise(() => undefined) }; // MSGR-15.10-DESKTOP: the host loads through its webContents (a window's or a video call's view's)
   const win = { webContents: contents, on() {}, isDestroyed: () => destroyed, destroy: () => { destroyed = true; log.push('destroy'); }, loadURL: () => new Promise(() => undefined) };
   const port1 = { postMessage: (v) => posted.push(v), on() {}, start() {}, close: () => log.push('port1.close') };
   const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onBeforeRequest() {} }, clearStorageData: () => Promise.resolve() };

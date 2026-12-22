@@ -63,6 +63,8 @@ export interface DisappearingPorts {
   linked(): boolean;
   now(): number;
   search(): Pick<MessageSearch, 'sweepExpired'>;
+  /** MSGR-15.15-DESKTOP: the call history; its expired entries leave with the sweep (their callIds stay as tombstones). */
+  callHistory?(): { sweep(now: number): Promise<unknown> } | null;
   chats(): Pick<Chats, 'members' | 'activity' | 'recordConversationActivity' | 'settled'>;
   /** account-sync.ts emit(): local apply first, then one sealed own-device send. */
   emit(event: SentSync | PrivacySync | (() => PrivacySync | null)): Promise<EmitResult>;
@@ -109,6 +111,7 @@ export function createDisappearing(ports: DisappearingPorts): Disappearing {
   const sweep = async (): Promise<number> => {
     const store = ports.store();
     if (!store) return 0;
+    try { await ports.callHistory?.()?.sweep(ports.now()); } catch { /* retried by the next sweep; never blocks the message sweep */ }
     let pending = readCleanup(store);
     const removed = await ports.search().sweepExpired(async (messages) => {
       pending = [...new Set([...pending, ...messages.map((m) => m.messageRef)])];

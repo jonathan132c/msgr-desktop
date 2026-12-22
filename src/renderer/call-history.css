@@ -1,0 +1,26 @@
+/* MSGR-15.15-DESKTOP: the Calls column, the ONE style file of the call history (swap these tokens for design-system tokens later).
+   Source: board design/msgr/Desktop.dc.html. It has no Calls-list artboard (named gap), so the column reuses the chat list's geometry and
+   the chat row vocabulary (workspace.css .chat-row / .avatar / .chat-row-*: row min-height 64, 44 px tile, 14 px preview, 13 px muted time;
+   artboard :37-41), and the missed row's preview keeps the chat row's muted preview colour (:41, not a warning colour). The empty-state copy
+   "No calls yet" is msgr-ios CallHistoryModel's. The transcript's "Missed voice call" is the existing centred 13 px muted system row (:72). */
+.call-history {
+  --ch-width: var(--ws-list-width);
+  --ch-pad: var(--space-5) var(--space-3);
+  --ch-gap: var(--space-3);
+  --ch-empty-color: var(--color-muted);
+  --ch-empty-size: var(--ws-preview-size);
+  flex: 0 0 var(--ch-width); width: var(--ch-width); min-width: 0; box-sizing: border-box;
+  border-right: var(--ws-line) solid var(--color-raised); padding: var(--ch-pad);
+  display: flex; flex-direction: column; gap: var(--ch-gap); overflow-y: auto;
+}
+.call-history[hidden] { display: none; }
+.workspace[data-list="calls"] > .chat-list { display: none; }
+.call-history-rows { display: flex; flex-direction: column; }
+.call-history-empty { margin: 0; padding: var(--space-3); color: var(--ch-empty-color); font-size: var(--ch-empty-size); text-align: center; }
+.call-history-empty[hidden] { display: none; }
+/* Below 640 px the column stacks like the chat list it replaces (workspace.css's narrow rule): full width, no right border, hidden beside
+   an open conversation. */
+@media (max-width: 639.98px) {
+  .call-history { flex: 1 1 auto; width: auto; border-right: 0; }
+  .workspace[data-pane="conversation"] .call-history { display: none; }
+}

@@ -16,6 +16,7 @@
     "lint": "node scripts/check-syntax.mjs",
     "contract:nickname-receipts": "node scripts/nickname-contract-receipts.mjs",
     "call:media": "npm run build && electron test/call-media/launcher.mjs",
+    "call:video": "npm run build && electron test/call-media/video-launcher.mjs",
     "tokens": "node scripts/render-tokens.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
     "check": "npm run typecheck && npm run lint && npm test",

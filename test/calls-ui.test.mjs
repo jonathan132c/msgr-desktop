@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { callBoundary } from '../dist/main/call-boundary.js';
+import { createCallWindows } from '../dist/main/call-window.js';
 import { dispatchCapability } from '../dist/main/security.js';
 import { loadCallUi } from './fixtures/calls/call-ui.mjs';
 import { callFixture, peerAci, rowRef, sdp, turnCredential } from './fixtures/calls/state.mjs';
@@ -32,7 +33,7 @@ test('MSGR-15.9 #call-place shows only for the selected DIRECT chat; a script-ma
   await u.click(u.by('call-place'), { untrusted: true });
   assert.deepEqual(u.calls.filter((c) => c.channel === 'call.place'), [], 'a script-made click places nothing');
   await u.click(u.by('call-place'));
-  assert.deepEqual(u.calls.filter((c) => c.channel === 'call.place').map((c) => c.payload), [{ ref: rowRef }]);
+  assert.deepEqual(u.calls.filter((c) => c.channel === 'call.place').map((c) => c.payload), [{ ref: rowRef, video: false }]);
   assert.equal(f.sent.length, 1, 'ONE sealed offer');
   assert.deepEqual(u.shows(), { place: 'disabled', panel: true, peer: 'Mara Okafor', initials: 'MO', picture: false, state: 'Calling…', accept: false, mute: null,
     end: 'End', live: 'Calling…' });
@@ -106,7 +107,90 @@ test('MSGR-15.9 the shipped CSS keeps a hidden #call-place and card hidden, and 
 
 test('MSGR-15.9 closing the workspace window ends the call (no card left to end it), and the Dock reopens it whatever hidden host is alive', async () => {
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /mainWindow\.on\('closed', \(\) => \{ mainWindow = null; call\.end\(\); \}\);/, 'the hidden call host is destroyed with the call, so window-all-closed fires');
+  // MSGR-15.13-DESKTOP: windowClosed() = end() for every call except a RINGING one, which the OS notification takes over (test/call-ring.test.mjs R8 / AC1f).
+  // MSGR-15.11-DESKTOP: only a call with no window of its own goes through it; one in its own window goes on.
+  assert.match(main, /mainWindow\.on\('closed', \(\) => \{ mainWindow = null; if \(call\.windows\.word\(\) === 'none'\) call\.windowClosed\(\); \}\);/, 'the hidden call host is destroyed with the call, so window-all-closed fires');
   assert.match(main, /app\.on\('activate', \(\) => \{ if \(mainWindow === null\) void openWindow\(\); \}\);/, 'a hidden media host never counts as the workspace');
   assert.doesNotMatch(main, /getAllWindows\(\)\.length === 0/);
+});
+
+// MSGR-15.11-DESKTOP: the card as the return banner once the call has its OWN window (the production boundary over the REAL call and the real window
+// controller, fake windows). Its Mute / camera / video area do not exist here any more: that state lives in the call window alone.
+async function bannerUi() {
+  const f = callFixture(), made = [], mains = { focused: 0 };
+  const windows = createCallWindows({ call: f.call, focusMain: () => { mains.focused++; },
+    create: (onClosed) => { const w = { destroyed: false, minimized: false, shown: 0 }; w.userClose = () => { if (!w.destroyed) { w.destroyed = true; onClosed(); } }; made.push(w); return { window: w, show() { w.minimized = false; w.shown++; }, isMinimized: () => w.minimized,
+      isDestroyed: () => w.destroyed, destroy() { if (!w.destroyed) { w.destroyed = true; onClosed(); } }, mayReveal: () => true }; } });
+  const handlers = callBoundary(() => f.call, () => peerView, windows);
+  const u = await loadCallUi({ invoke: (channel, payload, { trustedCall }) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall }) });
+  return { f, u, made, mains, windows };
+}
+const windowCalls = (u) => u.calls.filter((c) => c.channel === 'call.window');
+
+test('MSGR-15.11 AC1 return banner: a call with its own window shows the peer, the state and Return to call only; no Mute, camera or video area is duplicated here', async () => {
+  const { f, u, made } = await bannerUi();
+  await u.select(u.row(rowRef, 'direct'));
+  await u.click(u.by('call-place'));
+  await u.tick();
+  assert.equal(made.length, 1);
+  assert.deepEqual(u.banner(), { mode: 'banner', ret: 'Return to call', mute: false, camera: false, choose: false, area: false, accept: false, end: null, peer: 'Mara Okafor', state: 'Calling…', panel: true });
+  f.call.received(peerAci, { callId, type: 'answer', video: false, sdp: sdp({ byte: 'CD' }) }, f.clock.now);
+  await f.settle(); f.legs[0].events.state('connected'); await u.tick();
+  assert.deepEqual([u.banner().state, u.banner().mute, u.banner().end], ['On call', false, null], 'in the call, still no Mute / End in the banner');
+  await f.call.mute(true);
+  await u.tick();
+  assert.deepEqual([u.banner().mute, u.by('call-mute').getAttribute('aria-pressed')], [false, 'true'], 'the muted state is the one call view; the banner draws none of it');
+  assert.equal(u.calls.filter((c) => c.channel === 'call.mute').length, 0, 'the workspace window sent no mute');
+});
+
+test('MSGR-15.11 AC1 Return to call is ONE call.window {action: show} that restores the SAME window, also while it is minimized; navigation never opens a second one', async () => {
+  const { f, u, made } = await bannerUi();
+  const direct = u.row(rowRef, 'direct'), other = u.row('e'.repeat(32), 'direct');
+  await u.select(direct);
+  await u.click(u.by('call-place'));
+  await u.tick();
+  for (const r of [other, direct, other]) { await u.select(r); await u.tick(); }   // chat switches, polls, re-reads
+  assert.equal(made.length, 1, 'main-window navigation created and duplicated nothing');
+  made[0].minimized = true;
+  await u.tick();
+  assert.equal(u.banner().ret, 'Return to call', 'still a banner while minimized');
+  await u.click(u.by('call-return'), { untrusted: true });
+  assert.deepEqual(windowCalls(u), [], 'a scripted click sends nothing');
+  await u.click(u.by('call-return'));
+  assert.deepEqual(windowCalls(u), [{ channel: 'call.window', payload: { action: 'show' } }]);
+  assert.deepEqual([made.length, made[0].minimized, made[0].shown >= 1], [1, false, true]);
+  assert.equal(f.call.view().state, 'calling', 'the call was never touched');
+});
+
+test('MSGR-15.11 AC1 the window closing ends the call explicitly: the banner becomes the ended card and Close dismisses it', async () => {
+  const { f, u, made } = await bannerUi();
+  await u.select(u.row(rowRef, 'direct'));
+  await u.click(u.by('call-place'));
+  await u.tick();
+  made[0].userClose(); // the title-bar close: the window is gone and reports `closed`, the controller ends the call (call-window.test.mjs); here the card reads the result
+  await u.tick();
+  assert.deepEqual([u.banner().mode, u.banner().ret, u.banner().state, u.banner().end], ['card', null, 'Call ended', 'Close']);
+  assert.equal(f.sent.filter((s) => s.doc.type === 'hangup').length, 1);
+  await u.click(u.by('call-end'));
+  assert.equal(u.banner().panel, false, 'Close dismissed it');
+});
+
+test('MSGR-15.11 AC1 an incoming call rings as the ordinary card (Accept / Decline, no window); once answered it is the banner', async () => {
+  const { f, u, made } = await bannerUi();
+  f.call.received(peerAci, { callId, type: 'offer', video: false, sdp: sdp({ byte: 'CD' }) }, f.clock.now);
+  await u.tick();
+  assert.deepEqual([made.length, u.banner().mode, u.banner().accept, u.banner().end, u.banner().ret], [0, 'card', true, 'Decline', null]);
+  await u.click(u.by('call-accept'));
+  await u.tick();
+  assert.deepEqual([made.length, u.banner().mode, u.banner().accept, u.banner().ret, u.banner().end], [1, 'banner', false, 'Return to call', null]);
+});
+
+test('MSGR-15.11 AC1 the banner rules cite the board\'s pinned banner vocabulary and keep the MSGR-11.272 card rules', async () => {
+  const css = await readFile(new URL('../src/renderer/call.css', import.meta.url), 'utf8');
+  assert.match(css, /\.call-panel\[data-mode="banner"\] \{[^}]*min-height: var\(--size-control\);[^}]*border-radius: var\(--call-banner-radius\);/);
+  assert.match(css, /--call-banner-radius: 0\.875rem; \/\* Desktop\.dc\.html:65/);
+  assert.match(css, /\.call-end \{ background: var\(--color-warn-fade\); color: var\(--color-on-warn\); \}/, 'End keeps the warn fade');
+  const html = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<button id="call-return" class="button-accent call-return" type="button" hidden>Return to call<\/button>/);
+  assert.equal((html.match(/class="[^"]*\bunlink-confirm\b[^"]*"/g) ?? []).length, 12, 'no new .unlink-confirm button (MSGR-27.10-DESKTOP\'s twelve)');
 });

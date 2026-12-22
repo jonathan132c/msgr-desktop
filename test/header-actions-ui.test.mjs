@@ -45,5 +45,6 @@ test('MSGR-27.22 AC3: the header actions keep their order', async () => {
   const html = await read('src/renderer/index.html');
   const actions = html.match(/<div class="conversation-actions">(.*?)<\/div>/s)?.[1] ?? '';
   assert.deepEqual([...actions.matchAll(/<button id="([^"]+)"/g)].map((match) => match[1]),
-    ['call-place', 'conversation-call', 'conversation-timer-button', 'conversation-search', 'details-toggle']); // MSGR-15.9-DESKTOP's Call control (#call-place) leads
+    // MSGR-15.9-DESKTOP's Call control (#call-place) leads; MSGR-15.10-DESKTOP's Video call (#call-video) follows it.
+    ['call-place', 'call-video', 'conversation-call', 'conversation-timer-button', 'conversation-search', 'details-toggle']);
 });

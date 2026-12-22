@@ -1,0 +1,49 @@
+# Blackboard contract record for MSGR-15.10-DESKTOP (proposed copy of the board's declared record, updated to the interface the code
+# actually exposes; the lane's Contracts phase gates and publishes it). test/architecture-record.test.mjs keeps the capability list
+# below, the other tickets' lists and the registry in src/main/security.ts in agreement; test/call-video-public.test.mjs and
+# test/calls-capability.test.mjs pin the shapes, test/call-video*.test.mjs the policy. This record OWNS call.camera, call.switchCamera
+# and call.videoArea and WIDENS msgr-15-9-desktop.yaml's call.status and call.place IN PLACE (those two stay owned by 15.9).
+key: MSGR-15.10-DESKTOP
+status: proposed
+calls:
+  session: src/main/call.ts
+  deviceBinding: src/main/call-video.ts
+  media: src/main/call-media.ts
+  mediaHost: src/main/call-media-electron.ts
+  hostPage: src/renderer/call-media.html
+  hostScript: src/renderer/call-media.js
+  process: main
+  privateProtocol: msgr-call-media/1 (widened in place, no new protocol name)
+  consumes: 'CallDevices.forCall(events, acquire) (MSGR-15.14-DESKTOP): the call acquires exactly the microphone, speaker and camera Settings > Calls chose, a relaunch''s sealed choice included; the media host is opened with that selection and forCall''s Acquired is the call''s dispose: protectCamera'
+  wire: 'video: true rides EVERY call step (offer, answer, ice, hangup, busy) of a video call and video: false every step of a voice call, byte for byte the published content-schema call document (MSGR-8.4-IOS); the wire has no field for the camera being on or off, so the camera toggle is LOCAL and the peer sees the track stop'
+  encryption: 'unchanged: every description, ours and the peer''s, must negotiate DTLS-SRTP (UDP/TLS/RTP/SAVPF for the m=video line too, a sha-256 fingerprint, a setup role, no SDES), our own carries relay candidates only, media always relayed through MSGR-8.1-SERVER TURN; there is no unencrypted or direct fallback for video'
+  camera: 'per call and per leg: off | on | denied | unavailable | protected; a camera that cannot start never ends the call (voice goes on); a switch opens the new camera first, replaces the sender track, and only then stops the old track, and a failed switch keeps the old camera and its state'
+  perCall: 'the selected camera and the toggle affect only the current call: neither reaches CallDevices.choose(), so inbox/call-devices is byte-identical afterwards and the next call starts from Settings > Calls again'
+  micOff: 'a microphone resolved OFF by MSGR-15.14 (nothing was ever chosen, or the chosen one is unplugged) is the recoverable call state mic-off, distinct from mic-denied; nothing is opened or sent'
+  storage: 'none: nothing is written to the device store; no frame, device ID or label is stored'
+  states: 'call.ts callStates now also carries mic-off'
+exposedSurface:
+  capabilities:
+  - call.camera
+  - call.switchCamera
+  - call.videoArea
+  widens:
+    call.status: 'video, camera (off | on | denied | unavailable | protected), remoteVideo, cameraRef (empty, or the opaque 32-hex ref of the call''s own camera)'
+    call.place: 'video (boolean): true places a video call'
+  trustedGesture: 'call.camera and call.switchCamera open the camera: window.msgr.invoke refuses them, and IPC reaches them only as call:trusted-camera / call:trusted-switch-camera, sent by the preload''s own trusted listeners on #call-camera and a row of #call-cameras; a video call is placed or answered only through the existing trusted routes (#call-video sends call:trusted-place with video true)'
+  videoArea: 'call.videoArea {x, y, width, height} (whole, bounded, non-negative) is the rectangle of #call-video-area; main attaches the media host view over it only while the window may reveal media'
+  registrationApi: false
+  recoveryKeyApi: false
+exposes: []
+permission: 'media, one type per request, the host''s exact entrypoint and main frame, only while its call is authorized: audio always, video only after THIS call''s camera consent, speaker-selection only with a chosen speaker; a combined audio+video request is refused; macOS asks the OS camera permission (systemPreferences.askForMediaAccess) when the camera is turned on, in context'
+protection: 'hide, minimize and lock (callDevices.protect) stop the camera and detach every video sink synchronously and leave the microphone and the call going; the camera is never started again by itself; unlink, revocation, idle expiry and quit end the whole call synchronously (every track stops, the host is destroyed)'
+namedGaps:
+- 'Desktop.dc.html has no video or call artboard: Call.dc.html (tile radius 22, the Camera off badge, Turn camera on) supplies what it has, the rest (video area aspect, self view size and inset, the in-call camera list, the Video call header button) are named gaps in src/renderer/call.css'
+- 'No desktop <-> iOS video run exists: cross-client video interop (m=video negotiation, VP8 / H264) is a deferred observation'
+- 'The media view is a native overlay: it is not covered by the MSGR-33.12 DOM whiteout nor under the details slide-over'
+- 'Real camera, macOS TCC camera prompt, OS screen lock, camera switching with two real cameras, Windows and Linux are attended proofs (docs/manual-tests.md MSGR-15.10-DESKTOP) and remain incomplete'
+- 'Chromium salts device IDs per profile: the IDs MSGR-15.14 lists (msgr-call-devices) must be accepted by the call host (msgr-call-media). They agree on a warm profile and did not on a fresh one, nor after the host session''s clearStorageData, which is why the host no longer clears its storage; a first launch is watched by docs/manual-tests.md MSGR-15.10 step 8'
+evidence:
+  status: incomplete
+  measured: 'npm run layout (test/layout/call-video.mjs: the video area against every control at 1120 / 767 / 480 px and the self view dragged by real input) and npm run call:video (test/call-media/video-launcher.mjs, Chromium fake cameras: decoded frames at both hosts, the camera switch, a denied camera, a lock, an unlink) pass on darwin-arm64'
+  reason: Fake devices only; the real camera, the macOS TCC camera prompt, an OS screen lock, Windows, Linux and desktop-to-iOS video interop are attended and outstanding.

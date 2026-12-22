@@ -159,6 +159,8 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(reportOwned, ['chats.report'], 'MSGR-15.8-DESKTOP owns Report on a message request');
   const deleteOwned = await owned('msgr-14-7-desktop.yaml');
   assert.deepEqual(deleteOwned, ['messages.delete'], 'MSGR-14.7-DESKTOP owns Delete for me');
+  const callHistoryOwned = await owned('msgr-15-15-desktop.yaml');
+  assert.deepEqual(callHistoryOwned, ['callHistory.status', 'callHistory.row'], 'MSGR-15.15-DESKTOP owns the call history');
   const usernameOwned = await owned('msgr-16-4-desktop.yaml');
   const voiceOwned = await owned('msgr-14-24-desktop.yaml');
   assert.deepEqual(voiceOwned, ['voice.play', 'voice.pause', 'voice.setSpeed', 'voice.stop', 'voice.status']);
@@ -213,6 +215,9 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(await owned('msgr-18-6-desktop.yaml'), ['nicknames.status', 'nicknames.set'], 'MSGR-18.6-DESKTOP owns a contact\'s private nickname');
   const callOwned = await owned('msgr-15-9-desktop.yaml');
   assert.deepEqual(callOwned, ['call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer'], 'MSGR-15.9-DESKTOP owns the voice calls');
+  const videoOwned = await owned('msgr-15-10-desktop.yaml');
+  assert.deepEqual(videoOwned, ['call.camera', 'call.switchCamera', 'call.videoArea'], 'MSGR-15.10-DESKTOP owns the camera controls and the video area (and widens call.status / call.place, owned by 15.9)');
+  assert.deepEqual(await owned('msgr-15-11-desktop.yaml'), ['call.window'], 'MSGR-15.11-DESKTOP owns the call window\'s Return to call / Back to chat (and widens call.status, owned by 15.9, with `window`)');
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));

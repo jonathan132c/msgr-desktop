@@ -619,10 +619,19 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   assert.deepEqual(own([...((await readFile(new URL('contracts/msgr-23-21-desktop.yaml', root), 'utf8')).match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['stories.pickMedia', 'stories.mediaPreview', 'stories.dropMedia']); // MSGR-23.21-DESKTOP: picking a story photo / video in the main process
   const nicknamesRecord = await readFile(new URL('contracts/msgr-18-6-desktop.yaml', root), 'utf8'); // MSGR-18.6-DESKTOP: a direct contact's private nickname
   assert.deepEqual(own([...(nicknamesRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['nicknames.status', 'nicknames.set']);
+  const callHistoryRecord = await readFile(new URL('contracts/msgr-15-15-desktop.yaml', root), 'utf8'); // MSGR-15.15-DESKTOP: the call history
+  assert.deepEqual(own([...(callHistoryRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['callHistory.status', 'callHistory.row']);
   // MSGR-15.9-DESKTOP: voice calls.
-  const call = await readFile(new URL('contracts/msgr-15-9-desktop.yaml', root), 'utf8');
+  const call =await readFile(new URL('contracts/msgr-15-9-desktop.yaml', root), 'utf8');
   const callList = own([...(call.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
   assert.deepEqual(callList, ['call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer']);
+  // MSGR-15.10-DESKTOP: the camera controls and the video area, owned by their own record.
+  const callVideo = await readFile(new URL('contracts/msgr-15-10-desktop.yaml', root), 'utf8');
+  const callVideoList = own([...(callVideo.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
+  assert.deepEqual(callVideoList, ['call.camera', 'call.switchCamera', 'call.videoArea']);
+  // MSGR-15.11-DESKTOP: the call window's Return to call / Back to chat, owned by its own record.
+  const callWindow = await readFile(new URL('contracts/msgr-15-11-desktop.yaml', root), 'utf8');
+  assert.deepEqual(own([...(callWindow.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['call.window']);
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });

@@ -37,9 +37,9 @@ test('MSGR-27.10 AC1 token: the warn fade is warn-1 to warn-2 at 135 degrees and
   assert.equal(artifact.gradient['warn-fade'].angle, 135);
 });
 
-test('MSGR-27.10 AC1 named gap: MSGR-15.9-DESKTOP\'s call card ends a call on the warn fade; no call bar (Leave / Hand raised) exists yet; link.css names the owners', () => {
-  // MSGR-15.9-DESKTOP built the 1:1 call card: its End is the warn fade with on-warn ink. The call bar (MSGR-15.11-DESKTOP) is unbuilt;
-  // the shared fill its Leave must use is the proven .unlink-confirm below.
+test('MSGR-27.10 AC1 named gap: MSGR-15.9-DESKTOP\'s call card ends a call on the warn fade; the workspace markup draws no call bar (it is the call window\'s, MSGR-15.11-DESKTOP, asserted below); link.css names the owners', () => {
+  // MSGR-15.9-DESKTOP built the 1:1 call card: its End is the warn fade with on-warn ink. MSGR-15.11-DESKTOP's call bar lives in its own window
+  // (call-window.html / call-window.css, measured by the next test), so the workspace's index.html still has none.
   assert.match(html, /<button id="call-end" class="call-button call-end" type="button">End<\/button>/, 'the call card\'s End');
   for (const ctx of contexts) {
     assert.equal(computed('call.css', '.call-end', 'background', ctx), fade, `${nameOf(ctx)}: .call-end fill`);
@@ -48,6 +48,26 @@ test('MSGR-27.10 AC1 named gap: MSGR-15.9-DESKTOP\'s call card ends a call on th
   assert.doesNotMatch(html, /call-bar|hand[- ]raised|call-leave|mic-toggle/i, 'no call bar markup');
   for (const [file, css] of Object.entries(sheets)) assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /call-bar|hand-raised|call-leave/, `${file}: no call bar rule`);
   assert.ok(/MSGR-27\.10-DESKTOP[\s\S]*?MSGR-15\.9[\s\S]*?MSGR-15\.11-DESKTOP/.test(sheets['link.css']), 'link.css names the call bar tickets (MSGR-15.9 / 15.11-DESKTOP) that must apply the fade');
+});
+
+test('MSGR-15.11 AC2: the call window\'s Leave and its pressed Mute microphone are the warn fade with on-warn ink in every context, never the flat warn; Close and the resting controls are not', async () => {
+  const windowHtml = await read('src/renderer/call-window.html');
+  assert.match(windowHtml, /<button id="call-leave" class="cw-leave" type="button" aria-label="Leave call">/, 'the shipped Leave call (icon-only, MSGR-11.285-DESKTOP)');
+  assert.match(windowHtml, /<button id="call-mute" class="cw-button call-mute" type="button" aria-pressed="false" aria-label="Mute microphone"/, 'the shipped Mute microphone');
+  assert.ok(componentRules.some((r) => r.file === 'call-window.css'), 'the sweep below reads call-window.css');
+  for (const ctx of contexts) {
+    for (const selector of ['.cw-leave', '.cw-button[aria-pressed="true"]']) {
+      assert.equal(computed('call-window.css', selector, 'background', ctx), fade, `${nameOf(ctx)}: ${selector} fill`);
+      assert.equal(computed('call-window.css', selector, 'color', ctx), expected[ctx.mode]['on-warn'], `${nameOf(ctx)}: ${selector} ink`);
+    }
+    const neutral = norm(resolve('var(--color-neutral-fade)', ctx.vars));
+    assert.equal(computed('call-window.css', '.cw-button', 'background', ctx), neutral, `${nameOf(ctx)}: a resting control rests on the neutral fade`);
+    assert.equal(computed('call-window.css', '.call-window[data-state="ended"] .cw-leave', 'background', ctx), neutral, `${nameOf(ctx)}: the ended window's Close is not destructive`);
+    assert.equal(computed('call-window.css', '.cw-button:disabled', 'background', ctx), norm(resolve('var(--color-raised)', ctx.vars)), `${nameOf(ctx)}: a disabled control stays flat`);
+  }
+  const bare = sheets['call-window.css'].replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(bare, /var\(--color-warn\)/, 'the flat warn is never used, not even as text, in the call window');
+  assert.equal(flatWarnFills(componentRules.filter((r) => r.file === 'call-window.css'), componentRoot).length, 0);
 });
 
 test('MSGR-27.10 task 2: every filled destructive button (12 in index.html) is the warn fade with on-warn ink, in every context', () => {

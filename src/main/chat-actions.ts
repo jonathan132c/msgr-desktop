@@ -38,6 +38,8 @@ export interface ChatActionsPorts {
   ownAci(): string | null;
   chats(): Pick<Chats, 'members' | 'removeLocal' | 'settled'>;
   search(): Pick<MessageSearch, 'deleteConversation'>;
+  /** MSGR-15.15-DESKTOP: the call history; a deleted chat's entries go inside the same journalled purge (their callIds stay as tombstones). */
+  callHistory?(): { forgetConversation(conversationId: string): Promise<unknown> } | null;
   /** outbox.ts saveDraft: the local draft record only (no draftSync). */
   saveDraft(conversationId: string, text: string, updatedAt: number): Promise<void>;
   /** account-sync.ts emit(): local apply first, then one sealed own-device send. Used by pin() only. */
@@ -129,6 +131,7 @@ export function createChatActions(ports: ChatActionsPorts): ChatActions {
     if (removed.length > 0) { entry.messages = [...new Set([...entry.messages, ...removed])]; await writePurges(store, pending); }
     await nullMessageRecords(store, entry.messages);
     await ports.saveDraft(entry.conversationId, '', ports.now());
+    await ports.callHistory?.()?.forgetConversation(entry.conversationId); // MSGR-15.15-DESKTOP: a throw leaves the journal naming the work
     pending.splice(pending.indexOf(entry), 1);
     await writePurges(store, pending);
   };

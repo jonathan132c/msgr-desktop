@@ -1,0 +1,89 @@
+/* MSGR-15.11-DESKTOP: the call window's ONE theme file. Every value is a tokens.css var() or a --cw-* custom property below that cites its
+   reference. Named gap: the board has no DesktopCall artboard (Desktop.dc.html has none, and the workspace's Return to call borrows only its pinned
+   banner, :65-68, and accent button, :60), so the window is the one-to-one subset of the board's nearest call screen, iPadCall.dc.html (cited by
+   line below); the group-only chrome (People, Call link, the participant grid, More call options, Hand raised tags) is not drawn. Destructive
+   controls (Leave, and Mute while pressed) take the warn FADE with its on-warn ink (MSGR-27.10-DESKTOP, tokens.css --color-warn-fade); the flat
+   --color-warn is never a fill. A resting control rests on the neutral fade (MSGR-27.6-DESKTOP); a disabled one stays flat (workspace.css
+   .button-accent:disabled), never a fade. */
+:root {
+  --cw-pad: 1.5rem;             /* iPadCall.dc.html:37 the screen's 24 px padding */
+  --cw-gap: 1rem;               /* iPadCall.dc.html:37 the 16 px gap between header, stage and bar */
+  --cw-header-gap: 0.75rem;     /* iPadCall.dc.html:39 header gap (12 px) */
+  --cw-back-size: 2.75rem;      /* iPadCall.dc.html:40 Back to chat (44 px) */
+  --cw-back-radius: 0.9375rem;  /* iPadCall.dc.html:40 (15 px) */
+  --cw-peer-size: 1.375rem;     /* iPadCall.dc.html:42 the 22 px title */
+  --cw-peer-weight: 700;        /* iPadCall.dc.html:42 */
+  --cw-sub-size: 0.8125rem;     /* iPadCall.dc.html:43 the 13 px muted line */
+  --cw-sub-gap: 0.375rem;       /* iPadCall.dc.html:43 (6 px) */
+  --cw-tile-radius: 1.5rem;     /* iPadCall.dc.html:51 the participant tile (24 px) */
+  --cw-avatar-size: 6rem;       /* iPadCall.dc.html:52 the initials tile (96 px) */
+  --cw-avatar-radius: 2rem;     /* iPadCall.dc.html:52 (32 px) */
+  --cw-avatar-text: 1.875rem;   /* iPadCall.dc.html:52 (30 px) */
+  --cw-avatar-weight: 600;      /* iPadCall.dc.html:52 */
+  --cw-bar-radius: 1.875rem;    /* iPadCall.dc.html:60 the control bar (30 px) */
+  --cw-bar-pad: 0.625rem;       /* iPadCall.dc.html:60 (10 px) */
+  --cw-bar-gap: 0.625rem;       /* iPadCall.dc.html:60 (10 px) */
+  --cw-button-size: 3.5rem;     /* iPadCall.dc.html:61 the round control (56 px) */
+  --cw-button-radius: 1.25rem;  /* iPadCall.dc.html:61 (20 px) */
+  --cw-leave-width: 5.5rem;     /* iPadCall.dc.html:67 Leave (88 x 56) */
+  --cw-rule-height: 2rem;       /* iPadCall.dc.html:66 the divider before Leave (1 x 32 px) */
+  --cw-rule-margin: 0.25rem;    /* iPadCall.dc.html:66 (0 4 px) */
+  --cw-video-aspect: 4 / 3;     /* named gap: no desktop video artboard (call.css --call-video-aspect) */
+  --cw-video-max-width: 30rem;  /* main's maxVideoWidth (480 px): the private host's view never draws wider */
+  --cw-video-max-height: 22.5rem; /* main's maxVideoHeight (360 px) */
+  --cw-note-size: 0.8125rem;    /* iPadCall.dc.html:43 (13 px) */
+  --cw-focus-ring: 2px;         /* workspace.css --ws-focus-ring */
+}
+html, body { margin: 0; height: 100%; }
+.call-window { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--cw-gap); padding: var(--cw-pad); overflow: hidden;
+  background: var(--color-bg-deep); color: var(--color-text); font-family: var(--font-body); font-size: 0.9375rem; }
+.cw-header { display: flex; align-items: center; gap: var(--cw-header-gap); flex-shrink: 0; }
+.cw-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cw-peer { margin: 0; font-family: var(--font-display); font-weight: var(--cw-peer-weight); font-size: var(--cw-peer-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cw-sub { display: flex; align-items: center; gap: var(--cw-sub-gap); font-size: var(--cw-sub-size); color: var(--color-muted); }
+.cw-state { min-width: 0; }
+.cw-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--cw-gap); }
+.cw-tile { position: relative; flex: 1; align-self: stretch; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--cw-gap);
+  border-radius: var(--cw-tile-radius); background: var(--color-surface); overflow: hidden; }
+.cw-avatar { width: var(--cw-avatar-size); height: var(--cw-avatar-size); border-radius: var(--cw-avatar-radius); overflow: hidden; display: flex; align-items: center;
+  justify-content: center; background: var(--color-bg); color: var(--color-text); font-weight: var(--cw-avatar-weight); font-size: var(--cw-avatar-text); }
+.cw-picture { width: 100%; height: 100%; object-fit: cover; }
+.cw-video-area { box-sizing: border-box; width: min(100%, var(--cw-video-max-width)); aspect-ratio: var(--cw-video-aspect); max-height: var(--cw-video-max-height);
+  border-radius: var(--cw-tile-radius); background: var(--color-raised); }
+.cw-note { margin: 0; min-height: 1em; font-size: var(--cw-note-size); color: var(--color-muted); text-align: center; }
+.cw-footer { display: flex; flex-direction: column; align-items: center; gap: var(--cw-gap); flex-shrink: 0; }
+.cw-bar { display: flex; align-items: center; gap: var(--cw-bar-gap); padding: var(--cw-bar-pad); border: 1px solid var(--color-line); border-radius: var(--cw-bar-radius);
+  background: var(--color-surface); }
+.cw-back, .cw-button, .cw-leave { display: flex; align-items: center; justify-content: center; border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+.cw-back { width: var(--cw-back-size); height: var(--cw-back-size); border-radius: var(--cw-back-radius); background: var(--color-neutral-fade); color: var(--color-text); }
+.cw-button { width: var(--cw-button-size); height: var(--cw-button-size); border-radius: var(--cw-button-radius); background: var(--color-neutral-fade); color: var(--color-text); }
+/* Share screen and Raise hand are disabled: flat, never a fade (MSGR-27.6-DESKTOP), and never pretending to be pressable. */
+.cw-button:disabled { background: var(--color-raised); color: var(--color-muted); cursor: default; }
+/* A pressed Mute is destructive-looking state: the warn fade with its on-warn ink, plus the design's slash stroke so colour alone never says
+   "muted" (iPadCall.dc.html:61 `M4 4l16 16`, opacity micSlash; the accessible name stays the ONE fixed "Mute microphone", aria-pressed alone
+   carries the state). The icon-only camera shows off the same way (iPadCall.dc.html:62 `M3 3l18 18`, opacity camSlash, by data-camera). */
+.cw-button[aria-pressed="true"] { background: var(--color-warn-fade); color: var(--color-on-warn); }
+.cw-slash { opacity: 0; }
+.cw-button[aria-pressed="true"] .cw-slash, .call-camera[data-camera="off"] .cw-slash { opacity: 1; }
+/* MSGR-11.285-DESKTOP nit 5: iPadCall.dc.html:95/:107/:112 camBg = on(camOff): an off camera also fills with the accent fade with on-accent ink, as well as the slash.
+   aria-pressed (the design's :62) is DECLINED: the accessible name already swaps (Turn camera on / off, call-window.js), a toggle whose name changes must not also
+   carry aria-pressed (it would say the state twice), and aria-pressed="true" would also match `.cw-button[aria-pressed="true"]`, the warn fade, at equal specificity. */
+.call-camera[data-camera="off"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
+.cw-rule { width: 1px; height: var(--cw-rule-height); margin: 0 var(--cw-rule-margin); background: var(--color-line); }
+.cw-leave { min-width: var(--cw-leave-width); height: var(--cw-button-size); padding: 0 var(--cw-bar-pad); border-radius: var(--cw-button-radius);
+  background: var(--color-warn-fade); color: var(--color-on-warn); }
+/* MSGR-11.285-DESKTOP nit 4: Leave is icon-only (iPadCall.dc.html:67: the rotated phone, accessible name "Leave call"). Named gap: the design has no ended state, so an ended
+   call keeps the visible text Close MSGR-15.11 shipped (the glyph is hidden there): a hang-up glyph that only dismisses would mislead. */
+.cw-leave-text { display: none; }
+.call-window[data-state="ended"] .cw-leave-text { display: inline; }
+.call-window[data-state="ended"] .cw-leave-glyph { display: none; }
+/* An ended call's button reads Close: dismissing is not destructive, so it rests on the neutral fade (call.css nit 3). */
+.call-window[data-state="ended"] .cw-leave { background: var(--color-neutral-fade); color: var(--color-text); }
+.cw-back:focus-visible, .cw-button:focus-visible, .cw-leave:focus-visible, .call-camera-option:focus-visible { outline: var(--cw-focus-ring) solid var(--color-accent); outline-offset: var(--cw-focus-ring); }
+[hidden] { display: none !important; }
+.cw-cameras { box-sizing: border-box; width: min(100%, var(--cw-video-max-width)); margin: 0; padding: var(--space-1); list-style: none; border: 1px solid var(--color-line);
+  border-radius: var(--radius-control); background: var(--color-surface); }
+.call-camera-option { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-control); cursor: pointer; }
+.call-camera-option[aria-selected="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
+/* The always-present polite status region and the disabled controls' reasons: read, never seen (clipped, as the workspace's live regions). */
+.cw-live, .cw-hint { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

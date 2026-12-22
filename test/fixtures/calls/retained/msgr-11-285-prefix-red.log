@@ -1,0 +1,339 @@
+# MSGR-11.285-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 43cc536 (git archive), overlaid with ONLY these test files: test/call-window-nits.test.mjs, test/fixtures/calls/call-window-ui.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-11\.285 N test/call-window-nits.test.mjs   (exit 1)
+# Red set (10, each an ERR_ASSERTION, none cancelled): MSGR-11.285 N1a; MSGR-11.285 N2a; MSGR-11.285 N2c; MSGR-11.285 N2e; MSGR-11.285 N2f; MSGR-11.285 N3a; MSGR-11.285 N4a; MSGR-11.285 N4b; MSGR-11.285 N4c; MSGR-11.285 N5a.
+# Outside the red set, green before and after: N1b (unlock reveals, lock protects), N1c (an unlocked start reveals), N1d (a second window while locked), N2b (Linux, no requirement, reveals), N2d (darwin / win32 unchanged), N3b (one shielded() ask per poll, no memo), N5b (the slash rule byte-identical, no aria-pressed), N5c (an on camera stays neutral), N5d (data-camera from the status).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-11-285.mjs.
+✖ MSGR-11.285 N1a the FIRST call window on an already locked screen may not reveal video, and its camera is stopped by that lock (1.078375ms)
+✔ MSGR-11.285 N1b unlock-screen lets the window reveal, lock-screen protects it again and stops the camera (0.1635ms)
+✔ MSGR-11.285 N1c an unlocked start reveals and stops no camera (0.077875ms)
+✔ MSGR-11.285 N1d a second window created while the screen is locked stays protected (0.095083ms)
+✖ MSGR-11.285 N2a a required shield on a computer that cannot block screenshots (Linux) keeps mayReveal false, though setContentProtection was still attempted (0.341958ms)
+✔ MSGR-11.285 N2b on Linux a peer with NO requirement still reveals (0.077917ms)
+✖ MSGR-11.285 N2c fail closed: a protectable that throws, or a missing one, reads as not protectable (0.118041ms)
+✔ MSGR-11.285 N2d macOS / Windows (protectable true) is unchanged: a held protection reveals, a refused one does not (0.124417ms)
+✖ MSGR-11.285 N2e call-compose.ts wires protectable to screenshotProtectionAvailable(process.platform) (2.933459ms)
+✖ MSGR-11.285 N2f on Linux a mid-call requirement flip, with NO call revision move, hides the video on the next poll and shows it again when the requirement ends (1.137209ms)
+✖ MSGR-11.285 N3a the decline is a source comment at call-compose.ts shielded, and the body is unchanged (0.593042ms)
+✔ MSGR-11.285 N3b no memo: shielded() is asked once per call.status poll, and a predicate that starts throwing protects on the very next poll (0.287125ms)
+✖ MSGR-11.285 N4a the shipped markup is the design's icon-only Leave call: the rotated phone glyph (iPadCall.dc.html:67) and an empty text span (0.591167ms)
+✖ MSGR-11.285 N4b the production page names Leave "Leave call" with no visible text while live, "Decline" while ringing, and shows the text Close once ended (3.305333ms)
+✖ MSGR-11.285 N4c the stylesheet shows the text only while ended (glyph hidden then) and keeps Leave 88 x 56 (14.956125ms)
+✖ MSGR-11.285 N5a an off camera computes the accent fade with on-accent ink in all six contexts (10.604708ms)
+✔ MSGR-11.285 N5b the slash rule is byte-identical, the fill outranks .cw-button, and aria-pressed is not added to the camera (0.489041ms)
+✔ MSGR-11.285 N5c an on (or resting) camera stays on the neutral fade (13.746125ms)
+✔ MSGR-11.285 N5d data-camera comes from the call status: off and on (1.574916ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 9
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 122.91175
+
+✖ failing tests:
+
+test at test/call-window-nits.test.mjs:53:1
+✖ MSGR-11.285 N1a the FIRST call window on an already locked screen may not reveal video, and its camera is stopped by that lock (1.078375ms)
+  AssertionError [ERR_ASSERTION]: the policy started locked
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:55:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-window-nits.test.mjs:84:1
+✖ MSGR-11.285 N2a a required shield on a computer that cannot block screenshots (Linux) keeps mayReveal false, though setContentProtection was still attempted (0.341958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:87:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-window-nits.test.mjs:96:1
+✖ MSGR-11.285 N2c fail closed: a protectable that throws, or a missing one, reads as not protectable (0.118041ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:98:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-window-nits.test.mjs:112:1
+✖ MSGR-11.285 N2e call-compose.ts wires protectable to screenshotProtectionAvailable(process.platform) (2.933459ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /import \{ screenshotProtectionAvailable \} from '\.\/screenshot-protection\.js';/. Input:
+  
+  "import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, powerMonitor, session, systemPreferences } from 'electron';\n" +
+    "import { randomUUID } from 'node:crypto';\n" +
+    "import { createCall, type CallPorts } from './call.js';\n" +
+    "import type { CallDevices } from './call-devices.js';\n" +
+    "import { createElectronCallMedia } from './call-media-electron.js';\n" +
+    "import { callPeers } from './call-ports.js';\n" +
+    "import { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';\n" +
+    "import { bindCallMedia } from './call-video.js';\n" +
+    "import { createCallWindows, type CallWindows } from './call-window.js';\n" +
+    "import { callWindowEntrypoint, createElectronCallWindows } from './call-window-electron.js';\n" +
+    "import type { ChatMember } from './chats.js';\n" +
+    '\n' +
+    '/**\n' +
+    " * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over\n" +
+    ' * listed, accepted, unblocked direct chats (call-ports.ts callPeers over the chat list and the block rule); call steps sealed per\n' +
+    ' * peer device through the message path (envelope type `call`, never the outbox); TURN credentials from GET /v1/calling/turn;\n' +
+    ' * media in ONE private sandboxed host per call (relay only, DTLS-SRTP, Opus; macOS asks the OS microphone permission first).\n' +
+    " * Unlink, revocation, idle expiry and the wipe end it synchronously (main.ts protectVoice's callers); nothing logs.\n" +
+    " * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the\n" +
+    " * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over a window (shown only while that window\n" +
+    " * may reveal media), and macOS asks the OS camera permission when the call's camera is turned on.\n" +
+    ' * MSGR-15.13-DESKTOP: the call is built through call-ring.ts withRinging: an incoming call rings once (the card while the workspace window\n' +
+    ' * is focused, else ONE OS notification with Answer / Decline where the platform has actions); Answer surfaces the workspace window (`open`\n' +
+    " * when it is closed) before answering; `redacted` / `screenLocked` keep a locked chat's or a locked screen's notification generic; the\n" +
+    ' * `before-quit` hook latches the ringer off. A process that is not running cannot ring (no push wake).\n' +
+    ' * MSGR-11.283-DESKTOP: the ring names its chat through the one-chat `member` port (chats.ts listedMember, not the whole list) and\n' +
+    ' * re-checks a shown named notification on the `timer` port every ringRecheckMs (a lock arriving mid-ring replaces it with the generic one).\n' +
+    ' * MSGR-15.15-DESKTOP: `history` / `seen` are call-history.ts record() / known() (main.ts builds the service); call.ts calls them, nothing else does.\n' +
+    " * MSGR-15.11-DESKTOP: the media window is now the CALL's own OS window (call-window.ts over call-window-electron.ts, `windows` on the answer):\n" +
+    ' * the video view attaches to it and its own protection (hide / minimize / lock of THAT window) decides whether it may show; the workspace\n' +
+    " * window (`window`) no longer owns the call's media, it only decides where the ring shows. `focusMain` is Back to chat (main.ts shows and\n" +
+    ' * focuses, or reopens, the workspace window). The call window carries its OWN screenshot shield: content protection ON (before it is shown,\n' +
+    " * re-asked on every revision move and every call.status poll) while the peer's chat requires blocking (`redacted` over `member`, an unlisted chat or a throw protects).\n" +
+    ' */\n' +
+    'export type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }> }>;\n' +
+    '\n' +
+    "export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 'history' | 'seen'> & { members(): readonly ChatMember[]; member(ref: string): ChatMember | null; blocked(aci: string): boolean;\n" +
+    '  devices: CallDevices; window(): BrowserWindow | null; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void; focusMain(): void }): ComposedCall {\n' +
+    '  let windows: CallWindows<BrowserWindow> | null = null;\n' +
+    '  const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },\n' +
+    "    { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),\n" +
+    "      camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),\n" +
+    '      window: () => windows?.current() ?? null, allowed: () => windows?.mayReveal() === true });\n' +
+    '  const media = bindCallMedia({ devices: ports.devices, host });\n' +
+    '  const focused = () => { const w = ports.window(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); };\n' +
+    '  const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),\n' +
+    '    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n' +
+    '    ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),\n' +
+    '    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn(),\n' +
+    '    history: (event) => ports.history?.(event), seen: (callId) => ports.seen?.(callId) === true }, // MSGR-15.15-DESKTOP: the call history (call-history.ts), one record per callId\n' +
+    '  { focused, member: (ref) => ports.member(ref), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),\n' +
+    '    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n' +
+    "    actions: process.platform === 'darwin' || process.platform === 'win32',\n" +
+    '    notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },\n' +
+    '    surface: () => surfaceWindow(ports.window(), ports.open) });\n' +
+    "  app.on('before-quit', () => call.stop());\n" +
+    "  // The call window's screenshot shield: the peer's listed chat requires blocking (the ring's `redacted` rule); unlisted or any doubt = protect.\n" +
+    '  const shielded = (): boolean => { try { const m = ports.member(call.view().peerRef); return m === null || ports.redacted(m); } catch { return true; } };\n' +
+    '  const made = createCallWindows<BrowserWindow>({ call, focusMain: () => ports.focusMain(),\n' +
+    '    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded }) });\n' +
+    '  windows = made;\n' +
+    '  return Object.freeze({ ...call, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });\n' +
+    '}\n'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:114:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, powerMonitor, session, systemPreferences } from 'electron';\nimport { randomUUID } from 'node:crypto';\nimport { createCall, type CallPorts } from './call.js';\nimport type { CallDevices } from './call-devices.js';\nimport { createElectronCallMedia } from './call-media-electron.js';\nimport { callPeers } from './call-ports.js';\nimport { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';\nimport { bindCallMedia } from './call-video.js';\nimport { createCallWindows, type CallWindows } from './call-window.js';\nimport { callWindowEntrypoint, createElectronCallWindows } from './call-window-electron.js';\nimport type { ChatMember } from './chats.js';\n\n/**\n * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over\n * listed, accepted, unblocked direct chats (call-ports.ts callPeers over the chat list and the block rule); call steps sealed per\n * peer device through the message path (envelope type `call`, never the outbox); TURN credentials from GET /v1/calling/turn;\n * media in ONE private sandboxed host per call (relay only, DTLS-SRTP, Opus; macOS asks the OS microphone permission first).\n * Unlink, revocation, idle expiry and the wipe end it synchronously (main.ts protectVoice's callers); nothing logs.\n * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the\n * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over a window (shown only while that window\n * may reveal media), and macOS asks the OS camera permission when the call's camera is turned on.\n * MSGR-15.13-DESKTOP: the call is built through call-ring.ts withRinging: an incoming call rings once (the card while the workspace window\n * is focused, else ONE OS notification with Answer / Decline where the platform has actions); Answer surfaces the workspace window (`open`\n * when it is closed) before answering; `redacted` / `screenLocked` keep a locked chat's or a locked screen's notification generic; the\n * `before-quit` hook latches the ringer off. A process that is not running cannot ring (no push wake).\n * MSGR-11.283-DESKTOP: the ring names its chat through the one-chat `member` port (chats.ts listedMember, not the whole list) and\n * re-checks a shown named notification on the `timer` port every ringRecheckMs (a lock arriving mid-ring replaces it with the generic one).\n * MSGR-15.15-DESKTOP: `history` / `seen` are call-history.ts record() / known() (main.ts builds the service); call.ts calls them, nothing else does.\n * MSGR-15.11-DESKTOP: the media window is now the CALL's own OS window (call-window.ts over call-window-electron.ts, `windows` on the answer):\n * the video view attaches to it and its own protection (hide / minimize / lock of THAT window) decides whether it may show; the workspace\n * window (`window`) no longer owns the call's media, it only decides where the ring shows. `focusMain` is Back to chat (main.ts shows and\n * focuses, or reopens, the workspace window). The call window carries its OWN screenshot shield: content protection ON (before it is shown,\n * re-asked on every revision move and every call.status poll) while the peer's chat requires blocking (`redacted` over `member`, an unlisted chat or a throw protects).\n */\nexport type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }> }>;\n\nexport function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 'history' | 'seen'> & { members(): readonly ChatMember[]; member(ref: string): ChatMember | null; blocked(aci: string): boolean;\n  devices: CallDevices; window(): BrowserWindow | null; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void; focusMain(): void }): ComposedCall {\n  let windows: CallWindows<BrowserWindow> | null = null;\n  const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },\n    { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),\n      camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),\n      window: () => windows?.current() ?? null, allowed: () => windows?.mayReveal() === true });\n  const media = bindCallMedia({ devices: ports.devices, host });\n  const focused = () => { const w = ports.window(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); };\n  const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),\n    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n    ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),\n    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn(),\n    history: (event) => ports.history?.(event), seen: (callId) => ports.seen?.(callId) === true }, // MSGR-15.15-DESKTOP: the call history (call-history.ts), one record per callId\n  { focused, member: (ref) => ports.member(ref), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),\n    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n    actions: process.platform === 'darwin' || process.platform === 'win32',\n    notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },\n    surface: () => surfaceWindow(ports.window(), ports.open) });\n  app.on('before-quit', () => call.stop());\n  // The call window's screenshot shield: the peer's listed chat requires blocking (the ring's `redacted` rule); unlisted or any doubt = protect.\n  const shielded = (): boolean => { try { const m = ports.member(call.view().peerRef); return m === null || ports.redacted(m); } catch { return true; } };\n  const made = createCallWindows<BrowserWindow>({ call, focusMain: () => ports.focusMain(),\n    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded }) });\n  windows = made;\n  return Object.freeze({ ...call, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });\n}\n",
+    expected: /import \{ screenshotProtectionAvailable \} from '\.\/screenshot-protection\.js';/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/call-window-nits.test.mjs:127:1
+✖ MSGR-11.285 N2f on Linux a mid-call requirement flip, with NO call revision move, hides the video on the next poll and shows it again when the requirement ends (1.137209ms)
+  AssertionError [ERR_ASSERTION]: the peer requires blocking and this computer cannot
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:135:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-window-nits.test.mjs:142:1
+✖ MSGR-11.285 N3a the decline is a source comment at call-compose.ts shielded, and the body is unchanged (0.593042ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /MSGR-11\.285 nit 3, DECLINED \(per-poll lookup kept, fail-open memo refused\)/. Input:
+  
+  "import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, powerMonitor, session, systemPreferences } from 'electron';\n" +
+    "import { randomUUID } from 'node:crypto';\n" +
+    "import { createCall, type CallPorts } from './call.js';\n" +
+    "import type { CallDevices } from './call-devices.js';\n" +
+    "import { createElectronCallMedia } from './call-media-electron.js';\n" +
+    "import { callPeers } from './call-ports.js';\n" +
+    "import { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';\n" +
+    "import { bindCallMedia } from './call-video.js';\n" +
+    "import { createCallWindows, type CallWindows } from './call-window.js';\n" +
+    "import { callWindowEntrypoint, createElectronCallWindows } from './call-window-electron.js';\n" +
+    "import type { ChatMember } from './chats.js';\n" +
+    '\n' +
+    '/**\n' +
+    " * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over\n" +
+    ' * listed, accepted, unblocked direct chats (call-ports.ts callPeers over the chat list and the block rule); call steps sealed per\n' +
+    ' * peer device through the message path (envelope type `call`, never the outbox); TURN credentials from GET /v1/calling/turn;\n' +
+    ' * media in ONE private sandboxed host per call (relay only, DTLS-SRTP, Opus; macOS asks the OS microphone permission first).\n' +
+    " * Unlink, revocation, idle expiry and the wipe end it synchronously (main.ts protectVoice's callers); nothing logs.\n" +
+    " * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the\n" +
+    " * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over a window (shown only while that window\n" +
+    " * may reveal media), and macOS asks the OS camera permission when the call's camera is turned on.\n" +
+    ' * MSGR-15.13-DESKTOP: the call is built through call-ring.ts withRinging: an incoming call rings once (the card while the workspace window\n' +
+    ' * is focused, else ONE OS notification with Answer / Decline where the platform has actions); Answer surfaces the workspace window (`open`\n' +
+    " * when it is closed) before answering; `redacted` / `screenLocked` keep a locked chat's or a locked screen's notification generic; the\n" +
+    ' * `before-quit` hook latches the ringer off. A process that is not running cannot ring (no push wake).\n' +
+    ' * MSGR-11.283-DESKTOP: the ring names its chat through the one-chat `member` port (chats.ts listedMember, not the whole list) and\n' +
+    ' * re-checks a shown named notification on the `timer` port every ringRecheckMs (a lock arriving mid-ring replaces it with the generic one).\n' +
+    ' * MSGR-15.15-DESKTOP: `history` / `seen` are call-history.ts record() / known() (main.ts builds the service); call.ts calls them, nothing else does.\n' +
+    " * MSGR-15.11-DESKTOP: the media window is now the CALL's own OS window (call-window.ts over call-window-electron.ts, `windows` on the answer):\n" +
+    ' * the video view attaches to it and its own protection (hide / minimize / lock of THAT window) decides whether it may show; the workspace\n' +
+    " * window (`window`) no longer owns the call's media, it only decides where the ring shows. `focusMain` is Back to chat (main.ts shows and\n" +
+    ' * focuses, or reopens, the workspace window). The call window carries its OWN screenshot shield: content protection ON (before it is shown,\n' +
+    " * re-asked on every revision move and every call.status poll) while the peer's chat requires blocking (`redacted` over `member`, an unlisted chat or a throw protects).\n" +
+    ' */\n' +
+    'export type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }> }>;\n' +
+    '\n' +
+    "export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 'history' | 'seen'> & { members(): readonly ChatMember[]; member(ref: string): ChatMember | null; blocked(aci: string): boolean;\n" +
+    '  devices: CallDevices; window(): BrowserWindow | null; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void; focusMain(): void }): ComposedCall {\n' +
+    '  let windows: CallWindows<BrowserWindow> | null = null;\n' +
+    '  const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },\n' +
+    "    { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),\n" +
+    "      camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),\n" +
+    '      window: () => windows?.current() ?? null, allowed: () => windows?.mayReveal() === true });\n' +
+    '  const media = bindCallMedia({ devices: ports.devices, host });\n' +
+    '  const focused = () => { const w = ports.window(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); };\n' +
+    '  const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),\n' +
+    '    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n' +
+    '    ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),\n' +
+    '    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn(),\n' +
+    '    history: (event) => ports.history?.(event), seen: (callId) => ports.seen?.(callId) === true }, // MSGR-15.15-DESKTOP: the call history (call-history.ts), one record per callId\n' +
+    '  { focused, member: (ref) => ports.member(ref), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),\n' +
+    '    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n' +
+    "    actions: process.platform === 'darwin' || process.platform === 'win32',\n" +
+    '    notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },\n' +
+    '    surface: () => surfaceWindow(ports.window(), ports.open) });\n' +
+    "  app.on('before-quit', () => call.stop());\n" +
+    "  // The call window's screenshot shield: the peer's listed chat requires blocking (the ring's `redacted` rule); unlisted or any doubt = protect.\n" +
+    '  const shielded = (): boolean => { try { const m = ports.member(call.view().peerRef); return m === null || ports.redacted(m); } catch { return true; } };\n' +
+    '  const made = createCallWindows<BrowserWindow>({ call, focusMain: () => ports.focusMain(),\n' +
+    '    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded }) });\n' +
+    '  windows = made;\n' +
+    '  return Object.freeze({ ...call, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });\n' +
+    '}\n'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:144:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, powerMonitor, session, systemPreferences } from 'electron';\nimport { randomUUID } from 'node:crypto';\nimport { createCall, type CallPorts } from './call.js';\nimport type { CallDevices } from './call-devices.js';\nimport { createElectronCallMedia } from './call-media-electron.js';\nimport { callPeers } from './call-ports.js';\nimport { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';\nimport { bindCallMedia } from './call-video.js';\nimport { createCallWindows, type CallWindows } from './call-window.js';\nimport { callWindowEntrypoint, createElectronCallWindows } from './call-window-electron.js';\nimport type { ChatMember } from './chats.js';\n\n/**\n * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over\n * listed, accepted, unblocked direct chats (call-ports.ts callPeers over the chat list and the block rule); call steps sealed per\n * peer device through the message path (envelope type `call`, never the outbox); TURN credentials from GET /v1/calling/turn;\n * media in ONE private sandboxed host per call (relay only, DTLS-SRTP, Opus; macOS asks the OS microphone permission first).\n * Unlink, revocation, idle expiry and the wipe end it synchronously (main.ts protectVoice's callers); nothing logs.\n * MSGR-15.10-DESKTOP: every leg consumes MSGR-15.14's CallDevices.forCall through call-video.ts bindCallMedia (the call acquires the\n * microphone, speaker and camera Settings > Calls chose); a video call's host is a view over a window (shown only while that window\n * may reveal media), and macOS asks the OS camera permission when the call's camera is turned on.\n * MSGR-15.13-DESKTOP: the call is built through call-ring.ts withRinging: an incoming call rings once (the card while the workspace window\n * is focused, else ONE OS notification with Answer / Decline where the platform has actions); Answer surfaces the workspace window (`open`\n * when it is closed) before answering; `redacted` / `screenLocked` keep a locked chat's or a locked screen's notification generic; the\n * `before-quit` hook latches the ringer off. A process that is not running cannot ring (no push wake).\n * MSGR-11.283-DESKTOP: the ring names its chat through the one-chat `member` port (chats.ts listedMember, not the whole list) and\n * re-checks a shown named notification on the `timer` port every ringRecheckMs (a lock arriving mid-ring replaces it with the generic one).\n * MSGR-15.15-DESKTOP: `history` / `seen` are call-history.ts record() / known() (main.ts builds the service); call.ts calls them, nothing else does.\n * MSGR-15.11-DESKTOP: the media window is now the CALL's own OS window (call-window.ts over call-window-electron.ts, `windows` on the answer):\n * the video view attaches to it and its own protection (hide / minimize / lock of THAT window) decides whether it may show; the workspace\n * window (`window`) no longer owns the call's media, it only decides where the ring shows. `focusMain` is Back to chat (main.ts shows and\n * focuses, or reopens, the workspace window). The call window carries its OWN screenshot shield: content protection ON (before it is shown,\n * re-asked on every revision move and every call.status poll) while the peer's chat requires blocking (`redacted` over `member`, an unlisted chat or a throw protects).\n */\nexport type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }> }>;\n\nexport function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 'history' | 'seen'> & { members(): readonly ChatMember[]; member(ref: string): ChatMember | null; blocked(aci: string): boolean;\n  devices: CallDevices; window(): BrowserWindow | null; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void; focusMain(): void }): ComposedCall {\n  let windows: CallWindows<BrowserWindow> | null = null;\n  const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },\n    { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),\n      camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),\n      window: () => windows?.current() ?? null, allowed: () => windows?.mayReveal() === true });\n  const media = bindCallMedia({ devices: ports.devices, host });\n  const focused = () => { const w = ports.window(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); };\n  const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),\n    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n    ...callPeers(() => ports.members(), (aci) => ports.blocked(aci)),\n    send: (aci, doc) => ports.send(aci, doc), media, turn: () => ports.turn(),\n    history: (event) => ports.history?.(event), seen: (callId) => ports.seen?.(callId) === true }, // MSGR-15.15-DESKTOP: the call history (call-history.ts), one record per callId\n  { focused, member: (ref) => ports.member(ref), redacted: (m) => ports.redacted(m), screenLocked: () => ports.screenLocked(),\n    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n    actions: process.platform === 'darwin' || process.platform === 'win32',\n    notify: (o) => { if (!Notification.isSupported()) return null; const n = new Notification(o); n.show(); return n as unknown as RingHandle; },\n    surface: () => surfaceWindow(ports.window(), ports.open) });\n  app.on('before-quit', () => call.stop());\n  // The call window's screenshot shield: the peer's listed chat requires blocking (the ring's `redacted` rule); unlisted or any doubt = protect.\n  const shielded = (): boolean => { try { const m = ports.member(call.view().peerRef); return m === null || ports.redacted(m); } catch { return true; } };\n  const made = createCallWindows<BrowserWindow>({ call, focusMain: () => ports.focusMain(),\n    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded }) });\n  windows = made;\n  return Object.freeze({ ...call, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });\n}\n",
+    expected: /MSGR-11\.285 nit 3, DECLINED \(per-poll lookup kept, fail-open memo refused\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/call-window-nits.test.mjs:164:1
+✖ MSGR-11.285 N4a the shipped markup is the design's icon-only Leave call: the rotated phone glyph (iPadCall.dc.html:67) and an empty text span (0.591167ms)
+  AssertionError [ERR_ASSERTION]: accessible name Leave call
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:166:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-window-nits.test.mjs:173:1
+✖ MSGR-11.285 N4b the production page names Leave "Leave call" with no visible text while live, "Decline" while ringing, and shows the text Close once ended (3.305333ms)
+  AssertionError [ERR_ASSERTION]: live: named, no text
+  + actual - expected
+  
+    [
+  +   null,
+  +   null
+  -   'Leave call',
+  -   ''
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:178:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ null, null ],
+    expected: [ 'Leave call', '' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-window-nits.test.mjs:187:1
+✖ MSGR-11.285 N4c the stylesheet shows the text only while ended (glyph hidden then) and keeps Leave 88 x 56 (14.956125ms)
+  AssertionError [ERR_ASSERTION]: System (OS dark): hidden while live
+  
+  null !== 'none'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:192:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'none',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-window-nits.test.mjs:203:1
+✖ MSGR-11.285 N5a an off camera computes the accent fade with on-accent ink in all six contexts (10.604708ms)
+  AssertionError [ERR_ASSERTION]: declared after the resting rule, and (0,2,0) outranks .cw-button (0,1,0)
+      at TestContext.<anonymous> (file://<base>/test/call-window-nits.test.mjs:206:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

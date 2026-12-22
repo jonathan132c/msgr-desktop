@@ -30,9 +30,14 @@ export function callPorts({ linked = true, peers = { [rowRef]: peerAci }, turn =
   // (the acknowledgement waits for release()); every leg also logs its requests in call order in `ops`.
   const state = { linked, peers, turn, sendOk, next: [], ringback: 'done', held: [] };
   const release = () => { for (const resolve of state.held.splice(0)) resolve(); };
-  const media = (events) => {
+  const media = (events, video = false) => {
     const reply = state.next.shift() ?? { kind: 'sdp', sdp: sdp() };
-    const leg = { events, stopped: false, accepted: [], candidates: [], muted: null, servers: null, remote: null, ops: [],
+    // MSGR-15.10-DESKTOP: a video call's leg also takes camera commands (`state.camera(on, ref)` answers them: the default is on / off with
+    // the camera ref 'a' x 32), a lock (protectCamera) and the video area; each is recorded in its own list (cameraCalls, protects,
+    // areas), never in `ops`, so the MSGR-15.17 request order reads the same for a voice and a video call.
+    const leg = { events, video, stopped: false, accepted: [], candidates: [], muted: null, servers: null, remote: null, ops: [], cameraCalls: [], protects: 0, areas: [],
+      async camera(on, ref) { leg.cameraCalls.push([on, ref]); return state.camera ? state.camera(on, ref) : { state: on ? 'on' : 'off', ref: on ? ref ?? 'a'.repeat(32) : '' }; },
+      protectCamera() { leg.protects++; }, videoArea(area) { leg.areas.push(area); },
       async offer(servers) { leg.ops.push('offer'); leg.servers = servers; return answer(reply); },
       async answer(servers, remote) { leg.ops.push('answer'); leg.servers = servers; leg.remote = remote; return answer(reply); },
       async accept(remote) { leg.ops.push('accept'); leg.accepted.push(remote); }, async candidates(list) { leg.ops.push('candidates'); leg.candidates.push(...list); },

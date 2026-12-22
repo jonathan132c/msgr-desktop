@@ -1,0 +1,47 @@
+# Blackboard contract record for MSGR-15.15-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in src/main/security.ts
+# in agreement; test/call-history-contract.test.mjs pins this record to the production modules (call.ts callOutcomes, call-history.ts
+# record format and caps, call-history-security.ts shapes) and to the fact that no wire or sync kind is added.
+key: MSGR-15.15-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated; shapes in
+# src/main/call-history-security.ts). A chat crosses only as the chat list's opaque 32-hex row ref; a missed call's system row only
+# as the opaque message ref messages.open already accepts.
+#   callHistory.status {} -> {state ready | unavailable, count, revision}: ONE snapshot of the rows listed now; unavailable (unlinked, closed
+#     store, off-schema record) is wholly empty (count 0, revision 0).
+#   callHistory.row {index} -> {found, chatRef, messageRef, title, label, timeLabel, outcome, direction, video}: one row of that
+#     snapshot; an index past it is the wholly empty found:false row. outcome is one of completed | declined | missed | unanswered |
+#     busy | failed; messageRef is non-empty only for a missed call whose system row is still live.
+# No aci, callId, conversation id, SDP or key is accepted or returned.
+exposedSurface:
+  capabilities:
+    - callHistory.status
+    - callHistory.row
+  registrationApi: false
+  recoveryKeyApi: false
+
+# Blackboard assignment: no new wire kind, no account-sync kind and no published handoff. The call history is this computer's own
+# record of the calls IT handled, keyed by callId; the published content-schema `call` document and the published
+# msgr-linked-account-state-v1 inventory are unchanged.
+exposes: []
+dependsOn: []
+
+consumes:
+  callDocument: 'the published content-schema `call` document (MSGR-15.9-DESKTOP, unchanged): the offer''s callId (lowercase UUID) and video flag, and its envelope sentAt, are all this ticket reads; no field is added or written'
+
+localState:
+  record: 'inbox/call-history, ONE sealed record msgr-call-history/1 {format, entries, seen}: entries <= 500 (callId, peerAci, conversationId, direction, video, outcome, startedAt, connectedAt, endedAt, expiresAt), seen <= 1024 callIds (a dropped entry keeps its callId); absent = empty, off-schema fails closed and is never overwritten; wiped with the store on unlink'
+  exactlyOnce: 'call.ts hands the history port ONE record per callId at the call''s terminal transition (a stale offer of a listed peer is its own missed record); call-history.ts adds the callId to its in-memory known set synchronously and commits the entry LAST, after the missed call''s deterministic system row system-call:<callId> (search.ts never stores a known or tombstoned id again), so a duplicated invite, a replay after restart and a crash between the two steps each leave one entry and one row'
+  outcomes: 'mirrors msgr-ios CallHistoryRecorder: connected = completed; else outgoing unanswered / busy / failed; incoming failed once accepted, declined when THIS side ended it while ringing (a local decline wins over a trailing peer hangup: one terminal transition per callId, where iOS lets missed win), missed when the 60 s ring timer fired, the peer hung up or the offer arrived stale; an offer answered busy because another call is live records nothing (iOS parity); unlinked records nothing'
+  secondaryState: 'a missed call''s system row and the entry carry expiresAt = startedAt + the chat''s disappearing timer when one is set (search.ts notice rows admit an expiry); the disappearing sweep and chats.delete (inside the journalled msgr-chat-purge drain) drop entries and keep their callIds'
+  noLog: 'nothing in call.ts, call-history.ts, call-history-boundary.ts or call-history.js logs'
+
+prerequisites:
+  callRing: 'MSGR-15.13-DESKTOP (blocked-by): the incoming call machine and ring this ticket records the end of'
+  chatList: 'MSGR-13.2-DESKTOP (blocked-by): the chat list rows and opaque refs a history row opens'
+  phoneHistory: 'MSGR-8.8-IOS (relates-to): the phone records its own history in parallel; there is no producer contract to converge the list across devices'
+  namedGaps:
+    - 'the design of record (design/msgr/Desktop.dc.html) has no Calls-list artboard: the Calls column reuses the chat row vocabulary (rows :37-41) and the only call artefacts it shows are the chat row preview "Missed voice call" (:135) and the centred 13 px muted system row (:72)'
+    - 'cross-device convergence of the call list: msgr-ios linked-account-state.md has no call-history event and history-transfer.md carries no call rows, so each computer lists only the calls it handled'
+    - 'the chat row preview shows the draft only: a last-message preview of "Missed voice call" would widen chats.list and is not claimed'
+    - 'real two-party calls against msgr-ios, real OS rendering and the measured Electron layout of the column are attended / pending (docs/manual-tests.md MSGR-15.15-DESKTOP)'

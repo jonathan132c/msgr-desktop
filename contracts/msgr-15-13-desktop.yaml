@@ -1,0 +1,24 @@
+# Blackboard contract record for MSGR-15.13-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# This ticket owns NOTHING: no capability, no IPC route, no wire document and no stored record is added or widened (the pattern of
+# contracts/msgr-15-17-desktop.yaml). call.status, CallView and every call.* channel stay exactly as MSGR-15.9-DESKTOP / MSGR-15.10-DESKTOP /
+# MSGR-15.17-DESKTOP left them; the ring token never leaves the main process. test/call-ring.test.mjs pins this record against the
+# production code (src/main/call-ring.ts over src/main/call.ts, composed by src/main/call-compose.ts) and test/call-ring-ui.test.mjs
+# drives the shipped call card with the same ring.
+key: MSGR-15.13-DESKTOP
+
+behavior:
+  ring: 'an incoming call rings ONCE while this process runs: call.ts hands its optional `ring` port a RingEvent on entering ringing and null on the first exit from it; call-ring.ts shows at most ONE OS notification per ring token, and none while the workspace window is shown, not minimized and focused (the call card and its one live-region announcement are the ring then); MSGR-11.283-DESKTOP: the one exception is a named notification a lock overtakes while it shows, which is closed and replaced by ONE generic one (see lockedPreview), so a token has at most one named notification plus that single generic replacement, never two on screen'
+  copy: 'Incoming voice call | Incoming video call | Answer | Decline (the first two are src/renderer/call.js copy verbatim; the board has no incoming-call notification artboard, so no layout, colour or token is added and the call card is unchanged)'
+  sound: 'the platform''s single default notification sound (silent: false); no tone is invented and no asset is added: the board has no ringtone'
+  answer: 'Answer brings the ONE workspace window forward (restore, show, focus; a closed window is opened, never a second window) and THEN answers through call.acceptRing, which acts only for the current ringing token and delegates to accept(), so the refOf eligibility re-check and the DTLS-SRTP gate stay the only gates; the microphone prompt is the existing accept path'
+  decline: 'Decline sends the published `call` hangup document once through call.declineRing (end()): a double action, an action then the card''s Decline, or a replay still gives one hangup; a timeout sends none (reason timeout), a peer hang-up sends none (reason peer-hangup), dismissing the notification sends none and the call keeps ringing until its own 60 s timer'
+  closedWindow: 'closing the workspace window while a call rings hands the ring to the OS notification (one, never a second) instead of declining; any other call is ended as before; macOS keeps the process after the window closes, so a closed-to-dock process rings; Windows and Linux quit when the last window closes and the tray is MSGR-16.8-DESKTOP'
+  lockedPreview: 'a chat that is locked or protected (screenshots.redactedMember), a locked screen, or any doubt or throw shows only the generic title (Incoming voice call / Incoming video call) with an empty body and no name; a chat that is not listed shows nothing; no icon, subtitle, reply field, picture, ref, call id, SDP or candidate is ever in the options; MSGR-11.283-DESKTOP: a lock or protection that arrives while a NAMED notification shows replaces it, within ringRecheckMs (1000 ms), with the one generic notification (same Answer / Decline; the downgrade is one way, so a lifted lock never names it again); a chat that stops being listed meanwhile closes it and shows nothing; the named title can stay visible for up to ringRecheckMs after the lock'
+  pushWake: 'none: this desktop client has no push service, so a process that is not running cannot ring; Incoming calls ring only while the app runs'
+  quit: 'before-quit latches the ringer off (call-compose.ts) and closes the shown notification; main.ts''s own before-quit line is unchanged'
+  platforms: 'Answer / Decline buttons on macOS and Windows (Windows needs an AppUserModelID or an installed shortcut: a named gap); Linux has no notification actions, so a click opens the card'
+  namedGaps: 'the separate call window (MSGR-15.11-DESKTOP) and the tray icon (MSGR-16.8-DESKTOP) are unbuilt: Answer surfaces the workspace window that hosts the call card; Settings > Notifications content (name / name only / nothing) is unbuilt, call notifications show the caller''s name except as lockedPreview says; the real OS rendering, the lock-screen preview and Do Not Disturb are attended checks (docs/manual-tests.md, PENDING)'
+
+localState:
+  stored: 'nothing: the ring token, the handle and the latch are in memory per call; no record, key or file is added'
+  noLog: 'call.ts, call-ring.ts and call-compose.ts log nothing'

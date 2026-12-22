@@ -47,3 +47,64 @@
 .call-place { flex-shrink: 0; }
 /* The always-present polite status region: read, never seen (clipped, as the workspace's other live regions). */
 .call-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* MSGR-15.10-DESKTOP: video. Named gap: Desktop.dc.html has no video artboard, so every value below is Call.dc.html (the phone call
+   screen) where it has one, else a named gap. The workspace card (#call-video-area) only RESERVES the region the private media host
+   (call-media.html, the same file) draws its video in over it; the host page IS the video area, so the self view, clamped to that
+   page, can never reach the controls, which sit below the area by flex order. Named gap: Call.dc.html:51-53 keeps the LOCAL "You" tile
+   with a "Camera off" badge; here the self view is a small draggable overlay on the peer's video, so it is hidden while this call's
+   camera is off (the card's #call-camera already reads Turn camera on) and the badge is drawn only for the peer. */
+:root {
+  --call-tile-radius: 22px;   /* Call.dc.html:30 the participant tile */
+  --call-badge-size: 0.8125rem; /* Call.dc.html:53 the "Camera off" badge text (13 px) */
+  --call-badge-height: 1.5rem;  /* Call.dc.html:53 (24 px) */
+  --call-badge-pad: 0.5rem;     /* Call.dc.html:53 (0 8 px) */
+  --call-badge-radius: 0.5rem;  /* Call.dc.html:53 (8 px) */
+  --call-badge-inset: 0.625rem; /* Call.dc.html:53 left / bottom (10 px) */
+  --call-badge-bg: rgba(10, 13, 14, 0.7); /* Call.dc.html:53; no token carries it yet: a named gap */
+  --call-badge-fg: var(--dark-color-text); /* Call.dc.html:53 the dark primary text: fixed in every theme, as its chip is */
+  --call-video-aspect: 4 / 3;   /* named gap: no desktop video artboard */
+  --call-self-width: 6.5rem;    /* named gap: the self view (104 px at the 16 px base) */
+  --call-self-ratio: 3 / 4;     /* named gap */
+  --call-self-radius: 0.875rem; /* named gap: a smaller tile radius for the small self view */
+  --call-self-inset: 0.5rem;    /* Call.dc.html:28 the tile grid gap (8 px) */
+  --call-video-max-height: 22.5rem; /* named gap: main's maxVideoHeight (call-media-electron.ts, 360 px at the 16 px base): the private host's view never draws taller */
+  --call-focus-ring: 2px;       /* workspace.css --ws-focus-ring (workspace.css:46): the media host page loads only tokens.css and call.css (mayCallMediaRequest) */
+}
+.call-video[hidden], .call-camera[hidden], .call-camera-choose[hidden], .call-cameras[hidden], .call-video-area[hidden] { display: none; }
+/* MSGR-11.282-DESKTOP nit 2: since MSGR-15.11 the native view never draws over THIS workspace card; over the call window's area (call-window.css .cw-video-area) it
+   is rounded by View.setBorderRadius in call-media-electron.ts (callTileRadius), so its square corners no longer paint over the radius. The cut-out corners
+   still take clicks (harmless: the area under them is not interactive). */
+.call-video-area { flex: 1 0 100%; box-sizing: border-box; aspect-ratio: var(--call-video-aspect); max-height: var(--call-video-max-height); border-radius: var(--call-tile-radius); background: var(--color-raised); }
+.call-cameras { flex: 1 0 100%; box-sizing: border-box; margin: 0; padding: var(--space-1); list-style: none; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); }
+.call-camera-option { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-control); cursor: pointer; }
+.call-camera-option[aria-selected="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
+.call-camera-option:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }
+/* MSGR-15.11-DESKTOP: the return banner. Once the call has its own window (call.js sets data-mode="banner" from call.status `window`) the card is the
+   board's pinned-banner vocabulary, Desktop.dc.html:65-68 (one row: 44 px minimum height, 14 px radius, 0 14 px padding, 10 px gap, the surface fill) with
+   the peer, the state line and Return to call (the artboard's accent button, :60, workspace.css .button-accent). Mute, the camera and the video area
+   are hidden: that state lives in the call window alone. Named gap: the artboard has no call banner, only the pinned-message one. */
+:root {
+  --call-banner-radius: 0.875rem; /* Desktop.dc.html:65 (14 px) */
+  --call-banner-pad: 0.875rem;    /* Desktop.dc.html:65 (0 14 px) */
+  --call-banner-gap: 0.625rem;    /* Desktop.dc.html:65 (10 px) */
+}
+.call-panel[data-mode="banner"] { flex-wrap: nowrap; align-items: center; gap: var(--call-banner-gap); min-height: var(--size-control); padding: 0 var(--call-banner-pad);
+  border-radius: var(--call-banner-radius); background: var(--color-surface); }
+.call-panel[data-mode="banner"] .call-actions { flex: 0 0 auto; }
+.call-return { flex-shrink: 0; }
+/* The private media host page: the video area itself (a view over the workspace card). */
+.call-media-host { margin: 0; height: 100vh; overflow: hidden; background: var(--color-raised); color: var(--color-text); font-family: var(--font-body); }
+.call-stage { position: relative; width: 100%; height: 100%; }
+.call-stage [hidden] { display: none; }
+.call-remote { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: var(--call-tile-radius); background: var(--color-raised); }
+.call-badge { position: absolute; left: var(--call-badge-inset); bottom: var(--call-badge-inset); height: var(--call-badge-height); padding: 0 var(--call-badge-pad);
+  border-radius: var(--call-badge-radius); background: var(--call-badge-bg); color: var(--call-badge-fg); font-size: var(--call-badge-size); display: flex; align-items: center; }
+.call-self { position: absolute; right: var(--call-self-inset); bottom: var(--call-self-inset); width: var(--call-self-width); aspect-ratio: var(--call-self-ratio);
+  overflow: hidden; border-radius: var(--call-self-radius); background: var(--color-raised); cursor: grab; touch-action: none; user-select: none; }
+/* MSGR-11.282-DESKTOP nit 5: the ring is drawn INSIDE the tile, so the page edge (the tile is clamped to it) never clips it. An inset outline would be
+   hidden: the self <video> is transformed (scaleX(-1)), so it has its own paint layer, painted after its parent's outline; the positioned ::after comes
+   later in tree order and paints above the video. Measured by test/layout/call-video.mjs selfRingCheck. */
+.call-self:focus-visible { outline: none; }
+.call-self:focus-visible::after { content: ""; position: absolute; inset: 0; border: var(--call-focus-ring) solid var(--color-text); border-radius: inherit; pointer-events: none; }
+.call-self-view { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transform: scaleX(-1); }

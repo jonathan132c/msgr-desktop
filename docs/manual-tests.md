@@ -77,6 +77,90 @@ A headless run, or a host whose audio capture is unavailable, writes `status: in
 incomplete evidence, never a failed criterion. Record the date, host (`<os>-<arch>`), Electron version and result here, then
 change the status to PASSED or FAILED.
 
+## MSGR-15.11-DESKTOP — A call in its own window
+
+Status: **PENDING (attended; nothing here was run on a real window manager, a real peer or a real camera).** The controlled proofs
+are `test/call-window.test.mjs` (the production window controller over the REAL call state machine and fake windows),
+`test/call-window-capability.test.mjs` (the dispatcher, the boundary and the second IPC sender), `test/call-window-ui.test.mjs` and
+`test/calls-ui.test.mjs` (the production call window script and the return banner over the shipped markup), `test/warn-fade.test.mjs`
+(the warn fade of Leave and a pressed Mute), and, with the pinned runtime (`node node_modules/electron/install.js`), `npm run layout`
+(`test/layout/call-window.mjs`: BrowserWindow.getAllWindows() counted through open, a repeated open, a real minimize, restore and
+close, the computed fade in both themes, the accessibility tree and the banner; re-derived by `test/call-window-layout.test.mjs` on
+macOS only so far). Pre-fix red run retained in `test/fixtures/calls/retained/msgr-15-11-prefix-red.log`. Named gaps, recorded as
+incomplete and never as passed: the board has no DesktopCall artboard (the window is the one-to-one subset of iPadCall.dc.html), there
+is no call duration, and Raise hand has no one-to-one wire form, so the AC2 raise-hand clause (operate with synced signaling) is
+**INCOMPLETE pending a spec decision**; Share screen is disabled until MSGR-15.12-DESKTOP.
+
+On macOS 13+, Windows 10/11 and Linux, signed in to a phone-linked account with a peer on the msgr-ios build and a configured server:
+
+1. Place a call. Expect exactly ONE new OS window (taskbar / Dock entry) with the peer's name, "End-to-end encrypted", Mute microphone,
+   Share screen and Raise hand DISABLED, and Leave call (the hang-up icon, no visible text); the main window shows a "Return to call" banner and no Mute or camera.
+2. Switch chats, open Settings and reload the main window. Expect no second call window, no duplicated Mute / camera in the main
+   window, and the banner's Return to call restores and focuses the same call window.
+3. Minimize the call window from the OS (title bar, Dock / taskbar, keyboard). Expect the call and the peer's audio continue, no
+   hangup reaches the phone, the banner stays, and on a video call your camera indicator goes out; restoring it leaves your camera off
+   until you press Turn camera on.
+4. Press Mute microphone: the peer hears silence, the name stays "Mute microphone", the control reads pressed (warn fade with a check
+   glyph) and the main window's banner shows nothing extra. Press it again to unmute.
+5. Press Back to chat: the main window comes forward and the call continues. Close the MAIN window while the call is up: the call and its
+   window continue (and a main window reopens from the Dock / the call window's Back to chat).
+6. Close the call window with its title-bar close button during a live call. Expect the peer's phone receives exactly ONE hangup and
+   the main window shows "Call ended" with Close. Let a call ring unanswered for 60 s: the call window stays open saying "No answer"
+   (a timeout, not a close) until you press Close.
+7. Press Leave call (the hang-up icon): one hangup, the window shows "Call ended" with Close, and Close dismisses it.
+8. Unlink this computer during a call: the call window disappears at once and nothing is sent. Lock the screen during a video call:
+   the camera indicator goes out and the video shows nothing until unlocked.
+9. Tab through the call window with a screen reader: every control has its name, Share screen and Raise hand say why they are
+   disabled, and each new state line is announced once. Leave is announced as "Leave call", and a video call's camera control, when
+   off, is filled with the accent fade as well as showing its slash.
+10. (MSGR-11.285-DESKTOP) Lock the screen BEFORE placing a video call (a call placed from a notification or a shortcut). Expect no video
+   in the call window and no camera indicator until the screen is unlocked. On Linux, where nothing blocks screenshots, a call to a
+   peer who requires screenshot blocking shows no video in the call window at all.
+
+Record the date, host (`<os>-<arch>`), Electron version and result here, then change the status to PASSED or FAILED.
+
+## MSGR-15.10-DESKTOP — Video call, camera and self view
+
+Status: **PENDING (attended; nothing here was run on real hardware).** The controlled proofs are
+`test/call-video.test.mjs` (the real call-device service and the call state machine over a recording media host),
+`test/call-media-host.test.mjs` (the production `call-media.js` over fake tracks and senders: switch, lock, unlink, unplug and the
+self view's drag), `test/call-video-media.test.mjs`, `test/call-video-ui.test.mjs` and `test/call-video-public.test.mjs` (pre-fix
+red run retained in `test/fixtures/calls/retained/msgr-15-10-prefix-red.log`). Two measured Electron proofs need the pinned runtime
+(`node node_modules/electron/install.js`): `npm run layout` measures the video card's area against every control at 1120 / 767 / 480 px
+and drives the self view by real pointer and key input (`test/layout/call-video.mjs`), and `npm run call:video` runs two production
+call machines over the production hosts with Chromium's FAKE cameras and the loopback TURN fixture, writing
+`test/call-media/reports/msgr-15-10-<os>-<arch>.json` (decoded frames at both hosts, the self view dragged inside the real view, the
+camera switch's track states, a denied camera, a lock and an unlink; a host with no camera capture records it as incomplete, never
+failed). Neither uses a real camera, the OS camera prompt or an OS screen lock, so everything below stays INCOMPLETE until an operator
+records it.
+
+On macOS 13+, Windows 10/11 and Linux, each with a real camera, a microphone and a second camera if available, signed in to a
+phone-linked account, choose a microphone, a speaker and a camera in Settings > Calls first:
+
+1. Select a direct chat and press Video call. The OS camera prompt appears only now (macOS: the TCC prompt), never at launch or
+   when placing a voice call. Expect: the self view shows your camera, the peer sees you, Mute and End stay under the video.
+2. Refuse the camera prompt (or turn the camera permission off in the system settings and place a call). Expect "Camera access
+   is off", the call goes on and Mute works; unplug the camera mid-call: "Camera unavailable", the call goes on.
+3. Drag the self view with the pointer to every corner and past the edges, then move it with the arrow keys. Expect it stays inside
+   the video area and no control (Mute, Turn camera off, Choose camera, End) is covered.
+4. Turn the camera off and on; Choose camera lists the cameras for this call with this call's camera checked (not Settings'
+   choice); pick the other one. Expect the first camera's indicator light goes off the moment the second is on, and Settings > Calls
+   still shows your original choice after the call ends and for the next call.
+5. Lock the screen (and minimize, and hide the window) during a video call. Expect the camera indicator goes out at once, the call
+   and your microphone continue, the video shows nothing while locked, and after unlock the peer's video returns but your camera
+   stays off until you press Turn camera on.
+6. Unlink this computer from the phone during a video call. Expect the call ends, every indicator goes out and nothing is sent.
+7. With nothing chosen in Settings > Calls, press Call: expect "No microphone is chosen", nothing sent.
+8. Choose a NON-default microphone and camera in Settings > Calls, quit and relaunch, and place a video call, then end it and place a
+   second one without quitting. Expect both calls open exactly those devices. Chromium's device IDs are salted per profile, so the IDs
+   Settings > Calls lists (partition `msgr-call-devices`) must be accepted by the call's host (partition `msgr-call-media`): a fresh
+   profile's first launch and a cleared salt did NOT agree in this ticket's experiments (`npm run call:video` found that clearing the
+   host's storage after a call broke it; that clear is gone), so a failure here (a call that ends "couldn't connect securely" or a
+   camera that says unavailable with a device chosen) is the first thing to look for.
+
+Record the date, OS, camera model and result here, then change the status to PASSED or FAILED. Windows, Linux, two real cameras
+and a desktop <-> iOS video call (m=video interop) are not covered by anything above.
+
 ## MSGR-15.17-DESKTOP — Outgoing ringback
 
 Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
@@ -87,9 +171,9 @@ answer is applied and never restarts, and every exit ends it) and `test/call-rin
 run in a fake WebAudio realm: a looped 6 s buffer of 2 s 440 + 480 Hz then 4 s of silence into the call's own `<audio>` player,
 stopped before the answer and before remote audio is attached; the Electron host is muted and destroyed synchronously). Neither
 can show what is heard: audibility, the real output device and the acoustic hand-over to the call's voice are only observed here.
-Known limits: video placement has no user path until MSGR-15.10-DESKTOP, so step 5 is blocked on it; Settings > Calls' speaker
-choice is not applied to calls yet (the tone, like the call, uses the system default output); the cadence (2 s on, 4 s off) is
-taken from msgr-ios and proposed here; the tone is not gated by Settings > Sounds.
+Known limits: the cadence (2 s on, 4 s off) is taken from msgr-ios and proposed here; the tone is not gated by Settings > Sounds.
+Since MSGR-15.10-DESKTOP, Video call places a video call (step 5) and Settings > Calls' speaker choice is set on the call's one
+`<audio>` player, which the tone shares, so the tone leaves through the chosen speaker like the call.
 
 Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account, a configured msgr-server
 with TURN (MSGR-8.1-SERVER), speakers or headphones, and a second device of a linked contact that you can leave unanswered.
@@ -101,7 +185,48 @@ with TURN (MSGR-8.1-SERVER), speakers or headphones, and a second device of a li
 3. Place a call and decline it on the other device. Expect the tone to stop at once. Repeat with the caller pressing End, with
    no answer for 60 seconds (the tone stops when the card says No answer), and by closing the window while it rings.
 4. Place a call to a contact who is already on a call (busy). Expect the tone to stop at once.
-5. (Blocked on MSGR-15.10-DESKTOP.) Place a video call and leave it ringing. Expect the same tone.
+5. Place a video call (Video call, MSGR-15.10-DESKTOP) and leave it ringing. Expect the same tone.
+
+Record the date, OS and result here, then change the status to PASSED or FAILED.
+
+## MSGR-15.13-DESKTOP — Incoming call notification
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+Incoming calls ring only while the app runs; there is no push wake, so a quit or crashed app cannot ring and a missed call is only
+the peer's own timeout. The automated proof is `test/call-ring.test.mjs` (the production `withRinging(createCall)` over a fake
+Notification class and fake windows: one notification per ring for a hidden, minimized, unfocused or closed window and none while
+the card is in front, Answer surfaces the window before the one answer, Decline is one hangup, a locked chat or screen is generic,
+quit latches the ringer off) and `test/call-ring-ui.test.mjs` (the shipped call card over the same ring). Neither can show what the
+OS draws or plays: the real notification, its buttons, its sound, the lock-screen preview, Focus / Do Not Disturb and a really
+absent process are only observed here. Known limits: the separate call window (MSGR-15.11-DESKTOP) and the tray icon
+(MSGR-16.8-DESKTOP) are unbuilt, so Answer brings the workspace window forward; Windows notification buttons need an
+AppUserModelID or an installed shortcut and may be absent from a development run; Linux has no notification actions.
+
+Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account, a configured msgr-server
+with TURN (MSGR-8.1-SERVER), notifications allowed for the app in the OS, and a second device of a linked contact that can call.
+
+macOS:
+1. With the app focused, have the contact call. Expect the call card and no OS notification.
+2. Hide the app (Cmd+H), then minimize it, then focus another app, then close the window (it stays in the Dock), and have the
+   contact call each time. Expect ONE notification each time, reading the contact's name and "Incoming voice call" (or
+   "Incoming video call"), with Answer and Decline (they may sit under an Options menu), and the default sound once.
+3. Press Answer. Expect the workspace window to come to the front and focus (reopened if it was closed), the card to read
+   Connecting and the call to connect with the phone offline.
+4. Repeat 2 and press Decline. Expect the contact's phone to stop ringing once and the notification to go away.
+5. Repeat 2 and dismiss the notification. Expect the call to keep ringing on the contact's side until the 60 second timeout.
+6. Repeat 2 and let it ring out. Expect the notification to disappear at the timeout (the card says No answer).
+7. Lock the screen (or a protected or locked chat) and have the contact call. Expect only "Incoming voice call" with no name.
+7b. (MSGR-11.283-DESKTOP) With the window hidden, have the contact call so the named notification shows, then lock the screen while it
+   still shows. Expect it to be replaced within about 1 s by the generic "Incoming voice call" notification (no name, still Answer /
+   Decline on macOS and Windows), never two at once and never the name again after unlocking; the default sound may play once more.
+8. Quit the app and have the contact call. Expect no notification: no push wake.
+
+Windows: repeat 2 to 5 with the window minimized and with another app focused; note whether Answer and Decline appear (they
+need an AppUserModelID or an installed shortcut: a named gap) and record what the toast offers.
+
+Linux: repeat 2 with the window hidden. Expect one notification without buttons; clicking it should bring the window forward to
+the card, whose Accept and Decline answer or decline.
 
 Record the date, OS and result here, then change the status to PASSED or FAILED.
 
@@ -226,3 +351,30 @@ group, a PNG with transparency, a JPEG with GPS Exif and an iPhone HEIC photo.
 Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no artboard
 draws a group photo (it fills the avatar's own box) and the suspected 45-day expiry of the relay's attachment (an expired
 blob shows initials; it is not re-uploaded).
+
+## MSGR-15.15-DESKTOP — Call history, with a phone
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
+
+Every call is recorded exactly once on THIS computer (its own sealed record; account sync does not carry call history, so the list
+is per computer and the phone keeps its own). The automated proof is `test/call-history.test.mjs` / `test/call-history-clear.test.mjs`
+(the production call machine, history service, system-row writer and real encrypted store over a fake clock, timers and sealed
+steps), `test/call-history-capability.test.mjs` (the production dispatcher) and `test/call-history-ui.test.mjs` (the shipped
+script over a fake DOM). They cannot show a real two-party call, what the OS draws or the measured layout of the Calls column
+(no measured Electron layout of the column exists yet: it needs the Electron runtime and a GUI session, so the column's box, its 64 px rows and the
+centred 13 px system row are observed here, and the layout evidence stays incomplete).
+
+Set up: a built app linked to a test account, a configured msgr-server with TURN, and a linked contact's phone (msgr-ios).
+1. Place a voice call from the phone, answer it on the computer, talk for about a minute, hang up. Open the rail's Calls entry.
+   Expect ONE row for the contact reading "Incoming voice call · 1:0x", and no system row in the conversation.
+2. Call again and press Decline: ONE row "Incoming voice call · Declined". Call and let it ring out (60 s) or have the caller hang
+   up first: ONE row "Missed voice call" and ONE centred muted "Missed voice call" row in the conversation, the chat moved up.
+3. Place a call from the computer, have the phone decline or not answer: ONE row each ("Busy" / "No answer"), none duplicated.
+4. Quit the app, have the phone call (it cannot ring), reopen it: a call older than a minute becomes ONE missed row once.
+5. Activate a missed row: the chat opens at its "Missed voice call" row; any other row opens the conversation.
+6. Set the chat's timer, miss a call, wait past it: the row and the system row go. Delete the chat: its calls go. Unlink and relink:
+   the Calls column is empty.
+7. Compare the phone's own history: it records its own calls separately (no convergence is claimed).
+
+Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no Calls-list artboard
+(the column reuses the chat row vocabulary), the chat row preview does not show "Missed voice call" (it shows the draft only).

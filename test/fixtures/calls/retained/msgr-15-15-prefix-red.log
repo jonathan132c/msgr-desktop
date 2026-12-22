@@ -1,0 +1,270 @@
+# MSGR-15.15-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: ed97282fb7eff56030acce6b6e8848769a25cb74 (git archive), overlaid with ONLY these test files: test/call-history.test.mjs, test/call-history-clear.test.mjs, test/fixtures/calls/history.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-15\.15  test/call-history.test.mjs test/call-history-clear.test.mjs   (exit 1)
+# Red set (15, each an ERR_ASSERTION, none cancelled): MSGR-15.15 AC1a; MSGR-15.15 AC1b; MSGR-15.15 AC1c; MSGR-15.15 AC1d; MSGR-15.15 AC1e; MSGR-15.15 AC1f; MSGR-15.15 AC1g; MSGR-15.15 AC1i; MSGR-15.15 AC1j; MSGR-15.15 AC2d; MSGR-15.15 AC2e; MSGR-15.15 AC2f; MSGR-15.15 AC2g; MSGR-15.15 AC2h; MSGR-15.15 AC2i.
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-15-15.mjs.
+✖ MSGR-15.15 AC2f TIMER EXPIRY: the missed row and the entry carry the chat timer; both leave at read time, the sweep tombstones them, and a re-delivered offer records nothing; a chat without a timer keeps its call (2.94925ms)
+✖ MSGR-15.15 AC2g LOCAL DELETION: deleting a chat (this device only) drops its calls inside the journalled purge and keeps their callIds; other chats are untouched (1.396042ms)
+✖ MSGR-15.15 AC2h Delete for me of the missed system row removes only that row: the entry stays and opens the conversation (1.849ms)
+✖ MSGR-15.15 AC2i UNLINK: ending a ringing call records nothing; the store wipe takes the history; the relinked store knows no old call (1.017042ms)
+✖ MSGR-15.15 AC1a a COMPLETED call yields one history entry with its duration and no system row; a failure before media is failed, not completed (3.44275ms)
+✖ MSGR-15.15 AC1b a DECLINED call (this side stopped it while ringing) is one entry, one hangup on the wire, no system row (1.33475ms)
+✖ MSGR-15.15 AC1c a MISSED call by ring TIMER expiry is one entry AND one missed-call system row; nothing is sent (1.055834ms)
+✖ MSGR-15.15 AC1d a MISSED call by the PEER stopping first is one entry and one row; nothing is sent (1.392666ms)
+✖ MSGR-15.15 AC1e a STALE offer is a missed call: no ring, no busy, no media leg, ONE entry and ONE row dated at the envelope (0.809625ms)
+✖ MSGR-15.15 AC1f a DUPLICATED invite of a call already ended does not ring, busy or record again (2.790458ms)
+✖ MSGR-15.15 AC1g a duplicated invite while the call still rings is ignored; AC1h an invite of a recorded call sends no busy during another call (0.84025ms)
+✖ MSGR-15.15 AC1i a RESTART does not duplicate: the replayed offer finds its entry; a write interrupted before the commit completes on replay with one row (0.944459ms)
+✖ MSGR-15.15 AC1j multi-device: the same offer delivered on the live socket AND by the inbox replay is ONE entry; AC1k / AC1l nothing syncs call history (0.625708ms)
+✖ MSGR-15.15 AC2d the history stays ENCRYPTED at rest, decodes through the store, and an off-schema record fails closed and is never overwritten (0.801459ms)
+✖ MSGR-15.15 AC2e nothing logs a callId, aci, name or SDP during the whole flow (0.739166ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 0
+ℹ fail 15
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 101.221333
+
+✖ failing tests:
+
+test at test/call-history-clear.test.mjs:32:1
+✖ MSGR-15.15 AC2f TIMER EXPIRY: the missed row and the entry carry the chat timer; both leave at read time, the sweep tombstones them, and a re-delivered offer records nothing; a chat without a timer keeps its call (2.94925ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history-clear.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history-clear.test.mjs:33:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history-clear.test.mjs:52:1
+✖ MSGR-15.15 AC2g LOCAL DELETION: deleting a chat (this device only) drops its calls inside the journalled purge and keeps their callIds; other chats are untouched (1.396042ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history-clear.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history-clear.test.mjs:53:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history-clear.test.mjs:67:1
+✖ MSGR-15.15 AC2h Delete for me of the missed system row removes only that row: the entry stays and opens the conversation (1.849ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history-clear.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history-clear.test.mjs:68:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history-clear.test.mjs:76:1
+✖ MSGR-15.15 AC2i UNLINK: ending a ringing call records nothing; the store wipe takes the history; the relinked store knows no old call (1.017042ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history-clear.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history-clear.test.mjs:77:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:25:1
+✖ MSGR-15.15 AC1a a COMPLETED call yields one history entry with its duration and no system row; a failure before media is failed, not completed (3.44275ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:26:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:55:1
+✖ MSGR-15.15 AC1b a DECLINED call (this side stopped it while ringing) is one entry, one hangup on the wire, no system row (1.33475ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:56:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:65:1
+✖ MSGR-15.15 AC1c a MISSED call by ring TIMER expiry is one entry AND one missed-call system row; nothing is sent (1.055834ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:66:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:78:1
+✖ MSGR-15.15 AC1d a MISSED call by the PEER stopping first is one entry and one row; nothing is sent (1.392666ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:79:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:88:1
+✖ MSGR-15.15 AC1e a STALE offer is a missed call: no ring, no busy, no media leg, ONE entry and ONE row dated at the envelope (0.809625ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:89:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:103:1
+✖ MSGR-15.15 AC1f a DUPLICATED invite of a call already ended does not ring, busy or record again (2.790458ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:104:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:114:1
+✖ MSGR-15.15 AC1g a duplicated invite while the call still rings is ignored; AC1h an invite of a recorded call sends no busy during another call (0.84025ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:115:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:132:1
+✖ MSGR-15.15 AC1i a RESTART does not duplicate: the replayed offer finds its entry; a write interrupted before the commit completes on replay with one row (0.944459ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:133:41)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:157:1
+✖ MSGR-15.15 AC1j multi-device: the same offer delivered on the live socket AND by the inbox replay is ONE entry; AC1k / AC1l nothing syncs call history (0.625708ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:158:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:173:1
+✖ MSGR-15.15 AC2d the history stays ENCRYPTED at rest, decodes through the store, and an off-schema record fails closed and is never overwritten (0.801459ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:174:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-history.test.mjs:192:1
+✖ MSGR-15.15 AC2e nothing logs a callId, aci, name or SDP during the whole flow (0.739166ms)
+  AssertionError [ERR_ASSERTION]: dist/main/call-history.js exports createCallHistory (MSGR-15.15-DESKTOP)
+      at historyRig (file://<base>/test/fixtures/calls/history.mjs:26:10)
+      at async rigFor (file://<base>/test/call-history.test.mjs:18:15)
+      at async TestContext.<anonymous> (file://<base>/test/call-history.test.mjs:196:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

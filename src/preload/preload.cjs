@@ -65,7 +65,11 @@
 // call.status, call.place, call.accept, call.end, call.mute and call.peer place a voice call to a listed direct chat by its row ref,
 // answer / end / mute the one current call and show its state and peer: never an aci, call id, SDP, ICE candidate or key (MSGR-15.9-DESKTOP);
 // call.place and call.accept open the microphone, so invoke refuses them: only this preload's trusted listeners on #call-place /
-// #call-accept reach their routes call:trusted-place / call:trusted-accept.
+// #call-accept reach their routes call:trusted-place / call:trusted-accept. MSGR-15.10-DESKTOP: #call-video places a VIDEO call the same
+// way (call:trusted-place {ref, video: true}); call.camera and call.switchCamera (THIS call's camera: #call-camera, a row of #call-cameras)
+// open the camera, so only call:trusted-camera / call:trusted-switch-camera reach them; call.videoArea only reports a rectangle.
+// MSGR-15.11-DESKTOP: call.window {action: show | chat} is the main window banner's Return to call (and the call window's Back to chat); an
+// ordinary bridge call that only shows / focuses a window, never a trusted one. The call's own window has its OWN preload (call-window.cjs).
 // calls.devices, calls.device, calls.allow and calls.choose are Settings > Calls: the microphone, speaker and camera lists by opaque
 // per-launch refs, the in-context permission ask and the user's explicit choice (never a device ID; MSGR-15.14-DESKTOP); calls.allow
 // only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
@@ -106,20 +110,24 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'groups.members', 'groups.setRole', 'groups.remove', 'groups.setPermission', 'groups.leave', 'groups.disband',
   'groups.addCandidates', 'groups.addMembers',
   'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join', 'groups.avatar',
-  'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer',
+  'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer', 'call.camera', 'call.switchCamera', 'call.videoArea', 'call.window',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
   'screenshots.status', 'screenshots.set',
   'nicknames.status', 'nicknames.set',
   'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink', 'stories.video', 'stories.frame', 'stories.playback',
-  'stories.reply', 'stories.react']);
+  'stories.reply', 'stories.react', 'callHistory.status', 'callHistory.row']);
 // The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.
-const trustedOnly = Object.freeze(['voice.recordStart', 'call.place', 'call.accept']);
+// MSGR-15.10-DESKTOP: call.camera and call.switchCamera open the camera, so they are reached the same way (call:trusted-camera /
+// call:trusted-switch-camera); call.videoArea only reports a rectangle and rides the ordinary bridge.
+const trustedOnly = Object.freeze(['voice.recordStart', 'call.place', 'call.accept', 'call.camera', 'call.switchCamera']);
 // calls.allow (the OS camera / microphone consent) leaves only on its private route, once, for the kind whose Choose button the
 // user's own trusted click (seen here first, in the capture phase) pressed while its picker was closed, within a second of it.
 let callsGesture = { kind: '', at: 0 };
 document.addEventListener('click', (event) => {
-  const kind = /^calls-(microphone|speaker|camera)-choose$/.exec(event.isTrusted ? event.target?.id ?? '' : '')?.[1] ?? '';
+  // Settings > Calls' Choose buttons, and (MSGR-15.10-DESKTOP) the call card's Choose camera (the in-context camera consent).
+  const found = /^(?:calls-(microphone|speaker|camera)-choose|call-(camera)-choose)$/.exec(event.isTrusted ? event.target?.id ?? '' : '');
+  const kind = found?.[1] ?? found?.[2] ?? '';
   callsGesture = kind && event.target.getAttribute('aria-expanded') !== 'true' ? { kind, at: Date.now() } : { kind: '', at: 0 };
 }, true);
 const allowCalls = (payload) => {
@@ -162,17 +170,37 @@ function bindCalls() {
   const panel = document.getElementById('call-panel'), rows = document.getElementById('chat-rows');
   if (!place || !accept || !panel || !rows) return;
   const answered = (control) => () => control.dispatchEvent(new Event('call-trusted'));
-  trustedActivation(place, () => {
+  // Call and Video call: the workspace's selected DIRECT row; each sends ONE route, `video` telling which (MSGR-15.10-DESKTOP).
+  const placeFrom = (control, video) => () => {
     if (document.body.dataset.view !== 'workspace') return;
     const selected = Array.from(rows.children).find((row) => row.getAttribute('aria-selected') === 'true');
     const ref = selected?.dataset.ref;
     if (selected?.dataset.kind !== 'direct' || !/^[0-9a-f]{32}$/.test(ref || '')) return;
-    void ipcRenderer.invoke('call:trusted-place', { ref }).then(answered(place), answered(place));
-  });
+    void ipcRenderer.invoke('call:trusted-place', { ref, video }).then(answered(control), answered(control));
+  };
+  trustedActivation(place, placeFrom(place, false));
+  const placeVideo = document.getElementById('call-video');
+  if (placeVideo) trustedActivation(placeVideo, placeFrom(placeVideo, true));
   trustedActivation(accept, () => {
     if (panel.hidden) return;
     void ipcRenderer.invoke('call:trusted-accept', {}).then(answered(accept), answered(accept));
   });
+  // MSGR-15.10-DESKTOP: THIS call's camera: the toggle and a row of the call card's camera list; one route each, one trusted press.
+  const camera = document.getElementById('call-camera'), cameras = document.getElementById('call-cameras');
+  if (camera) trustedActivation(camera, () => {
+    if (panel.hidden) return;
+    void ipcRenderer.invoke('call:trusted-camera', { on: camera.dataset.camera !== 'on' }).then(answered(camera), answered(camera));
+  });
+  if (cameras) {
+    const pick = (event) => {
+      const row = event.target?.closest?.('.call-camera-option');
+      const ref = row?.dataset.ref;
+      if (!event.isTrusted || !row || !cameras.contains(row) || !/^[0-9a-f]{32}$/.test(ref || '') || panel.hidden || document.hidden) return;
+      void ipcRenderer.invoke('call:trusted-switch-camera', { ref }).then(answered(cameras), answered(cameras));
+    };
+    cameras.addEventListener('click', pick, true);
+    cameras.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') pick(event); }, true);
+  }
 }
 
 // This IPC route is reachable only from the isolated preload's listener on the shipped control.

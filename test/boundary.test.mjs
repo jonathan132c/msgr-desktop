@@ -77,6 +77,7 @@ import { createVoiceRecorder } from '../dist/main/voice-record.js';
 import { callDevicesBoundary } from '../dist/main/call-devices-boundary.js'; // MSGR-15.14-DESKTOP
 import { screenshotBoundary } from '../dist/main/screenshot-boundary.js'; // MSGR-33.11-DESKTOP
 import { nicknameBoundary } from '../dist/main/nickname-boundary.js'; // MSGR-18.6-DESKTOP
+import { callHistoryBoundary } from '../dist/main/call-history-boundary.js'; // MSGR-15.15-DESKTOP
 import { createCallDevices } from '../dist/main/call-devices.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
@@ -214,8 +215,16 @@ test('MSGR-15.9-DESKTOP: on an unlinked computer call.status is unlinked, place 
   const entry = 'file:///app/dist/renderer/index.html';
   // trustedCall: call.place / call.accept as the preload's trusted routes deliver them (calls-capability.test.mjs pins the refusal).
   const call = (channel, payload) => dispatchCapability(callHandlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall: true });
-  assert.deepEqual(await call('call.status', {}), { schemaVersion: 1, state: 'unlinked', reason: '', incoming: false, muted: false, ringback: false, revision: 0 });
-  assert.deepEqual(await call('call.place', { ref: 'a'.repeat(32) }), { schemaVersion: 1, placed: false, state: 'unlinked' });
+  assert.deepEqual(await call('call.status', {}), { schemaVersion: 1, state: 'unlinked', reason: '', incoming: false, muted: false, ringback: false, revision: 0, video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'none' });
+  assert.deepEqual(await call('call.place', { ref: 'a'.repeat(32), video: false }), { schemaVersion: 1, placed: false, state: 'unlinked' });
+  // MSGR-15.10-DESKTOP: no call service = nothing to place, switch or draw; a malformed ref or rectangle refuses whole.
+  assert.deepEqual(await call('call.place', { ref: 'a'.repeat(32), video: true }), { schemaVersion: 1, placed: false, state: 'unlinked' });
+  assert.deepEqual(await call('call.camera', { on: true }), { schemaVersion: 1, done: false, camera: 'off' });
+  assert.deepEqual(await call('call.switchCamera', { ref: 'b'.repeat(32) }), { schemaVersion: 1, done: false, camera: 'off' });
+  assert.deepEqual(await call('call.videoArea', { x: 0, y: 0, width: 320, height: 240 }), { schemaVersion: 1, done: false });
+  for (const [channel, payload] of [['call.switchCamera', { ref: 'nope' }], ['call.videoArea', { x: -1, y: 0, width: 1, height: 1 }], ['call.videoArea', { x: 0, y: 0, width: 1.5, height: 1 }]]) {
+    await assert.rejects(call(channel, payload), /capability refused/, channel);
+  }
   assert.deepEqual(await call('call.accept', {}), { schemaVersion: 1, accepted: false, state: 'unlinked' });
   assert.deepEqual(await call('call.end', {}), { schemaVersion: 1, done: false, state: 'unlinked' });
   assert.deepEqual(await call('call.mute', { on: true }), { schemaVersion: 1, done: false, muted: false });
@@ -338,6 +347,7 @@ test('the boundary tables and inline disband handlers cover the capability regis
       acquire: () => ({ dispose: () => undefined }), timer: () => () => undefined }), () => false),
     screenshotBoundary(() => null), // MSGR-33.11-DESKTOP: screenshots.status / screenshots.set
     nicknameBoundary(() => null), // MSGR-18.6-DESKTOP: nicknames.status / nicknames.set
+    callHistoryBoundary(() => null), // MSGR-15.15-DESKTOP: callHistory.status / callHistory.row
     storyPickHandlers, // MSGR-23.21-DESKTOP: stories.pickMedia / mediaPreview / dropMedia (story-media-pick.ts)
     storyViewerHandlers].map((table) => Object.keys(table)); // MSGR-23.13-DESKTOP: the story viewer
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
