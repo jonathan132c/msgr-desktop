@@ -1,0 +1,461 @@
+# MSGR-11.282-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 423bc3a (git archive), overlaid with ONLY these test files: test/call-video-nits.test.mjs, test/fixtures/calls/call-ui.mjs, test/fixtures/calls/call-window-ui.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-11\.282 N test/call-video-nits.test.mjs   (exit 1)
+# Red set (16, each an ERR_ASSERTION, none cancelled): MSGR-11.282 N1a; MSGR-11.282 N2a; MSGR-11.282 N2b; MSGR-11.282 N2c; MSGR-11.282 N2e; MSGR-11.282 N3a; MSGR-11.282 N3b; MSGR-11.282 N3c; MSGR-11.282 N4a; MSGR-11.282 N4b; MSGR-11.282 N4c; MSGR-11.282 N5a; MSGR-11.282 N5b; MSGR-11.282 N5c; MSGR-11.282 N6a; MSGR-11.282 N6b.
+# Outside the red set, green before and after: N1b (the view is added to the call window only), N1c (call-compose wires the call window), N2d (no setBorderRadius: still shown), N3d (two cameras still open the list), N4d (the open list still closes), N6c (the resolved max-height).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-11-282.mjs.
+✖ MSGR-11.282 N1a the media host names the CALL window and carries the nit 1 note (the stale "current main window" text is gone) (2.603125ms)
+✔ MSGR-11.282 N1b regression guard: the view is added to the CALL window only; with no call window nothing is attached and nothing is shown (1.284209ms)
+✔ MSGR-11.282 N1c regression guard: call-compose wires the media host to the call window, never to the workspace window port (0.413791ms)
+✖ MSGR-11.282 N2a the view is rounded to the call area radius BEFORE it is first shown (0.264542ms)
+✖ MSGR-11.282 N2b the radius follows the zoom and is not re-sent while it is unchanged (0.281666ms)
+✖ MSGR-11.282 N2c main's radius is the resolved call-window.css --cw-tile-radius of the .cw-video-area it covers (0.154333ms)
+✔ MSGR-11.282 N2d regression guard: an Electron whose view lacks setBorderRadius still gets its bounds and is shown, with nothing thrown (0.090791ms)
+✖ MSGR-11.282 N2e the reason the corners are cut is recorded at .call-video-area (3.751458ms)
+✖ MSGR-11.282 N3a call window: a refused consent leaves the list closed, focus on Choose camera, and says why once (denied / protected / unasked) (4.916708ms)
+✖ MSGR-11.282 N3b call window: an empty listing (ready with 0 cameras, every row found:false, calls.devices throwing) stays closed and says "unavailable" (1.740166ms)
+✖ MSGR-11.282 N3c call card: the same closed outcomes (refused consent, no cameras) (3.524584ms)
+✔ MSGR-11.282 N3d regression guard: with two cameras both pages still open two options, aria-expanded true and focus inside the list (4.342166ms)
+✖ MSGR-11.282 N4a call window: two trusted clicks while the consent is pending start ONE listing, marked aria-busy until it settles (1.330958ms)
+✖ MSGR-11.282 N4b call card: two trusted clicks while the consent is pending start ONE listing, marked aria-busy until it settles (1.310875ms)
+✖ MSGR-11.282 N4c call window: a call that leaves media while the listing is pending never has its list opened by the late answer (1.391875ms)
+✔ MSGR-11.282 N4d regression guard: after the flight, a click on the open list's Choose camera closes it as before, on both pages (3.603458ms)
+✖ MSGR-11.282 N5a the focus ring is a border of the width --call-focus-ring in --color-text, in every theme (0.184292ms)
+✖ MSGR-11.282 N5b --call-focus-ring equals the workspace's --ws-focus-ring (the media host loads only tokens.css and call.css) (0.067875ms)
+✖ MSGR-11.282 N5c the ring lies inside the tile: ::after is absolutely positioned at inset 0 and no positive outline-offset remains (0.159083ms)
+✖ MSGR-11.282 N6a the max-height is the named gap --call-video-max-height, with its source recorded, and the rule uses it (0.922125ms)
+✖ MSGR-11.282 N6b --call-video-max-height is main's maxVideoHeight (22.5 x 16 = 360 px) (0.083709ms)
+✔ MSGR-11.282 N6c regression guard: the video area's resolved max-height is still 22.5rem (2.382167ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 6
+ℹ fail 16
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 134.936959
+
+✖ failing tests:
+
+test at test/call-video-nits.test.mjs:59:1
+✖ MSGR-11.282 N1a the media host names the CALL window and carries the nit 1 note (the stale "current main window" text is gone) (2.603125ms)
+  AssertionError [ERR_ASSERTION]: the nit 1 note sits where the view is attached
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:61:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:87:1
+✖ MSGR-11.282 N2a the view is rounded to the call area radius BEFORE it is first shown (0.264542ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== 24
+  
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:91:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 24,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:99:1
+✖ MSGR-11.282 N2b the radius follows the zoom and is not re-sent while it is unchanged (0.281666ms)
+  AssertionError [ERR_ASSERTION]: two polls at zoom 1: one native call
+  + actual - expected
+  
+  + []
+  - [
+  -   24
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:103:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 24 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:110:1
+✖ MSGR-11.282 N2c main's radius is the resolved call-window.css --cw-tile-radius of the .cw-video-area it covers (0.154333ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== 24
+  
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:114:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 24,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:126:1
+✖ MSGR-11.282 N2e the reason the corners are cut is recorded at .call-video-area (3.751458ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(css.includes('MSGR-11.282-DESKTOP nit 2'))
+  
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:128:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:173:1
+✖ MSGR-11.282 N3a call window: a refused consent leaves the list closed, focus on Choose camera, and says why once (denied / protected / unasked) (4.916708ms)
+  AssertionError [ERR_ASSERTION]: window {"allow":"refuse","cameraState":"denied","cameras":0}
+  + actual - expected
+  
+    {
+      busy: null,
+  +   expanded: 'true',
+  -   expanded: 'false',
+      focusOnChoose: true,
+  +   listHidden: false,
+  +   live: 'On call'
+  -   listHidden: true,
+  -   live: 'Camera access is off. Allow it in your system settings; the call goes on.'
+    }
+  
+      at refusedCase (file://<base>/test/call-video-nits.test.mjs:169:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:174:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { listHidden: false, expanded: 'true', live: 'On call', focusOnChoose: true, busy: null },
+    expected: { listHidden: true, expanded: 'false', live: 'Camera access is off. Allow it in your system settings; the call goes on.', focusOnChoose: true, busy: null },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:179:1
+✖ MSGR-11.282 N3b call window: an empty listing (ready with 0 cameras, every row found:false, calls.devices throwing) stays closed and says "unavailable" (1.740166ms)
+  AssertionError [ERR_ASSERTION]: window {"cameraState":"ready","cameras":0}
+  + actual - expected
+  
+    {
+      busy: null,
+  +   expanded: 'true',
+  -   expanded: 'false',
+      focusOnChoose: true,
+  +   listHidden: false,
+  +   live: 'On call'
+  -   listHidden: true,
+  -   live: 'Camera unavailable; the call goes on.'
+    }
+  
+      at refusedCase (file://<base>/test/call-video-nits.test.mjs:169:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:180:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { listHidden: false, expanded: 'true', live: 'On call', focusOnChoose: true, busy: null },
+    expected: { listHidden: true, expanded: 'false', live: 'Camera unavailable; the call goes on.', focusOnChoose: true, busy: null },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:185:1
+✖ MSGR-11.282 N3c call card: the same closed outcomes (refused consent, no cameras) (3.524584ms)
+  AssertionError [ERR_ASSERTION]: card {"allow":"refuse","cameraState":"denied","cameras":0}
+  + actual - expected
+  
+    {
+      busy: null,
+  +   expanded: 'true',
+  -   expanded: 'false',
+      focusOnChoose: true,
+  +   listHidden: false,
+  +   live: 'On call'
+  -   listHidden: true,
+  -   live: 'Camera access is off. Allow it in your system settings; the call goes on.'
+    }
+  
+      at refusedCase (file://<base>/test/call-video-nits.test.mjs:169:10)
+      at async TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:186:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { listHidden: false, expanded: 'true', live: 'On call', focusOnChoose: true, busy: null },
+    expected: { listHidden: true, expanded: 'false', live: 'Camera access is off. Allow it in your system settings; the call goes on.', focusOnChoose: true, busy: null },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:217:1
+✖ MSGR-11.282 N4a call window: two trusted clicks while the consent is pending start ONE listing, marked aria-busy until it settles (1.330958ms)
+  AssertionError [ERR_ASSERTION]: window: ONE calls.allow (one OS consent) for two trusted clicks in flight
+  
+  2 !== 1
+  
+      at singleFlight (file://<base>/test/call-video-nits.test.mjs:208:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:218:1
+✖ MSGR-11.282 N4b call card: two trusted clicks while the consent is pending start ONE listing, marked aria-busy until it settles (1.310875ms)
+  AssertionError [ERR_ASSERTION]: card: ONE calls.allow (one OS consent) for two trusted clicks in flight
+  
+  2 !== 1
+  
+      at singleFlight (file://<base>/test/call-video-nits.test.mjs:208:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:220:1
+✖ MSGR-11.282 N4c call window: a call that leaves media while the listing is pending never has its list opened by the late answer (1.391875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 'true'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:224:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'true',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:250:1
+✖ MSGR-11.282 N5a the focus ring is a border of the width --call-focus-ring in --color-text, in every theme (0.184292ms)
+  AssertionError [ERR_ASSERTION]: .call-self:focus-visible::after declares the ring
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:252:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:260:1
+✖ MSGR-11.282 N5b --call-focus-ring equals the workspace's --ws-focus-ring (the media host loads only tokens.css and call.css) (0.067875ms)
+  AssertionError [ERR_ASSERTION]: --call-focus-ring is declared
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:262:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:266:1
+✖ MSGR-11.282 N5c the ring lies inside the tile: ::after is absolutely positioned at inset 0 and no positive outline-offset remains (0.159083ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'absolute'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:267:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'absolute',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:274:1
+✖ MSGR-11.282 N6a the max-height is the named gap --call-video-max-height, with its source recorded, and the rule uses it (0.922125ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /--call-video-max-height:\s*22\.5rem;\s*\/\*[^*]*maxVideoHeight/. Input:
+  
+  "/* MSGR-15.9-DESKTOP: the voice call card's ONE theme file. Every value is a tokens.css var() or a named reference value below.\n" +
+    "   Named gap: the board has no DesktopCall artboard (the call screen is MSGR-15.11-DESKTOP's export), so the card is laid out as the\n" +
+    "   board's nearest desktop card, DesktopInAppNotification.dc.html's toast (the generated --toast-* tokens: inset, width, radius,\n" +
+    '   border, padding, shadow, avatar; z-index 3 with the call card early in body, as #toasts: above the details slide-over, under the\n' +
+    "   viewer and menus), with Desktop.dc.html's conversation header vocabulary: the 44 px header controls with the 15 px control radius\n" +
+    '   (Desktop.dc.html:60-61, --radius-control), the 17 px / 600 peer name and the 13 px muted state line (Desktop.dc.html:56-57). The\n' +
+    "   header's Call control (#call-place) is the artboard's accent call button itself (Desktop.dc.html:60, workspace.css\n" +
+    '   .button-accent, its disabled look workspace.css .button-accent:disabled); End is the destructive warn fade (tokens.css\n' +
+    "   --color-warn-fade, the iOS call's End); a resting Mute rests on --color-neutral-fade (MSGR-27.6-DESKTOP) and a pressed Mute takes the\n" +
+    '   accent fade with its on-accent ink (MSGR-27.16-DESKTOP; far from the neutral fade in both themes, so a sighted user sees Mute is on)\n' +
+    "   plus a check glyph (MSGR-11.272-DESKTOP nit 2); the ended card's Close rests on the neutral fade (nit 3). */\n" +
+    ':root {\n' +
+    '  --call-name-size: 1.0625rem;  /* Desktop.dc.html:56 the header title (17 px at the 16 px base, so it follows the OS text size) */\n' +
+    '  --call-state-size: 0.8125rem; /* Desktop.dc.html:57 the header subtitle (13 px at the 16 px base) */\n' +
+    '  --call-name-weight: 600;  /* Desktop.dc.html:56 */\n' +
+    '  --call-text-gap: 1px;     /* Desktop.dc.html:55 the header title column */\n' +
+    '}\n' +
+    '.call-panel { position: fixed; z-index: 3; top: var(--toast-inset); left: 50%; transform: translateX(-50%); width: min(var(--toast-width), calc(100vw - 2 * var(--toast-inset)));\n' +
+    '  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--toast-padding); border: var(--toast-border) solid var(--color-line);\n' +
+    '  border-radius: var(--toast-radius); background: var(--color-surface); color: var(--color-text); box-shadow: var(--toast-shadow); font-family: var(--font-body); }\n' +
+    "/* Never over the #toasts column (top right: --toast-width 360 px at --toast-inset 16 px, toasts.css). Centred, the card's right edge\n" +
+    "   W/2 + 180 clears the column's left edge W - 376 only from W = 1112 px; narrower, the card takes the top LEFT corner (clear while\n" +
+    '   2 x 360 + 3 x 16 = 768 px fit), and below that the bottom left corner. Media queries take no var(): the breakpoints are these sums. */\n' +
+    '@media (max-width: 1111px) { .call-panel { left: var(--toast-inset); transform: none; } }\n' +
+    '@media (max-width: 767px) { .call-panel { top: auto; bottom: var(--toast-inset); } }\n' +
+    '.call-panel[hidden], .call-place[hidden], .call-panel [hidden] { display: none; }\n' +
+    '.call-avatar { width: var(--toast-avatar-size); height: var(--toast-avatar-size); flex-shrink: 0; border-radius: var(--toast-avatar-radius); overflow: hidden;\n' +
+    '  display: flex; align-items: center; justify-content: center; background: var(--color-raised); color: var(--color-text); font-weight: var(--call-name-weight); }\n' +
+    '.call-picture { width: 100%; height: 100%; object-fit: cover; }\n' +
+    "/* The avatar and the peer's name and state share the first row (the name keeps a real minimum, never a few letters); the actions\n" +
+    '   (Mute microphone and End, or Accept and Decline) always take their own row, right-aligned, as the card wraps. */\n' +
+    '.call-text { flex: 1 1 8rem; min-width: 0; display: flex; flex-direction: column; gap: var(--call-text-gap); }\n' +
+    '.call-peer { font-weight: var(--call-name-weight); font-size: var(--call-name-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n' +
+    '.call-state { font-size: var(--call-state-size); color: var(--color-muted); }\n' +
+    '.call-actions { display: flex; flex: 1 0 100%; justify-content: flex-end; gap: var(--space-2); }\n' +
+    '.call-button { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-control);\n' +
+    '  background: var(--color-neutral-fade); color: var(--color-text); font: inherit; font-weight: var(--call-name-weight); cursor: pointer; }\n' +
+    '.call-button[aria-pressed="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }\n' +
+    '/* MSGR-11.272-DESKTOP nit 2: colour alone must not say "muted" (WCAG 1.4.1), so a pressed Mute also shows a check glyph. Named gap: no\n' +
+    '   DesktopCall artboard draws it, so it is the platform check mark (U+2713) and no token value is invented. The CSS alt text is empty:\n' +
+    '   the accessible name stays the ONE fixed "Mute microphone" and aria-pressed alone carries the state (call.js). press.css owns ::after. */\n' +
+    '.call-button[aria-pressed="true"]::before { content: "\\2713" / ""; margin-inline-end: var(--space-1); }\n' +
+    '.call-end { background: var(--color-warn-fade); color: var(--color-on-warn); }\n' +
+    `/* MSGR-11.272-DESKTOP nit 3: the ended card's button reads Close (call.js writes data-state="ended"): dismissing is not destructive, so it\n` +
+    '   rests on the neutral fade of a resting .call-button, not the warn fade. End and Decline keep the warn fade. */\n' +
+    '.call-panel[data-state="ended"] .call-end { background: var(--color-neutral-fade); color: var(--color-text); }\n' +
+    '.call-place { flex-shrink: 0; }\n' +
+    "/* The always-present polite status region: read, never seen (clipped, as the workspace's other live regions). */\n" +
+    '.call-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }\n' +
+    '\n' +
+    '/* MSGR-15.10-DESKTOP: video. Named gap: Desktop.dc.html has no video artboard, so every value below is Call.dc.html (the phone call\n' +
+    '   screen) where it has one, else a named gap. The workspace card (#call-video-area) only RESERVES the region the private media host\n' +
+    '   (call-media.html, the same file) draws its video in over it; the host page IS the video area, so the self view, clamped to that\n' +
+    '   page, can never reach the controls, which sit below the area by flex order. Named gap: Call.dc.html:51-53 keeps the LOCAL "You" tile\n' +
+    `   with a "Camera off" badge; here the self view is a small draggable overlay on the peer's video, so it is hidden while this call's\n` +
+    "   camera is off (the card's #call-camera already reads Turn camera on) and the badge is drawn only for the peer. */\n" +
+    ':root {\n' +
+    '  --call-tile-radius: 22px;   /* Call.dc.html:30 the participant tile */\n' +
+    '  --call-badge-size: 0.8125rem; /* Call.dc.html:53 the "Camera off" badge text (13 px) */\n' +
+    '  --call-badge-height: 1.5rem;  /* Call.dc.html:53 (24 px) */\n' +
+    '  --call-badge-pad: 0.5rem;     /* Call.dc.html:53 (0 8 px) */\n' +
+    '  --call-badge-radius: 0.5rem;  /* Call.dc.html:53 (8 px) */\n' +
+    '  --call-badge-inset: 0.625rem; /* Call.dc.html:53 left / bottom (10 px) */\n' +
+    '  --call-badge-bg: rgba(10, 13, 14, 0.7); /* Call.dc.html:53; no token carries it yet: a named gap */\n' +
+    '  --call-badge-fg: var(--dark-color-text); /* Call.dc.html:53 the dark primary text: fixed in every theme, as its chip is */\n' +
+    '  --call-video-aspect: 4 / 3;   /* named gap: no desktop video artboard */\n' +
+    '  --call-self-width: 6.5rem;    /* named gap: the self view (104 px at the 16 px base) */\n' +
+    '  --call-self-ratio: 3 / 4;     /* named gap */\n' +
+    '  --call-self-radius: 0.875rem; /* named gap: a smaller tile radius for the small self view */\n' +
+    '  --call-self-inset: 0.5rem;    /* Call.dc.html:28 the tile grid gap (8 px) */\n' +
+    '}\n' +
+    '.call-video[hidden], .call-camera[hidden], .call-camera-choose[hidden], .call-cameras[hidden], .call-video-area[hidden] { display: none; }\n' +
+    '.call-video-area { flex: 1 0 100%; box-sizing: border-box; aspect-ratio: var(--call-video-aspect); max-height: 22.5rem; border-radius: var(--call-tile-radius); background: var(--color-raised); }\n' +
+    '.call-cameras { flex: 1 0 100%; box-sizing: border-box; margin: 0; padding: var(--space-1); list-style: none; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); }\n' +
+    '.call-camera-option { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-control); cursor: pointer; }\n' +
+    '.call-camera-option[aria-selected="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }\n' +
+    '.call-camera-option:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }\n' +
+    '/* MSGR-15.11-DESKTOP: the return banner. Once the call has its own window (call.js sets data-mode="banner" from call.status `window`) the card is the\n' +
+    "   board's pinned-banner vocabulary, Desktop.dc.html:65-68 (one row: 44 px minimum height, 14 px radius, 0 14 px padding, 10 px gap, the surface fill) with\n" +
+    "   the peer, the state line and Return to call (the artboard's accent button, :60, workspace.css .button-accent). Mute, the camera and the video area\n" +
+    '   are hidden: that state lives in the call window alone. Named gap: the artboard has no call banner, only the pinned-message one. */\n' +
+    ':root {\n' +
+    '  --call-banner-radius: 0.875rem; /* Desktop.dc.html:65 (14 px) */\n' +
+    '  --call-banner-pad: 0.875rem;    /* Desktop.dc.html:65 (0 14 px) */\n' +
+    '  --call-banner-gap: 0.625rem;    /* Desktop.dc.html:65 (10 px) */\n' +
+    '}\n' +
+    '.call-panel[data-mode="banner"] { flex-wrap: nowrap; align-items: center; gap: var(--call-banner-gap); min-height: var(--size-control); padding: 0 var(--call-banner-pad);\n' +
+    '  border-radius: var(--call-banner-radius); background: var(--color-surface); }\n' +
+    '.call-panel[data-mode="banner"] .call-actions { flex: 0 0 auto; }\n' +
+    '.call-return { flex-shrink: 0; }\n' +
+    '/* The private media host page: the video area itself (a view over the workspace card). */\n' +
+    '.call-media-host { margin: 0; height: 100vh; overflow: hidden; background: var(--color-raised); color: var(--color-text); font-family: var(--font-body); }\n' +
+    '.call-stage { position: relative; width: 100%; height: 100%; }\n' +
+    '.call-stage ['... 1052 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:276:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '/* MSGR-15.9-DESKTOP: the voice call card\'s ONE theme file. Every value is a tokens.css var() or a named reference value below.\n   Named gap: the board has no DesktopCall artboard (the call screen is MSGR-15.11-DESKTOP\'s export), so the card is laid out as the\n   board\'s nearest desktop card, DesktopInAppNotification.dc.html\'s toast (the generated --toast-* tokens: inset, width, radius,\n   border, padding, shadow, avatar; z-index 3 with the call card early in body, as #toasts: above the details slide-over, under the\n   viewer and menus), with Desktop.dc.html\'s conversation header vocabulary: the 44 px header controls with the 15 px control radius\n   (Desktop.dc.html:60-61, --radius-control), the 17 px / 600 peer name and the 13 px muted state line (Desktop.dc.html:56-57). The\n   header\'s Call control (#call-place) is the artboard\'s accent call button itself (Desktop.dc.html:60, workspace.css\n   .button-accent, its disabled look workspace.css .button-accent:disabled); End is the destructive warn fade (tokens.css\n   --color-warn-fade, the iOS call\'s End); a resting Mute rests on --color-neutral-fade (MSGR-27.6-DESKTOP) and a pressed Mute takes the\n   accent fade with its on-accent ink (MSGR-27.16-DESKTOP; far from the neutral fade in both themes, so a sighted user sees Mute is on)\n   plus a check glyph (MSGR-11.272-DESKTOP nit 2); the ended card\'s Close rests on the neutral fade (nit 3). */\n:root {\n  --call-name-size: 1.0625rem;  /* Desktop.dc.html:56 the header title (17 px at the 16 px base, so it follows the OS text size) */\n  --call-state-size: 0.8125rem; /* Desktop.dc.html:57 the header subtitle (13 px at the 16 px base) */\n  --call-name-weight: 600;  /* Desktop.dc.html:56 */\n  --call-text-gap: 1px;     /* Desktop.dc.html:55 the header title column */\n}\n.call-panel { position: fixed; z-index: 3; top: var(--toast-inset); left: 50%; transform: translateX(-50%); width: min(var(--toast-width), calc(100vw - 2 * var(--toast-inset)));\n  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--toast-padding); border: var(--toast-border) solid var(--color-line);\n  border-radius: var(--toast-radius); background: var(--color-surface); color: var(--color-text); box-shadow: var(--toast-shadow); font-family: var(--font-body); }\n/* Never over the #toasts column (top right: --toast-width 360 px at --toast-inset 16 px, toasts.css). Centred, the card\'s right edge\n   W/2 + 180 clears the column\'s left edge W - 376 only from W = 1112 px; narrower, the card takes the top LEFT corner (clear while\n   2 x 360 + 3 x 16 = 768 px fit), and below that the bottom left corner. Media queries take no var(): the breakpoints are these sums. */\n@media (max-width: 1111px) { .call-panel { left: var(--toast-inset); transform: none; } }\n@media (max-width: 767px) { .call-panel { top: auto; bottom: var(--toast-inset); } }\n.call-panel[hidden], .call-place[hidden], .call-panel [hidden] { display: none; }\n.call-avatar { width: var(--toast-avatar-size); height: var(--toast-avatar-size); flex-shrink: 0; border-radius: var(--toast-avatar-radius); overflow: hidden;\n  display: flex; align-items: center; justify-content: center; background: var(--color-raised); color: var(--color-text); font-weight: var(--call-name-weight); }\n.call-picture { width: 100%; height: 100%; object-fit: cover; }\n/* The avatar and the peer\'s name and state share the first row (the name keeps a real minimum, never a few letters); the actions\n   (Mute microphone and End, or Accept and Decline) always take their own row, right-aligned, as the card wraps. */\n.call-text { flex: 1 1 8rem; min-width: 0; display: flex; flex-direction: column; gap: var(--call-text-gap); }\n.call-peer { font-weight: var(--call-name-weight); font-size: var(--call-name-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.call-state { font-size: var(--call-state-size); color: var(--color-muted); }\n.call-actions { display: flex; flex: 1 0 100%; justify-content: flex-end; gap: var(--space-2); }\n.call-button { min-width: var(--size-control); height: var(--size-control); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-control);\n  background: var(--color-neutral-fade); color: var(--color-text); font: inherit; font-weight: var(--call-name-weight); cursor: pointer; }\n.call-button[aria-pressed="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }\n/* MSGR-11.272-DESKTOP nit 2: colour alone must not say "muted" (WCAG 1.4.1), so a pressed Mute also shows a check glyph. Named gap: no\n   DesktopCall artboard draws it, so it is the platform check mark (U+2713) and no token value is invented. The CSS alt text is empty:\n   the accessible name stays the ONE fixed "Mute microphone" and aria-pressed alone carries the state (call.js). press.css owns ::after. */\n.call-button[aria-pressed="true"]::before { content: "\\2713" / ""; margin-inline-end: var(--space-1); }\n.call-end { background: var(--color-warn-fade); color: var(--color-on-warn); }\n/* MSGR-11.272-DESKTOP nit 3: the ended card\'s button reads Close (call.js writes data-state="ended"): dismissing is not destructive, so it\n   rests on the neutral fade of a resting .call-button, not the warn fade. End and Decline keep the warn fade. */\n.call-panel[data-state="ended"] .call-end { background: var(--color-neutral-fade); color: var(--color-text); }\n.call-place { flex-shrink: 0; }\n/* The always-present polite status region: read, never seen (clipped, as the workspace\'s other live regions). */\n.call-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }\n\n/* MSGR-15.10-DESKTOP: video. Named gap: Desktop.dc.html has no video artboard, so every value below is Call.dc.html (the phone call\n   screen) where it has one, else a named gap. The workspace card (#call-video-area) only RESERVES the region the private media host\n   (call-media.html, the same file) draws its video in over it; the host page IS the video area, so the self view, clamped to that\n   page, can never reach the controls, which sit below the area by flex order. Named gap: Call.dc.html:51-53 keeps the LOCAL "You" tile\n   with a "Camera off" badge; here the self view is a small draggable overlay on the peer\'s video, so it is hidden while this call\'s\n   camera is off (the card\'s #call-camera already reads Turn camera on) and the badge is drawn only for the peer. */\n:root {\n  --call-tile-radius: 22px;   /* Call.dc.html:30 the participant tile */\n  --call-badge-size: 0.8125rem; /* Call.dc.html:53 the "Camera off" badge text (13 px) */\n  --call-badge-height: 1.5rem;  /* Call.dc.html:53 (24 px) */\n  --call-badge-pad: 0.5rem;     /* Call.dc.html:53 (0 8 px) */\n  --call-badge-radius: 0.5rem;  /* Call.dc.html:53 (8 px) */\n  --call-badge-inset: 0.625rem; /* Call.dc.html:53 left / bottom (10 px) */\n  --call-badge-bg: rgba(10, 13, 14, 0.7); /* Call.dc.html:53; no token carries it yet: a named gap */\n  --call-badge-fg: var(--dark-color-text); /* Call.dc.html:53 the dark primary text: fixed in every theme, as its chip is */\n  --call-video-aspect: 4 / 3;   /* named gap: no desktop video artboard */\n  --call-self-width: 6.5rem;    /* named gap: the self view (104 px at the 16 px base) */\n  --call-self-ratio: 3 / 4;     /* named gap */\n  --call-self-radius: 0.875rem; /* named gap: a smaller tile radius for the small self view */\n  --call-self-inset: 0.5rem;    /* Call.dc.html:28 the tile grid gap (8 px) */\n}\n.call-video[hidden], .call-camera[hidden], .call-camera-choose[hidden], .call-cameras[hidden], .call-video-area[hidden] { display: none; }\n.call-video-area { flex: 1 0 100%; box-sizing: border-box; aspect-ratio: var(--call-video-aspect); max-height: 22.5rem; border-radius: var(--call-tile-radius); background: var(--color-raised); }\n.call-cameras { flex: 1 0 100%; box-sizing: border-box; margin: 0; padding: var(--space-1); list-style: none; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); }\n.call-camera-option { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-control); cursor: pointer; }\n.call-camera-option[aria-selected="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }\n.call-camera-option:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: calc(-1 * var(--ws-focus-ring)); }\n/* MSGR-15.11-DESKTOP: the return banner. Once the call has its own window (call.js sets data-mode="banner" from call.status `window`) the card is the\n   board\'s pinned-banner vocabulary, Desktop.dc.html:65-68 (one row: 44 px minimum height, 14 px radius, 0 14 px padding, 10 px gap, the surface fill) with\n   the peer, the state line and Return to call (the artboard\'s accent button, :60, workspace.css .button-accent). Mute, the camera and the video area\n   are hidden: that state lives in the call window alone. Named gap: the artboard has no call banner, only the pinned-message one. */\n:root {\n  --call-banner-radius: 0.875rem; /* Desktop.dc.html:65 (14 px) */\n  --call-banner-pad: 0.875rem;    /* Desktop.dc.html:65 (0 14 px) */\n  --call-banner-gap: 0.625rem;    /* Desktop.dc.html:65 (10 px) */\n}\n.call-panel[data-mode="banner"] { flex-wrap: nowrap; align-items: center; gap: var(--call-banner-gap); min-height: var(--size-control); padding: 0 var(--call-banner-pad);\n  border-radius: var(--call-banner-radius); background: var(--color-surface); }\n.call-panel[data-mode="banner"] .call-actions { flex: 0 0 auto; }\n.call-return { flex-shrink: 0; }\n/* The private media host page: the video area itself (a view over the workspace card). */\n.call-media-host { margin: 0; height: 100vh; overflow: hidden; background: var(--color-raised); color: var(--color-text); font-family: var(--font-body); }\n.call-stage { position: relative; width: 100%; height: 100%; }\n.call-stage ['... 1052 more characters,
+    expected: /--call-video-max-height:\s*22\.5rem;\s*\/\*[^*]*maxVideoHeight/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/call-video-nits.test.mjs:280:1
+✖ MSGR-11.282 N6b --call-video-max-height is main's maxVideoHeight (22.5 x 16 = 360 px) (0.083709ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  NaN !== 360
+  
+      at TestContext.<anonymous> (file://<base>/test/call-video-nits.test.mjs:282:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: NaN,
+    expected: 360,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -83,7 +83,9 @@ export async function loadCallUi({ invoke = null } = {}) {
   const row = (ref, kind) => { const r = dom.element('div', { role: 'option', 'aria-selected': 'false', 'data-ref': ref, 'data-kind': kind }); rows.appendChild(r); return r; };
   const select = async (r) => { for (const other of rows.children) other.setAttribute('aria-selected', String(other === r)); dom.dispatch(r, 'click', { isTrusted: true }); await idle('selected'); };
   /** A trusted click is a real one: the document hears the primary-button press and release on the node first (the preload's rule). */
-  const click = async (node, { untrusted = false } = {}) => {
+  // MSGR-11.282-DESKTOP: `settle: false` dispatches the whole click but does NOT wait for the bridge to go idle, so a second trusted click can land
+  // while a deferred answer (a pending calls.allow) is still in flight.
+  const click = async (node, { untrusted = false, settle = true } = {}) => {
     if (!untrusted) {
       for (const fn of preloadListeners.pointerdown ?? []) fn({ type: 'pointerdown', isTrusted: true, button: 0, composedPath: () => [node] });
       for (const fn of preloadListeners.pointerup ?? []) fn({ type: 'pointerup', isTrusted: true, button: 0, composedPath: () => [node] });
@@ -91,7 +93,7 @@ export async function loadCallUi({ invoke = null } = {}) {
     // The preload's own capture-phase click listener (the Choose gesture of calls.allow) hears a real click before the node does.
     if (!untrusted) for (const fn of preloadListeners.click ?? []) fn({ type: 'click', isTrusted: true, target: node });
     dom.dispatch(node, 'click', { isTrusted: !untrusted });
-    await idle('clicked');
+    if (settle) await idle('clicked');
   };
   const shows = () => ({ place: dom.visible(by('call-place')) ? (by('call-place').disabled ? 'disabled' : 'enabled') : 'hidden', panel: dom.visible(panel),
     peer: by('call-peer').textContent, initials: dom.visible(by('call-initials')) ? by('call-initials').textContent : null, picture: dom.visible(canvas),

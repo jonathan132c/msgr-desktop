@@ -63,16 +63,18 @@ export async function loadCallWindowUi({ invoke }) {
       await new Promise((resolve) => setImmediate(resolve));
     }
   })(), name);
-  const tick = async (name = 'poll') => { const due = timers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); await idle(name); };
+  // MSGR-11.282-DESKTOP: `settle: false` runs the due poll without waiting for the bridge to go idle (a deferred calls.allow may still be pending).
+  const tick = async (name = 'poll', { settle = true } = {}) => { const due = timers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); if (settle) await idle(name); };
   /** A trusted click is a real one: the document hears the primary-button press and release on the node first (the preload's rule). */
-  const click = async (node, { untrusted = false } = {}) => {
+  // MSGR-11.282-DESKTOP: `settle: false` dispatches the whole click but does NOT wait for the bridge to go idle (a deferred calls.allow may be pending).
+  const click = async (node, { untrusted = false, settle = true } = {}) => {
     if (!untrusted) {
       for (const fn of preloadListeners.pointerdown ?? []) fn({ type: 'pointerdown', isTrusted: true, button: 0, composedPath: () => [node] });
       for (const fn of preloadListeners.pointerup ?? []) fn({ type: 'pointerup', isTrusted: true, button: 0, composedPath: () => [node] });
       for (const fn of preloadListeners.click ?? []) fn({ type: 'click', isTrusted: true, target: node });
     }
     dom.dispatch(node, 'click', { isTrusted: !untrusted });
-    await idle('clicked');
+    if (settle) await idle('clicked');
   };
   const shows = () => ({ peer: by('call-peer').textContent, state: by('call-state').textContent, live: by('call-live').textContent, note: by('call-note').textContent,
     mute: { name: by('call-mute').getAttribute('aria-label'), pressed: by('call-mute').getAttribute('aria-pressed'), disabled: by('call-mute').disabled },

@@ -9,7 +9,7 @@ import { authorVerdict, layoutDigest, reportName, reportsDir as reportsBase, rep
 import { toastShots } from './layout/toasts.mjs';
 import { storyComposeVerdict, storyGroupsVerdict, storyListsVerdict, storyTabsVerdict } from './layout/story-compose.mjs';
 import { myStoryVerdict } from './layout/my-story.mjs';
-import { callVideoHeight, callVideoSceneOk, callVideoWidths, selfViewOk } from './layout/call-video.mjs';
+import { callVideoHeight, callVideoSceneOk, callVideoWidths, selfRingOk, selfViewOk } from './layout/call-video.mjs';
 import { digestDir } from './evidence-dir.mjs';
 import { accentFadeExpected, accentFadeShots, accentFadeVerdict } from './layout/accent-fade.mjs';
 import { callPlaceVisible, windowSize as callWindow } from './call-media/evidence.mjs';
@@ -43,6 +43,19 @@ test('MSGR-11.272 N2 / N3 callCardVerdict fails each regression it is meant to c
   assert.equal(callCardVerdict({ ...good, end: { ...good.end, inCall: { ...good.end.inCall, bg: neutral } } }).warn, false, 'End lost its warn fade');
   assert.equal(callCardVerdict(undefined).ok, false);
 });
+test('MSGR-11.282 N5e selfRingOk fails each regression it exists to catch, so the retained measurement pins something', () => {
+  const ring = [236, 238, 240], sentinel = [200, 60, 160];
+  const good = { tile: { x: 0, y: 0, width: 104, height: 139 }, focusVisible: true, ring, width: 2, sentinel, samples: { left: [236, 238, 240], top: [237, 238, 240], control: [201, 61, 160] } };
+  assert.equal(selfRingOk(good), true);
+  assert.equal(selfRingOk({ ...good, samples: { ...good.samples, left: sentinel } }), false, 'the ring painted UNDER the video: its sample is the video');
+  assert.equal(selfRingOk({ ...good, samples: { ...good.samples, top: sentinel } }), false, 'the top edge is the video too');
+  assert.equal(selfRingOk({ ...good, focusVisible: false }), false, 'not keyboard focused');
+  assert.equal(selfRingOk({ ...good, samples: { ...good.samples, control: [0, 0, 0] } }), false, 'the stream never painted: the control sample is not the video');
+  assert.equal(selfRingOk({ ...good, width: 3 }), false, 'a hardcoded or drifted width');
+  assert.equal(selfRingOk({ ...good, tile: { ...good.tile, x: -2 } }), false, 'the tile (and its ring) clipped by the page edge');
+  assert.equal(selfRingOk({ ...good, ring: sentinel }), false, 'a ring colour that cannot be told from the video');
+  assert.equal(selfRingOk(undefined), false);
+});
 for (const { name, report } of reports) {
   test(`${name}: a passing layout run of the pinned Electron for this ticket`, () => {
     assert.equal(report.ticket, ticket); assert.equal(name, reportName(report.platform, report.arch));
@@ -75,6 +88,10 @@ for (const { name, report } of reports) {
     assert.ok(rest.some((s) => s.rect.x !== first.rect.x) && rest.some((s) => s.rect.y !== first.rect.y));
     assert.equal(m.keys.nudge, 16);
     assert.deepEqual(m.page, { width: Math.round(report.measurements.callVideo[0].area.width), height: Math.round(report.measurements.callVideo[0].area.height) });
+  });
+  test(`MSGR-11.282 N5f ${name}: the measured self view ring (inside the page, in the text colour, over a playing video) re-derived from the retained report`, () => {
+    const m = report.measurements.selfRing;
+    assert.ok(selfRingOk(m), JSON.stringify(m));
   });
   test(`MSGR-11.272 N2 / N3 ${name}: the pressed Mute's check glyph and the ended Close's neutral fade re-derived from the measured call card`, () => {
     const m = report.measurements.callCard, verdict = callCardVerdict(m);

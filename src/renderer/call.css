@@ -68,9 +68,14 @@
   --call-self-ratio: 3 / 4;     /* named gap */
   --call-self-radius: 0.875rem; /* named gap: a smaller tile radius for the small self view */
   --call-self-inset: 0.5rem;    /* Call.dc.html:28 the tile grid gap (8 px) */
+  --call-video-max-height: 22.5rem; /* named gap: main's maxVideoHeight (call-media-electron.ts, 360 px at the 16 px base): the private host's view never draws taller */
+  --call-focus-ring: 2px;       /* workspace.css --ws-focus-ring (workspace.css:46): the media host page loads only tokens.css and call.css (mayCallMediaRequest) */
 }
 .call-video[hidden], .call-camera[hidden], .call-camera-choose[hidden], .call-cameras[hidden], .call-video-area[hidden] { display: none; }
-.call-video-area { flex: 1 0 100%; box-sizing: border-box; aspect-ratio: var(--call-video-aspect); max-height: 22.5rem; border-radius: var(--call-tile-radius); background: var(--color-raised); }
+/* MSGR-11.282-DESKTOP nit 2: since MSGR-15.11 the native view never draws over THIS workspace card; over the call window's area (call-window.css .cw-video-area) it
+   is rounded by View.setBorderRadius in call-media-electron.ts (callTileRadius), so its square corners no longer paint over the radius. The cut-out corners
+   still take clicks (harmless: the area under them is not interactive). */
+.call-video-area { flex: 1 0 100%; box-sizing: border-box; aspect-ratio: var(--call-video-aspect); max-height: var(--call-video-max-height); border-radius: var(--call-tile-radius); background: var(--color-raised); }
 .call-cameras { flex: 1 0 100%; box-sizing: border-box; margin: 0; padding: var(--space-1); list-style: none; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); }
 .call-camera-option { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-control); cursor: pointer; }
 .call-camera-option[aria-selected="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
@@ -97,5 +102,9 @@
   border-radius: var(--call-badge-radius); background: var(--call-badge-bg); color: var(--call-badge-fg); font-size: var(--call-badge-size); display: flex; align-items: center; }
 .call-self { position: absolute; right: var(--call-self-inset); bottom: var(--call-self-inset); width: var(--call-self-width); aspect-ratio: var(--call-self-ratio);
   overflow: hidden; border-radius: var(--call-self-radius); background: var(--color-raised); cursor: grab; touch-action: none; user-select: none; }
-.call-self:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+/* MSGR-11.282-DESKTOP nit 5: the ring is drawn INSIDE the tile, so the page edge (the tile is clamped to it) never clips it. An inset outline would be
+   hidden: the self <video> is transformed (scaleX(-1)), so it has its own paint layer, painted after its parent's outline; the positioned ::after comes
+   later in tree order and paints above the video. Measured by test/layout/call-video.mjs selfRingCheck. */
+.call-self:focus-visible { outline: none; }
+.call-self:focus-visible::after { content: ""; position: absolute; inset: 0; border: var(--call-focus-ring) solid var(--color-text); border-radius: inherit; pointer-events: none; }
 .call-self-view { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transform: scaleX(-1); }

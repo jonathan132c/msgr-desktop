@@ -96,7 +96,8 @@ test('MSGR-11.272 N2a a pressed Mute carries a visible check glyph with an empty
   const hit = declared('call.css', pressed, 'content');
   assert.ok(hit, 'call.css declares content on the pressed Mute\'s ::before');
   assert.equal(norm(hit.value), '"\\2713" / ""');
-  const withContent = componentRules.filter((r) => r.file === 'call.css' && r.decls.some((d) => d.prop === 'content'));
+  // MSGR-11.282-DESKTOP nit 5: the self view's focus ring (.call-self:focus-visible::after) is an EMPTY generated box (content: ""), not a glyph.
+  const withContent = componentRules.filter((r) => r.file === 'call.css' && r.decls.some((d) => d.prop === 'content' && norm(d.value) !== '""'));
   assert.deepEqual(withContent.map((r) => r.selectors.join()), [pressed], 'no resting or other rule paints a glyph');
   assert.equal(declared('call.css', '.call-button[aria-pressed="true"]', 'background')?.value.trim(), 'var(--color-accent-fade)', 'the accent fade is kept beside the cue');
 });

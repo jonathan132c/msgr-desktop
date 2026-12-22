@@ -74,19 +74,30 @@
     for (const option of options) cameras.appendChild(option);
     if (focused !== null) options[current]?.focus();
   }
-  const closeCameras = () => { if (!choose || !cameras) return; cameras.hidden = true; choose.setAttribute('aria-expanded', 'false'); listed = []; paintCameras(); };
+  // MSGR-11.282-DESKTOP nit 4: ONE listing in flight (`opening` is its flight token, 0 = none): a second trusted click while it runs asks for no second
+  // OS consent, Choose camera is aria-busy meanwhile, and closeCameras() (Escape, or render() once the call left media) cancels it, so a late answer never opens the list.
+  let opening = 0, flights = 0;
+  const closeCameras = () => { if (!choose || !cameras) return; opening = 0; choose.removeAttribute('aria-busy'); cameras.hidden = true; choose.setAttribute('aria-expanded', 'false'); listed = []; paintCameras(); };
   async function openCameras() {
     const b = bridge();
-    if (!b || !choose || !cameras) return;
+    if (!b || !choose || !cameras || opening !== 0) return;
+    const mine = opening = ++flights;
+    choose.setAttribute('aria-busy', 'true');
+    let rowsOut = [], why = cameraNote.unavailable;
     try { await b.invoke('calls.allow', { kind: 'camera' }); } catch { /* refused: nothing is listed */ }
-    let rowsOut = [];
     try {
+      if (opening !== mine) return;
       const view = await b.invoke('calls.devices', { revision: -1 });
+      if (view.cameraState === 'denied' || view.cameraState === 'protected') why = cameraNote[view.cameraState];
       if (view.cameraState === 'ready') {
         const answers = await Promise.all(Array.from({ length: view.cameras }, (_, index) => b.invoke('calls.device', { kind: 'camera', index }).catch(() => null)));
         rowsOut = answers.filter((a) => a && a.found).map((a) => ({ ref: a.ref, label: a.label }));
       }
     } catch { /* nothing listed */ }
+    if (opening !== mine) return; // the call left media (or the list was closed) while this listed
+    opening = 0; choose.removeAttribute('aria-busy');
+    // MSGR-11.282-DESKTOP nit 3: nothing listed = nothing opened. The list stays closed, focus stays on Choose camera, and the existing camera copy says why, once.
+    if (rowsOut.length === 0) { said = why; write(live, why); return; }
     listed = rowsOut; paintCameras();
     cameras.hidden = false; choose.setAttribute('aria-expanded', 'true');
     [...cameras.children].find((option) => option.tabIndex === 0)?.focus(); // focus moves into the opened list
@@ -206,7 +217,7 @@
   if (placeVideo) placeVideo.addEventListener('call-trusted', answered);
   if (camera) camera.addEventListener('call-trusted', answered);
   if (cameras) cameras.addEventListener('call-trusted', answered); // a row's trusted activation switched THIS call's camera
-  if (choose) choose.addEventListener('click', (event) => { if (event.isTrusted) { if (choose.getAttribute('aria-expanded') === 'true') closeCameras(); else void openCameras(); } });
+  if (choose) choose.addEventListener('click', (event) => { if (event.isTrusted) { if (choose.getAttribute('aria-expanded') === 'true') closeCameras(); else if (opening === 0) void openCameras(); } });
   if (cameras) cameras.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeCameras(); choose.focus(); } else moveCamera(event); });
   if (returnToCall) returnToCall.addEventListener('click', act('call.window', { action: 'show' })); // an ordinary bridge call: it only shows the existing window
   mute.addEventListener('click', act('call.mute', () => ({ on: mute.getAttribute('aria-pressed') !== 'true' })));
