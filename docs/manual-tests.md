@@ -94,7 +94,7 @@ is no call duration, and Raise hand has no one-to-one wire form, so the AC2 rais
 On macOS 13+, Windows 10/11 and Linux, signed in to a phone-linked account with a peer on the msgr-ios build and a configured server:
 
 1. Place a call. Expect exactly ONE new OS window (taskbar / Dock entry) with the peer's name, "End-to-end encrypted", Mute microphone,
-   Share screen and Raise hand DISABLED, and Leave; the main window shows a "Return to call" banner and no Mute or camera.
+   Share screen and Raise hand DISABLED, and Leave call (the hang-up icon, no visible text); the main window shows a "Return to call" banner and no Mute or camera.
 2. Switch chats, open Settings and reload the main window. Expect no second call window, no duplicated Mute / camera in the main
    window, and the banner's Return to call restores and focuses the same call window.
 3. Minimize the call window from the OS (title bar, Dock / taskbar, keyboard). Expect the call and the peer's audio continue, no
@@ -107,11 +107,15 @@ On macOS 13+, Windows 10/11 and Linux, signed in to a phone-linked account with 
 6. Close the call window with its title-bar close button during a live call. Expect the peer's phone receives exactly ONE hangup and
    the main window shows "Call ended" with Close. Let a call ring unanswered for 60 s: the call window stays open saying "No answer"
    (a timeout, not a close) until you press Close.
-7. Press Leave: one hangup, the window shows "Call ended" with Close, and Close dismisses it.
+7. Press Leave call (the hang-up icon): one hangup, the window shows "Call ended" with Close, and Close dismisses it.
 8. Unlink this computer during a call: the call window disappears at once and nothing is sent. Lock the screen during a video call:
    the camera indicator goes out and the video shows nothing until unlocked.
 9. Tab through the call window with a screen reader: every control has its name, Share screen and Raise hand say why they are
-   disabled, and each new state line is announced once.
+   disabled, and each new state line is announced once. Leave is announced as "Leave call", and a video call's camera control, when
+   off, is filled with the accent fade as well as showing its slash.
+10. (MSGR-11.285-DESKTOP) Lock the screen BEFORE placing a video call (a call placed from a notification or a shortcut). Expect no video
+   in the call window and no camera indicator until the screen is unlocked. On Linux, where nothing blocks screenshots, a call to a
+   peer who requires screenshot blocking shows no video in the call window at all.
 
 Record the date, host (`<os>-<arch>`), Electron version and result here, then change the status to PASSED or FAILED.
 

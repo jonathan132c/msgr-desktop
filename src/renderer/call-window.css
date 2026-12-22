@@ -65,9 +65,18 @@ html, body { margin: 0; height: 100%; }
 .cw-button[aria-pressed="true"] { background: var(--color-warn-fade); color: var(--color-on-warn); }
 .cw-slash { opacity: 0; }
 .cw-button[aria-pressed="true"] .cw-slash, .call-camera[data-camera="off"] .cw-slash { opacity: 1; }
+/* MSGR-11.285-DESKTOP nit 5: iPadCall.dc.html:95/:107/:112 camBg = on(camOff): an off camera also fills with the accent fade with on-accent ink, as well as the slash.
+   aria-pressed (the design's :62) is DECLINED: the accessible name already swaps (Turn camera on / off, call-window.js), a toggle whose name changes must not also
+   carry aria-pressed (it would say the state twice), and aria-pressed="true" would also match `.cw-button[aria-pressed="true"]`, the warn fade, at equal specificity. */
+.call-camera[data-camera="off"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
 .cw-rule { width: 1px; height: var(--cw-rule-height); margin: 0 var(--cw-rule-margin); background: var(--color-line); }
 .cw-leave { min-width: var(--cw-leave-width); height: var(--cw-button-size); padding: 0 var(--cw-bar-pad); border-radius: var(--cw-button-radius);
   background: var(--color-warn-fade); color: var(--color-on-warn); }
+/* MSGR-11.285-DESKTOP nit 4: Leave is icon-only (iPadCall.dc.html:67: the rotated phone, accessible name "Leave call"). Named gap: the design has no ended state, so an ended
+   call keeps the visible text Close MSGR-15.11 shipped (the glyph is hidden there): a hang-up glyph that only dismisses would mislead. */
+.cw-leave-text { display: none; }
+.call-window[data-state="ended"] .cw-leave-text { display: inline; }
+.call-window[data-state="ended"] .cw-leave-glyph { display: none; }
 /* An ended call's button reads Close: dismissing is not destructive, so it rests on the neutral fade (call.css nit 3). */
 .call-window[data-state="ended"] .cw-leave { background: var(--color-neutral-fade); color: var(--color-text); }
 .cw-back:focus-visible, .cw-button:focus-visible, .cw-leave:focus-visible, .call-camera-option:focus-visible { outline: var(--cw-focus-ring) solid var(--color-accent); outline-offset: var(--cw-focus-ring); }

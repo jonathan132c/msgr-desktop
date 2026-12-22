@@ -9,6 +9,7 @@ import { bindCallMedia } from './call-video.js';
 import { createCallWindows, type CallWindows } from './call-window.js';
 import { callWindowEntrypoint, createElectronCallWindows } from './call-window-electron.js';
 import type { ChatMember } from './chats.js';
+import { screenshotProtectionAvailable } from './screenshot-protection.js';
 
 /**
  * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over
@@ -55,9 +56,17 @@ export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 
     surface: () => surfaceWindow(ports.window(), ports.open) });
   app.on('before-quit', () => call.stop());
   // The call window's screenshot shield: the peer's listed chat requires blocking (the ring's `redacted` rule); unlisted or any doubt = protect.
+  // MSGR-11.285 nit 3, DECLINED (per-poll lookup kept, fail-open memo refused): (a) the per-poll re-ask IS the MSGR-15.11 review-round-3 requirement, because a
+  // peer's screenshotPolicy moves no call revision; (b) a per-peerRef cache or a bounded re-check timer (the ring's ringRecheckMs) fails OPEN: a requirement turned
+  // on, a peer chat unlisted (Delete or Block) or a record turned unreadable mid-call would leave a window showing live video capturable until the cache or timer
+  // lapsed (the ring only re-titles a notification, so a timer was acceptable there), and chats.ts exposes no chat-list revision to key a memo on; (c) the cost is
+  // bounded: listedMember (MSGR-11.283) titles one row and reads drafts at most once, no list is built or sorted, and it is asked only while a call window exists,
+  // about once a second per visible renderer (call-window.js asks nothing while document.hidden), plus once per call revision move; (d) the shield already skips
+  // setContentProtection when nothing changed.
   const shielded = (): boolean => { try { const m = ports.member(call.view().peerRef); return m === null || ports.redacted(m); } catch { return true; } };
   const made = createCallWindows<BrowserWindow>({ call, focusMain: () => ports.focusMain(),
-    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded }) });
+    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded,
+      protectable: () => screenshotProtectionAvailable(process.platform) }) });
   windows = made;
   return Object.freeze({ ...call, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });
 }

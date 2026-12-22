@@ -36,7 +36,7 @@ function fakeElectron({ throwOn = false } = {}) {
 }
 const open = (shielded, options) => {
   const e = fakeElectron(options);
-  const create = createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded });
+  const create = createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded, protectable: () => true });
   return { ...e, handle: create(() => {}) };
 };
 
@@ -117,7 +117,7 @@ test('MSGR-15.11 R2 the controller re-asks the window\'s protection on every cal
 const polled = (options) => {
   const f = callFixture(), e = fakeElectron(options), state = { on: false };
   const windows = createCallWindows({ call: f.call, focusMain() {},
-    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded: () => state.on }) });
+    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded: () => state.on, protectable: () => true }) });
   return { f, e, state, windows, status: callBoundary(() => f.call, () => ({}), windows)['call.status'] };
 };
 
