@@ -1,0 +1,66 @@
+# Blackboard contract record for MSGR-15.12-DESKTOP (proposed copy of the board's declared record, updated to the interface the code
+# actually exposes; the lane's Contracts phase gates and publishes it). test/architecture-record.test.mjs and test/diagnostics.test.mjs keep the
+# capability list below, the other tickets' lists and the registry in src/main/security.ts in agreement; test/call-share-capability.test.mjs pins the
+# shapes, the trusted routes and the call window's sender allowlist, test/call-share-chain.test.mjs the stop paths. This record OWNS call.shareList /
+# call.shareSource / call.share / call.shareStop and WIDENS msgr-15-9-desktop.yaml's call.status IN PLACE (call.status stays owned by 15.9).
+# There is NO wire change: a screen share is a track REPLACEMENT on the call's existing relay-only, DTLS-SRTP video sender (RTCRtpSender.replaceTrack),
+# so no content-schema document, field or step was added, no offer / answer is renegotiated, and nothing is dependsOn.
+# RELEASE STAYS BLOCKED. A display share consumes MSGR-12.2-DESKTOP's conservative protected-display policy (protection-capability.ts
+# protectedDisplayDecision over `screenshot-exclusion`, the baseline report and the EMPTY certifiedRecords()): while a protected chat is shown a display
+# share is withheld. The native source pickers, the OS capture indicators and the compositors are NOT certified: MSGR-16.14-DESKTOP owns attended per-OS
+# certification (macOS 13+, Windows 10/11, Debian/Ubuntu X11 and Wayland) and any operator-approved exception. Nothing here is certified and simulated
+# protection never counts. Owner of the release gate: MSGR-16.14-DESKTOP.
+key: MSGR-15.12-DESKTOP
+status: proposed
+calls:
+  controller: src/main/call-share.ts
+  adapter: src/main/call-share-electron.ts
+  hostProtocol: src/main/call-media.ts
+  hostPage: src/renderer/call-media.js
+  host: src/main/call-media-electron.ts
+  binding: src/main/call-video.ts
+  state: src/main/call.ts
+  boundary: src/main/call-boundary.ts
+  windowPage: src/renderer/call-window.html
+  windowScript: src/renderer/call-window.js
+  windowTheme: src/renderer/call-window.css
+  windowPreload: src/preload/call-window.cjs
+  process: main
+  videoCallsOnly: 'Share screen is enabled only in a connected VIDEO call: the share replaces the track on the video sender the call already negotiated, and the published call document has no step to add video to a voice call mid-call (call-codec.ts: offer, answer, ice, hangup, busy; `video` is fixed per call). A voice call shows Share screen disabled with the reason "Screen sharing works in video calls". No wire field was invented'
+  explicitSelection: 'the listing exists only after a trusted press on #call-share (call:trusted-share-list), only while the OS screen-recording consent is granted (macOS: re-read after the first listing raises the prompt), for 60 seconds, and its rows are per-listing opaque 32-hex refs with a closed kind (display | window) and a bounded label (<= 96 characters, control characters stripped): no source id, window handle, thumbnail or icon reaches the renderer. Choosing a row is a trusted press or key on it (call:trusted-share {ref}); main resolves the ref against its own listing (a forged, expired or older ref is `unavailable` and starts nothing). Cancel and Escape send ONE call.shareStop and start nothing'
+  onlyTheChosenSource: 'the private media host answers getDisplayMedia through session.setDisplayMediaRequestHandler with exactly the ONE source main stored for that host (once, video only, never audio) and only for the main frame of an authorized host at its own entrypoint whose call holds the `display` grant; every other request is denied. The page verifies the track it got (displaySurface, and deviceId when Chromium exposes it) against the choice and stops a mismatch. Messenger''s own windows (workspace, call window) are never listed or taken'
+  encrypted: 'the display track is replaced onto the EXISTING video sender of the call''s single RTCPeerConnection (iceTransportPolicy relay, bundle max-bundle, rtcp-mux): no second peer connection, no addTrack / addTransceiver / createOffer, so no renegotiation. The media stays DTLS-SRTP over the TURN relay. call-codec.ts and the call documents are unchanged (test/call-contract.test.mjs)'
+  stop: 'every one of these ends the share synchronously: the page stops the track (stops === 1, readyState ended) and empties the sender, the host''s `display` grant is revoked, the request handler answers null afterwards, and the controller''s listing is released. Explicit Stop sharing / Cancel -> `off`; the screen lock or the app lock -> `locked` (call-window-electron.ts: the ONE screen-lock binding and the ONE app-lock subscription); unlink, revocation, idle expiry, the wipe, End call, the peer''s hangup and the call window closing -> the call ends (bindCallMedia stop releases the controller, then the host is destroyed and a host that was ever granted capture has its renderer crashed so a granted capture cannot outlive the revoked permission); the shared source disappearing (track ended) -> `gone`; the MSGR-12.2 policy withholding a running display share -> `withheld` (re-asked on every call.status poll)'
+  minimize: 'Hide and minimize of the call window do NOT stop the share (a user minimizes the call window to show other windows; that is not a lock): only the camera stops, as before. The share keeps its track on the sender'
+  camera: 'while a share runs the camera cannot start (call.camera / call.switchCamera answer false, the camera control is disabled); a camera that was on is stopped only after the share replaced its track (an unsolicited camera `off`)'
+  protectedContent: 'protection-capability.ts protectedDisplayDecision(report, host, [screenshot-exclusion], certifiedRecords()) is asked exactly as view-once-compose.ts asks its own: with the baseline report and the EMPTY records it never allows, so a DISPLAY share is `withheld` while the call window is shielded (the peer''s chat requires screenshot blocking) or the workspace window''s screenshot shield is on, and a running display share is stopped `withheld` the moment that becomes true. While a display share runs, screenshot-compose.ts folds `capturing` into the lock port: every chat whose requirement applies answers its LOCKED form from every content boundary (a throw reads as capturing), and unlocks the moment the share stops. A WINDOW share of another application is not a display capture and is not withheld. setContentProtection(false) is never called by any share code; no platform exception is implied; certifiedRecords() is unchanged (empty)'
+exposedSurface:
+  capabilities:
+  - call.shareList
+  - call.shareSource
+  - call.share
+  - call.shareStop
+  widens:
+    call.status: 'share (REQUIRED closed word: off | on | denied | unavailable | gone | locked | withheld; `on` only in a video call that is connecting, in-call or reconnecting) and shareLabel (REQUIRED string: the chosen source''s bounded label, non-empty exactly while share is `on`); re-derived by the dispatcher'
+  trustedRoutes: 'call.shareList only as call:trusted-share-list and call.share only as call:trusted-share (call-security.ts trustedCallRoutes): both open screen capture or its OS consent. call.shareSource and call.shareStop open nothing and are ordinary bridge channels'
+  senders: 'the call window''s main frame at call-window.html (callWindowChannels): call.shareList, call.shareSource, call.share and call.shareStop, only while it is the current call window; the workspace window does not carry them'
+  registrationApi: false
+  recoveryKeyApi: false
+exposes: []
+security: 'no capture API in the renderer, the preload or the window factory (desktopCapturer lives in call-share-electron.ts, getDisplayMedia and its handler only in the private media host); no source id, label of an unlisted source, thumbnail, frame or SDP crosses the bridge; nothing logs'
+sync: 'the share is peer-visible only as the call''s ordinary remote video track (the display''s aspect ratio and resolution); the wire carries no "sharing" indicator, so no peer-side state is claimed'
+namedGaps:
+- 'Voice calls cannot share: there is no published wire step to add video mid-call (a spec decision for a later ticket); the ticket text does not say "video calls only"'
+- 'Desktop.dc.html, Call.dc.html and iPadCall.dc.html draw only the Share screen button: the source picker, the sharing bar, Stop sharing and the notes are built from call-window.css''s existing token vocabulary, with no invented token value'
+- 'No previews: the picker lists names only (no thumbnail, no icon), a deliberate privacy choice'
+- 'Linux Wayland: desktopCapturer goes through the xdg-desktop-portal system picker, which overrides the in-app explicit selection and cannot tell Cancel from an empty list; X11, Wayland and Windows pickers and compositors are attended under MSGR-16.14-DESKTOP. macOS 15 useSystemPicker is deliberately unused'
+- 'Electron 45 behaviour of getDisplayMedia in a gesture-less private host (the permission calls it sends, whether track.getSettings() exposes deviceId and displaySurface) is unproved here: the Electron runtime is not downloaded in this worktree, so `npm run call:share` (test/call-media/share-launcher.mjs) is the unregistered native probe that settles it; the host verifies displaySurface (required) and deviceId (when exposed) and fails closed on a mismatch'
+- 'macOS Screen Recording (TCC) needs a prior attended grant to the Electron binary and may need an app restart; without it the native share evidence is written incomplete, never passed'
+- 'End call, unlink and the peer''s hangup now stop the capture track in the page (an `unshare` posted before the host is torn down; test/call-share-chain.test.mjs asserts stops 1 / ended), and forcefullyCrashRenderer stays the backstop; the OS capture indicator going dark on lock / unlink / end / closing the shared window, and a real iOS / Android peer seeing the share are attended proofs (docs/manual-tests.md MSGR-15.12-DESKTOP) and remain incomplete'
+release:
+  status: blocked
+  owner: MSGR-16.14-DESKTOP
+  reason: 'untested native source-picker / compositor certification remains incomplete and release-blocking under MSGR-16.14-DESKTOP; certifiedRecords() is empty, so production withholds a display share whenever protected content is shown'
+evidence:
+  status: incomplete
+  reason: 'Unit and chain proofs run over fake Electron parts and the production call-media.js; the measured layout and the native share launcher need the downloaded Electron runtime, a display and (macOS) a Screen Recording grant; per-OS pickers, compositors and a real peer are attended and outstanding.'

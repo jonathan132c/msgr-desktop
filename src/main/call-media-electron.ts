@@ -3,7 +3,7 @@ import type { BrowserWindow, Session, WebContents, WebContentsView } from 'elect
 import { fileURLToPath } from 'node:url';
 import type { IceServer, LegAnswer, VideoArea } from './call.js';
 import { createCallMediaLeg, type CallMediaEvents, type CallOutput, type HostMedia } from './call-media.js';
-import type { HostLeg } from './call-video.js';
+import type { HostLeg, ShareChoice, ShareOutcome } from './call-video.js';
 import { callMediaPermission, mayCallMediaRequest } from './call-security.js';
 import { mayNavigate, windowOpenAction, windowPreferences } from './security.js';
 
@@ -40,6 +40,8 @@ export type CallHostOptions = Readonly<{ output?: CallOutput; microphone?: () =>
 export function createElectronCallMedia(runtime: Runtime, options: CallHostOptions = {}) {
   const entry = new URL('../renderer/call-media.html', import.meta.url).href;
   const authorized = new Set<WebContents>(), grants = new Map<WebContents, Set<string>>();
+  /** MSGR-15.12-DESKTOP: the ONE source the user chose for a host, handed to its getDisplayMedia once (never a list, never a thumbnail). */
+  const pendingShare = new Map<WebContents, { id: string; name: string }>();
   let callSession: Session | null = null;
   const granted = (contents: WebContents | null): readonly string[] => (contents ? [...(grants.get(contents) ?? [])] : []);
   const privateSession = (): Session => {
@@ -52,6 +54,21 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
     s.setPermissionCheckHandler((contents, permission, _origin, details) => callMediaPermission(contents !== null && authorized.has(contents)
       && contents.getURL() === entry, permission, entry, details.requestingUrl, details.isMainFrame === true, [details.mediaType], granted(contents)));
     s.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayCallMediaRequest(details.url, entry) }));
+    // MSGR-15.12-DESKTOP: a screen share. The host page asks getDisplayMedia; this answers ONLY the main frame of an authorized host at its own
+    // entrypoint whose call holds the `display` grant, with the ONE source main stored for it (once), video only: audio is never granted and
+    // every other request (another frame, a foreign entrypoint, an unauthorized or stopped host, no grant, a second ask, after unshare) is denied.
+    s.setDisplayMediaRequestHandler((request, callback) => {
+      const frame = request.frame;
+      for (const contents of authorized) {
+        if (!frame || contents.mainFrame !== frame || frame.url !== entry || contents.getURL() !== entry) continue;
+        const source = pendingShare.get(contents);
+        if (!source || !granted(contents).includes('display') || request.audioRequested || !request.videoRequested) break;
+        pendingShare.delete(contents);
+        callback({ video: source });
+        return;
+      }
+      callback(null);
+    });
     return (callSession = s);
   };
   return (events: CallMediaEvents, video = false): HostLeg => {
@@ -111,7 +128,7 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
       onFailure: (fn) => { failures.add(fn); },
       stop: () => {
         if (dead) return;
-        dead = true; authorized.delete(contents); grants.delete(contents);
+        dead = true; authorized.delete(contents); grants.delete(contents); pendingShare.delete(contents);
         try {
           detach();
           if (win) { if (!win.isDestroyed()) { try { if (!contents.isDestroyed()) contents.setAudioMuted(true); } finally { win.destroy(); } } }
@@ -135,6 +152,7 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
     // The OS microphone permission (macOS TCC) is asked before the host opens the microphone; refused = mic-denied, nothing opened.
     const microphone = options.microphone ?? (() => Promise.resolve(true));
     const guarded = async <T>(work: () => Promise<T>, denied: T): Promise<T> => ((await microphone().catch(() => false)) ? work() : denied);
+    const revokeShare = () => { grants.get(contents)?.delete('display'); pendingShare.delete(contents); };
     const chosen = (media?: HostMedia) => { captured = true; if (media && media.speaker !== '') grants.get(contents)?.add('speaker'); };
     return Object.freeze({ ...leg,
       offer: (servers: readonly IceServer[], media?: HostMedia) => guarded<LegAnswer>(() => { chosen(media); return leg.offer(servers, media); }, { kind: 'denied' }),
@@ -155,6 +173,16 @@ export function createElectronCallMedia(runtime: Runtime, options: CallHostOptio
       },
       // The video grant goes with the camera: only the user's next camera-on (above) grants it again.
       protect: () => { protects++; protectedNow = true; hide(); grants.get(contents)?.delete('video'); leg.protect(); },
+      /** MSGR-15.12-DESKTOP: a share of the ONE chosen source. `display` is granted to THIS host only while it runs (hide / minimize leave it: that is not a lock);
+       *  the host is marked captured, so stop() crashes its renderer (a granted capture can outlive a revoked permission), then the page is told. */
+      share: async (choice: ShareChoice): Promise<ShareOutcome> => {
+        if (dead) return 'unavailable';
+        grants.get(contents)?.add('display'); pendingShare.set(contents, { id: choice.id, name: choice.label }); captured = true;
+        let state: ShareOutcome = 'unavailable';
+        try { state = await leg.share(choice.id, choice.kind === 'display' ? 'monitor' : 'window'); } finally { if (state !== 'on') revokeShare(); }
+        return state;
+      },
+      unshare: () => { revokeShare(); leg.unshare(); },
       /** Whether media may be revealed now: call-video.ts reports a camera-on refused while it may not as `protected`. */
       revealable: () => options.allowed?.() === true,
       videoArea: (next: VideoArea) => { area = Object.freeze({ x: next.x, y: next.y, width: next.width, height: next.height }); layout(); },

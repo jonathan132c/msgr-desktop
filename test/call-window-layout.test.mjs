@@ -91,6 +91,20 @@ for (const { name, report } of reports) {
     assert.deepEqual([b.minHeight, b.radius], ['44px', '14px'], 'the board\'s pinned banner vocabulary');
     assert.ok(v.banner && v.ok, JSON.stringify(v));
   });
+  test(`MSGR-15.12 AC1 ${name}: a video call's share state is MEASURED: the sharing bar, Stop sharing (hit at its centre), the source listbox with rows of at least 44 px and the control bar are non-zero boxes inside the window at 1440 x 900 and at its minimum size; the accessibility tree names Stop sharing`, () => {
+    for (const key of ['wide', 'min']) {
+      const z = m.share[key];
+      assert.ok(z.bar.w > 0 && z.bar.h > 0 && z.bar.x >= 0 && z.bar.right <= z.width && z.bar.bottom <= z.height, `${key}: the sharing bar is inside ${z.width} x ${z.height}`);
+      assert.ok(z.stop.w > 0 && z.stop.h >= 44 && z.stop.x >= z.bar.x && z.stop.right <= z.bar.right && z.stopHit === true, `${key}: Stop sharing is inside the bar, 44 px tall and hit at its centre`);
+      assert.ok(z.list.w > 0 && z.list.bottom <= z.height && z.list.right <= z.width, `${key}: the listbox is inside the window`);
+      assert.equal(z.rows.length, 3);
+      for (const row of z.rows) assert.ok(row.h >= 44 && row.w > 0 && row.y >= z.list.y && row.bottom <= z.list.bottom + 1, `${key}: a row is at least 44 px and inside the listbox`);
+      assert.ok(z.cancel.h >= 44 && z.cancel.right <= z.width, `${key}: Cancel is inside the window`);
+      assert.ok(z.controlBar.bottom <= z.height && z.leave.bottom <= z.height && z.leave.right <= z.width, `${key}: the share UI pushed nothing of the control bar out of the window`);
+    }
+    assert.deepEqual([m.share.ax.stop.name, m.share.ax.share.name, m.share.ax.share.pressed, m.share.ax.list.name], ['Stop sharing', 'Stop sharing', 'true', 'Screen or window to share']);
+    assert.ok(v.share, JSON.stringify(v));
+  });
   test(`MSGR-15.11 ${name}: both theme screenshots exist and are different PNGs`, async () => {
     assert.deepEqual(report.callWindowScreenshots, callWindowShots(report.platform, report.arch));
     const shots = await Promise.all(report.callWindowScreenshots.map((file) => readFile(new URL(file, reportsDir))));

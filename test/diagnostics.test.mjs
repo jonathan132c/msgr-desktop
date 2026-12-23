@@ -634,6 +634,9 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   // MSGR-15.11-DESKTOP: the call window's Return to call / Back to chat, owned by its own record.
   const callWindow = await readFile(new URL('contracts/msgr-15-11-desktop.yaml', root), 'utf8');
   assert.deepEqual(own([...(callWindow.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['call.window']);
+  // MSGR-15.12-DESKTOP: the call's screen share (the listing, one row, the start and Stop / Cancel), owned by its own record, appended after call.window.
+  const callShare = await readFile(new URL('contracts/msgr-15-12-desktop.yaml', root), 'utf8');
+  assert.deepEqual(own([...(callShare.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['call.shareList', 'call.shareSource', 'call.share', 'call.shareStop']);
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });

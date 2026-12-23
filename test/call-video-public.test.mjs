@@ -13,7 +13,7 @@ const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
 test('MSGR-15.10 the registry has call.camera, call.switchCamera and call.videoArea, and call.status / call.place carry the video fields', async () => {
   assert.deepEqual(Object.keys(capabilities).filter((c) => /^call\.(camera|switchCamera|videoArea)$/.test(c)), ['call.camera', 'call.switchCamera', 'call.videoArea']);
   assert.deepEqual(Object.keys(capabilities['call.place']?.request ?? {}), ['ref', 'video']);
-  assert.deepEqual(Object.keys(capabilities['call.status']?.response ?? {}), ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef', 'window', 'withheld', 'withheldNote']); // MSGR-15.11-DESKTOP widened it in place with `window`, MSGR-16.3-DESKTOP with `withheld` / `withheldNote`
+  assert.deepEqual(Object.keys(capabilities['call.status']?.response ?? {}), ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef', 'window', 'withheld', 'withheldNote', 'share', 'shareLabel']); // MSGR-15.11-DESKTOP widened it in place with `window`, MSGR-16.3-DESKTOP with `withheld` / `withheldNote`, MSGR-15.12-DESKTOP with `share` / `shareLabel`
   assert.equal(validateCapabilityRequest('call.videoArea', { x: 0, y: 0, width: 320, height: 240 }).ok, true);
   assert.equal(validateCapabilityRequest('call.videoArea', { x: 0, y: 0, width: -1, height: 240 }).ok, false);
   assert.equal(validateCapabilityRequest('call.switchCamera', { ref: 'raw-camera-id' }).ok, false, 'a device ID is never a ref');

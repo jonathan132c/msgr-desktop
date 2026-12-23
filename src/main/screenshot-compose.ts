@@ -46,6 +46,8 @@ export interface ScreenshotComposeDeps extends Partial<Omit<DisplayDeps, 'app'>>
   now(): number;
   /** The workspace window (main.ts: mainWindow), or null; a BrowserWindow satisfies ShieldWindow structurally (MSGR-33.12-DESKTOP). */
   window(): ShieldWindow | null;
+  /** MSGR-15.12-DESKTOP, REQUIRED (a composition cannot leave the feature dormant): a DISPLAY screen share of a call runs now (main.ts: call.shares.capturingDisplay()). A throw reads as capturing. */
+  capturing(): boolean;
 }
 export function composeScreenshots(deps: ScreenshotComposeDeps) {
   const state = createScreenshotState({ store: () => deps.store() });
@@ -53,14 +55,19 @@ export function composeScreenshots(deps: ScreenshotComposeDeps) {
   const shield = createScreenshotShield({ window: () => deps.window() });
   // MSGR-16.3-DESKTOP: the MSGR-12.2 decision (observed AND certified; production: baseline + no records = always withheld) gates protected rendering.
   const display = composeDisplayDecision(deps);
+  // MSGR-15.12-DESKTOP: while a display share runs (and fail closed on a throw or a non-boolean) the window's protection is NOT held: the lock's one `held` port
+  // then makes every reader (lockedRef, lockedMessage, lockedConversation, among, the search locks) answer a chat whose requirement applies as LOCKED, so no
+  // protected chat's content leaves main while the screen is being captured. It lifts the moment the share ends. No peer is told (the feedback reads the platform alone).
+  const capturing = (): boolean => { try { return deps.capturing() !== false; } catch { return true; } };
   const lock = createScreenshotLock({ state, platform: () => deps.platform(), members: () => deps.chats().members(),
-    listed: (chatRef) => deps.chats().listedChat(chatRef), history: () => deps.search(), lane: () => deps.lane(), held: () => !shield.failed(), certified: () => display.certified() });
+    listed: (chatRef) => deps.chats().listedChat(chatRef), history: () => deps.search(), lane: () => deps.lane(), held: () => !shield.failed() && !capturing(), certified: () => display.certified() });
   /** Why protected rendering is withheld now (null = it may render); the flag only chooses the copy. */
   const reasonNow = () => { try { return withheldReason(screenshotProtectionAvailable(deps.platform()), !shield.failed(), display.decision()); } catch { return 'unverified' as const; } };
   const titleNow = () => (reasonNow() === 'unsupported' ? lockTitle : unverifiedLockTitle);
   const policy = createScreenshotPolicy({ state, lock, store: () => deps.store(), context: () => deps.context(), members: () => deps.chats().members(),
     emit: (event) => deps.emit(event), lane: () => deps.lane(), client: () => deps.client(), exclusive: (work) => deps.exclusive(work), history: () => deps.search(),
     groups: () => deps.groups(), now: () => deps.now(), lockTitle: titleNow });
+  const marks = new WeakMap<object, object>();
   const linked = () => deps.context().state === 'ready-for-initial-sync';
   // MSGR-33.12-DESKTOP: the window's content protection. Eager ON: the one reader every content boundary asks before message content leaves
   // main (lockedRef) also asks for protection when the chat's requirement applies here, so it is requested before the content is answered;
@@ -88,7 +95,15 @@ export function composeScreenshots(deps: ScreenshotComposeDeps) {
     redactedMember: (member: ChatMember) => lock.requires(member),
     /** search-boundary.ts's reader: one chat, the subset of a list already built whose hits stay out (MSGR-33.12-DESKTOP: locked OR shielded,
      *  since the search panel may show them while no protected chat is shown), and the stamp its snapshots re-check against. */
-    searchLocks: Object.freeze({ ref: lockedRef, among: (list: () => readonly ChatMember[]) => lock.requiredAmong(list), stamp: () => lock.stamp() }),
+    searchLocks: Object.freeze({ ref: lockedRef, among: (list: () => readonly ChatMember[]) => lock.requiredAmong(list), stamp: (): unknown => {
+      const s = lock.stamp();
+      if (!capturing() || typeof s !== 'object' || s === null) return s;
+      let marked = marks.get(s); // a snapshot built before a share began re-checks once it does (and again once it ends: the plain stamp returns)
+      if (!marked) { marked = Object.freeze({ capturing: true, state: s }); marks.set(s, marked); }
+      return marked;
+    } }),
+    /** MSGR-15.12-DESKTOP: the workspace window's content protection is on now (a protected chat is shown); the call's share policy asks it. */
+    shielded: () => shield.current(),
     observed: (groupId: string, record: GroupRecord) => policy.observed(groupId, record),
     resume: () => { if (linked()) void lock.resume(); },
     settled: async () => { await policy.settled(); await lock.settled(); await state.settled(); },

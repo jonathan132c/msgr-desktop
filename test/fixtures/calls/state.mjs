@@ -38,6 +38,10 @@ export function callPorts({ linked = true, peers = { [rowRef]: peerAci }, turn =
     const leg = { events, video, stopped: false, accepted: [], candidates: [], muted: null, servers: null, remote: null, ops: [], cameraCalls: [], protects: 0, areas: [],
       async camera(on, ref) { leg.cameraCalls.push([on, ref]); return state.camera ? state.camera(on, ref) : { state: on ? 'on' : 'off', ref: on ? ref ?? 'a'.repeat(32) : '' }; },
       protectCamera() { leg.protects++; }, videoArea(area) { leg.areas.push(area); },
+      // MSGR-15.12-DESKTOP: `state.share(ref)` answers a share start (default: on, "Quarterly plan"); shareStop(why) is recorded and, as the real binding, tells the call.
+      shareCalls: [], shareStops: [], sharing: false,
+      async share(ref) { leg.shareCalls.push(ref); const out = state.share ? await state.share(ref) : { state: 'on', label: 'Quarterly plan' }; leg.sharing = out.state === 'on'; return out; },
+      shareStop(why) { leg.shareStops.push(why); const was = leg.sharing; leg.sharing = false; if (was || why === 'off' || why === 'gone') events.share?.(why, ''); },
       async offer(servers) { leg.ops.push('offer'); leg.servers = servers; return answer(reply); },
       async answer(servers, remote) { leg.ops.push('answer'); leg.servers = servers; leg.remote = remote; return answer(reply); },
       async accept(remote) { leg.ops.push('accept'); leg.accepted.push(remote); }, async candidates(list) { leg.ops.push('candidates'); leg.candidates.push(...list); },

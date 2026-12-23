@@ -256,6 +256,7 @@ function compose(h, state) {
   // MSGR-16.3-DESKTOP: the MSGR-12.2 display decision runs over the production default (baseline report, this host, NO certification records: nothing is
   // ever certified) unless a test calls setCertified(report, identity, records), a controlled fixture proving the policy's rules, never evidence.
   screenshots = screenshotComposeModule.composeScreenshots?.({ store: () => h.store(), context: () => h.context(), platform: () => state.platform ?? 'linux', window: () => state.window ?? null,
+    capturing: () => { if (state.capturing === 'throw') throw new Error('unreadable'); return state.capturing === true; }, // MSGR-15.12-DESKTOP: no display share unless a test sets setCapturing(true | 'throw')
     app: { version: '0.0.0-test' }, get report() { return state.certified?.report; }, get identity() { return state.certified?.identity; }, get records() { return state.certified?.records; },
     chats: () => h.chats, search: () => h.search, lane: () => messages.pinLane(), emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
     groups: () => h.hooks.groups?.() ?? { info: () => null }, now: () => h.clock.now,
@@ -318,7 +319,7 @@ function compose(h, state) {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
     reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
     /** MSGR-33.11-DESKTOP: the screenshot composition (null on a pre-fix base), the group GET observer the group clients pass as `seen`, and the platform seam. */
-    screenshots, seenGroup, setPlatform(platform) { state.platform = platform; }, setWindow(window) { state.window = window; },
+    screenshots, seenGroup, setPlatform(platform) { state.platform = platform; }, setWindow(window) { state.window = window; }, setCapturing(value) { state.capturing = value; },
     /** MSGR-16.3-DESKTOP: a controlled MSGR-12.2 report / host identity / certification records for the display decision (omit = the production default). */
     setCertified(report, identity, records) { state.certified = report === undefined ? undefined : { report, identity, records }; },
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
