@@ -9,7 +9,9 @@
 //     does for its script): the field gains a newline and messages.send is not called; the Enter then calls it exactly once.
 //  3. A REAL Cmd/Ctrl+W with two Multi columns: #columns data-count 2 -> 1, the window is not destroyed, nothing reloads (did-start-loading
 //     never fires) and the production bindWorkspaceShortcuts recorded setIgnoreMenuShortcuts(true) for the chord.
-//  4. A REAL Cmd/Ctrl+R: the reply chip is shown for the newest quotable row and the page does not reload.
+//  4. A REAL Cmd/Ctrl+R: the reply chip is shown for the newest quotable row and the page does not reload. MSGR-11.290-DESKTOP nit 1: the
+//     production binding is held through steps 3 AND 4 (the window has Electron's default menu, whose Reload would run on R without it) and
+//     removed after step 4, so the probe leaves the window's before-input-event listeners as it found them (measured as shortcutBinding).
 // Named gaps: what a human's keyboard does through the real application menu on each OS stays attended (docs/manual-tests.md MSGR-13.9,
 // PENDING); sendInputEvent is Chromium's input path, not the OS's. Windows and Linux reports are produced only on those hosts.
 import { readFile } from 'node:fs/promises';
@@ -56,6 +58,12 @@ export function closeVerdict(m) {
   const closed = m.before === 2 && m.after === 1 && m.windowAlive === true && m.loads === 0;
   const told = m.ignored.includes(true) && m.chordSeen === true;
   return { ok: closed && told, closed, told };
+}
+/** MSGR-11.290-DESKTOP nit 1: the probe's production binding judged: one listener added, still there at the R stroke, none left after. */
+export function bindingVerdict(b) {
+  if (!b || ![b.before, b.bound, b.held, b.after].every(Number.isInteger)) return { ok: false };
+  const added = b.bound === b.before + 1, held = b.held === b.bound, removed = b.after === b.before;
+  return { ok: added && held && removed, added, held, removed };
 }
 /** The Cmd/Ctrl+R measurement judged. */
 export function replyVerdict(m) {
@@ -196,44 +204,56 @@ export async function probeShortcuts({ win, run, until, check, report, resize, w
   check(shortcutChecks[1], newlineVerdict(report.measurements.shortcutNewline).ok === true, report.measurements.shortcutNewline);
 
   // 3. Cmd/Ctrl+W with two Multi columns, through the production binding over the real webContents.
-  const ignored = [], chords = { seen: false };
-  const record = { webContents: { on: (event, fn) => wc.on(event, fn), setIgnoreMenuShortcuts: (v) => { ignored.push(v); wc.setIgnoreMenuShortcuts(v); } } };
-  bindWorkspaceShortcuts(record, process.platform);
-  let loads = 0; const loading = () => { loads++; }; wc.on('did-start-loading', loading);
-  const sawChord = (_e, input) => { if (input.type === 'keyDown' && (input.key === 'w' || input.key === 'W') && (input.meta || input.control)) chords.seen = true; };
-  wc.on('before-input-event', sawChord);
+  // MSGR-11.290-DESKTOP nit 1: what bindWorkspaceShortcuts registers is captured here and removed after step 4's stroke (the outer finally), so
+  // the production binding is not left on the window the later probes measure. It is held THROUGH step 4: this window has Electron's default
+  // menu, whose Reload would run on Cmd/Ctrl+R if the binding were released at the end of step 3.
+  const ignored = [], chords = { seen: false }, bound = [];
+  const binding = { before: wc.listenerCount('before-input-event'), bound: 0, held: 0, after: 0 };
+  const record = { webContents: { on: (event, fn) => { bound.push([event, fn]); return wc.on(event, fn); }, setIgnoreMenuShortcuts: (v) => { ignored.push(v); wc.setIgnoreMenuShortcuts(v); } } };
   try {
-    // Multi starts from whatever the earlier probes left: off first (a click only when it is on), then on.
-    await run('(() => { const t = document.getElementById("multi-toggle"); if (t.getAttribute("aria-pressed") === "true") t.click(); return true; })()', 'Multi off first');
-    await run('document.getElementById("multi-toggle").click(); true', 'Multi on');
-    await until('document.getElementById("multi-hint") && !document.getElementById("multi-hint").hidden', 'Multi on, hint shown');
-    await run('(() => { const add = [...document.querySelectorAll("#chat-row-adds .chat-row-add")].find((b) => !b.hidden); add.click(); return true; })()', 'a +N column opened');
-    await until('document.getElementById("columns").dataset.count === "2"', 'two columns');
-    await run('document.getElementById("composer-field").blur(); true', 'focus off the composer');
-    const beforeCount = Number(await run('document.getElementById("columns").dataset.count', 'count before'));
-    await stroke('W', [mod]);
-    await until('document.getElementById("columns").dataset.count === "1"', 'the real Cmd/Ctrl+W closed the active column');
-    const afterCount = Number(await run('document.getElementById("columns").dataset.count', 'count after'));
-    await run(frames, 'closed painted');
-    report.measurements.shortcutClose = { before: beforeCount, after: afterCount, windowAlive: !win.isDestroyed(), loads, ignored: [...ignored], chordSeen: chords.seen };
-    await run('document.getElementById("multi-toggle").click(); true', 'Multi off');
-  } finally { wc.removeListener('did-start-loading', loading); wc.removeListener('before-input-event', sawChord); }
-  check(shortcutChecks[2], closeVerdict(report.measurements.shortcutClose).ok === true, report.measurements.shortcutClose);
+    bindWorkspaceShortcuts(record, process.platform);
+    binding.bound = wc.listenerCount('before-input-event');
+    let loads = 0; const loading = () => { loads++; }; wc.on('did-start-loading', loading);
+    const sawChord = (_e, input) => { if (input.type === 'keyDown' && (input.key === 'w' || input.key === 'W') && (input.meta || input.control)) chords.seen = true; };
+    wc.on('before-input-event', sawChord);
+    try {
+      // Multi starts from whatever the earlier probes left: off first (a click only when it is on), then on.
+      await run('(() => { const t = document.getElementById("multi-toggle"); if (t.getAttribute("aria-pressed") === "true") t.click(); return true; })()', 'Multi off first');
+      await run('document.getElementById("multi-toggle").click(); true', 'Multi on');
+      await until('document.getElementById("multi-hint") && !document.getElementById("multi-hint").hidden', 'Multi on, hint shown');
+      await run('(() => { const add = [...document.querySelectorAll("#chat-row-adds .chat-row-add")].find((b) => !b.hidden); add.click(); return true; })()', 'a +N column opened');
+      await until('document.getElementById("columns").dataset.count === "2"', 'two columns');
+      await run('document.getElementById("composer-field").blur(); true', 'focus off the composer');
+      const beforeCount = Number(await run('document.getElementById("columns").dataset.count', 'count before'));
+      await stroke('W', [mod]);
+      await until('document.getElementById("columns").dataset.count === "1"', 'the real Cmd/Ctrl+W closed the active column');
+      const afterCount = Number(await run('document.getElementById("columns").dataset.count', 'count after'));
+      await run(frames, 'closed painted');
+      report.measurements.shortcutClose = { before: beforeCount, after: afterCount, windowAlive: !win.isDestroyed(), loads, ignored: [...ignored], chordSeen: chords.seen };
+      await run('document.getElementById("multi-toggle").click(); true', 'Multi off');
+    } finally { wc.removeListener('did-start-loading', loading); wc.removeListener('before-input-event', sawChord); }
+    check(shortcutChecks[2], closeVerdict(report.measurements.shortcutClose).ok === true, report.measurements.shortcutClose);
 
-  // 4. Cmd/Ctrl+R: the newest quotable row's chip, and no reload.
-  let reloads = 0; const reloading = () => { reloads++; }; wc.on('did-start-loading', reloading);
-  try {
-    const control = await run('(() => { const c = document.getElementById("composer-quote"); return { shown: !c.hidden }; })()', 'the chip before');
-    await run('document.getElementById("composer-field").focus(); true', 'composer focused for R');
-    await stroke('R', [mod]);
-    await until('document.getElementById("composer-quote").dataset.state === "quoting"', 'the real Cmd/Ctrl+R quoted a message');
-    await run(frames, 'chip painted');
-    const chip = await run(`(() => { const c = document.getElementById("composer-quote"), b = window.__layout.box(c);
-      return { shown: b.shown, state: c.dataset.state, via: c.dataset.via, text: document.getElementById("composer-quote-text").textContent }; })()`, 'the chip after');
-    report.measurements.shortcutReply = { control, chip, expected: 'Own fixture text', loads: reloads }; // the NEWEST quotable row: the own fixture bubble
-    await run('document.getElementById("composer-quote-cancel").click(); true', 'quote cancelled');
-  } finally { wc.removeListener('did-start-loading', reloading); }
-  check(shortcutChecks[3], replyVerdict(report.measurements.shortcutReply).ok === true, report.measurements.shortcutReply);
+    // 4. Cmd/Ctrl+R: the newest quotable row's chip, and no reload.
+    let reloads = 0; const reloading = () => { reloads++; }; wc.on('did-start-loading', reloading);
+    try {
+      const control = await run('(() => { const c = document.getElementById("composer-quote"); return { shown: !c.hidden }; })()', 'the chip before');
+      await run('document.getElementById("composer-field").focus(); true', 'composer focused for R');
+      binding.held = wc.listenerCount('before-input-event'); // step 3's own sawChord is gone; what is left is the production binding
+      await stroke('R', [mod]);
+      await until('document.getElementById("composer-quote").dataset.state === "quoting"', 'the real Cmd/Ctrl+R quoted a message');
+      await run(frames, 'chip painted');
+      const chip = await run(`(() => { const c = document.getElementById("composer-quote"), b = window.__layout.box(c);
+        return { shown: b.shown, state: c.dataset.state, via: c.dataset.via, text: document.getElementById("composer-quote-text").textContent }; })()`, 'the chip after');
+      report.measurements.shortcutReply = { control, chip, expected: 'Own fixture text', loads: reloads }; // the NEWEST quotable row: the own fixture bubble
+      await run('document.getElementById("composer-quote-cancel").click(); true', 'quote cancelled');
+    } finally { wc.removeListener('did-start-loading', reloading); }
+    check(shortcutChecks[3], replyVerdict(report.measurements.shortcutReply).ok === true, report.measurements.shortcutReply);
+  } finally {
+    for (const [event, fn] of bound) wc.removeListener(event, fn);
+    binding.after = wc.listenerCount('before-input-event');
+    report.measurements.shortcutBinding = binding;
+  }
 
   await run(`(() => { delete window.msgr; delete window.__scCalls; return true; })()`, 'shortcut probe bridge removed');
   await run(remove, 'shortcut fixtures removed');
