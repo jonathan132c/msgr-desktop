@@ -79,7 +79,8 @@ test('MSGR-16.2 AC1 hidden: the cover holds no field of any kind to type a crede
     assert.match(markup, /role="alertdialog"[^>]*aria-modal="true"/); assert.match(markup, /\shidden>/);
     assert.match(html, /<link rel="stylesheet" href="\.\/app-lock\.css">/); assert.match(html, /<script src="\.\/app-lock\.js" defer><\/script>/);
   }
-  assert.doesNotMatch(source, /keydown|keypress|keyup|type = 'password'|<input|createElement\('(input|textarea)'|createElement\("(input|textarea)"|innerHTML|localStorage|sessionStorage/, 'no key capture, no field, no storage');
+  assert.doesNotMatch(source, /keypress|keyup|type = 'password'|<input|createElement\('(input|textarea)'|createElement\("(input|textarea)"|innerHTML|localStorage|sessionStorage/, 'no key capture, no field, no storage');
+  assert.deepEqual([...source.matchAll(/(\w+)\.addEventListener\('keydown'/g)].map((m) => m[1]), ['options'], 'the only key listener is the Settings chooser\'s arrow-key navigation, never the cover');
   assert.deepEqual([...source.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]).sort(), ['lock.now', 'lock.set', 'lock.set', 'lock.status', 'lock.unlock'], 'its only authority: lock.*');
 });
 
@@ -131,6 +132,20 @@ test('MSGR-16.2 AC1 settings: an armed lock shows the switch on, the closed pres
   await p.fire(p.card.options, 'click', { target: opts[4] }); assert.deepEqual(p.invokes.filter(([c]) => c === 'lock.set').at(-1), ['lock.set', { enabled: true, idleMinutes: 60 }]);
   await p.fire(p.card.sw, 'click'); assert.deepEqual(p.invokes.filter(([c]) => c === 'lock.set').at(-1), ['lock.set', { enabled: false, idleMinutes: 15 }]);
   await p.fire(p.card.now, 'click'); assert.deepEqual(p.invokes.at(-2), ['lock.now', {}]);
+});
+
+test('MSGR-16.2 AC1 settings: the N radiogroup has ONE tab stop (the checked preset) and arrow keys / Home / End move focus with it, as privacy.js does', async () => {
+  const p = page({ status: status({ idleMinutes: 15 }) }); await p.flush();
+  const opts = Array.from(p.card.options.children), stops = () => opts.map((b) => b.tabIndex);
+  assert.deepEqual(stops(), [-1, -1, 0, -1, -1], 'only the checked preset is a Tab stop');
+  const key = async (target, k) => { let prevented = false; await p.fire(p.card.options, 'keydown', { target, key: k, preventDefault: () => { prevented = true; } }); return prevented; };
+  assert.equal(await key(opts[2], 'ArrowDown'), true); assert.equal(p.document.activeElement, opts[3]); assert.deepEqual(stops(), [-1, -1, -1, 0, -1]);
+  await key(opts[3], 'ArrowLeft'); assert.equal(p.document.activeElement, opts[2]);
+  await key(opts[2], 'End'); assert.equal(p.document.activeElement, opts[4]); await key(opts[4], 'ArrowRight'); assert.equal(p.document.activeElement, opts[0], 'wraps');
+  await key(opts[0], 'ArrowUp'); assert.equal(p.document.activeElement, opts[4]); await key(opts[4], 'Home'); assert.equal(p.document.activeElement, opts[0]);
+  assert.equal(await key(opts[0], 'a'), false, 'any other key is left alone');
+  await p.emit('app-lock:changed'); assert.deepEqual(stops(), [0, -1, -1, -1, -1], 'a refresh keeps the tab stop on the focused preset');
+  assert.equal(p.invokes.filter(([c]) => c === 'lock.set').length, 0, 'moving focus changes no setting');
 });
 
 test('MSGR-16.2 AC1 settings: a change main would not confirm shows main\'s closed note and the switch is not claimed changed', async () => {

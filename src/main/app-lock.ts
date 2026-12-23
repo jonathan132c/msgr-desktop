@@ -92,7 +92,7 @@ const mapped = (reason: string): UnlockReason => {
 
 export function createAppLock(ports: AppLockPorts): AppLock {
   let isLocked = false, reason: LockReason = 'none', nonce = '', generation = 0, revision = 0, tickGeneration = 0, lastTick = 0, unlockedAt = 0;
-  let cancelTimer: (() => void) | null = null, inflight: Promise<UnlockAnswer> | null = null, started = false;
+  let cancelTimer: (() => void) | null = null, inflight: Promise<UnlockAnswer> | null = null, started = false, pinned = -1;
   let chain: Promise<unknown> = Promise.resolve();
   const listeners = new Set<(locked: boolean) => void>();
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = chain.then(work); chain = next.catch(() => undefined); return next; };
@@ -143,8 +143,9 @@ export function createAppLock(ports: AppLockPorts): AppLock {
     try { idle = Math.min(ports.idleSeconds(), (monotonic - unlockedAt) / 1000); } catch { idle = 0; }
     if ((Number.isFinite(idle) && idle >= limit) || gap >= limit * 1000) lockNow('idle');
   };
-  /** A lock whose record now reads disabled is released; an unarmed-but-enabled lock stays (the record, not the OS, decides). */
-  function reconcile(): void { if (isLocked && !read().enabled) release(); }
+  /** A lock whose record now reads disabled is released; an unarmed-but-enabled lock stays (the record, not the OS, decides). A lock that engaged
+   *  while the switch-off record was being written (pinned) is kept until an OS unlock: the write never releases a lock that came after it. */
+  function reconcile(): void { if (isLocked && generation !== pinned && !read().enabled) release(); }
   const arm = (): void => {
     cancelTimer?.();
     const generationNow = ++tickGeneration;
@@ -192,6 +193,7 @@ export function createAppLock(ports: AppLockPorts): AppLock {
       let saved = false;
       try { saved = await ports.state.save({ enabled: setting.enabled, idleMinutes: setting.idleMinutes }); } catch { saved = false; }
       if (!saved) return 'unavailable';
+      if (isLocked) pinned = generation; // the lock engaged during the write (shortcut, idle tick, OS lock): it stays held, only unlock() opens it
       if (started) arm(); // a changed N or a switch-off re-arms the tick under a new generation, so the old one is inert
       return 'saved';
     }),

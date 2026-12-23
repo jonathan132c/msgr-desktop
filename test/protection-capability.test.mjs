@@ -191,6 +191,6 @@ test('MSGR-12.2 R3 control: the window media protection module keeps its public 
 test('MSGR-12.2 R4 control: no new renderer capability exists for protection or reauthentication', async () => {
   const { capabilities } = await import('../dist/main/security.js');
   // MSGR-16.2-DESKTOP adds lock.unlock, the one channel that asks main for an OS prompt: it takes NO field, so no result, nonce or credential is renderer-held (test/app-lock-capability.test.mjs).
-  assert.deepEqual(Object.keys(capabilities).filter((channel) => /protection|reauth|capab|unlock/i.test(channel) && !channel.startsWith('lock.')), []);
+  assert.deepEqual(Object.keys(capabilities).filter((channel) => /protection|reauth|capab|unlock/i.test(channel) && channel !== 'lock.unlock'), []);
   assert.deepEqual(Object.keys(capabilities['lock.unlock'].request), []);
 });

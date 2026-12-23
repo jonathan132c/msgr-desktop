@@ -245,6 +245,19 @@ test('MSGR-16.2 AC2 forged: turning the lock OFF needs its own fresh successful 
   assert.equal(await ok.lock.setSettings({ enabled: true, idleMinutes: 30 }), 'unchanged');
 });
 
+test('MSGR-16.2 AC2 forged: a lock that engages WHILE the switch-off record is written stays held until an OS unlock (never released without a prompt)', async () => {
+  let enabled = true, finish = null, saving;
+  const started = new Promise((resolve) => { saving = resolve; });
+  const h = scriptedLock(async (_r, nonce, clock) => authenticated(nonce, clock), { state: { read: () => ({ enabled, idleMinutes: 5, intact: true }),
+    save: (s) => new Promise((resolve) => { finish = () => { enabled = s.enabled; resolve(true); }; saving(); }) } });
+  const setting = h.lock.setSettings({ enabled: false, idleMinutes: 5 });
+  await started; // the confirmation passed and the store write is in flight
+  assert.equal(h.lock.lockNow('manual'), true, 'Cmd/Ctrl+L during the write engages');
+  finish(); await setting;
+  assert.equal(h.lock.status().locked, true, 'status() does not release it'); h.lock.tick(); assert.equal(h.lock.locked(), true, 'nor does the idle tick');
+  assert.equal((await h.lock.unlock()).state, 'unlocked', 'only the OS prompt opens it'); assert.equal(h.lock.status().locked, false);
+});
+
 test('MSGR-16.2 AC2 forged: the production composition cannot be switched off either (no certified unlock, so the confirmation can never succeed)', async () => {
   const h = production(); assert.equal(await h.lock.setSettings({ enabled: false, idleMinutes: 5 }), 'unconfirmed');
 });

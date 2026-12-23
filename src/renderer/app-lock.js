@@ -63,11 +63,14 @@
       options.dataset.presets = str(s.presets);
       options.replaceChildren(...minutes.map((m, i) => {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'timer-option'; b.setAttribute('role', 'radio'); b.dataset.value = m; b.textContent = words[i] ?? m;
+        b.type = 'button'; b.className = 'timer-option'; b.setAttribute('role', 'radio'); b.tabIndex = -1; b.dataset.value = m; b.textContent = words[i] ?? m;
         return b;
       }));
     }
-    for (const b of Array.from(options.children)) { b.setAttribute('aria-checked', b.dataset.value === String(s.idleMinutes) ? 'true' : 'false'); b.disabled = s.armed !== true; }
+    const list = Array.from(options.children), focused = list.includes(document.activeElement);
+    for (const b of list) { b.setAttribute('aria-checked', b.dataset.value === String(s.idleMinutes) ? 'true' : 'false'); b.disabled = s.armed !== true; }
+    // Roving tabindex (privacy.js's pattern): ONE tab stop, the checked preset (else the first); a poll never steals it from the focused one.
+    if (!focused) { const on = list.find((b) => b.getAttribute('aria-checked') === 'true') ?? list[0]; for (const b of list) b.tabIndex = b === on ? 0 : -1; }
     options.hidden = false;
   };
 
@@ -108,6 +111,16 @@
       const r = await bridge.invoke('lock.set', { enabled: last.enabled === true, idleMinutes: Number(choice.dataset.value) }).catch(() => null);
       await refresh();
       if (r !== null && r.done !== true) text(note, str(r.note));
+    });
+    // Arrow keys and Home / End move focus within the radiogroup (wrapping) with the roving tabindex; Space / Enter choose (the click above).
+    options.addEventListener('keydown', (event) => {
+      const list = Array.from(options.children), at = list.indexOf(event.target);
+      const move = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 }[event.key];
+      if (move === undefined || at < 0) return;
+      event.preventDefault();
+      const next = list[(move + list.length) % list.length];
+      for (const b of list) b.tabIndex = b === next ? 0 : -1;
+      next.focus();
     });
   }
   if (now) now.addEventListener('click', async (event) => { if (event.isTrusted === true && !now.disabled) { await bridge.invoke('lock.now', {}).catch(() => null); await refresh(); } });
