@@ -29,7 +29,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     // MSGR-16.12-DESKTOP: the Settings list, Appearance / Privacy, the generated license list and release notes and Help and About.
     // MSGR-16.5-DESKTOP: appearance.js, the per-device appearance.
     // MSGR-15.9-DESKTOP: the Call control and the call card (call.js, sorted after MSGR-15.14-DESKTOP's call-settings.js).
-    ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./call-history.js" defer>', '<script src="./call-settings.js" defer>', '<script src="./call.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
+    ['<script src="./about.js" defer>', '<script src="./app-lock.js" defer>' /* MSGR-16.2-DESKTOP: the app-lock cover (sorted before appearance.js) */, '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./call-history.js" defer>', '<script src="./call-settings.js" defer>', '<script src="./call.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
       // MSGR-18.3-DESKTOP: the contact profile in the details panel.
       '<script src="./contact-profile.js" defer>', '<script src="./conversation-video.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">',
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.

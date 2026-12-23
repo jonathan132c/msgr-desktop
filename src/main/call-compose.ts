@@ -7,7 +7,7 @@ import { callPeers } from './call-ports.js';
 import { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';
 import { bindCallMedia } from './call-video.js';
 import { createCallWindows, type CallWindows } from './call-window.js';
-import { callWindowEntrypoint, createElectronCallWindows } from './call-window-electron.js';
+import { callWindowEntrypoint, createElectronCallWindows, type CallWindowDeps } from './call-window-electron.js';
 import type { ChatMember } from './chats.js';
 import { screenshotProtectionAvailable } from './screenshot-protection.js';
 
@@ -36,7 +36,8 @@ import { screenshotProtectionAvailable } from './screenshot-protection.js';
 export type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }> }>;
 
 export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 'history' | 'seen'> & { members(): readonly ChatMember[]; member(ref: string): ChatMember | null; blocked(aci: string): boolean;
-  devices: CallDevices; window(): BrowserWindow | null; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void; focusMain(): void }): ComposedCall {
+  devices: CallDevices; window(): BrowserWindow | null; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void; focusMain(): void;
+  appLock: CallWindowDeps['appLock'] }): ComposedCall {
   let windows: CallWindows<BrowserWindow> | null = null;
   const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },
     { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),
@@ -66,7 +67,7 @@ export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 
   const shielded = (): boolean => { try { const m = ports.member(call.view().peerRef); return m === null || ports.redacted(m); } catch { return true; } };
   const made = createCallWindows<BrowserWindow>({ call, focusMain: () => ports.focusMain(),
     create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded,
-      protectable: () => screenshotProtectionAvailable(process.platform) }) });
+      protectable: () => screenshotProtectionAvailable(process.platform), appLock: ports.appLock }) }); // MSGR-16.2-DESKTOP: a locked app hides every call window's video and Cmd/Ctrl+L locks from it
   windows = made;
   return Object.freeze({ ...call, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });
 }

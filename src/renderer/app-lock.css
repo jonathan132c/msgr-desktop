@@ -1,0 +1,29 @@
+/* MSGR-16.2-DESKTOP: the app-lock cover (app-lock.js) and its Settings > Privacy "This computer" card. Named gap: Desktop.dc.html has no lock
+   screen and no idle chooser (its only lock reference is screenshot copy); the one reference is DesktopSettings.dc.html's Privacy switch row
+   ('Lock after 5 minutes idle' / 'Ask for your computer password to reopen'), which the card reuses (workspace.css .privacy-*). The cover follows
+   the iOS MSGR-4.8 rule: an OPAQUE full-window view with the wordmark and an Unlock button, no field of any kind. Every value is an existing
+   tokens.css custom property, all in THIS ONE file, so the whole screen can be swapped for design-system tokens later. This file loads in
+   the workspace AND the call window (call-window.html), so it names nothing that only workspace.css defines.
+   Main runs one fixed literal that sets html[data-app-lock] (no data); while it reads `locked` every page child but the cover is invisible,
+   whatever the script does next, so a slow or failed status answer never leaves content showing. */
+.app-lock { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: var(--space-6);
+  background: var(--color-bg); color: var(--color-text); }
+.app-lock[hidden] { display: none; }
+html[data-app-lock="locked"] .app-lock[hidden] { display: flex !important; } /* call-window.css's own [hidden] rule is !important */
+html[data-app-lock="locked"] body > *:not(.app-lock) { visibility: hidden; }
+.app-lock:focus { outline: none; }
+.app-lock-card { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); max-width: 100%; text-align: center; }
+.app-lock-title { margin: 0; font-family: var(--font-display); font-size: 1.5rem; /* rem, so the OS text size scales it (MSGR-16.5) */ font-weight: 700; color: var(--color-text); }
+.app-lock-body { margin: 0; color: var(--color-muted); }
+.app-lock-unlock { min-width: var(--size-control); min-height: var(--size-control); padding: 0 var(--space-6); border: 0; border-radius: var(--radius-1);
+  background: var(--color-accent-fade); color: var(--color-on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+.app-lock-unlock:disabled { background: var(--color-muted); cursor: default; }
+.app-lock-unlock:focus-visible { outline: var(--space-1) solid var(--color-accent); outline-offset: var(--space-1); }
+.app-lock-note { margin: 0; min-height: var(--space-6); color: var(--color-muted); }
+/* Settings > Privacy > This computer. The rows are workspace.css's privacy rows; only what they do not cover is here. */
+.lock-note { padding: 0 var(--space-4) var(--space-3); margin: 0; }
+.lock-note:empty { display: none; }
+.lock-options { padding: 0 var(--space-4) var(--space-3); }
+.lock-options[hidden] { display: none; }
+.lock-now { border-top: 1px solid var(--color-bg); }
+.lock-now:disabled { color: var(--color-muted); cursor: default; }

@@ -70,7 +70,7 @@ export const trustedCallOnly = (channel: unknown): channel is string => typeof c
  * the camera only, the one consent a call needs).
  */
 export const callWindowChannels: readonly string[] = Object.freeze(['call.status', 'call.peer', 'call.end', 'call.mute', 'call.videoArea', 'call.window',
-  'call.camera', 'call.switchCamera', 'calls.devices', 'calls.device', 'calls.allow']);
+  'call.camera', 'call.switchCamera', 'calls.devices', 'calls.device', 'calls.allow', 'lock.status', 'lock.unlock', 'lock.now']); // MSGR-16.2-DESKTOP: the call window reads the lock and may ask to unlock; never lock.set
 export const mayCallWindowSender = (channel: unknown): boolean => typeof channel === 'string' && callWindowChannels.includes(channel);
 const windowWord = (v: unknown) => (callWindowWords as readonly unknown[]).includes(v);
 const rowRef = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);

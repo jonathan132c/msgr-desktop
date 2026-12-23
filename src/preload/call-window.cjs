@@ -10,7 +10,7 @@
 // opens (calls:trusted-allow, camera only, within a second of the click). Share screen and Raise hand have NO listener and NO channel here
 // (screen sharing is MSGR-15.12-DESKTOP's, and no 1:1 wire form for a raised hand exists): their buttons are rendered disabled.
 const { contextBridge, ipcRenderer } = require('electron');
-const channels = Object.freeze(['call.status', 'call.peer', 'call.end', 'call.mute', 'call.videoArea', 'call.window', 'calls.devices', 'calls.device']);
+const channels = Object.freeze(['call.status', 'call.peer', 'call.end', 'call.mute', 'call.videoArea', 'call.window', 'calls.devices', 'calls.device', 'lock.status', 'lock.unlock', 'lock.now']);
 let gesture = { at: 0 };
 document.addEventListener('click', (event) => {
   gesture = event.isTrusted && event.target?.id === 'call-camera-choose' && event.target.getAttribute('aria-expanded') !== 'true' ? { at: Date.now() } : { at: 0 };

@@ -182,7 +182,8 @@ test('main.ts wires recording and playback invalidation into the production comp
   assert.equal(main.split('changed: () => voice.revalidateSoon()').length - 1, 1, 'history changes revalidate the active note');
   assert.ok(main.includes('...voiceBoundary(() => voice, screenshots.lockedRef)'), 'the voice capabilities are registered');
   assert.ok(main.includes('...voiceRecordBoundary(voiceRecorder)'));
-  assert.ok(main.includes('bindWorkspaceCapabilities(handlers, { ipc: ipcMain, dialog, window: () => mainWindow, entrypoint, consent: confirmVoiceRecord,'),
+  // MSGR-16.2-DESKTOP: the table is the app lock's gate over `handlers` (the ONE enforcement point: every route, the trusted recording route included, reaches dispatchCapability over it).
+  assert.ok(main.includes('bindWorkspaceCapabilities(appLock.gate(handlers), { ipc: ipcMain, dialog, window: () => mainWindow, entrypoint, consent: confirmVoiceRecord,'),
     'the production window serves recording through the same native-confirmation handler as the Electron probe');
   assert.ok(main.includes('target: (chatRef, messageRef) => findVoiceTarget(chats, search, attachments, chatBlock, chatRef, messageRef)'), 'tests and production use the same live target authorization, including the converged block policy');
   assert.ok(main.includes('allowed: () => !voiceSuspended && protection.revealAllowed()'), 'playback is gated by the shared protection policy');

@@ -33,6 +33,7 @@ import { probeShotsDot } from './shots-dot.mjs';
 import { probeVerifiedBadge } from './verified-badge.mjs';
 import { probeTimeGaps } from './time-gaps.mjs';
 import { probeViewOnce } from './view-once.mjs';
+import { probeAppLock } from './app-lock.mjs';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
 import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
@@ -402,6 +403,8 @@ async function probe(win) {
   await probeTimeGaps({ win, run, until, check, report, reportsDir: await evidenceDir });
   // MSGR-14.14-DESKTOP: the view-once viewer opened by a real click on a tile's Open button, then closed by a real Escape, and a refusal.
   await probeViewOnce({ win, run, until, check, report });
+  // MSGR-16.2-DESKTOP: the app-lock cover raised by a real Cmd/Ctrl+L through the production shortcut, measured at every width, its pixels and the call window's.
+  await probeAppLock({ win, run, until, check, report, resize, widths, reportsDir: await evidenceDir, BrowserWindow, windowPreferences });
   await shot(1280);
 
   // 800: the details slide-over. Crossing below 900 px re-applies the default (closed), so it never starts out covering.

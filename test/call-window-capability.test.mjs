@@ -179,7 +179,8 @@ test('MSGR-15.11 AC2 calls.allow from the call window asks for the camera only, 
 });
 
 test('MSGR-15.11 AC1 the allowlist: closed, in registry order, no place / accept / choose, and the call window preload lists exactly its ordinary channels', async () => {
-  assert.deepEqual([...callWindowChannels], ['call.status', 'call.peer', 'call.end', 'call.mute', 'call.videoArea', 'call.window', 'call.camera', 'call.switchCamera', 'calls.devices', 'calls.device', 'calls.allow']);
+  assert.deepEqual([...callWindowChannels], ['call.status', 'call.peer', 'call.end', 'call.mute', 'call.videoArea', 'call.window', 'call.camera', 'call.switchCamera', 'calls.devices', 'calls.device', 'calls.allow',
+    'lock.status', 'lock.unlock', 'lock.now']); // MSGR-16.2-DESKTOP: the app lock's three open channels (never lock.set)
   for (const channel of callWindowChannels) assert.ok(Object.hasOwn(capabilities, channel), channel);
   for (const refusedChannel of ['call.place', 'call.accept', 'calls.choose', 'voice.recordStart', 'chats.status', 'messages.send']) assert.equal(mayCallWindowSender(refusedChannel), false, refusedChannel);
   assert.equal(mayCallWindowSender(undefined), false);

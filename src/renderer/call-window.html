@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Call</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./call-window.css"><script src="./call-window.js" defer></script></head>
+<title>Call</title><link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./call-window.css"><link rel="stylesheet" href="./app-lock.css"><script src="./call-window.js" defer></script><script src="./app-lock.js" defer></script></head>
 <!-- MSGR-15.11-DESKTOP: the call's OWN window (call-window.js over call.status / call.peer / call.mute / call.end / call.window, its own preload call-window.cjs;
   call-window.css is the ONE theme file). Named gap: the board has no DesktopCall artboard (design/msgr/Desktop.dc.html has none, only the pinned-banner
   vocabulary the workspace's Return to call uses), so this is the ONE-TO-ONE subset of the board's nearest call screen, iPadCall.dc.html: Back to chat, the peer's
@@ -9,6 +9,8 @@
   group-only chrome (People, Call link, the participant grid, "More call options") is not drawn. Share screen is rendered DISABLED (MSGR-15.12-DESKTOP owns it:
   no listener, no channel here) and so is Raise hand (a one-to-one call has no wire form for it). Every state line is said once in #call-live. -->
 <body class="call-window">
+<!-- MSGR-16.2-DESKTOP: the same app-lock cover as the workspace window's (app-lock.js / app-lock.css; the window's bridge has lock.status / lock.unlock / lock.now only). -->
+<div id="app-lock" class="app-lock" role="alertdialog" aria-modal="true" aria-labelledby="app-lock-title" aria-describedby="app-lock-body" tabindex="-1" data-state="unlocked" hidden><div class="app-lock-card"><h2 id="app-lock-title" class="app-lock-title">Messenger</h2><p id="app-lock-body" class="app-lock-body">Messenger is locked</p><button id="app-lock-unlock" class="app-lock-unlock" type="button">Unlock</button><p id="app-lock-note" class="app-lock-note" role="status" aria-live="polite"></p></div></div>
 <p id="call-live" class="cw-live" role="status" aria-live="polite" aria-atomic="true"></p>
 <header class="cw-header">
 <button id="call-back" class="cw-back" type="button" aria-label="Back to chat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>

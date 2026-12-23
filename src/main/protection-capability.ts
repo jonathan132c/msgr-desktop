@@ -236,3 +236,14 @@ export function unlockDecision(report: CapabilityReport, host: HostIdentity, res
   if (result.sessionNonce !== sessionNonce || !Number.isFinite(now) || !Number.isFinite(result.at) || result.at > now || now - result.at > reauthFreshMs) return deny('stale');
   return rowDecision(report, host, capability, 'authenticated-path', records);
 }
+
+/**
+ * Could ANY unlock through `method` ever be allowed on `host`? (MSGR-16.2-DESKTOP, the app lock's "may I arm" question.) The same row decision
+ * unlockDecision() ends with, asked before any result exists: it needs an observed `authenticated-path` row for this host AND a certification
+ * record, and invents no result. An unknown method is denied `unknown`, never mapped to a lookalike.
+ */
+export function unlockPathDecision(report: CapabilityReport, host: HostIdentity, method: string, records: readonly string[] = certifiedRecords()): Decision {
+  let capability: AuthCapability;
+  try { capability = authCapabilityOf(method); } catch { return deny('unknown'); }
+  return rowDecision(report, host, capability, 'authenticated-path', records);
+}
