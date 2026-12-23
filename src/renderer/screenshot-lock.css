@@ -6,6 +6,11 @@
 .screenshot-lock-card[hidden] { display: none; }
 .screenshot-lock-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--ws-details-title); overflow-wrap: anywhere; }
 .screenshot-lock-body { margin: 0; color: var(--color-muted); line-height: 1.4; overflow-wrap: anywhere; }
+/* MSGR-16.3-DESKTOP: a preview column whose chat is locked (screenshot-lock.js removes its kept transcript nodes and adds this one note, main's
+   closed copy). It speaks the lock card's vocabulary (surface, radius, muted text) and fills the column where the transcript was; no artboard draws it. */
+.screenshot-open-note { flex: 1 1 auto; min-height: 0; margin: var(--space-6); padding: var(--space-6); display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-3); background: var(--color-surface); color: var(--color-muted); text-align: center; line-height: 1.4; overflow-wrap: anywhere; }
+.screenshot-open-note[hidden] { display: none; }
 .screenshot-banner { margin: 0 var(--space-6) var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-3); background: var(--color-surface);
   color: var(--color-text); line-height: 1.4; overflow-wrap: anywhere; }
 .screenshot-banner[hidden] { display: none; }

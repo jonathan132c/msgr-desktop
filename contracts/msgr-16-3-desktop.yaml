@@ -1,0 +1,31 @@
+# Blackboard contract record for MSGR-16.3-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# This ticket adds no capability and no wire document: it WIDENS two channels other tickets own (screenshots.status, MSGR-33.11-DESKTOP, and
+# call.status, MSGR-15.9-DESKTOP) the way MSGR-33.12-DESKTOP widened the first, and it CONSUMES the MSGR-12.2-DESKTOP policy
+# (protectedDisplayDecision over screenshot-exclusion AND recording-history). It owns nothing, so the capability ownership checked by
+# test/architecture-record.test.mjs is unchanged. test/window-protection*.test.mjs pin it.
+key: MSGR-16.3-DESKTOP
+
+consumes:
+  - 'msgr-12-2-desktop: protectedDisplayDecision(report, host, [screenshot-exclusion, recording-history], certifiedRecords()); certifiedRecords() is EMPTY until MSGR-16.14-DESKTOP, so the production decision always denies'
+
+# screenshots.status (owned by MSGR-33.11-DESKTOP) is widened IN PLACE; the request is unchanged:
+#   response gains the REQUIRED string `lockedOpen` (the subset of the request's `open` refs main finds LOCKED now, space-joined, 0..3 distinct
+#            32-hex refs, '') and `openNote` (the closed title for them: the no-OS-API copy or the unverified one; '' exactly when lockedOpen is '').
+#   `locked` now also holds on macOS and Windows while the decision does not allow, with lockTitle "This computer can't confirm screenshot blocking"
+#            (the earlier "This computer can't block screenshots" stays for a computer with no OS API).
+#   `shielded` keeps its meaning (the white cover): a shown chat's requirement applies, the decision allows AND the window's flag holds.
+# call.status (owned by MSGR-15.9-DESKTOP) is widened IN PLACE:
+#   response gains the REQUIRED boolean `withheld` (the call window holds the required peer's video back) and `withheldNote` (the closed copy
+#            "Video is hidden because this computer can't confirm screenshot blocking."; '' exactly when not withheld; never withheld without a window).
+# No aci, group id, conversation id, key or device id is accepted or returned.
+behavior:
+  floor: 'the platform flag (BrowserWindow.setContentProtection(true)) is ON by default on every sensitive window (the workspace window: screenshots.protectWindow() right after new BrowserWindow, before loadURL and any show; the call window: before its first show) and no status poll turns it off'
+  reveal: 'revealProtected(win, shield): the flag first, then show(); a destroyed window is not shown; a failed apply still shows the window so the accessible withheld state can render'
+  protectedRendering: 'a chat whose screenshot requirement applies (single chat, any multi-chat column), view-once and the call video of such a peer render only while the decision allows AND the window flag applied; a flag alone never grants'
+  production: 'baselineMatrix() + empty certifiedRecords(): protected rendering is always withheld, so a required chat is LOCKED on macOS and Windows too (it was shielded at MSGR-33.12) and the peer sees screenshotLock locked: true'
+  hiddenHosts: 'voice-media, voice-record, call-devices, call-media and story-video hosts are never shown and render no content (window-protection.ts sensitiveWindowInventory)'
+  certification: 'MSGR-16.14-DESKTOP owns the attended matrix and every certification record; this ticket grants no exception, and a weaker rule needs explicit operator approval before release'
+
+localState:
+  stored: 'nothing: no record, key or file is added; the flag is in-memory per window'
+  noLog: 'window-protection.ts logs nothing'

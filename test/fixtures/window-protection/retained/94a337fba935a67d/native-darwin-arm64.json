@@ -1,0 +1,37 @@
+{
+  "schema": "msgr-window-protection-native/1",
+  "host": {
+    "os": "darwin",
+    "osVersion": "26.6.2",
+    "distro": "",
+    "arch": "arm64",
+    "compositor": "quartz",
+    "build": {
+      "app": "0.1.0",
+      "electron": "45.0.0"
+    },
+    "probe": {
+      "id": "window-protection-native",
+      "schema": "msgr-window-protection-native/1",
+      "sourceDigest": "94a337fba935a67d7b2d9763a777d56b6550216f2dba7372a747357dabab1beb"
+    }
+  },
+  "observations": [
+    {
+      "capability": "screenshot-exclusion",
+      "result": null,
+      "source": "native",
+      "executed": true,
+      "apiPresent": null,
+      "reason": "screen-permission-denied"
+    },
+    {
+      "capability": "recording-history",
+      "result": null,
+      "source": "native",
+      "executed": true,
+      "apiPresent": null,
+      "reason": "requires-attended-recorder"
+    }
+  ]
+}

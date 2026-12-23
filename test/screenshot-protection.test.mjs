@@ -10,7 +10,11 @@ import { readFile } from 'node:fs/promises';
 import { capabilities, dispatchCapability } from '../dist/main/security.js';
 import { groupsFixture } from './fixtures/groups/state.mjs';
 import { alice, entrypoint, groupId, messagesFixture } from './fixtures/messages/harness.mjs';
+import { certify } from './fixtures/window-protection/certified.mjs';
 
+// MSGR-16.3-DESKTOP: a flag alone no longer shields (the MSGR-12.2 decision must allow), so these MSGR-33.12 cases run over a CONTROLLED certified
+// fixture for the platform under test (`certify`); the uncertified production default is pinned in window-protection-policy.test.mjs. The window's
+// flag is also the FLOOR now: ON on the first status poll and never turned off (the old "off when closed" cases keep it on, shielded false).
 const ALICE = 'Alice Liddell', BOOK = 'Book club', CANARY = 'canary-body-9c1';
 const policy = (timestamp, on) => ({ v: 1, kind: 'screenshotPolicy', timestamp, blockScreenshotters: on });
 const lockDoc = (timestamp, locked) => ({ v: 1, kind: 'screenshotLock', timestamp, locked });
@@ -26,7 +30,7 @@ const RAW = Object.freeze(['a', 'b', 'c', 'd'].map((c) => c.repeat(32)));
 async function scene(platform, { window = fakeWindow() } = {}) {
   const g = await groupsFixture(), f = g.f;
   try {
-    f.setPlatform(platform); f.setWindow(window);
+    f.setPlatform(platform); f.setWindow(window); certify(f, platform);
     await f.pairWith(f.device(alice, 1));
     const A = await g.ref(ALICE), G = await g.ref(BOOK);
     return { g, f, A, G, window, status: (ref, open = '') => g.call('screenshots.status', { ref, open }) };
@@ -36,30 +40,30 @@ const peerPolicy = async (f, on) => { f.h.clock.now += 1000; await deliverFrom(f
 const groupFlag = (f, on) => f.screenshots.state.update((s) => ({ ...s, groups: { ...s.groups, [groupId]: { on, revision: 9 } } }));
 
 for (const platform of ['darwin', 'win32']) {
-  test(`MSGR-33.12 AC1 (${platform}): setContentProtection(true) when a protected chat is open, false when it is closed or an unprotected chat is chosen; one call per change`, async () => {
+  test(`MSGR-33.12 AC1 (${platform}): setContentProtection(true) is the floor (on at the first poll, never off); \`shielded\` follows the shown chats; one call in all`, async () => {
     const { g, f, A, G, window, status } = await scene(platform);
     try {
-      // Nothing required: no call (a new window is unprotected already), and the answer says so.
+      // Nothing required: the floor is on (one call, a new window is unprotected), but the answer says nothing is shielded (the white cover stays off).
       let s = await status(A);
-      assert.equal(s.shielded, false); assert.deepEqual(window.calls, [], 'an unprotected chat never touches the window');
-      // (1a) the peer requires blocking: opening the direct chat turns protection on; the chat is NOT locked here.
+      assert.equal(s.shielded, false); assert.deepEqual(window.calls, [true], 'the floor: the flag is on whatever is shown');
+      // (1a) the peer requires blocking: opening the direct chat shields it; the chat is NOT locked here (certified fixture).
       await peerPolicy(f, true);
       s = await status(A);
       assert.deepEqual(window.calls, [true]); assert.equal(s.shielded, true); assert.equal(s.locked, false); assert.equal(s.lockTitle, '');
       // (1e) repeated polls of the same chat make no further call.
       for (let i = 0; i < 4; i++) assert.equal((await status(A)).shielded, true);
       assert.deepEqual(window.calls, [true], 'no per-poll churn');
-      // (1d) switching to an unprotected chat turns it off.
+      // (1d) switching to an unprotected chat no longer turns the flag off: the floor stays, only `shielded` drops.
       s = await status(G);
-      assert.deepEqual(window.calls, [true, false]); assert.equal(s.shielded, false);
-      // (1b) a group whose fetched flag is on is protected the same way.
+      assert.deepEqual(window.calls, [true]); assert.equal(s.shielded, false);
+      // (1b) a group whose fetched flag is on is shielded the same way.
       await groupFlag(f, true);
       s = await status(G);
-      assert.deepEqual(window.calls, [true, false, true]); assert.equal(s.shielded, true); assert.equal(s.kind, 'group'); assert.equal(s.locked, false);
-      // (1c) no chat shown at all: the report answers found:false and turns protection off.
+      assert.deepEqual(window.calls, [true]); assert.equal(s.shielded, true); assert.equal(s.kind, 'group'); assert.equal(s.locked, false);
+      // (1c) no chat shown at all: the report answers found:false, nothing shielded, the flag still on.
       s = await status('');
-      assert.deepEqual(window.calls, [true, false, true, false]);
-      assert.deepEqual(s, { schemaVersion: 1, found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0, shielded: false });
+      assert.deepEqual(window.calls, [true]);
+      assert.deepEqual(s, { schemaVersion: 1, found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0, shielded: false, lockedOpen: '', openNote: '' });
     } finally { await g.cleanup(); }
   });
 }
@@ -70,33 +74,33 @@ test('MSGR-33.12 AC1 failure boundary: a chat is protected by the PEER\'s requir
     assert.equal((await g.call('screenshots.set', { ref: A, on: true })).done, true);
     await f.settled('own requirement set');
     const s = await status(A);
-    assert.equal(s.required, true, 'the switch reads on'); assert.equal(s.shielded, false, 'but it protects nothing of the peer\'s content'); assert.deepEqual(window.calls, []);
+    assert.equal(s.required, true, 'the switch reads on'); assert.equal(s.shielded, false, 'but it protects nothing of the peer\'s content'); assert.deepEqual(window.calls, [true], 'the floor only');
     await peerPolicy(f, true);
     assert.equal((await status(A)).shielded, true); assert.deepEqual(window.calls, [true]);
   } finally { await g.cleanup(); }
 });
 
-test('MSGR-33.12 R11 multi-chat: a protected chat in another column keeps protection on while the active chat is unprotected; closing that column turns it off', async () => {
+test('MSGR-33.12 R11 multi-chat: a protected chat in another column keeps `shielded` on while the active chat is unprotected; closing that column drops it (the flag stays)', async () => {
   const { g, f, A, G, window, status } = await scene('darwin');
   try {
     await peerPolicy(f, true);
     const s = await status(G, A);                       // the active chat G is unprotected, A is open in a preview column
     assert.equal(s.shielded, true); assert.deepEqual(window.calls, [true]); assert.equal(s.kind, 'group'); assert.equal(s.locked, false);
     assert.equal((await status(G, A)).shielded, true); assert.deepEqual(window.calls, [true], 'still one call');
-    assert.equal((await status(G, '')).shielded, false); assert.deepEqual(window.calls, [true, false], 'the column closed');
-    // No chat selected, a protected one still in a column: protected.
-    assert.equal((await status('', A)).shielded, true); assert.deepEqual(window.calls, [true, false, true]);
+    assert.equal((await status(G, '')).shielded, false); assert.deepEqual(window.calls, [true], 'the column closed: the floor stays on');
+    // No chat selected, a protected one still in a column: shielded.
+    assert.equal((await status('', A)).shielded, true); assert.deepEqual(window.calls, [true]);
   } finally { await g.cleanup(); }
 });
 
 test('MSGR-33.12 R12 eager on: opening a protected chat\'s content turns protection on BEFORE the content answer, with no status call made', async () => {
   const f = await messagesFixture();
   try {
-    const window = fakeWindow(); f.setPlatform('darwin'); f.setWindow(window);
+    const window = fakeWindow(); f.setPlatform('darwin'); f.setWindow(window); certify(f, 'darwin');
     const a1 = f.device(alice, 1); await f.pairWith(a1);
     const ref = await f.ref(ALICE);
     f.h.clock.now += 1000; await deliverFrom(f, a1, { v: 1, kind: 'text', timestamp: f.h.clock.now, body: CANARY });
-    assert.deepEqual(window.calls, [], 'an unprotected chat: no call');
+    assert.deepEqual(window.calls, [], 'an unprotected chat: no call (the floor is applied by main.ts at window creation and by the status poll)');
     await peerPolicy(f, true);
     let seen = null;
     window.setContentProtection = (on) => { window.calls.push(on); seen ??= window.calls.length; };
@@ -132,23 +136,24 @@ test('MSGR-33.12 R6: a missing, destroyed or throwing window answers status norm
   } finally { await g.cleanup(); }
 });
 
-test('MSGR-33.12 R1: on Linux the same chat stays locked (card, no rows) and no setContentProtection call is ever made', async () => {
+test('MSGR-33.12 R1: on Linux the same chat stays locked (card, no rows, the no-OS-API copy) and the flag is never turned OFF', async () => {
   const { g, f, A, window, status } = await scene('linux');
   try {
     await peerPolicy(f, true);
     const s = await status(A);
     assert.equal(s.locked, true); assert.equal(s.shielded, false); assert.match(s.lockBody, /only shares this chat with devices that block screenshots/);
+    assert.equal(s.lockTitle, 'This computer can\'t block screenshots', 'unchanged: no OS API');
     assert.equal((await g.call('messages.open', { chatRef: A, messageRef: '' })).count, 0);
     await status(''); await status(A);
-    assert.deepEqual(window.calls, []);
+    assert.deepEqual(window.calls, [true], 'only the floor (Electron makes it a no-op on Linux); never false');
   } finally { await g.cleanup(); }
 });
 
-test('MSGR-33.12 AC3 consequence: on macOS the peer\'s requirement no longer locks the chat (row unlocked, rows served); Linux keeps the card', async () => {
+test('MSGR-33.12 AC3 consequence: on a CERTIFIED macOS the peer\'s requirement no longer locks the chat (row unlocked, rows served); Linux keeps the card', async () => {
   for (const [platform, locked] of [['darwin', false], ['linux', true]]) {
     const f = await messagesFixture();
     try {
-      f.setPlatform(platform); f.setWindow(fakeWindow());
+      f.setPlatform(platform); f.setWindow(fakeWindow()); certify(f, platform);
       const a1 = f.device(alice, 1); await f.pairWith(a1);
       const ref = await f.ref(ALICE);
       f.h.clock.now += 1000; await deliverFrom(f, a1, { v: 1, kind: 'text', timestamp: f.h.clock.now, body: CANARY });
@@ -171,7 +176,7 @@ test('MSGR-33.12 R3: a chat locked on this computer before the upgrade sends exa
     await f.h.phoneReads();
     await peerPolicy(f, true);
     for (const n of [1, 2]) { const docs = await locksOf(f, n); assert.equal(docs.length, 1); assert.equal(docs[0].locked, true); }
-    f.setPlatform('darwin');                               // the upgrade: this computer can block screenshots now
+    f.setPlatform('darwin'); certify(f, 'darwin');         // the upgrade: this computer can (and is certified to) block screenshots now
     await f.screenshots.lock.resume(); await f.settled('resumed on macOS');
     for (const n of [1, 2]) { const docs = await locksOf(f, n); assert.equal(docs.length, 1, `device ${n}`); assert.deepEqual(docs[0], lockDoc(docs[0].timestamp, false)); }
     assert.deepEqual((await f.h.phoneReads()).map((t) => JSON.parse(t)).filter((d) => JSON.stringify(d).includes('screenshotLock')), [], 'none to own devices');
@@ -186,11 +191,11 @@ test('MSGR-33.12 R7: the dispatcher refuses a locked-and-shielded answer, a foun
   try {
     const ref = await f.ref(ALICE);
     const lockedBase = { found: true, kind: 'direct', required: true, settable: true, locked: true, lockTitle: 'This computer can\'t block screenshots',
-      lockBody: 'Alice Liddell only shares this chat with devices that block screenshots.', banner: '', revision: 1 };
+      lockBody: 'Alice Liddell only shares this chat with devices that block screenshots.', banner: '', revision: 1, lockedOpen: '', openNote: '' };
     const answers = (answer) => direct({ 'screenshots.status': () => ({ schemaVersion: 1, ...answer }) })('screenshots.status', { ref, open: '' });
     assert.equal((await answers({ ...lockedBase, shielded: false })).locked, true, 'control: a locked chat that is not shielded passes');
     await assert.rejects(answers({ ...lockedBase, shielded: true }), refused);
-    const none = { found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0 };
+    const none = { found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0, lockedOpen: '', openNote: '' };
     assert.equal((await answers({ ...none, shielded: true })).shielded, true, 'control: a found:false report may say shielded');
     await assert.rejects(answers({ ...none, kind: 'direct', shielded: false }), refused);
     await assert.rejects(answers({ ...none, banner: 'x', shielded: false }), refused);
@@ -217,7 +222,7 @@ test('MSGR-33.12 R14: the status request grammar refuses whole: a malformed ref 
 async function canaryChat(platform, window = fakeWindow()) {
   const f = await messagesFixture();
   try {
-    f.setPlatform(platform); f.setWindow(window);
+    f.setPlatform(platform); f.setWindow(window); certify(f, platform);
     const a1 = f.device(alice, 1); await f.pairWith(a1);
     const ref = await f.ref(ALICE);
     f.h.clock.now += 1000; await deliverFrom(f, a1, { v: 1, kind: 'text', timestamp: f.h.clock.now, body: CANARY });

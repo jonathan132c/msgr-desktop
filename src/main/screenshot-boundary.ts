@@ -1,6 +1,7 @@
 import type { ScreenshotLock } from './screenshot-lock.js';
 import type { ScreenshotPolicy } from './screenshot-policy.js';
 import type { ScreenshotShield } from './screenshot-window.js';
+import { lockTitle } from './screenshot-security.js';
 import type { CapabilityHandlersFor } from './security.js';
 
 /**
@@ -17,7 +18,11 @@ import type { CapabilityHandlersFor } from './security.js';
  *     roster before any request). A malformed ref refuses the whole call.
  */
 const none = Object.freeze({ schemaVersion: 1, found: false, kind: '', required: false, settable: false, locked: false, lockTitle: '', lockBody: '', banner: '', revision: 0 });
-export function screenshotBoundary(policy: () => ScreenshotPolicy | null, shield: ScreenshotShield, lock: Pick<ScreenshotLock, 'shields'>): CapabilityHandlersFor<'screenshots.status' | 'screenshots.set'> {
+// MSGR-16.3-DESKTOP: the floor and the multi-chat answer. screenshots.status turns the window's flag ON on every poll (screenshot-compose.ts's shield is
+// the same instance protectWindow() / reveal() use) and never off; `shielded` is the flag held AND a shown chat's protection certified; `lockedOpen` /
+// `openNote` name the other columns' chats that are locked now (the renderer removes their kept transcripts), '' / '' when none.
+export function screenshotBoundary(policy: () => ScreenshotPolicy | null, shield: ScreenshotShield, lock: Pick<ScreenshotLock, 'shields' | 'lockedRef'>,
+  title: () => string = () => lockTitle): CapabilityHandlersFor<'screenshots.status' | 'screenshots.set'> {
   return Object.freeze({
     // MSGR-11.271 nit 1, DECLINED (per-poll cost kept, re-derived every poll): (a) the cost is conditional and bounded: capable() is false
     // on Linux (no lookup), nothingRequired() means no lookup until some requirement is on, `.some` stops at the first protected chat (a
@@ -30,9 +35,17 @@ export function screenshotBoundary(policy: () => ScreenshotPolicy | null, shield
     // second, out of proportion with re-running the five evidence sets chats.ts is digested into. Pinned by MSGR-11.271 N1.
     'screenshots.status':({ ref, open }: { ref: string; open: string }) => {
       const p = policy();
-      shield.apply(p !== null && [ref, ...(open === '' ? [] : open.split(' '))].some((r) => r !== '' && lock.shields(r)));
+      // MSGR-16.3-DESKTOP: the floor. The window's flag is ON on every poll and never turned off here (it was `apply(wanted)`); `shielded` keeps
+      // its MSGR-33.12 meaning for the white cover: a shown chat's requirement applies AND may be protected (certified), AND the flag holds.
+      const refs = open === '' ? [] : open.split(' ');
+      const flag = shield.apply(true);
+      const wanted = p !== null && [ref, ...refs].some((r) => r !== '' && lock.shields(r));
+      const shielded = wanted && flag && shield.current();
+      // The OTHER columns' locked chats (main re-derives each; the renderer removes their kept content and says why).
+      const lockedOpen = p === null ? [] : refs.filter((r) => lock.lockedRef(r));
+      const extra = { shielded, lockedOpen: lockedOpen.join(' '), openNote: lockedOpen.length === 0 ? '' : title() };
       const s = ref === '' ? null : p?.status(ref) ?? null;
-      return s ? { schemaVersion: 1, found: true, ...s, shielded: shield.current() } : { ...none, shielded: shield.current() };
+      return s ? { schemaVersion: 1, found: true, ...s, ...extra } : { ...none, ...extra };
     },
     'screenshots.set': async ({ ref, on }: { ref: string; on: boolean }) => {
       const p = policy();

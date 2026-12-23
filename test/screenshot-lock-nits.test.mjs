@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { attachmentsBoundary } from '../dist/main/attachments-boundary.js';
 import { composeScreenshots } from '../dist/main/screenshot-compose.js';
+import { certifiedForPlatform } from './fixtures/window-protection/certified.mjs'; // MSGR-16.3: darwin here means a CERTIFIED macOS (a flag alone no longer shields)
 import { dispatchCapability } from '../dist/main/security.js';
 import { loadChatsUi } from './fixtures/chats/chats-ui.mjs';
 import { alice, entrypoint, messagesFixture } from './fixtures/messages/harness.mjs';
@@ -107,7 +108,7 @@ test('MSGR-11.269 N2 (declined) lockedMessage builds no chat list while nothing 
   try {
     const builds = { count: 0 };
     const chats = () => Object.freeze({ ...f.h.chats, members: () => { builds.count++; return f.h.chats.members(); }, rows: () => { builds.count++; return f.h.chats.rows(); } });
-    const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => 'linux', window: () => null, chats, search: () => f.h.search,
+    const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => 'linux', window: () => null, app: { version: '0.0.0-test' }, chats, search: () => f.h.search,
       lane: () => f.messages.pinLane(), emit: (event) => f.h.account.emit(event), exclusive: (work) => f.h.sync.exclusive(work), groups: () => ({ info: () => null }),
       now: () => f.h.clock.now, client: () => null });
     for (let i = 0; i < 3; i++) assert.equal(shots.lockedMessage(messageRef), false);
@@ -278,7 +279,7 @@ function counted(f, platform) {
   const count = { lookups: 0, builds: 0 }, window = { calls: [], isDestroyed: () => false, setContentProtection(on) { window.calls.push(on); } };
   const chats = () => Object.freeze({ ...f.h.chats, listedChat: (ref) => { count.lookups++; return f.h.chats.listedChat(ref); },
     members: () => { count.builds++; return f.h.chats.members(); }, rows: () => { count.builds++; return f.h.chats.rows(); } });
-  const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => platform, window: () => window, chats, search: () => f.h.search,
+  const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => platform, window: () => window, app: { version: '0.0.0-test' }, ...certifiedForPlatform(platform), chats, search: () => f.h.search,
     lane: () => f.messages.pinLane(), emit: (event) => f.h.account.emit(event), exclusive: (work) => f.h.sync.exclusive(work), groups: () => ({ info: () => null }),
     now: () => f.h.clock.now, client: () => null });
   const call = direct(shots.boundary);
@@ -308,9 +309,10 @@ test('MSGR-11.271 N1 (declined) the status poll looks a chat up only while a req
       assert.deepEqual([last.lookups, last.shielded], [4, true], `the protected chat last: 4 lookups, shielded (poll ${i + 1}, no memo)`);
     }
     assert.deepEqual([(await darwin.poll(ref)).lookups], [1], 'one shown chat: one lookup, repeated polls the same');
-    // This computer cannot block screenshots, so the requirement never shields: no lookup at all.
+    // This computer cannot block screenshots, so the requirement never shields: no SHIELD lookup. MSGR-16.3-DESKTOP: the OTHER columns' chats are asked whether
+    // they are LOCKED now (the answer's `lockedOpen`), one lookup per open ref (3 at most), only while a requirement is on and this computer cannot protect.
     const off = await linux.poll(ref, ...UNLISTED.slice(0, 3));
-    assert.deepEqual([off.lookups, off.shielded], [0, false]);
+    assert.deepEqual([off.lookups, off.shielded], [3, false]);
   } finally { await f.cleanup(); }
 });
 

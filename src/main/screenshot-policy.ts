@@ -64,9 +64,11 @@ export interface ScreenshotPolicyPorts {
   /** groups.ts: info() starts its bounded relay refresh of a group (fire and forget). */
   groups(): Pick<Groups, 'info'> | null;
   now(): number;
+  /** MSGR-16.3-DESKTOP: the lock card's title now (screenshot-compose.ts: the no-OS-API copy, or the unverified one); absent = the no-OS-API copy. */
+  lockTitle?(): string;
 }
 export interface ScreenshotPolicy {
-  status(rowRef: string): Omit<ScreenshotStatus, 'schemaVersion' | 'found' | 'shielded'> | null;
+  status(rowRef: string): Omit<ScreenshotStatus, 'schemaVersion' | 'found' | 'shielded' | 'lockedOpen' | 'openNote'> | null;
   set(rowRef: string, on: boolean): Promise<Readonly<{ state: SetState; note: string }>>;
   received(aci: string, doc: PeerScreenshotPolicy): Promise<PolicyResult>;
   relearn(aci: string, timestamp: number): Promise<void>;
@@ -179,16 +181,17 @@ export function createScreenshotPolicy(ports: ScreenshotPolicyPorts): Screenshot
       const m = listed(rowRef), me = own();
       if (!m || !me) return null;
       const locked = ports.lock.lockedConversation(m), name = nameOf(m);
-      let body: Omit<ScreenshotStatus, 'schemaVersion' | 'found' | 'revision' | 'shielded'>;
+      const title = locked ? ports.lockTitle?.() ?? lockTitle : '';
+      let body: Omit<ScreenshotStatus, 'schemaVersion' | 'found' | 'revision' | 'shielded' | 'lockedOpen' | 'openNote'>;
       if (m.row.kind === 'direct' && m.aci) {
         const store = ports.store(), banner = ports.lock.bannerFor(m.aci);
-        body = { kind: 'direct', required: store ? ownShotsRequired(store, m.aci) : false, settable: true, locked, lockTitle: locked ? lockTitle : '',
+        body = { kind: 'direct', required: store ? ownShotsRequired(store, m.aci) : false, settable: true, locked, lockTitle: title,
           lockBody: locked ? directLockBody(name) : '', banner: banner ? bannerText(name) : '' };
       } else if (m.row.kind === 'group' && m.groupId) {
         refreshGroup(rowRef); // learns the flag (info() asks the relay at most every refreshEveryMs per group)
         let on = false;
         try { on = ports.state.read().groups[m.groupId]?.on === true; } catch { on = false; }
-        body = { kind: 'group', required: on, settable: isAdmin(m.groupId, me), locked, lockTitle: locked ? lockTitle : '', lockBody: locked ? groupLockBody : '', banner: '' };
+        body = { kind: 'group', required: on, settable: isAdmin(m.groupId, me), locked, lockTitle: title, lockBody: locked ? groupLockBody : '', banner: '' };
       } else return null;
       return Object.freeze({ ...body, revision: fnv(JSON.stringify(body)) });
     },

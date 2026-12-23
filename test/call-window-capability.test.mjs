@@ -15,7 +15,7 @@ import { callFixture, rowRef, turnCredential } from './fixtures/calls/state.mjs'
 
 const main = 'file:///app/dist/renderer/index.html', callEntry = 'file:///app/dist/renderer/call-window.html';
 const emptyPeer = () => ({ schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: false, name: '', about: '', members: 0, sharedName: '', username: '', allowsShots: false, revision: 0 });
-const status = { schemaVersion: 1, state: 'in-call', reason: '', incoming: false, muted: false, ringback: false, revision: 3, video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'shown' };
+const status = { schemaVersion: 1, state: 'in-call', reason: '', incoming: false, muted: false, ringback: false, revision: 3, video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'shown', withheld: false, withheldNote: '' };
 const via = (handlers, channel, payload = {}, trustedCall = false) => dispatchCapability(handlers, { senderUrl: main, entrypoint: main, channel, payload, trustedCall });
 const refused = (promise) => assert.rejects(promise, /capability refused/);
 
@@ -25,13 +25,13 @@ function fakeWindows() {
     const w = { minimized: false, destroyed: false };
     made.push(w);
     return { window: w, show() { w.minimized = false; }, isMinimized: () => w.minimized, isDestroyed: () => w.destroyed,
-      destroy() { if (!w.destroyed) { w.destroyed = true; onClosed(); } }, mayReveal: () => true };
+      destroy() { if (!w.destroyed) { w.destroyed = true; onClosed(); } }, mayReveal: () => true, withheld: () => false };
   };
   return { made, create };
 }
 
 test('MSGR-15.11 AC1 call.status carries a REQUIRED closed `window` word, re-derived by the dispatcher (a foreign word, a missing one, a window on an idle call: refused)', async () => {
-  assert.deepEqual(Object.keys(capabilities['call.status'].response).at(-1), 'window');
+  assert.ok(Object.keys(capabilities['call.status'].response).includes('window')); // MSGR-16.3-DESKTOP appended `withheld` / `withheldNote` after it
   for (const word of ['none', 'shown', 'minimized']) assert.deepEqual(await via({ 'call.status': () => ({ ...status, window: word }) }, 'call.status'), { ...status, window: word });
   for (const bad of ['floating', '', 'SHOWN', null, 1, true]) await refused(via({ 'call.status': () => ({ ...status, window: bad }) }, 'call.status'));
   const { window: _omitted, ...without } = status;

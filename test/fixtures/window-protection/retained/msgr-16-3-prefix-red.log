@@ -1,0 +1,384 @@
+# MSGR-16.3-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 1820c48e1c912c9482a50c2693d6e729e3823c70 (git archive), overlaid with ONLY these test files: test/window-protection.test.mjs, test/window-protection-policy.test.mjs, test/window-protection-ui.test.mjs, test/fixtures/window-protection/certified.mjs, test/fixtures/messages/harness.mjs, test/fixtures/screenshot-policy/ui.mjs, contracts/msgr-16-3-desktop.yaml; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-16.3 test/window-protection.test.mjs test/window-protection-policy.test.mjs test/window-protection-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/window-protection/prefix-red-msgr-16-3.mjs.
+✖ MSGR-16.3 AC1 UNKNOWN: macOS with the baseline report (nothing observed) withholds the protected chat and says it cannot CONFIRM blocking (681.61925ms)
+✖ MSGR-16.3 AC1 UNSUPPORTED: Linux has no OS API; the chat stays locked with the earlier copy (536.274583ms)
+✖ MSGR-16.3 AC1 FAILED: the flag applied to nothing (the OS refused it) withholds the chat; with NO requirement the same window shows what it shows (402.252666ms)
+✖ MSGR-16.3 AC1 MISMATCHED: a report certified for ANOTHER host identity (macOS version, app build, probe digest) withholds (395.360666ms)
+✖ MSGR-16.3 AC1 SIMULATED, UNPROTECTED and UNCERTIFIED results each withhold, and each has its own reason word (400.115542ms)
+✖ MSGR-16.3 AC1 positive control: an observed AND certified fixture for exactly this host shields the chat and serves it (and the flag is on) (399.573834ms)
+✖ MSGR-16.3 AC2 never infer protection from a flag alone (R2): the OS API present and the flag applied, with no certification, locks and never shields (400.874083ms)
+✖ MSGR-16.3 AC2 missing native evidence never becomes a protection claim: the retained probe file, an API with no observation and the baseline all deny (0.644375ms)
+✖ MSGR-16.3 AC2 multi-chat (R5): another column's required chat is reported LOCKED with the closed note (its kept content is the renderer's to remove); the others are untouched (275.627958ms)
+✖ MSGR-16.3 AC2 peer feedback (R6): a required direct chat withheld on macOS reports screenshotLock locked: true to the peer's devices (453.873833ms)
+✖ MSGR-16.3 AC1 call window: the required peer's video is withheld for unknown, unsupported, failed and mismatched results, and shown only when certified (1.894291ms)
+✖ MSGR-16.3 AC2 flag alone (R3): a call window with protectable() true and certified() false withholds; voice goes on (the window stays and the call is untouched) (0.578083ms)
+✔ MSGR-16.3 AC2 the lock card says the computer cannot CONFIRM blocking, with main's title (textContent only), and nothing is shown behind it (4.092417ms)
+✖ MSGR-16.3 AC2 a locked preview column LOSES its kept transcript nodes and gets one note (role=group, aria-label = visible text = main's openNote); the active column is untouched (1.953625ms)
+✖ MSGR-16.3 AC2 the column note is cleared when the chat leaves lockedOpen (R5 recovery); a later activation refetches because nothing was kept (1.141375ms)
+✖ MSGR-16.3 AC2 a malformed lockedOpen (a non-ref token) marks nothing locked, and an answer without the fields (an older main) changes nothing (0.980708ms)
+✔ MSGR-16.3 AC2 the white cover still keys on `shielded` (the flag held AND certified), not on the always-on floor (1.192084ms)
+✖ MSGR-16.3 AC2 the call window writes main's withheldNote into a role=status line and clears it when the video is no longer withheld; the poll alone moves it (no call revision) (3.587542ms)
+✖ MSGR-16.3 AC1 ordering: revealProtected turns the flag on, THEN shows; a destroyed window is never shown (0.880041ms)
+✖ MSGR-16.3 AC1 failure boundary: a window whose flag the OS refuses is reported `failed` and still shown (the withheld state must render); protectBeforeShow alone shows nothing (0.107292ms)
+✖ MSGR-16.3 AC1 production wiring: main.ts openWindow protects right after creation, before loadURL and any show; the only reveal is screenshots.reveal (2.821ms)
+✖ MSGR-16.3 AC1 call window: the flag is on before the first show even when no requirement exists, and is never turned off (2.215292ms)
+✖ MSGR-16.3 AC1 inventory: every BrowserWindow src/main creates is a sensitive window that protects before it shows or a hidden host that never shows (12.279708ms)
+✖ MSGR-16.3 R9 the inventory guard goes red for a new window with no protection, an unlisted one and a hidden host that can show (0.250042ms)
+✖ MSGR-16.3 R1 the floor on the production status path: a poll turns the flag ON and no poll, whatever is shown or unlinked, ever turns it off (433.864209ms)
+✖ MSGR-16.3 withheldReason: the flag only chooses the copy; it never grants (0.1035ms)
+✖ MSGR-16.3 AC2 no switch: no setting, flag or environment variable can turn the floor off or admit an uncertified display (0.5505ms)
+✖ MSGR-16.3 AC2 owner: docs/manual-tests.md and the contract name MSGR-16.14-DESKTOP as the certification owner, PENDING, with operator approval for any exception (0.365125ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 2
+ℹ fail 26
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4148.182333
+
+✖ failing tests:
+
+test at test/window-protection-policy.test.mjs:58:1
+✖ MSGR-16.3 AC1 UNKNOWN: macOS with the baseline report (nothing observed) withholds the protected chat and says it cannot CONFIRM blocking (681.61925ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'decision')
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:61:40)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/window-protection-policy.test.mjs:66:1
+✖ MSGR-16.3 AC1 UNSUPPORTED: Linux has no OS API; the chat stays locked with the earlier copy (536.274583ms)
+  TypeError [Error]: f.screenshots.withheldReason is not a function
+      at assertWithheld (file://<base>/test/window-protection-policy.test.mjs:54:30)
+      at async TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:68:9)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection-policy.test.mjs:71:1
+✖ MSGR-16.3 AC1 FAILED: the flag applied to nothing (the OS refused it) withholds the chat; with NO requirement the same window shows what it shows (402.252666ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'certified')
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:77:40)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection-policy.test.mjs:87:1
+✖ MSGR-16.3 AC1 MISMATCHED: a report certified for ANOTHER host identity (macOS version, app build, probe digest) withholds (395.360666ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'decision')
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:94:42)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection-policy.test.mjs:100:1
+✖ MSGR-16.3 AC1 SIMULATED, UNPROTECTED and UNCERTIFIED results each withhold, and each has its own reason word (400.115542ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'decision')
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:110:42)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection-policy.test.mjs:116:1
+✖ MSGR-16.3 AC1 positive control: an observed AND certified fixture for exactly this host shields the chat and serves it (and the flag is on) (399.573834ms)
+  TypeError [Error]: f.screenshots.withheldReason is not a function
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:122:112)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection-policy.test.mjs:127:1
+✖ MSGR-16.3 AC2 never infer protection from a flag alone (R2): the OS API present and the flag applied, with no certification, locks and never shields (400.874083ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'certified')
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:130:40)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection-policy.test.mjs:137:1
+✖ MSGR-16.3 AC2 missing native evidence never becomes a protection claim: the retained probe file, an API with no observation and the baseline all deny (0.644375ms)
+  TypeError [Error]: composeDisplayDecision is not a function
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:144:21)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection-policy.test.mjs:153:1
+✖ MSGR-16.3 AC2 multi-chat (R5): another column's required chat is reported LOCKED with the closed note (its kept content is the renderer's to remove); the others are untouched (275.627958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'a30443bfbc09c6077cf6da1e70d06298'
+  
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:161:78)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'a30443bfbc09c6077cf6da1e70d06298',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/window-protection-policy.test.mjs:172:1
+✖ MSGR-16.3 AC2 peer feedback (R6): a required direct chat withheld on macOS reports screenshotLock locked: true to the peer's devices (453.873833ms)
+  AssertionError [ERR_ASSERTION]: device 1
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:177:72)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/window-protection-policy.test.mjs:198:1
+✖ MSGR-16.3 AC1 call window: the required peer's video is withheld for unknown, unsupported, failed and mismatched results, and shown only when certified (1.894291ms)
+  TypeError [Error]: composeDisplayDecision is not a function
+      at callWindow (file://<base>/test/window-protection-policy.test.mjs:192:19)
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:203:29)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection-policy.test.mjs:211:1
+✖ MSGR-16.3 AC2 flag alone (R3): a call window with protectable() true and certified() false withholds; voice goes on (the window stays and the call is untouched) (0.578083ms)
+  TypeError [Error]: composeDisplayDecision is not a function
+      at callWindow (file://<base>/test/window-protection-policy.test.mjs:192:19)
+      at TestContext.<anonymous> (file://<base>/test/window-protection-policy.test.mjs:212:22)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection-ui.test.mjs:32:1
+✖ MSGR-16.3 AC2 a locked preview column LOSES its kept transcript nodes and gets one note (role=group, aria-label = visible text = main's openNote); the active column is untouched (1.953625ms)
+  AssertionError [ERR_ASSERTION]: the kept nodes are REMOVED from the DOM, not hidden
+  
+  3 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/window-protection-ui.test.mjs:38:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/window-protection-ui.test.mjs:49:1
+✖ MSGR-16.3 AC2 the column note is cleared when the chat leaves lockedOpen (R5 recovery); a later activation refetches because nothing was kept (1.141375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/window-protection-ui.test.mjs:54:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/window-protection-ui.test.mjs:61:1
+✖ MSGR-16.3 AC2 a malformed lockedOpen (a non-ref token) marks nothing locked, and an answer without the fields (an older main) changes nothing (0.980708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'false'
+  
+      at TestContext.<anonymous> (file://<base>/test/window-protection-ui.test.mjs:65:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'false',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/window-protection-ui.test.mjs:86:1
+✖ MSGR-16.3 AC2 the call window writes main's withheldNote into a role=status line and clears it when the video is no longer withheld; the poll alone moves it (no call revision) (3.587542ms)
+  AssertionError [ERR_ASSERTION]: the element exists in the shipped markup
+      at TestContext.<anonymous> (file://<base>/test/window-protection-ui.test.mjs:90:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/window-protection.test.mjs:26:1
+✖ MSGR-16.3 AC1 ordering: revealProtected turns the flag on, THEN shows; a destroyed window is never shown (0.880041ms)
+  TypeError [Error]: revealProtected is not a function
+      at TestContext.<anonymous> (file://<base>/test/window-protection.test.mjs:28:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+
+test at test/window-protection.test.mjs:35:1
+✖ MSGR-16.3 AC1 failure boundary: a window whose flag the OS refuses is reported `failed` and still shown (the withheld state must render); protectBeforeShow alone shows nothing (0.107292ms)
+  TypeError [Error]: revealProtected is not a function
+      at TestContext.<anonymous> (file://<base>/test/window-protection.test.mjs:37:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/window-protection.test.mjs:44:1
+✖ MSGR-16.3 AC1 production wiring: main.ts openWindow protects right after creation, before loadURL and any show; the only reveal is screenshots.reveal (2.821ms)
+  AssertionError [ERR_ASSERTION]: screenshots.protectWindow(
+      at at (file://<base>/test/window-protection.test.mjs:48:67)
+      at TestContext.<anonymous> (file://<base>/test/window-protection.test.mjs:49:40)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/window-protection.test.mjs:57:1
+✖ MSGR-16.3 AC1 call window: the flag is on before the first show even when no requirement exists, and is never turned off (2.215292ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  -   'protect:true',
+      'show'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/window-protection.test.mjs:70:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'show' ],
+    expected: [ 'protect:true', 'show' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/window-protection.test.mjs:95:1
+✖ MSGR-16.3 AC1 inventory: every BrowserWindow src/main creates is a sensitive window that protects before it shows or a hidden host that never shows (12.279708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'call-devices-host.ts: creates a window the inventory does not name',
+  +   'call-media-electron.ts: creates a window the inventory does not name',
+  +   'call-window-electron.ts: creates a window the inventory does not name',
+  +   'main.ts: creates a window the inventory does not name',
+  +   'story-video-electron.ts: creates a window the inventory does not name',
+  +   'voice-media-electron.ts: creates a window the inventory does not name',
+  +   'voice-record-host.ts: creates a window the inventory does not name'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/window-protection.test.mjs:96:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'call-devices-host.ts: creates a window the inventory does not name', 'call-media-electron.ts: creates a window the inventory does not name', 'call-window-electron.ts: creates a window the inventory does not name', 'main.ts: creates a window the inventory does not name', 'story-video-electron.ts: creates a window the inventory does not name', 'voice-media-electron.ts: creates a window the inventory does not name', 'voice-record-host.ts: creates a window the inventory does not name' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/window-protection.test.mjs:101:1
+✖ MSGR-16.3 R9 the inventory guard goes red for a new window with no protection, an unlisted one and a hidden host that can show (0.250042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'main.ts: creates a window the inventory does not name'
+  -   'main.ts: a sensitive window with no protect-before-show call'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/window-protection.test.mjs:103:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'main.ts: creates a window the inventory does not name' ],
+    expected: [ 'main.ts: a sensitive window with no protect-before-show call' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/window-protection.test.mjs:108:1
+✖ MSGR-16.3 R1 the floor on the production status path: a poll turns the flag ON and no poll, whatever is shown or unlinked, ever turns it off (433.864209ms)
+  AssertionError [ERR_ASSERTION]: one call, ever, and never false
+  + actual - expected
+  
+  + []
+  - [
+  -   true
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/window-protection.test.mjs:116:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/window-protection.test.mjs:120:1
+✖ MSGR-16.3 withheldReason: the flag only chooses the copy; it never grants (0.1035ms)
+  TypeError [Error]: withheldReason is not a function
+      at TestContext.<anonymous> (file://<base>/test/window-protection.test.mjs:122:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/window-protection.test.mjs:129:1
+✖ MSGR-16.3 AC2 no switch: no setting, flag or environment variable can turn the floor off or admit an uncertified display (0.5505ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/main/window-protection.ts'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/main/window-protection.ts' }
+
+test at test/window-protection.test.mjs:140:1
+✖ MSGR-16.3 AC2 owner: docs/manual-tests.md and the contract name MSGR-16.14-DESKTOP as the certification owner, PENDING, with operator approval for any exception (0.365125ms)
+  AssertionError [ERR_ASSERTION]: the section exists
+      at TestContext.<anonymous> (file://<base>/test/window-protection.test.mjs:143:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

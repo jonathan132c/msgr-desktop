@@ -1,5 +1,5 @@
 import type { Call } from './call.js';
-import type { CallPeerView } from './call-security.js';
+import { withheldNoteText, type CallPeerView } from './call-security.js';
 import type { CallWindows } from './call-window.js';
 import type { CapabilityHandlersFor } from './security.js';
 
@@ -21,7 +21,7 @@ type Channels = 'call.status' | 'call.place' | 'call.accept' | 'call.end' | 'cal
  * {action} is Return to call (`show`: restores and focuses the SAME window, refused when there is none) and Back to chat (`chat`: focuses the
  * main window, the call goes on). Neither ends or changes the call.
  */
-export type CallWindowsPort = Pick<CallWindows<unknown>, 'open' | 'show' | 'chat' | 'word' | 'refresh'>;
+export type CallWindowsPort = Pick<CallWindows<unknown>, 'open' | 'show' | 'chat' | 'word' | 'refresh' | 'withheld'>;
 /** Every call.status poll (~1 s from each renderer) re-asks the call window's screenshot shield: a peer's screenshotPolicy moves no call
  *  revision, so this poll is what applies a mid-call flip. A throwing refresh never stops status from answering. */
 const refreshShield = (windows?: CallWindowsPort) => { try { windows?.refresh(); } catch { /* the window fails closed on its own */ } };
@@ -39,9 +39,11 @@ export function callBoundary(call: () => Call | null, peer: (rowRef: string) => 
   const view = () => call()?.view() ?? { state: 'unlinked' as const, reason: '' as const, peerRef: '', incoming: false, muted: false, ringback: false, revision: 0,
     video: false, camera: 'off' as const, remoteVideo: false, cameraRef: '' };
   const word = () => (call() ? windows?.word() ?? 'none' : 'none');
+  /** MSGR-16.3-DESKTOP: the call window's required video is withheld now, with the closed note (never without a window). */
+  const withheld = () => { const on = word() !== 'none' && windows?.withheld() === true; return { withheld: on, withheldNote: on ? withheldNoteText : '' }; };
   return Object.freeze({
     'call.status': () => { if (call()) refreshShield(windows); const v = view(); return { schemaVersion: 1, state: v.state, reason: v.reason, incoming: v.incoming, muted: v.muted, ringback: v.ringback, revision: v.revision,
-      video: v.video, camera: v.camera, remoteVideo: v.remoteVideo, cameraRef: v.cameraRef, window: word() }; },
+      video: v.video, camera: v.camera, remoteVideo: v.remoteVideo, cameraRef: v.cameraRef, window: word(), ...withheld() }; },
     'call.place': async ({ ref, video }: { ref: string; video: boolean }) => {
       const service = call(), placed = service ? await service.place(ref, { video: video === true }) : false;
       if (placed) windows?.open();

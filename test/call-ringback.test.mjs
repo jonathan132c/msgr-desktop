@@ -18,7 +18,7 @@ const incoming = (video) => ({ callId, type: 'offer', video, sdp: sdp({ byte: 'C
 const status = (call) => dispatchCapability(callBoundary(() => call, () => { throw new Error('unused'); }), { senderUrl: entry, entrypoint: entry, channel: 'call.status', payload: {} });
 const starts = (f, leg = 0) => f.legs[leg].ops.filter((op) => op === 'ringback:on').length;
 /** A voice call's MSGR-15.10-DESKTOP video fields in call.status. */
-const noVideo = Object.freeze({ video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'none' });
+const noVideo = Object.freeze({ video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'none', withheld: false, withheldNote: '' });
 
 /** An outgoing call placed (voice unless `options.video`) and one event-loop turn settled, so the host's acknowledgement was heard. */
 async function placed(fixtureOptions, options) {
@@ -81,7 +81,7 @@ test('MSGR-15.17 AC1f the dispatcher refuses a ringback that is not a boolean, o
   }
   assert.equal((await run(view({ state: 'in-call', ringback: false }))).ringback, false);
   // MSGR-15.10-DESKTOP widened call.status after `revision` with the video fields.
-  assert.deepEqual(Object.keys(capabilities['call.status'].response), ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef', 'window']);
+  assert.deepEqual(Object.keys(capabilities['call.status'].response), ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef', 'window', 'withheld', 'withheldNote']);
 });
 
 test('MSGR-15.17 AC2a a video call rings back exactly as a voice call: the sealed offer says video, the request, the flag and the status are the same', async () => {
@@ -91,7 +91,7 @@ test('MSGR-15.17 AC2a a video call rings back exactly as a voice call: the seale
   assert.equal(f.call.view().ringback, true);
   // The ringback is the same; the video fields are this call's (MSGR-15.10: the fixture's camera starts on with its default ref).
   assert.deepEqual(await status(f.call), { schemaVersion: 1, state: 'calling', reason: '', incoming: false, muted: false, ringback: true, revision: f.call.view().revision,
-    video: true, camera: 'on', remoteVideo: false, cameraRef: 'a'.repeat(32), window: 'none' });
+    video: true, camera: 'on', remoteVideo: false, cameraRef: 'a'.repeat(32), window: 'none', withheld: false, withheldNote: '' });
 });
 
 test('MSGR-15.17 AC3a the ringback is off in the view at once when the peer answers, and its off request reaches the host BEFORE the answer is applied', async () => {

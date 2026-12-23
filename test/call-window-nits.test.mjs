@@ -44,7 +44,7 @@ function fakeElectron({ idle = 'active', throwOn = false } = {}) {
 /** Open ONE call window over the fake runtime; `deps` overrides the defaults (a Linux computer: protectable false). */
 function open({ idle, shielded = () => false, ...deps } = {}) {
   const e = fakeElectron({ idle }), counts = { protects: 0 };
-  const callDeps = { linked: () => true, protectCamera: () => { counts.protects++; }, shielded, protectable: () => true, appLock: { locked: () => false, subscribe() {}, bindWindow() {} }, ...deps };
+  const callDeps = { linked: () => true, protectCamera: () => { counts.protects++; }, shielded, protectable: () => true, certified: () => true, appLock: { locked: () => false, subscribe() {}, bindWindow() {} }, ...deps }; // MSGR-16.3: certified (the REQUIRED MSGR-12.2 dep) defaults to allowing
   const create = createElectronCallWindows(e.runtime, callDeps);
   return { ...e, counts, create, handle: create(() => {}) };
 }
@@ -89,7 +89,7 @@ test('MSGR-11.285 N2a a required shield on a computer that cannot block screensh
 
 test('MSGR-11.285 N2b on Linux a peer with NO requirement still reveals', () => {
   const f = open({ shielded: () => false, protectable: () => false });
-  assert.deepEqual(f.log, ['show']);
+  assert.deepEqual(f.log, ['protect:true', 'show'], 'MSGR-16.3: the floor, on whatever the peer requires');
   assert.equal(f.handle.mayReveal(), true);
 });
 
@@ -105,7 +105,7 @@ test('MSGR-11.285 N2c fail closed: a protectable that throws, or a missing one, 
 test('MSGR-11.285 N2d macOS / Windows (protectable true) is unchanged: a held protection reveals, a refused one does not', () => {
   assert.equal(open({ shielded: () => true, protectable: () => true }).handle.mayReveal(), true);
   const refused = fakeElectron({ throwOn: true });
-  const handle = createElectronCallWindows(refused.runtime, { linked: () => true, protectCamera() {}, shielded: () => true, protectable: () => true, appLock: { locked: () => false, subscribe() {}, bindWindow() {} } })(() => {});
+  const handle = createElectronCallWindows(refused.runtime, { linked: () => true, protectCamera() {}, shielded: () => true, protectable: () => true, certified: () => true, appLock: { locked: () => false, subscribe() {}, bindWindow() {} } })(() => {});
   assert.equal(handle.mayReveal(), false);
 });
 
@@ -119,7 +119,7 @@ test('MSGR-11.285 N2e call-compose.ts wires protectable to screenshotProtectionA
 function polled({ protectable = () => true, shielded } = {}) {
   const f = callFixture(), e = fakeElectron(), state = { on: false, asked: 0 };
   const windows = createCallWindows({ call: f.call, focusMain() {},
-    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, protectable, appLock: { locked: () => false, subscribe() {}, bindWindow() {} },
+    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, protectable, certified: () => true, appLock: { locked: () => false, subscribe() {}, bindWindow() {} },
       shielded: shielded ? () => shielded(state) : () => { state.asked++; return state.on; } }) });
   return { f, e, state, windows, status: callBoundary(() => f.call, () => ({}), windows)['call.status'] };
 }
@@ -147,15 +147,18 @@ test('MSGR-11.285 N3a the decline is a source comment at call-compose.ts shielde
 });
 
 test('MSGR-11.285 N3b no memo: shielded() is asked once per call.status poll, and a predicate that starts throwing protects on the very next poll', async () => {
-  const p = polled({ shielded: (state) => { state.asked++; if (state.throws) throw new Error('unreadable'); return false; } });
+  const p = polled({ protectable: () => false, shielded: (state) => { state.asked++; if (state.throws) throw new Error('unreadable'); return false; } });
   assert.equal(await p.f.call.place(rowRef), true);
   const before = p.state.asked;
   p.status({}); p.status({}); p.status({});
   assert.equal(p.state.asked - before, 3, 'one ask per poll');
-  assert.deepEqual(p.e.log, ['show']);
+  assert.deepEqual(p.e.log, ['protect:true', 'show'], 'MSGR-16.3: the floor was applied before the first show, and no poll adds a call');
+  assert.equal(p.windows.mayReveal(), true);
   p.state.throws = true;
   p.status({});
-  assert.deepEqual(p.e.log, ['show', 'protect:true'], 'a throw reads as required and protects at once');
+  assert.deepEqual(p.e.log, ['protect:true', 'show']);
+  assert.equal(p.windows.mayReveal(), false, 'a throw reads as required: on a computer that cannot protect, the video is withheld at once');
+  assert.equal(p.windows.withheld(), true);
 });
 
 // ---- N4: Leave is icon-only "Leave call" ----
