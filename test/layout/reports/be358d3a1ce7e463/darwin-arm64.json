@@ -4,8 +4,8 @@
   "arch": "arm64",
   "osVersion": "26.6.2",
   "electron": "45.0.0",
-  "sourceDigest": "a9f24906bb7ffc4362a97296dcf0b03a3081b7c45023dc932b8afadcccc1a32b",
-  "startedAt": "2026-12-23T06:54:42.173Z",
+  "sourceDigest": "be358d3a1ce7e4630abe0fd68c3f923330a2cb312eb1896a5b75f59c837bb6b1",
+  "startedAt": "2026-12-23T07:27:42.507Z",
   "result": "pass",
   "checks": [
     {
@@ -4751,7 +4751,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0034078, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0030606, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -5689,19 +5689,19 @@
       "pass": true,
       "observed": {
         "heldBefore": {
-          "transform": "matrix(0.00502, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0052, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "heldAfter": {
-          "transform": "matrix(0.00502, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0052, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "released": {
-          "transform": "matrix(0.20329, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.201862, 0, 0, 1, 0, 0)",
           "held": "",
           "active": "",
           "value": ""
@@ -5993,17 +5993,17 @@
       "pass": true,
       "observed": {
         "menuBefore": {
-          "transform": "matrix(0.005005, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.004642, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "menuAfter": {
-          "transform": "matrix(0.005005, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.004642, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "menuReleased": {
-          "transform": "matrix(0.205003, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.207725, 0, 0, 1, 0, 0)",
           "held": "",
           "expanded": "false"
         }
@@ -31719,11 +31719,13 @@
             },
             "mute": {
               "name": "Mute microphone",
-              "disabled": false
+              "disabled": false,
+              "pressed": "true"
             },
             "share": {
               "name": "Share screen",
-              "disabled": true
+              "disabled": true,
+              "pressed": "false"
             },
             "hand": {
               "name": "Raise hand",
@@ -31741,19 +31743,19 @@
             "height": 900,
             "bar": {
               "x": 557,
-              "y": 798,
+              "y": 769,
               "w": 327,
               "h": 78,
               "right": 884,
-              "bottom": 876
+              "bottom": 847
             },
             "leave": {
               "x": 785,
-              "y": 809,
+              "y": 780,
               "w": 88,
               "h": 56,
               "right": 873,
-              "bottom": 865
+              "bottom": 836
             },
             "hit": true
           },
@@ -31762,19 +31764,19 @@
             "height": 480,
             "bar": {
               "x": 117,
-              "y": 378,
+              "y": 349,
               "w": 327,
               "h": 78,
               "right": 444,
-              "bottom": 456
+              "bottom": 427
             },
             "leave": {
               "x": 345,
-              "y": 389,
+              "y": 360,
               "w": 88,
               "h": 56,
               "right": 433,
-              "bottom": 445
+              "bottom": 416
             },
             "hit": true
           }
@@ -31834,11 +31836,13 @@
             },
             "mute": {
               "name": "Mute microphone",
-              "disabled": false
+              "disabled": false,
+              "pressed": "true"
             },
             "share": {
               "name": "Share screen",
-              "disabled": true
+              "disabled": true,
+              "pressed": "false"
             },
             "hand": {
               "name": "Raise hand",
@@ -31853,7 +31857,7 @@
       }
     },
     {
-      "name": "MSGR-15.11 AC2: the real accessibility tree names Back to chat, Mute microphone, Share screen, Raise hand and Leave, and Share screen and Raise hand are disabled",
+      "name": "MSGR-15.11 AC2: the real accessibility tree names Back to chat, Mute microphone, Share screen, Raise hand and Leave, and Share screen (in the VOICE probe call: MSGR-15.12 enables it only in a video call) and Raise hand are disabled",
       "pass": true,
       "observed": {
         "dark": {
@@ -31863,11 +31867,13 @@
           },
           "mute": {
             "name": "Mute microphone",
-            "disabled": false
+            "disabled": false,
+            "pressed": "true"
           },
           "share": {
             "name": "Share screen",
-            "disabled": true
+            "disabled": true,
+            "pressed": "false"
           },
           "hand": {
             "name": "Raise hand",
@@ -31885,11 +31891,13 @@
           },
           "mute": {
             "name": "Mute microphone",
-            "disabled": false
+            "disabled": false,
+            "pressed": "true"
           },
           "share": {
             "name": "Share screen",
-            "disabled": true
+            "disabled": true,
+            "pressed": "false"
           },
           "hand": {
             "name": "Raise hand",
@@ -31911,19 +31919,19 @@
           "height": 900,
           "bar": {
             "x": 557,
-            "y": 798,
+            "y": 769,
             "w": 327,
             "h": 78,
             "right": 884,
-            "bottom": 876
+            "bottom": 847
           },
           "leave": {
             "x": 785,
-            "y": 809,
+            "y": 780,
             "w": 88,
             "h": 56,
             "right": 873,
-            "bottom": 865
+            "bottom": 836
           },
           "hit": true
         },
@@ -31932,19 +31940,19 @@
           "height": 480,
           "bar": {
             "x": 117,
-            "y": 378,
+            "y": 349,
             "w": 327,
             "h": 78,
             "right": 444,
-            "bottom": 456
+            "bottom": 427
           },
           "leave": {
             "x": 345,
-            "y": 389,
+            "y": 360,
             "w": 88,
             "h": 56,
             "right": 433,
-            "bottom": 445
+            "bottom": 416
           },
           "hit": true
         }
@@ -32036,6 +32044,185 @@
             "color": "rgb(20, 26, 22)",
             "w": 56,
             "h": 56
+          }
+        }
+      }
+    },
+    {
+      "name": "MSGR-15.12 AC1: in a VIDEO call's share state the sharing bar, Stop sharing, the source listbox (every row at least 44 px) and the control bar are non-zero boxes inside the window at 1440 x 900 and at its minimum size, Stop sharing is hit at its centre, and the accessibility tree names Stop sharing (and the pressed Share control)",
+      "pass": true,
+      "observed": {
+        "wide": {
+          "width": 1440,
+          "height": 900,
+          "bar": {
+            "x": 595,
+            "y": 527,
+            "w": 249,
+            "h": 66,
+            "right": 845,
+            "bottom": 593
+          },
+          "stop": {
+            "x": 719,
+            "y": 538,
+            "w": 115,
+            "h": 44,
+            "right": 834,
+            "bottom": 582
+          },
+          "stopHit": true,
+          "list": {
+            "x": 480,
+            "y": 703,
+            "w": 397,
+            "h": 142,
+            "right": 877,
+            "bottom": 845
+          },
+          "rows": [
+            {
+              "x": 485,
+              "y": 708,
+              "w": 387,
+              "h": 44,
+              "right": 872,
+              "bottom": 752
+            },
+            {
+              "x": 485,
+              "y": 752,
+              "w": 387,
+              "h": 44,
+              "right": 872,
+              "bottom": 796
+            },
+            {
+              "x": 485,
+              "y": 796,
+              "w": 387,
+              "h": 44,
+              "right": 872,
+              "bottom": 840
+            }
+          ],
+          "cancel": {
+            "x": 887,
+            "y": 703,
+            "w": 73,
+            "h": 44,
+            "right": 960,
+            "bottom": 747
+          },
+          "controlBar": {
+            "x": 557,
+            "y": 609,
+            "w": 327,
+            "h": 78,
+            "right": 884,
+            "bottom": 687
+          },
+          "leave": {
+            "x": 785,
+            "y": 620,
+            "w": 88,
+            "h": 56,
+            "right": 873,
+            "bottom": 676
+          }
+        },
+        "min": {
+          "width": 560,
+          "height": 480,
+          "bar": {
+            "x": 155,
+            "y": 107,
+            "w": 249,
+            "h": 66,
+            "right": 405,
+            "bottom": 173
+          },
+          "stop": {
+            "x": 279,
+            "y": 118,
+            "w": 115,
+            "h": 44,
+            "right": 394,
+            "bottom": 162
+          },
+          "stopHit": true,
+          "list": {
+            "x": 40,
+            "y": 283,
+            "w": 397,
+            "h": 142,
+            "right": 437,
+            "bottom": 425
+          },
+          "rows": [
+            {
+              "x": 45,
+              "y": 288,
+              "w": 387,
+              "h": 44,
+              "right": 432,
+              "bottom": 332
+            },
+            {
+              "x": 45,
+              "y": 332,
+              "w": 387,
+              "h": 44,
+              "right": 432,
+              "bottom": 376
+            },
+            {
+              "x": 45,
+              "y": 376,
+              "w": 387,
+              "h": 44,
+              "right": 432,
+              "bottom": 420
+            }
+          ],
+          "cancel": {
+            "x": 447,
+            "y": 283,
+            "w": 73,
+            "h": 44,
+            "right": 520,
+            "bottom": 327
+          },
+          "controlBar": {
+            "x": 117,
+            "y": 189,
+            "w": 327,
+            "h": 78,
+            "right": 444,
+            "bottom": 267
+          },
+          "leave": {
+            "x": 345,
+            "y": 200,
+            "w": 88,
+            "h": 56,
+            "right": 433,
+            "bottom": 256
+          }
+        },
+        "ax": {
+          "stop": {
+            "name": "Stop sharing",
+            "disabled": false
+          },
+          "share": {
+            "name": "Stop sharing",
+            "disabled": false,
+            "pressed": "true"
+          },
+          "list": {
+            "name": "Screen or window to share",
+            "disabled": false
           }
         }
       }
@@ -36965,7 +37152,7 @@
           "name": "ds-fill",
           "duration": "5s",
           "timing": "linear",
-          "transform": "matrix(0.0034078, 0, 0, 1, 0, 0)"
+          "transform": "matrix(0.0030606, 0, 0, 1, 0, 0)"
         },
         "avatar": {
           "x": 668,
@@ -37502,19 +37689,19 @@
       },
       "held": {
         "heldBefore": {
-          "transform": "matrix(0.00502, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0052, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "heldAfter": {
-          "transform": "matrix(0.00502, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.0052, 0, 0, 1, 0, 0)",
           "held": "true",
           "active": "story-reply",
           "value": ""
         },
         "released": {
-          "transform": "matrix(0.20329, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.201862, 0, 0, 1, 0, 0)",
           "held": "",
           "active": "",
           "value": ""
@@ -37522,17 +37709,17 @@
       },
       "menu": {
         "heldBefore": {
-          "transform": "matrix(0.005005, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.004642, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "heldAfter": {
-          "transform": "matrix(0.005005, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.004642, 0, 0, 1, 0, 0)",
           "held": "true",
           "expanded": "true"
         },
         "released": {
-          "transform": "matrix(0.205003, 0, 0, 1, 0, 0)",
+          "transform": "matrix(0.207725, 0, 0, 1, 0, 0)",
           "held": "",
           "expanded": "false"
         }
@@ -62378,11 +62565,11 @@
             },
             "note": {
               "x": 226,
-              "y": 567,
+              "y": 538,
               "w": 449,
               "h": 15,
               "right": 674,
-              "bottom": 582,
+              "bottom": 553,
               "shown": true
             },
             "text": "Video is hidden because this computer can't confirm screenshot blocking.",
@@ -62390,7 +62577,7 @@
             "role": "status",
             "polite": "polite",
             "above": {
-              "bottom": 551
+              "bottom": 522
             }
           },
           "cleared": {
@@ -62412,7 +62599,7 @@
             "role": "status",
             "polite": "polite",
             "above": {
-              "bottom": 582
+              "bottom": 553
             }
           }
         },
@@ -62424,11 +62611,11 @@
             },
             "note": {
               "x": 416,
-              "y": 567,
+              "y": 538,
               "w": 449,
               "h": 15,
               "right": 864,
-              "bottom": 582,
+              "bottom": 553,
               "shown": true
             },
             "text": "Video is hidden because this computer can't confirm screenshot blocking.",
@@ -62436,7 +62623,7 @@
             "role": "status",
             "polite": "polite",
             "above": {
-              "bottom": 551
+              "bottom": 522
             }
           },
           "cleared": {
@@ -62458,7 +62645,7 @@
             "role": "status",
             "polite": "polite",
             "above": {
-              "bottom": 582
+              "bottom": 553
             }
           }
         },
@@ -62470,11 +62657,11 @@
             },
             "note": {
               "x": 576,
-              "y": 567,
+              "y": 538,
               "w": 449,
               "h": 15,
               "right": 1024,
-              "bottom": 582,
+              "bottom": 553,
               "shown": true
             },
             "text": "Video is hidden because this computer can't confirm screenshot blocking.",
@@ -62482,7 +62669,7 @@
             "role": "status",
             "polite": "polite",
             "above": {
-              "bottom": 551
+              "bottom": 522
             }
           },
           "cleared": {
@@ -62504,7 +62691,7 @@
             "role": "status",
             "polite": "polite",
             "above": {
-              "bottom": 582
+              "bottom": 553
             }
           }
         }
@@ -65215,11 +65402,13 @@
             },
             "mute": {
               "name": "Mute microphone",
-              "disabled": false
+              "disabled": false,
+              "pressed": "true"
             },
             "share": {
               "name": "Share screen",
-              "disabled": true
+              "disabled": true,
+              "pressed": "false"
             },
             "hand": {
               "name": "Raise hand",
@@ -65237,19 +65426,19 @@
             "height": 900,
             "bar": {
               "x": 557,
-              "y": 798,
+              "y": 769,
               "w": 327,
               "h": 78,
               "right": 884,
-              "bottom": 876
+              "bottom": 847
             },
             "leave": {
               "x": 785,
-              "y": 809,
+              "y": 780,
               "w": 88,
               "h": 56,
               "right": 873,
-              "bottom": 865
+              "bottom": 836
             },
             "hit": true
           },
@@ -65258,19 +65447,19 @@
             "height": 480,
             "bar": {
               "x": 117,
-              "y": 378,
+              "y": 349,
               "w": 327,
               "h": 78,
               "right": 444,
-              "bottom": 456
+              "bottom": 427
             },
             "leave": {
               "x": 345,
-              "y": 389,
+              "y": 360,
               "w": 88,
               "h": 56,
               "right": 433,
-              "bottom": 445
+              "bottom": 416
             },
             "hit": true
           }
@@ -65330,11 +65519,13 @@
             },
             "mute": {
               "name": "Mute microphone",
-              "disabled": false
+              "disabled": false,
+              "pressed": "true"
             },
             "share": {
               "name": "Share screen",
-              "disabled": true
+              "disabled": true,
+              "pressed": "false"
             },
             "hand": {
               "name": "Raise hand",
@@ -65388,6 +65579,181 @@
         "minHeight": "44px",
         "radius": "14px",
         "text": "Return to call"
+      },
+      "share": {
+        "wide": {
+          "width": 1440,
+          "height": 900,
+          "bar": {
+            "x": 595,
+            "y": 527,
+            "w": 249,
+            "h": 66,
+            "right": 845,
+            "bottom": 593
+          },
+          "stop": {
+            "x": 719,
+            "y": 538,
+            "w": 115,
+            "h": 44,
+            "right": 834,
+            "bottom": 582
+          },
+          "stopHit": true,
+          "list": {
+            "x": 480,
+            "y": 703,
+            "w": 397,
+            "h": 142,
+            "right": 877,
+            "bottom": 845
+          },
+          "rows": [
+            {
+              "x": 485,
+              "y": 708,
+              "w": 387,
+              "h": 44,
+              "right": 872,
+              "bottom": 752
+            },
+            {
+              "x": 485,
+              "y": 752,
+              "w": 387,
+              "h": 44,
+              "right": 872,
+              "bottom": 796
+            },
+            {
+              "x": 485,
+              "y": 796,
+              "w": 387,
+              "h": 44,
+              "right": 872,
+              "bottom": 840
+            }
+          ],
+          "cancel": {
+            "x": 887,
+            "y": 703,
+            "w": 73,
+            "h": 44,
+            "right": 960,
+            "bottom": 747
+          },
+          "controlBar": {
+            "x": 557,
+            "y": 609,
+            "w": 327,
+            "h": 78,
+            "right": 884,
+            "bottom": 687
+          },
+          "leave": {
+            "x": 785,
+            "y": 620,
+            "w": 88,
+            "h": 56,
+            "right": 873,
+            "bottom": 676
+          }
+        },
+        "min": {
+          "width": 560,
+          "height": 480,
+          "bar": {
+            "x": 155,
+            "y": 107,
+            "w": 249,
+            "h": 66,
+            "right": 405,
+            "bottom": 173
+          },
+          "stop": {
+            "x": 279,
+            "y": 118,
+            "w": 115,
+            "h": 44,
+            "right": 394,
+            "bottom": 162
+          },
+          "stopHit": true,
+          "list": {
+            "x": 40,
+            "y": 283,
+            "w": 397,
+            "h": 142,
+            "right": 437,
+            "bottom": 425
+          },
+          "rows": [
+            {
+              "x": 45,
+              "y": 288,
+              "w": 387,
+              "h": 44,
+              "right": 432,
+              "bottom": 332
+            },
+            {
+              "x": 45,
+              "y": 332,
+              "w": 387,
+              "h": 44,
+              "right": 432,
+              "bottom": 376
+            },
+            {
+              "x": 45,
+              "y": 376,
+              "w": 387,
+              "h": 44,
+              "right": 432,
+              "bottom": 420
+            }
+          ],
+          "cancel": {
+            "x": 447,
+            "y": 283,
+            "w": 73,
+            "h": 44,
+            "right": 520,
+            "bottom": 327
+          },
+          "controlBar": {
+            "x": 117,
+            "y": 189,
+            "w": 327,
+            "h": 78,
+            "right": 444,
+            "bottom": 267
+          },
+          "leave": {
+            "x": 345,
+            "y": 200,
+            "w": 88,
+            "h": 56,
+            "right": 433,
+            "bottom": 256
+          }
+        },
+        "ax": {
+          "stop": {
+            "name": "Stop sharing",
+            "disabled": false
+          },
+          "share": {
+            "name": "Stop sharing",
+            "disabled": false,
+            "pressed": "true"
+          },
+          "list": {
+            "name": "Screen or window to share",
+            "disabled": false
+          }
+        }
       }
     },
     "appearancePreviews": [
