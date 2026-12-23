@@ -16,7 +16,7 @@ consumes:
 #   `shielded` keeps its meaning (the white cover): a shown chat's requirement applies, the decision allows AND the window's flag holds.
 # call.status (owned by MSGR-15.9-DESKTOP) is widened IN PLACE:
 #   response gains the REQUIRED boolean `withheld` (the call window holds the required peer's video back) and `withheldNote` (the closed copy
-#            "Video is hidden because this computer can't confirm screenshot blocking."; '' exactly when not withheld; never withheld without a window).
+#            "Video is hidden because this computer can't confirm screenshot blocking."; '' exactly when not withheld; never withheld without a window, and (MSGR-11.289-DESKTOP) only in a video call).
 # No aci, group id, conversation id, key or device id is accepted or returned.
 behavior:
   floor: 'the platform flag (BrowserWindow.setContentProtection(true)) is ON by default on every sensitive window (the workspace window: screenshots.protectWindow() right after new BrowserWindow, before loadURL and any show; the call window: before its first show) and no status poll turns it off'
