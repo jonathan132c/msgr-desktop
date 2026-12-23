@@ -24,11 +24,14 @@ test('the registry gains exactly notify.next, newest last: nothing in; a flag, a
 test('the preload bridges notify.next and main.ts serves it over the one notifier, whose OS sender is the main-process Notification', async () => {
   const preload = await read('src/preload/preload.cjs'), main = await read('src/main/main.ts');
   assertPreloadRun(preload, ['notify.next']);
-  assert.match(main, /\.\.\.notifyBoundary\(\(\) => reactionNotes\)/);
-  assert.match(main, /reactionNotify: \(conversationId, aci, own, doc, outcome\) => reactionNotes\.reacted\(conversationId, aci, own, doc, outcome\)/);
+  // MSGR-16.6-DESKTOP: the composition moved, unchanged in behaviour, into notification-compose.ts (main.ts calls it once, as `notes`).
+  assert.match(main, /\.\.\.notes\.boundary/);
+  assert.match(main, /reactionNotify: \(conversationId, aci, own, doc, outcome\) => notes\.reactions\.reacted\(conversationId, aci, own, doc, outcome\)/);
   // MSGR-33.14-DESKTOP: the shown Notification is answered as the handle reaction-notify.ts cancel() closes for a wiped group's chat.
-  assert.match(main, /const n = new Notification\(\{ title, body \}\); n\.show\(\); return n;/);
-  assert.match(main, /closeStore: async \(\) => \{[\s\S]*?typing\.reset\(\); reactionNotes\.reset\(\);/, 'a wipe drops pending items');
+  const compose = await read('src/main/notification-compose.ts');
+  assert.match(compose, /const n = new deps\.Notification\(\{ title, body \}\); n\.show\(\); return n;/);
+  assert.match(compose, /\.\.\.notifyBoundary\(\(\) => reactions\)/);
+  assert.match(main, /closeStore: async \(\) => \{[\s\S]*?typing\.reset\(\); notes\.reset\(\);/, 'a wipe drops pending items');
   // The renderer's permission handlers stay deny-all: the notification is shown by the main process, never asked for by the page.
   assert.match(main, /setPermissionRequestHandler\(\(_contents, _permission, callback\) => callback\(permissionDecision\(\)\)\)/);
 });

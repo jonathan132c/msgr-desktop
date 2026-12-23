@@ -1,0 +1,37 @@
+# Blackboard contract record for MSGR-16.6-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/notification-settings-capability.test.mjs pins the shapes.
+key: MSGR-16.6-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   notifications.status {} -> {level, levels, labels, state, note}: this computer's notification content level (one of
+#     nameAndMessage | name | nothing), the closed list (space-joined) and its main-process labels (newline-joined), state ready |
+#     unavailable and main's closed note. An absent record reads nameAndMessage; an off-schema one reads `nothing` and unavailable.
+#   notifications.set {level} -> {done, state}: one level from the closed list; state saved | unchanged | unavailable.
+# Closed words only: no aci, id, name, message text or key crosses. The OS notification itself is made in the main process
+# (message-notify.ts over notification-compose.ts's Electron adapter): there is NO renderer notification permission and no channel carries a
+# notification's text.
+exposedSurface:
+  capabilities:
+    - notifications.status
+    - notifications.set
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  record: 'ONE sealed per-computer record inbox/notification-content, msgr-notification-content/1 {format, level}; never synced (no sender, outbox or account-sync port); goes with the one store wipe; an off-schema record fails toward privacy (`nothing`) and is never overwritten'
+  compose: 'main process only, after authorize-before-decrypt and a FRESH record(): the chat, text and attachment kind are re-derived from the encrypted history and the sealed pointer record, never from the relay'
+  content: 'nameAndMessage = chat (or group) title + text (a group: "<sender>: <text>", an image "Photo", any other file "File"); name = title + "New message"; nothing = "Messenger" + "New message"; a view-once item, an empty text and a screenshot-protected chat say "New message"; a request says the sender''s name and "New message"'
+  grouping: 'at most ONE live notification per chat (a newer message closes the previous one), at most 32 tracked; the window shown and focused posts none'
+  lock: 'the app lock OR the OS screen lock closes every shown notification and posts ONE silent generic replacement per chat ("Messenger" / "New message", no actions); one way: unlocking never re-reveals, and every handle of an older generation is inert (a protected reply is never sent)'
+  actions: 'macOS: reply field and Mark as read; Windows: Mark as read; anything else: none (no `actions` / `hasReply` key at all); a generic post, a request and a locked state carry none; each runs at most once per handle, re-checks the lock and the LISTED chat at action time, and goes through the same messages.send / receipts.markRead the renderer uses (a read receipt only with the synced setting on in an accepted, unblocked direct chat)'
+  expiry: 'a shown message with an expiry closes its notification at that time (one cancellable injected timer)'
+  wipe: 'the live handles are in memory only and closed by the one wipe; a wiped group''s notifications are cancelled'
+  noLog: 'nothing in message-notify.ts, notification-settings.ts, notification-security.ts, notification-compose.ts or notification-settings.js logs'
+
+prerequisites:
+  messages: 'MSGR-14.1-DESKTOP: the received message path (messages.ts record() hands one FRESH message to the optional messageNotify port)'
+  appLock: 'MSGR-16.2-DESKTOP: the lock signal (dormant in production until MSGR-16.14-DESKTOP certifies an unlock path, so the app-lock clause is proven over the armed-policy FIXTURE only; the OS screen lock is the second, live trigger)'
+  reactions: 'MSGR-19.6-DESKTOP: the reaction notifier, moved unchanged into notification-compose.ts'
+  design: 'NAMED GAP: no Notifications artboard in design/msgr/Desktop.dc.html (its only Notifications row is Group details > Mentions only, MSGR-16.7); the radiogroup reuses the Privacy card vocabulary'
+  deferredObservations: 'NOT passed here: real banners, the Reply field and the Mark as read button on macOS / Windows 10 / 11 / Debian and Ubuntu, Notification Center / Action Center grouping, Electron 45 rendering a Windows button, and the OS lock-screen behaviour (the tests assert the options handed to the Notification constructor and the events the OS would send, at the injected seam); docs/manual-tests.md MSGR-16.6 (PENDING, attended)'

@@ -36,7 +36,9 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       '<script src="./emoji-only.js" defer>', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       // MSGR-15.3-DESKTOP: New group and the details panel's group info.
       // MSGR-6.15-DESKTOP: the group photo (sorted before group-invite.js).
-      '<script src="./gif.js" defer>', '<script src="./group-avatar.js" defer>', '<script src="./group-invite.js" defer>', '<script src="./groups-add.js" defer>', '<script src="./groups-members.js" defer>', '<script src="./groups.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>',
+      '<script src="./gif.js" defer>', '<script src="./group-avatar.js" defer>', '<script src="./group-invite.js" defer>', '<script src="./groups-add.js" defer>', '<script src="./groups-members.js" defer>', '<script src="./groups.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>',
+      // MSGR-16.6-DESKTOP: Settings > Notifications' content radiogroup (sorted between multichat.js and onboarding.js).
+      '<script src="./notification-settings.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>',
       // MSGR-27.3-DESKTOP: the authority-free keyboard half of the shared press style (sorted before preview.js).
       '<script src="./press.js" defer>', '<script src="./preview.js" defer>',
       // MSGR-16.1-DESKTOP: the Settings > Privacy script; MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2 and Settings > Profile), sorted before profile.js.

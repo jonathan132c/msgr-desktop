@@ -113,6 +113,8 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
       ['src="./about.js" defer', ''],
       // MSGR-16.1-DESKTOP: the privacy script (Settings > Privacy), before the appearance script.
       ['src="./privacy.js" defer', ''],
+      // MSGR-16.6-DESKTOP: Settings > Notifications' content radiogroup (its one authority: notifications.status / set), right after privacy.js.
+      ['src="./notification-settings.js" defer', ''],
       // MSGR-16.5-DESKTOP: the per-device appearance (the one appearance bridge holder), deferred (it only listens on <html>).
       ['src="./appearance.js" defer', ''],
       // MSGR-14.24-DESKTOP: the received voice-note controls, deferred last (it owns only the transcript's voice controls).
