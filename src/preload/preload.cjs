@@ -116,7 +116,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'nicknames.status', 'nicknames.set',
   'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink', 'stories.video', 'stories.frame', 'stories.playback',
   'stories.reply', 'stories.react', 'callHistory.status', 'callHistory.row',
-  'viewOnce.status', 'viewOnce.open']);
+  'viewOnce.status', 'viewOnce.open', 'lock.status', 'lock.now', 'lock.unlock', 'lock.set']);
 // The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.
 // MSGR-15.10-DESKTOP: call.camera and call.switchCamera open the camera, so they are reached the same way (call:trusted-camera /

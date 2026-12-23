@@ -2,6 +2,7 @@ import type { ChatMember } from './chats.js';
 import type { PeerReaction } from './messages-codec.js';
 import { unknownLabel } from './quotes.js';
 import { lockedNotificationBody } from './screenshot-security.js';
+import { lockedNotificationTitle } from './app-lock-security.js';
 import { messageRef, type MessageSearch } from './search.js';
 
 /**
@@ -43,6 +44,8 @@ export interface ReactionNotifyPorts {
   notify(title: string, body: string): void | { close(): void };
   /** MSGR-33.11-DESKTOP: the chat is LOCKED now (screenshot-lock.ts); its notification body is "New message". A throw notifies nothing. */
   locked?(member: ChatMember): boolean;
+  /** MSGR-16.2-DESKTOP: the whole app is LOCKED now (app-lock.ts): the title is "Messenger" too, so no name leaves a locked app. A throw counts as locked. */
+  generic?(): boolean;
 }
 export interface ReactionNotifier {
   /** messages.ts receive: a peer's decrypted 1:1 reaction in `conversationId` and applyPeerReaction()'s outcome. Never throws. */
@@ -68,6 +71,9 @@ export function createReactionNotifier(ports: ReactionNotifyPorts): ReactionNoti
     const id = `${ownAci}:${doc.targetTimestamp}`, target = history.quotable(m.row.ref, messageRef(conversationId, id));
     if (!target || target.id !== id || !target.outgoing || target.system !== null) return null;
     const kind = ports.attachmentKind(target.messageRef), name = m.row.title || unknownLabel;
+    let generic = false;
+    try { generic = ports.generic?.() === true; } catch { generic = true; }
+    if (generic) return Object.freeze({ ref: m.row.ref, title: lockedNotificationTitle, body: lockedNotificationBody });
     // MSGR-33.11-DESKTOP: a LOCKED chat's notification (OS or in-window) says only "New message": no name, emoji or message kind in the body.
     if (ports.locked?.(m) === true) return Object.freeze({ ref: m.row.ref, title: name, body: lockedNotificationBody });
     return Object.freeze({ ref: m.row.ref, title: name, body: reactionBody(name, kind === 'image' ? 'photo' : kind === 'file' ? 'file' : 'comment') });

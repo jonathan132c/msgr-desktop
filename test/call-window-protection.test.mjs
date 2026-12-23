@@ -34,9 +34,11 @@ function fakeElectron({ throwOn = false } = {}) {
   const powerMonitor = { getSystemIdleState: () => 'active', on() {} };
   return { runtime: { BrowserWindow, powerMonitor }, log, made };
 }
+/** MSGR-16.2-DESKTOP: the REQUIRED app-lock dep; this stub is never locked and holds no listener. */
+const noLock = { locked: () => false, subscribe() {}, bindWindow() {} };
 const open = (shielded, options) => {
   const e = fakeElectron(options);
-  const create = createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded, protectable: () => true });
+  const create = createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded, protectable: () => true, appLock: noLock });
   return { ...e, handle: create(() => {}) };
 };
 
@@ -117,7 +119,7 @@ test('MSGR-15.11 R2 the controller re-asks the window\'s protection on every cal
 const polled = (options) => {
   const f = callFixture(), e = fakeElectron(options), state = { on: false };
   const windows = createCallWindows({ call: f.call, focusMain() {},
-    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded: () => state.on, protectable: () => true }) });
+    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded: () => state.on, protectable: () => true, appLock: noLock }) });
   return { f, e, state, windows, status: callBoundary(() => f.call, () => ({}), windows)['call.status'] };
 };
 
@@ -153,4 +155,19 @@ test('MSGR-15.11 R2b a throwing window refresh still lets call.status answer; no
   assert.equal(asked, 1);
   callBoundary(() => null, () => ({}), windows)['call.status']({});
   assert.equal(asked, 1, 'unlinked (no call service) asks nothing');
+});
+
+test('MSGR-16.2 AC1 every window: the app lock hides EVERY live call window\'s video through one subscription (the camera stops, the call goes on), restores on unlock, and a window made WHILE locked starts locked', () => {
+  const e = fakeElectron(), subscribed = [], bound = []; let locked = false, cameras = 0;
+  const appLock = { locked: () => locked, subscribe: (fn) => { subscribed.push(fn); }, bindWindow: (w) => { bound.push(w); } };
+  const create = createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() { cameras++; }, shielded: () => false, protectable: () => true, appLock });
+  const a = create(() => {}), b = create(() => {});
+  assert.equal(subscribed.length, 1, 'ONE subscription for every window this process ever makes'); assert.deepEqual(bound, e.made, 'the shortcut is bound on each window');
+  assert.equal(a.mayReveal(), true); assert.equal(b.mayReveal(), true); assert.equal(cameras, 0);
+  locked = true; subscribed[0](true);
+  assert.equal(a.mayReveal(), false); assert.equal(b.mayReveal(), false); assert.equal(cameras, 2, 'each window stopped its call\'s camera through the existing hook');
+  locked = false; subscribed[0](false); assert.equal(a.mayReveal(), true); assert.equal(b.mayReveal(), true);
+  locked = true; const c = create(() => {});
+  assert.equal(c.mayReveal(), false, 'created while locked: starts locked'); assert.equal(subscribed.length, 1);
+  subscribed[0](false); assert.equal(c.mayReveal(), true);
 });

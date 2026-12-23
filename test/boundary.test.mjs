@@ -79,6 +79,7 @@ import { screenshotBoundary } from '../dist/main/screenshot-boundary.js'; // MSG
 import { nicknameBoundary } from '../dist/main/nickname-boundary.js'; // MSGR-18.6-DESKTOP
 import { callHistoryBoundary } from '../dist/main/call-history-boundary.js'; // MSGR-15.15-DESKTOP
 import { viewOnceBoundary } from '../dist/main/view-once-boundary.js'; // MSGR-14.14-DESKTOP
+import { appLockBoundary } from '../dist/main/app-lock-boundary.js'; // MSGR-16.2-DESKTOP
 import { createCallDevices } from '../dist/main/call-devices.js';
 
 const diagnosticsHandlers = createDiagnosticsHandlers({ initial: { optIn: false }, save: () => {}, log: () => {} });
@@ -350,6 +351,7 @@ test('the boundary tables and inline disband handlers cover the capability regis
     nicknameBoundary(() => null), // MSGR-18.6-DESKTOP: nicknames.status / nicknames.set
     callHistoryBoundary(() => null), // MSGR-15.15-DESKTOP: callHistory.status / callHistory.row
     viewOnceBoundary(() => { throw new Error('no service'); }, () => ({ revealAllowed: () => false })), // MSGR-14.14-DESKTOP: viewOnce.status / viewOnce.open
+    appLockBoundary(() => { throw new Error('no lock'); }, () => 'touch-id'), // MSGR-16.2-DESKTOP: lock.status / lock.now / lock.unlock / lock.set
     storyPickHandlers, // MSGR-23.21-DESKTOP: stories.pickMedia / mediaPreview / dropMedia (story-media-pick.ts)
     storyViewerHandlers].map((table) => Object.keys(table)); // MSGR-23.13-DESKTOP: the story viewer
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');

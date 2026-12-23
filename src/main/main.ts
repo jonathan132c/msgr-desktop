@@ -43,7 +43,7 @@ import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaC
 import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';
 import { createVoicePlayback } from './voice-playback.js';
 import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';
-import { voiceProtection } from './voice-lifecycle.js'; import { composeViewOnce } from './view-once-compose.js'; // MSGR-14.14-DESKTOP
+import { voiceProtection } from './voice-lifecycle.js'; import { composeViewOnce } from './view-once-compose.js'; import { composeAppLock } from './app-lock-compose.js'; // MSGR-14.14-DESKTOP; MSGR-16.2-DESKTOP: the app lock
 import { electronVoiceOutput } from './voice-media-electron.js';
 import { createVoiceRecorder } from './voice-record.js';
 import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js'; import { callDevicesBoundary, composeCallDevices } from './call-devices-boundary.js'; // MSGR-15.14-DESKTOP
@@ -167,7 +167,7 @@ export const updater = composeUpdater(release, { currentVersion: app.getVersion(
 /** (Re)binds one ipcMain handler per registry channel to `handlers`, always through dispatchCapability(). */
 const confirmVoiceRecord = createVoiceRecordConsent();
 export function serveCapabilities(handlers: CapabilityHandlers): void {
-  bindWorkspaceCapabilities(handlers, { ipc: ipcMain, dialog, window: () => mainWindow, entrypoint, consent: confirmVoiceRecord,
+  bindWorkspaceCapabilities(appLock.gate(handlers), { ipc: ipcMain, dialog, window: () => mainWindow, entrypoint, consent: confirmVoiceRecord,
     eligible: (chat) => !voiceSuspended && protection.revealAllowed() && canRecordVoice(chats, chatBlock, chat), callWindow: { window: () => call.windows.current(), entrypoint: call.windows.entrypoint } }); // MSGR-15.11-DESKTOP: the call's own window, a second sender (callWindowChannels only)
 }
 // The device link flow (MSGR-12.6-DESKTOP): main-process only. The server origin comes only from the validated
@@ -309,7 +309,7 @@ export const media = createMediaDecoder(spawnMediaWorker);
 // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
 // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
 export const protection = voiceProtection(createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' }),
-  { protect: protectVoice });
+  { protect: protectVoice }); export const appLock = composeAppLock({ store: () => openStore, content: () => openStore !== null && link.context().state === 'ready-for-initial-sync', protect: () => protectVoice(), windows: () => [mainWindow, call.windows.current()], systemPreferences, app: { version: app.getVersion() }, idleSeconds: () => powerMonitor.getSystemIdleTime() }); appLock.subscribe((on) => protection.appLocked(on)); // MSGR-16.2-DESKTOP: app-lock-compose.ts (dormant until MSGR-16.14 certifies an unlock path; its gate wraps serveCapabilities)
 const ownAci = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; };
 function composeProfiles() {
   const send = httpsAuthed(deliveryOrigin, 20_000, profileResponseLimit, compatHeaders);
@@ -529,7 +529,7 @@ const linkPreviews = createLinkPreviews({ enabled: () => linkPreviewsOn(openStor
 const pins = createPins({ members: () => chats.members(), lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event) });
 // Reaction notifications (MSGR-19.6-DESKTOP): composed here from the decrypted reaction and the encrypted history; window
 // unfocused = ONE main-process OS Notification (no renderer permission), focused = ONE pending in-window toast (notify.next).
-const reactionNotes = createReactionNotifier({ members: () => chats.members(), history: () => search, locked: (member) => screenshots.redactedMember(member), // MSGR-33.11/33.12-DESKTOP: a locked or protected chat's notification body is "New message"
+const reactionNotes = createReactionNotifier({ members: () => chats.members(), history: () => search, locked: (member) => appLock.locked() || screenshots.redactedMember(member), generic: () => appLock.locked(), // MSGR-16.2: a locked app names nothing; MSGR-33.11/33.12-DESKTOP: a locked or protected chat's notification body is "New message"
   attachmentKind: (ref) => (openStore ? attachmentKind(openStore, ref) : null),
   focused: () => mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused(),
   notify: (title, body) => { if (!Notification.isSupported()) return undefined; const n = new Notification({ title, body }); n.show(); return n; } });
@@ -549,13 +549,13 @@ const quoteAuthors = createQuoteAuthors({ own: ownAci,
   store: () => openStore, members: () => chats.members(), profileName: shownName });
 const call = composeCall({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync', members: () => chats.members(), member: (r) => chats.listedMember(r), // Voice calls (MSGR-15.9-DESKTOP; call-compose.ts)
   blocked: (aci) => { const c = link.context(); return !openStore || c.state !== 'ready-for-initial-sync' || blockedDirect({ ctx: c, store: openStore }, aci); }, send: (aci, doc) => messages.callSignal(aci, doc),
-  history: (event) => callHistory.record(event), seen: (callId) => callHistory.known(callId), devices: callDevices, window: () => mainWindow, redacted: (m) => screenshots.redactedMember(m), screenLocked: () => protection.reasons().locked, open: () => void openWindow(), focusMain: () => { if (mainWindow === null) void openWindow(); else { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } }, turn: httpsTurn(observingCompat(httpsAuthed(deliveryOrigin, 20_000, turnResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)), () => deviceAuth(), Date.now) });
+  history: (event) => callHistory.record(event), seen: (callId) => callHistory.known(callId), devices: callDevices, window: () => mainWindow, redacted: (m) => screenshots.redactedMember(m), screenLocked: () => protection.reasons().locked, open: () => void openWindow(), appLock, focusMain: () => { if (mainWindow === null) void openWindow(); else { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } }, turn: httpsTurn(observingCompat(httpsAuthed(deliveryOrigin, 20_000, turnResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice)), () => deviceAuth(), Date.now) });
 function composeUnlink(): UnlinkService {
   const origin = server.state === 'configured' ? server.origin : '';
   const send = httpsAuthed(origin);
   const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
-    stopLink: () => { voiceSuspended = true; protectVoice(); call.unlinked(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
+    stopLink: () => { voiceSuspended = true; protectVoice(); call.unlinked(); appLock.wiped(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
@@ -609,7 +609,7 @@ async function openWindow(pending?: Promise<number>): Promise<void> {
   });
   mainWindow.webContents.on('did-fail-load', () => withDiagnostics((d) => d.log('window.load-failed')));
   mainWindow.once('ready-to-show', () => mainWindow?.show());
-  bindWindow(mainWindow, protection); // Keep media protected until the window shows.
+  bindWindow(mainWindow, protection); appLock.bindWindow(mainWindow); // Keep media protected until the window shows. MSGR-16.2: Cmd/Ctrl+L, in the main process.
   mainWindow.on('focus', () => { void conversationDisbands.sync(); });
   mainWindow.on('closed', () => { mainWindow = null; if (call.windows.word() === 'none') call.windowClosed(); }); // MSGR-15.9: no card left to end it, so the hidden call host goes too (MSGR-15.13: a RINGING call goes to the OS notification instead); MSGR-15.11: a call in its own window goes on
   void mainWindow.loadURL(entrypoint);
@@ -655,7 +655,7 @@ void app.whenReady().then(async () => {
     ...usernameBoundary(() => usernamesSettings),
     // MSGR-15.7-DESKTOP: Block / Unblock a direct chat or request by its opaque row ref (server first, then one own-device blockSync).
     ...chatBlockBoundary(() => chatBlock),
-    ...nicknameBoundary(() => nicknames), ...viewOnce.boundary,
+    ...nicknameBoundary(() => nicknames), ...viewOnce.boundary, ...appLock.boundary,
     // MSGR-16.12-DESKTOP: Help and About: this app's version, and a fixed named link (never a renderer URL) in the OS default browser.
     ...aboutBoundary({ version: () => app.getVersion(), open: (url) => shell.openExternal(url), now: () => performance.now() }),
     // MSGR-16.9-DESKTOP: Secure backups, READ-ONLY: the phone-synced status over the open store and the wall clock (staleness).
@@ -670,7 +670,7 @@ void app.whenReady().then(async () => {
     // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once.
     ...notifyBoundary(() => reactionNotes) }));
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
-  bindScreenLock(powerMonitor, protection);
+  bindScreenLock(powerMonitor, protection); appLock.start(powerMonitor); // MSGR-16.2: the idle poll, the launch lock and the OS lock-screen / suspend triggers
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));

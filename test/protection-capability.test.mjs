@@ -190,5 +190,10 @@ test('MSGR-12.2 R3 control: the window media protection module keeps its public 
 
 test('MSGR-12.2 R4 control: no new renderer capability exists for protection or reauthentication', async () => {
   const { capabilities } = await import('../dist/main/security.js');
-  assert.deepEqual(Object.keys(capabilities).filter((channel) => /protection|reauth|capab|unlock/i.test(channel)), []);
+  // The regex runs UNMODIFIED over every channel and the exact match list is pinned (no name is carved out): the one allowed match is
+  // lock.unlock, owned by MSGR-16.2-DESKTOP, which asks main for ONE OS prompt. A second match, a rename or its removal all fail here.
+  assert.deepEqual(Object.keys(capabilities).filter((channel) => /protection|reauth|capab|unlock/i.test(channel)), ['lock.unlock']);
+  // It takes NO request field and answers only closed words, so no result, nonce or credential is ever renderer-held (test/app-lock-capability.test.mjs).
+  assert.deepEqual(Object.keys(capabilities['lock.unlock'].request), []);
+  assert.deepEqual(Object.keys(capabilities['lock.unlock'].response).sort(), ['note', 'reason', 'schemaVersion', 'state']);
 });

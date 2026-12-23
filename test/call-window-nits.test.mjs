@@ -44,7 +44,7 @@ function fakeElectron({ idle = 'active', throwOn = false } = {}) {
 /** Open ONE call window over the fake runtime; `deps` overrides the defaults (a Linux computer: protectable false). */
 function open({ idle, shielded = () => false, ...deps } = {}) {
   const e = fakeElectron({ idle }), counts = { protects: 0 };
-  const callDeps = { linked: () => true, protectCamera: () => { counts.protects++; }, shielded, protectable: () => true, ...deps };
+  const callDeps = { linked: () => true, protectCamera: () => { counts.protects++; }, shielded, protectable: () => true, appLock: { locked: () => false, subscribe() {}, bindWindow() {} }, ...deps };
   const create = createElectronCallWindows(e.runtime, callDeps);
   return { ...e, counts, create, handle: create(() => {}) };
 }
@@ -105,7 +105,7 @@ test('MSGR-11.285 N2c fail closed: a protectable that throws, or a missing one, 
 test('MSGR-11.285 N2d macOS / Windows (protectable true) is unchanged: a held protection reveals, a refused one does not', () => {
   assert.equal(open({ shielded: () => true, protectable: () => true }).handle.mayReveal(), true);
   const refused = fakeElectron({ throwOn: true });
-  const handle = createElectronCallWindows(refused.runtime, { linked: () => true, protectCamera() {}, shielded: () => true, protectable: () => true })(() => {});
+  const handle = createElectronCallWindows(refused.runtime, { linked: () => true, protectCamera() {}, shielded: () => true, protectable: () => true, appLock: { locked: () => false, subscribe() {}, bindWindow() {} } })(() => {});
   assert.equal(handle.mayReveal(), false);
 });
 
@@ -119,7 +119,7 @@ test('MSGR-11.285 N2e call-compose.ts wires protectable to screenshotProtectionA
 function polled({ protectable = () => true, shielded } = {}) {
   const f = callFixture(), e = fakeElectron(), state = { on: false, asked: 0 };
   const windows = createCallWindows({ call: f.call, focusMain() {},
-    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, protectable,
+    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, protectable, appLock: { locked: () => false, subscribe() {}, bindWindow() {} },
       shielded: shielded ? () => shielded(state) : () => { state.asked++; return state.on; } }) });
   return { f, e, state, windows, status: callBoundary(() => f.call, () => ({}), windows)['call.status'] };
 }

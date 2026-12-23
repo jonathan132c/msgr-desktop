@@ -70,7 +70,7 @@ export async function probeCallWindow({ win, run, until, check, report, reportsD
   };
   const c = controlled();
   const windows = createCallWindows({ call: c.call, focusMain: () => undefined,
-    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => true, protectCamera: c.protect, shielded: () => false }) });
+    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => true, protectCamera: c.protect, shielded: () => false, appLock: { locked: () => false, subscribe: () => undefined, bindWindow: () => undefined } }) }); // MSGR-16.2-DESKTOP: the REQUIRED app-lock dep, never locked here
   const before = count();
   c.move('calling');
   const afterOpen = count();

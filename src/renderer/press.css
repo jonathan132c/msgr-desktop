@@ -54,7 +54,8 @@
   .group-person, button.details-row, .folder-menu-item, .stories-mine, button.privacy-row, .timer-option, .story-audience-new,
   .settings-switch, .group-add, .group-add-close, .group-add-tab, .group-add-remove, .story-compose-close, .story-link-add, .story-post,
   .story-tab, .story-media-choose, /* MSGR-23.21-DESKTOP: the Text / Photo / Video tabs (an unselected one has no fill: --raised) and Choose (on its own fade, inherited) */
-  .call-button, .dsv-flank, .dsv-close, .dsv-menu-item) {
+  .call-button, .app-lock-unlock, /* MSGR-16.2-DESKTOP: the cover's Unlock rests on its own accent fade, inherited */
+  .dsv-flank, .dsv-close, .dsv-menu-item) {
   position: relative; isolation: isolate;
   &::after { content: ""; position: absolute; z-index: -1; pointer-events: none; box-sizing: border-box;
     inset: calc(-1 * var(--ps-bt, 0px)) calc(-1 * var(--ps-br, 0px)) calc(-1 * var(--ps-bb, 0px)) calc(-1 * var(--ps-bl, 0px));

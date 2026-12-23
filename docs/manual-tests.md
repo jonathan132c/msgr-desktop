@@ -427,7 +427,8 @@ Per target, on that host, after `npm ci --ignore-scripts` and `node node_modules
 
 1. `npm run protection:native-evidence` records screenshot exclusion from captured pixels (a positive control first: the capturer must see
    the window with protection off) into `test/fixtures/protection/retained/<digest16>/native-<platform>-<arch>.json`; recording history and
-   the view-once window are recorded `unknown` (they need an attended recorder and the protected viewer of MSGR-16.2).
+   the view-once window are recorded `unknown` (they need an attended recorder and the protected view-once viewer of MSGR-14.14-DESKTOP; MSGR-16.2-DESKTOP
+   is the app lock, which consumes only the reauthentication rows).
 2. `npm run auth:native-evidence` (attended: touch the sensor when asked, within 60 seconds) records credential storage and, on macOS,
    Touch ID into `native-auth-<platform>-<arch>.json`. Without `--attended` the Touch ID row stays `unknown` (`attended-required`).
 3. `npm run protection:report` rebuilds `capability-report.json` and `capability-report.md` from the files of that directory.
@@ -444,3 +445,35 @@ reauthentication have no Electron 45 API and answer `unavailable`; real support 
 
 Record the date, host, retained directory and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no
 Windows or Linux host was available to the lane; no certification record exists (MSGR-16.14-DESKTOP owns it).
+
+## MSGR-16.2-DESKTOP — Lock after idle and unlock through the OS
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion. Release stays blocked on it: the certification owner is
+MSGR-16.14-DESKTOP, and until its records exist `certifiedRecords()` is empty, so in THIS build the lock is DORMANT: it never arms (an
+unlock could never be allowed, and a lock nobody can open would lock every user out for good). The dormancy is not silent: Settings >
+Privacy > This computer shows its switch DISABLED with "Unavailable on this computer: its sign-in is not yet verified" (`lock.status`
+answers `armed: false`, availability `uncertified`). Nothing here has been marked certified, and no weaker exception is implied.
+
+The automated proof is `test/app-lock.test.mjs` (idle at N and default 5, the sleep gap, Cmd/Ctrl+L, launch, unlock success / cancel / failure /
+unavailable / storage / simulated / stale / replay / re-lock during the prompt / single flight, switching OFF needing a fresh evaluation, an
+off-schema record, and the production defaults staying unarmed), `test/app-lock-capability.test.mjs` (the registry shapes, the credential-free
+requests, and the ONE gate every renderer route reaches: every channel but `lock.*` refused while locked), `test/app-lock-ui.test.mjs` (the
+production cover script over a fake DOM) and `test/app-lock-layout.test.mjs` (the cover measured in Electron, a real key event, captured
+pixels). They use a FAKE `systemPreferences.promptTouchID` and a certification record that is only a fixture; none can show what a real Touch
+ID sensor, a Mac without one, Windows Hello or a Linux session does. Electron 45 offers a native prompt only through macOS Touch ID: the macOS
+account password, Windows Hello and Linux answer `unavailable` (a reviewed native addon would be needed; a named gap).
+
+For each target, with a build whose certification record for that target's reauthentication row (`reauth-touch-id`) was added by the
+MSGR-16.14-DESKTOP review (so the switch is enabled):
+
+1. macOS 13+ with Touch ID: set Lock after to 1 minute, leave the computer idle. Within about 15 seconds after the minute the window is
+   covered ("Messenger is locked", Unlock) and no chat, preview, draft or call video shows. Press Unlock: the OS Touch ID sheet opens;
+   Cancel keeps it locked ("Unlock cancelled"); a wrong finger keeps it locked; the right finger unlocks and the composer text is still there.
+2. Press Cmd+L: it locks at once. In the call window (a call in progress) Cmd+L locks too and its video hides. Lock now in Settings does the same.
+3. Quit and relaunch with the lock on: it opens locked.
+4. Turn the switch off: Touch ID is asked; Cancel leaves it on. A Mac without Touch ID (or with no enrolled finger): the switch stays
+   disabled with the unavailable note.
+5. Windows 10 / 11 and Debian / Ubuntu: the switch stays disabled ("no supported sign-in prompt"); Ctrl+L locks nothing.
+
+Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize
+one OS's result to another.

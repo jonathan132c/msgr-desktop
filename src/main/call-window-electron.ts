@@ -30,7 +30,9 @@ type Runtime = Pick<typeof electron, 'BrowserWindow' | 'powerMonitor'>;
 export type CallWindowDeps = Readonly<{ /** The computer is linked with an open store right now. */ linked(): boolean;
   /** This window was hidden, minimized or the screen locked: the call's camera stops, the call goes on. */ protectCamera(): void;
   /** The call's peer chat requires screenshot blocking now (call-compose.ts: screenshots.redactedMember of the listed chat, true on doubt). */ shielded(): boolean;
-  /** This computer can block screenshots (screenshot-protection.ts screenshotProtectionAvailable(process.platform)): on Linux nothing protects the window, so a required shield is never "held". */ protectable(): boolean }>;
+  /** This computer can block screenshots (screenshot-protection.ts screenshotProtectionAvailable(process.platform)): on Linux nothing protects the window, so a required shield is never "held". */ protectable(): boolean;
+  /** MSGR-16.2-DESKTOP: the app lock (app-lock-compose.ts). A locked app hides every call window's video (its camera stops through protectCamera), and Cmd/Ctrl+L locks from this window too. */
+  appLock: Readonly<{ locked(): boolean; subscribe(listener: (locked: boolean) => void): unknown; bindWindow(win: BrowserWindow): void }> }>;
 
 export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps): (onClosed: () => void) => CallWindowHandle<BrowserWindow> {
   const protections = new Set<MediaProtection>();
@@ -40,6 +42,13 @@ export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps
     if (bound) return;
     bound = true;
     bindScreenLock(runtime.powerMonitor, { screenLocked: (value: boolean) => { locked = value; for (const p of [...protections]) p.screenLocked(value); } });
+  };
+  let appBound = false;
+  /** ONE app-lock subscription for every call window this process ever creates: each live window's policy follows it (its camera stops through the wrapped protection). */
+  const bindAppLock = () => {
+    if (appBound) return;
+    appBound = true;
+    deps.appLock.subscribe((value: boolean) => { for (const p of [...protections]) p.appLocked(value); });
   };
   return (onClosed: () => void): CallWindowHandle<BrowserWindow> => {
     const win = new runtime.BrowserWindow({ ...callWindowSize, show: false, title: 'Call',
@@ -64,7 +73,10 @@ export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps
     contents.on('render-process-gone', () => { try { win.close(); } catch { /* already closed */ } });
     bindLock(); // BEFORE the policy: the first window's bindScreenLock seeds `locked` from the OS, so a call placed on an already locked screen starts protected
     const policy = createMediaProtection({ linked: deps.linked }, { hidden: true, locked });
+    bindAppLock();
+    policy.appLocked(deps.appLock.locked()); // seeded like the screen lock: a window created WHILE locked starts locked (the raw policy, so no camera stop fires before the window exists)
     const protection = voiceProtection(policy, { protect: deps.protectCamera });
+    deps.appLock.bindWindow(win); // Cmd/Ctrl+L in the call window locks too (main process, before the page sees the key)
     bindWindow(win, protection);
     protections.add(protection);
     win.once('closed', () => { protections.delete(protection); onClosed(); });

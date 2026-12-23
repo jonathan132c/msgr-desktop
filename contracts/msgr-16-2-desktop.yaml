@@ -1,0 +1,50 @@
+# Blackboard contract record for MSGR-16.2-DESKTOP (proposed copy; the board declares no record for this ticket yet, so the
+# lane's Contracts phase decides whether to publish it). test/architecture-record.test.mjs and test/diagnostics.test.mjs keep
+# the capability list below, the other tickets' lists and the registry in src/main/security.ts in agreement; test/app-lock.test.mjs,
+# test/app-lock-capability.test.mjs, test/app-lock-ui.test.mjs and test/app-lock-layout.test.mjs pin the behavior. No wire format is
+# produced or consumed: the setting is a local, per-computer record that is never synced, and the lock is a main-process state.
+#
+# RELEASE STAYS BLOCKED, AND THE LOCK IS DORMANT IN PRODUCTION. The lock arms only while MSGR-12.2-DESKTOP's policy
+# (protection-capability.ts unlockPathDecision over the baseline report and certifiedRecords(), which is EMPTY) says an unlock through
+# this computer's method could be allowed. Until MSGR-16.14-DESKTOP records attended certification per OS target, production never arms:
+# a lock that could never be unlocked would lock every user out for good. The dormancy is loud, never silent: lock.status answers
+# armed false with availability uncertified | unavailable | unsupported and a closed note, and Settings > Privacy > This computer
+# disables its switch and shows that note. Electron 45 has a native prompt only through macOS Touch ID (systemPreferences.promptTouchID);
+# the macOS account password, Windows Hello and Linux answer `unavailable` (a named gap: a reviewed native addon would be needed).
+# Owner of the release gate and of attended certification: MSGR-16.14-DESKTOP. Real Touch ID, a Mac without it, Windows and Linux hosts
+# are attended (docs/manual-tests.md MSGR-16.2, PENDING) and are never counted as passed.
+key: MSGR-16.2-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated; shapes in
+# src/main/app-lock-security.ts, handlers in src/main/app-lock-boundary.ts).
+#   lock.status {} -> {state locked | unlocked, armed, enabled, idleMinutes, presets, presetLabels, label, hint, availability ready |
+#     uncertified | unavailable | unsupported, note, reason idle | manual | launch | system | none, revision}: what Settings and the cover read.
+#   lock.now {} -> {locked}: Lock now (the same lock Cmd/Ctrl+L takes; false only where the lock cannot arm).
+#   lock.unlock {} -> {state, reason cancelled | failed | unavailable | stale | simulated | not-authentication | uncertified | host-mismatch |
+#     unknown | none, note}: asks main for ONE OS-owned prompt. The request has NO field: no password, result, nonce or method from the
+#     renderer is accepted (malformed-request). main binds the prompt to a nonce minted for THIS lock and unlocks only when the
+#     MSGR-12.2 unlockDecision allows the result AND the same lock (generation) is still held.
+#   lock.set {enabled, idleMinutes (1 | 5 | 15 | 30 | 60)} -> {done, state saved | unchanged | refused | unconfirmed | unavailable, note}:
+#     switching OFF needs its own fresh successful OS evaluation in main; refused while locked.
+# Every label, hint and note is closed main-process copy; the dispatcher refuses any other text. No aci, id, key, nonce or time crosses.
+# While locked, main's gate (src/main/app-lock.ts gate(), the one table every renderer route reaches dispatchCapability over) refuses
+# EVERY other channel, the trusted routes included. The call window's sender may use lock.status / lock.unlock / lock.now only.
+# Main tells each page ONE no-payload fact on a lock change: it runs one of two FIXED literals (webContents.executeJavaScript of a
+# constant that sets html data-app-lock and dispatches the bare DOM event `app-lock:changed`; no data in or out), so the preloads
+# gain no listener, route or port.
+exposedSurface:
+  capabilities:
+    - lock.status
+    - lock.now
+    - lock.unlock
+    - lock.set
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  setting: 'inbox/app-lock msgr-app-lock/1 {format, enabled, idleMinutes}, sealed in the encrypted device store; an absent record means enabled, 5 minutes; an off-schema record reads as enabled with 5 minutes and is NEVER overwritten (lock.set answers unavailable); per computer, never synced (no sender, outbox or account-sync port); wiped with the store'
+  lockState: 'in main-process memory only: locked | unlocked, the reason, a per-lock session nonce (24 base64url characters from randomBytes(18)) and a generation; nothing is stored or logged'
+  idle: 'powerMonitor.getSystemIdleTime() polled every 15 s (so a lock lands up to about 15 s after N); a gap of N minutes between polls (the computer slept) also locks; idle time from before the last unlock never counts; some Linux / Wayland sessions report 0 (a named gap)'
+  noNetwork: 'locking and unlocking make no request'
+  dependsOn: 'MSGR-12.2-DESKTOP conservative capability policy (unlockPathDecision / unlockDecision, certifiedRecords() EMPTY) and MSGR-12.4-DESKTOP encrypted device store'
+  releaseBlocked: 'MSGR-16.14-DESKTOP owns attended per-OS certification and any explicit operator-approved exception; until then certifiedRecords() is empty and the lock never arms in production'
