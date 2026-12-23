@@ -15,7 +15,7 @@ import { callFixture, rowRef, turnCredential } from './fixtures/calls/state.mjs'
 
 const main = 'file:///app/dist/renderer/index.html', callEntry = 'file:///app/dist/renderer/call-window.html';
 const emptyPeer = () => ({ schemaVersion: 1, state: 'none', width: 0, height: 0, rgba: '', found: false, name: '', about: '', members: 0, sharedName: '', username: '', allowsShots: false, revision: 0 });
-const status = { schemaVersion: 1, state: 'in-call', reason: '', incoming: false, muted: false, ringback: false, revision: 3, video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'shown', withheld: false, withheldNote: '' };
+const status = { schemaVersion: 1, state: 'in-call', reason: '', incoming: false, muted: false, ringback: false, revision: 3, video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'shown', withheld: false, withheldNote: '', share: 'off', shareLabel: '' };
 const via = (handlers, channel, payload = {}, trustedCall = false) => dispatchCapability(handlers, { senderUrl: main, entrypoint: main, channel, payload, trustedCall });
 const refused = (promise) => assert.rejects(promise, /capability refused/);
 
@@ -31,7 +31,7 @@ function fakeWindows() {
 }
 
 test('MSGR-15.11 AC1 call.status carries a REQUIRED closed `window` word, re-derived by the dispatcher (a foreign word, a missing one, a window on an idle call: refused)', async () => {
-  assert.ok(Object.keys(capabilities['call.status'].response).includes('window')); // MSGR-16.3-DESKTOP appended `withheld` / `withheldNote` after it
+  assert.deepEqual(Object.keys(capabilities['call.status'].response).slice(-5), ['window', 'withheld', 'withheldNote', 'share', 'shareLabel'], 'MSGR-16.3-DESKTOP appended `withheld` / `withheldNote` after `window`, MSGR-15.12-DESKTOP share / shareLabel after them');
   for (const word of ['none', 'shown', 'minimized']) assert.deepEqual(await via({ 'call.status': () => ({ ...status, window: word }) }, 'call.status'), { ...status, window: word });
   for (const bad of ['floating', '', 'SHOWN', null, 1, true]) await refused(via({ 'call.status': () => ({ ...status, window: bad }) }, 'call.status'));
   const { window: _omitted, ...without } = status;
@@ -180,17 +180,20 @@ test('MSGR-15.11 AC2 calls.allow from the call window asks for the camera only, 
 
 test('MSGR-15.11 AC1 the allowlist: closed, in registry order, no place / accept / choose, and the call window preload lists exactly its ordinary channels', async () => {
   assert.deepEqual([...callWindowChannels], ['call.status', 'call.peer', 'call.end', 'call.mute', 'call.videoArea', 'call.window', 'call.camera', 'call.switchCamera', 'calls.devices', 'calls.device', 'calls.allow',
-    'lock.status', 'lock.unlock', 'lock.now']); // MSGR-16.2-DESKTOP: the app lock's three open channels (never lock.set)
+    'lock.status', 'lock.unlock', 'lock.now', 'call.shareList', 'call.shareSource', 'call.share', 'call.shareStop']); // MSGR-16.2-DESKTOP: the app lock's three open channels (never lock.set); MSGR-15.12-DESKTOP: the share's four
   for (const channel of callWindowChannels) assert.ok(Object.hasOwn(capabilities, channel), channel);
   for (const refusedChannel of ['call.place', 'call.accept', 'calls.choose', 'voice.recordStart', 'chats.status', 'messages.send']) assert.equal(mayCallWindowSender(refusedChannel), false, refusedChannel);
   assert.equal(mayCallWindowSender(undefined), false);
   const trusted = Object.keys(trustedCallRoutes).filter((c) => callWindowChannels.includes(c));
-  assert.deepEqual(trusted, ['call.camera', 'call.switchCamera']);
+  assert.deepEqual(trusted, ['call.camera', 'call.switchCamera', 'call.shareList', 'call.share']);
   const preload = await readFile(new URL('../src/preload/call-window.cjs', import.meta.url), 'utf8');
   const listed = JSON.parse(`[${/const channels = Object\.freeze\(\[([^\]]*)\]\)/.exec(preload)?.[1].replaceAll("'", '"')}]`);
   assert.deepEqual(listed, callWindowChannels.filter((c) => !trusted.includes(c) && c !== 'calls.allow'), 'the generic invoke carries the ordinary channels only');
   assert.match(preload, /calls:trusted-allow/);
   assert.match(preload, /call:trusted-camera/);
   assert.match(preload, /call:trusted-switch-camera/);
-  assert.doesNotMatch(preload, /call-share|call-hand|desktopCapturer|getDisplayMedia/, 'no listener, channel or capture code for Share screen or Raise hand');
+  // MSGR-15.12-DESKTOP: the two share routes leave only through the preload's own listeners; capture code never lives in the page or the preload.
+  assert.match(preload, /call:trusted-share-list/);
+  assert.match(preload, /call:trusted-share'/);
+  assert.doesNotMatch(preload, /call-hand|desktopCapturer|getDisplayMedia|setDisplayMediaRequestHandler/, 'no listener, channel or capture code for Raise hand, and no capture API');
 });

@@ -35,6 +35,8 @@ export type CallWindowDeps = Readonly<{ /** The computer is linked with an open 
   /** This computer can block screenshots (screenshot-protection.ts screenshotProtectionAvailable(process.platform)): on Linux nothing protects the window, so a required shield is never "held". */ protectable(): boolean;
   /** MSGR-16.3-DESKTOP: the MSGR-12.2 decision allows protected rendering on this host (window-protection.ts; production: never, until MSGR-16.14). REQUIRED: a missing, throwing or non-true dep reads as not certified. */
   certified(): boolean;
+  /** MSGR-15.12-DESKTOP: a screen lock or the app lock engaged: the call's screen share (and any pending picker) ends now, synchronously (call-compose.ts: Call.protectShare('locked')). Hide and minimize of a call window do NOT run it: a minimized call window keeps sharing by design (the user minimizes it to show other windows); only the camera stops. */
+  lockShare(): void;
   /** MSGR-16.2-DESKTOP: the app lock (app-lock-compose.ts). A locked app hides every call window's video (its camera stops through protectCamera), and Cmd/Ctrl+L locks from this window too. */
   appLock: Readonly<{ locked(): boolean; subscribe(listener: (locked: boolean) => void): unknown; bindWindow(win: BrowserWindow): void }> }>;
 
@@ -45,15 +47,17 @@ export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps
   const bindLock = () => {
     if (bound) return;
     bound = true;
-    bindScreenLock(runtime.powerMonitor, { screenLocked: (value: boolean) => { locked = value; for (const p of [...protections]) p.screenLocked(value); } });
+    bindScreenLock(runtime.powerMonitor, { screenLocked: (value: boolean) => { locked = value; if (value) endShare(); for (const p of [...protections]) p.screenLocked(value); } });
   };
   let appBound = false;
   /** ONE app-lock subscription for every call window this process ever creates: each live window's policy follows it (its camera stops through the wrapped protection). */
   const bindAppLock = () => {
     if (appBound) return;
     appBound = true;
-    deps.appLock.subscribe((value: boolean) => { for (const p of [...protections]) p.appLocked(value); });
+    deps.appLock.subscribe((value: boolean) => { if (value) endShare(); for (const p of [...protections]) p.appLocked(value); });
   };
+  /** The ONE screen-lock binding and the ONE app-lock subscription end the share synchronously when a lock engages; a throwing port never stops the other protections. */
+  const endShare = () => { try { deps.lockShare(); } catch { /* the media protections below still run */ } };
   return (onClosed: () => void): CallWindowHandle<BrowserWindow> => {
     const win = new runtime.BrowserWindow({ ...callWindowSize, show: false, title: 'Call',
       webPreferences: { ...windowPreferences(), preload: fileURLToPath(new URL('../preload/call-window.cjs', import.meta.url)) } });

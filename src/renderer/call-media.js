@@ -17,6 +17,15 @@
 // `protect` (hide / minimize / lock) stops the camera and detaches every video sink at once and is never answered; an opening that
 // finishes after it is stopped. `reveal` re-attaches the REMOTE video only: a camera is never started again by itself. The self view
 // (#self-view in #self-tile) is draggable by pointer and by arrow keys, clamped inside this page, which is the video area.
+// MSGR-15.12-DESKTOP: SCREEN SHARE. A `share {on, source, surface}` command asks getDisplayMedia({video: true, audio: false}); main's private session
+// answers it with exactly the ONE source the user chose (setDisplayMediaRequestHandler in call-media-electron.ts), so this page never holds or
+// chooses a source id. The track is verified against the choice (displaySurface must be `surface`, and deviceId must be the source when Chromium
+// exposes it; a mismatch is stopped and answers `unavailable`) and then REPLACES the track on the EXISTING video sender: no new peer connection, no
+// addTrack / addTransceiver / createOffer, so no renegotiation and no wire change (the share rides the call's one relay-only DTLS-SRTP video
+// sender). A camera that was on is stopped only after the replace succeeded (an unsolicited `camera` off). `unshare` (posted at once, never
+// answered) stops the track and empties the sender; a `shareEpoch` bump makes an opening that it overtook stop its own track. The shared source
+// disappearing (track `ended`) empties the sender and sends the unsolicited `share` `gone`. Hide / minimize (`protect`) keeps the share (that is
+// not a lock): only the camera stops. A page going away stops every track.
 // MSGR-15.17-DESKTOP: the outgoing ringback tone (the `ringback` command) is SYNTHESISED here with WebAudio (no file, no fetch, no
 // new permission): a 6 s buffer, 2 s of 440 Hz + 480 Hz then 4 s of silence, looped by the source node (no timer), into a media-stream
 // destination that feeds the SAME <audio> player the call's received audio uses, so it leaves through exactly the output the call
@@ -26,7 +35,7 @@
   const protocol = 'msgr-call-media/1', gatherMs = 10000, sinkName = 'synthetic-analyser-sink', nudge = 16;
   let port = null, pc = null, stream = null, context = null, analyser = null, player = null, output = 'speaker';
   let video = false, sender = null, camera = null, remoteTrack = null, attached = null, epoch = 0, hidden = false;
-  let ring = null, ringbackOver = false, remoteAttached = false;
+  let ring = null, ringbackOver = false, remoteAttached = false, share = null, shareEpoch = 0;
   const by = (id) => document.getElementById(id);
   const reply = (id, fields) => { if (port) port.postMessage({ v: protocol, id, ...fields }); };
   const servers = (list) => (Array.isArray(list) ? list.map((s) => ({ urls: [...s.urls], username: s.username, credential: s.credential })) : []);
@@ -162,11 +171,11 @@
   async function cameraOff() {
     const old = camera; camera = null;
     if (old) stopTrack(old);
-    if (sender) { try { await sender.replaceTrack(null); } catch { /* the connection is going */ } }
+    if (sender && !share) { try { await sender.replaceTrack(null); } catch { /* the connection is going */ } } // a running share owns the sender (MSGR-15.12)
     showSelf(null);
   }
   async function cameraOn(id, message) {
-    if (!video || !sender || typeof message.device !== 'string' || message.device === '') { reply(id, { kind: 'camera', state: 'unavailable' }); return; }
+    if (!video || !sender || share || typeof message.device !== 'string' || message.device === '') { reply(id, { kind: 'camera', state: 'unavailable' }); return; }
     const mine = epoch, device = message.device;
     let opened;
     try {
@@ -186,12 +195,48 @@
     if (old) stopTrack(old); // only now: the new camera is already sending
     reply(id, { kind: 'camera', state: 'on' });
   }
-  /** Hide / minimize / lock: the camera stops, every video sink is emptied. No reply; the microphone and the call go on. */
+  // ---- THIS call's screen share (MSGR-15.12-DESKTOP) ----
+  /** The share goes: its track stopped (stops === 1) and the sender emptied. A share opening that this overtakes stops its own track (shareEpoch). */
+  function shareOff() {
+    shareEpoch++;
+    const old = share; share = null;
+    if (!old) return;
+    stopTrack(old);
+    if (sender) void sender.replaceTrack(null).catch(() => undefined);
+  }
+  async function shareOn(id, message) {
+    const surface = message.surface;
+    if (!video || !sender || share || typeof message.source !== 'string' || message.source === '' || (surface !== 'monitor' && surface !== 'window')) { reply(id, { kind: 'share', state: 'unavailable' }); return; }
+    const mine = shareEpoch;
+    let opened;
+    try {
+      opened = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    } catch (error) { reply(id, { kind: 'share', state: denial(error) ? 'denied' : 'unavailable' }); return; }
+    const track = opened.getVideoTracks()[0], settings = track ? track.getSettings() : {};
+    // Only the chosen source: its surface must match, and its deviceId must be the chosen id when Chromium exposes one. Anything else is never kept.
+    const fits = !!track && settings.displaySurface === surface && (settings.deviceId === undefined || settings.deviceId === message.source);
+    if (!fits || mine !== shareEpoch) {
+      for (const t of opened.getTracks()) stopTrack(t);
+      reply(id, { kind: 'share', state: mine !== shareEpoch ? 'off' : 'unavailable' });
+      return;
+    }
+    for (const t of opened.getTracks()) if (t !== track) stopTrack(t);
+    try { await sender.replaceTrack(track); } catch { stopTrack(track); reply(id, { kind: 'share', state: 'unavailable' }); return; }
+    if (mine !== shareEpoch) { stopTrack(track); try { await sender.replaceTrack(null); } catch { /* going */ } reply(id, { kind: 'share', state: 'off' }); return; }
+    share = track;
+    track.onended = () => { if (share === track) { share = null; void sender.replaceTrack(null).catch(() => undefined); reply(0, { kind: 'share', state: 'gone' }); } };
+    // A camera that was on stops only now, after the share already sends; the card hears it as an unsolicited camera `off`.
+    const old = camera;
+    if (old) { camera = null; stopTrack(old); showSelf(null); reply(0, { kind: 'camera', state: 'off' }); }
+    reply(id, { kind: 'share', state: 'on' });
+  }
+  /** Hide / minimize / lock: the camera stops, every video sink is emptied. No reply; the microphone and the call go on.
+   *  MSGR-15.12-DESKTOP: a hide or minimize is not a lock, so a running share keeps its track on the sender (a lock stops it through `unshare`). */
   function protect() {
     epoch++; hidden = true;
     const old = camera; camera = null;
     if (old) stopTrack(old);
-    if (sender) void sender.replaceTrack(null).catch(() => undefined);
+    if (sender && !share) void sender.replaceTrack(null).catch(() => undefined);
     showSelf(null);
     const element = by('remote-video');
     if (element) element.srcObject = null;
@@ -237,6 +282,8 @@
         reply(id, { kind: 'done' });
       } else if (message.command === 'mute' && stream) { for (const t of stream.getAudioTracks()) t.enabled = message.on !== true; reply(id, { kind: 'done' }); }
       else if (message.command === 'camera' && pc) { if (message.on === true) await cameraOn(id, message); else { await cameraOff(); reply(id, { kind: 'camera', state: 'off' }); } }
+      else if (message.command === 'share' && pc && message.on === true) await shareOn(id, message);
+      else if (message.command === 'unshare') shareOff();
       else if (message.command === 'reveal' && pc) reveal(id);
       else if (message.command === 'stats') await stats(id);
       else reply(id, { kind: 'failed' });
@@ -275,8 +322,9 @@
   }
   // The window is going: every track stops (the microphone too).
   window.addEventListener('pagehide', () => {
-    for (const t of [camera, ...(stream ? stream.getTracks() : [])]) if (t) stopTrack(t);
-    camera = null;
+    shareEpoch++;
+    for (const t of [camera, share, ...(stream ? stream.getTracks() : [])]) if (t) stopTrack(t);
+    camera = null; share = null;
   });
   window.addEventListener('message', (event) => {
     if (event.source !== window || event.data !== 'msgr-call-port/1' || port || event.ports.length !== 1) return;

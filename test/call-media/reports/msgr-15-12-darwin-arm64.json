@@ -1,0 +1,14 @@
+{
+  "ticket": "MSGR-15.12-DESKTOP",
+  "command": "npm run call:share",
+  "host": "darwin-arm64",
+  "electron": "45.0.0",
+  "node": "24.22.0",
+  "incomplete": [
+    "macOS Screen Recording is denied for this Electron binary: grant it (attended), restart and run again"
+  ],
+  "findings": {
+    "screenRecording": "denied"
+  },
+  "status": "incomplete"
+}

@@ -32,7 +32,9 @@ export async function loadCallWindowUi({ invoke }) {
   const box = { left: 12, top: 30, width: 320, height: 240 };
   dom.byId.get('call-video-area').getBoundingClientRect = () => ({ ...box });
   const calls = [], inflight = new Set(), timers = [];
-  const routed = { 'call:trusted-camera': 'call.camera', 'call:trusted-switch-camera': 'call.switchCamera', 'calls:trusted-allow': 'calls.allow' };
+  // MSGR-15.12-DESKTOP: the share's two trusted routes (the preload's call:trusted-share-list / call:trusted-share).
+  const routed = { 'call:trusted-camera': 'call.camera', 'call:trusted-switch-camera': 'call.switchCamera', 'calls:trusted-allow': 'calls.allow',
+    'call:trusted-share-list': 'call.shareList', 'call:trusted-share': 'call.share' };
   const ipcInvoke = (route, payload) => {
     const channel = routed[route] ?? route, trustedCall = Object.hasOwn(routed, route);
     calls.push({ channel, payload: structuredClone(payload), trustedCall });
@@ -45,7 +47,7 @@ export async function loadCallWindowUi({ invoke }) {
   const preloadListeners = {};
   const preloadDocument = { get hidden() { return dom.document.hidden; }, body: dom.body, getElementById: (id) => dom.byId.get(id) ?? null,
     addEventListener: (type, fn) => { (preloadListeners[type] ??= []).push(fn); } };
-  for (const id of ['call-camera', 'call-cameras']) { const node = dom.byId.get(id); node.dispatchEvent = (event) => dom.dispatch(node, event.type, { isTrusted: false }); }
+  for (const id of ['call-camera', 'call-cameras', 'call-share-sources']) { const node = dom.byId.get(id); node.dispatchEvent = (event) => dom.dispatch(node, event.type, { isTrusted: false }); }
   vm.runInNewContext(await read('src/preload/call-window.cjs'), { require: () => ({ contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
     ipcRenderer: { invoke: ipcInvoke } }), document: preloadDocument, Event: class { constructor(type) { this.type = type; } }, Date }, { filename: 'call-window.cjs' });
   for (const fn of preloadListeners.DOMContentLoaded ?? []) fn({ type: 'DOMContentLoaded' });

@@ -85,5 +85,21 @@ html, body { margin: 0; height: 100%; }
   border-radius: var(--radius-control); background: var(--color-surface); }
 .call-camera-option { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-control); cursor: pointer; }
 .call-camera-option[aria-selected="true"] { background: var(--color-accent-fade); color: var(--color-on-accent); }
+/* MSGR-15.12-DESKTOP: the screen share's picker, sharing bar and note. Named gap: Desktop.dc.html, Call.dc.html and iPadCall.dc.html draw only the Share screen
+   button (iPadCall.dc.html:63), so the picker (the camera list's vocabulary, .cw-cameras / .call-camera-option, its rows >= --size-control tall and scrolling inside
+   a bounded height), the sharing bar (the control bar's border, radius and padding on the accent fade) and the Stop sharing / Cancel buttons (the warn fade and the
+   neutral fade) use only the tokens and --cw-* values above; no new value is introduced. A glyph never takes the click: the button is always the target. */
+.cw-button svg { pointer-events: none; }
+.cw-sharing { box-sizing: border-box; display: flex; align-items: center; gap: var(--cw-bar-gap); max-width: 100%; padding: var(--cw-bar-pad); border: 1px solid var(--color-line);
+  border-radius: var(--cw-bar-radius); background: var(--color-accent-fade); color: var(--color-on-accent); }
+.cw-sharing-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cw-share-stop, .cw-share-cancel { flex-shrink: 0; min-height: var(--size-control); padding: 0 var(--space-3); border: 0; border-radius: var(--cw-button-radius); cursor: pointer; font: inherit; font-weight: 600; }
+.cw-share-stop { background: var(--color-warn-fade); color: var(--color-on-warn); }
+.cw-share-cancel { background: var(--color-neutral-fade); color: var(--color-text); }
+.cw-share-picker { box-sizing: border-box; display: flex; align-items: flex-start; gap: var(--cw-bar-gap); width: min(100%, var(--cw-video-max-width)); }
+.cw-share-picker .cw-cameras { flex: 1; min-width: 0; max-height: calc(var(--size-control) * 4); overflow-y: auto; }
+.call-share-option { display: flex; align-items: center; min-height: var(--size-control); padding: 0 var(--space-3); border-radius: var(--radius-control); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-share-option:focus-visible, .cw-share-stop:focus-visible, .cw-share-cancel:focus-visible { outline: var(--cw-focus-ring) solid var(--color-accent); outline-offset: var(--cw-focus-ring); }
+.call-share-option:hover { background: var(--color-neutral-fade); }
 /* The always-present polite status region and the disabled controls' reasons: read, never seen (clipped, as the workspace's live regions). */
 .cw-live, .cw-hint { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

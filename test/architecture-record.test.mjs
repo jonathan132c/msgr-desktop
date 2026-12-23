@@ -220,6 +220,7 @@ test('the contract record exposes exactly the registry capabilities and no regis
   const videoOwned = await owned('msgr-15-10-desktop.yaml');
   assert.deepEqual(videoOwned, ['call.camera', 'call.switchCamera', 'call.videoArea'], 'MSGR-15.10-DESKTOP owns the camera controls and the video area (and widens call.status / call.place, owned by 15.9)');
   assert.deepEqual(await owned('msgr-15-11-desktop.yaml'), ['call.window'], 'MSGR-15.11-DESKTOP owns the call window\'s Return to call / Back to chat (and widens call.status, owned by 15.9, with `window`)');
+  assert.deepEqual(await owned('msgr-15-12-desktop.yaml'), ['call.shareList', 'call.shareSource', 'call.share', 'call.shareStop'], 'MSGR-15.12-DESKTOP owns the call\'s screen share (and widens call.status with `share` / `shareLabel`)');
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));

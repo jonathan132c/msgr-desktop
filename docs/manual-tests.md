@@ -89,12 +89,12 @@ close, the computed fade in both themes, the accessibility tree and the banner; 
 macOS only so far). Pre-fix red run retained in `test/fixtures/calls/retained/msgr-15-11-prefix-red.log`. Named gaps, recorded as
 incomplete and never as passed: the board has no DesktopCall artboard (the window is the one-to-one subset of iPadCall.dc.html), there
 is no call duration, and Raise hand has no one-to-one wire form, so the AC2 raise-hand clause (operate with synced signaling) is
-**INCOMPLETE pending a spec decision**; Share screen is disabled until MSGR-15.12-DESKTOP.
+**INCOMPLETE pending a spec decision**; Share screen is MSGR-15.12-DESKTOP's (enabled in a video call, disabled in a voice call).
 
 On macOS 13+, Windows 10/11 and Linux, signed in to a phone-linked account with a peer on the msgr-ios build and a configured server:
 
 1. Place a call. Expect exactly ONE new OS window (taskbar / Dock entry) with the peer's name, "End-to-end encrypted", Mute microphone,
-   Share screen and Raise hand DISABLED, and Leave call (the hang-up icon, no visible text); the main window shows a "Return to call" banner and no Mute or camera.
+   Raise hand DISABLED (and Share screen DISABLED in a voice call; enabled in a connected video call, MSGR-15.12-DESKTOP), and Leave call (the hang-up icon, no visible text); the main window shows a "Return to call" banner and no Mute or camera.
 2. Switch chats, open Settings and reload the main window. Expect no second call window, no duplicated Mute / camera in the main
    window, and the banner's Return to call restores and focuses the same call window.
 3. Minimize the call window from the OS (title bar, Dock / taskbar, keyboard). Expect the call and the peer's audio continue, no
@@ -110,7 +110,7 @@ On macOS 13+, Windows 10/11 and Linux, signed in to a phone-linked account with 
 7. Press Leave call (the hang-up icon): one hangup, the window shows "Call ended" with Close, and Close dismisses it.
 8. Unlink this computer during a call: the call window disappears at once and nothing is sent. Lock the screen during a video call:
    the camera indicator goes out and the video shows nothing until unlocked.
-9. Tab through the call window with a screen reader: every control has its name, Share screen and Raise hand say why they are
+9. Tab through the call window with a screen reader: every control has its name, Raise hand (and Share screen in a voice call) say why they are
    disabled, and each new state line is announced once. Leave is announced as "Leave call", and a video call's camera control, when
    off, is filled with the accent fade as well as showing its slash.
 10. (MSGR-11.285-DESKTOP) Lock the screen BEFORE placing a video call (a call placed from a notification or a shortcut). Expect no video
@@ -118,6 +118,48 @@ On macOS 13+, Windows 10/11 and Linux, signed in to a phone-linked account with 
    peer who requires screenshot blocking shows no video in the call window at all.
 
 Record the date, host (`<os>-<arch>`), Electron version and result here, then change the status to PASSED or FAILED.
+
+## MSGR-15.12-DESKTOP — Share a screen or window in a video call, with a phone
+
+Status: **PENDING (attended) and INCOMPLETE: release stays blocked under MSGR-16.14-DESKTOP.** Nothing here was run on a real display, a
+real OS screen-capture consent, a real window manager or a real peer, and no native source picker or compositor is certified. The
+controlled proofs are `test/call-share.test.mjs` (the production share controller), `test/call-share-media.test.mjs` (the private media
+protocol, the host's display request handler and permission, and the production page script `src/renderer/call-media.js` over a fake
+platform), `test/call-share-chain.test.mjs` (the real call state machine, binding, controller, host, window factory and boundary over a fake
+Electron: the screen lock, the app lock, unlink, End call, the peer's hangup and the source disappearing each stop the ACTUAL capture track and
+release the controller; hide and minimize do not), `test/call-share-capability.test.mjs`, `test/call-share-protection.test.mjs` (the
+MSGR-12.2 conservative policy: `certifiedRecords()` stays empty, so a display share is withheld while protected content is shown) and
+`test/call-share-ui.test.mjs`; with the pinned runtime (`node node_modules/electron/install.js`), `npm run layout` measures the picker and the
+sharing bar, and `npm run call:share` (`test/call-media/share-launcher.mjs`, unregistered, never a gate input) records what Electron 45 does
+with `getDisplayMedia` in the private host (the permission calls, `displaySurface` and `deviceId`) and the encrypted media of a real share. A
+host without the Screen Recording grant or a display writes it INCOMPLETE, never passed. Pre-fix red run retained in
+`test/fixtures/calls/retained/msgr-15-12-prefix-red.log`. Named gaps: voice calls cannot share (no published wire step adds video mid-call),
+the board draws only the Share screen button (no picker, sharing bar or Stop sharing), no previews, no Wayland in-app selection (the portal's
+picker overrides it).
+
+On macOS 13+ (Screen Recording consent), Windows 10/11 and Debian / Ubuntu on X11 and on Wayland (the portal picker), with a peer on the
+msgr-ios and msgr-android builds:
+
+1. In a VOICE call Share screen is disabled and says "Screen sharing works in video calls". Place a VIDEO call: it is enabled once connected.
+2. Press Share screen. On macOS the FIRST time the OS asks for Screen Recording in context (never at launch); deny it: the note says access is
+   off and nothing is listed. Allow it (macOS may need an app restart), press again: a list of your screens and windows (names only, no
+   preview) appears, never Messenger's own windows. Press Cancel or Escape: nothing is captured, no OS capture indicator lights, focus is on
+   Share screen.
+3. Choose one window: the bar says "Sharing <name>" and Stop sharing, Share screen reads pressed and "Stop sharing", the camera control is
+   disabled, and the peer sees ONLY that window as the call's video (a real peer on iOS and Android). The OS capture indicator is on.
+4. Press Stop sharing: the indicator goes out, the peer's video stops showing the window, the call goes on.
+5. Share a screen (display). Open a chat whose peer requires screenshot blocking: the share stops, saying sharing is off while protected content
+   is shown (production never allows a display share while one is shown until MSGR-16.14-DESKTOP certifies). While a display share runs a
+   protected chat opens as its locked card.
+6. Share a window and close that window: the share ends ("the shared screen or window closed") and the call goes on.
+7. Share, then lock the screen (and, separately, Lock now of the app lock): the indicator goes out at once and, on unlock, nothing restarts.
+8. Share, then minimize the call window: the share continues (the peer still sees it) and the camera stays off.
+9. Share, then End call, then (separately) unlink this computer and the peer's hangup: the OS capture indicator goes out in each case and
+   exactly one sealed hangup is sent for End call only.
+10. Linux only: a call to a peer who requires screenshot blocking never starts a display share (nothing blocks screenshots there).
+
+Record the date, host (`<os>-<arch>`), Electron version and result here, then change the status to PASSED or FAILED. The release record stays
+INCOMPLETE under MSGR-16.14-DESKTOP whatever this says.
 
 ## MSGR-15.10-DESKTOP — Video call, camera and self view
 

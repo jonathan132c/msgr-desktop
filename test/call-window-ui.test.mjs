@@ -42,14 +42,17 @@ test('MSGR-15.11 AC2 every control has an accessible name and the state lines ar
   assert.equal(ui.by('call-back').getAttribute('aria-label'), 'Back to chat');
   assert.equal(s.camera, null, 'a voice call has no camera control');
   assert.equal(s.area, false);
-  for (const id of ['call-share', 'call-hand']) {
-    const button = ui.by(id);
-    assert.equal(button.disabled, true, `${id} is disabled`);
-    assert.ok(button.getAttribute('aria-label'), `${id} has an accessible name`);
-    assert.equal(ui.by(button.getAttribute('aria-describedby')).textContent.length > 10, true, `${id} says why`);
-    assert.equal(button.getAttribute('title'), ui.by(button.getAttribute('aria-describedby')).textContent, `${id}'s tooltip is the same reason`);
-  }
-  assert.deepEqual([ui.by('call-share').getAttribute('aria-label'), ui.by('call-hand').getAttribute('aria-label')], ['Share screen', 'Raise hand']);
+  // Raise hand: disabled, named, with its reason as the tooltip. MSGR-15.12-DESKTOP: Share screen is enabled only in a VIDEO call, so in this VOICE call it is
+  // disabled and says why in #call-share-note (the video-call forms are test/call-share-ui.test.mjs).
+  const hand = ui.by('call-hand');
+  assert.equal(hand.disabled, true, 'call-hand is disabled');
+  assert.ok(hand.getAttribute('aria-label'), 'call-hand has an accessible name');
+  assert.equal(ui.by(hand.getAttribute('aria-describedby')).textContent.length > 10, true, 'call-hand says why');
+  assert.equal(hand.getAttribute('title'), ui.by(hand.getAttribute('aria-describedby')).textContent, 'call-hand\'s tooltip is the same reason');
+  const share = ui.by('call-share');
+  assert.equal(share.disabled, true, 'a voice call cannot share');
+  assert.equal(ui.by(share.getAttribute('aria-describedby')).textContent, 'Screen sharing works in video calls', 'Share screen says why');
+  assert.deepEqual([share.getAttribute('aria-label'), hand.getAttribute('aria-label')], ['Share screen', 'Raise hand']);
   assert.equal(ui.by('call-live').getAttribute('role'), 'status');
   assert.equal(ui.by('call-live').getAttribute('aria-live'), 'polite');
   assert.equal(ui.by('call-cameras').getAttribute('role'), 'listbox');
@@ -110,10 +113,10 @@ test('MSGR-15.11 AC1 Back to chat is ONE call.window {action: chat}: the main wi
   assert.deepEqual(hangups(f), []);
 });
 
-test('MSGR-15.11 AC2 Share screen and Raise hand never pretend: no handler, no invoke, no channel for them, however they are pressed', async () => {
+test('MSGR-15.11 AC2 Raise hand never pretends, and Share screen in a VOICE call never does: no handler, no invoke, no channel, however they are pressed; capture code lives in main and the private host only', async () => {
   const { ui } = await inCall();
   const source = await readFile(new URL('../src/renderer/call-window.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /call-share|call-hand|desktopCapturer|getDisplayMedia|screen\.|getUserMedia/);
+  assert.doesNotMatch(source, /call-hand|desktopCapturer|getDisplayMedia|setDisplayMediaRequestHandler|screen\.|getUserMedia/);
   for (const id of ['call-share', 'call-hand']) {
     await ui.click(ui.by(id));
     await ui.click(ui.by(id), { untrusted: true });
