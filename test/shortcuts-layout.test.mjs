@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { layoutDigest, reportName, reportsDir as reportsBase } from './layout/evidence.mjs';
 import { digestDir } from './evidence-dir.mjs';
-import { closeVerdict, newlineVerdict, replyVerdict, ringBands, ringMin, ringTargets, ringVerdict, shortcutChecks, themes } from './layout/shortcuts.mjs';
+import { bindingVerdict, closeVerdict, newlineVerdict, replyVerdict, ringBands, ringMin, ringTargets, ringVerdict, shortcutChecks, themes } from './layout/shortcuts.mjs';
 
 const digest = await layoutDigest(), reportsDir = digestDir(reportsBase, digest);
 const names = (await readdir(reportsDir).catch(() => [])).filter((name) => name.endsWith('.json')).sort();
@@ -66,5 +66,10 @@ for (const { name, report } of reports) {
     assert.deepEqual(m.shortcutFiles, [`shortcuts-${report.platform}-${report.arch}-focus-ring.png`]);
     const png = await readFile(new URL(m.shortcutFiles[0], reportsDir));
     assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'a PNG');
+  });
+  test(`MSGR-11.290 N1 ${name}: the probe's production before-input-event binding was held through Cmd/Ctrl+W and Cmd/Ctrl+R and removed after, leaving the listener count as found`, () => {
+    const b = m.shortcutBinding;
+    assert.deepEqual(Object.keys(b), ['before', 'bound', 'held', 'after']);
+    assert.ok(bindingVerdict(b).ok, JSON.stringify([b, bindingVerdict(b)]));
   });
 }

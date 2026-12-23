@@ -1,0 +1,107 @@
+# MSGR-11.290-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: f79e08cf052f6c60c6cb3003b468be44698f3813 (git archive), overlaid with ONLY these test files: test/shortcuts-nits.test.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11\.290 test/shortcuts-nits.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/shortcuts/prefix-red-msgr-11-290.mjs.
+✖ MSGR-11.290 N1: the shortcut probe removes its production before-input-event binding: the listener count after it is the count before it (3.195792ms)
+✔ MSGR-11.290 R1: the production binding is held while Cmd/Ctrl+W and Cmd/Ctrl+R are pressed (the default menu would Reload / Close otherwise) (2.505333ms)
+✖ MSGR-11.290 N2: Escape in the member menu returns focus to the action button that opened it by keyboard (the row's second action), for ContextMenu and Shift+F10 (250.387541ms)
+✔ MSGR-11.290 R2: a right-click falls back to the row's first action, and a keyboard open from the first action returns to it (189.090542ms)
+✔ MSGR-11.290 R3: a close that does not restore focus (Tab, an outside click, a redraw, an item click) clears the opener, so a right-click then Escape focuses the first action (245.127958ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 3
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 817.2015
+
+✖ failing tests:
+
+test at test/shortcuts-nits.test.mjs:36:1
+✖ MSGR-11.290 N1: the shortcut probe removes its production before-input-event binding: the listener count after it is the count before it (3.195792ms)
+  AssertionError [ERR_ASSERTION]: no binding is left on the window the probe measured
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-nits.test.mjs:39:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcuts-nits.test.mjs:59:1
+✖ MSGR-11.290 N2: Escape in the member menu returns focus to the action button that opened it by keyboard (the row's second action), for ContextMenu and Shift+F10 (250.387541ms)
+  AssertionError [ERR_ASSERTION]: ContextMenu: focus is back on Remove
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      true,
+      <ref *2> {
+        addEventListener: [Function: addEventListener],
+        append: [Function: append],
+  ...
+        attrs: {
+  +       'aria-label': 'Make admin: Unknown',
+  +       'data-action': 'admin',
+  -       'aria-label': 'Remove Unknown from the group',
+  -       'data-action': 'remove',
+          class: 'devices-button group-member-action'
+        },
+        children: [],
+        className: [Getter/Setter: 'devices-button group-member-action'],
+        click: [Function: click],
+  ...
+            },
+  +         [Circular *2],
+            {
+              addEventListener: [Function: addEventListener],
+              append: [Function: append],
+              appendChild: [Function: appendChild],
+              appendText: [Function: appendText],
+              attrs: {
+  +             'aria-label': 'Remove Unknown from the group',
+  +             'data-action': 'remove',
+  -             'aria-label': 'Make admin: Unknown',
+  -             'data-action': 'admin',
+                class: 'devices-button group-member-action'
+              },
+              children: [],
+              className: [Getter/Setter: 'devices-button group-member-action'],
+              click: [Function: click],
+  ...
+              tagName: 'BUTTON',
+  +           textContent: [Getter/Setter: 'Remove'],
+  -           textContent: [Getter/Setter: 'Make admin'],
+              type: 'button'
+            },
+  -         [Circular *2]
+          ],
+          className: [Getter/Setter: 'group-member'],
+          click: [Function: click],
+          contains: [Function: contains],
+          dataset: Proxy({}),
+  ...
+        tagName: 'BUTTON',
+  +     textContent: [Getter/Setter: 'Make admin'],
+  -     textContent: [Getter/Setter: 'Remove'],
+        type: 'button'
+      }
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-nits.test.mjs:69:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [Array],
+    expected: [Array],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

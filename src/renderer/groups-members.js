@@ -211,19 +211,20 @@
   });
   // MSGR-13.9-DESKTOP: the member menu (#member-menu, built here so index.html gains no markup): a right-click on a member row that
   // has actions, or Shift+F10 / ContextMenu on one of its action buttons, lists the row's own action buttons as menu items (the same
-  // labels). Arrow / Home / End move, Escape closes and returns focus to the row's first action, Tab and an outside click close; only a
-  // TRUSTED item click runs act(). A row with no actions (this account is no admin, or it is your own row) opens nothing (named gap).
+  // labels). Arrow / Home / End move, Escape closes and returns focus to the action button that opened the menu by keyboard, else (a
+  // right-click) the row's first action (MSGR-11.290-DESKTOP nit 2), Tab and an outside click close; only a TRUSTED item click runs
+  // act(). A row with no actions (this account is no admin, or it is your own row) opens nothing (named gap).
   const menu = document.createElement('div');
   menu.setAttribute('id', 'member-menu'); menu.className = 'folder-menu member-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Member'); menu.hidden = true;
   region.appendChild(menu);
-  let menuLi = null;
+  let menuLi = null, opener = null; // MSGR-11.290-DESKTOP nit 2: opener = the action button a keyboard open came from (null for a right-click)
   const actionsOf = (li) => Array.from(li.children).filter((c) => hasClass(c, 'group-member-action'));
   const closeMenu = (restore) => {
-    const li = menuLi;
-    menuLi = null; menu.hidden = true; menu.textContent = '';
-    if (restore && li) actionsOf(li)[0]?.focus();
+    const li = menuLi, back = opener;
+    menuLi = null; opener = null; menu.hidden = true; menu.textContent = '';
+    if (restore && li) (actionsOf(li).includes(back) ? back : actionsOf(li)[0])?.focus();
   };
-  const openMenu = (li, x, y) => {
+  const openMenu = (li, x, y, from = null) => {
     const actions = actionsOf(li);
     if (actions.length === 0 || busy) return;
     menu.textContent = '';
@@ -233,7 +234,7 @@
       item.dataset.action = a.dataset.action; item.textContent = a.textContent; item.setAttribute('aria-label', a.getAttribute('aria-label') ?? a.textContent);
       menu.appendChild(item);
     }
-    menuLi = li; menu.hidden = false;
+    menuLi = li; opener = from; menu.hidden = false;
     const room = (at, size, extent) => (Number(extent) > 0 ? Math.max(0, Math.min(at, Number(extent) - size)) : at);
     if (menu.style) { menu.style.left = `${room(x, Number(menu.offsetWidth) || 0, window.innerWidth)}px`; menu.style.top = `${room(y, Number(menu.offsetHeight) || 0, window.innerHeight)}px`; }
     menu.children[0].focus();
@@ -248,7 +249,7 @@
     const b = up(event.target, 'group-member-action', list), li = up(b, 'group-member', list);
     if (!b || !li) return;
     const box = typeof li.getBoundingClientRect === 'function' ? li.getBoundingClientRect() : { left: 0, bottom: 0 };
-    event.preventDefault(); openMenu(li, Number(box.left) || 0, Number(box.bottom) || 0);
+    event.preventDefault(); openMenu(li, Number(box.left) || 0, Number(box.bottom) || 0, b);
   });
   menu.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); return; }
