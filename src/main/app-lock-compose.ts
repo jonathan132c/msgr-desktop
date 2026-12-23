@@ -8,6 +8,8 @@ import { baselineMatrix, certifiedRecords, unlockDecision, unlockPathDecision, t
 import { electronReauth, type SystemPreferencesLike } from './reauth-native.js';
 import { hostIdentity, type ViewOnceHostInput } from './view-once-compose.js';
 
+export { bindWorkspaceShortcuts } from './shortcut-keys.js'; // MSGR-13.9-DESKTOP: re-exported so main.ts's one app-lock import carries it (size gate)
+
 /**
  * The ONE composition of the app lock (MSGR-16.2-DESKTOP), kept out of main.ts (size gate). No electron import: main.ts hands it the OS.
  *   - decision: the MSGR-12.2 policy over the report, THIS host's identity and the certification records. In production the report is

@@ -3,6 +3,7 @@
 // authority is window.msgr.invoke over messages.send / drafts.get / drafts.set; it names a chat only by the opaque row ref
 // of the selected chat row (#chat-rows, as search.js does), which the main process re-derives. It never stores, logs or
 // sends the text anywhere else.
+//   - MSGR-13.9-DESKTOP: Enter, Shift+Enter and Up in an empty composer are rows of shortcuts.js's table (owner compose.js; the code below is unchanged).
 //   - Enter sends; Shift+Enter is left to the field (a new line). While an IME composition is open (compositionstart ..
 //     compositionend, or a keydown the platform marks isComposing / keyCode 229) Enter only commits the composition: nothing
 //     is sent and the composed text is kept. Send does the same as Enter.

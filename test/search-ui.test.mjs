@@ -69,16 +69,19 @@ test('AC1 Escape restores the list, a miss says so, Ctrl/Cmd+K focuses the field
     // Emptying the field also restores the list.
     view.search('zephyr'); assert.equal((await view.searched(3)).rows.length, 2);
     view.search(''); assert.equal((await view.searched(4)).state, 'cleared');
-    // Ctrl/Cmd+K: only once the workspace shows.
+    // Ctrl+K (this harness's platform is Linux; the per-platform table is test/shortcuts-ui.test.mjs): only once the workspace shows,
+    // only for a trusted key (MSGR-13.9-DESKTOP: K is shortcuts.js's now), and strictly this platform's modifier.
     view.by('chat-rows').children[0].focus();
-    view.press('k', { ctrlKey: true }); assert.notEqual(view.focused(), view.by('search-field'), 'not on the link screen');
+    view.press('k', { ctrlKey: true, isTrusted: true }); assert.notEqual(view.focused(), view.by('search-field'), 'not on the link screen');
     view.by('sync').hidden = false; assert.equal(view.body.dataset.view, 'workspace');
-    const ctrl = view.press('k', { ctrlKey: true });
+    const ctrl = view.press('k', { ctrlKey: true, isTrusted: true });
     assert.deepEqual([view.focused(), ctrl.defaultPrevented], [view.by('search-field'), true]);
     view.by('chat-rows').children[0].focus();
-    view.press('K', { metaKey: true }); assert.equal(view.focused(), view.by('search-field'));
-    view.by('chat-rows').children[0].focus();
-    view.press('k'); view.press('k', { ctrlKey: true, shiftKey: true });
+    const meta = view.press('K', { metaKey: true, isTrusted: true });
+    assert.deepEqual([view.focused(), meta.defaultPrevented], [view.by('chat-rows').children[0], false], 'Cmd+K is not the Windows / Linux chord');
+    view.press('k', { ctrlKey: true });
+    assert.equal(view.focused(), view.by('chat-rows').children[0], 'a script-made key does nothing');
+    view.press('k', { isTrusted: true }); view.press('k', { ctrlKey: true, shiftKey: true, isTrusted: true });
     assert.equal(view.focused(), view.by('chat-rows').children[0], 'plain k or another chord does nothing');
   } finally { await f.cleanup(); }
 });

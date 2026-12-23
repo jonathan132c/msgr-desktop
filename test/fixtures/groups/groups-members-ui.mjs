@@ -19,5 +19,8 @@ export async function loadMembersUi(handlers) {
   });
   /** A keydown on `node` (bubbling to the dialog's listener). */
   const key = (node, k) => ui.dom.dispatch(typeof node === 'string' ? ui.by(node) : node, 'keydown', { key: k });
-  return { ...ui, roster, rules, key };
+  /** MSGR-13.9-DESKTOP: a right-click (contextmenu) on `node`, trusted unless `untrusted`, and a keydown with modifiers / the user's own flag. */
+  const contextmenu = (node, { untrusted = false, ...fields } = {}) => ui.dom.dispatch(typeof node === 'string' ? ui.by(node) : node, 'contextmenu', { isTrusted: !untrusted, clientX: 1, clientY: 1, ...fields });
+  const keyed = (node, init) => ui.dom.dispatch(typeof node === 'string' ? ui.by(node) : node, 'keydown', init);
+  return { ...ui, roster, rules, key, contextmenu, keyed };
 }

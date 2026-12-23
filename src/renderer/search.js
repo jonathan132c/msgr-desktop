@@ -6,8 +6,8 @@
 //   - "Search on this device" (#search-field, the chat list's 44 px field with the Ctrl K hint): typing (debounced) runs
 //     search.run over every listed chat and shows the newest-first results (#search-results, chat-row vocabulary: avatar,
 //     name + time, a one-line snippet) in place of the rows (#chat-list[data-searching]); ArrowUp/ArrowDown/Home/End move
-//     the active result, Enter or a click opens it; Escape (or emptying the field) restores the list. Ctrl/Cmd+K focuses
-//     the field from anywhere in the workspace (the rest of the shortcut table is MSGR-13.9-DESKTOP).
+//     the active result, Enter or a click opens it; Escape (or emptying the field) restores the list. Cmd/Ctrl+K focuses
+//     the field from the workspace: MSGR-13.9-DESKTOP moved that handler to shortcuts.js (the shortcut table and its gate).
 //   - "Search in chat" (#conversation-search, the header's 44 px button) opens #chat-search over the open chat only:
 //     typing runs search.run scoped to that chat's ref and jumps to the newest match; Enter / Next go to older matches,
 //     Shift+Enter / Previous to newer ones, "n of m" counts them; Escape or Close closes it and returns focus.
@@ -647,11 +647,6 @@
     if (s !== undefined) { activate(shown.indexOf(s)); void pick(s); }
   });
   results.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); field.value = ''; clear(true); field.focus(); } });
-  document.addEventListener('keydown', (event) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'k') return;
-    if (document.body.dataset.view !== 'workspace') return;
-    event.preventDefault(); field.focus();
-  });
 
   // Search in chat.
   let inQueries = 0, inTimer = null, matches = [], current = -1;

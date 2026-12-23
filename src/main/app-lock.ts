@@ -67,10 +67,10 @@ export interface AppLock {
 }
 
 /** The part of a keydown the shortcut reads (Electron's before-input-event Input). */
-export interface LockInput { type?: string; key?: string; code?: string; meta?: boolean; control?: boolean; alt?: boolean; shift?: boolean }
-/** Cmd+L on macOS, Ctrl+L elsewhere; no other modifier, a key DOWN only. */
+export interface LockInput { type?: string; key?: string; code?: string; meta?: boolean; control?: boolean; alt?: boolean; shift?: boolean; isComposing?: boolean }
+/** Cmd+L on macOS, Ctrl+L elsewhere; no other modifier, a key DOWN only, never during an IME composition (MSGR-13.9-DESKTOP). */
 export function isLockShortcut(input: LockInput | null | undefined, platform: string): boolean {
-  if (!input || input.type !== 'keyDown') return false;
+  if (!input || input.type !== 'keyDown' || input.isComposing === true) return false;
   if (!(input.key === 'l' || input.key === 'L' || input.code === 'KeyL')) return false;
   const mac = platform === 'darwin';
   return (mac ? input.meta === true && input.control !== true : input.control === true && input.meta !== true) && input.alt !== true && input.shift !== true;

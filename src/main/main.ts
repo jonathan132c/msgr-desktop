@@ -43,7 +43,7 @@ import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaC
 import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';
 import { createVoicePlayback } from './voice-playback.js';
 import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';
-import { voiceProtection } from './voice-lifecycle.js'; import { composeViewOnce } from './view-once-compose.js'; import { composeAppLock } from './app-lock-compose.js'; // MSGR-14.14-DESKTOP; MSGR-16.2-DESKTOP: the app lock
+import { voiceProtection } from './voice-lifecycle.js'; import { composeViewOnce } from './view-once-compose.js'; import { bindWorkspaceShortcuts, composeAppLock } from './app-lock-compose.js'; // MSGR-14.14-DESKTOP; MSGR-16.2-DESKTOP: the app lock
 import { electronVoiceOutput } from './voice-media-electron.js';
 import { createVoiceRecorder } from './voice-record.js';
 import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js'; import { callDevicesBoundary, composeCallDevices } from './call-devices-boundary.js'; // MSGR-15.14-DESKTOP
@@ -609,7 +609,7 @@ async function openWindow(pending?: Promise<number>): Promise<void> {
   });
   mainWindow.webContents.on('did-fail-load', () => withDiagnostics((d) => d.log('window.load-failed')));
   mainWindow.once('ready-to-show', () => { if (mainWindow) screenshots.reveal(mainWindow); }); // MSGR-16.3-DESKTOP: flag first, then show
-  bindWindow(mainWindow, protection); appLock.bindWindow(mainWindow); // Keep media protected until the window shows. MSGR-16.2: Cmd/Ctrl+L, in the main process.
+  bindWindow(mainWindow, protection); appLock.bindWindow(mainWindow); bindWorkspaceShortcuts(mainWindow, process.platform); // Keep media protected until the window shows. MSGR-16.2: Cmd/Ctrl+L, in the main process. MSGR-13.9: the workspace chords outrank the default menu (shortcut-keys.ts).
   mainWindow.on('focus', () => { void conversationDisbands.sync(); });
   mainWindow.on('closed', () => { mainWindow = null; if (call.windows.word() === 'none') call.windowClosed(); }); // MSGR-15.9: no card left to end it, so the hidden call host goes too (MSGR-15.13: a RINGING call goes to the OS notification instead); MSGR-15.11: a call in its own window goes on
   void mainWindow.loadURL(entrypoint);

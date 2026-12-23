@@ -148,13 +148,17 @@ test('AC1 keyboard: Cmd+R / Ctrl+R quotes the newest message; ignored in another
     c.view.by('sync').hidden = false;
     assert.equal(c.view.body.dataset.view, 'workspace');
     await c.open(SELF);
-    c.view.press('r', { ctrlKey: true, target: c.field });
+    // MSGR-13.9-DESKTOP: R is a row of shortcuts.js's table, strict per platform (this harness is Linux: Ctrl) and a trusted key.
+    c.view.press('r', { ctrlKey: true, target: c.field, isTrusted: true });
     assert.equal(c.chip.dataset.quotes, undefined, 'an empty transcript quotes nothing');
     await c.open(ALICE);
     const search = c.view.by('search-field');
-    search.dispatch('keydown', { key: 'r', metaKey: true });
+    search.dispatch('keydown', { key: 'r', ctrlKey: true, isTrusted: true });
     assert.equal(c.chip.dataset.quotes, undefined, 'never taken over while typing in the search field');
-    const pressed = c.field.dispatch('keydown', { key: 'R', metaKey: true });
+    c.field.dispatch('keydown', { key: 'R', metaKey: true, isTrusted: true });
+    c.field.dispatch('keydown', { key: 'R', ctrlKey: true });
+    assert.equal(c.chip.dataset.quotes, undefined, 'Cmd+R is not the Windows / Linux chord, and a script-made key does nothing');
+    const pressed = c.field.dispatch('keydown', { key: 'R', ctrlKey: true, isTrusted: true });
     await c.picked(1);
     assert.equal(pressed.defaultPrevented, true);
     assert.deepEqual([c.shown().text, c.shown().via], ['second from Alice', 'keyboard']);
@@ -421,7 +425,7 @@ test('AC2 a view-once row offers no Reply: no hover action, no menu, and Cmd/Ctr
     assert.ok(before.children.find((n) => n.className === 'msg-reply'), 'control: the ordinary row keeps it');
     const menu = photo.children[0].children[0].dispatch('contextmenu', { clientX: 1, clientY: 1 });
     assert.deepEqual([menu.defaultPrevented, c.view.by('quote-menu').hidden], [false, true], 'no Reply menu over it');
-    c.field.dispatch('keydown', { key: 'r', ctrlKey: true });
+    c.field.dispatch('keydown', { key: 'r', ctrlKey: true, isTrusted: true });
     await c.picked(1);
     assert.deepEqual([c.shown().text, c.shown().ref], ['before the photo', before.dataset.messageRef], 'Ctrl+R skipped the newer view-once row');
   } finally { await finish(a); }
@@ -442,8 +446,11 @@ test('AC1 an attachment without a caption offers no Reply (nothing to quote); a 
     assert.ok(bare && withText, 'both attachment rows rendered');
     assert.deepEqual([bare.dataset.quotable, bare.children.find((n) => n.className === 'msg-reply')], ['false', undefined], 'no Reply button that would do nothing');
     assert.deepEqual([withText.dataset.quotable, Boolean(withText.children.find((n) => n.className === 'msg-reply'))], [undefined, true]);
+    // MSGR-13.9-DESKTOP: the right-click now opens the menu for it (nothing to quote, but the file can be saved or deleted): Reply is
+    // hidden, Save is the first item. (The Save forwarding and the keyboard openers: test/context-menus-ui.test.mjs.)
     const menu = bare.children[0].children[0].dispatch('contextmenu', { clientX: 1, clientY: 1 });
-    assert.deepEqual([menu.defaultPrevented, c.view.by('quote-menu').hidden], [false, true], 'no Reply menu over it either');
+    assert.deepEqual([menu.defaultPrevented, c.view.by('quote-menu').hidden, c.view.by('quote-menu-reply').hidden, c.view.by('quote-menu-save').hidden], [true, false, true, false], 'a menu without Reply');
+    assert.equal(c.view.focused(), c.view.by('quote-menu-save'), 'focus lands on the first item that shows');
   } finally { await finish(a); }
 });
 
@@ -455,7 +462,7 @@ test('index.html: the quote chip, its Cancel and the menu are in the markup, quo
   // MSGR-11.89-DESKTOP: right after the chip, its always-present polite live region (never hidden), clipped like #timer-live.
   assert.match(html, /<\/button><\/div>\n<!-- MSGR-11\.89-DESKTOP:[^\n]*-->\n<p id="quote-live" class="quote-live" role="status" aria-live="polite" aria-atomic="true"><\/p>\n/);
   assert.match(css, /\.quote-live, \.pin-live \{ position: absolute; width: var\(--ws-clip\); height: var\(--ws-clip\);/);
-  assert.match(html, /<div id="quote-menu" class="folder-menu quote-menu" role="menu" aria-label="Message" hidden><button id="quote-menu-reply" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Reply<\/button><button id="quote-menu-pin" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Pin<\/button><button id="quote-menu-delete" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Delete for me<\/button><\/div>/);
+  assert.match(html, /<div id="quote-menu" class="folder-menu quote-menu" role="menu" aria-label="Message" hidden><button id="quote-menu-reply" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Reply<\/button><button id="quote-menu-pin" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Pin<\/button><button id="quote-menu-save" class="folder-menu-item" type="button" role="menuitem" tabindex="-1" hidden>Save<\/button><button id="quote-menu-delete" class="folder-menu-item" type="button" role="menuitem" tabindex="-1">Delete for me<\/button><\/div>/);
   // MSGR-14.12-DESKTOP's gif.js loads after the viewer.
   assert.match(html, /<script src="\.\/typing\.js" defer><\/script><script src="\.\/quote\.js" defer><\/script><script src="\.\/viewer\.js" defer><\/script><script src="\.\/gif\.js" defer><\/script><script src="\.\/preview\.js" defer><\/script><script src="\.\/reactions\.js" defer><\/script><script src="\.\/pins\.js" defer><\/script><script src="\.\/delete\.js" defer><\/script><script src="\.\/toasts\.js" defer><\/script><\/head>/);
   assert.match(html, /Named gap: the design of record has no reply artboard/);

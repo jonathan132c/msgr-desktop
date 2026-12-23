@@ -131,8 +131,10 @@ export async function linkPreviewProbe({ check, within, wc, dir }) {
     await click(`#chat-rows [data-ref="${ref}"]`, 'open direct chat');
     await until(`by('composer').dataset.draft === ${JSON.stringify(ref)} && by('transcript').children.length > 0`, 'draft restored and transcript shown');
     await run("document.getElementById('composer-field').focus()", 'focus composer for reply shortcut');
-    wc.sendInputEvent({ type: 'keyDown', keyCode: 'R', modifiers: ['control'] });
-    wc.sendInputEvent({ type: 'keyUp', keyCode: 'R', modifiers: ['control'] });
+    // MSGR-13.9-DESKTOP: Reply to last message is strict per platform now (Cmd+R on macOS, Ctrl+R on Windows and Linux).
+    const replyModifier = process.platform === 'darwin' ? 'meta' : 'control';
+    wc.sendInputEvent({ type: 'keyDown', keyCode: 'R', modifiers: [replyModifier] });
+    wc.sendInputEvent({ type: 'keyUp', keyCode: 'R', modifiers: [replyModifier] });
     await until("by('composer-quote').dataset.quotes === '1'", 'quote staged');
     await run("document.getElementById('composer-field').focus()", 'focus composer');
     await wc.insertText('Read https://news.example/preview');

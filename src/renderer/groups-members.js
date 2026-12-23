@@ -31,6 +31,8 @@
 //   - MSGR-15.6-DESKTOP: Add members (#group-add, in the roster's header) is shown only while the roster is ready AND groups.members says
 //     `add` (data-add on #group-members); every read (and a clear) also dispatches `msgr:group-members` {ref, add} on #group-members, so
 //     groups-add.js closes an open dialog the moment this account may no longer add. The dialog itself is groups-add.js.
+//   - MSGR-13.9-DESKTOP: a member row that has actions also opens the script-built #member-menu (right-click, or Shift+F10 / ContextMenu on
+//     one of its buttons) listing the same actions; a trusted item click makes the same ONE call as the button. No artboard: named gap.
 // Every answer is said once in #group-live (page level, groups.js's region) and a failure is also SHOWN in the non-live
 // #group-members-note (data-warn) until the next answer or chat switch. Signals: #group-members data-state (loading | ready | failed | none) /
 // data-manage / data-loads / data-answer; #group-leave-confirm and #group-disband-confirm data-state (open | closed).
@@ -85,7 +87,7 @@
   };
   /** Tells groups-add.js (the open Add members dialog) what this read now says: the group and whether this account may still add. */
   const announce = () => region.dispatchEvent(new CustomEvent('msgr:group-members', { detail: { ref, add } }));
-  const clear = () => { region.hidden = true; add = false; setState('none'); list.textContent = ''; stamp = ''; manage = false; shown = {}; announce(); };
+  const clear = () => { closeMenu(false); region.hidden = true; add = false; setState('none'); list.textContent = ''; stamp = ''; manage = false; shown = {}; announce(); };
   const hasClass = (node, name) => String(node?.className ?? '').split(' ').includes(name);
   const child = (node, name) => Array.from(node.children).find((c) => hasClass(c, name)) ?? null;
   /** The nearest ancestor-or-self of `node` carrying class `name`, below `stop`. */
@@ -111,6 +113,7 @@
     return b;
   };
   const render = (answers) => {
+    closeMenu(false); // MSGR-13.9-DESKTOP: a redrawn roster closes the member menu
     list.textContent = '';
     for (const a of answers) {
       const li = document.createElement('li');
@@ -193,15 +196,76 @@
     const target = again ? Array.from(again.children).find((c) => hasClass(c, 'group-member-action')) : null;
     (target ?? leave).focus();
   };
+  /** One member action (a row button's or the member menu's item): the same ONE call, then the focus rule above. */
+  const act = async (li, action) => {
+    const memberRef = li.dataset.ref;
+    if (action === 'remove') await run('groups.remove', { ref, memberRef });
+    else if (action === 'approve' || action === 'refuse') await run(`groups.${action}`, { ref, memberRef }, toldJoin);
+    else await run('groups.setRole', { ref, memberRef, role: action });
+    refocus(li, memberRef);
+  };
   list.addEventListener('click', async (event) => {
     const b = up(event.target, 'group-member-action', list), li = up(b, 'group-member', list);
     if (!b || !li || event.isTrusted !== true || busy) return;
-    const memberRef = li.dataset.ref;
-    if (b.dataset.action === 'remove') await run('groups.remove', { ref, memberRef });
-    else if (b.dataset.action === 'approve' || b.dataset.action === 'refuse') await run(`groups.${b.dataset.action}`, { ref, memberRef }, toldJoin);
-    else await run('groups.setRole', { ref, memberRef, role: b.dataset.action });
-    refocus(li, memberRef);
+    await act(li, b.dataset.action);
   });
+  // MSGR-13.9-DESKTOP: the member menu (#member-menu, built here so index.html gains no markup): a right-click on a member row that
+  // has actions, or Shift+F10 / ContextMenu on one of its action buttons, lists the row's own action buttons as menu items (the same
+  // labels). Arrow / Home / End move, Escape closes and returns focus to the row's first action, Tab and an outside click close; only a
+  // TRUSTED item click runs act(). A row with no actions (this account is no admin, or it is your own row) opens nothing (named gap).
+  const menu = document.createElement('div');
+  menu.setAttribute('id', 'member-menu'); menu.className = 'folder-menu member-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Member'); menu.hidden = true;
+  region.appendChild(menu);
+  let menuLi = null;
+  const actionsOf = (li) => Array.from(li.children).filter((c) => hasClass(c, 'group-member-action'));
+  const closeMenu = (restore) => {
+    const li = menuLi;
+    menuLi = null; menu.hidden = true; menu.textContent = '';
+    if (restore && li) actionsOf(li)[0]?.focus();
+  };
+  const openMenu = (li, x, y) => {
+    const actions = actionsOf(li);
+    if (actions.length === 0 || busy) return;
+    menu.textContent = '';
+    for (const a of actions) {
+      const item = document.createElement('button');
+      item.type = 'button'; item.className = 'folder-menu-item'; item.tabIndex = -1; item.setAttribute('role', 'menuitem');
+      item.dataset.action = a.dataset.action; item.textContent = a.textContent; item.setAttribute('aria-label', a.getAttribute('aria-label') ?? a.textContent);
+      menu.appendChild(item);
+    }
+    menuLi = li; menu.hidden = false;
+    const room = (at, size, extent) => (Number(extent) > 0 ? Math.max(0, Math.min(at, Number(extent) - size)) : at);
+    if (menu.style) { menu.style.left = `${room(x, Number(menu.offsetWidth) || 0, window.innerWidth)}px`; menu.style.top = `${room(y, Number(menu.offsetHeight) || 0, window.innerHeight)}px`; }
+    menu.children[0].focus();
+  };
+  list.addEventListener('contextmenu', (event) => {
+    const li = up(event.target, 'group-member', list);
+    if (!li || actionsOf(li).length === 0) return;
+    event.preventDefault(); openMenu(li, Number(event.clientX) || 0, Number(event.clientY) || 0);
+  });
+  list.addEventListener('keydown', (event) => {
+    if (event.isTrusted !== true || !(event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey === true))) return;
+    const b = up(event.target, 'group-member-action', list), li = up(b, 'group-member', list);
+    if (!b || !li) return;
+    const box = typeof li.getBoundingClientRect === 'function' ? li.getBoundingClientRect() : { left: 0, bottom: 0 };
+    event.preventDefault(); openMenu(li, Number(box.left) || 0, Number(box.bottom) || 0);
+  });
+  menu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); return; }
+    if (event.key === 'Tab') { closeMenu(false); return; }
+    const items = Array.from(menu.children), i = items.indexOf(event.target);
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key) || items.length === 0) return;
+    event.preventDefault();
+    items[event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (Math.max(i, 0) + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  });
+  menu.addEventListener('click', (event) => {
+    const item = up(event.target, 'folder-menu-item', menu), li = menuLi;
+    if (!item || event.isTrusted !== true || li === null) return;
+    const action = item.dataset.action, listed = Array.from(list.children).includes(li);
+    closeMenu(false);
+    if (listed && !busy) void act(li, action);
+  });
+  document.addEventListener('click', (event) => { if (menuLi !== null && !menu.contains(event.target)) closeMenu(false); });
   rules.addEventListener('click', (event) => {
     const b = up(event.target, 'group-rule-change', rules), row = up(b, 'group-rule', rules);
     if (!b || !row || event.isTrusted !== true) return;

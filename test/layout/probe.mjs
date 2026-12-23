@@ -35,6 +35,8 @@ import { probeVerifiedBadge } from './verified-badge.mjs';
 import { probeTimeGaps } from './time-gaps.mjs';
 import { probeViewOnce } from './view-once.mjs';
 import { probeAppLock } from './app-lock.mjs';
+import { probeShortcuts } from './shortcuts.mjs';
+import { bindWorkspaceShortcuts } from '../../dist/main/shortcut-keys.js';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
 import { makeDigestDir, writeEvidence } from '../evidence-dir.mjs';
@@ -406,6 +408,8 @@ async function probe(win) {
   await probeViewOnce({ win, run, until, check, report });
   // MSGR-16.2-DESKTOP: the app-lock cover raised by a real Cmd/Ctrl+L through the production shortcut, measured at every width, its pixels and the call window's.
   await probeAppLock({ win, run, until, check, report, resize, widths, reportsDir: await evidenceDir, BrowserWindow, windowPreferences });
+  // MSGR-13.9-DESKTOP: the keyboard focus rings by a real Tab, a real Shift+Enter / Enter, Cmd/Ctrl+W and Cmd/Ctrl+R through the production binding.
+  await probeShortcuts({ win, run, until, check, report, resize, widths, reportsDir: await evidenceDir, bindWorkspaceShortcuts, writeEvidence });
   // MSGR-16.3-DESKTOP: the withheld states (locked card, locked preview column, the call window's note) measured at 900 / 1280 / 1600 px.
   await probeWindowProtection({ win, run, until, check, report, resize, BrowserWindow, windowPreferences, callWindowEntrypoint });
   await shot(1280);
