@@ -520,6 +520,40 @@ MSGR-16.14-DESKTOP review (so the switch is enabled):
 Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize
 one OS's result to another.
 
+## MSGR-16.6-DESKTOP — Private OS-native message notifications
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion, and not required before opening the PR. INCOMPLETE until run.
+
+The automated proof is `test/message-notify.test.mjs` (content per level, group, Photo / File, view-once, grouping, expiry, focus), `test/message-notify-lock.test.mjs`
+(the app lock FIXTURE and the OS screen-lock signal close and replace every shown notification; nothing reveals again), `test/message-notify-actions.test.mjs` (the
+platform option table, Reply and Mark as read once, the target chat, receipts, requests) and `test/notification-settings-*.test.mjs` (the setting's record, dispatcher,
+production script and measured layout). They use a FAKE Electron `Notification` class and the events the OS would send. None can show what the OS draws, stacks,
+plays or removes. The app lock is dormant in production until MSGR-16.14-DESKTOP, so its clause is proven over the armed-policy fixture only; the OS screen lock
+is the live trigger. Named gaps: Electron has no cross-platform thread id, so "grouped by chat" is one live notification per chat (close and replace); whether
+Electron 45 renders a Windows toast button, and a macOS reply field, is only observed here; Linux has no actions; screen lock does not hide message notifications on
+Linux, because Electron emits no lock-screen event there (same gap as media-protection.ts); the Notifications settings have no artboard
+(`Desktop.dc.html` has only Group details > Mentions only, MSGR-16.7).
+
+Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account with two contacts and a group, notifications allowed
+for the app in the OS, and a phone that can send.
+
+macOS:
+1. Settings > Notifications shows Name and message (selected), Name only and No name or message. Hide the app (Cmd+H) and have a contact send a text. Expect ONE
+   notification titled with the contact's name, the text as its body, a reply field and a Mark as read button (they may sit under an Options menu).
+2. Have the same contact send three more texts. Expect Notification Center to show one entry for that chat (the newest), not four; a second chat is a second entry.
+3. Choose Name only, then No name or message, and repeat 1. Expect "New message" under the contact's name, then "Messenger" / "New message", and never the text.
+4. Send a photo, then a PDF, then a view-once item. Expect "Photo", "File" and "New message".
+5. Type a reply in the field and send it. Expect exactly ONE text on the contact's phone, the notification to go away, and nothing sent to another chat.
+6. Press Mark as read. Expect the chat's unread count to clear, the phone to show it read, and a read receipt on the phone ONLY with Read receipts on.
+7. With a notification showing, lock the screen. Expect it to be replaced by a quiet "Messenger" / "New message" one with no field or button, and no text on the lock
+   screen. Unlock: nothing reappears. A message arriving while locked is "Messenger" / "New message". Try a reply from a notification that showed before the lock.
+8. A message from someone not in your chats (a request): expect their name and "New message" with no reply or button.
+
+Windows 10 / 11: repeat 1 to 8 with the window minimized; record whether a Mark as read button appears and works (a named gap) and that no reply field is offered.
+Debian / Ubuntu: repeat 1 to 4 with the window hidden (not 7: the named Linux screen-lock gap above); expect no buttons and a click to bring the window forward.
+
+Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize one OS's result to another.
+
 ## MSGR-16.3-DESKTOP — Window protection policy
 
 Status: **PENDING (attended; not executed on any OS).** Not a lane criterion. Release stays blocked on it: the certification owner is

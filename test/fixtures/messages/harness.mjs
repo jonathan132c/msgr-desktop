@@ -51,6 +51,8 @@ const notifyBoundaryModule = await import('../../../dist/main/notify-boundary.js
 // MSGR-33.14-DESKTOP: likewise (a pre-fix base has neither module: no wipe, no disband port; retained red run fixtures/groups/prefix-red-msgr-33-14.mjs).
 const groupWipeModule = await import('../../../dist/main/group-wipe.js').catch(() => ({}));
 const groupDisbandModule = await import('../../../dist/main/group-disband.js').catch(() => ({}));
+// MSGR-16.6-DESKTOP: likewise (a pre-fix base has no notification composition: no message notifier, no notifications.* handlers; retained red run fixtures/notifications/prefix-red-msgr-16-6.mjs).
+const notificationComposeModule = await import('../../../dist/main/notification-compose.js').catch(() => ({}));
 // MSGR-33.11-DESKTOP: likewise (a pre-fix base has no screenshot composition: no `screenshots` port, no screenshots.* handlers; retained red run
 // fixtures/screenshot-policy/prefix-red.mjs).
 const screenshotComposeModule = await import('../../../dist/main/screenshot-compose.js').catch(() => ({}));
@@ -74,7 +76,7 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
  * MSGR-33.5-DESKTOP: `ownOthers` is the number of further own devices of this account besides the phone and this computer (live from the
  * start, each a real libsignal device, fixtures/sync/harness.mjs `others`); the default 0 leaves every existing suite unchanged.
  */
-export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, aliceInGroup = false, typing = false, safety = false, previews = null, settleMs = 60_000, ownOthers = 0 } = {}) {
+export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, aliceInGroup = false, typing = false, safety = false, previews = null, settleMs = 60_000, ownOthers = 0, notifications = false } = {}) {
   const h = paired ? await pairedHarness({ settleMs, others: ownOthers }) : await unpairedHarness({ settleMs, others: ownOthers });
   // MSGR-22.3-DESKTOP: `aliceInGroup` also makes Alice (who keeps her direct chat) an active member of the synced group.
   const extra = [...(aliceInGroup ? [alice] : []), ...extraMemberAcis(extraMembers)];
@@ -92,7 +94,7 @@ export async function messagesHarness({ paired = true, aliceDevices = 2, extraMe
   const accounts = new Map([[alice, Array.from({ length: aliceDevices }, (_, i) => peerDevice({ aci: alice, deviceId: i + 1, identity: aliceIdentity }))],
     [bob, [peerDevice({ aci: bob, deviceId: 1, identity: bobIdentity })]], ...extra.filter((aci) => aci !== alice).map((aci) => [aci, [peerDevice({ aci })]])]);
   // The server's roster of the synced group (its snapshot: this account + Bob); a scenario edits it to differ from the snapshot.
-  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]), typing, safety, previews });
+  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]), typing, safety, previews, notifications });
 }
 /** MSGR-22.3-DESKTOP: the typing ports for group rows, as main.ts composes them (a pre-fix base has neither reader nor port). */
 function groupTypingPorts(h) {
@@ -223,19 +225,43 @@ function compose(h, state) {
   // osNotifications: every title/body main.ts would hand to Electron's Notification).
   // MSGR-33.14-DESKTOP: notify answers a handle like main.ts's Electron Notification; closedNotifications records every close().
   const notifyWindow = { focused: false }, osNotifications = [], closedNotifications = [];
+  // MSGR-16.6-DESKTOP: the OS notifications composed by the SAME composeNotifications main.ts calls (reactions + messages + the content
+  // level + the boundary), over a fake Electron Notification: `osNotifications` is every options object the constructor was given at
+  // show(), `handles` the fake instances (emit('reply' | 'action' | 'click', ...) is what the OS would send), `closedNotifications` every
+  // close(). Read through the namespace, so this harness still loads on a pre-fix base (no module: the MSGR-19.6 notifier below, no message port).
+  const handles = [], surfaces = [], notifyTimers = [], lock = { app: null, screen: false }, power = new Map();
+  class FakeNotification {
+    static isSupported() { return state.notifySupported !== false; }
+    constructor(options) { this.options = options; this.listeners = new Map(); this.closes = 0; this.shown = false; handles.push(this); }
+    show() { this.shown = true; osNotifications.push(this.options); }
+    close() { this.closes++; closedNotifications.push({ title: this.options.title, body: this.options.body }); }
+    on(event, listener) { this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]); return this; }
+    /** What the OS would send: reply -> (event, text); action -> (event, index); click -> (event). */
+    emit(event, ...args) { for (const fn of this.listeners.get(event) ?? []) fn({}, ...args); }
+  }
+  const closeReasons = [];
   // MSGR-33.11-DESKTOP: `locked` as main.ts passes it (the screenshot lock rule over the listed member); absent on a pre-fix base.
-  const reactionNotes = reactionNotifyModule.createReactionNotifier?.({ members: () => h.chats.members(), history: () => h.search,
+  const notes = notificationComposeModule.composeNotifications?.({ platform: () => state.notifyPlatform ?? 'linux', focused: () => notifyWindow.focused, Notification: FakeNotification,
+    chats: () => h.chats, search: () => h.search, store: () => h.store(), attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
+    redacted: (member) => (screenshots?.redactedMember ?? screenshots?.lockedMember)?.(member) ?? false, appLocked: () => lock.app?.locked() ?? false, locked: () => (lock.app?.locked() ?? false) || lock.screen,
+    messages: () => messages, receipts: () => receipts, now: () => h.clock.now, surface: () => { surfaces.push(h.clock.now); },
+    timer: (fn, ms) => { const t = { at: h.clock.now + ms, fn, cancelled: false }; notifyTimers.push(t); return () => { t.cancelled = true; }; }, closed: (ref, reason) => { closeReasons.push({ ref, reason }); } }) ?? null;
+  if (notes) notes.bindPower({ on: (event, listener) => { power.set(event, listener); } });
+  const reactionNotes = notes?.reactions ?? reactionNotifyModule.createReactionNotifier?.({ members: () => h.chats.members(), history: () => h.search,
     attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
     focused: () => notifyWindow.focused, notify: (title, body) => { osNotifications.push({ title, body }); return { close: () => { closedNotifications.push({ title, body }); } }; },
     locked: (member) => (screenshots?.redactedMember ?? screenshots?.lockedMember)?.(member) ?? false }) ?? null;
   if (reactionNotes) gate.reactionNotify = (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome);
+  // MSGR-16.6-DESKTOP: the optional message port is bound only when a scenario asks (`notifications: true`), as main.ts binds it, so every
+  // earlier suite (which counts osNotifications for reactions) keeps its exact expectations.
+  if (notes && state.notifications) gate.messageNotify = (conversationId, aci, timestamp) => notes.messages.received(conversationId, aci, timestamp);
   // MSGR-33.14-DESKTOP: the group wipe and the disband service composed as main.ts composes them (the same store, lane, search, chat
   // list, mailbox, stories and notifier; the group client is the production httpsGroups over the harness's http with its gone()
   // observer). Read through the namespaces, so this harness still loads on a pre-fix base (no modules: no port, as before).
   // wipeCancels records every chat row ref the wipe asked the notifier to cancel.
   const wipeCancels = [], groupAuth = () => { const c = h.context(); return c.state === 'ready-for-initial-sync' ? c.deviceAuth() : null; };
   const groupWipe = groupWipeModule.createGroupWipe?.({ store: () => h.store(), exclusive, search: () => h.search, chats: () => h.chats, mailbox: () => h.mailbox,
-    stories: () => stories, cancel: (refs) => { wipeCancels.push(...refs); reactionNotes?.cancel?.(refs); }, now: () => h.clock.now }) ?? null;
+    stories: () => stories, cancel: (refs) => { wipeCancels.push(...refs); if (notes) notes.cancel(refs); else reactionNotes?.cancel?.(refs); }, now: () => h.clock.now }) ?? null;
   let groupDisband = null;
   groupDisband = groupWipe && groupDisbandModule.createGroupDisband ? groupDisbandModule.createGroupDisband({ store: () => h.store(), context: () => h.context(), wipe: groupWipe,
     client: () => httpsGroups(h.http, groupAuth, (id) => groupDisband.gone(id)) }) : null;
@@ -295,11 +321,11 @@ function compose(h, state) {
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci, () => 0, screenshots?.searchLocks,
       (aci, timestamp) => storyReplyModule.ownStory?.(stories, aci, h.clock.now, timestamp) != null),
-    ...messagesBoundary(() => messages, () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now, lockedRef), ...(state.typing ? typingBoundary(() => typing, (ref) => screenshots?.lock.lockedRef(ref) ?? false) : {}),
+    ...messagesBoundary(() => messages, notes ? notes.receipts(() => receipts) : () => receipts), ...reactionsBoundary(() => messages), ...pinsBoundary(() => pins, () => h.clock.now, lockedRef), ...(state.typing ? typingBoundary(() => typing, (ref) => screenshots?.lock.lockedRef(ref) ?? false) : {}),
     ...(state.safety ? safetyBoundary(() => safety) : {}), ...(previews ? linkPreviewBoundary(() => previews, () => h.search, () => h.chats, (ref) => messages.draft(ref), () => previewClock.now, lockedRef) : {}),
     ...(screenshots ? screenshots.boundary : {}),
     ...(stories ? storiesBoundaryModule.storiesBoundary(() => stories) : {}),
-    ...(reactionNotes && notifyBoundaryModule.notifyBoundary ? notifyBoundaryModule.notifyBoundary(() => reactionNotes) : {}) });
+    ...(notes ? notes.boundary : reactionNotes && notifyBoundaryModule.notifyBoundary ? notifyBoundaryModule.notifyBoundary(() => reactionNotes) : {}) });
   const responses = [];
   const call = async (channel, payload = {}, senderUrl = entrypoint) => {
     const answer = await dispatchCapability(handlers, { senderUrl, entrypoint, channel, payload });
@@ -318,6 +344,13 @@ function compose(h, state) {
   const f = {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
     reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
+    /** MSGR-16.6-DESKTOP: the notifications composition (null on a pre-fix base), the fake Notification instances, surface calls, content-free close reasons and the seams. */
+    notes, handles, surfaces, closeReasons, notifyTimers: () => notifyTimers.filter((t) => !t.cancelled),
+    setNotifyPlatform(platform) { state.notifyPlatform = platform; }, setNotifySupported(on) { state.notifySupported = on; },
+    /** The app lock (fixtures/app-lock/harness.mjs's PRODUCTION composition over the armed-policy fixture) drives the lock, as main.ts subscribes it. */
+    bindAppLock(appLock) { lock.app = appLock; appLock.subscribe((on) => notes?.lockChanged(on)); },
+    /** The OS screen lock, through the production powerMonitor binding (`lock-screen`); the unlock event reaches nothing (one way). */
+    setScreenLocked(on) { lock.screen = on; power.get(on ? 'lock-screen' : 'unlock-screen')?.(); if (!on) notes?.lockChanged(false); },
     /** MSGR-33.11-DESKTOP: the screenshot composition (null on a pre-fix base), the group GET observer the group clients pass as `seen`, and the platform seam. */
     screenshots, seenGroup, setPlatform(platform) { state.platform = platform; }, setWindow(window) { state.window = window; }, setCapturing(value) { state.capturing = value; },
     /** MSGR-16.3-DESKTOP: a controlled MSGR-12.2 report / host identity / certification records for the display decision (omit = the production default). */
@@ -363,6 +396,8 @@ function compose(h, state) {
       for (const t of [...sendDeadlines, ...fetchWaits].filter((d) => !d.cancelled && d.at <= h.clock.now)) { t.cancelled = true; t.fn(); }
       // MSGR-23.4-DESKTOP: a due story expiry timer fires through its own callback (the production expiry path; not counted).
       for (const t of storyTimers.filter((d) => !d.cancelled && d.at <= h.clock.now)) { t.cancelled = true; t.fn(); }
+      // MSGR-16.6-DESKTOP: a due notification expiry timer fires through its own callback (the production expiry path; not counted).
+      for (const t of notifyTimers.filter((d) => !d.cancelled && d.at <= h.clock.now)) { t.cancelled = true; t.fn(); }
       const due = typingTimers.filter((t) => !t.cancelled && t.at <= h.clock.now); for (const t of due) { t.cancelled = true; t.fn(); } return due.length;
     },
     /** MSGR-11.79-DESKTOP: with `down` the peer session layer is unavailable (messages.ts's ports.peers answers null). */

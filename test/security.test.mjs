@@ -116,7 +116,10 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
       // MSGR-16.5-DESKTOP: the per-device appearance (the one appearance bridge holder), deferred (it only listens on <html>).
       ['src="./appearance.js" defer', ''],
       // MSGR-14.24-DESKTOP: the received voice-note controls, deferred last (it owns only the transcript's voice controls).
-      ['src="./voice.js" defer', ''], ['src="./profile.js" defer', ''],
+      ['src="./voice.js" defer', ''],
+      // MSGR-16.6-DESKTOP: Settings > Notifications' content radiogroup (its one authority: notifications.status / set), right after voice.js
+      // (MSGR-16.1's pin keeps about.js, privacy.js, appearance.js and voice.js adjacent).
+      ['src="./notification-settings.js" defer', ''], ['src="./profile.js" defer', ''],
       // MSGR-6.15-DESKTOP: the group photo (groups.avatar over the avatars profile.js also paints), deferred right after profile.js.
       ['src="./group-avatar.js" defer', ''],
       // MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2, Settings > Profile), deferred last.

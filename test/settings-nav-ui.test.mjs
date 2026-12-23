@@ -19,7 +19,9 @@ const story = [['Linked devices', 'devices'], ['Chat folders', 'folders'], ['Use
 // changeable settings (#privacy-synced) once synced; only its read-only link previews value is settings-sections.js's. The section
 // itself stays data-settings-only (it also holds MSGR-23.4-DESKTOP's local Stories switch).
 // MSGR-15.14-DESKTOP: Calls is no longer an unavailable section either: call-settings.js (test/call-settings-ui.test.mjs) lists the pickers.
-const unavailable = ['notifications', 'backups'];
+// MSGR-16.6-DESKTOP: Notifications leaves this list: notification-settings.js (test/notification-settings-ui.test.mjs) shows its content
+// radiogroup once main says ready; with no bridge it still says unavailable (asserted below).
+const unavailable = ['backups'];
 const synced = (state = 'applied', readReceipts = true, linkPreviews = false) => syncBoundary(() => ({
   status: () => ({ state, contacts: 0, groups: 0, conversations: 0, requests: 0, readReceipts, linkPreviews, revision: 0 }), conversations: () => [] }));
 
@@ -252,15 +254,20 @@ test('MSGR-16.12 AC1: Notifications and Secure backups are honest unavailable st
     const status = ui.by(`${id}-status`);
     assert.ok(status && section.contains(status) && status.getAttribute('role') === 'status' && status.textContent.length > 0, `#${id} states its status`);
   }
+  assert.equal(ui.by('notifications').getAttribute('data-state'), 'unavailable', 'MSGR-16.6: without a bridge Notifications says unavailable');
   assert.match(ui.by('notifications-status').textContent, /not available on this computer/);
+  assert.deepEqual(ui.all(ui.by('notifications')).filter((n) => n.localName === 'button' && !n.disabled), [], 'MSGR-16.6: and holds no enabled control');
   assert.match(ui.by('backups').textContent, /Recovery key Kept on your phone/);
   // MSGR-16.9-DESKTOP: #backups-status is now the live status line (unavailable here: no bridge); the recovery-key line stays.
   assert.match(ui.by('backups-key').textContent, /never creates or holds a recovery key/);
-  for (const id of ['appearance', 'privacy', 'notifications', 'calls', 'backups', 'about']) {
+  for (const id of ['appearance', 'privacy', 'calls', 'backups', 'about']) {
     const at = html.indexOf(`<section id="${id}"`), comment = html.lastIndexOf('<!--', at);
     assert.match(html.slice(comment, at), /^<!-- MSGR-16\.12-DESKTOP [\s\S]*Named gap/, `#${id} records its design source and named gap`);
   }
-  assert.match(html.slice(html.lastIndexOf('<!--', html.indexOf('<section id="notifications"')), html.indexOf('<section id="notifications"')), /no Notifications artboard/);
+  // MSGR-16.6-DESKTOP: Notifications is now a content radiogroup (still unavailable, no enabled control, without a bridge) with its named gap recorded.
+  const notes = html.slice(html.lastIndexOf('<!--', html.indexOf('<section id="notifications"')), html.indexOf('<section id="notifications"'));
+  assert.match(notes, /^<!-- MSGR-16\.6-DESKTOP [\s\S]*Named gap: no Notifications artboard in design\/msgr\/Desktop\.dc\.html \(its only Notifications row is Group details > Mentions only, MSGR-16\.7\)/);
+  assert.match(html, /<div id="notifications-options" class="timer-options privacy-options" role="radiogroup" aria-label="Notification content" hidden><\/div>/, 'MSGR-16.6 the radiogroup in the Privacy vocabulary');
   assert.match(html.slice(html.lastIndexOf('<!--', html.indexOf('<section id="about"')), html.indexOf('<section id="about"')), /no Help and About artboard/);
 });
 

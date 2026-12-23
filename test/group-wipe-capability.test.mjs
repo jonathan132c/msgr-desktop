@@ -26,7 +26,7 @@ test('MSGR-33.14 AC4 no file the ticket touched calls console.* or the diagnosti
 test('MSGR-33.14 wiring: main.ts composes the ONE wipe over the sync lane and the disband service into every path that sees a group 404 or a groupDisband', async () => {
   const main = await read('src/main/main.ts');
   assert.match(main, /const groupWipe = createGroupWipe\(\{ store: \(\) => openStore, exclusive: \(work\) => initialSync\.exclusive\(work\), search: \(\) => search, chats: \(\) => chats,/);
-  assert.match(main, /cancel: \(refs\) => reactionNotes\.cancel\(refs\)/, 'the wipe cancels the group\'s notifications');
+  assert.match(main, /cancel: \(refs\) => notes\.cancel\(refs\)/, 'the wipe cancels the group\'s notifications (MSGR-16.6: reactions AND messages, through notification-compose.ts)');
   assert.match(main, /const groupDisband: GroupDisband = createGroupDisband\(\{ store: \(\) => openStore, context: \(\) => link\.context\(\), wipe: groupWipe,/);
   assert.equal((main.match(/httpsGroups\([a-zA-Z]+, deviceAuth, \(id\) => groupDisband\.gone\(id\), seenGroup\)/g) ?? []).length, 5, 'every production group client carries the observer (create/edit, members, the disband check, and MSGR-33.5-DESKTOP\'s disband service, whose DELETE 404 reaches the wipe)');
   assert.match(main, /groupDisband: \(\) => groupDisband,\n {4}snapshotApplied:/, 'sync.ts hands an own device\'s groupDisband over');

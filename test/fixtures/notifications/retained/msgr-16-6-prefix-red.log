@@ -1,0 +1,789 @@
+# MSGR-16.6-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 7889b7e (git archive), overlaid with ONLY these test files: test/message-notify.test.mjs, test/message-notify-lock.test.mjs, test/message-notify-actions.test.mjs, test/message-notify-expiry.test.mjs, test/notification-settings-capability.test.mjs, test/notification-settings-ui.test.mjs, test/notification-settings-layout.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/notifications/peers.mjs, test/layout/notification-settings.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-16\.6 test/message-notify.test.mjs test/message-notify-lock.test.mjs test/message-notify-actions.test.mjs test/message-notify-expiry.test.mjs test/notification-settings-capability.test.mjs test/notification-settings-ui.test.mjs test/notification-settings-layout.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/notifications/prefix-red-msgr-16-6.mjs.
+✖ MSGR-16.6 AC2 platform: macOS offers a reply field and Mark as read, Windows only the button, Linux and an unknown OS NOTHING (no `actions`, no `hasReply`, not an empty or disabled one) (1201.430042ms)
+✖ MSGR-16.6 AC2 once and correct chat: a Reply on one chat's notification sends exactly ONE text to THAT chat's peer and nothing to another; a second event on the spent handle sends nothing (1406.955167ms)
+✖ MSGR-16.6 AC2 Mark as read: records read once and clears the unread count; the target is the chat captured when the notification was posted (1229.357667ms)
+✖ MSGR-16.6 AC2 receipts: with read receipts OFF Mark as read syncs the phone but sends Alice no read receipt; with them ON exactly one (4443.223084ms)
+✖ MSGR-16.6 AC2 requests: a message REQUEST notifies with no actions, and forged reply / action events on it send, record and accept nothing (822.128667ms)
+✖ MSGR-16.6 AC2 requests: a chat that stops being a listed chat between the post and the action refuses it (re-derived at action time), sending nothing (788.086208ms)
+✖ MSGR-16.6 AC2 reply text: an empty or whitespace-only reply, and one over the 4096-character limit, send nothing and close the notification (637.168583ms)
+✖ MSGR-16.6 AC2 click: a click only surfaces the window (sends and records nothing), and only on the chat's live notification (812.873584ms)
+✖ MSGR-16.6 AC2 in-app: reading the chat in the app (messages.read) closes its notification, and a wiped group's notifications are cancelled through the same notifier (813.562042ms)
+✖ MSGR-16.6 AC1 expiry overflow: a 4-week timer never arms a delay above 2^31-1 ms (0.4475ms)
+✖ MSGR-16.6 AC1 expiry overflow: the 4-week notification is still live after 2^31 ms and closes `expired` exactly once at its expiry (0.098ms)
+✖ MSGR-16.6 AC1 expiry overflow: the lock's generic replacement of a 4-week chat re-arms within the limit and stays live (0.417625ms)
+✖ MSGR-16.6 AC1 expiry overflow: a short timer still arms ONE timer of exactly its delay (control) (0.127ms)
+✖ MSGR-16.6 AC1 locked: the app lock closes every shown notification and posts ONE silent generic replacement per chat with no actions; no text after the lock; unlocking posts nothing and never re-reveals (1320.826417ms)
+✖ MSGR-16.6 AC1 locked: a lock with nothing shown posts nothing (control), and a message that ARRIVES while locked is generic (at the default level) with no actions; the next one after unlock shows its content (985.394834ms)
+✖ MSGR-16.6 AC1 locked reply: a reply emitted after the lock engaged sends nothing and the handle is closed, before AND after unlock; a fresh notification's reply sends exactly one (898.637875ms)
+✖ MSGR-16.6 AC1 locked reply: Mark as read while locked records nothing (the unread count stays); after unlock a fresh notification's Mark as read clears it (4441.620959ms)
+✖ MSGR-16.6 AC1 screen lock: the OS lock-screen signal is a second trigger with the same effect, and unlocking the screen never re-reveals (995.549959ms)
+✖ MSGR-16.6 AC1 content: the DEFAULT level is name and message: one native notification titled with the chat and carrying the text (positive control for every other level) (538.382667ms)
+✖ MSGR-16.6 AC1 content: each level produces its exact payload, and in `name` and `nothing` the text is nowhere in the options (a canary text) (538.398417ms)
+✖ MSGR-16.6 AC1 content: a group text is titled with the group and "<sender>: <text>"; at `name` it says only "New message" (987.431167ms)
+✖ MSGR-16.6 AC1 content: an image says "Photo", any other file "File", from the sealed pointer, and a download TRANSPORT failure and a DECRYPT failure change neither word nor reveal bytes (897.229125ms)
+✖ MSGR-16.6 AC1 content: a view-once item says "New message" (never the kind or the name of the file), beside an ordinary image that says "Photo" (880.28625ms)
+✖ MSGR-16.6 AC1 group: three texts in ONE chat leave exactly one live notification (the previous one closed each time), another chat is independent (5016.349458ms)
+✖ MSGR-16.6 AC1 group: at most 32 chats keep a live notification (the oldest is closed), over the policy module itself (0.2135ms)
+✖ MSGR-16.6 AC1 group: a notification superseded by a newer message is inert: a reply on it sends nothing (736.682916ms)
+✖ MSGR-16.6 AC1 expiry: a shown message with a disappearing timer closes its notification at its expiry on the injected timer, distinct from a supersede close (650.803208ms)
+✖ MSGR-16.6 AC1 surfaces: the window FOCUSED posts no OS notification, and an OS without notification support never constructs one; each beside a positive control (989.914708ms)
+✖ MSGR-16.6 AC1 freshness: a duplicate of a recorded message (a second guid, the same author and time) and a reaction raise no second message notification (628.161ms)
+✖ MSGR-16.6 AC1 wiring (the signal pin): main.ts passes `messageNotify` to the message path and composes notifications through composeNotifications (0.49875ms)
+✖ MSGR-16.6 AC1 settings: both channels are registered with the reviewed shapes, on the preload allowlist, and carry no name, text, id or key (1.13425ms)
+✖ MSGR-16.6 AC1 settings: a level outside the closed list, a field on status, a missing or extra field are refused whole as malformed-request; each closed level is accepted (0.220708ms)
+✖ MSGR-16.6 AC1 settings: the responses carry only main's closed copy; the dispatcher refuses any other label, state, level or field (0.196416ms)
+✖ MSGR-16.6 AC1 settings: the level is ONE sealed per-computer record {format, level}: absent reads the default, a set persists, the same value is `unchanged`, nothing is synced, and a relaunch over the same store reads it back (551.797667ms)
+✖ MSGR-16.6 AC1 settings: an OFF-SCHEMA record fails toward privacy (`nothing`, unavailable), is NEVER overwritten, and a notification then says only "Messenger"; a valid record is the control (480.365125ms)
+✖ MSGR-16.6 AC1 settings (R3): while the app is locked notifications.set is refused before its handler runs (the gate), and unlocked it works (585.891459ms)
+✔ MSGR-16.6 AC1 a retained layout report exists for the current layout sources (0.367125ms)
+✖ MSGR-16.6 AC1 the settings token the radios are judged against is the shared one, and the gate's sources include the script and its measurement (1.698709ms)
+✖ MSGR-16.6 AC1 darwin-arm64.json: the report is for these sources and ran both notification-settings checks, passing (0.5875ms)
+✖ MSGR-16.6 AC1 darwin-arm64.json: at every probe width the three radios are at least the option-height token tall, do not overlap, sit inside the section and the section grew past its placeholder (0.305417ms)
+✖ MSGR-16.6 AC1 darwin-arm64.json: the checked radio is the only tab stop and a real ArrowDown moved focus to the next radio with a visible focus ring (0.084417ms)
+✖ MSGR-16.6 AC1 ui: once main says ready the section shows a radiogroup of main's three labels, the current level checked, ONE tab stop, main's note in the status line (3.084375ms)
+✖ MSGR-16.6 AC1 ui: every word is main's (a different label from main is shown as given; the script holds none) (2.007667ms)
+✖ MSGR-16.6 AC1 ui: a TRUSTED click sends exactly ONE notifications.set with that level, then reads the status again; an untrusted click sends nothing (1.865708ms)
+✖ MSGR-16.6 AC1 ui: arrow keys and Home / End move a roving tabindex (wrapping) and choose nothing; Space / Enter are the click above (1.22475ms)
+✖ MSGR-16.6 AC1 ui: with no bridge, a refused status, a failed status or main saying unavailable the section says unavailable: no radio, main's note when it gave one (2.111833ms)
+✖ MSGR-16.6 AC1 ui: a set that main refuses is not shown as chosen: the status read after it decides what is checked (1.197833ms)
+✖ MSGR-16.6 AC1 ui: a set main answers unavailable, or a set that rejects, reverts the radio AND says the save failed in the status line; the next saved set clears it (1.159875ms)
+✖ MSGR-16.6 AC1 ui: index.html carries the section (data-settings-only, hidden, unavailable until main answers), the radiogroup in the Privacy vocabulary, the script once, and the named design gap (0.346584ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 1
+ℹ fail 48
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12334.974458
+
+✖ failing tests:
+
+test at test/message-notify-actions.test.mjs:27:1
+✖ MSGR-16.6 AC2 platform: macOS offers a reply field and Mark as read, Windows only the button, Linux and an unknown OS NOTHING (no `actions`, no `hasReply`, not an empty or disabled one) (1201.430042ms)
+  AssertionError [ERR_ASSERTION]: darwin
+  + actual - expected
+  
+  + []
+  - [
+  -   {
+  -     actions: [
+  -       {
+  -         text: 'Mark as read',
+  -         type: 'button'
+  -       }
+  -     ],
+  -     body: 'hello',
+  -     hasReply: true,
+  -     replyPlaceholder: 'Reply',
+  -     title: 'Alice Liddell'
+  -   }
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify-actions.test.mjs:36:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ { title: 'Alice Liddell', body: 'hello', hasReply: true, replyPlaceholder: 'Reply', actions: [Array] } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify-actions.test.mjs:47:1
+✖ MSGR-16.6 AC2 once and correct chat: a Reply on one chat's notification sends exactly ONE text to THAT chat's peer and nothing to another; a second event on the spent handle sends nothing (1406.955167ms)
+  AssertionError [ERR_ASSERTION]: fixture: both chats were notified
+      at TestContext.<anonymous> (file://<base>/test/message-notify-actions.test.mjs:53:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/message-notify-actions.test.mjs:75:1
+✖ MSGR-16.6 AC2 Mark as read: records read once and clears the unread count; the target is the chat captured when the notification was posted (1229.357667ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'emit')
+      at TestContext.<anonymous> (file://<base>/test/message-notify-actions.test.mjs:83:7)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-actions.test.mjs:92:1
+✖ MSGR-16.6 AC2 receipts: with read receipts OFF Mark as read syncs the phone but sends Alice no read receipt; with them ON exactly one (4443.223084ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'emit')
+      at TestContext.<anonymous> (file://<base>/test/message-notify-actions.test.mjs:98:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-actions.test.mjs:114:1
+✖ MSGR-16.6 AC2 requests: a message REQUEST notifies with no actions, and forged reply / action events on it send, record and accept nothing (822.128667ms)
+  TypeError [Error]: Cannot convert undefined or null to object
+      at Object.hasOwn (<anonymous>)
+      at TestContext.<anonymous> (file://<base>/test/message-notify-actions.test.mjs:127:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-actions.test.mjs:143:1
+✖ MSGR-16.6 AC2 requests: a chat that stops being a listed chat between the post and the action refuses it (re-derived at action time), sending nothing (788.086208ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'emit')
+      at TestContext.<anonymous> (file://<base>/test/message-notify-actions.test.mjs:156:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-actions.test.mjs:162:1
+✖ MSGR-16.6 AC2 reply text: an empty or whitespace-only reply, and one over the 4096-character limit, send nothing and close the notification (637.168583ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'emit')
+      at TestContext.<anonymous> (file://<base>/test/message-notify-actions.test.mjs:169:9)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-actions.test.mjs:180:1
+✖ MSGR-16.6 AC2 click: a click only surfaces the window (sends and records nothing), and only on the chat's live notification (812.873584ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'emit')
+      at TestContext.<anonymous> (file://<base>/test/message-notify-actions.test.mjs:186:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-actions.test.mjs:195:1
+✖ MSGR-16.6 AC2 in-app: reading the chat in the app (messages.read) closes its notification, and a wiped group's notifications are cancelled through the same notifier (813.562042ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'closes')
+      at TestContext.<anonymous> (file://<base>/test/message-notify-actions.test.mjs:203:32)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-expiry.test.mjs:35:1
+✖ MSGR-16.6 AC1 expiry overflow: a 4-week timer never arms a delay above 2^31-1 ms (0.4475ms)
+  TypeError [Error]: notifyModule.createMessageNotifier is not a function
+      at scenario (file://<base>/test/message-notify-expiry.test.mjs:18:26)
+      at TestContext.<anonymous> (file://<base>/test/message-notify-expiry.test.mjs:36:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+
+test at test/message-notify-expiry.test.mjs:43:1
+✖ MSGR-16.6 AC1 expiry overflow: the 4-week notification is still live after 2^31 ms and closes `expired` exactly once at its expiry (0.098ms)
+  TypeError [Error]: notifyModule.createMessageNotifier is not a function
+      at scenario (file://<base>/test/message-notify-expiry.test.mjs:18:26)
+      at TestContext.<anonymous> (file://<base>/test/message-notify-expiry.test.mjs:44:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/message-notify-expiry.test.mjs:58:1
+✖ MSGR-16.6 AC1 expiry overflow: the lock's generic replacement of a 4-week chat re-arms within the limit and stays live (0.417625ms)
+  TypeError [Error]: notifyModule.createMessageNotifier is not a function
+      at scenario (file://<base>/test/message-notify-expiry.test.mjs:18:26)
+      at TestContext.<anonymous> (file://<base>/test/message-notify-expiry.test.mjs:59:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-expiry.test.mjs:72:1
+✖ MSGR-16.6 AC1 expiry overflow: a short timer still arms ONE timer of exactly its delay (control) (0.127ms)
+  TypeError [Error]: notifyModule.createMessageNotifier is not a function
+      at scenario (file://<base>/test/message-notify-expiry.test.mjs:18:26)
+      at TestContext.<anonymous> (file://<base>/test/message-notify-expiry.test.mjs:73:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-lock.test.mjs:23:1
+✖ MSGR-16.6 AC1 locked: the app lock closes every shown notification and posts ONE silent generic replacement per chat with no actions; no text after the lock; unlocking posts nothing and never re-reveals (1320.826417ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify-lock.test.mjs:27:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify-lock.test.mjs:42:1
+✖ MSGR-16.6 AC1 locked: a lock with nothing shown posts nothing (control), and a message that ARRIVES while locked is generic (at the default level) with no actions; the next one after unlock shows its content (985.394834ms)
+  AssertionError [ERR_ASSERTION]: level nameAndMessage, yet generic and not silent
+  + actual - expected
+  
+  + []
+  - [
+  -   {
+  -     body: 'New message',
+  -     title: 'Messenger'
+  -   }
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify-lock.test.mjs:48:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ { title: 'Messenger', body: 'New message' } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify-lock.test.mjs:58:1
+✖ MSGR-16.6 AC1 locked reply: a reply emitted after the lock engaged sends nothing and the handle is closed, before AND after unlock; a fresh notification's reply sends exactly one (898.637875ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'emit')
+      at TestContext.<anonymous> (file://<base>/test/message-notify-lock.test.mjs:66:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-lock.test.mjs:84:1
+✖ MSGR-16.6 AC1 locked reply: Mark as read while locked records nothing (the unread count stays); after unlock a fresh notification's Mark as read clears it (4441.620959ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'emit')
+      at TestContext.<anonymous> (file://<base>/test/message-notify-lock.test.mjs:93:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify-lock.test.mjs:104:1
+✖ MSGR-16.6 AC1 screen lock: the OS lock-screen signal is a second trigger with the same effect, and unlocking the screen never re-reveals (995.549959ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'closes')
+      at TestContext.<anonymous> (file://<base>/test/message-notify-lock.test.mjs:111:36)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify.test.mjs:20:1
+✖ MSGR-16.6 AC1 content: the DEFAULT level is name and message: one native notification titled with the chat and carrying the text (positive control for every other level) (538.382667ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:538:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:331:26)
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:23:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/message-notify.test.mjs:30:1
+✖ MSGR-16.6 AC1 content: each level produces its exact payload, and in `name` and `nothing` the text is nowhere in the options (a canary text) (538.398417ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:538:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:331:26)
+      at level (file://<base>/test/fixtures/notifications/peers.mjs:35:64)
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:35:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify.test.mjs:45:1
+✖ MSGR-16.6 AC1 content: a group text is titled with the group and "<sender>: <text>"; at `name` it says only "New message" (987.431167ms)
+  AssertionError [ERR_ASSERTION]: a member the list names, by that name
+  + actual - expected
+  
+  + []
+  - [
+  -   {
+  -     body: 'Alice Liddell: from the group quartz-lantern-notification-canary',
+  -     title: 'Book club'
+  -   }
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:49:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ { title: 'Book club', body: 'Alice Liddell: from the group quartz-lantern-notification-canary' } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify.test.mjs:60:1
+✖ MSGR-16.6 AC1 content: an image says "Photo", any other file "File", from the sealed pointer, and a download TRANSPORT failure and a DECRYPT failure change neither word nor reveal bytes (897.229125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   {
+  -     body: 'Photo',
+  -     title: 'Alice Liddell'
+  -   }
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:68:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ { title: 'Alice Liddell', body: 'Photo' } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify.test.mjs:82:1
+✖ MSGR-16.6 AC1 content: a view-once item says "New message" (never the kind or the name of the file), beside an ordinary image that says "Photo" (880.28625ms)
+  AssertionError [ERR_ASSERTION]: control
+  + actual - expected
+  
+  + []
+  - [
+  -   {
+  -     body: 'Photo',
+  -     title: 'Alice Liddell'
+  -   }
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:90:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ { title: 'Alice Liddell', body: 'Photo' } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify.test.mjs:97:1
+✖ MSGR-16.6 AC1 group: three texts in ONE chat leave exactly one live notification (the previous one closed each time), another chat is independent (5016.349458ms)
+  AssertionError [ERR_ASSERTION]: three posts
+  
+  0 !== 3
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:101:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify.test.mjs:111:1
+✖ MSGR-16.6 AC1 group: at most 32 chats keep a live notification (the oldest is closed), over the policy module itself (0.2135ms)
+  TypeError [Error]: notifyModule.createMessageNotifier is not a function
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:114:26)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify.test.mjs:124:1
+✖ MSGR-16.6 AC1 group: a notification superseded by a newer message is inert: a reply on it sends nothing (736.682916ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'emit')
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:130:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/message-notify.test.mjs:139:1
+✖ MSGR-16.6 AC1 expiry: a shown message with a disappearing timer closes its notification at its expiry on the injected timer, distinct from a supersede close (650.803208ms)
+  AssertionError [ERR_ASSERTION]: ONE cancellable timer armed
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:143:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify.test.mjs:155:1
+✖ MSGR-16.6 AC1 surfaces: the window FOCUSED posts no OS notification, and an OS without notification support never constructs one; each beside a positive control (989.914708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'control'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:166:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'control' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify.test.mjs:170:1
+✖ MSGR-16.6 AC1 freshness: a duplicate of a recorded message (a second guid, the same author and time) and a reaction raise no second message notification (628.161ms)
+  AssertionError [ERR_ASSERTION]: exactly one
+  + actual - expected
+  
+  + []
+  - [
+  -   {
+  -     body: 'only once',
+  -     title: 'Alice Liddell'
+  -   }
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:178:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ { title: 'Alice Liddell', body: 'only once' } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/message-notify.test.mjs:186:1
+✖ MSGR-16.6 AC1 wiring (the signal pin): main.ts passes `messageNotify` to the message path and composes notifications through composeNotifications (0.49875ms)
+  AssertionError [ERR_ASSERTION]: composeMessages passes the optional port
+      at TestContext.<anonymous> (file://<base>/test/message-notify.test.mjs:189:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "function composeMessages(): Messages {\n  return createMessages({ context: () => link.context(), store: () => openStore, peers: messagePeers,\n    fetchBundle: httpsKeyBundle(observingCompat(httpsAuthed(deliveryOrigin, 30000, bundleResponseLimit, compatHeaders), (advice) => delivery.incompatible(advice))),\n    enqueue: (input) => delivery.enqueue(input), sendNow: (input) => delivery.sendNow(input), received: () => mailbox.history().received, now: Date.now, history: () => search,\n    timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },\n    chats: () => chats, mailbox: () => mailbox, emit: (event) => accountSync.emit(event), exclusive: (work) => initialSync.exclusive(work),\n    attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories, groupDisband: () => groupDisband, groupJoins: () => groupJoins,\n    learnedProfile: (aci, key) => profiles.learned(aci, key), calls: (aci, doc, sentAt) => call.received(aci, doc, sentAt),\n    typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt),\n    reactionNotify: (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome), screenshots: () => screenshots.port,\n    // MSGR-23.7-DESKTOP: a received story reaction is a system row (story-reply.ts); a reply to this account's own story stores that story's excerpt\n    storyReaction: (conversationId, aci, own, doc) => receivedStoryReaction(search, (id) => chats.members().find((m) => m.id === id)?.row.title ?? '', conversationId, aci, own, doc, Date.now()),\n    storyExcerpt: (timestamp) => { const s = ownStory(stories, ownAci(), Date.now(), timestamp); return s ? storyExcerpt(s) : ''; } });\n}\n",
+    expected: /messageNotify: \(c, a, t\) => notes\.messages\.received\(c, a, t\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-capability.test.mjs:21:1
+✖ MSGR-16.6 AC1 settings: both channels are registered with the reviewed shapes, on the preload allowlist, and carry no name, text, id or key (1.13425ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'notifications.status',
+  -   'notifications.set'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-capability.test.mjs:22:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'notifications.status', 'notifications.set' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-capability.test.mjs:32:1
+✖ MSGR-16.6 AC1 settings: a level outside the closed list, a field on status, a missing or extra field are refused whole as malformed-request; each closed level is accepted (0.220708ms)
+  AssertionError [ERR_ASSERTION]: nameAndMessage
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-capability.test.mjs:33:69)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-capability.test.mjs:41:1
+✖ MSGR-16.6 AC1 settings: the responses carry only main's closed copy; the dispatcher refuses any other label, state, level or field (0.196416ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:538:15)
+      at call (file://<base>/test/notification-settings-capability.test.mjs:17:46)
+      at serve (file://<base>/test/notification-settings-capability.test.mjs:43:52)
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-capability.test.mjs:44:32)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/notification-settings-capability.test.mjs:53:1
+✖ MSGR-16.6 AC1 settings: the level is ONE sealed per-computer record {format, level}: absent reads the default, a set persists, the same value is `unchanged`, nothing is synced, and a relaunch over the same store reads it back (551.797667ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:538:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:331:26)
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-capability.test.mjs:58:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/notification-settings-capability.test.mjs:73:1
+✖ MSGR-16.6 AC1 settings: an OFF-SCHEMA record fails toward privacy (`nothing`, unavailable), is NEVER overwritten, and a notification then says only "Messenger"; a valid record is the control (480.365125ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:538:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:331:26)
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-capability.test.mjs:78:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/notification-settings-capability.test.mjs:91:1
+✖ MSGR-16.6 AC1 settings (R3): while the app is locked notifications.set is refused before its handler runs (the gate), and unlocked it works (585.891459ms)
+  TypeError [Error]: gated.notifications.set is not a function
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-capability.test.mjs:96:51)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/notification-settings-layout.test.mjs:21:1
+✖ MSGR-16.6 AC1 the settings token the radios are judged against is the shared one, and the gate's sources include the script and its measurement (1.698709ms)
+  AssertionError [ERR_ASSERTION]: src/renderer/notification-settings.js is a layout source
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-layout.test.mjs:25:115)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-layout.test.mjs:29:3
+✖ MSGR-16.6 AC1 darwin-arm64.json: the report is for these sources and ran both notification-settings checks, passing (0.5875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'MSGR-16.6: Settings > Notifications shows three radio buttons, each at least the settings option height token tall, none overlapping, all inside a section taller than its unavailable placeholder, at every probe width',
+  -   'MSGR-16.6: the checked radio is the only tab stop and a real ArrowDown moves focus to the next radio with a visible focus ring'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-layout.test.mjs:33:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'MSGR-16.6: Settings > Notifications shows three radio buttons, each at least the settings option height token tall, none overlapping, all inside a section taller than its unavailable placeholder, at every probe width', 'MSGR-16.6: the checked radio is the only tab stop and a real ArrowDown moves focus to the next radio with a visible focus ring' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-layout.test.mjs:36:3
+✖ MSGR-16.6 AC1 darwin-arm64.json: at every probe width the three radios are at least the option-height token tall, do not overlap, sit inside the section and the section grew past its placeholder (0.305417ms)
+  TypeError [Error]: Cannot convert undefined or null to object
+      at Object.keys (<anonymous>)
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-layout.test.mjs:37:29)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/notification-settings-layout.test.mjs:47:3
+✖ MSGR-16.6 AC1 darwin-arm64.json: the checked radio is the only tab stop and a real ArrowDown moved focus to the next radio with a visible focus ring (0.084417ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'before')
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-layout.test.mjs:49:24)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/notification-settings-ui.test.mjs:50:1
+✖ MSGR-16.6 AC1 ui: once main says ready the section shows a radiogroup of main's three labels, the current level checked, ONE tab stop, main's note in the status line (3.084375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'unavailable'
+  - 'ready'
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-ui.test.mjs:52:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'unavailable',
+    expected: 'ready',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-ui.test.mjs:62:1
+✖ MSGR-16.6 AC1 ui: every word is main's (a different label from main is shown as given; the script holds none) (2.007667ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'Alpha',
+  -   'Beta',
+  -   'Gamma'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-ui.test.mjs:64:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'Alpha', 'Beta', 'Gamma' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-ui.test.mjs:71:1
+✖ MSGR-16.6 AC1 ui: a TRUSTED click sends exactly ONE notifications.set with that level, then reads the status again; an untrusted click sends nothing (1.865708ms)
+  AssertionError [ERR_ASSERTION]: ONE set
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     'notifications.set',
+  -     {
+  -       level: 'nothing'
+  -     }
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-ui.test.mjs:77:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ 'notifications.set', [Object] ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-ui.test.mjs:84:1
+✖ MSGR-16.6 AC1 ui: arrow keys and Home / End move a roving tabindex (wrapping) and choose nothing; Space / Enter are the click above (1.22475ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-ui.test.mjs:88:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-ui.test.mjs:97:1
+✖ MSGR-16.6 AC1 ui: with no bridge, a refused status, a failed status or main saying unavailable the section says unavailable: no radio, main's note when it gave one (2.111833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'unavailable',
+      0,
+      true,
+  +   'Notifications are not available on this computer yet.'
+  -   "Main's own note"
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-ui.test.mjs:103:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'unavailable', 0, true, 'Notifications are not available on this computer yet.' ],
+    expected: [ 'unavailable', 0, true, "Main's own note" ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-ui.test.mjs:107:1
+✖ MSGR-16.6 AC1 ui: a set that main refuses is not shown as chosen: the status read after it decides what is checked (1.197833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-ui.test.mjs:111:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-ui.test.mjs:118:1
+✖ MSGR-16.6 AC1 ui: a set main answers unavailable, or a set that rejects, reverts the radio AND says the save failed in the status line; the next saved set clears it (1.159875ms)
+  AssertionError [ERR_ASSERTION]: reverted to the stored level
+  + actual - expected
+  
+  + []
+  - [
+  -   'false',
+  -   'true',
+  -   'false'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-ui.test.mjs:123:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'false', 'true', 'false' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-settings-ui.test.mjs:139:1
+✖ MSGR-16.6 AC1 ui: index.html carries the section (data-settings-only, hidden, unavailable until main answers), the radiogroup in the Privacy vocabulary, the script once, and the named design gap (0.346584ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /<div id="notifications-options" class="timer-options privacy-options" role="radiogroup" aria-label="Notification content" hidden><\/div>/. Input:
+  
+  '<section id="notifications" class="devices settings-section" aria-labelledby="notifications-title" data-state="unavailable" data-settings-only hidden><h2 id="notifications-title">Notifications</h2>\n' +
+    '<p id="notifications-status" class="settings-hint" role="status">Notifications are not available on this computer yet.</p>'
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-settings-ui.test.mjs:142:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '<section id="notifications" class="devices settings-section" aria-labelledby="notifications-title" data-state="unavailable" data-settings-only hidden><h2 id="notifications-title">Notifications</h2>\n<p id="notifications-status" class="settings-hint" role="status">Notifications are not available on this computer yet.</p>',
+    expected: /<div id="notifications-options" class="timer-options privacy-options" role="radiogroup" aria-label="Notification content" hidden><\/div>/,
+    operator: 'match',
+    diff: 'simple'
+  }
