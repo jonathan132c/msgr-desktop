@@ -1,0 +1,521 @@
+# MSGR-13.9-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 797cf2b5abd16c94512ba5e2bf0f318e830d276c (git archive), overlaid with ONLY these test files: test/shortcuts-ui.test.mjs, test/shortcuts-gate-ui.test.mjs, test/context-menus-ui.test.mjs, test/shortcut-keys.test.mjs, test/shortcuts-layout.test.mjs, test/fixtures/chats/chats-ui.mjs, test/fixtures/multichat/multichat-ui.mjs, test/fixtures/groups/groups-ui.mjs, test/fixtures/groups/groups-members-ui.mjs, test/layout/shortcuts.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-13\.9 test/shortcuts-ui.test.mjs test/shortcuts-gate-ui.test.mjs test/context-menus-ui.test.mjs test/shortcut-keys.test.mjs test/shortcuts-layout.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/shortcuts/prefix-red-msgr-13-9.mjs.
+✔ MSGR-13.9 AC2 chat rows and folder tabs: right-click, Shift+F10 and the ContextMenu key open the row / folder menu, Escape returns focus; the fixed tabs open nothing (582.324417ms)
+✖ test/context-menus-ui.test.mjs (441439.607958ms)
+✖ MSGR-13.9 isWorkspaceChord: every table chord per platform (darwin Meta, win32 / linux Ctrl), key down only (0.826541ms)
+✖ MSGR-13.9 isWorkspaceChord: quit, clipboard, undo, hide, minimize and every other chord keep their menu roles; strict modifiers; no IME composition (0.138083ms)
+✖ MSGR-13.9 bindWorkspaceShortcuts: the default menu is ignored for W, R and every table chord (never preventDefault), and not for Q, C, V, X, A, Z or plain keys (0.1295ms)
+✖ MSGR-13.9 the renderer table and the main process agree on every row, for every platform (the lock row is the lock's) (2.467917ms)
+✖ MSGR-13.9 Lock now (Cmd/Ctrl+L, the main process's): macOS Meta only, Windows / Linux Ctrl only, never during an IME composition; production never arms so it never consumes the key (0.207791ms)
+✖ MSGR-13.9 main.ts binds the workspace shortcuts beside the lock shortcut and stays within the size gate (0.961625ms)
+✖ MSGR-13.9 AC2 fields: in the search field and any other input only K, N, F and comma act; in the composer every chord acts except Cmd/Ctrl+Enter (1118.498292ms)
+✖ MSGR-13.9 AC2 IME: isComposing, keyCode 229 and an open compositionstart each stop every chord; after compositionend the same chord acts (1082.426666ms)
+✖ MSGR-13.9 AC2 dialogs: with any dialog, menu or toolbar of index.html visible no chord acts (K does not move focus behind the picker), and each acts again once it closes (882.161458ms)
+✖ MSGR-13.9 AC2 an inventory of index.html: every role=dialog / alertdialog / menu / toolbar id is in the gate's list, so a future one cannot escape it (625.098792ms)
+✖ MSGR-13.9 AC2 a script-made key and a held key: nothing acts untrusted; a held one-shot chord does nothing; the held arrows keep stepping (621.549875ms)
+✖ MSGR-13.9 AC2 column limits: Cmd/Ctrl+Enter at 3 open below 1600 px and at 4 open at or above it says full and opens nothing; Cmd/Ctrl+4 does nothing below 1600 px and after a 4-to-3 crossing (562.667958ms)
+✔ MSGR-13.9 a retained layout report exists for the current layout sources (0.428333ms)
+✖ MSGR-13.9 darwin-arm64.json: the report is for these sources and ran all four shortcut checks, passing (0.927458ms)
+✖ MSGR-13.9 AC2 darwin-arm64.json: every target drew a solid ring of at least 2px in the accent (on-accent in an own bubble) on a REAL Tab focus, in both themes, and the pixels of all four bands changed (0.13175ms)
+✖ MSGR-13.9 AC1 darwin-arm64.json: a REAL Shift+Enter put a newline in the production composer and sent nothing; the REAL Enter sent exactly once (0.063375ms)
+✖ MSGR-13.9 AC1 darwin-arm64.json: a REAL Cmd/Ctrl+W closed one of two Multi columns, the window stayed, nothing reloaded and the production binding ignored the menu shortcut (0.05325ms)
+✖ MSGR-13.9 AC1 darwin-arm64.json: a REAL Cmd/Ctrl+R showed the reply chip for the newest quotable message and the page did not reload; the focus-ring screenshot is retained (0.101208ms)
+✖ MSGR-13.9 AC1 mac: Cmd+K / N / F / comma and Cmd+Option+Down / Up act; the other platform's modifier does not (not even defaultPrevented) (1141.516625ms)
+✖ MSGR-13.9 AC1 mac: Cmd+1..4 focus a column, Cmd+Enter opens the chat row as a new column, Cmd+W closes the active one; the limits and a held key are respected (21114.147416ms)
+✖ MSGR-13.9 AC1 mac: Enter sends exactly one message, Shift+Enter sends nothing and is left to the field, Up in the empty composer edits, Cmd+R quotes the newest message (954.255292ms)
+✖ MSGR-13.9 AC1 windows: Ctrl+K / N / F / comma and Ctrl+Alt+Down / Up act; the other platform's modifier does not (not even defaultPrevented) (634.236792ms)
+✖ MSGR-13.9 AC1 windows: Ctrl+1..4 focus a column, Ctrl+Enter opens the chat row as a new column, Ctrl+W closes the active one; the limits and a held key are respected (21024.277084ms)
+✖ MSGR-13.9 AC1 windows: Enter sends exactly one message, Shift+Enter sends nothing and is left to the field, Up in the empty composer edits, Ctrl+R quotes the newest message (2117.784375ms)
+✖ MSGR-13.9 AC1 linux: Ctrl+K / N / F / comma and Ctrl+Alt+Down / Up act; the other platform's modifier does not (not even defaultPrevented) (4507.095ms)
+✖ MSGR-13.9 AC1 linux: Ctrl+1..4 focus a column, Ctrl+Enter opens the chat row as a new column, Ctrl+W closes the active one; the limits and a held key are respected (21885.556916ms)
+✖ MSGR-13.9 AC1 linux: Enter sends exactly one message, Shift+Enter sends nothing and is left to the field, Up in the empty composer edits, Ctrl+R quotes the newest message (2737.601875ms)
+✖ MSGR-13.9 the table is the spec's: one frozen row per mapping, its owner and its chords per platform (607.571375ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 2
+ℹ fail 28
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 441444.409541
+
+✖ failing tests:
+
+test at test/context-menus-ui.test.mjs:1:1
+✖ test/context-menus-ui.test.mjs (441439.607958ms)
+  'test failed'
+
+test at test/shortcut-keys.test.mjs:30:1
+✖ MSGR-13.9 isWorkspaceChord: every table chord per platform (darwin Meta, win32 / linux Ctrl), key down only (0.826541ms)
+  AssertionError [ERR_ASSERTION]: darwin k
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcut-keys.test.mjs:32:75)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcut-keys.test.mjs:36:1
+✖ MSGR-13.9 isWorkspaceChord: quit, clipboard, undo, hide, minimize and every other chord keep their menu roles; strict modifiers; no IME composition (0.138083ms)
+  AssertionError [ERR_ASSERTION]: darwin q
+  + actual - expected
+  
+  + undefined
+  - false
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcut-keys.test.mjs:38:104)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcut-keys.test.mjs:54:1
+✖ MSGR-13.9 bindWorkspaceShortcuts: the default menu is ignored for W, R and every table chord (never preventDefault), and not for Q, C, V, X, A, Z or plain keys (0.1295ms)
+  AssertionError [ERR_ASSERTION]: darwin: one listener
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcut-keys.test.mjs:59:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcut-keys.test.mjs:75:1
+✖ MSGR-13.9 the renderer table and the main process agree on every row, for every platform (the lock row is the lock's) (2.467917ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/renderer/shortcuts.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/renderer/shortcuts.js' }
+
+test at test/shortcut-keys.test.mjs:93:1
+✖ MSGR-13.9 Lock now (Cmd/Ctrl+L, the main process's): macOS Meta only, Windows / Linux Ctrl only, never during an IME composition; production never arms so it never consumes the key (0.207791ms)
+  AssertionError [ERR_ASSERTION]: darwin: an IME composition
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcut-keys.test.mjs:98:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcut-keys.test.mjs:116:1
+✖ MSGR-13.9 main.ts binds the workspace shortcuts beside the lock shortcut and stays within the size gate (0.961625ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /import \{ bindWorkspaceShortcuts, composeAppLock \} from '\.\/app-lock-compose\.js';/. Input:
+  
+  "import { app, BrowserWindow, clipboard, dialog, ipcMain, MessageChannelMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, systemPreferences, utilityProcess } from 'electron';\n" +
+    "import { join } from 'node:path';\n" +
+    "import { callBoundary } from './call-boundary.js'; import { composeCall } from './call-compose.js'; import { httpsTurn, turnResponseLimit } from './call-ports.js'; import { blockedDirect } from './messages-policy.js'; import { createCallHistory } from './call-history.js'; import { callHistoryBoundary } from './call-history-boundary.js'; // MSGR-15.9-DESKTOP: voice calls; MSGR-15.15-DESKTOP: call history\n" +
+    "import { performance } from 'node:perf_hooks';\n" +
+    "import { fileURLToPath, pathToFileURL } from 'node:url';\n" +
+    "import { aboutBoundary } from './about-boundary.js'; import { appIconPath, updateAppIcon } from './app-icon.js';\n" +
+    "import { backupsBoundary } from './backups-boundary.js';\n" +
+    "import { createAppearance, type AppearanceMode } from './appearance.js';\n" +
+    "import { appearanceBoundary } from './appearance-boundary.js';\n" +
+    "import { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\n" +
+    "import { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\n" +
+    "import { attachmentsBoundary } from './attachments-boundary.js';\n" +
+    "import { createChatActions } from './chat-actions.js'; import { chatActionsBoundary } from './chat-actions-boundary.js';\n" +
+    "import { createChatFolders } from './chat-folders.js'; import { chatFoldersBoundary } from './chat-folders-boundary.js';\n" +
+    "import { createChatLayout } from './chat-layout.js'; import { chatLayoutBoundary } from './chat-layout-boundary.js';\n" +
+    "import { createChatRequests } from './chat-requests.js'; import { chatRequestsBoundary } from './chat-requests-boundary.js';\n" +
+    "import { createChatReport } from './chat-report.js'; import { chatReportBoundary } from './chat-report-boundary.js';\n" +
+    "import { createChatBlock } from './chat-block.js'; import { chatBlockBoundary } from './chat-block-boundary.js';\n" +
+    "import { createNicknames } from './nicknames.js'; import { nicknameOf } from './account-sync-reducers.js'; import { nicknameBoundary } from './nickname-boundary.js';\n" +
+    "import { httpsChatBlocks } from './chat-block-ports.js';\n" +
+    "import { chatsBoundary } from './chats-boundary.js';\n" +
+    "import { createChats } from './chats.js';\n" +
+    "import { createDeliverySession } from './delivery.js';\n" +
+    "import { createConversationDisbands } from './conversation-disbands.js';\n" +
+    "import { deliveryBoundary } from './delivery-boundary.js';\n" +
+    "import { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\n" +
+    "import { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\n" +
+    "import { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\n" +
+    "import { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\n" +
+    "import { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\n" +
+    "import { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\n" +
+    "import { createHistoryImport, type HistoryImport } from './history-import.js';\n" +
+    "import { idleBoundary } from './idle-boundary.js';\n" +
+    "import { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\n" +
+    "import { linkBoundary } from './link-boundary.js';\n" +
+    "import { linksBoundary } from './links-boundary.js';\n" +
+    "import { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\n" +
+    "import { linkPreviewBoundary } from './link-preview-boundary.js';\n" +
+    "import { previewFetcher } from './link-preview-ports.js';\n" +
+    "import { linkNative } from './link-native.js';\n" +
+    "import { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\n" +
+    "import { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\n" +
+    "import { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\n" +
+    "import { createVoicePlayback } from './voice-playback.js';\n" +
+    "import { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\n" +
+    "import { voiceProtection } from './voice-lifecycle.js'; import { composeViewOnce } from './view-once-compose.js'; import { composeAppLock } from './app-lock-compose.js'; // MSGR-14.14-DESKTOP; MSGR-16.2-DESKTOP: the app lock\n" +
+    "import { electronVoiceOutput } from './voice-media-electron.js';\n" +
+    "import { createVoiceRecorder } from './voice-record.js';\n" +
+    "import { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js'; import { callDevicesBoundary, composeCallDevices } from './call-devices-boundary.js'; // MSGR-15.14-DESKTOP\n" +
+    "import { electronCapture, electronMicrophones } from './voice-record-electron.js';\n" +
+    "import { nativeBoundary } from './native-boundary.js';\n" +
+    "import { createMessages, type Messages } from './messages.js';\n" +
+    "import { messagesBoundary } from './messages-boundary.js';\n" +
+    "import { createMessageDeletes } from './message-delete.js';\n" +
+    "import { messageDeleteBoundary } from './message-delete-boundary.js';\n" +
+    "import { createOnboarding } from './onboarding.js';\n" +
+    "import { onboardingBoundary } from './onboarding-boundary.js';\n" +
+    "import { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\n" +
+    "import { createTyping, typingIndicatorsOn } from './typing.js';\n" +
+    "import { typingBoundary } from './typing-boundary.js';\n" +
+    "import { createMailbox } from './outbox.js';\n" +
+    "import { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\n" +
+    "import { createReceipts } from './receipts.js';\n" +
+    "import { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\n" +
+    "import { createPrekeyWorker } from './prekey-ports.js';\n" +
+    "import { createSafetyNumbers } from './safety-numbers.js';\n" +
+    "import { safetyBoundary } from './safety-boundary.js';\n" +
+    "import { electronSecretStore } from './secret-store.js';\n" +
+    'import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n' +
+    "  windowPreferences, type CapabilityHandlers } from './security.js';\n" +
+    "import { createQuoteAuthors } from './quotes.js';\n" +
+    "import { reactionsBoundary } from './reactions-boundary.js';\n" +
+    "import { createReactionNotifier } from './reaction-notify.js';\n" +
+    "import { notifyBoundary } from './notify-boundary.js';\n" +
+    "import { createPins } from './pins.js';\n" +
+    "import { pinsBoundary } from './pins-boundary.js';\n" +
+    "import { createMessageSearch } from './search.js';\n" +
+    "import { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\n" +
+    "import { createDisappearing } from './disappearing.js'; import { composeScreenshots } from './screenshot-compose.js'; // MSGR-33.11-DESKTOP\n" +
+    "import { disappearingBoundary } from './disappearing-boundary.js';\n" +
+    "import { createStories } from './stories.js';\n" +
+    "import { storiesBoundary } from './stories-boundary.js';\n" +
+    "import { storyMedia } from './story-media.js'; import { createStoryPick } from './story-media-pick.js'; // MSGR-23.21-DESKTOP: the story photo / video picker\n" +
+    "import { createStoryPoster } from './stories-post.js';\n" +
+    "import { createStoryLists } from './story-lists.js'; import { createStoryGroups } from './story-groups.js'; // MSGR-23.10-DESKTOP: group audiences\n" +
+    "import { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js'; import { createStoryReplies, ownStory, receivedStoryReaction, storyExcerpt } from './story-reply.js'; import { createStoryViewer } from './stories-viewer.js'; import { storyViewerBoundary } from './stories-viewer-boundary.js'; import { electronStoryVideo } from './story-video-electron.js';\n" +
+    "import { createPrivacy } from './privacy.js';\n" +
+    "import { privacyBoundary } from './privacy-boundary.js';\n" +
+    "import { searchBoundary } from './search-boundary.js';\n" +
+    "import { createAccountSync, type AccountSync } from './account-sync.js';\n" +
+    "import { createInitialSync, type InitialSync } from './sync.js';\n" +
+    "import { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\n" +
+    "import { profileBoundary } from './profile-boundary.js';\n" +
+    "import { profileCodec } from './profile-codec.js';\n" +
+    "import { createProfileEdit, type ProfileEdit } from './profile-edit.js';\n" +
+    "import { profileEditBoundary } from './profile-edit-boundary.js';\n" +
+    "import { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\n" +
+    "import { createGroups, type Groups } from './groups.js'; import type { GroupRecord } from './groups-codec.js';\n" +
+    "import { groupsBoundary } from './groups-boundary.js';\n" +
+    "import { createGroupServices } from './groups-members.js';\n" +
+    "import { createGroupWipe } from './group-wipe.js';\n" +
+    "import { createGroupDisband, type GroupDisband } from './group-disband.js';\n" +
+    "import { groupDisbandBoundary } from './group-disband-boundary.js';\n" +
+    "import { createGroupDisbander } from './group-disband-send.js';\n" +
+    "import { groupInviteBoundary, groupMembersBoundary } from './groups-members-boundary.js';\n" +
+    "import { groupsResponseLimit, httpsGroups } from './groups-ports.js';\n" +
+    "import { syncBoundary } from './sync-boundary.js';\n" +
+    "import { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\n" +
+    "import { unlinkBoundary } from './unlink-boundary.js';\n" +
+    "import { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\n" +
+    "import { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\n" +
+    "import { updateBoundary } from './update-boundary.js';\n" +
+    "import { createUsernames } from './username.js';\n" +
+    "import { usernameBoundary } from './username-boundary.js';\n" +
+    "import { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\n" +
+    "import { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\n" +
+    "import { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n" +
+    '\n' +
+    'app.enableSandbox();\n' +
+    '// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger,'... 67946 more characters
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcut-keys.test.mjs:118:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, clipboard, dialog, ipcMain, MessageChannelMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, systemPreferences, utilityProcess } from 'electron';\nimport { join } from 'node:path';\nimport { callBoundary } from './call-boundary.js'; import { composeCall } from './call-compose.js'; import { httpsTurn, turnResponseLimit } from './call-ports.js'; import { blockedDirect } from './messages-policy.js'; import { createCallHistory } from './call-history.js'; import { callHistoryBoundary } from './call-history-boundary.js'; // MSGR-15.9-DESKTOP: voice calls; MSGR-15.15-DESKTOP: call history\nimport { performance } from 'node:perf_hooks';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\nimport { aboutBoundary } from './about-boundary.js'; import { appIconPath, updateAppIcon } from './app-icon.js';\nimport { backupsBoundary } from './backups-boundary.js';\nimport { createAppearance, type AppearanceMode } from './appearance.js';\nimport { appearanceBoundary } from './appearance-boundary.js';\nimport { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\nimport { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\nimport { attachmentsBoundary } from './attachments-boundary.js';\nimport { createChatActions } from './chat-actions.js'; import { chatActionsBoundary } from './chat-actions-boundary.js';\nimport { createChatFolders } from './chat-folders.js'; import { chatFoldersBoundary } from './chat-folders-boundary.js';\nimport { createChatLayout } from './chat-layout.js'; import { chatLayoutBoundary } from './chat-layout-boundary.js';\nimport { createChatRequests } from './chat-requests.js'; import { chatRequestsBoundary } from './chat-requests-boundary.js';\nimport { createChatReport } from './chat-report.js'; import { chatReportBoundary } from './chat-report-boundary.js';\nimport { createChatBlock } from './chat-block.js'; import { chatBlockBoundary } from './chat-block-boundary.js';\nimport { createNicknames } from './nicknames.js'; import { nicknameOf } from './account-sync-reducers.js'; import { nicknameBoundary } from './nickname-boundary.js';\nimport { httpsChatBlocks } from './chat-block-ports.js';\nimport { chatsBoundary } from './chats-boundary.js';\nimport { createChats } from './chats.js';\nimport { createDeliverySession } from './delivery.js';\nimport { createConversationDisbands } from './conversation-disbands.js';\nimport { deliveryBoundary } from './delivery-boundary.js';\nimport { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\nimport { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\nimport { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\nimport { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\nimport { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\nimport { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\nimport { createHistoryImport, type HistoryImport } from './history-import.js';\nimport { idleBoundary } from './idle-boundary.js';\nimport { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\nimport { linkBoundary } from './link-boundary.js';\nimport { linksBoundary } from './links-boundary.js';\nimport { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\nimport { linkPreviewBoundary } from './link-preview-boundary.js';\nimport { previewFetcher } from './link-preview-ports.js';\nimport { linkNative } from './link-native.js';\nimport { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\nimport { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\nimport { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\nimport { createVoicePlayback } from './voice-playback.js';\nimport { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\nimport { voiceProtection } from './voice-lifecycle.js'; import { composeViewOnce } from './view-once-compose.js'; import { composeAppLock } from './app-lock-compose.js'; // MSGR-14.14-DESKTOP; MSGR-16.2-DESKTOP: the app lock\nimport { electronVoiceOutput } from './voice-media-electron.js';\nimport { createVoiceRecorder } from './voice-record.js';\nimport { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js'; import { callDevicesBoundary, composeCallDevices } from './call-devices-boundary.js'; // MSGR-15.14-DESKTOP\nimport { electronCapture, electronMicrophones } from './voice-record-electron.js';\nimport { nativeBoundary } from './native-boundary.js';\nimport { createMessages, type Messages } from './messages.js';\nimport { messagesBoundary } from './messages-boundary.js';\nimport { createMessageDeletes } from './message-delete.js';\nimport { messageDeleteBoundary } from './message-delete-boundary.js';\nimport { createOnboarding } from './onboarding.js';\nimport { onboardingBoundary } from './onboarding-boundary.js';\nimport { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\nimport { createTyping, typingIndicatorsOn } from './typing.js';\nimport { typingBoundary } from './typing-boundary.js';\nimport { createMailbox } from './outbox.js';\nimport { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\nimport { createReceipts } from './receipts.js';\nimport { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\nimport { createPrekeyWorker } from './prekey-ports.js';\nimport { createSafetyNumbers } from './safety-numbers.js';\nimport { safetyBoundary } from './safety-boundary.js';\nimport { electronSecretStore } from './secret-store.js';\nimport { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n  windowPreferences, type CapabilityHandlers } from './security.js';\nimport { createQuoteAuthors } from './quotes.js';\nimport { reactionsBoundary } from './reactions-boundary.js';\nimport { createReactionNotifier } from './reaction-notify.js';\nimport { notifyBoundary } from './notify-boundary.js';\nimport { createPins } from './pins.js';\nimport { pinsBoundary } from './pins-boundary.js';\nimport { createMessageSearch } from './search.js';\nimport { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\nimport { createDisappearing } from './disappearing.js'; import { composeScreenshots } from './screenshot-compose.js'; // MSGR-33.11-DESKTOP\nimport { disappearingBoundary } from './disappearing-boundary.js';\nimport { createStories } from './stories.js';\nimport { storiesBoundary } from './stories-boundary.js';\nimport { storyMedia } from './story-media.js'; import { createStoryPick } from './story-media-pick.js'; // MSGR-23.21-DESKTOP: the story photo / video picker\nimport { createStoryPoster } from './stories-post.js';\nimport { createStoryLists } from './story-lists.js'; import { createStoryGroups } from './story-groups.js'; // MSGR-23.10-DESKTOP: group audiences\nimport { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js'; import { createStoryReplies, ownStory, receivedStoryReaction, storyExcerpt } from './story-reply.js'; import { createStoryViewer } from './stories-viewer.js'; import { storyViewerBoundary } from './stories-viewer-boundary.js'; import { electronStoryVideo } from './story-video-electron.js';\nimport { createPrivacy } from './privacy.js';\nimport { privacyBoundary } from './privacy-boundary.js';\nimport { searchBoundary } from './search-boundary.js';\nimport { createAccountSync, type AccountSync } from './account-sync.js';\nimport { createInitialSync, type InitialSync } from './sync.js';\nimport { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\nimport { profileBoundary } from './profile-boundary.js';\nimport { profileCodec } from './profile-codec.js';\nimport { createProfileEdit, type ProfileEdit } from './profile-edit.js';\nimport { profileEditBoundary } from './profile-edit-boundary.js';\nimport { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\nimport { createGroups, type Groups } from './groups.js'; import type { GroupRecord } from './groups-codec.js';\nimport { groupsBoundary } from './groups-boundary.js';\nimport { createGroupServices } from './groups-members.js';\nimport { createGroupWipe } from './group-wipe.js';\nimport { createGroupDisband, type GroupDisband } from './group-disband.js';\nimport { groupDisbandBoundary } from './group-disband-boundary.js';\nimport { createGroupDisbander } from './group-disband-send.js';\nimport { groupInviteBoundary, groupMembersBoundary } from './groups-members-boundary.js';\nimport { groupsResponseLimit, httpsGroups } from './groups-ports.js';\nimport { syncBoundary } from './sync-boundary.js';\nimport { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\nimport { unlinkBoundary } from './unlink-boundary.js';\nimport { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\nimport { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\nimport { updateBoundary } from './update-boundary.js';\nimport { createUsernames } from './username.js';\nimport { usernameBoundary } from './username-boundary.js';\nimport { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\nimport { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\nimport { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe.js';\n\napp.enableSandbox();\n// Private diagnostics (MSGR-16.15-DESKTOP): the only log path is the redacting logger,"... 67946 more characters,
+    expected: /import \{ bindWorkspaceShortcuts, composeAppLock \} from '\.\/app-lock-compose\.js';/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/shortcuts-gate-ui.test.mjs:40:1
+✖ MSGR-13.9 AC2 fields: in the search field and any other input only K, N, F and comma act; in the composer every chord acts except Cmd/Ctrl+Enter (1118.498292ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'allowed')
+      at file://<base>/test/shortcuts-gate-ui.test.mjs:46:87
+      at Array.map (<anonymous>)
+      at answers (file://<base>/test/shortcuts-gate-ui.test.mjs:46:59)
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-gate-ui.test.mjs:48:22)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/shortcuts-gate-ui.test.mjs:70:1
+✖ MSGR-13.9 AC2 IME: isComposing, keyCode 229 and an open compositionstart each stop every chord; after compositionend the same chord acts (1082.426666ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'allowed')
+      at inert (file://<base>/test/shortcuts-gate-ui.test.mjs:33:21)
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-gate-ui.test.mjs:76:44)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/shortcuts-gate-ui.test.mjs:88:1
+✖ MSGR-13.9 AC2 dialogs: with any dialog, menu or toolbar of index.html visible no chord acts (K does not move focus behind the picker), and each acts again once it closes (882.161458ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-gate-ui.test.mjs:95:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcuts-gate-ui.test.mjs:120:1
+✖ MSGR-13.9 AC2 an inventory of index.html: every role=dialog / alertdialog / menu / toolbar id is in the gate's list, so a future one cannot escape it (625.098792ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'covers')
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-gate-ui.test.mjs:132:31)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/shortcuts-gate-ui.test.mjs:141:1
+✖ MSGR-13.9 AC2 a script-made key and a held key: nothing acts untrusted; a held one-shot chord does nothing; the held arrows keep stepping (621.549875ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'allowed')
+      at inert (file://<base>/test/shortcuts-gate-ui.test.mjs:33:21)
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-gate-ui.test.mjs:146:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/shortcuts-gate-ui.test.mjs:154:1
+✖ MSGR-13.9 AC2 column limits: Cmd/Ctrl+Enter at 3 open below 1600 px and at 4 open at or above it says full and opens nothing; Cmd/Ctrl+4 does nothing below 1600 px and after a 4-to-3 crossing (562.667958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   false,
+  -   true,
+      4,
+      'true',
+  +   undefined
+  -   'open:full'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-gate-ui.test.mjs:166:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ false, 4, 'true', undefined ],
+    expected: [ true, 4, 'true', 'open:full' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcuts-layout.test.mjs:25:3
+✖ MSGR-13.9 darwin-arm64.json: the report is for these sources and ran all four shortcut checks, passing (0.927458ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   "MSGR-13.9: a REAL Tab key puts keyboard focus on a chat row, a folder tab, an incoming bubble's Reply, an own bubble's menu trigger, a member action, an attachment's Save and an image thumbnail in dark and light at 1280 px, each drawing a solid ring of at least --ws-focus-ring in the accent (on-accent inside an own bubble), and the captured pixels change in all four ring bands",
+  -   'MSGR-13.9: a REAL Shift+Enter in the production composer inserts a newline and sends nothing, and the REAL Enter then sends exactly once',
+  -   'MSGR-13.9: a REAL Cmd/Ctrl+W with two Multi columns closes the active column only: the window stays, nothing reloads and the production binding told Electron to ignore its menu shortcut for the chord',
+  -   'MSGR-13.9: a REAL Cmd/Ctrl+R shows the reply chip for the newest quotable message and the page does not reload'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-layout.test.mjs:29:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ "MSGR-13.9: a REAL Tab key puts keyboard focus on a chat row, a folder tab, an incoming bubble's Reply, an own bubble's menu trigger, a member action, an attachment's Save and an image thumbnail in dark and light at 1280 px, each drawing a solid ring of at least --ws-focus-ring in the accent (on-accent inside an own bubble), and the captured pixels change in all four ring bands", 'MSGR-13.9: a REAL Shift+Enter in the production composer inserts a newline and sends nothing, and the REAL Enter then sends exactly once', 'MSGR-13.9: a REAL Cmd/Ctrl+W with two Multi columns closes the active column only: the window stays, nothing reloads and the production binding told Electron to ignore its menu shortcut for the chord', 'MSGR-13.9: a REAL Cmd/Ctrl+R shows the reply chip for the newest quotable message and the page does not reload' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcuts-layout.test.mjs:32:3
+✖ MSGR-13.9 AC2 darwin-arm64.json: every target drew a solid ring of at least 2px in the accent (on-accent in an own bubble) on a REAL Tab focus, in both themes, and the pixels of all four bands changed (0.13175ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'dark')
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-layout.test.mjs:34:39)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/shortcuts-layout.test.mjs:52:3
+✖ MSGR-13.9 AC1 darwin-arm64.json: a REAL Shift+Enter put a newline in the production composer and sent nothing; the REAL Enter sent exactly once (0.063375ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'afterShiftEnter')
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-layout.test.mjs:54:25)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/shortcuts-layout.test.mjs:57:3
+✖ MSGR-13.9 AC1 darwin-arm64.json: a REAL Cmd/Ctrl+W closed one of two Multi columns, the window stayed, nothing reloaded and the production binding ignored the menu shortcut (0.05325ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'before')
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-layout.test.mjs:59:25)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/shortcuts-layout.test.mjs:62:3
+✖ MSGR-13.9 AC1 darwin-arm64.json: a REAL Cmd/Ctrl+R showed the reply chip for the newest quotable message and the page did not reload; the focus-ring screenshot is retained (0.101208ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'control')
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-layout.test.mjs:64:25)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/shortcuts-ui.test.mjs:46:3
+✖ MSGR-13.9 AC1 mac: Cmd+K / N / F / comma and Cmd+Option+Down / Up act; the other platform's modifier does not (not even defaultPrevented) (1141.516625ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'platform')
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-ui.test.mjs:52:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/shortcuts-ui.test.mjs:117:3
+✖ MSGR-13.9 AC1 mac: Cmd+1..4 focus a column, Cmd+Enter opens the chat row as a new column, Cmd+W closes the active one; the limits and a held key are respected (21114.147416ms)
+  Error: timed out waiting for: transcript load 4
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/shortcuts-ui.test.mjs:183:3
+✖ MSGR-13.9 AC1 mac: Enter sends exactly one message, Shift+Enter sends nothing and is left to the field, Up in the empty composer edits, Cmd+R quotes the newest message (954.255292ms)
+  AssertionError [ERR_ASSERTION]: the other platform's R does nothing
+  
+  '1' !== undefined
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-ui.test.mjs:200:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '1',
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcuts-ui.test.mjs:46:3
+✖ MSGR-13.9 AC1 windows: Ctrl+K / N / F / comma and Ctrl+Alt+Down / Up act; the other platform's modifier does not (not even defaultPrevented) (634.236792ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'platform')
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-ui.test.mjs:52:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/shortcuts-ui.test.mjs:117:3
+✖ MSGR-13.9 AC1 windows: Ctrl+1..4 focus a column, Ctrl+Enter opens the chat row as a new column, Ctrl+W closes the active one; the limits and a held key are respected (21024.277084ms)
+  Error: timed out waiting for: transcript load 4
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/shortcuts-ui.test.mjs:183:3
+✖ MSGR-13.9 AC1 windows: Enter sends exactly one message, Shift+Enter sends nothing and is left to the field, Up in the empty composer edits, Ctrl+R quotes the newest message (2117.784375ms)
+  AssertionError [ERR_ASSERTION]: the other platform's R does nothing
+  
+  '1' !== undefined
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-ui.test.mjs:200:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '1',
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcuts-ui.test.mjs:46:3
+✖ MSGR-13.9 AC1 linux: Ctrl+K / N / F / comma and Ctrl+Alt+Down / Up act; the other platform's modifier does not (not even defaultPrevented) (4507.095ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'platform')
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-ui.test.mjs:52:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/shortcuts-ui.test.mjs:117:3
+✖ MSGR-13.9 AC1 linux: Ctrl+1..4 focus a column, Ctrl+Enter opens the chat row as a new column, Ctrl+W closes the active one; the limits and a held key are respected (21885.556916ms)
+  Error: timed out waiting for: transcript load 4
+      at Timeout.<anonymous> (file://<base>/test/fixtures/unlink/harness.mjs:21:69)
+      at listOnTimeout (node:internal/timers:685:17)
+      at process.processTimers (node:internal/timers:618:7)
+
+test at test/shortcuts-ui.test.mjs:183:3
+✖ MSGR-13.9 AC1 linux: Enter sends exactly one message, Shift+Enter sends nothing and is left to the field, Up in the empty composer edits, Ctrl+R quotes the newest message (2737.601875ms)
+  AssertionError [ERR_ASSERTION]: the other platform's R does nothing
+  
+  '1' !== undefined
+  
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-ui.test.mjs:200:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '1',
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/shortcuts-ui.test.mjs:232:1
+✖ MSGR-13.9 the table is the spec's: one frozen row per mapping, its owner and its chords per platform (607.571375ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'table')
+      at TestContext.<anonymous> (file://<base>/test/shortcuts-ui.test.mjs:238:57)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

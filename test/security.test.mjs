@@ -69,7 +69,9 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
     // MSGR-34.3-DESKTOP: time-gaps.js, the authority-free separator placement search.js asks, right after emoji-only.js (before search.js).
     [['src="./update-offer.js" defer', ''], ['src="./emoji-only.js" defer', ''], ['src="./time-gaps.js" defer', ''], ['src="./verified-badge.js" defer', ''],
       // MSGR-33.8-DESKTOP: shots-dot.js, the authority-free screenshot dot, right after the badge it defers to (before chats.js).
-      ['src="./shots-dot.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
+      ['src="./shots-dot.js" defer', ''],
+      // MSGR-13.9-DESKTOP: shortcuts.js, the authority-free shortcut table and gate (no bridge), right after shots-dot.js (before chats.js and quote.js).
+      ['src="./shortcuts.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       // MSGR-12.13-DESKTOP: onboarding.js right after sync.js (ui.js observes the #onboarding route it writes, whatever the order).
       ['src="./delivery.js" defer', ''], ['src="./sync.js" defer', ''], ['src="./onboarding.js" defer', ''], ['src="./chats.js" defer', ''], ['src="./ui.js" defer', ''],
       ['src="./search.js" defer', ''], ['src="./conversation-video.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],

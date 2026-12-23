@@ -189,7 +189,7 @@ body[data-view="settings"] .link-layout { display: none; }
    artboard for the folder menu, the chat row's Move to folder menu or Settings > Chat folders (named gaps for design review):
    the menus reuse the New message picker's surface panel and its 44 px option rows; the settings section reuses the
    Linked devices section (link.css .devices) with a 44 px text field. The keyboard focus ring is --ws-focus-ring. */
-.chip:focus-visible, .folder-menu-item:focus-visible, .folders-item:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
+.chip:focus-visible, .folder-menu-item:focus-visible, .folders-item:focus-visible, .chat-row:focus-visible, .chat-row-add:focus-visible, .group-member-action:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .folder-menu { display: flex; flex-direction: column; gap: var(--ws-gap-xs); margin: 0 var(--space-2); padding: var(--space-2); border-radius: var(--radius-3);
   background: var(--color-surface); }
 .folder-menu-label { margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--ws-meta-size); font-weight: 600; letter-spacing: var(--ws-label-tracking);
@@ -609,7 +609,8 @@ button:disabled { cursor: default; }
 .composer-quote-author { font-weight: 600; color: var(--color-ink-blue); }
 .composer-quote-text { color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer-quote-cancel { background: none; }
-.quote-menu { position: fixed; z-index: 3; margin: 0; }
+.quote-menu, .member-menu { position: fixed; z-index: 3; margin: 0; }
+.member-menu[hidden] { display: none; }
 .column-preview .msg-reply { display: none; }
 /* MSGR-14.7-DESKTOP Delete for me (no message-menu or delete-confirm artboard, named gap; no new value). The row's Delete action
    (search.js button.msg-delete) is the Reply action's 44 px quiet icon button, in the same column beside the bubble one control

@@ -241,17 +241,42 @@
     else open[current] = ref;
     paint(); save();
   });
+  /** Opens `row`'s chat as the next column and makes it the active one (the "+N" button's path and Cmd/Ctrl+Enter's). */
+  const openNext = (ref, row) => {
+    touched = true;
+    if (open.length > 0) keep(open[current]);
+    open.push(ref); current = open.length - 1;
+    route(row);
+    paint(); save();
+  };
   // A "+N" button (a click, or Enter/Space on it): that chat opens as the next column and becomes the active one.
   adds.addEventListener('click', (event) => {
     let node = event.target;
     while (node && node.parentNode !== adds) node = node.parentNode;
     const ref = node?.dataset?.row, s = ref ? slots.get(ref) : undefined, row = ref ? rowFor(ref) : null;
     if (!s || s.add.hidden || row === null || !multi || open.includes(ref) || open.length >= limit()) return;
-    touched = true;
-    if (open.length > 0) keep(open[current]);
-    open.push(ref); current = open.length - 1;
-    route(row);
-    paint(); save();
+    openNext(ref, row);
+  });
+  // MSGR-13.9-DESKTOP: shortcuts.js asks for a column change with ONE synchronous `msgr:column` event on #columns and reads the answer
+  // from detail.outcome: focus {index} (Cmd/Ctrl+1..4: only while Multi is on and that column is open), close (Cmd/Ctrl+W: the
+  // active column, never the last one, the close control's own path) and open {ref} (Cmd/Ctrl+Enter: that row's chat as the next
+  // column, turning Multi on; an open chat is only focused; at the limit it says `full`). Every change is saved like a click's.
+  columns.addEventListener('msgr:column', (event) => {
+    const d = event.detail;
+    if (!d || typeof d !== 'object') return;
+    d.outcome = 'none';
+    if (d.action === 'focus') {
+      if (multi && Number.isInteger(d.index) && d.index >= 0 && d.index < open.length) { touched = true; if (d.index !== current) activate(d.index); paint(); save(); d.outcome = 'focused'; }
+    } else if (d.action === 'close') {
+      if (multi && open.length > 1) { touched = true; const i = current; open.splice(i, 1); current = Math.max(0, i - 1); activate(current); paint(); save(); d.outcome = 'closed'; }
+    } else if (d.action === 'open') {
+      const ref = typeof d.ref === 'string' ? d.ref : '', row = ref === '' ? null : rowFor(ref);
+      if (row === null) return;
+      if (!multi) { multi = true; if (open.length === 0) { const sel = Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true'); if (sel?.dataset.ref) open = [sel.dataset.ref]; } closeDetails(); }
+      if (open.includes(ref)) { touched = true; const at = open.indexOf(ref); if (at !== current) activate(at); paint(); save(); d.outcome = 'focused'; }
+      else if (open.length >= limit()) { paint(); d.outcome = 'full'; }
+      else { openNext(ref, row); d.outcome = 'opened'; }
+    }
   });
   // A click inside a column activates it; its close control closes it (never the last column: it is not shown then).
   columns.addEventListener('click', (event) => {

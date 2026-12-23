@@ -23,6 +23,9 @@ export async function loadGroupsUi(handlers, { members = false, invite = false, 
     members ? read('src/renderer/groups-members.js') : null, read('src/renderer/verified-badge.js').catch(() => ''),
     invite ? read('src/renderer/group-invite.js') : null, add ? read('src/renderer/groups-add.js') : null, read('src/renderer/shots-dot.js').catch(() => '')]);
   const dom = createDom();
+  // MSGR-13.9-DESKTOP: the document's listeners are recorded so a test can deliver an outside click (the DOM fake routes only `scroll` to them).
+  const heard = {}, addToDocument = dom.document.addEventListener;
+  dom.document.addEventListener = (type, fn) => { (heard[type] ??= []).push(fn); addToDocument(type, fn); };
   dom.body.appendChild(dom.parse(html, '<aside id="chat-list"', 'aside'));
   dom.body.appendChild(dom.parse(html, '<aside id="details"', 'aside'));
   if (members) dom.body.appendChild(dom.parse(html, '<div id="group-leave-confirm"', 'div'));
@@ -94,7 +97,9 @@ export async function loadGroupsUi(handlers, { members = false, invite = false, 
   /** Fires every armed, not cancelled page timer once (the refresh cadence); how many fired. */
   const tick = () => { const due = timers.splice(0).filter((t) => !t.cancelled); for (const t of due) t.fn(); return due.length; };
   const used = (channel) => calls.filter((c) => c.channel === channel);
-  return { dom, by, idle, type, click, open, setRows, tick, used, calls, said, invoke, setHidden: (v) => { dom.document.hidden = Boolean(v); },
+  /** A click delivered to the document's own listeners (a press outside everything the page's nodes listen on). */
+  const documentClick = (target) => { const event = { type: 'click', target, isTrusted: true, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }; for (const fn of heard.click ?? []) fn(event); return event; };
+  return { dom, by, idle, type, click, open, setRows, tick, used, calls, said, invoke, documentClick, setHidden: (v) => { dom.document.hidden = Boolean(v); },
     /** MSGR-30.3-DESKTOP: the refs the picker asked #chat-requests's msgr:avatar for, and a seam standing in for chats.js's answer. */
     avatarAsks: asked, setAvatarAnswer: (fn) => { seam.avatar = fn; } };
 }

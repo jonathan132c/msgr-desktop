@@ -553,3 +553,36 @@ For each target (macOS 13+, Windows 10 2004+, Windows 11, Debian / Ubuntu on X11
 
 Record the date, OS, build and result per target here. Windows and Linux hosts were NOT available to the lane, so they stay incomplete; do not
 generalize one OS's result to another, and never mark a row passed from the flag alone.
+
+## MSGR-13.9-DESKTOP — Keyboard shortcuts and right-click alternatives, on real keyboards
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion.
+
+The automated proof is `test/shortcuts-ui.test.mjs` (every row of the shortcut table per platform, with the other platform's modifier doing
+nothing), `test/shortcuts-gate-ui.test.mjs` (focused fields, IME composition by three signals, every dialog / menu / toolbar of index.html,
+a locked app, held keys, the column limits), `test/context-menus-ui.test.mjs` (right-click and Shift+F10 / ContextMenu on chat rows, folder tabs,
+bubbles, members and attachments), `test/shortcut-keys.test.mjs` (the main process's chord list and the lock shortcut) and
+`test/shortcuts-layout.test.mjs` (a REAL Tab key's focus rings, Shift+Enter, Cmd/Ctrl+W and Cmd/Ctrl+R measured in Electron). All of them
+inject keys through Chromium's own input path (`sendInputEvent`) or a fake DOM; none can show what a human's keyboard does through the OS
+and the real application menu, a real input method, or a screen reader.
+
+For each target (macOS 13+ with a US and an AZERTY layout, Windows 10 and 11, Debian / Ubuntu on X11 and on Wayland):
+
+1. Menu precedence: with the workspace focused, press Cmd/Ctrl+R (it must show the reply chip and NOT reload the page) and Cmd/Ctrl+W (it
+   must close the active Multi column and NOT close the window; with one column it does nothing). Cmd/Ctrl+Q, C, V, X, A, Z, H and M keep
+   their normal menu roles. Record any chord the OS or the shell takes first.
+2. Chords: Cmd/Ctrl+K (search), N, F (search in chat), comma (Settings), Cmd/Ctrl+1..4 and Cmd/Ctrl+Enter with Multi on, Ctrl+Alt (Windows /
+   Linux) or Cmd+Option (macOS) with Down / Up through the chat list. Ctrl+Alt+Up / Down is taken by some desktops (GNOME workspace switch,
+   Intel graphics rotation on Windows) and never reaches the app: record it; it cannot be fixed in the app.
+3. On macOS, Ctrl+K, Ctrl+F and Ctrl+N inside the composer stay the text field's own Emacs keys (kill line, forward, next line); on Windows
+   and Linux Cmd / Meta + K does nothing.
+4. Input method: with a Japanese or Chinese IME, composing text in the composer, Enter commits the composition and sends nothing; Cmd/Ctrl+K,
+   N, F, W, R and the arrows do nothing while the composition is open and work again after it ends.
+5. Dialogs: with the New message picker, a context menu, the image viewer or any confirm open, no shortcut moves focus behind it.
+6. Right-click alternatives: Shift+F10 (Windows / Linux) or the ContextMenu key opens the menu on a chat row, a folder tab, a bubble, a
+   member row (as an admin) and an attachment's Save button; arrows move, Escape returns focus to the control.
+7. Screen reader (VoiceOver on macOS, NVDA on Windows, Orca on Linux): the search field, New message, Search in chat, Settings and Close
+   window announce their `aria-keyshortcuts`; the focus ring is visible on every control above in dark and light.
+
+Record the date, OS, build and result per target here. Windows and Linux hosts were NOT available to the lane, so they stay incomplete; do not
+generalize one OS's result to another. Lock now (Cmd/Ctrl+L) is dormant in production until MSGR-16.14-DESKTOP certifies an unlock path.
