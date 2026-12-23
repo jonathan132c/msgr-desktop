@@ -114,7 +114,7 @@ test('MSGR-15.11 AC1 the call window is a SECOND sender for callWindowChannels o
   assert.equal((await t.send('calls.device', eventOf(t.callWin), { kind: 'camera', index: 0 })).found, false);
   // Every other registry channel is refused from it, with the handler never reached.
   const allowed = new Set(callWindowChannels);
-  const routeOf = (channel) => trustedCallRoutes[channel] ?? (channel === 'voice.recordStart' ? 'voice-record:trusted-start' : channel);
+  const routeOf = (channel) => trustedCallRoutes[channel] ?? (channel === 'voice.recordStart' ? 'voice-record:trusted-start' : channel === 'viewOnce.open' ? 'view-once:trusted-open' : channel);
   const others = Object.keys(capabilities).filter((c) => !allowed.has(c));
   assert.ok(others.length > 100, 'the whole rest of the registry');
   for (const channel of others) {

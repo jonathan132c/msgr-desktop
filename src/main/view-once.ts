@@ -21,7 +21,8 @@ import type { ViewOnceOpenState, ViewOnceStatusState } from './view-once-securit
  *   4. the consume record is AWAITED: no pixel crosses until it is durable; the answer is the rendition, its plaintext zeroed;
  *   5. only then the ciphertext and any thumbnail are deleted (attachments.ts spendViewOnce) and the record marked purged. A
  *      consumed record that is not purged (a crash between 4 and 5) is swept on the next open, the first status of a store and
- *      by ref on every status, so the file never outlives its one view for long. An off-schema record reads as consumed.
+ *      by ref on every status, so the file never outlives its one view for long. An off-schema record reads as consumed, its
+ *      ciphertext is deleted too (MSGR-11.287-DESKTOP), and the record itself is left exactly as it is.
  * Opens run on ONE lane, so concurrent asks (the same ref or not) queue in order and exactly one of them can ever see `ready`.
  * protect() is synchronous: it aborts the in-flight open, zeroes every buffer this service owns, bumps the generation so a late
  * reply is dropped, and calls `signal` (the renderer's no-payload clear). Nothing here logs; nothing plaintext is stored.
@@ -69,12 +70,29 @@ export function createViewOnce(ports: ViewOncePorts): ViewOnce {
   const erase = (b: Uint8Array | null | undefined) => { if (b) { b.fill(0); owned.delete(b); } };
   type Store = NonNullable<ReturnType<ViewOncePorts['store']>>;
 
+  /** The item's pointer still says stored, or its ciphertext file is still on disk (an unreadable one counts as held). */
+  const holdsFile = async (store: Store, ref: string): Promise<boolean> => {
+    for (const f of readRecord(store, ref)?.files ?? []) {
+      if (f.stored || await store.getAttachment(storedAttachmentId(f.attachmentId)).then((b) => b !== undefined, () => true)) return true;
+    }
+    return false;
+  };
   /** Deletes one consumed item's ciphertext (idempotent) and marks it purged; failures leave it for the next sweep. */
   const purge = (store: Store, ref: string): Promise<void> => {
     const held = purging.get(ref);
     if (held) return held;
     const run = track((async () => {
-      try { const r = readViewOnce(store, ref); if (r === null || r.purged) return; await ports.spend(ref); await writePurged(store, ref); } catch { /* retried by the next sweep */ }
+      try {
+        let r: ReturnType<typeof readViewOnce>;
+        try { r = readViewOnce(store, ref); } catch {
+          // MSGR-11.287-DESKTOP nit 1: an off-schema consume record already reads as consumed, so its ciphertext goes too. The record
+          // itself is never written (no writePurged); the pointer / file state says "already spent", so later sweeps write nothing.
+          if (await holdsFile(store, ref)) await ports.spend(ref);
+          return;
+        }
+        if (r === null || r.purged) return;
+        await ports.spend(ref); await writePurged(store, ref);
+      } catch { /* retried by the next sweep */ }
     })()).finally(() => purging.delete(ref));
     purging.set(ref, run);
     return run;

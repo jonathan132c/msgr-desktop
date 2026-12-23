@@ -72,7 +72,9 @@
 // ordinary bridge call that only shows / focuses a window, never a trusted one. The call's own window has its OWN preload (call-window.cjs).
 // calls.devices, calls.device, calls.allow and calls.choose are Settings > Calls: the microphone, speaker and camera lists by opaque
 // per-launch refs, the in-context permission ask and the user's explicit choice (never a device ID; MSGR-15.14-DESKTOP); calls.allow
-// only right after the user's trusted Choose click, over the calls:trusted-allow route (below).
+// only right after the user's trusted Choose click, over the calls:trusted-allow route (below). viewOnce.open (MSGR-14.14-DESKTOP; it
+// consumes the item) likewise leaves only over view-once:trusted-open, right after the user's trusted Open / Try again click
+// (MSGR-11.287-DESKTOP, below); viewOnce.status stays an ordinary bridge call.
 // screenshots.status and screenshots.set are a chat's "Require screenshot blocking" switch and its lock card / banner state by the chat's
 // opaque row ref; every decision (the role of a group admin included) is re-checked in the main process (MSGR-33.11-DESKTOP).
 // nicknames.status and nicknames.set read and save a direct contact's private nickname by its row ref; display strings and a state
@@ -125,7 +127,23 @@ const trustedOnly = Object.freeze(['voice.recordStart', 'call.place', 'call.acce
 // calls.allow (the OS camera / microphone consent) leaves only on its private route, once, for the kind whose Choose button the
 // user's own trusted click (seen here first, in the capture phase) pressed while its picker was closed, within a second of it.
 let callsGesture = { kind: '', at: 0 };
+// MSGR-11.287-DESKTOP: viewOnce.open (it consumes the item) leaves only on its private route, once, for the message whose Open button the
+// user's own trusted click pressed in the active #transcript (a view-once message, by its opaque ref), or for the item last admitted when
+// the click is the dialog's Try again, within a second of it. Seen in the SAME capture-phase listener below (the one click listener).
+const noOpen = { ref: '', at: 0 };
+let openGesture = noOpen, openedRef = '';
+const openGestureOf = (event) => {
+  const target = event.isTrusted ? event.target : null;
+  if (target?.id === 'view-once-retry') return openedRef === '' ? noOpen : { ref: openedRef, at: Date.now() };
+  if (target?.dataset?.action !== 'open') return noOpen;
+  const transcript = document.getElementById('transcript');
+  let message = target;
+  while (message && message.parentNode !== transcript) message = message.parentNode;
+  const ref = message?.dataset?.kind === 'viewOnce' ? message.dataset.messageRef : '';
+  return transcript && message && /^[0-9a-f]{32}$/.test(ref || '') ? { ref, at: Date.now() } : noOpen;
+};
 document.addEventListener('click', (event) => {
+  openGesture = openGestureOf(event);
   // Settings > Calls' Choose buttons, and (MSGR-15.10-DESKTOP) the call card's Choose camera (the in-context camera consent).
   const found = /^(?:calls-(microphone|speaker|camera)-choose|call-(camera)-choose)$/.exec(event.isTrusted ? event.target?.id ?? '' : '');
   const kind = found?.[1] ?? found?.[2] ?? '';
@@ -137,7 +155,15 @@ const allowCalls = (payload) => {
   return kind !== '' && payload?.kind === kind && Date.now() - at < 1000
     ? ipcRenderer.invoke('calls:trusted-allow', payload) : Promise.reject(new Error('capability refused'));
 };
+const openViewOnce = (payload) => {
+  const { ref, at } = openGesture;
+  openGesture = noOpen;
+  if (ref === '' || payload?.messageRef !== ref || Date.now() - at >= 1000) return Promise.reject(new Error('capability refused'));
+  openedRef = ref;
+  return ipcRenderer.invoke('view-once:trusted-open', payload);
+};
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channel === 'calls.allow' ? allowCalls(payload)
+  : channel === 'viewOnce.open' ? openViewOnce(payload)
   : channels.includes(channel) && !trustedOnly.includes(channel)
     ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
 
