@@ -18,7 +18,7 @@ export { bindWorkspaceShortcuts } from './shortcut-keys.js'; // MSGR-13.9-DESKTO
  *   - signal: the renderers' no-payload `app-lock:changed`: main runs ONE of two FIXED literals in each live page (webContents.executeJavaScript:
  *     it sets the html data-app-lock word and dispatches a bare DOM event, no data in, none out). The preloads gain no listener, route or port
  *     (their `no ipcRenderer.on` pins hold); a destroyed or failing window changes nothing.
- *   - OS: Electron's powerMonitor idle time (polled every idlePollMs on an unref'd interval), its lock-screen / suspend events (the lock engages
+ *   - OS: Electron's powerMonitor idle time (polled every idlePollFor(N) = min(15 s, N x 3 s) on an unref'd interval), its lock-screen / suspend events (the lock engages
  *     fail closed), and systemPreferences.promptTouchID through reauth-native.ts. The macOS password, Windows Hello and Linux have no Electron 45
  *     prompt, so they answer `unavailable` there (a named gap, as reauth-native.ts says).
  */
