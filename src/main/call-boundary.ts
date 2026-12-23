@@ -52,8 +52,10 @@ export function callBoundary(call: () => Call | null, peer: (rowRef: string) => 
   const view = () => call()?.view() ?? { state: 'unlinked' as const, reason: '' as const, peerRef: '', incoming: false, muted: false, ringback: false, revision: 0,
     video: false, camera: 'off' as const, remoteVideo: false, cameraRef: '', share: 'off' as const, shareLabel: '' };
   const word = () => (call() ? windows?.word() ?? 'none' : 'none');
-  /** MSGR-16.3-DESKTOP: the call window's required video is withheld now, with the closed note (never without a window). */
-  const withheld = () => { const on = word() !== 'none' && windows?.withheld() === true; return { withheld: on, withheldNote: on ? withheldNoteText : '' }; };
+  /** MSGR-16.3-DESKTOP: the call window's required video is withheld now, with the closed note (never without a window). MSGR-11.289-DESKTOP nit 3: only in a
+   *  VIDEO call: the note says "Video is hidden", and a voice call has no video to hide. The handle's own held / mayReveal gating (call-window-electron.ts) is
+   *  unchanged: it has no call context, and only this copy moved. */
+  const withheld = (v: { video: boolean }) => { const on = v.video === true && word() !== 'none' && windows?.withheld() === true; return { withheld: on, withheldNote: on ? withheldNoteText : '' }; };
   /** The MSGR-12.2 policy re-asked on every poll: a display share it now withholds ends `withheld` (synchronously, before the answer); a throw reads as withheld. */
   const recheckShare = () => {
     const service = call(), held = listing();
@@ -66,7 +68,7 @@ export function callBoundary(call: () => Call | null, peer: (rowRef: string) => 
   const listing = (): ShareListing | null => { try { return call() ? shares() : null; } catch { return null; } };
   return Object.freeze({
     'call.status': () => { if (call()) { refreshShield(windows); recheckShare(); } const v = view(); return { schemaVersion: 1, state: v.state, reason: v.reason, incoming: v.incoming, muted: v.muted, ringback: v.ringback, revision: v.revision,
-      video: v.video, camera: v.camera, remoteVideo: v.remoteVideo, cameraRef: v.cameraRef, window: word(), ...withheld(), share: v.share, shareLabel: v.shareLabel }; },
+      video: v.video, camera: v.camera, remoteVideo: v.remoteVideo, cameraRef: v.cameraRef, window: word(), ...withheld(v), share: v.share, shareLabel: v.shareLabel }; },
     'call.shareList': async () => {
       const service = call(), l = listing(), v = view();
       // Only a video call in media lists anything; the voice call, an idle one and a missing service answer `unavailable` and open no OS consent.

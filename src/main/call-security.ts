@@ -141,7 +141,8 @@ export function callResponseOk(channel: string, value: Record<string, unknown>):
   return Number.isSafeInteger(value.revision) && Number(value.revision) >= 0
     && windowWord(value.window) && (value.window === 'none' || (value.state !== 'idle' && value.state !== 'unlinked'))
     // MSGR-16.3-DESKTOP: re-derived here, never trusted: a boolean, only with a window, and the note is the closed copy exactly when withheld.
-    && typeof value.withheld === 'boolean' && (value.withheld === false || value.window !== 'none') && value.withheldNote === (value.withheld ? withheldNoteText : '')
+    // MSGR-11.289-DESKTOP: and only in a video call (the note says "Video is hidden"; a voice call has none).
+    && typeof value.withheld === 'boolean' && (value.withheld === false || (value.window !== 'none' && value.video === true)) && value.withheldNote === (value.withheld ? withheldNoteText : '')
     && typeof value.ringback === 'boolean' && (value.ringback === false || (value.state === 'calling' && value.incoming === false))
     && (value.state === 'ended' ? (callEndReasons as readonly unknown[]).includes(value.reason) : value.reason === '')
     && (cameraStates as readonly unknown[]).includes(value.camera) && (value.cameraRef === '' || rowRef(value.cameraRef))
