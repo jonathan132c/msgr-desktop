@@ -14,7 +14,8 @@ import { rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { windowPreferences } from '../../dist/main/security.js';
 import { createCallWindows } from '../../dist/main/call-window.js';
-import { createElectronCallWindows } from '../../dist/main/call-window-electron.js';
+import { callWindowEntrypoint, createElectronCallWindows } from '../../dist/main/call-window-electron.js';
+import { probeWindowProtection } from './window-protection.mjs';
 import { probeCallWindow } from './call-window.mjs';
 import { probeAccentFade } from './accent-fade.mjs';
 import { probeAnchors } from './anchor.mjs';
@@ -405,6 +406,8 @@ async function probe(win) {
   await probeViewOnce({ win, run, until, check, report });
   // MSGR-16.2-DESKTOP: the app-lock cover raised by a real Cmd/Ctrl+L through the production shortcut, measured at every width, its pixels and the call window's.
   await probeAppLock({ win, run, until, check, report, resize, widths, reportsDir: await evidenceDir, BrowserWindow, windowPreferences });
+  // MSGR-16.3-DESKTOP: the withheld states (locked card, locked preview column, the call window's note) measured at 900 / 1280 / 1600 px.
+  await probeWindowProtection({ win, run, until, check, report, resize, BrowserWindow, windowPreferences, callWindowEntrypoint });
   await shot(1280);
 
   // 800: the details slide-over. Crossing below 900 px re-applies the default (closed), so it never starts out covering.

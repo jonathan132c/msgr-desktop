@@ -21,7 +21,14 @@ const s = 'string', n = 'number', b = 'boolean';
  * OS window and whether it is minimized), and appends call.window {action: show | chat} -> {done, window} after call.videoArea. `show` is the main
  * window banner's Return to call, `chat` the call window's Back to chat; neither ends anything. No wire document, ref or handle crosses.
  */
-const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, ringback: b, revision: n, video: b, camera: s, remoteVideo: b, cameraRef: s, window: s });
+/*
+ * MSGR-16.3-DESKTOP widens call.status IN PLACE with the REQUIRED boolean `withheld` (the call window holds the peer's required video back: the
+ * platform flag is not protection until the MSGR-12.2 decision allows) and `withheldNote`, the closed main-process copy ('' exactly when not withheld).
+ * Voice goes on; only the video view is withheld.
+ */
+export const withheldNoteText = 'Video is hidden because this computer can\'t confirm screenshot blocking.';
+const callView = Object.freeze({ schemaVersion: n, state: s, reason: s, incoming: b, muted: b, ringback: b, revision: n, video: b, camera: s, remoteVideo: b, cameraRef: s, window: s,
+  withheld: b, withheldNote: s });
 export const callCapabilities = Object.freeze({
   'call.status': Object.freeze({ request: Object.freeze({}), response: callView }),
   'call.place': Object.freeze({ request: Object.freeze({ ref: s, video: b }), response: Object.freeze({ schemaVersion: n, placed: b, state: s }) }),
@@ -38,7 +45,7 @@ export const callCapabilities = Object.freeze({
   'call.window': Object.freeze({ request: Object.freeze({ action: s }), response: Object.freeze({ schemaVersion: n, done: b, window: s }) }),
 } as const);
 type CallStatusView = { schemaVersion: number; state: string; reason: string; incoming: boolean; muted: boolean; ringback: boolean; revision: number;
-  video: boolean; camera: string; remoteVideo: boolean; cameraRef: string; window: string };
+  video: boolean; camera: string; remoteVideo: boolean; cameraRef: string; window: string; withheld: boolean; withheldNote: string };
 export type CallPeerView = { schemaVersion: number; state: string; width: number; height: number; rgba: string; found: boolean; name: string; about: string;
   members: number; sharedName: string; username: string; allowsShots: boolean; revision: number };
 export interface CallContract {
@@ -99,6 +106,8 @@ export function callResponseOk(channel: string, value: Record<string, unknown>):
   // MSGR-15.11-DESKTOP: `window` is re-derived here, never trusted: a closed word, and no window while the call is idle / unlinked.
   return Number.isSafeInteger(value.revision) && Number(value.revision) >= 0
     && windowWord(value.window) && (value.window === 'none' || (value.state !== 'idle' && value.state !== 'unlinked'))
+    // MSGR-16.3-DESKTOP: re-derived here, never trusted: a boolean, only with a window, and the note is the closed copy exactly when withheld.
+    && typeof value.withheld === 'boolean' && (value.withheld === false || value.window !== 'none') && value.withheldNote === (value.withheld ? withheldNoteText : '')
     && typeof value.ringback === 'boolean' && (value.ringback === false || (value.state === 'calling' && value.incoming === false))
     && (value.state === 'ended' ? (callEndReasons as readonly unknown[]).includes(value.reason) : value.reason === '')
     && (cameraStates as readonly unknown[]).includes(value.camera) && (value.cameraRef === '' || rowRef(value.cameraRef))

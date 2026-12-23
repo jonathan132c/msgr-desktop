@@ -477,3 +477,37 @@ MSGR-16.14-DESKTOP review (so the switch is enabled):
 
 Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize
 one OS's result to another.
+
+## MSGR-16.3-DESKTOP — Window protection policy
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion. Release stays blocked on it: the certification owner is
+MSGR-16.14-DESKTOP, and until its records exist `certifiedRecords()` is empty, so in THIS build protected rendering is always WITHHELD.
+No weaker exception is granted: any rule weaker than "observed and certified" (for example keeping the MSGR-33.12 flag-only shield) needs
+explicit operator approval before release.
+
+What the build does: every sensitive window (the workspace window and the call window) has the platform flag
+(`setContentProtection(true)`) on before it is first shown, and nothing turns it off. A chat whose peer requires screenshot blocking (and the
+call video of that peer, and view-once) renders only when the MSGR-12.2 decision allows AND the flag applied; otherwise the chat is LOCKED with
+"This computer can't confirm screenshot blocking" (macOS and Windows; Linux keeps "This computer can't block screenshots"), a multi-chat
+column of such a chat loses its kept content and shows the same note, and the call window says "Video is hidden because this computer can't
+confirm screenshot blocking." while voice goes on. This is a deliberate change from MSGR-33.12, where macOS and Windows merely shielded it.
+
+The automated proof is `test/window-protection.test.mjs` (flag before show, the window inventory, the floor), `test/window-protection-policy.test.mjs`
+(unknown, unsupported, failed, mismatched, simulated and unprotected results all withhold; a certified FIXTURE is the positive control; missing
+native evidence never becomes a claim), `test/window-protection-ui.test.mjs` and `test/window-protection-layout.test.mjs` (the card, the column
+note and the call note, measured in Electron). The native observation is `npm run window-protection:native-evidence`
+(`test/fixtures/window-protection/retained/<digest16>/native-<platform>-<arch>.json`): screenshot exclusion is judged only from captured pixels
+after a positive control; recording and history are `requires-attended-recorder` (unknown); a missing Screen Recording permission is an
+executed unknown. None of this is a certification record.
+
+For each target (macOS 13+, Windows 10 2004+, Windows 11, Debian / Ubuntu on X11 and on Wayland):
+
+1. Launch against a linked test account. Open a chat whose peer requires screenshot blocking: it shows the locked card with the unverified
+   title and no messages. Open it in a second multi-chat column: the column shows the same note and no old content.
+2. Take a screenshot (Cmd+Shift+3 / Snipping Tool / the desktop's tool) and start a screen recording of the workspace window and of a call window
+   (voice call, then video call with that peer): record whether each is captured, blank or absent, and whether the call window's note appears.
+3. Check the history surfaces the OS keeps (Recent items, the task switcher thumbnail, Mission Control or Alt+Tab preview) and record what they show.
+4. A chat whose peer does not require it opens normally.
+
+Record the date, OS, build and result per target here. Windows and Linux hosts were NOT available to the lane, so they stay incomplete; do not
+generalize one OS's result to another, and never mark a row passed from the flag alone.

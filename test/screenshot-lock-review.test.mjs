@@ -33,7 +33,7 @@ function countedChats(f) {
 /** A second composition of the lock over the SAME store, lane and search as main.ts composes it, with the counted chat list. */
 function counted(f) {
   const { builds, chats } = countedChats(f);
-  const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => 'linux', window: () => null, chats, search: () => f.h.search,
+  const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => 'linux', window: () => null, app: { version: '0.0.0-test' }, chats, search: () => f.h.search,
     lane: () => f.messages.pinLane(), emit: (event) => f.h.account.emit(event), exclusive: (work) => f.h.sync.exclusive(work), groups: () => ({ info: () => null }),
     now: () => f.h.clock.now, client: () => null });
   // The search boundary's lock reader as main.ts passes it (a pre-fix base only has the per-ref reader).

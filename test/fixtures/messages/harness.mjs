@@ -253,7 +253,10 @@ function compose(h, state) {
   // can block screenshots, so the MSGR-33.11 lock suites are pinned to the platform where a requirement locks, whatever host runs them; a
   // MSGR-33.12 test calls setPlatform('darwin' | 'win32') and setWindow(fake)).
   const seenGroup = (id, record) => screenshots.observed(id, record);
+  // MSGR-16.3-DESKTOP: the MSGR-12.2 display decision runs over the production default (baseline report, this host, NO certification records: nothing is
+  // ever certified) unless a test calls setCertified(report, identity, records), a controlled fixture proving the policy's rules, never evidence.
   screenshots = screenshotComposeModule.composeScreenshots?.({ store: () => h.store(), context: () => h.context(), platform: () => state.platform ?? 'linux', window: () => state.window ?? null,
+    app: { version: '0.0.0-test' }, get report() { return state.certified?.report; }, get identity() { return state.certified?.identity; }, get records() { return state.certified?.records; },
     chats: () => h.chats, search: () => h.search, lane: () => messages.pinLane(), emit: (event) => h.account.emit(event), exclusive: (work) => h.sync.exclusive(work),
     groups: () => h.hooks.groups?.() ?? { info: () => null }, now: () => h.clock.now,
     client: () => httpsGroups(h.http, groupAuth, (id) => groupDisband?.gone(id), seenGroup) }) ?? null;
@@ -316,6 +319,8 @@ function compose(h, state) {
     reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
     /** MSGR-33.11-DESKTOP: the screenshot composition (null on a pre-fix base), the group GET observer the group clients pass as `seen`, and the platform seam. */
     screenshots, seenGroup, setPlatform(platform) { state.platform = platform; }, setWindow(window) { state.window = window; },
+    /** MSGR-16.3-DESKTOP: a controlled MSGR-12.2 report / host identity / certification records for the display decision (omit = the production default). */
+    setCertified(report, identity, records) { state.certified = report === undefined ? undefined : { report, identity, records }; },
     /** MSGR-23.4-DESKTOP: armed, not yet fired or cancelled story expiry timers. */
     storyTimers: () => storyTimers.filter((t) => !t.cancelled),
     /** MSGR-14.3-DESKTOP: armed, not yet fired or cancelled typing timers. */

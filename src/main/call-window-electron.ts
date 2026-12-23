@@ -18,6 +18,8 @@ import { voiceProtection } from './voice-lifecycle.js';
  * Its OWN screenshot shield (screenshot-window.ts, one per window): `shielded()` (the peer's chat requires screenshot blocking; a throw reads
  * as true) turns content protection ON before the window is first shown and is re-asked on every call revision move and call.status poll (refresh()); it goes off
  * only when the requirement ends. A protection that cannot be applied fails closed: the video view may not show (mayReveal false).
+ * MSGR-16.3-DESKTOP: the flag is the FLOOR (ON before the first show, never off) and `withheld()` says the peer's required video is held back
+ * because the flag alone is not protection: it also needs `protectable` AND the REQUIRED `certified` dep (the MSGR-12.2 decision).
  * MSGR-11.285-DESKTOP (review nits of MSGR-15.11): nit 1 the screen-lock binding runs before the first window's policy is made (a call placed on an
  * already locked screen starts locked); nit 2 the REQUIRED `protectable` dep keeps mayReveal false where setContentProtection does nothing (Linux)
  * while the peer requires blocking (missing, throwing or non-true = not protectable).
@@ -31,6 +33,8 @@ export type CallWindowDeps = Readonly<{ /** The computer is linked with an open 
   /** This window was hidden, minimized or the screen locked: the call's camera stops, the call goes on. */ protectCamera(): void;
   /** The call's peer chat requires screenshot blocking now (call-compose.ts: screenshots.redactedMember of the listed chat, true on doubt). */ shielded(): boolean;
   /** This computer can block screenshots (screenshot-protection.ts screenshotProtectionAvailable(process.platform)): on Linux nothing protects the window, so a required shield is never "held". */ protectable(): boolean;
+  /** MSGR-16.3-DESKTOP: the MSGR-12.2 decision allows protected rendering on this host (window-protection.ts; production: never, until MSGR-16.14). REQUIRED: a missing, throwing or non-true dep reads as not certified. */
+  certified(): boolean;
   /** MSGR-16.2-DESKTOP: the app lock (app-lock-compose.ts). A locked app hides every call window's video (its camera stops through protectCamera), and Cmd/Ctrl+L locks from this window too. */
   appLock: Readonly<{ locked(): boolean; subscribe(listener: (locked: boolean) => void): unknown; bindWindow(win: BrowserWindow): void }> }>;
 
@@ -57,14 +61,19 @@ export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps
     let held = true;
     const refresh = () => {
       if (win.isDestroyed()) return;
-      let on = true;
-      try { on = deps.shielded() !== false; } catch { /* doubt protects */ }
-      const applied = shield.apply(on);
-      let can = false;
+      let required = true;
+      try { required = deps.shielded() !== false; } catch { /* doubt protects */ }
+      // MSGR-16.3-DESKTOP: the FLOOR. The platform flag is ON before the first show whatever the peer requires, and no refresh turns it off.
+      const applied = shield.apply(true);
+      let can = false, certified = false;
       try { can = deps.protectable() === true; } catch { /* doubt: this computer cannot block screenshots */ }
-      held = !on || (applied && can);
+      try { certified = deps.certified() === true; } catch { /* doubt: nothing is certified */ }
+      // A required peer's video renders only with the flag applied, the OS API present AND the MSGR-12.2 decision allowing: the flag alone never grants.
+      held = !required || (applied && can && certified);
+      withheldNow = required && !held;
     };
-    refresh(); // before the first show: a protected chat's video, name and picture never reach a capturable window
+    let withheldNow = false;
+    refresh(); // before the first show: the flag is on and a protected chat's video, name and picture never reach a capturable window
     const contents = win.webContents;
     contents.setWindowOpenHandler(() => windowOpenAction());
     contents.on('will-navigate', (event, target) => { if (!mayNavigate(target, callWindowEntrypoint)) event.preventDefault(); });
@@ -91,6 +100,7 @@ export function createElectronCallWindows(runtime: Runtime, deps: CallWindowDeps
       isDestroyed: () => win.isDestroyed(),
       destroy: () => { if (!win.isDestroyed()) win.destroy(); },
       mayReveal: () => !win.isDestroyed() && held && protection.revealAllowed(),
+      withheld: () => !win.isDestroyed() && withheldNow,
       refresh,
     });
   };

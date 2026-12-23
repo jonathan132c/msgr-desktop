@@ -324,7 +324,7 @@ test('MSGR-15.13 AC1l the production wiring: call-compose builds the call throug
   assert.match(compose, /withRinging\(createCall,/);
   assert.match(compose, /surface: \(\) => surfaceWindow\(ports\.window\(\), ports\.open\)/);
   assert.match(compose, /actions: process\.platform === 'darwin' \|\| process\.platform === 'win32'/);
-  assert.match(main, /redacted: \(m\) => screenshots\.redactedMember\(m\), screenLocked: \(\) => protection\.reasons\(\)\.locked, open: \(\) => void openWindow\(\)/);
+  assert.match(main, /redacted: \(m\) => screenshots\.redactedMember\(m\), display: screenshots\.display, screenLocked: \(\) => protection\.reasons\(\)\.locked, open: \(\) => void openWindow\(\)/);
   assert.match(main, /mainWindow = null; if \(call\.windows\.word\(\) === 'none'\) call\.windowClosed\(\);/, 'MSGR-15.11-DESKTOP: only a call with no window of its own');
   assert.ok(main.split('\n').length <= 700, 'main.ts stays within the size gate');
 });

@@ -27,6 +27,7 @@
     "voice:native-evidence": "node test/probe/voice-native.mjs",
     "protection:native-evidence": "npm run build && electron test/probe/protection-native.mjs",
     "auth:native-evidence": "npm run build && electron test/probe/protection-native.mjs --auth --attended",
+    "window-protection:native-evidence": "npm run build && electron test/probe/window-protection-native.mjs",
     "protection:report": "npm run build && node test/fixtures/protection/write-report.mjs",
     "profile:evidence": "node test/fixtures/profile/write-retained.mjs",
     "profile:ui-evidence": "electron test/probe/profile.mjs",

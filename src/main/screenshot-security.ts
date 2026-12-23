@@ -11,12 +11,17 @@
  *     direct chat always, a group only for an admin the STORED roster names); `locked` = this chat's requirement applies and this
  *     computer cannot block screenshots (screenshot-lock.ts), with the card's two sentences; `banner` = the peer's lock report
  *     sentence ('' when no device of the peer reports locked). `revision` moves when any of it changes.
+ *     MSGR-16.3-DESKTOP: `locked` also holds on macOS / Windows until the MSGR-12.2 decision allows (observed and certified; MSGR-16.14), with
+ *     lockTitle = unverifiedLockTitle there (lockTitle stays the no-OS-API copy); the answer gains the REQUIRED `lockedOpen` (the subset of `open`
+ *     main finds locked, space-joined, '' when none) and `openNote` (the closed title for them, '' exactly when lockedOpen is '').
  *   - screenshots.set {ref, on} -> {schemaVersion, done, state, note}: the switch. state applied | unchanged | forbidden | stale |
  *     offline | unavailable; note is '' except 'Only admins can change this' with forbidden.
  * No aci, group id, conversation id, key or device id crosses; every answer is re-derived here before it leaves the main process.
  */
 export const lockTitle = 'This computer can\'t block screenshots';
-export const directLockBody = (name: string) => `${name} only shares this chat with devices that block screenshots.`;
+/** MSGR-16.3-DESKTOP: the title while the OS API exists but protection is not verified (no observed, certified evidence, or the flag could not be applied). */
+export const unverifiedLockTitle = 'This computer can\'t confirm screenshot blocking';
+export const directLockBody =(name: string) => `${name} only shares this chat with devices that block screenshots.`;
 export const groupLockBody = 'This group\'s admins only share it with devices that block screenshots.';
 export const bannerText = (name: string) => `${name} can't read this chat until they turn on Block screenshots.`;
 export const adminsOnlyNote = 'Only admins can change this';
@@ -31,12 +36,12 @@ export const maxLockName = 512;
 const s = 'string', n = 'number', b = 'boolean';
 export const screenshotCapabilities = Object.freeze({
   'screenshots.status': Object.freeze({ request: Object.freeze({ ref: s, open: s }),
-    response: Object.freeze({ schemaVersion: n, found: b, kind: s, required: b, settable: b, locked: b, lockTitle: s, lockBody: s, banner: s, revision: n, shielded: b }) }),
+    response: Object.freeze({ schemaVersion: n, found: b, kind: s, required: b, settable: b, locked: b, lockTitle: s, lockBody: s, banner: s, revision: n, shielded: b, lockedOpen: s, openNote: s }) }),
   'screenshots.set': Object.freeze({ request: Object.freeze({ ref: s, on: b }),
     response: Object.freeze({ schemaVersion: n, done: b, state: s, note: s }) }),
 } as const);
 export type ScreenshotStatus = Readonly<{ schemaVersion: number; found: boolean; kind: string; required: boolean; settable: boolean; locked: boolean;
-  lockTitle: string; lockBody: string; banner: string; revision: number; shielded: boolean }>;
+  lockTitle: string; lockBody: string; banner: string; revision: number; shielded: boolean; lockedOpen: string; openNote: string }>;
 export type ScreenshotSet = Readonly<{ schemaVersion: number; done: boolean; state: string; note: string }>;
 export interface ScreenshotsContract {
   'screenshots.status': { request: { ref: string; open: string }; response: ScreenshotStatus };
@@ -66,6 +71,12 @@ export function screenshotsResponseOk(channel: string, v: Record<string, unknown
       && v.note === (v.state === 'forbidden' ? adminsOnlyNote : '');
   }
   if (typeof v.shielded !== 'boolean') return false;
+  // MSGR-16.3-DESKTOP: the OTHER columns' locked chats, re-derived by main: 0..3 distinct refs; the note is a closed title exactly when any is locked.
+  const lockedOpen = v.lockedOpen;
+  if (typeof lockedOpen !== 'string') return false;
+  const refs = lockedOpen === '' ? [] : lockedOpen.split(' ');
+  if (refs.length > maxOpenRefs || !refs.every(isRef) || new Set(refs).size !== refs.length) return false;
+  if (refs.length === 0 ? v.openNote !== '' : v.openNote !== lockTitle && v.openNote !== unverifiedLockTitle) return false;
   if (v.found !== true) {
     return v.kind === '' && v.required === false && v.settable === false && v.locked === false && v.lockTitle === '' && v.lockBody === '' && v.banner === '' && v.revision === 0;
   }
@@ -74,5 +85,5 @@ export function screenshotsResponseOk(channel: string, v: Record<string, unknown
   if ((!group && v.kind !== 'direct') || !Number.isSafeInteger(v.revision) || Number(v.revision) < 0) return false;
   if (v.banner !== '' && (group || !bounded(v.banner, ' can\'t read this chat until they turn on Block screenshots.'))) return false;
   if (!v.locked) return v.lockTitle === '' && v.lockBody === '';
-  return v.lockTitle === lockTitle && (group ? v.lockBody === groupLockBody : bounded(v.lockBody, ' only shares this chat with devices that block screenshots.'));
+  return (v.lockTitle === lockTitle || v.lockTitle === unverifiedLockTitle) && (group ? v.lockBody === groupLockBody : bounded(v.lockBody, ' only shares this chat with devices that block screenshots.'));
 }

@@ -36,21 +36,23 @@ function fakeElectron({ throwOn = false } = {}) {
 }
 /** MSGR-16.2-DESKTOP: the REQUIRED app-lock dep; this stub is never locked and holds no listener. */
 const noLock = { locked: () => false, subscribe() {}, bindWindow() {} };
-const open = (shielded, options) => {
+// MSGR-16.3-DESKTOP: the flag is the FLOOR (on before the first show whatever the peer requires, never turned off) and a required peer's video also needs
+// the REQUIRED `certified` dep (the MSGR-12.2 decision), so these MSGR-15.11 cases run over certified: () => true unless a case says otherwise.
+const open = (shielded, options, certified = () => true) => {
   const e = fakeElectron(options);
-  const create = createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded, protectable: () => true, appLock: noLock });
+  const create = createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded, protectable: () => true, certified, appLock: noLock });
   return { ...e, handle: create(() => {}) };
 };
 
 test('MSGR-15.11 R2 a call with a screenshot-protected peer gets content protection BEFORE its window is first shown', () => {
   const f = open(() => true);
   assert.deepEqual(f.log, ['protect:true', 'show'], 'protection precedes the first show');
-  assert.equal(f.handle.mayReveal(), true, 'a held protection lets the video view show');
+  assert.equal(f.handle.mayReveal(), true, 'a held, certified protection lets the video view show');
 });
 
-test('MSGR-15.11 R2 an unprotected peer\'s call window asks for no protection', () => {
+test('MSGR-15.11 R2 an unprotected peer\'s call window still gets the floor: the flag is on before the first show', () => {
   const f = open(() => false);
-  assert.deepEqual(f.log, ['show']);
+  assert.deepEqual(f.log, ['protect:true', 'show']);
   assert.equal(f.handle.mayReveal(), true);
 });
 
@@ -61,15 +63,15 @@ test('MSGR-15.11 R2 fail closed: a predicate that throws protects; a protection 
   assert.equal(refused.handle.mayReveal(), false, 'the video may not show in a window that capture can read');
 });
 
-test('MSGR-15.11 R2 the requirement is re-evaluated: on mid-call protects, off again unprotects, an unchanged one makes no call', () => {
+test('MSGR-15.11 R2 the requirement is re-evaluated, but the flag is a floor: a flip makes no setContentProtection call and never turns it off (MSGR-16.3)', () => {
   let on = false;
   const f = open(() => on);
   assert.equal(typeof f.handle.refresh, 'function');
   f.handle.refresh();
-  assert.deepEqual(f.log, ['show']);
+  assert.deepEqual(f.log, ['protect:true', 'show']);
   on = true; f.handle.refresh(); f.handle.refresh();
   on = false; f.handle.refresh();
-  assert.deepEqual(f.log, ['show', 'protect:true', 'protect:false']);
+  assert.deepEqual(f.log, ['protect:true', 'show'], 'no per-poll churn and never protect:false');
 });
 
 test('MSGR-15.11 R2 nit 1 calls.choose writes only while the WORKSPACE window is focused, never because the call window is (beside MSGR-11.257 N1)', async () => {
@@ -100,7 +102,7 @@ test('MSGR-15.11 R2 the controller re-asks the window\'s protection on every cal
   const f = callFixture(), refreshed = [];
   const windows = createCallWindows({ call: f.call, focusMain() {}, create: () => {
     const w = { destroyed: false };
-    return { window: w, show() {}, isMinimized: () => false, isDestroyed: () => w.destroyed, destroy() { w.destroyed = true; }, mayReveal: () => true,
+    return { window: w, show() {}, isMinimized: () => false, isDestroyed: () => w.destroyed, destroy() { w.destroyed = true; }, mayReveal: () => true, withheld: () => false,
       refresh: () => refreshed.push(f.call.view().revision) };
   } });
   assert.equal(await f.call.place(rowRef), true);
@@ -117,31 +119,34 @@ test('MSGR-15.11 R2 the controller re-asks the window\'s protection on every cal
 // Review round 2 (important): a peer's screenshotPolicy moves no call revision, so the shield is also re-asked on the renderers'
 // ~1 s call.status poll (callBoundary -> windows.refresh()). Through the production factory, controller and boundary together.
 const polled = (options) => {
-  const f = callFixture(), e = fakeElectron(options), state = { on: false };
+  const f = callFixture(), e = fakeElectron(options), state = { on: false, certified: true };
   const windows = createCallWindows({ call: f.call, focusMain() {},
-    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded: () => state.on, protectable: () => true, appLock: noLock }) });
+    create: createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() {}, shielded: () => state.on, protectable: () => true, certified: () => state.certified, appLock: noLock }) });
   return { f, e, state, windows, status: callBoundary(() => f.call, () => ({}), windows)['call.status'] };
 };
 
-test('MSGR-15.11 R2b a mid-call policy flip with NO call revision move protects the window on the next call.status poll', async () => {
+test('MSGR-15.11 R2b a mid-call policy flip with NO call revision move is applied on the next call.status poll (MSGR-16.3: the flag is already on; the video is withheld when uncertified)', async () => {
   const p = polled();
+  p.state.certified = false;                                      // production: nothing certified
   assert.equal(await p.f.call.place(rowRef), true);
-  assert.deepEqual(p.e.log, ['show'], 'an unprotected peer: no protection yet');
+  assert.deepEqual(p.e.log, ['protect:true', 'show'], 'the floor: protection precedes the first show even for an unprotected peer');
+  assert.equal(p.status({}).withheld, false, 'an unprotected peer: nothing to withhold');
   const revision = p.f.call.view().revision;
   p.state.on = true;                                             // the peer's screenshotPolicy arrives; the call itself does not move
-  assert.equal(p.status({}).window, 'shown');
+  const answer = p.status({});
+  assert.equal(answer.window, 'shown');
   assert.equal(p.f.call.view().revision, revision, 'no call revision moved');
-  assert.deepEqual(p.e.log, ['show', 'protect:true'], 'the poll turned content protection on');
-  p.status({});
-  assert.deepEqual(p.e.log, ['show', 'protect:true'], 'an unchanged requirement makes no second call');
+  assert.equal(answer.withheld, true, 'the poll re-derived it: required but uncertified'); assert.match(answer.withheldNote, /can't confirm screenshot blocking/);
+  assert.deepEqual(p.e.log, ['protect:true', 'show'], 'no second setContentProtection call');
   p.state.on = false; p.windows.refresh();
-  assert.deepEqual(p.e.log, ['show', 'protect:true', 'protect:false'], 'refresh() alone re-asks too');
+  assert.deepEqual(p.e.log, ['protect:true', 'show'], 'refresh() alone re-asks too, and never turns the flag off');
+  assert.equal(p.windows.withheld(), false);
 });
 
 test('MSGR-15.11 R2b a mid-call flip the OS refuses keeps the video view hidden once polled (fail closed)', async () => {
   const p = polled({ throwOn: true });
   assert.equal(await p.f.call.place(rowRef), true);
-  assert.equal(p.windows.mayReveal(), true);
+  assert.equal(p.windows.mayReveal(), true, 'nothing required yet');
   p.state.on = true;
   p.status({});
   assert.equal(p.windows.mayReveal(), false, 'a protection that cannot be applied hides the video');
@@ -149,7 +154,7 @@ test('MSGR-15.11 R2b a mid-call flip the OS refuses keeps the video view hidden 
 
 test('MSGR-15.11 R2b a throwing window refresh still lets call.status answer; no call = no refresh', async () => {
   const f = callFixture(); let asked = 0;
-  const windows = { open: () => true, show: () => true, chat: () => true, word: () => 'shown', refresh: () => { asked++; throw new Error('gone'); } };
+  const windows = { open: () => true, show: () => true, chat: () => true, word: () => 'shown', withheld: () => false, refresh: () => { asked++; throw new Error('gone'); } };
   const answer = callBoundary(() => f.call, () => ({}), windows)['call.status']({});
   assert.equal(answer.window, 'shown');
   assert.equal(asked, 1);
@@ -160,7 +165,7 @@ test('MSGR-15.11 R2b a throwing window refresh still lets call.status answer; no
 test('MSGR-16.2 AC1 every window: the app lock hides EVERY live call window\'s video through one subscription (the camera stops, the call goes on), restores on unlock, and a window made WHILE locked starts locked', () => {
   const e = fakeElectron(), subscribed = [], bound = []; let locked = false, cameras = 0;
   const appLock = { locked: () => locked, subscribe: (fn) => { subscribed.push(fn); }, bindWindow: (w) => { bound.push(w); } };
-  const create = createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() { cameras++; }, shielded: () => false, protectable: () => true, appLock });
+  const create = createElectronCallWindows(e.runtime, { linked: () => true, protectCamera() { cameras++; }, shielded: () => false, protectable: () => true, certified: () => true, appLock });
   const a = create(() => {}), b = create(() => {});
   assert.equal(subscribed.length, 1, 'ONE subscription for every window this process ever makes'); assert.deepEqual(bound, e.made, 'the shortcut is bound on each window');
   assert.equal(a.mayReveal(), true); assert.equal(b.mayReveal(), true); assert.equal(cameras, 0);

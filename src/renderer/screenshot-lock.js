@@ -22,7 +22,10 @@
 //     focus, a keyup of the held key or a modifier) or an answer / selection saying the chat is not shielded, never on a timer. macOS system
 //     shortcuts normally never reach the app and Windows often delivers only the PrintScreen keyup, so the window's content protection is the
 //     real guard and the keys are best effort.
-// Signals (attributes only): #conversation data-locked; #screenshot-lock-card data-state locked | none; #screenshot-banner data-state
+//   - MSGR-16.3-DESKTOP: LOCKED because protection is not VERIFIED (macOS / Windows with no observed, certified evidence) reads the same, with
+//     main's title "This computer can't confirm screenshot blocking"; the answer's `lockedOpen` / `openNote` do the same per OTHER column
+//     (the kept transcript nodes are removed, a `.screenshot-open-note` says why; data-locked on the column).
+// Signals (attributes only): #conversation data-locked; each preview column data-locked; #screenshot-lock-card data-state locked | none; #screenshot-banner data-state
 // shown | none; each switch data-state idle | saving | refused; #screenshot-lock-card data-polls (statuses answered); #columns data-whiteout
 // on | off and each cover's data-state shown | none.
 (() => {
@@ -85,6 +88,32 @@
     window.addEventListener('focus', () => { blurred = false; held = ''; paintCover(); });
   }
 
+  // MSGR-16.3-DESKTOP: the OTHER columns' locked chats (the answer's `lockedOpen`, main-derived). A preview column keeps the transcript nodes it was
+  // handed when it stopped being active, so a chat that becomes locked while kept would still hold its old content in the DOM: this REMOVES those nodes
+  // (the log empties; a later activation refetches through search.js and main answers the locked, empty form) and says why in one per-column note
+  // (role=group, aria-label = visible text = `openNote`, main's closed copy). The note is cleared when the chat leaves lockedOpen.
+  const logOf = (section) => Array.from(section.children).find((c) => String(c.className).split(' ').includes('transcript')) ?? null;
+  const openNotes = new WeakMap();
+  const paintOpenLocked = (lockedOpen, text) => {
+    const locked = new Set(lockedOpen === '' || text === '' ? [] : lockedOpen.split(' ').filter(isRef));
+    for (const section of sections()) {
+      if (section === conversation) continue;
+      const on = locked.has(section.dataset.ref);
+      let note = openNotes.get(section);
+      if (on) {
+        const log = logOf(section);
+        if (log && log.children.length > 0) log.replaceChildren();
+        if (!note) {
+          note = document.createElement('p'); note.className = 'screenshot-open-note'; note.setAttribute('role', 'group');
+          const head = headOf(section);
+          if (head && head.nextSibling) section.insertBefore(note, head.nextSibling); else section.append(note);
+          openNotes.set(section, note);
+        }
+        write(note, text); note.setAttribute('aria-label', text); note.hidden = false;
+      } else if (note) { note.remove(); openNotes.delete(section); }
+      section.dataset.locked = String(on);
+    }
+  };
   const cover = (on) => {
     if (on) { for (const node of covered) if (!node.hidden) { node.hidden = true; hiddenByUs.add(node); } return; }
     for (const node of hiddenByUs) node.hidden = false;
@@ -115,6 +144,7 @@
     if (groupNote && (ref !== shown || (!mayGroup && !refused))) { groupNote.hidden = true; write(groupNote, ''); }
     shown = ref;
     shielded = a !== null && a.shielded === true; paintCover();
+    paintOpenLocked(a ? str(a.lockedOpen) : '', a ? str(a.openNote) : '');
   };
   const clear = () => { cover(false); paint('', null); };
   const arm = () => { if (timer === null && !document.hidden) timer = setTimeout(() => { timer = null; void ask(); }, pollMs); };

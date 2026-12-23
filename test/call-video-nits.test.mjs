@@ -131,7 +131,7 @@ test('MSGR-11.282 N2e the reason the corners are cut is recorded at .call-video-
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Nits 3 and 4: the camera chooser of BOTH pages, over the shipped markup and preloads, its bridge answered by a scripted fake.
 const status = (over = {}) => ({ schemaVersion: 1, state: 'in-call', reason: '', peerRef: '', incoming: false, muted: false, revision: 7, video: true, camera: 'on',
-  remoteVideo: true, cameraRef: refOf(2), window: 'none', ...over });
+  remoteVideo: true, cameraRef: refOf(2), window: 'none', withheld: false, withheldNote: '', ...over });
 function bridge({ allow = 'ok', cameraState = 'ready', cameras = 2, found = true, devices = 'ok' } = {}) {
   const st = { status: status(), allows: [], devices: 0 };
   st.invoke = async (channel, payload) => {

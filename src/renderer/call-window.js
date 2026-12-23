@@ -13,6 +13,7 @@
 (() => {
   const by = (id) => document.getElementById(id);
   const back = by('call-back'), peerName = by('call-peer'), stateLine = by('call-state'), live = by('call-live'), note = by('call-note');
+  const withheld = by('call-withheld');
   const picture = by('call-picture'), initials = by('call-initials'), area = by('call-video-area');
   const mute = by('call-mute'), camera = by('call-camera'), choose = by('call-camera-choose'), cameras = by('call-cameras'), leave = by('call-leave'), leaveText = by('call-leave-text');
   if (!back || !peerName || !leave || !mute) return;
@@ -154,6 +155,9 @@
     asking = true;
     try {
       const status = await b.invoke('call.status', {});
+      // MSGR-16.3-DESKTOP: the peer's required video is withheld (flag alone is not protection): main's closed copy in a role=status line, asked on EVERY
+      // poll since a certification or a peer's requirement moves no call revision. The call and the microphone go on.
+      if (withheld) { const text = typeof status.withheldNote === 'string' ? status.withheldNote : ''; write(withheld, text); withheld.hidden = text === ''; }
       if (status.revision !== shown.revision || status.state !== shown.state) render(status);
       await reportArea(b, true);
       if (status.revision !== peerRevision || ++ticks % 5 === 0) {
