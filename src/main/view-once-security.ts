@@ -11,6 +11,12 @@ import { viewEdge } from './media-decoder.js';
  *     carries width 0, height 0 and rgba ''. Only `ready` (and `consumed`, the item already spent) follow the consume record.
  * `note` is closed main-process copy (the renderer holds none): a response with any other text is refused by the dispatcher.
  */
+/**
+ * MSGR-11.287-DESKTOP nit 2: viewOnce.open consumes the item, so it reaches main only over this private route, which the preload sends
+ * once, right after the user's own trusted Open / Try again click (voice-record-boundary.ts answers it only for the current, focused
+ * workspace window). The generic 'viewOnce.open' IPC handler is not registered.
+ */
+export const viewOnceOpenRoute = 'view-once:trusted-open';
 const s = 'string', n = 'number';
 export const viewOnceCapabilities = Object.freeze({
   'viewOnce.status': Object.freeze({ request: Object.freeze({ messageRef: s }), response: Object.freeze({ schemaVersion: n, state: s, note: s }) }),

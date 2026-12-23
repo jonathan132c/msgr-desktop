@@ -7,7 +7,8 @@
 //   - Open: a trusted click (or Enter / Space on the focused button, which the browser turns into a trusted click) on a view-once tile's
 //     Open button in the ACTIVE transcript (#transcript) opens #view-once (role=dialog, aria-modal) and asks viewOnce.open ONCE by the
 //     message's opaque ref. A tile kept in a multi-chat preview column is inert there (multichat.js). A tile already opened shows no Open
-//     button; an activation of its block asks only viewOnce.status and says what main answered (consumed).
+//     button; an activation of its block asks only viewOnce.status and says what main answered (consumed), or that it could not show it
+//     (state failed, no Try again) when the bridge call failed. MSGR-11.287-DESKTOP: the preload sends viewOnce.open only after the trusted click.
 //   - ONE ask: the answer is final. A retry (the dialog's Try again) is offered only for an answer that consumed nothing: transport,
 //     decrypt, failed, and protected before the item was consumed; a refused item (protection unknown / unsupported) offers none.
 //   - No zoom persistence, no previous / next: the dialog never steps to another view-once item.
@@ -29,6 +30,7 @@
   const states = Object.freeze(['shown', 'consumed', 'refused', 'protected', 'transport', 'decrypt', 'failed', 'none']);
   const retryable = Object.freeze(['transport', 'decrypt', 'failed', 'protected']);
   const str = (v) => (typeof v === 'string' ? v : '');
+  const failedNote = "Couldn't show the item. Open it again to retry.";
   const clamp = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
   let current = null, asks = 0, steps = 0, guard = null, opened = false;
   const signal = (state) => { dialog.dataset.state = state; dialog.dataset.step = String(++steps); };
@@ -100,7 +102,7 @@
     if (t !== null && t.state === 'ready' && paint(t)) { opened = true; signal('shown'); arm(); return; }
     const state = t !== null && states.includes(str(t.state)) && t.state !== 'shown' ? str(t.state) : 'failed';
     if (state === 'consumed') opened = true;
-    say(t !== null ? str(t.note) : "Couldn't show the item. Open it again to retry."); retry.hidden = !retryable.includes(state);
+    say(t !== null ? str(t.note) : failedNote); retry.hidden = !retryable.includes(state);
     signal(state);
   };
   /** Asks only the status of an already opened tile and says what main answered (no picture, nothing consumed). */
@@ -110,8 +112,11 @@
     if (dialog.hidden) { dialog.hidden = false; closer.focus(); }
     const t = await bridge.invoke('viewOnce.status', { messageRef: str(m.dataset.messageRef) }).catch(() => null);
     if (dialog.hidden || mine !== asks) return;
-    const state = t !== null && states.includes(str(t.state)) ? str(t.state) : 'none';
-    say(t !== null ? str(t.note) : ''); signal(state);
+    // MSGR-11.287-DESKTOP nit 3: a failed status call says so (the same sentence the ask shows) instead of leaving an empty dialog; no Try
+    // again here, because the item is spent and a retry would ask viewOnce.open.
+    if (t === null) { say(failedNote); signal('failed'); return; }
+    const state = states.includes(str(t.state)) ? str(t.state) : 'none';
+    say(str(t.note)); signal(state);
   };
 
   // Open: a trusted activation on a tile of the ACTIVE transcript only.
