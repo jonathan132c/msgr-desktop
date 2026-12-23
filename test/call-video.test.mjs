@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bindCallMedia } from '../dist/main/call-video.js';
+import { inertShare } from './fixtures/calls/share-ports.mjs';
 import { harness, relaunch, within } from './fixtures/call-devices/harness.mjs';
 import { callPorts, createCall, peerAci, rowRef, sdp } from './fixtures/calls/state.mjs';
 
@@ -40,7 +41,7 @@ async function setup({ choose = true, devices = null, script = {}, present } = {
   if (choose) for (const kind of ['microphone', 'speaker', 'camera']) { await d.open(kind); await d.pick(kind, 1); }
   const { hosts, host } = fakeHost(script);
   const f = callPorts();
-  const call = createCall({ ...f.ports, media: bindCallMedia({ devices: d.service, host }) });
+  const call = createCall({ ...f.ports, media: bindCallMedia({ devices: d.service, host, share: inertShare() }) });
   const record = () => JSON.stringify(d.data.get('inbox/call-devices') ?? null);
   /** An outgoing video call carried to in-call: placed, answered, media connected. */
   const inCall = async () => {

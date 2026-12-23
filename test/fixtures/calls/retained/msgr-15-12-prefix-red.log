@@ -1,0 +1,441 @@
+# MSGR-15.12-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 1820c48 (git archive), overlaid with ONLY these test files: test/call-share.test.mjs, test/call-share-chain.test.mjs, test/call-share-protection.test.mjs, test/call-share-media.test.mjs, test/call-share-capability.test.mjs, test/call-share-ui.test.mjs, test/fixtures/calls/share-chain.mjs, test/fixtures/calls/share-ports.mjs, test/fixtures/calls/media-realm.mjs, test/fixtures/calls/state.mjs, test/fixtures/calls/call-window-ui.mjs, test/fixtures/messages/harness.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=^MSGR-15\.12  test/call-share.test.mjs test/call-share-chain.test.mjs test/call-share-protection.test.mjs test/call-share-media.test.mjs test/call-share-capability.test.mjs test/call-share-ui.test.mjs   (exit 1)
+# Red set: no MSGR-15.12 test passes on the base. test/call-share.test.mjs, test/call-share-chain.test.mjs, test/call-share-protection.test.mjs fail to load (the base has no dist/main/call-share.js: ERR_MODULE_NOT_FOUND); the media, capability and page suites fail on named assertions (no `share` reply word, no share command in the page script, the registry has no share channel, #call-share is disabled with no picker).
+# Not run here: test/call-window-layout.test.mjs (it re-reads the retained Electron report only the extended layout probe, test/layout/call-window.mjs, produces).
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/calls/prefix-red-msgr-15-12.mjs.
+file://<base>/test/call-share-capability.test.mjs:8
+import { callWindowChannels, maxShareLabel, maxShareSources, shareKinds, shareListStates, shareStates, trustedCallOnly, trustedCallRoutes } from '../dist/main/call-security.js';
+                             ^^^^^^^^^^^^^
+SyntaxError: The requested module '../dist/main/call-security.js' does not provide an export named 'maxShareLabel'
+    at #asyncInstantiate (node:internal/modules/esm/module_job:463:21)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:561:5)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.13.1
+✖ test/call-share-capability.test.mjs (73.613167ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/call-share-electron.js' imported from <base>/test/fixtures/calls/share-chain.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/call-share-electron.js'
+}
+
+Node.js v26.13.1
+✖ test/call-share-chain.test.mjs (71.802291ms)
+✖ MSGR-15.12 protocol: a share reply is exactly {id, kind, state}; gone only as the unsolicited id-0 event, every other word only as an answer (0.800166ms)
+✖ MSGR-15.12 protocol: share posts {on, source, surface} and resolves the host's word; the unsolicited gone reaches the call; a malformed or late share reply terminates the host (0.242334ms)
+✖ MSGR-15.12 protocol: unshare is posted at once behind a request in flight, drops a queued share-on, is never answered, and a stray reply to it terminates the host (0.147084ms)
+✖ MSGR-15.12 permission: display-capture only while THIS host holds the display grant, from its own main frame; media (video) stays the camera's (0.257375ms)
+✖ MSGR-15.12 host: the display handler answers the ONE chosen source, once, video only, to the main frame of an authorized host holding the grant (0.503333ms)
+✖ MSGR-15.12 host: a share the page denies or cannot open revokes the grant and the pending source at once; a display share maps to the monitor surface (0.147083ms)
+✖ MSGR-15.12 realm: the display track replaces the track on the EXISTING video sender: one peer connection, no addTrack / addTransceiver / createOffer / setLocalDescription afterwards (5.856084ms)
+✖ MSGR-15.12 realm: a track that is not the chosen source (another surface or another device) is stopped and never sent; a refused permission is denied; no track is left live (1.032625ms)
+✖ MSGR-15.12 realm: a share needs a video call and a peer connection: a voice page, a malformed command or a second share answers unavailable and opens nothing (0.719917ms)
+✖ MSGR-15.12 realm: unshare stops the track (stops 1, ended) and empties the sender with no reply; a second one changes nothing; pagehide stops it too (1.112125ms)
+✖ MSGR-15.12 realm: an unshare that overtakes a share still opening makes it stop its own track and answer off; nothing reaches the sender (7.699708ms)
+✖ MSGR-15.12 realm: the shared source disappearing (the track ends) empties the sender and sends the unsolicited gone (0.870166ms)
+✖ MSGR-15.12 realm: hide / minimize (protect) keeps the share on the sender while the camera stops; and a camera-on while sharing answers unavailable (0.610875ms)
+✖ MSGR-15.12 realm: a camera that was on stops only AFTER the share replaced it, with an unsolicited camera off; without a share protect still empties the sender (0.792541ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/call-share-electron.js' imported from <base>/test/fixtures/calls/share-chain.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/call-share-electron.js'
+}
+
+Node.js v26.13.1
+✖ test/call-share-protection.test.mjs (126.150333ms)
+✖ MSGR-15.12 AC1 Share screen is enabled only in a connected video call; in a voice call it is disabled with its reason and nothing is sent however it is pressed (4.566792ms)
+✖ MSGR-15.12 AC1 a trusted press opens the picker: ONE listing (aria-busy while it runs), one row per source built with textContent only, focus on the first row; a script-made click opens nothing (1.301542ms)
+✖ MSGR-15.12 AC1 the preload refuses the listing without the user's own press: window.msgr.invoke(call.shareList / call.share) is rejected, a press on a disabled or already-sharing control opens nothing (1.173916ms)
+✖ MSGR-15.12 AC1 Cancel and Escape send exactly ONE call.shareStop and start nothing: the picker closes, focus returns to Share screen, no trusted share route is used (0.793ms)
+✖ MSGR-15.12 AC1 arrow keys move the one Tab stop between the rows (no wrap), Space never scrolls (1.017458ms)
+✖ MSGR-15.12 AC1 choosing a row sends the trusted share for exactly that ref; the status then drives everything: aria-pressed, the name, the sharing bar, the disabled camera, and the label said once (0.715958ms)
+✖ MSGR-15.12 AC1 aria-pressed is never the click: a share the leg refuses leaves Share screen unpressed, with its own closed note (0.726209ms)
+✖ MSGR-15.12 AC1 the listing's own refusals each say why once, open nothing and keep focus on Share screen: denied, unavailable, locked, withheld (0.733292ms)
+✖ MSGR-15.12 AC1 Stop sharing (the bar's button and the pressed control) is ONE call.shareStop each: the share, the bar and the label end, the camera control is back (0.747625ms)
+✖ MSGR-15.12 AC2 the source disappearing and a lock each have their own word and note, said once; the call goes on (0.760584ms)
+✖ MSGR-15.12 the picker closes by itself when the call leaves media, sending nothing (the call already released the listing) (0.879458ms)
+✖ MSGR-15.12 the page holds no capture API and the style is the ONE theme file using existing tokens only (3.807583ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/call-share-electron.js' imported from <base>/test/call-share.test.mjs
+Did you mean to import "../../dist/main/call-share-electron.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/call-share-electron.js'
+}
+
+Node.js v26.13.1
+✖ test/call-share.test.mjs (66.582541ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 0
+ℹ fail 30
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 133.836625
+
+✖ failing tests:
+
+test at test/call-share-capability.test.mjs:1:1
+✖ test/call-share-capability.test.mjs (73.613167ms)
+  'test failed'
+
+test at test/call-share-chain.test.mjs:1:1
+✖ test/call-share-chain.test.mjs (71.802291ms)
+  'test failed'
+
+test at test/call-share-media.test.mjs:26:1
+✖ MSGR-15.12 protocol: a share reply is exactly {id, kind, state}; gone only as the unsolicited id-0 event, every other word only as an answer (0.800166ms)
+  AssertionError [ERR_ASSERTION]: on
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:27:70)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: null,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-share-media.test.mjs:33:1
+✖ MSGR-15.12 protocol: share posts {on, source, surface} and resolves the host's word; the unsolicited gone reaches the call; a malformed or late share reply terminates the host (0.242334ms)
+  TypeError [Error]: leg.share is not a function
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:35:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/call-share-media.test.mjs:48:1
+✖ MSGR-15.12 protocol: unshare is posted at once behind a request in flight, drops a queued share-on, is never answered, and a stray reply to it terminates the host (0.147084ms)
+  TypeError [Error]: leg.share is not a function
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:51:22)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-media.test.mjs:63:1
+✖ MSGR-15.12 permission: display-capture only while THIS host holds the display grant, from its own main frame; media (video) stays the camera's (0.257375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:67:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-share-media.test.mjs:94:1
+✖ MSGR-15.12 host: the display handler answers the ONE chosen source, once, video only, to the main frame of an authorized host holding the grant (0.503333ms)
+  TypeError [Error]: display is not a function
+      at file://<base>/test/call-share-media.test.mjs:88:62
+      at new Promise (<anonymous>)
+      at Object.handler (file://<base>/test/call-share-media.test.mjs:88:37)
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:96:24)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-media.test.mjs:115:1
+✖ MSGR-15.12 host: a share the page denies or cannot open revokes the grant and the pending source at once; a display share maps to the monitor surface (0.147083ms)
+  TypeError [Error]: h.leg.share is not a function
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:119:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-media.test.mjs:139:1
+✖ MSGR-15.12 realm: the display track replaces the track on the EXISTING video sender: one peer connection, no addTrack / addTransceiver / createOffer / setLocalDescription afterwards (5.856084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      id: 2,
+  +   kind: 'failed',
+  -   kind: 'share',
+  -   state: 'on',
+      v: 'msgr-call-media/1'
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:144:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 'msgr-call-media/1', id: 2, kind: 'failed' },
+    expected: { v: 'msgr-call-media/1', id: 2, kind: 'share', state: 'on' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-share-media.test.mjs:152:1
+✖ MSGR-15.12 realm: a track that is not the chosen source (another surface or another device) is stopped and never sent; a refused permission is denied; no track is left live (1.032625ms)
+  AssertionError [ERR_ASSERTION]: another surface
+  + actual - expected
+  
+  + undefined
+  - 'unavailable'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:156:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'unavailable',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-share-media.test.mjs:166:1
+✖ MSGR-15.12 realm: a share needs a video call and a peer connection: a voice page, a malformed command or a second share answers unavailable and opens nothing (0.719917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'unavailable'
+  
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:169:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'unavailable',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-share-media.test.mjs:179:1
+✖ MSGR-15.12 realm: unshare stops the track (stops 1, ended) and empties the sender with no reply; a second one changes nothing; pagehide stops it too (1.112125ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'stops')
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:185:27)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-media.test.mjs:194:1
+✖ MSGR-15.12 realm: an unshare that overtakes a share still opening makes it stop its own track and answer off; nothing reaches the sender (7.699708ms)
+  Error: timed out waiting for: getDisplayMedia is asked
+      at turns (file://<base>/test/fixtures/calls/media-realm.mjs:21:9)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:198:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-media.test.mjs:205:1
+✖ MSGR-15.12 realm: the shared source disappearing (the track ends) empties the sender and sends the unsolicited gone (0.870166ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'end')
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:208:26)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-media.test.mjs:215:1
+✖ MSGR-15.12 realm: hide / minimize (protect) keeps the share on the sender while the camera stops; and a camera-on while sharing answers unavailable (0.610875ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'stops')
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:220:41)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-media.test.mjs:227:1
+✖ MSGR-15.12 realm: a camera that was on stops only AFTER the share replaced it, with an unsolicited camera off; without a share protect still empties the sender (0.792541ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   0,
+  +   'live',
+  +   false
+  -   1,
+  -   'ended',
+  -   true
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/call-share-media.test.mjs:234:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, 'live', false ],
+    expected: [ 1, 'ended', true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/call-share-protection.test.mjs:1:1
+✖ test/call-share-protection.test.mjs (126.150333ms)
+  'test failed'
+
+test at test/call-share-ui.test.mjs:38:1
+✖ MSGR-15.12 AC1 Share screen is enabled only in a connected video call; in a voice call it is disabled with its reason and nothing is sent however it is pressed (4.566792ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:39:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/call-share-ui.test.mjs:58:1
+✖ MSGR-15.12 AC1 a trusted press opens the picker: ONE listing (aria-busy while it runs), one row per source built with textContent only, focus on the first row; a script-made click opens nothing (1.301542ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:60:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:79:1
+✖ MSGR-15.12 AC1 the preload refuses the listing without the user's own press: window.msgr.invoke(call.shareList / call.share) is rejected, a press on a disabled or already-sharing control opens nothing (1.173916ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:80:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:90:1
+✖ MSGR-15.12 AC1 Cancel and Escape send exactly ONE call.shareStop and start nothing: the picker closes, focus returns to Share screen, no trusted share route is used (0.793ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:91:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:109:1
+✖ MSGR-15.12 AC1 arrow keys move the one Tab stop between the rows (no wrap), Space never scrolls (1.017458ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:110:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:122:1
+✖ MSGR-15.12 AC1 choosing a row sends the trusted share for exactly that ref; the status then drives everything: aria-pressed, the name, the sharing bar, the disabled camera, and the label said once (0.715958ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:123:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:141:1
+✖ MSGR-15.12 AC1 aria-pressed is never the click: a share the leg refuses leaves Share screen unpressed, with its own closed note (0.726209ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:144:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:154:1
+✖ MSGR-15.12 AC1 the listing's own refusals each say why once, open nothing and keep focus on Share screen: denied, unavailable, locked, withheld (0.733292ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:157:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:164:1
+✖ MSGR-15.12 AC1 Stop sharing (the bar's button and the pressed control) is ONE call.shareStop each: the share, the bar and the label end, the camera control is back (0.747625ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:165:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:182:1
+✖ MSGR-15.12 AC2 the source disappearing and a lock each have their own word and note, said once; the call goes on (0.760584ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:183:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:199:1
+✖ MSGR-15.12 the picker closes by itself when the call leaves media, sending nothing (the call already released the listing) (0.879458ms)
+  TypeError [Error]: Cannot set properties of undefined (setting 'dispatchEvent')
+      at loadCallWindowUi (file://<base>/test/fixtures/calls/call-window-ui.mjs:50:127)
+      at async inCall (file://<base>/test/call-share-ui.test.mjs:32:14)
+      at async TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:200:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/call-share-ui.test.mjs:208:1
+✖ MSGR-15.12 the page holds no capture API and the style is the ONE theme file using existing tokens only (3.807583ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(added.includes('.cw-sharing'))
+  
+      at TestContext.<anonymous> (file://<base>/test/call-share-ui.test.mjs:213:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/call-share.test.mjs:1:1
+✖ test/call-share.test.mjs (66.582541ms)
+  'test failed'

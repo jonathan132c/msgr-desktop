@@ -36,9 +36,16 @@ const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v 
 export const hostCameraStates = Object.freeze(['on', 'off', 'denied', 'unavailable'] as const);
 /** MSGR-15.10-DESKTOP: what a host is asked to open (main re-derives each from the MSGR-15.14 selection; raw IDs stay inside the private host). */
 export type HostMedia = Readonly<{ microphone: string; speaker: string; video: boolean }>;
-export type CallMediaEvents = { state(s: MediaState): void; camera?(s: (typeof hostCameraStates)[number]): void; remoteVideo?(on: boolean): void };
+/**
+ * MSGR-15.12-DESKTOP: the share words a host reply may carry. A reply to `share` is on | denied | unavailable (off answers an unshare that nobody
+ * asked for an answer to, so it is never sent); `gone` is ONLY the unsolicited id-0 event: the shared source disappeared and the host already
+ * stopped the track and emptied the sender. The widening is in place (no new protocol name): commands `share {on, source, surface}` (answered by a
+ * `share` {state}) and `unshare` (posted at once, never queued, never answered, like protect).
+ */
+export const hostShareStates = Object.freeze(['on', 'off', 'denied', 'unavailable', 'gone'] as const);
+export type CallMediaEvents = { state(s: MediaState): void; camera?(s: (typeof hostCameraStates)[number]): void; remoteVideo?(on: boolean): void; share?(s: 'gone'): void };
 /** The reply kinds that may arrive unsolicited (id 0) and those that may only answer a request. */
-const eventKinds: readonly string[] = ['state', 'camera', 'video'];
+const eventKinds: readonly string[] = ['state', 'camera', 'video', 'share'];
 
 /** Exactly one of the host's reply shapes, else null. */
 export function callMediaReply(v: unknown): ({ id: number; kind: string } & Record<string, unknown>) | null {
@@ -48,20 +55,25 @@ export function callMediaReply(v: unknown): ({ id: number; kind: string } & Reco
     : v.kind === 'state' ? keys(v, 'id,kind,state,v') && v.id === 0 && (mediaStates as readonly unknown[]).includes(v.state)
     : v.kind === 'camera' ? keys(v, 'id,kind,state,v') && (hostCameraStates as readonly unknown[]).includes(v.state)
     : v.kind === 'video' ? keys(v, 'id,kind,remote,v') && v.id === 0 && typeof v.remote === 'boolean'
+    : v.kind === 'share' ? keys(v, 'id,kind,state,v') && (hostShareStates as readonly unknown[]).includes(v.state) && (v.state === 'gone') === (v.id === 0)
     : v.kind === 'stats' ? keys(v, 'cipher,codec,dtls,energy,id,kind,output,packets,pair,peakHz,v') && short(v.pair) && short(v.dtls) && short(v.cipher)
       && short(v.codec) && short(v.output) && Number.isSafeInteger(v.packets) && Number(v.packets) >= 0 && finite(v.energy) && finite(v.peakHz)
     : false;
-  return ok && (eventKinds.includes(v.kind) ? v.id === 0 || v.kind === 'camera' : v.id !== 0) ? v as { id: number; kind: string } & Record<string, unknown> : null;
+  return ok && (eventKinds.includes(v.kind) ? v.id === 0 || v.kind === 'camera' || v.kind === 'share' : v.id !== 0) ? v as { id: number; kind: string } & Record<string, unknown> : null;
 }
 
 /** The host's own leg (MSGR-15.10-DESKTOP: video and camera commands; the CallLeg the call.ts state machine sees is call-video.ts's wrapper). */
-export type CallMediaLeg = Omit<CallLeg, 'offer' | 'answer' | 'camera' | 'protectCamera' | 'videoArea'> & {
+export type CallMediaLeg = Omit<CallLeg, 'offer' | 'answer' | 'camera' | 'protectCamera' | 'videoArea' | 'share' | 'shareStop'> & {
   offer(iceServers: readonly IceServer[], media?: HostMedia): Promise<LegAnswer>;
   answer(iceServers: readonly IceServer[], sdp: string, media?: HostMedia): Promise<LegAnswer>;
   /** Opens (`on`) the camera `device`, or closes it; replies with the camera state the host reached. */
   camera(on: boolean, device: string): Promise<(typeof hostCameraStates)[number]>;
   /** Stops the camera track and detaches every video sink NOW on the host's side (fire and forget: the channel is ordered). */
   protect(): void;
+  /** MSGR-15.12-DESKTOP: replaces the video sender's track with the chosen display / window (`source` is main's raw id, `surface` the kind it must report). */
+  share(source: string, surface: 'monitor' | 'window'): Promise<(typeof hostShareStates)[number]>;
+  /** MSGR-15.12-DESKTOP: stops the share track and empties the sender NOW (fire and forget, like protect); a queued share-on is dropped. */
+  unshare(): void;
   /** Re-attaches the REMOTE video only (never starts a camera). */
   reveal(): Promise<void>;
   stats(): Promise<CallMediaStats>;
@@ -94,6 +106,7 @@ export function createCallMediaLeg(channel: CallMediaChannel, timer: (fn: () => 
     if (reply.kind === 'state') { events.state(reply.state as MediaState); return; }
     if (reply.kind === 'video') { events.remoteVideo?.(reply.remote as boolean); return; }
     if (reply.kind === 'camera' && reply.id === 0) { events.camera?.(reply.state as (typeof hostCameraStates)[number]); return; }
+    if (reply.kind === 'share' && reply.id === 0) { events.share?.('gone'); return; }
     const p = pending;
     if (!p || reply.id !== p.id || !p.expect.includes(reply.kind)) { fail(); return; }
     p.cancel(); pending = null;
@@ -131,6 +144,13 @@ export function createCallMediaLeg(channel: CallMediaChannel, timer: (fn: () => 
         waiting.splice(waiting.indexOf(w), 1); w.resolve({ kind: 'camera', state: 'unavailable' });
       }
       try { channel.post({ v: callMediaProtocol, id: ++id, command: 'protect' }); } catch { fail(); } },
+    // MSGR-15.12-DESKTOP: the share track replaces the video sender's track (no renegotiation: the SDP never changes); the host verifies the source it got.
+    share: (source: string, surface: 'monitor' | 'window') => request('share', ['share'], { on: true, source: String(source), surface }).then((r) => r.state as (typeof hostShareStates)[number]),
+    // Posted at once and never answered (as protect): the host stops the track on receipt; an opening that finishes afterwards stops itself.
+    unshare: () => {
+      if (dead) return;
+      for (const w of waiting.filter((q) => q.command === 'share')) { waiting.splice(waiting.indexOf(w), 1); w.resolve({ kind: 'share', state: 'unavailable' }); }
+      try { channel.post({ v: callMediaProtocol, id: ++id, command: 'unshare' }); } catch { fail(); } },
     reveal: () => request('reveal', ['done']).then(() => undefined),
     accept: (sdp: string) => request('accept', ['done'], { sdp }).then(() => undefined),
     candidates: (list: readonly CallCandidate[]) => (list.length === 0 || list.length > maxCandidates ? Promise.resolve()

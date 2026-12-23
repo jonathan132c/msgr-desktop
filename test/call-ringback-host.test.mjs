@@ -118,7 +118,7 @@ test('MSGR-15.17 AC4h the Electron host is muted and destroyed synchronously by 
     loadURL: () => new Promise(() => undefined) }; // MSGR-15.10-DESKTOP: the host loads through its webContents (a window's or a video call's view's)
   const win = { webContents: contents, on() {}, isDestroyed: () => destroyed, destroy: () => { destroyed = true; log.push('destroy'); }, loadURL: () => new Promise(() => undefined) };
   const port1 = { postMessage: (v) => posted.push(v), on() {}, start() {}, close: () => log.push('port1.close') };
-  const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onBeforeRequest() {} }, clearStorageData: () => Promise.resolve() };
+  const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDisplayMediaRequestHandler() {}, webRequest: { onBeforeRequest() {} }, clearStorageData: () => Promise.resolve() };
   const runtime = { BrowserWindow: function BrowserWindow() { return win; }, MessageChannelMain: function MessageChannelMain() { return { port1, port2: { close() {} } }; },
     session: { fromPartition: () => session } };
   const leg = createElectronCallMedia(runtime)({ state() {} });

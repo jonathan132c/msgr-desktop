@@ -93,7 +93,7 @@ async function productionHost(options) {
   const port1 = { postMessage: (v) => { posted.push(v.command === 'camera' ? `camera:${v.on}` : v.command);
     if (v.command === 'camera') queueMicrotask(() => receive({ data: { v: callMediaProtocol, id: v.id, kind: 'camera', state: v.on ? 'on' : 'off' } })); },
     on: (name, fn) => { if (name === 'message') receive = fn; }, start() {}, close() {} };
-  const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler: (fn) => { check = fn; }, webRequest: { onBeforeRequest() {} } };
+  const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler: (fn) => { check = fn; }, setDisplayMediaRequestHandler() {}, webRequest: { onBeforeRequest() {} } };
   const runtime = { BrowserWindow: function BrowserWindow() { return win; }, MessageChannelMain: function MessageChannelMain() { return { port1, port2: { close() {} } }; },
     session: { fromPartition: () => session } };
   const { createElectronCallMedia } = await import('../dist/main/call-media-electron.js');

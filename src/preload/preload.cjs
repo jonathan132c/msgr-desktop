@@ -113,6 +113,7 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'groups.addCandidates', 'groups.addMembers',
   'groups.invite', 'groups.inviteSet', 'groups.inviteApproval', 'groups.approve', 'groups.refuse', 'groups.join', 'groups.avatar',
   'call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer', 'call.camera', 'call.switchCamera', 'call.videoArea', 'call.window',
+  'call.shareList', 'call.shareSource', 'call.share', 'call.shareStop',
   'calls.devices', 'calls.device', 'calls.allow', 'calls.choose',
   'screenshots.status', 'screenshots.set',
   'nicknames.status', 'nicknames.set',
@@ -123,7 +124,9 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.
 // MSGR-15.10-DESKTOP: call.camera and call.switchCamera open the camera, so they are reached the same way (call:trusted-camera /
 // call:trusted-switch-camera); call.videoArea only reports a rectangle and rides the ordinary bridge.
-const trustedOnly = Object.freeze(['voice.recordStart', 'call.place', 'call.accept', 'call.camera', 'call.switchCamera']);
+// MSGR-15.12-DESKTOP: call.shareList and call.share open screen capture (the OS consent, then the capture), so they too are off the generic bridge: the
+// workspace window has no listener for them (only the call window's own preload sends call:trusted-share-list / call:trusted-share).
+const trustedOnly = Object.freeze(['voice.recordStart', 'call.place', 'call.accept', 'call.camera', 'call.switchCamera', 'call.shareList', 'call.share']);
 // calls.allow (the OS camera / microphone consent) leaves only on its private route, once, for the kind whose Choose button the
 // user's own trusted click (seen here first, in the capture phase) pressed while its picker was closed, within a second of it.
 let callsGesture = { kind: '', at: 0 };

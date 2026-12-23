@@ -1,7 +1,8 @@
 import type { CallCandidate } from './call-codec.js';
 import type { CallDevices, CallSelection } from './call-devices.js';
-import type { CallMediaEvents, CallMediaLeg, HostMedia, hostCameraStates } from './call-media.js';
-import type { CallLeg, CameraOutcome, IceServer, LegAnswer, LegEvents, VideoArea } from './call.js';
+import type { CallMediaEvents, CallMediaLeg, HostMedia, hostCameraStates, hostShareStates } from './call-media.js';
+import type { CallLeg, CameraOutcome, IceServer, LegAnswer, LegEvents, ShareLegOutcome, VideoArea } from './call.js';
+import type { ShareController } from './call-share.js';
 
 /**
  * MSGR-15.10-DESKTOP, main process only, pure (no electron import): the ONE place a call consumes MSGR-15.14's CallDevices.forCall.
@@ -20,17 +21,39 @@ import type { CallLeg, CameraOutcome, IceServer, LegAnswer, LegEvents, VideoArea
  */
 export type VideoDevices = Pick<CallDevices, 'forCall' | 'deviceId' | 'refOf'>;
 /** The call's media host as call-media-electron.ts builds it: the host leg plus the window-side video it owns. */
-export type HostLeg = CallMediaLeg & { videoArea?(area: VideoArea): void; revealable?(): boolean };
+export type HostLeg = Omit<CallMediaLeg, 'share' | 'unshare'> & { videoArea?(area: VideoArea): void; revealable?(): boolean;
+  /** MSGR-15.12-DESKTOP: the ONE chosen source (main's raw id never leaves main except into this private host), and the stop. */
+  share(choice: ShareChoice): Promise<ShareOutcome>; unshare(): void };
+export type ShareChoice = Readonly<{ id: string; kind: 'display' | 'window'; label: string }>;
+export type ShareOutcome = (typeof hostShareStates)[number];
 export type CallHost = (events: CallMediaEvents, video: boolean) => HostLeg;
 
-export function bindCallMedia(ports: { devices: VideoDevices; host: CallHost }): (events: LegEvents, video?: boolean) => CallLeg {
+/**
+ * MSGR-15.12-DESKTOP: this call's SCREEN SHARE, the one other thing a call owns beyond the camera. `ports.share` is the REQUIRED controller
+ * (call-share.ts; a composition cannot leave the feature dormant): leg.share(ref) resolves the opaque ref in MAIN (take: lock, listing age, own
+ * windows, the MSGR-12.2 decision), refuses a voice call, then hands the one chosen source to the private host, which replaces the video sender's
+ * track (no renegotiation, no wire change). leg.shareStop(why) is synchronous: the host's track is stopped and its grant revoked, the listing and
+ * the held share are released, and the call hears the closed word (`off` explicit, `locked`, `withheld`, `gone`). The host's own `gone` (the shared
+ * window closed) takes the same path. A hide / minimize leaves the share running (not a lock); the camera cannot start while it runs.
+ */
+export function bindCallMedia(ports: { devices: VideoDevices; host: CallHost; share: ShareController }): (events: LegEvents, video?: boolean) => CallLeg {
   return (events: LegEvents, video = false): CallLeg => {
     let host: HostLeg | null = null, held: { dispose(): void } | null = null, ready: (() => void) | null = null, stopped = false, starting = false;
     let cameraId: string | null = null; // the camera this call last had on (or was given): a toggle on goes back to it
     let protects = 0; // every protectCamera(): a camera-on that a protect overtook reports nothing, so the card stays `protected`
     let media: HostMedia = { microphone: '', speaker: '', video };
+    let shares = 0, sharing = false, sharePending = false; // `shares` moves on every share start and stop: a share-on that a stop overtook reports nothing
+    /** Synchronous: the share track stops now (the host first, so nothing keeps capturing), then the controller lets go and the call hears `why`.
+     *  A lock or the policy with NO share running (or starting) changes nothing the card shows: only an explicit Stop / Cancel (`off`) and `gone` always report. */
+    function shareStop(why: 'off' | 'locked' | 'withheld' | 'gone'): void {
+      const was = sharing || sharePending;
+      shares++; sharing = false; sharePending = false;
+      try { host?.unshare(); } finally { ports.share.release(); }
+      if (was || why === 'off' || why === 'gone') events.share?.(why, '');
+    }
     const hostEvents: CallMediaEvents = { state: (s) => events.state(s),
-      camera: (s: (typeof hostCameraStates)[number]) => { if (video) events.camera?.(s, ''); }, remoteVideo: (on) => { if (video) events.remoteVideo?.(on); } };
+      camera: (s: (typeof hostCameraStates)[number]) => { if (video) events.camera?.(s, ''); }, remoteVideo: (on) => { if (video) events.remoteVideo?.(on); },
+      share: () => { if (video && !stopped) shareStop('gone'); } };
     /** The leg's devices, once: forCall's selection, the host opened with it. null = the microphone is OFF. */
     async function open(): Promise<HostLeg | null> {
       if (stopped || starting || host || held) throw new Error('call media busy');
@@ -78,6 +101,7 @@ export function bindCallMedia(ports: { devices: VideoDevices; host: CallHost }):
       async camera(on: boolean, ref?: string): Promise<CameraOutcome> {
         const h = host;
         if (!video || stopped || !h) return null;
+        if (on && sharing) return null; // the share owns the video sender while it runs
         if (!on) { await h.camera(false, ''); return { state: 'off', ref: '' }; }
         const id = ref === undefined ? cameraId : ports.devices.deviceId('camera', ref);
         if (id === null || id === '') return null; // no camera was chosen, or the ref is not a camera listed now: nothing is tried
@@ -90,11 +114,31 @@ export function bindCallMedia(ports: { devices: VideoDevices; host: CallHost }):
         return { state, ref: state === 'on' ? ports.devices.refOf('camera', id) : '' };
       },
       protectCamera,
+      async share(ref: string): Promise<ShareLegOutcome> {
+        const h = host;
+        if (!video || stopped || !h || sharing) return { state: 'unavailable', label: '' }; // a voice call has no video sender to carry a share
+        const taken = ports.share.take(ref);
+        if (taken.state !== 'ok') return { state: taken.state, label: '' };
+        const mine = ++shares;
+        sharePending = true;
+        let outcome: ShareOutcome = 'unavailable';
+        try { outcome = await h.share({ id: taken.id, kind: taken.kind, label: taken.label }); } catch { outcome = 'unavailable'; }
+        if (stopped || mine !== shares) return { state: 'unavailable', label: '' }; // a stop, a lock or a newer share overtook it: that path already released everything
+        sharePending = false;
+        if (outcome === 'on') { sharing = true; return { state: 'on', label: taken.label }; }
+        try { h.unshare(); } finally { ports.share.release(); }
+        return { state: outcome === 'denied' ? 'denied' : 'unavailable', label: '' };
+      },
+      shareStop,
       videoArea: (area: VideoArea) => { if (video && !stopped) host?.videoArea?.(area); },
       stop(): void {
         if (stopped) return;
-        stopped = true;
+        const shared = sharing || sharePending;
+        stopped = true; shares++; sharing = false; sharePending = false;
         const h = host, d = held; host = null; held = null;
+        // A running (or starting) share's track is stopped by the page itself first (End call, unlink, the peer's hangup), so its release never rests on
+        // the renderer crash alone; then the listing and any held share go: a stopped call keeps nothing capturable.
+        try { if (shared) h?.unshare(); } finally { ports.share.release(); }
         try { h?.stop(); } finally { try { d?.dispose(); } catch { /* the devices are released either way */ } }
       },
     });

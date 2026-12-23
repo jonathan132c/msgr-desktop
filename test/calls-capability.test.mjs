@@ -14,14 +14,14 @@ import { assertPreloadRun, assertRegistryRun } from './capability-pin.mjs';
 
 const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
 const channels = ['call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer'];
-const idleView = { video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'none', withheld: false, withheldNote: '' }; // MSGR-16.3-DESKTOP: `withheld` / `withheldNote` are REQUIRED too // MSGR-15.11-DESKTOP: `window` is REQUIRED
+const idleView = { video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'none', withheld: false, withheldNote: '', share: 'off', shareLabel: '' }; // MSGR-16.3-DESKTOP: `withheld` / `withheldNote` are REQUIRED too // MSGR-15.12-DESKTOP: so are `share` / `shareLabel` // MSGR-15.11-DESKTOP: `window` is REQUIRED
 const fakeCall = (view) => ({ view: () => ({ ringback: false, ...idleView, ...view }), place: async () => true, accept: async () => true, end: () => true, mute: async () => true });
 // call.place / call.accept open the microphone: only the preload's trusted route sets trustedCall (bindWorkspaceCapabilities).
 const dispatch = (handlers, channel, payload, trustedCall = true) => dispatchCapability(handlers, { senderUrl: entry, entrypoint: entry, channel, payload, trustedCall });
 
 test('MSGR-15.9 the registry\'s call channels: exact shapes, no secret-shaped field, no field containing "pin"', () => {
   assert.deepEqual(channels.map((c) => [c, Object.keys(capabilities[c].request), Object.keys(capabilities[c].response)]), [
-    ['call.status', [], ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef', 'window', 'withheld', 'withheldNote']],
+    ['call.status', [], ['schemaVersion', 'state', 'reason', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef', 'window', 'withheld', 'withheldNote', 'share', 'shareLabel']],
     ['call.place', ['ref', 'video'], ['schemaVersion', 'placed', 'state']],
     ['call.accept', [], ['schemaVersion', 'accepted', 'state']],
     ['call.end', [], ['schemaVersion', 'done', 'state']],

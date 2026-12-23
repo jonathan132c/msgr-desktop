@@ -46,7 +46,7 @@ function harness({ radius = true, current = 'call' } = {}) {
   const view = { webContents: contents, setBounds: (b) => { ops.push(['setBounds', b]); }, setVisible: (v) => { ops.push(['setVisible', v]); } };
   if (radius) view.setBorderRadius = (r) => { ops.push(['setBorderRadius', r]); };
   const port = { postMessage() {}, on() {}, start() {}, close() {} };
-  const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onBeforeRequest() {} } };
+  const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDisplayMediaRequestHandler() {}, webRequest: { onBeforeRequest() {} } };
   const runtime = { BrowserWindow: function BrowserWindow() { throw new Error('a video call hosts a view, never a window'); }, WebContentsView: function WebContentsView() { return view; },
     MessageChannelMain: function MessageChannelMain() { return { port1: port, port2: { close() {} } }; }, session: { fromPartition: () => session } };
   const state = { window: current === 'call' ? callWin : current === 'workspace' ? workspaceWin : null };

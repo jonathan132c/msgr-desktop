@@ -108,7 +108,7 @@ test('MSGR-11.269 N2 (declined) lockedMessage builds no chat list while nothing 
   try {
     const builds = { count: 0 };
     const chats = () => Object.freeze({ ...f.h.chats, members: () => { builds.count++; return f.h.chats.members(); }, rows: () => { builds.count++; return f.h.chats.rows(); } });
-    const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => 'linux', window: () => null, app: { version: '0.0.0-test' }, chats, search: () => f.h.search,
+    const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => 'linux', window: () => null, app: { version: '0.0.0-test' }, capturing: () => false, chats, search: () => f.h.search,
       lane: () => f.messages.pinLane(), emit: (event) => f.h.account.emit(event), exclusive: (work) => f.h.sync.exclusive(work), groups: () => ({ info: () => null }),
       now: () => f.h.clock.now, client: () => null });
     for (let i = 0; i < 3; i++) assert.equal(shots.lockedMessage(messageRef), false);
@@ -279,7 +279,7 @@ function counted(f, platform) {
   const count = { lookups: 0, builds: 0 }, window = { calls: [], isDestroyed: () => false, setContentProtection(on) { window.calls.push(on); } };
   const chats = () => Object.freeze({ ...f.h.chats, listedChat: (ref) => { count.lookups++; return f.h.chats.listedChat(ref); },
     members: () => { count.builds++; return f.h.chats.members(); }, rows: () => { count.builds++; return f.h.chats.rows(); } });
-  const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => platform, window: () => window, app: { version: '0.0.0-test' }, ...certifiedForPlatform(platform), chats, search: () => f.h.search,
+  const shots = composeScreenshots({ store: () => f.h.store(), context: () => f.h.context(), platform: () => platform, window: () => window, app: { version: '0.0.0-test' }, ...certifiedForPlatform(platform), capturing: () => false, chats, search: () => f.h.search,
     lane: () => f.messages.pinLane(), emit: (event) => f.h.account.emit(event), exclusive: (work) => f.h.sync.exclusive(work), groups: () => ({ info: () => null }),
     now: () => f.h.clock.now, client: () => null });
   const call = direct(shots.boundary);

@@ -15,15 +15,28 @@ export async function within(promise, name, ms = 3000) {
   try { return await Promise.race([promise, new Promise((_r, reject) => { timeout = setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms); timeout.unref(); })]); }
   finally { clearTimeout(timeout); }
 }
+/** Waits on a signal by turns of the event loop, BOUNDED (a loop that never ends would keep a failing run alive): resolves when `condition()` holds, else rejects naming it. */
+export async function turns(condition, name, limit = 400) {
+  for (let turn = 0; turn < limit; turn++) { if (condition()) return; await new Promise((resolve) => setImmediate(resolve)); }
+  throw new Error(`timed out waiting for: ${name}`);
+}
 export const domError = (name) => Object.assign(new Error(name), { name });
 
-export async function loadMediaHost({ devices = {}, sinkFails = false } = {}) {
+// MSGR-15.12-DESKTOP: screen share. `display` is the scripted answer of navigator.mediaDevices.getDisplayMedia: a function (constraints) -> {deviceId, surface}
+// (a display track that reports them), an Error to throw, or a promise of either; absent = a NotAllowedError (nothing was granted). `localSdp` (a string or a
+// function) is what the fake peer connection's createOffer / createAnswer answer, so a test that runs the PRODUCTION call state machine over this realm gets a
+// description that passes call.ts's secureSdp / relay check. `connect()` moves the fake peer connection to `connected` as Chromium would, and `deliver(value)` is
+// main's side of the private port (the chain fixture bridges main's MessageChannelMain port to it); `posted` hooks see every message the page posts.
+export async function loadMediaHost({ devices = {}, sinkFails = false, localSdp = null, display = null } = {}) {
   const source = await readFile(new URL('../../../src/renderer/call-media.js', import.meta.url), 'utf8');
   const log = [];
   const listeners = {};
-  const track = (kind, deviceId) => {
-    const t = { kind, id: `${kind}-${deviceId}`, deviceId, readyState: 'live', stops: 0, enabled: true, muted: false, onended: null, onmute: null, onunmute: null,
-      getSettings: () => ({ deviceId: t.reportedId ?? deviceId }), stop() { t.stops++; t.readyState = 'ended'; log.push(['stop', t.id]); } };
+  const track = (kind, deviceId, surface) => {
+    const t = { kind, id: `${kind}-${deviceId}`, deviceId, displaySurface: surface, readyState: 'live', stops: 0, enabled: true, muted: false, onended: null, onmute: null, onunmute: null,
+      getSettings: () => ({ deviceId: t.reportedId ?? deviceId, ...(t.reportedSurface ?? t.displaySurface ? { displaySurface: t.reportedSurface ?? t.displaySurface } : {}) }),
+      stop() { t.stops++; t.readyState = 'ended'; log.push(['stop', t.id]); },
+      /** The platform ends a track on its own (the shared window closed, a device unplugged): `ended` fires and the script hears it. */
+      end() { if (t.readyState === 'live') { t.readyState = 'ended'; t.onended?.(); } } };
     return t;
   };
   const stream = (tracks) => ({ getTracks: () => tracks, getAudioTracks: () => tracks.filter((t) => t.kind === 'audio'), getVideoTracks: () => tracks.filter((t) => t.kind === 'video') });
@@ -49,9 +62,9 @@ export async function loadMediaHost({ devices = {}, sinkFails = false } = {}) {
       if (/m=video/.test(d.sdp ?? '')) this.offered = { direction: 'recvonly', receiver: { track: { kind: 'video' } }, sender: makeSender() };
     }
     getTransceivers() { return this.offered ? [this.offered] : []; }
-    async createOffer() { return { sdp: this.transceivers.length ? 'v=0\r\nm=audio\r\nm=video\r\n' : 'v=0\r\nm=audio\r\n' }; }
-    async createAnswer() { return { sdp: this.offered ? `v=0\r\nanswer\r\nm=video ${this.offered.direction}\r\n` : 'v=0\r\nanswer\r\n' }; }
-    async setLocalDescription(d) { this.localDescription = d; }
+    async createOffer() { return { sdp: localSdp ? (typeof localSdp === 'function' ? localSdp() : localSdp) : this.transceivers.length ? 'v=0\r\nm=audio\r\nm=video\r\n' : 'v=0\r\nm=audio\r\n' }; }
+    async createAnswer() { return { sdp: localSdp ? (typeof localSdp === 'function' ? localSdp() : localSdp) : this.offered ? `v=0\r\nanswer\r\nm=video ${this.offered.direction}\r\n` : 'v=0\r\nanswer\r\n' }; }
+    async setLocalDescription(d) { this.localDescription = d; this.localCalls = (this.localCalls ?? 0) + 1; }
     addEventListener() {}
     async addIceCandidate() {}
     async getStats() { return new Map(); }
@@ -89,32 +102,49 @@ export async function loadMediaHost({ devices = {}, sinkFails = false } = {}) {
     return stream([t]);
   };
   const created = [];
+  // getDisplayMedia: one call per share; the scripted `display` answers it (the chain fixture routes it through the session's display handler).
+  const displayRequests = [], displayTracks = [];
+  const getDisplayMedia = async (constraints) => {
+    displayRequests.push(structuredClone(constraints));
+    log.push(['getDisplayMedia', JSON.stringify(constraints)]);
+    const answer = display ? await display(constraints) : domError('NotAllowedError');
+    if (answer instanceof Error) throw answer;
+    const t = track('video', answer.deviceId, answer.surface);
+    created.push(t); displayTracks.push(t);
+    return stream([t]);
+  };
   const window = { addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); } };
   window.self = window;
-  const context = vm.createContext({ window, document, navigator: { mediaDevices: { getUserMedia } }, RTCPeerConnection, MediaStream,
+  const context = vm.createContext({ window, document, navigator: { mediaDevices: { getUserMedia, getDisplayMedia } }, RTCPeerConnection, MediaStream,
     AudioContext: class { constructor() { this.sampleRate = 48000; } resume() { return Promise.resolve(); } createAnalyser() { return { fftSize: 0, frequencyBinCount: 1 }; } createMediaStreamSource() { return { connect() {} }; } },
     setTimeout, clearTimeout, Float32Array, Map, structuredClone });
   vm.runInContext(source, context, { filename: 'call-media.js' });
 
   // The private port: main's requests in, the host's replies out.
-  const posted = [], waiting = new Map();
+  const posted = [], waiting = new Map(), hooks = [];
   const port = { onmessage: null, start() {}, postMessage: (raw) => {
     const value = JSON.parse(JSON.stringify(raw)); // a plain object of THIS realm, as a structured clone arrives in main
     posted.push(value);
     if (value.id > 0) { waiting.get(value.id)?.(value); waiting.delete(value.id); }
+    for (const fn of hooks) fn(value);
   } };
   for (const fn of listeners.message ?? []) fn({ source: window, data: 'msgr-call-port/1', ports: [port] });
   let id = 0;
   /** One request as main posts it; resolves with the reply to that id (a `protect` is never answered: it resolves at once). */
   const send = (command, fields = {}) => {
     const requestId = ++id;
-    const reply = command === 'protect' ? Promise.resolve(null) : new Promise((resolve) => waiting.set(requestId, resolve));
+    const reply = command === 'protect' || command === 'unshare' ? Promise.resolve(null) : new Promise((resolve) => waiting.set(requestId, resolve));
     port.onmessage({ data: { v: protocol, id: requestId, command, ...fields } });
     return within(reply, `the reply to ${command}`);
   };
   /** The next unsolicited (id 0) message of a kind, or an already posted one. */
   const event = (kind) => within((async () => { for (let turn = 0; turn < 200; turn++) { const hit = posted.filter((m) => m.id === 0 && m.kind === kind).at(-1); if (hit) return hit; await new Promise((r) => setImmediate(r)); } throw new Error(`no ${kind} event`); })(), `the ${kind} event`);
   const gate = (idOfCamera) => { let release; const g = { id: idOfCamera, open: false, promise: new Promise((resolve) => { release = resolve; }), release: () => { g.open = true; release(); } }; gates.push(g); return g; };
-  return { send, event, posted, log, requests, created, byId, document, window, listeners, senders, RTCPeerConnection, gate, track, stream, element,
+  /** Main's side of the private port, as a structured clone: the page's onmessage hears it. */
+  const deliver = (value) => port.onmessage({ data: JSON.parse(JSON.stringify(value)) });
+  /** Chromium moves the peer connection to `connected`: the page's onconnectionstatechange hears it. */
+  const connect = () => { const pc = RTCPeerConnection.last; pc.connectionState = 'connected'; pc.onconnectionstatechange?.(); };
+  return { send, event, posted, log, requests, created, byId, document, window, listeners, senders, RTCPeerConnection, gate, track, stream, element, port, hooks, deliver, connect,
+    displayRequests, displayTracks,
     emitWindow: (type, e = {}) => { for (const fn of listeners[type] ?? []) fn(e); } };
 }

@@ -1,4 +1,5 @@
 import { relayCandidates, secureSdp, type CallCandidate, type CallDocument, type TurnCredential } from './call-codec.js';
+import type { shareStates } from './call-security.js';
 
 /**
  * MSGR-15.9-DESKTOP: one independent 1:1 voice call at a time, main process only, a pure state machine over injected ports
@@ -55,8 +56,12 @@ export type CallEndReason = typeof callEndReasons[number];
 export type IceServer = Readonly<{ urls: readonly string[]; username: string; credential: string }>;
 export type LegAnswer = Readonly<{ kind: 'sdp'; sdp: string } | { kind: 'denied' } | { kind: 'off' }>;
 export type MediaState = 'connected' | 'disconnected' | 'failed';
-/** What a leg tells the call between requests (MSGR-15.10-DESKTOP: the camera and the peer's video are unsolicited). */
-export type LegEvents = { state(s: MediaState): void; camera?(s: CameraState, ref: string): void; remoteVideo?(on: boolean): void };
+/** MSGR-15.12-DESKTOP: the screen share of a video call as the card shows it (call-security.ts shareStates, the one closed list). */
+export type ShareWord = (typeof shareStates)[number];
+/** What a share start came to: the closed word and, only for `on`, the chosen source's bounded label (the picker's own words). */
+export type ShareLegOutcome = Readonly<{ state: 'on' | 'denied' | 'unavailable' | 'locked' | 'withheld'; label: string }>;
+/** What a leg tells the call between requests (MSGR-15.10-DESKTOP: the camera and the peer's video are unsolicited; MSGR-15.12: the share ending is too). */
+export type LegEvents = { state(s: MediaState): void; camera?(s: CameraState, ref: string): void; remoteVideo?(on: boolean): void; share?(s: ShareWord, label: string): void };
 /** The private media host of ONE call (call-media.ts over call-media-electron.ts): relay-only, DTLS-SRTP, Opus (+ video). */
 export interface CallLeg {
   offer(iceServers: readonly IceServer[]): Promise<LegAnswer>;
@@ -70,6 +75,10 @@ export interface CallLeg {
   protectCamera?(): void;
   /** MSGR-15.10-DESKTOP: the region of the workspace window the video shows in (a reported rectangle, never a path or a frame). */
   videoArea?(area: VideoArea): void;
+  /** MSGR-15.12-DESKTOP, video calls only: share the listed source `ref` (resolved in main); the answer is a closed word and the source's label. */
+  share?(ref: string): Promise<ShareLegOutcome>;
+  /** MSGR-15.12-DESKTOP, synchronous: the share track stops, the listing is released and the call hears `why` (off = an explicit Stop or Cancel). */
+  shareStop?(why: 'off' | 'locked' | 'withheld' | 'gone'): void;
   /** MSGR-15.17-DESKTOP: starts / stops the outgoing ringback tone; resolves once the host did, rejects when it refused. */
   ringback(on: boolean): Promise<void>;
   /** Synchronous: the host is gone (process destroyed) when it returns. */
@@ -103,7 +112,7 @@ export interface CallPorts {
   media(events: LegEvents, video?: boolean): CallLeg;
 }
 export type CallView = Readonly<{ state: CallState; reason: CallEndReason | ''; peerRef: string; incoming: boolean; muted: boolean; ringback: boolean; revision: number;
-  video: boolean; camera: CameraState; remoteVideo: boolean; cameraRef: string }>;
+  video: boolean; camera: CameraState; remoteVideo: boolean; cameraRef: string; share: ShareWord; shareLabel: string }>;
 export interface Call {
   view(): CallView;
   /** `options.video` places a video call (MSGR-15.10: call-boundary.ts passes call.place's `video`); ringback never reads it. */
@@ -121,6 +130,12 @@ export interface Call {
   switchCamera(ref: string): Promise<boolean>;
   /** MSGR-15.10-DESKTOP: where the workspace shows the video (ignored for a voice call). */
   videoArea(area: VideoArea): boolean;
+  /** MSGR-15.12-DESKTOP: share the source `ref` of the listing the user just chose from (video calls, in media); true only when the share is on. */
+  share(ref: string): Promise<boolean>;
+  /** MSGR-15.12-DESKTOP: an explicit Stop sharing, or Cancel of the picker: the share (or the pending listing) ends, `off`. True when a call leg took it. */
+  shareStop(): boolean;
+  /** MSGR-15.12-DESKTOP, synchronous: a lock or the MSGR-12.2 policy ends the share now (`locked` / `withheld`); nothing changes when no share was running. */
+  protectShare(why: 'locked' | 'withheld'): void;
   received(aci: string, doc: CallDocument, sentAt: number): void;
   /** Unlink / revocation / idle expiry / wipe: the host destroyed synchronously, ended(unlinked), nothing sent. */
   unlinked(): void;
@@ -137,6 +152,7 @@ const inMedia = new Set<CallState>(['connecting', 'in-call', 'signaling-reconnec
 export function createCall(ports: CallPorts): Call {
   let state: CallState = 'idle', reason: CallEndReason | '' = '', peerRef = '', aci = '', callId = '', incoming = false, video = false, muted = false, ringback = false, ringbackWanted = false;
   let camera: CameraState = 'off', remoteVideo = false, cameraRef = '';
+  let share: ShareWord = 'off', shareLabel = '', shareSeq = 0; // MSGR-15.12-DESKTOP: shareSeq moves on every share end / event: a start that one overtook reports nothing
   let recordable = false, accepted = false, connectedAt: number | null = null, startedAt = 0; // MSGR-15.15-DESKTOP: the history record of the current call
   let revision = 0, generation = 0, offerSdp: string | null = null, leg: CallLeg | null = null, mediaUp = false;
   let cancelTimer: (() => void) | null = null, remote: CallCandidate[] = [], applying = false;
@@ -202,19 +218,22 @@ export function createCall(ports: CallPorts): Call {
     record(why);
     if (notify && aci && callId) void step(notify === 'timeout' ? { type: 'hangup', reason: 'timeout' } : { type: 'hangup' });
     generation++; clearTimer(); dropLeg(); offerSdp = null; muted = false; remote = []; busied.clear(); ringbackWanted = false; ringback = false;
-    camera = 'off'; remoteVideo = false; cameraRef = '';
+    camera = 'off'; remoteVideo = false; cameraRef = ''; share = 'off'; shareLabel = ''; shareSeq++; // dropLeg() above released the share (leg.stop)
     set('ended', why);
   };
   const iceServers = (t: TurnCredential): IceServer[] => [{ urls: t.uris, username: t.username, credential: t.password }];
   /** The camera as the leg reports it; a change moves the revision once. A camera event never ends a call. */
   const setCamera = (next: CameraState, ref: string) => { if (next !== camera || ref !== cameraRef) { camera = next; cameraRef = next === 'on' ? ref : ''; bump(); } };
+  /** The share as the leg reports it; a change moves the revision once. A share event never ends a call. */
+  const setShare = (next: ShareWord, label: string) => { const l = next === 'on' ? label : ''; if (next !== share || l !== shareLabel) { share = next; shareLabel = l; bump(); } };
   const legEvents = (g: number): LegEvents => ({ state: (s: MediaState) => {
     if (g !== generation || !leg) return;
     if (s === 'failed') { finish('failed-media', 'hangup'); return; }
     mediaUp = s === 'connected';
     settle();
   }, camera: (s, ref) => { if (g === generation && leg && video) setCamera(s, ref); },
-  remoteVideo: (on) => { if (g === generation && leg && video && on !== remoteVideo) { remoteVideo = on; bump(); } } });
+  remoteVideo: (on) => { if (g === generation && leg && video && on !== remoteVideo) { remoteVideo = on; bump(); } },
+  share: (s, label) => { if (g === generation && leg && video) { shareSeq++; setShare(s, label); } } });
   /** A video call's camera starts on its own once the descriptions are exchanged; a refusal is the card's state, never the call's end. */
   const startCamera = (g: number) => {
     const l = leg;
@@ -252,7 +271,7 @@ export function createCall(ports: CallPorts): Call {
 
   const api: Call = Object.freeze({
     view:(): CallView => Object.freeze({ state: state === 'idle' && !ports.linked() ? 'unlinked' : state, reason, peerRef, incoming, muted, ringback, revision,
-      video, camera, remoteVideo, cameraRef }),
+      video, camera, remoteVideo, cameraRef, share, shareLabel }),
     async place(rowRef: string, options?: { video?: boolean }): Promise<boolean> {
       if (!(idleLike() || (retryable.has(state) && !incoming)) || !ports.linked()) return false;
       const to = ports.peer(rowRef);
@@ -260,7 +279,7 @@ export function createCall(ports: CallPorts): Call {
       generation++; clearTimer(); dropLeg();
       const g = generation;
       peerRef = rowRef; aci = to; callId = ports.uuid(); incoming = false; video = options?.video === true; muted = false; offerSdp = null; reason = ''; remote = [];
-      ringbackWanted = false; ringback = false; camera = 'off'; remoteVideo = false; cameraRef = '';
+      ringbackWanted = false; ringback = false; camera = 'off'; remoteVideo = false; cameraRef = ''; share = 'off'; shareLabel = ''; shareSeq++;
       recordable = false; accepted = false; connectedAt = null;
       const sdp = await describe(g, null);
       if (sdp === null || g !== generation) return false;
@@ -302,7 +321,7 @@ export function createCall(ports: CallPorts): Call {
     },
     async camera(on: boolean): Promise<boolean> {
       const l = leg, g = generation;
-      if (!video || !l?.camera || !inMedia.has(state)) return false;
+      if (!video || !l?.camera || !inMedia.has(state) || share === 'on') return false; // MSGR-15.12: the share owns the video sender while it runs
       let outcome: CameraOutcome;
       try { outcome = await l.camera(on === true); } catch { outcome = { state: 'unavailable', ref: '' }; }
       if (g !== generation || leg !== l) return false;
@@ -311,7 +330,7 @@ export function createCall(ports: CallPorts): Call {
     },
     async switchCamera(ref: string): Promise<boolean> {
       const l = leg, g = generation;
-      if (!video || !l?.camera || !inMedia.has(state) || typeof ref !== 'string') return false;
+      if (!video || !l?.camera || !inMedia.has(state) || typeof ref !== 'string' || share === 'on') return false;
       let outcome: CameraOutcome = null;
       try { outcome = await l.camera(true, ref); } catch { outcome = null; }
       if (g !== generation || leg !== l || !outcome || outcome.state !== 'on') return false; // a failed switch keeps the old camera and its state
@@ -322,6 +341,30 @@ export function createCall(ports: CallPorts): Call {
       if (!video || !leg?.videoArea || !inMedia.has(state)) return false;
       leg.videoArea(area);
       return true;
+    },
+    async share(ref: string): Promise<boolean> {
+      const l = leg, g = generation;
+      if (!video || !l?.share || !inMedia.has(state) || typeof ref !== 'string' || share === 'on') return false;
+      const seq = ++shareSeq;
+      let outcome: ShareLegOutcome;
+      try { outcome = await l.share(ref); } catch { outcome = { state: 'unavailable', label: '' }; }
+      if (g !== generation || leg !== l || seq !== shareSeq) return false; // the call ended, or a Stop / lock / `gone` overtook this start
+      setShare(outcome.state, outcome.label);
+      return outcome.state === 'on';
+    },
+    shareStop(): boolean {
+      const l = leg;
+      if (!video || !l?.shareStop) return false;
+      shareSeq++;
+      try { l.shareStop('off'); } catch { /* the host is gone either way */ }
+      setShare('off', '');
+      return true;
+    },
+    protectShare(why: 'locked' | 'withheld'): void {
+      const l = leg;
+      if (!video || !l?.shareStop) return;
+      shareSeq++;
+      try { l.shareStop(why); } catch { /* the host is gone either way */ }
     },
     received(from: string, doc: CallDocument, sentAt: number): void {
       if (doc.type === 'offer') {
@@ -344,6 +387,7 @@ export function createCall(ports: CallPorts): Call {
         if (!ref) return;
         generation++; clearTimer(); dropLeg();
         peerRef = ref; aci = from; callId = doc.callId; incoming = true; video = doc.video; muted = false; offerSdp = doc.sdp ?? null; reason = ''; remote = [];
+        share = 'off'; shareLabel = ''; shareSeq++;
         recordable = true; accepted = false; connectedAt = null; startedAt = sentAt;
         set('ringing');
         arm(offerTimeoutMs, () => finish('timeout'));

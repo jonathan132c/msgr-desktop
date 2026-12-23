@@ -19,6 +19,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dragSelfView } from '../layout/call-video.mjs';
+import { inertShare } from '../fixtures/calls/share-ports.mjs';
 import { fakeDeviceFailure, toneReadable } from './evidence.mjs';
 import { checksFrom, command, reportName, reportsDir, requiredChecks, ticket, verdict, windowSize } from './video-evidence.mjs';
 import { startTurn } from './turn-fixture.mjs';
@@ -107,7 +108,7 @@ async function childMain() {
         media: bindCallMedia({ devices: devices(self), host: (events, video) => {
           const before = new Set(webContents.getAllWebContents()), leg = hosts[self](events, video);
           legs[self].push(leg); wcs[self].push(webContents.getAllWebContents().find((w) => !before.has(w))); return leg;
-        } }) });
+        }, share: inertShare() }) }); // MSGR-15.12-DESKTOP: the REQUIRED share port; this launcher shares nothing (npm run call:share does)
       machines.a = make('a', 'b'); machines.b = make('b', 'a');
       return { a: machines.a, b: machines.b, wcs, legs, held, sent };
     };

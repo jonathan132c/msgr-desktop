@@ -15,7 +15,7 @@ import { callId, hangupDoc, member, offer, peerAci, ringRig, rowRef, secondCallI
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const types = (rig) => rig.sent.map((s) => s.doc.type);
 const ring = (rig, extra) => rig.call.received(peerAci, offer(extra), rig.clock.now);
-const viewKeys = ['state', 'reason', 'peerRef', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef'];
+const viewKeys = ['state', 'reason', 'peerRef', 'incoming', 'muted', 'ringback', 'revision', 'video', 'camera', 'remoteVideo', 'cameraRef', 'share', 'shareLabel']; // MSGR-15.12-DESKTOP widened CallView with the share word and its label (never a ring token)
 
 test('MSGR-15.13 AC1a a ring while the workspace window is shown and focused is the card alone: no OS notification, the call is ringing and incoming', async () => {
   const rig = await ringRig({ window: 'focused' });
@@ -346,7 +346,8 @@ test('MSGR-15.13 R2 CallView, the state words and the call.* channels are unchan
   assert.deepEqual([...callStates], ['unlinked', 'idle', 'fetching-relay', 'relay-unavailable', 'requesting-mic', 'mic-denied', 'mic-off', 'calling', 'ringing', 'connecting', 'in-call', 'signaling-reconnecting', 'ended']);
   const names = Object.keys(capabilities).filter((c) => c.startsWith('call.')).sort();
   // MSGR-15.11-DESKTOP added call.window (the call window's show / Back to chat); the ring itself still adds no channel.
-  assert.deepEqual(names, ['call.accept', 'call.camera', 'call.end', 'call.mute', 'call.peer', 'call.place', 'call.status', 'call.switchCamera', 'call.videoArea', 'call.window']);
+  // MSGR-15.12-DESKTOP added the four share channels (call.share, call.shareList, call.shareSource, call.shareStop); the ring itself still adds none.
+  assert.deepEqual(names, ['call.accept', 'call.camera', 'call.end', 'call.mute', 'call.peer', 'call.place', 'call.share', 'call.shareList', 'call.shareSource', 'call.shareStop', 'call.status', 'call.switchCamera', 'call.videoArea', 'call.window']);
 });
 
 test('MSGR-15.13 R8 closing the window during a connected call still hangs up exactly once', async () => {
