@@ -46,7 +46,7 @@ function harness({ radius = true, current = 'call' } = {}) {
   const view = { webContents: contents, setBounds: (b) => { ops.push(['setBounds', b]); }, setVisible: (v) => { ops.push(['setVisible', v]); } };
   if (radius) view.setBorderRadius = (r) => { ops.push(['setBorderRadius', r]); };
   const port = { postMessage() {}, on() {}, start() {}, close() {} };
-  const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onBeforeRequest() {} } };
+  const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDisplayMediaRequestHandler() {}, webRequest: { onBeforeRequest() {} } };
   const runtime = { BrowserWindow: function BrowserWindow() { throw new Error('a video call hosts a view, never a window'); }, WebContentsView: function WebContentsView() { return view; },
     MessageChannelMain: function MessageChannelMain() { return { port1: port, port2: { close() {} } }; }, session: { fromPartition: () => session } };
   const state = { window: current === 'call' ? callWin : current === 'workspace' ? workspaceWin : null };
@@ -131,7 +131,7 @@ test('MSGR-11.282 N2e the reason the corners are cut is recorded at .call-video-
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Nits 3 and 4: the camera chooser of BOTH pages, over the shipped markup and preloads, its bridge answered by a scripted fake.
 const status = (over = {}) => ({ schemaVersion: 1, state: 'in-call', reason: '', peerRef: '', incoming: false, muted: false, revision: 7, video: true, camera: 'on',
-  remoteVideo: true, cameraRef: refOf(2), window: 'none', ...over });
+  remoteVideo: true, cameraRef: refOf(2), window: 'none', withheld: false, withheldNote: '', ...over });
 function bridge({ allow = 'ok', cameraState = 'ready', cameras = 2, found = true, devices = 'ok' } = {}) {
   const st = { status: status(), allows: [], devices: 0 };
   st.invoke = async (channel, payload) => {

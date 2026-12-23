@@ -5,16 +5,24 @@
 // state line is said ONCE in #call-live. Mute microphone (ONE call.mute per activation; aria-pressed comes from the status, never the click),
 // Leave (ONE call.end per activation: a live call's single sealed hangup, an ended call's dismissal, which closes this window) and Back to chat
 // (call.window {action: 'chat'}: the call goes on) are ordinary bridge calls; the camera toggle, its Choose camera list and the camera
-// consent are the preload's trusted listeners (call-window.cjs), whose `call-trusted` event re-reads here. Share screen (MSGR-15.12-DESKTOP's)
-// and Raise hand (no one-to-one wire form) are rendered disabled: this file attaches NO handler to either button, so nothing
-// pretends to start. The video area's rectangle is REPORTED (call.videoArea) while a video call is connected; the private media host's view is
+// consent are the preload's trusted listeners (call-window.cjs), whose `call-trusted` event re-reads here. Raise hand (no one-to-one wire form)
+// is rendered disabled: this file attaches NO handler to it, so nothing pretends to start.
+// MSGR-15.12-DESKTOP: Share screen is enabled only in a connected VIDEO call (a voice call keeps it disabled, with its reason in #call-share-note). A trusted
+// press opens #call-share-sources (ONE listing in flight, aria-busy meanwhile): rows are built from call.shareSource with textContent only (an opaque ref
+// and a bounded label; no source id, no thumbnail), a trusted press on a row is the preload's route that starts the share, and Escape or Cancel sends ONE
+// call.shareStop and starts nothing, returning focus to the Share button. While the share runs aria-pressed comes from the STATUS (never the click), the name is
+// Stop sharing, #call-sharing names the source (call.status's shareLabel) beside its Stop sharing button, the camera is disabled, and 'Sharing <label>' is said
+// once in #call-live. Denied, unavailable, gone, locked and withheld each have their own closed note. The video area's rectangle is REPORTED (call.videoArea) while a video call is connected; the private media host's view is
 // drawn over it by the main process. Copy: call.js's state lines and Call.dc.html's "Turn camera on"; the rest is desktop-proposed
 // (contracts/msgr-15-11-desktop.yaml). No SDP, ICE, aci or key ever reaches this script; nothing is stored or logged.
 (() => {
   const by = (id) => document.getElementById(id);
   const back = by('call-back'), peerName = by('call-peer'), stateLine = by('call-state'), live = by('call-live'), note = by('call-note');
+  const withheld = by('call-withheld');
   const picture = by('call-picture'), initials = by('call-initials'), area = by('call-video-area');
   const mute = by('call-mute'), camera = by('call-camera'), choose = by('call-camera-choose'), cameras = by('call-cameras'), leave = by('call-leave'), leaveText = by('call-leave-text');
+  const shareBtn = by('call-share'), sharePicker = by('call-share-picker'), shareList = by('call-share-sources'), shareCancel = by('call-share-cancel');
+  const sharingBar = by('call-sharing'), sharingLabel = by('call-sharing-label'), shareStopBtn = by('call-share-stop'), shareNote = by('call-share-note');
   if (!back || !peerName || !leave || !mute) return;
   const bridge = () => window.msgr;
   const copy = Object.freeze({ 'fetching-relay': 'Connecting…', 'requesting-mic': 'Connecting…', calling: 'Calling…', ringing: 'Incoming voice call',
@@ -25,8 +33,12 @@
     protected: 'Camera stopped while this window was hidden or locked.' });
   const ended = Object.freeze({ hangup: 'Call ended', 'peer-hangup': 'Call ended', timeout: 'No answer', busy: 'Busy', unlinked: 'Call ended: this computer was unlinked',
     'failed-signal': 'Couldn’t reach them. Try again.', 'failed-media': 'The call couldn’t connect securely.' });
+  const shareCopy = Object.freeze({ denied: 'Screen recording access is off. Allow it in your system settings, then try again.', unavailable: 'There is nothing to share right now.',
+    gone: 'Sharing stopped: the shared screen or window closed.', locked: 'Sharing stopped because the screen or Messenger locked.', withheld: 'Sharing is off while protected content is shown.' });
+  const voiceShare = 'Screen sharing works in video calls';
   const inMedia = new Set(['connecting', 'in-call', 'signaling-reconnecting']);
-  let shown = { state: 'idle', reason: '', revision: -1, video: false, camera: 'off', cameraRef: '', muted: false }, peerRevision = -1, said = '', heard = null, painted = '';
+  let shown = { state: 'idle', reason: '', revision: -1, video: false, camera: 'off', cameraRef: '', muted: false, share: 'off', shareLabel: '' }, peerRevision = -1, said = '', heard = null, painted = '';
+  let shareOpening = 0, shareFlights = 0, shareRows = [], listNote = '';
   let asking = false, timer = null, ticks = 0, leaving = false, listed = [];
   const write = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
   const initialsOf = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join('');
@@ -74,11 +86,57 @@
     cameras.hidden = false; choose.setAttribute('aria-expanded', 'true');
     [...cameras.children].find((option) => option.tabIndex === 0)?.focus();
   }
+  /** MSGR-15.12-DESKTOP: the screens and windows listed for the share picker (opaque refs and bounded labels from call.shareSource, textContent only). */
+  function paintShare() {
+    if (!shareList) return;
+    const focused = shareList.contains(document.activeElement) ? document.activeElement.dataset.ref : null;
+    const current = Math.max(0, shareRows.findIndex((row) => row.ref === focused));
+    const options = shareRows.map((row, index) => {
+      const li = document.createElement('li');
+      li.className = 'call-share-option'; li.setAttribute('role', 'option'); li.tabIndex = index === current ? 0 : -1; li.dataset.ref = row.ref; li.dataset.kind = row.kind;
+      li.setAttribute('aria-selected', 'false'); li.textContent = row.label;
+      return li;
+    });
+    shareList.textContent = '';
+    for (const option of options) shareList.appendChild(option);
+    if (focused !== null) options[current]?.focus();
+  }
+  /** Closes the picker. `cancel` sends the ONE call.shareStop that releases main's listing (Cancel, Escape, the Share button again); a chosen row or a call that left media does not. */
+  function closeShare(cancel) {
+    const was = shareOpening !== 0 || (sharePicker !== null && !sharePicker.hidden);
+    shareOpening = 0; shareRows = [];
+    if (shareBtn) { shareBtn.removeAttribute('aria-busy'); shareBtn.setAttribute('aria-expanded', 'false'); }
+    if (sharePicker) sharePicker.hidden = true;
+    paintShare();
+    if (cancel && was) { const b = bridge(); if (b) void b.invoke('call.shareStop', {}).catch(() => undefined); }
+  }
+  async function openShare() {
+    const b = bridge();
+    if (!b || !shareBtn || !shareList || !sharePicker || shareOpening !== 0) return;
+    const mine = shareOpening = ++shareFlights;
+    shareBtn.setAttribute('aria-busy', 'true');
+    let rows = [], why = shareCopy.unavailable;
+    try {
+      const view = await b.invoke('call.shareList', {});
+      if (shareOpening !== mine) return;
+      if (view.state === 'ready') {
+        const answers = await Promise.all(Array.from({ length: view.count }, (_, index) => b.invoke('call.shareSource', { index }).catch(() => null)));
+        rows = answers.filter((a) => a && a.found).map((a) => ({ ref: a.ref, kind: a.kind, label: a.label }));
+      } else why = shareCopy[view.state] ?? why;
+    } catch { /* nothing listed */ }
+    if (shareOpening !== mine) return; // Cancel, Escape or the call leaving media closed it while this listed
+    shareOpening = 0; shareBtn.removeAttribute('aria-busy');
+    if (rows.length === 0) { listNote = why; said = why; write(live, why); write(shareNote, why); return; } // nothing listed = nothing opened, focus stays on Share screen
+    listNote = ''; write(shareNote, '');
+    shareRows = rows; paintShare();
+    sharePicker.hidden = false; shareBtn.setAttribute('aria-expanded', 'true');
+    [...shareList.children].find((option) => option.tabIndex === 0)?.focus();
+  }
   /** ArrowUp / ArrowDown move the one Tab stop and the focus between the rows (no wrap). Space (the preload's pick) never scrolls. */
-  function moveCamera(event) {
+  function moveCamera(event, list = cameras) {
     if (event.key === ' ') { event.preventDefault(); return; }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const options = [...cameras.children], from = options.indexOf(event.target);
+    const options = [...list.children], from = options.indexOf(event.target);
     if (from < 0) return;
     event.preventDefault();
     const to = Math.min(options.length - 1, Math.max(0, from + (event.key === 'ArrowDown' ? 1 : -1)));
@@ -117,6 +175,7 @@
   }
   function render(status) {
     const changed = status.state !== shown.state || status.reason !== shown.reason || (status.video === true && status.camera !== shown.camera);
+    const before = shown;
     shown = status;
     document.body.dataset.state = status.state;
     const media = status.video === true && inMedia.has(status.state);
@@ -141,6 +200,22 @@
     if (leave.getAttribute('aria-label') !== leaveName) leave.setAttribute('aria-label', leaveName);
     write(leaveText, status.state === 'ended' ? 'Close' : '');
     if (changed) heard = line;
+    // MSGR-15.12-DESKTOP: the share. Enabled only in a connected video call; aria-pressed, the name, the bar and the camera all follow the STATUS.
+    const sharingNow = status.video === true && status.share === 'on', canShare = media;
+    if (shareBtn) {
+      shareBtn.disabled = !canShare;
+      shareBtn.setAttribute('aria-pressed', String(sharingNow));
+      const name = sharingNow ? 'Stop sharing' : 'Share screen';
+      if (shareBtn.getAttribute('aria-label') !== name) shareBtn.setAttribute('aria-label', name);
+      if (!canShare || sharingNow) closeShare(false); // the call left media (it released its listing), or the share started
+    }
+    if (sharingBar) { sharingBar.hidden = !sharingNow; write(sharingLabel, sharingNow ? status.shareLabel : ''); }
+    if (camera) camera.disabled = sharingNow; // the share owns the video sender while it runs
+    if (choose) choose.disabled = sharingNow;
+    const voiceCall = status.video !== true && inMedia.has(status.state);
+    if (status.share !== 'off' || sharingNow) listNote = '';
+    write(shareNote, voiceCall ? voiceShare : status.video === true ? shareCopy[status.share] ?? listNote : '');
+    if ((before.share ?? 'off') !== status.share && status.video === true) heard = sharingNow ? `Sharing ${status.shareLabel}` : shareCopy[status.share] ?? ((before.share ?? 'off') === 'on' ? 'Stopped sharing' : heard);
   }
   function say() {
     if (heard === null) return;
@@ -154,6 +229,9 @@
     asking = true;
     try {
       const status = await b.invoke('call.status', {});
+      // MSGR-16.3-DESKTOP: the peer's required video is withheld (flag alone is not protection): main's closed copy in a role=status line, asked on EVERY
+      // poll since a certification or a peer's requirement moves no call revision. The call and the microphone go on.
+      if (withheld) { const text = typeof status.withheldNote === 'string' ? status.withheldNote : ''; write(withheld, text); withheld.hidden = text === ''; }
       if (status.revision !== shown.revision || status.state !== shown.state) render(status);
       await reportArea(b, true);
       if (status.revision !== peerRevision || ++ticks % 5 === 0) {
@@ -177,6 +255,18 @@
   if (cameras) cameras.addEventListener('call-trusted', answered);
   if (choose) choose.addEventListener('click', (event) => { if (event.isTrusted) { if (choose.getAttribute('aria-expanded') === 'true') closeCameras(); else if (opening === 0) void openCameras(); } });
   if (cameras) cameras.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeCameras(); choose.focus(); } else moveCamera(event); });
+  if (shareList) {
+    shareList.addEventListener('call-trusted', () => { closeShare(false); answered(); }); // the preload sent the chosen row's trusted route: the listing is spent
+    shareList.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeShare(true); shareBtn.focus(); } else moveCamera(event, shareList); });
+  }
+  if (shareBtn) shareBtn.addEventListener('click', (event) => {
+    if (!event.isTrusted || shareBtn.disabled) return;
+    if (shown.share === 'on') void act('call.shareStop')(event); // Stop sharing from the control itself
+    else if (shareBtn.getAttribute('aria-expanded') === 'true') { closeShare(true); shareBtn.focus(); }
+    else if (shareOpening === 0) void openShare();
+  });
+  if (shareCancel) shareCancel.addEventListener('click', (event) => { if (event.isTrusted) { closeShare(true); shareBtn.focus(); } });
+  if (shareStopBtn) shareStopBtn.addEventListener('click', act('call.shareStop'));
   back.addEventListener('click', act('call.window', { action: 'chat' }));
   mute.addEventListener('click', act('call.mute', () => ({ on: mute.getAttribute('aria-pressed') !== 'true' })));
   leave.addEventListener('click', act('call.end'));

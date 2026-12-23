@@ -621,6 +621,8 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   assert.deepEqual(own([...(nicknamesRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['nicknames.status', 'nicknames.set']);
   const callHistoryRecord = await readFile(new URL('contracts/msgr-15-15-desktop.yaml', root), 'utf8'); // MSGR-15.15-DESKTOP: the call history
   assert.deepEqual(own([...(callHistoryRecord.match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['callHistory.status', 'callHistory.row']);
+  assert.deepEqual(own([...((await readFile(new URL('contracts/msgr-14-14-desktop.yaml', root), 'utf8')).match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['viewOnce.status', 'viewOnce.open']); // MSGR-14.14-DESKTOP: the protected view-once viewer
+  assert.deepEqual(own([...((await readFile(new URL('contracts/msgr-16-2-desktop.yaml', root), 'utf8')).match(/^  capabilities:\n((?:    - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['lock.status', 'lock.now', 'lock.unlock', 'lock.set']); // MSGR-16.2-DESKTOP: the app lock
   // MSGR-15.9-DESKTOP: voice calls.
   const call =await readFile(new URL('contracts/msgr-15-9-desktop.yaml', root), 'utf8');
   const callList = own([...(call.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]));
@@ -632,6 +634,9 @@ test('contract: the record lists the diagnostics capabilities, which with MSGR-1
   // MSGR-15.11-DESKTOP: the call window's Return to call / Back to chat, owned by its own record.
   const callWindow = await readFile(new URL('contracts/msgr-15-11-desktop.yaml', root), 'utf8');
   assert.deepEqual(own([...(callWindow.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['call.window']);
+  // MSGR-15.12-DESKTOP: the call's screen share (the listing, one row, the start and Stop / Cancel), owned by its own record, appended after call.window.
+  const callShare = await readFile(new URL('contracts/msgr-15-12-desktop.yaml', root), 'utf8');
+  assert.deepEqual(own([...(callShare.match(/^  capabilities:\n((?:  - .*\n)+)/m)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1])), ['call.shareList', 'call.shareSource', 'call.share', 'call.shareStop']);
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(contract, /uploadToServer: false\n/); assert.match(contract, /defaultOptIn: false\n/);
 });

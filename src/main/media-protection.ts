@@ -21,6 +21,8 @@ export interface MediaProtectionPorts {
 export interface MediaProtection {
   windowHidden(hidden: boolean): void;
   screenLocked(locked: boolean): void;
+  /** MSGR-16.2-DESKTOP: the app's own lock (app-lock.ts) is engaged. It reads as `locked` in reasons(), so nothing image-derived shows while it holds. */
+  appLocked(locked: boolean): void;
   /** True only while the window is shown, the screen unlocked and the computer linked. */
   revealAllowed(): boolean;
   /** Which conditions hold now (for tests and the boundary's answer; carries no pixel or id). */
@@ -60,12 +62,13 @@ export function bindScreenLock(monitor: ScreenLockMonitor, p: Pick<MediaProtecti
   monitor.on('unlock-screen', () => p.screenLocked(false));
 }
 export function createMediaProtection(ports: MediaProtectionPorts, initial: Readonly<{ hidden?: boolean; locked?: boolean }> = {}): MediaProtection {
-  let hidden = initial.hidden ?? true, locked = initial.locked ?? false, rev = 0;
+  let hidden = initial.hidden ?? true, locked = initial.locked ?? false, appLock = false, rev = 0;
   const set = (next: boolean, current: boolean) => { if (next !== current) rev++; return next; };
-  const reasons = () => Object.freeze({ hidden, locked, unlinked: ports.linked() !== true });
+  const reasons = () => Object.freeze({ hidden, locked: locked || appLock, unlinked: ports.linked() !== true });
   return Object.freeze({
     windowHidden: (value: boolean) => { hidden = set(value === true, hidden); },
     screenLocked: (value: boolean) => { locked = set(value === true, locked); },
+    appLocked: (value: boolean) => { appLock = set(value === true, appLock); },
     revealAllowed: () => { const r = reasons(); return !r.hidden && !r.locked && !r.unlinked; },
     reasons,
     revision: () => rev,

@@ -137,6 +137,7 @@ const exceptions = {
   'groups.css .group-add-panel': 'Add members dialog panel', 'groups.css .group-add-tile': 'avatar tile', 'groups.css .group-add-chip-tile': 'avatar tile',
   'groups.css .group-add-selected': 'Add members Selected pane container (its chips are not controls; their Remove buttons are ghost)',
   'screenshot-lock.css .screenshot-lock-card': 'MSGR-33.11-DESKTOP locked-chat card panel, not clickable', 'screenshot-lock.css .screenshot-banner': 'MSGR-33.11-DESKTOP peer lock banner panel, not clickable',
+  'screenshot-lock.css .screenshot-open-note': 'MSGR-16.3-DESKTOP locked preview column note panel (the lock card\'s surface), not clickable',
   'story-viewer.css .dsv-menu': 'MSGR-23.13-DESKTOP More options menu panel (its items are rows)', 'story-viewer.css :where(.dsv-avatar)': 'avatar tile',
   'story-viewer.css .dsv-flank': 'MSGR-23.13-DESKTOP Previous / Next story: the DesktopStories artboard\'s surface fill, kept (named gap)',
   'story-viewer.css .dsv-close': 'MSGR-23.13-DESKTOP Close: the DesktopStories artboard\'s surface fill, kept (named gap)',

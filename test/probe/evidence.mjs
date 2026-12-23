@@ -149,7 +149,11 @@ export const launchSources = Object.freeze(['package.json', 'scripts/copy-ui.mjs
   'src/main/stories-viewer.ts', 'src/main/stories-viewer-boundary.ts', 'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css',
   // MSGR-23.25-DESKTOP: a video story's private playback: the controller, its Electron host (a hidden sandboxed window in its own in-memory partition),
   // the host page and its preload, which main.ts composes at launch.
-  'src/main/story-video.ts', 'src/main/story-video-electron.ts', 'src/renderer/story-video-media.html', 'src/renderer/story-video-media.js', 'src/preload/story-video-media.cjs']);
+  'src/main/story-video.ts', 'src/main/story-video-electron.ts', 'src/renderer/story-video-media.html', 'src/renderer/story-video-media.js', 'src/preload/story-video-media.cjs',
+  // MSGR-14.14-DESKTOP: the protected view-once viewer: state, service, shapes, boundary and the one composition main.ts runs at launch, the attachments
+  // split-out `live` port, and the renderer script and theme file the entrypoint loads.
+  'src/main/view-once-state.ts', 'src/main/view-once.ts', 'src/main/view-once-security.ts', 'src/main/view-once-boundary.ts', 'src/main/view-once-compose.ts',
+  'src/main/attachments-live.ts', 'src/renderer/view-once.js', 'src/renderer/view-once.css']);
 
 export async function launchDigest(root = repoRoot) {
   const hash = createHash('sha256');

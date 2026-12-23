@@ -1,0 +1,140 @@
+# MSGR-11.286-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 797cf2b5abd16c94512ba5e2bf0f318e830d276c (git archive), overlaid with ONLY these test files: test/protection-nits.test.mjs, test/fixtures/protection/hosts.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11.286 test/protection-nits.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/protection/prefix-red-msgr-11-286.mjs.
+✖ MSGR-11.286 N1a an unprotected verdict is never replaced by a later protected one on the same row (1.208375ms)
+✖ MSGR-11.286 N1b protected then unprotected ends unprotected too: the outcome does not depend on the order (0.780959ms)
+✖ MSGR-11.286 N1c a repeated verdict, or an executed observation with no verdict, never rewrites an observed row (0.164541ms)
+✖ MSGR-11.286 N1d a report carrying a conflict refusal round-trips through the strict parser; an older report still parses (0.15375ms)
+✖ MSGR-11.286 N2 the setup phase builds exactly once for the protection set (9.6755ms)
+✔ MSGR-11.286 R1 a single observation per row is folded exactly as before, refusals unchanged (0.3055ms)
+✔ MSGR-11.286 R2 the decisions and their vocabulary are unchanged: the baseline withholds, unprotected denies, nothing is certified (0.255583ms)
+✔ MSGR-11.286 R3 every other npm script keeps its build prefix (0.130625ms)
+✔ MSGR-11.286 R4 every report target still lists the report command among its attended commands (0.099625ms)
+✔ MSGR-11.286 R5 source-evidence still registers protection:report and leaves the native probes unregistered (26.975625ms)
+✔ MSGR-11.286 R6 heal() still builds first whenever any set is stale, and never when none is (0.183458ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 6
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 103.801792
+
+✖ failing tests:
+
+test at test/protection-nits.test.mjs:20:1
+✖ MSGR-11.286 N1a an unprotected verdict is never replaced by a later protected one on the same row (1.208375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'protected'
+  - 'unprotected'
+  
+      at TestContext.<anonymous> (file://<base>/test/protection-nits.test.mjs:23:48)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'protected',
+    expected: 'unprotected',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/protection-nits.test.mjs:28:1
+✖ MSGR-11.286 N1b protected then unprotected ends unprotected too: the outcome does not depend on the order (0.780959ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     'macos-13-plus',
+  -     'screenshot-exclusion',
+  -     'conflict'
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/protection-nits.test.mjs:32:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ 'macos-13-plus', 'screenshot-exclusion', 'conflict' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/protection-nits.test.mjs:36:1
+✖ MSGR-11.286 N1c a repeated verdict, or an executed observation with no verdict, never rewrites an observed row (0.164541ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'test/fixtures/protection/retained/0123456789abcdef/native-second.json'
+  - 'test/fixtures/protection/retained/0123456789abcdef/native-first.json'
+  
+      at TestContext.<anonymous> (file://<base>/test/protection-nits.test.mjs:38:69)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'test/fixtures/protection/retained/0123456789abcdef/native-second.json',
+    expected: 'test/fixtures/protection/retained/0123456789abcdef/native-first.json',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/protection-nits.test.mjs:46:1
+✖ MSGR-11.286 N1d a report carrying a conflict refusal round-trips through the strict parser; an older report still parses (0.15375ms)
+  AssertionError [ERR_ASSERTION]: the report carries the new closed word
+  + actual - expected
+  
+  + []
+  - [
+  -   'conflict'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/protection-nits.test.mjs:48:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'conflict' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/protection-nits.test.mjs:54:1
+✖ MSGR-11.286 N2 the setup phase builds exactly once for the protection set (9.6755ms)
+  AssertionError [ERR_ASSERTION]: heal() builds once before every producer; the producer must not build again
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/protection-nits.test.mjs:68:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

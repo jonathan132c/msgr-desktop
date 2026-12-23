@@ -18,10 +18,11 @@ const sizes = Object.freeze({ wide: { width: 1440, height: 900 }, min: callWindo
 export const callWindowChecks = Object.freeze([
   'MSGR-15.11 AC1: a call opens ONE separate OS window (a repeated open adds none); minimize keeps the call (no end, the window\'s camera protection ran) and Return to call restores the same window; closing it ends the call exactly once; an ended call keeps its window and an unlink destroys it with no end',
   'MSGR-15.11 AC2: in the production window the call window\'s Leave and its pressed Mute microphone compute the warn fade with the on-warn ink in dark AND light (never the flat warn); a resting control rests on the neutral fade and the ended window\'s Close does too',
-  'MSGR-15.11 AC2: the real accessibility tree names Back to chat, Mute microphone, Share screen, Raise hand and Leave, and Share screen and Raise hand are disabled',
+  'MSGR-15.11 AC2: the real accessibility tree names Back to chat, Mute microphone, Share screen, Raise hand and Leave, and Share screen (in the VOICE probe call: MSGR-15.12 enables it only in a video call) and Raise hand are disabled',
   'MSGR-15.11 AC1: the control bar and Leave stay inside the call window at 1440 x 900 and at its minimum size and Leave is hit at its centre',
   'MSGR-15.11 AC1: the workspace window\'s call card in banner mode shows Return to call (a non-zero box inside the viewport, hit at its centre) and renders no Mute, camera or video area',
-  'MSGR-11.285 N4/N5: the measured Leave is icon-only (no visible text, 88 x 56) and named Leave call; an off camera computes the accent fade with on-accent ink, an on camera the neutral fade'
+  'MSGR-11.285 N4/N5: the measured Leave is icon-only (no visible text, 88 x 56) and named Leave call; an off camera computes the accent fade with on-accent ink, an on camera the neutral fade',
+  'MSGR-15.12 AC1: in a VIDEO call\'s share state the sharing bar, Stop sharing, the source listbox (every row at least 44 px) and the control bar are non-zero boxes inside the window at 1440 x 900 and at its minimum size, Stop sharing is hit at its centre, and the accessibility tree names Stop sharing (and the pressed Share control)'
 ]);
 export const callWindowShots = (platform, arch) => ['dark', 'light'].map((theme) => `${platform}-${arch}-call-window-${theme}.png`);
 
@@ -48,7 +49,12 @@ export function callWindowVerdict(m) {
   const icon = themes.every((t, i) => { const want = accentFadeExpected[['dark', 'light'][i]];
     return !!t && t.leaveInfo?.text === '' && t.leaveInfo.textW === 0 && t.leaveInfo.glyphW > 0 && t.leave.w >= 88 && t.leave.h === 56 && t.ax?.leave?.name === 'Leave call'
       && t.cameraOff?.bg === want.image && t.cameraOff.color === want.ink && t.cameraOn?.bg === t.muteRest?.bg && t.cameraOn.bg !== t.cameraOff.bg; });
-  return { flow, fade, ax, fits, banner, icon, ok: flow && fade && ax && fits && banner && icon };
+  // MSGR-15.12-DESKTOP: a video call's share state, measured (the page is driven by hand as the others here: it has no bridge in this window).
+  const share = ['wide', 'min'].every((k) => { const z = m?.share?.[k]; return !!z && inside(z.bar, z.width, z.height) && z.stop.w > 0 && z.stop.h >= 44 && z.stop.x >= z.bar.x && z.stop.right <= z.bar.right && z.stopHit === true
+    && inside(z.list, z.width, z.height) && z.rows.length === 3 && z.rows.every((r) => r.h >= 44 && r.w > 0 && r.y >= z.list.y && r.bottom <= z.list.bottom + 1) && inside(z.cancel, z.width, z.height) && z.cancel.h >= 44
+    && inside(z.controlBar, z.width, z.height) && inside(z.leave, z.width, z.height); })
+    && m?.share?.ax?.stop?.name === 'Stop sharing' && m.share.ax.share?.name === 'Stop sharing' && m.share.ax.share.pressed === 'true' && m.share.ax.share.disabled !== true && m.share.ax.list?.name === 'Screen or window to share';
+  return { flow, fade, ax, fits, banner, icon, share, ok: flow && fade && ax && fits && banner && icon && share };
 }
 
 const wait = (ok, ms, name) => new Promise((resolve, reject) => {
@@ -58,7 +64,7 @@ const wait = (ok, ms, name) => new Promise((resolve, reject) => {
 });
 
 export async function probeCallWindow({ win, run, until, check, report, reportsDir, writeEvidence, BrowserWindow, nativeTheme, powerMonitor, windowPreferences, createCallWindows, createElectronCallWindows }) {
-  const m = { flow: null, styles: {}, banner: null };
+  const m = { flow: null, styles: {}, banner: null, share: null };
   // ---- flow: the production controller over the production factory, a controlled Call ----
   const count = () => BrowserWindow.getAllWindows().length;
   const controlled = () => {
@@ -70,7 +76,7 @@ export async function probeCallWindow({ win, run, until, check, report, reportsD
   };
   const c = controlled();
   const windows = createCallWindows({ call: c.call, focusMain: () => undefined,
-    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => true, protectCamera: c.protect, shielded: () => false }) });
+    create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => true, protectCamera: c.protect, shielded: () => false, lockShare: () => undefined, appLock: { locked: () => false, subscribe: () => undefined, bindWindow: () => undefined } }) }); // MSGR-15.12: the REQUIRED lockShare (no share runs in this controlled call); // MSGR-16.2-DESKTOP: the REQUIRED app-lock dep, never locked here
   const before = count();
   c.move('calling');
   const afterOpen = count();
@@ -114,7 +120,8 @@ export async function probeCallWindow({ win, run, until, check, report, reportsD
       const { nodeId } = await dbg.sendCommand('DOM.querySelector', { nodeId: root.nodeId, selector });
       const { nodes } = await dbg.sendCommand('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
       const n = nodes[0];
-      return { name: n?.name?.value ?? '', disabled: (n?.properties ?? []).some((p) => p.name === 'disabled' && p.value?.value === true) };
+      const pressed = (n?.properties ?? []).find((p) => p.name === 'pressed')?.value?.value ?? null;
+      return { name: n?.name?.value ?? '', disabled: (n?.properties ?? []).some((p) => p.name === 'disabled' && p.value?.value === true), ...(pressed !== null ? { pressed: String(pressed) } : {}) };
     };
     const measure = `(() => { const by = (id) => document.getElementById(id), cs = (el) => getComputedStyle(el);
       const box = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
@@ -152,6 +159,24 @@ export async function probeCallWindow({ win, run, until, check, report, reportsD
       await writeEvidence(new URL(file, reportsDir), image.toPNG());
       (report.callWindowScreenshots ??= []).push(file);
     }
+    // ---- MSGR-15.12: a VIDEO call's share state, set by hand (this window has no bridge): the share pressed and named Stop sharing, the sharing bar naming a source,
+    // the source picker with three rows and Cancel, and the reason line. Measured at both sizes: every box non-zero and inside the window, rows >= 44 px, Stop sharing hit.
+    await exec(`(() => { const by = (id) => document.getElementById(id); document.body.dataset.state = 'in-call';
+      const share = by('call-share'); share.disabled = false; share.setAttribute('aria-pressed', 'true'); share.setAttribute('aria-label', 'Stop sharing');
+      by('call-sharing').hidden = false; by('call-sharing-label').textContent = 'Quarterly plan'; by('call-share-picker').hidden = false;
+      const list = by('call-share-sources'); list.textContent = '';
+      for (const name of ['Entire screen', 'Quarterly plan', 'Notes']) { const li = document.createElement('li'); li.className = 'call-share-option'; li.setAttribute('role', 'option'); li.textContent = name; list.appendChild(li); }
+      by('call-share-note').textContent = 'Sharing is off while protected content is shown.'; return true; })()`, 'the share state set');
+    const sharing = {};
+    for (const [key, size] of Object.entries(sizes)) {
+      page.setContentSize(size.width, size.height);
+      await exec(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(innerWidth === ${size.width} && innerHeight === ${size.height}))))`, `${key} size (share)`);
+      sharing[key] = await exec(`(() => { const by = (id) => document.getElementById(id), box = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
+        const stop = by('call-share-stop'), r = stop.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2), list = by('call-share-sources');
+        return { width: innerWidth, height: innerHeight, bar: box(by('call-sharing')), stop: box(stop), stopHit: hit === stop || stop.contains(hit), list: box(list), rows: [...list.children].map(box),
+          cancel: box(by('call-share-cancel')), controlBar: box(document.querySelector('.cw-bar')), leave: box(by('call-leave')) }; })()`, `${key} share geometry`);
+    }
+    m.share = { ...sharing, ax: { stop: await ax('#call-share-stop'), share: await ax('#call-share'), list: await ax('#call-share-sources') } };
     if (dbg.isAttached()) dbg.detach();
   } finally { if (!page.isDestroyed()) page.destroy(); }
 
@@ -181,4 +206,5 @@ export async function probeCallWindow({ win, run, until, check, report, reportsD
   check(callWindowChecks[4], v.banner, m.banner);
   check(callWindowChecks[5], v.icon, { dark: { leave: m.styles.dark?.leaveInfo, cameraOff: m.styles.dark?.cameraOff, cameraOn: m.styles.dark?.cameraOn },
     light: { leave: m.styles.light?.leaveInfo, cameraOff: m.styles.light?.cameraOff, cameraOn: m.styles.light?.cameraOn } });
+  check(callWindowChecks[6], v.share, m.share);
 }

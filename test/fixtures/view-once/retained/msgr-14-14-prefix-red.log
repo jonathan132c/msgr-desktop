@@ -1,0 +1,380 @@
+# MSGR-14.14-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 11a23e56c97d93a1665fe47eab6462505fb1e807 (git archive), overlaid with ONLY these test files: test/view-once.test.mjs, test/view-once-policy.test.mjs, test/view-once-ui.test.mjs, test/fixtures/view-once/harness.mjs, test/fixtures/view-once/ui-parts.mjs, test/fixtures/attachments/harness.mjs, test/fixtures/chats/chats-ui.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-14\.14 test/view-once.test.mjs test/view-once-policy.test.mjs test/view-once-ui.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/view-once/prefix-red-msgr-14-14.mjs.
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/view-once-security.js' imported from <base>/test/view-once-policy.test.mjs
+Did you mean to import "../../dist/main/view-once-security.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/view-once-security.js'
+}
+
+Node.js v26.13.1
+✖ test/view-once-policy.test.mjs (94.202667ms)
+✖ MSGR-14.14 UI the tile is generic: the label, "View once", an Open button, and NO thumbnail canvas (the main process never offers one) (624.758833ms)
+✖ MSGR-14.14 UI a trusted click on Open asks viewOnce.open ONCE by the opaque ref and paints the exact pixels; untrusted clicks ask nothing (421.420292ms)
+✖ MSGR-14.14 UI Close zeroes and drops the bitmap and the tile reads Opened; the opened tile never asks viewOnce.open again, only viewOnce.status (366.331417ms)
+✖ MSGR-14.14 UI the main process's no-payload view-once:clear closes the dialog and zeroes the bitmap in the SAME task (lock / unlink) (414.063833ms)
+✖ MSGR-14.14 UI hidden ALONE closes it at once; locked ALONE and unlinked ALONE close it on the 250 ms protection tick (the backstop), each its own case (379.652875ms)
+✖ MSGR-14.14 UI the production policy's refusal is shown loudly with the main-process sentence, no picture, no Try again, nothing consumed (552.034833ms)
+✖ MSGR-14.14 UI an answer that consumed nothing offers Try again; a retry is a fresh ask and the picture then shows (391.446333ms)
+✖ MSGR-14.14 UI the dialog is modal and keyboard-reachable: Tab stays inside, Escape closes, the page markup and style file are the reviewed ones (374.550042ms)
+✖ MSGR-14.14 AC1 consume-before-reveal: no pixel crosses until the consume record is durable; then the pixels are the image and the ciphertext is gone (1143.205042ms)
+✖ MSGR-14.14 AC1 cannot reopen after close: the second open is consumed, no new ciphertext read, no new decode; the tile reads opened (906.485875ms)
+✖ MSGR-14.14 AC1 cannot reopen after restart: a relaunch over the same store answers consumed; a crash between the consume write and the delete is swept (1005.429209ms)
+✖ MSGR-14.14 AC1 an off-schema consume record reads as consumed and is never overwritten (729.175041ms)
+✖ MSGR-14.14 AC1 cannot reopen through a race: two concurrent opens of one item answer exactly one ready and one consumed, decoded once; the generic viewer never decodes it (523.998792ms)
+✖ MSGR-14.14 AC1 a protect during the decode drops the pixels, zeroes the plaintext and consumes nothing; a later open still succeeds once (544.790083ms)
+✖ MSGR-14.14 AC1 no unencrypted disk, cache or thumbnail copy: no thumbnail record, no save, no inline thumbnail / viewer / player, nothing on disk (567.08225ms)
+✖ MSGR-14.14 AC1 a view-once GIF never plays inline and opens only as its protected first frame (542.148667ms)
+✖ MSGR-14.14 AC1 a download failure (transport) and a corrupt download (decrypt) are distinct, neither consumes, and Try again still re-fetches (500.916792ms)
+✖ MSGR-14.14 AC1 stored ciphertext that no longer verifies answers decrypt and consumes nothing; a worker failure answers failed and consumes nothing (537.746833ms)
+✖ MSGR-14.14 AC1 a failed consume write reveals nothing and the item stays openable (769.217584ms)
+✖ MSGR-14.14 AC1 only an incoming view-once photo opens: an ordinary attachment is none and keeps its thumbnail, viewer and Save; a file with no flag is never playable (550.788875ms)
+✖ MSGR-14.14 AC1 a malformed ref or one that is not a live message refuses the whole call (218.690166ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 0
+ℹ fail 22
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8866.972416
+
+✖ failing tests:
+
+test at test/view-once-policy.test.mjs:1:1
+✖ test/view-once-policy.test.mjs (94.202667ms)
+  'test failed'
+
+test at test/view-once-ui.test.mjs:45:1
+✖ MSGR-14.14 UI the tile is generic: the label, "View once", an Open button, and NO thumbnail canvas (the main process never offers one) (624.758833ms)
+  AssertionError [ERR_ASSERTION]: the production script loaded
+  
+  false !== true
+  
+      at tiles (file://<base>/test/view-once-ui.test.mjs:24:10)
+      at async TestContext.<anonymous> (file://<base>/test/view-once-ui.test.mjs:48:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once-ui.test.mjs:56:1
+✖ MSGR-14.14 UI a trusted click on Open asks viewOnce.open ONCE by the opaque ref and paints the exact pixels; untrusted clicks ask nothing (421.420292ms)
+  AssertionError [ERR_ASSERTION]: the production script loaded
+  
+  false !== true
+  
+      at tiles (file://<base>/test/view-once-ui.test.mjs:24:10)
+      at async TestContext.<anonymous> (file://<base>/test/view-once-ui.test.mjs:59:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once-ui.test.mjs:73:1
+✖ MSGR-14.14 UI Close zeroes and drops the bitmap and the tile reads Opened; the opened tile never asks viewOnce.open again, only viewOnce.status (366.331417ms)
+  AssertionError [ERR_ASSERTION]: the production script loaded
+  
+  false !== true
+  
+      at tiles (file://<base>/test/view-once-ui.test.mjs:24:10)
+      at async TestContext.<anonymous> (file://<base>/test/view-once-ui.test.mjs:76:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once-ui.test.mjs:95:1
+✖ MSGR-14.14 UI the main process's no-payload view-once:clear closes the dialog and zeroes the bitmap in the SAME task (lock / unlink) (414.063833ms)
+  AssertionError [ERR_ASSERTION]: the production script loaded
+  
+  false !== true
+  
+      at tiles (file://<base>/test/view-once-ui.test.mjs:24:10)
+      at async TestContext.<anonymous> (file://<base>/test/view-once-ui.test.mjs:98:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once-ui.test.mjs:114:1
+✖ MSGR-14.14 UI hidden ALONE closes it at once; locked ALONE and unlinked ALONE close it on the 250 ms protection tick (the backstop), each its own case (379.652875ms)
+  AssertionError [ERR_ASSERTION]: the production script loaded
+  
+  false !== true
+  
+      at tiles (file://<base>/test/view-once-ui.test.mjs:24:10)
+      at async TestContext.<anonymous> (file://<base>/test/view-once-ui.test.mjs:118:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once-ui.test.mjs:135:1
+✖ MSGR-14.14 UI the production policy's refusal is shown loudly with the main-process sentence, no picture, no Try again, nothing consumed (552.034833ms)
+  AssertionError [ERR_ASSERTION]: the production script loaded
+  
+  false !== true
+  
+      at tiles (file://<base>/test/view-once-ui.test.mjs:24:10)
+      at async TestContext.<anonymous> (file://<base>/test/view-once-ui.test.mjs:138:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once-ui.test.mjs:147:1
+✖ MSGR-14.14 UI an answer that consumed nothing offers Try again; a retry is a fresh ask and the picture then shows (391.446333ms)
+  AssertionError [ERR_ASSERTION]: the production script loaded
+  
+  false !== true
+  
+      at tiles (file://<base>/test/view-once-ui.test.mjs:24:10)
+      at async TestContext.<anonymous> (file://<base>/test/view-once-ui.test.mjs:150:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once-ui.test.mjs:161:1
+✖ MSGR-14.14 UI the dialog is modal and keyboard-reachable: Tab stays inside, Escape closes, the page markup and style file are the reviewed ones (374.550042ms)
+  AssertionError [ERR_ASSERTION]: the production script loaded
+  
+  false !== true
+  
+      at tiles (file://<base>/test/view-once-ui.test.mjs:24:10)
+      at async TestContext.<anonymous> (file://<base>/test/view-once-ui.test.mjs:164:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once.test.mjs:25:1
+✖ MSGR-14.14 AC1 consume-before-reveal: no pixel crosses until the consume record is durable; then the pixels are the image and the ciphertext is gone (1143.205042ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.status (file://<base>/test/fixtures/view-once/harness.mjs:88:29)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:29:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/view-once.test.mjs:54:1
+✖ MSGR-14.14 AC1 cannot reopen after close: the second open is consumed, no new ciphertext read, no new decode; the tile reads opened (906.485875ms)
+  AssertionError [ERR_ASSERTION]: a generic tile: never the peer's file name
+  + actual - expected
+  
+    [
+  +   'attachment',
+  +   'ready',
+  +   'secret.png'
+  -   'viewOnce',
+  -   'unopened',
+  -   'Photo'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:59:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'attachment', 'ready', 'secret.png' ],
+    expected: [ 'viewOnce', 'unopened', 'Photo' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once.test.mjs:70:1
+✖ MSGR-14.14 AC1 cannot reopen after restart: a relaunch over the same store answers consumed; a crash between the consume write and the delete is swept (1005.429209ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.open (file://<base>/test/fixtures/view-once/harness.mjs:87:27)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:75:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/view-once.test.mjs:95:1
+✖ MSGR-14.14 AC1 an off-schema consume record reads as consumed and is never overwritten (729.175041ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.open (file://<base>/test/fixtures/view-once/harness.mjs:87:27)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:101:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/view-once.test.mjs:108:1
+✖ MSGR-14.14 AC1 cannot reopen through a race: two concurrent opens of one item answer exactly one ready and one consumed, decoded once; the generic viewer never decodes it (523.998792ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.open (file://<base>/test/fixtures/view-once/harness.mjs:87:27)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:112:48)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/view-once.test.mjs:120:1
+✖ MSGR-14.14 AC1 a protect during the decode drops the pixels, zeroes the plaintext and consumes nothing; a later open still succeeds once (544.790083ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.open (file://<base>/test/fixtures/view-once/harness.mjs:87:27)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:126:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/view-once.test.mjs:139:1
+✖ MSGR-14.14 AC1 no unencrypted disk, cache or thumbnail copy: no thumbnail record, no save, no inline thumbnail / viewer / player, nothing on disk (567.08225ms)
+  AssertionError [ERR_ASSERTION]: no thumbnail was written for the view-once download
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:144:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once.test.mjs:161:1
+✖ MSGR-14.14 AC1 a view-once GIF never plays inline and opens only as its protected first frame (542.148667ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   delays: '100 200 300',
+  +   frames: 3,
+  +   height: 4,
+  -   delays: '',
+  -   frames: 0,
+  -   height: 0,
+      plays: 0,
+  +   rgba: '4CAg/+AgIP/gICD/4CAg/+AgIP/gICD/4CAg/+AgIP/gICD/4CAg/+AgIP/gICD/4CAg/+AgIP/gICD/4CAg/yDAQP8gwED/IMBA/yDAQP8gwED/IMBA/yDAQP8gwED/IMBA/yDAQP8gwED/IMBA/yDAQP8gwED/IMBA/yDAQP8wUPD/MFDw/zBQ8P8wUPD/MFDw/zBQ8P8wUPD/MFDw/zBQ8P8wUPD/MFDw/zBQ8P8wUPD/MFDw/zBQ8P8wUPD/',
+  -   rgba: '',
+      schemaVersion: 1,
+  +   state: 'ready',
+  +   width: 4
+  -   state: 'none',
+  -   width: 0
+    }
+  
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:166:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { schemaVersion: 1, state: 'ready', width: 4, height: 4, frames: 3, plays: 0, delays: '100 200 300', rgba: '4CAg/+AgIP/gICD/4CAg/+AgIP/gICD/4CAg/+AgIP/gICD/4CAg/+AgIP/gICD/4CAg/+AgIP/gICD/4CAg/yDAQP8gwED/IMBA/yDAQP8gwED/IMBA/yDAQP8gwED/IMBA/yDAQP8gwED/IMBA/yDAQP8gwED/IMBA/yDAQP8wUPD/MFDw/zBQ8P8wUPD/MFDw/zBQ8P8wUPD/MFDw/zBQ8P8wUPD/MFDw/zBQ8P8wUPD/MFDw/zBQ8P8wUPD/' },
+    expected: { schemaVersion: 1, state: 'none', width: 0, height: 0, frames: 0, plays: 0, delays: '', rgba: '' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/view-once.test.mjs:173:1
+✖ MSGR-14.14 AC1 a download failure (transport) and a corrupt download (decrypt) are distinct, neither consumes, and Try again still re-fetches (500.916792ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.open (file://<base>/test/fixtures/view-once/harness.mjs:87:27)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:178:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/view-once.test.mjs:191:1
+✖ MSGR-14.14 AC1 stored ciphertext that no longer verifies answers decrypt and consumes nothing; a worker failure answers failed and consumes nothing (537.746833ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.open (file://<base>/test/fixtures/view-once/harness.mjs:87:27)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:198:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/view-once.test.mjs:208:1
+✖ MSGR-14.14 AC1 a failed consume write reveals nothing and the item stays openable (769.217584ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.open (file://<base>/test/fixtures/view-once/harness.mjs:87:27)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:213:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/view-once.test.mjs:219:1
+✖ MSGR-14.14 AC1 only an incoming view-once photo opens: an ordinary attachment is none and keeps its thumbnail, viewer and Save; a file with no flag is never playable (550.788875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.open (file://<base>/test/fixtures/view-once/harness.mjs:87:27)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:223:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/view-once.test.mjs:239:1
+✖ MSGR-14.14 AC1 a malformed ref or one that is not a live message refuses the whole call (218.690166ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:536:15)
+      at call (file://<base>/test/fixtures/view-once/harness.mjs:74:43)
+      at Object.status (file://<base>/test/fixtures/view-once/harness.mjs:88:29)
+      at TestContext.<anonymous> (file://<base>/test/view-once.test.mjs:245:30)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

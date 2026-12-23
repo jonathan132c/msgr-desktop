@@ -29,7 +29,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     // MSGR-16.12-DESKTOP: the Settings list, Appearance / Privacy, the generated license list and release notes and Help and About.
     // MSGR-16.5-DESKTOP: appearance.js, the per-device appearance.
     // MSGR-15.9-DESKTOP: the Call control and the call card (call.js, sorted after MSGR-15.14-DESKTOP's call-settings.js).
-    ['<script src="./about.js" defer>', '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./call-history.js" defer>', '<script src="./call-settings.js" defer>', '<script src="./call.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
+    ['<script src="./about.js" defer>', '<script src="./app-lock.js" defer>' /* MSGR-16.2-DESKTOP: the app-lock cover (sorted before appearance.js) */, '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./call-history.js" defer>', '<script src="./call-settings.js" defer>', '<script src="./call.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
       // MSGR-18.3-DESKTOP: the contact profile in the details panel.
       '<script src="./contact-profile.js" defer>', '<script src="./conversation-video.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">',
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.
@@ -43,6 +43,8 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       '<script src="./privacy.js" defer>', '<script src="./profile-edit.js" defer>', '<script src="./profile.js" defer>', '<script src="./quote.js" defer>', '<script src="./reactions.js" defer>', '<script src="./release-notes.js" defer>', '<script src="./requests.js" defer>', '<script src="./safety.js" defer>',
       // MSGR-33.11-DESKTOP: the screenshot requirement's locked-chat card, peer banner and switches (sorted between safety.js and search.js).
       '<script src="./screenshot-lock.js" defer>', '<script src="./search.js" defer>', '<script src="./settings-nav.js" defer>', '<script src="./settings-sections.js" defer>', '<script src="./settings.js" defer>',
+      // MSGR-13.9-DESKTOP: the authority-free shortcut table and gate (sorted between settings.js and shots-dot.js).
+      '<script src="./shortcuts.js" defer>',
       // MSGR-33.8-DESKTOP: the authority-free screenshot dot component (sorted between settings.js and sounds-settings.js).
       '<script src="./shots-dot.js" defer>',
       // MSGR-20.3-DESKTOP: the message sounds script; MSGR-20.6-DESKTOP: its Settings > Sounds checkbox (sorted before it).
@@ -54,7 +56,7 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       '<script src="./sync.js" defer>', '<script src="./time-gaps.js" defer>', '<script src="./timer.js" defer>', '<script src="./toasts.js" defer>', '<script src="./transcript.js" defer>', '<script src="./typing.js" defer>', '<script src="./ui.js" defer>', '<script src="./update-offer.js" defer>', '<script src="./update.js" defer>',
       // MSGR-16.4-DESKTOP: Settings > Username.
       // MSGR-30.3-DESKTOP: the authority-free verified badge component (sorted between username.js and viewer.js).
-      '<script src="./username.js" defer>', '<script src="./verified-badge.js" defer>', '<script src="./viewer.js" defer>',
+      '<script src="./username.js" defer>', '<script src="./verified-badge.js" defer>', '<script src="./view-once.js" defer>' /* MSGR-14.14-DESKTOP */, '<script src="./viewer.js" defer>',
       // MSGR-14.24-DESKTOP: received voice-note playback controls.
       '<script src="./voice-record.js" defer>', '<script src="./voice.js" defer>'],
     'exactly the reviewed bundled scripts, including MSGR-19.3-DESKTOP toasts, all external');

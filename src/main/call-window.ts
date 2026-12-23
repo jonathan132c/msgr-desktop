@@ -32,6 +32,8 @@ export interface CallWindowHandle<W> {
   destroy(): void;
   /** The window is shown, the screen unlocked and the computer linked (the window's own media protection says so). */
   mayReveal(): boolean;
+  /** MSGR-16.3-DESKTOP: the peer's required video is held back now (flag, OS API or certification missing); the call goes on. */
+  withheld(): boolean;
   /** Re-asks the window's screenshot shield (the peer's requirement can flip mid-call); called on every call revision move and every
    *  call.status poll while it exists (CallWindows.refresh). */
   refresh?(): void;
@@ -54,6 +56,8 @@ export interface CallWindows<W> {
   current(): W | null;
   /** Whether the call's video view may show in the window now (false with no window). */
   mayReveal(): boolean;
+  /** MSGR-16.3-DESKTOP: the window's required video is withheld now (false with no window; a handle that cannot answer reads as withheld). */
+  withheld(): boolean;
   /** Destroys the window now without ending anything (the wipe, the unlink). */
   closeAll(): void;
   /** Re-asks the window's screenshot shield now. A peer's screenshotPolicy moves no call revision, so call-boundary.ts calls it on every
@@ -102,6 +106,7 @@ export function createCallWindows<W>(ports: CallWindowPorts<W>): CallWindows<W> 
     word,
     current: () => alive()?.window ?? null,
     mayReveal: () => alive()?.mayReveal() ?? false,
+    withheld: () => { try { return alive()?.withheld() ?? false; } catch { return true; } },
     closeAll: release,
     refresh,
   });

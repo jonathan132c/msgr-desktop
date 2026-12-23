@@ -16,6 +16,9 @@ import type { MessageSearch } from './search-api.js';
  *     history whether the message is live in a locked chat (search.ts holds(): view-once and system rows included, unlike quotable()).
  *     among(list) is the locked subset of ONE chat-list build, made only when something can be locked (search.run: per call, not per hit),
  *     and stamp() moves whenever the lock inputs may have (the validated record object), so a snapshot built before can re-check.
+ *   - MSGR-16.3-DESKTOP: "this computer can block screenshots" now means the OS API is present AND protectedDisplayDecision() allows (observed,
+ *     certified; certifiedRecords() is empty until MSGR-16.14-DESKTOP). In production a required chat is therefore LOCKED on macOS and Windows too
+ *     (never shielded on the flag alone), and peerLocked() reports screenshotLock locked while it is withheld.
  *   - shields(chatRef) (MSGR-33.12-DESKTOP): the chat's requirement applies AND this computer CAN block screenshots, so the window's
  *     content protection and white cover (screenshot-window.ts, the renderer's screenshot-lock.js) keep it out of one. The same rule as
  *     the lock (an unreadable record shields: fail closed), the complement on `available()`; Note to Self, an unlisted ref and a
@@ -48,6 +51,9 @@ export interface ScreenshotLockPorts {
   /** MSGR-33.12-DESKTOP: false while the window's content protection could not be applied (screenshot-window.ts failed()); the lock then
    *  applies here too (fail closed). Absent = held. shields() and the peer feedback read the platform alone, so protection is retried. */
   held?(): boolean;
+  /** MSGR-16.3-DESKTOP: the MSGR-12.2 decision allows protected rendering on this host (window-protection.ts composeDisplayDecision). REQUIRED here;
+   *  at runtime absent, throwing or non-true counts as NOT certified (fail closed), so an API's presence alone never shields a chat. */
+  certified(): boolean;
 }
 export interface ScreenshotLock {
   lockedConversation(member: ChatMember): boolean;
@@ -75,7 +81,8 @@ const anyOn = (s: ShotState) => Object.values(s.peers).some((x) => x.on) || Obje
 export function createScreenshotLock(ports: ScreenshotLockPorts): ScreenshotLock {
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
-  const capable = () => { try { return screenshotProtectionAvailable(ports.platform()); } catch { return false; } };
+  // MSGR-16.3-DESKTOP: the OS API's presence (a flag) is not enough: the MSGR-12.2 decision must also allow (observed AND certified), else the chat locks.
+  const capable = () => { try { return screenshotProtectionAvailable(ports.platform()) && ports.certified() === true; } catch { return false; } };
   /** This computer can block screenshots AND the window's protection was not refused (a failed apply locks: fail closed). */
   const available = () => { try { return capable() && ports.held?.() !== false; } catch { return false; } };
   /** The record, or null when it cannot be trusted (off-schema). */

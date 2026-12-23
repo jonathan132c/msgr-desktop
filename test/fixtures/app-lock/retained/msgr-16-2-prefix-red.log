@@ -1,0 +1,900 @@
+# MSGR-16.2-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 4cfe4714372125aa9716c0dff0a0b692272dbeee (git archive), overlaid with ONLY these test files: test/app-lock.test.mjs, test/app-lock-capability.test.mjs, test/app-lock-ui.test.mjs, test/app-lock-layout.test.mjs, test/fixtures/app-lock/harness.mjs, test/layout/app-lock.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-16\.2 test/app-lock.test.mjs test/app-lock-capability.test.mjs test/app-lock-ui.test.mjs test/app-lock-layout.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/app-lock/prefix-red-msgr-16-2.mjs.
+✖ MSGR-16.2 AC2 credential: the four lock channels are registered with the reviewed shapes, and lock.unlock takes NO field at all (0.447292ms)
+✖ MSGR-16.2 AC2 credential: no password, result, nonce, method, key or timestamp is accepted from the renderer, and none is in any response shape (0.522625ms)
+✖ MSGR-16.2 AC2 credential: the responses carry closed main-process copy, and the dispatcher refuses any other text, field or state (0.65975ms)
+✖ MSGR-16.2 AC1 hidden: while locked EVERY registry channel except lock.status / lock.unlock / lock.now is refused before its handler runs; unlocked, every one answers unchanged (0.180042ms)
+✖ MSGR-16.2 AC1 hidden: a handler that was running when the lock engaged answers nothing (its content never crosses) (0.131041ms)
+✖ MSGR-16.2 AC2 forged: through the real dispatcher a locked app answers nothing but lock.* (the trusted routes too), and a forged lock.unlock payload is refused whole (0.144041ms)
+✖ MSGR-16.2 AC2 forged: nothing a renderer can invoke releases the lock except lock.unlock with an allowed native result (not lock.now, not lock.set, not lock.status) (0.14975ms)
+✖ MSGR-16.2 AC2 forged: the call window's sender may use lock.status / lock.unlock / lock.now only, and its preload lists exactly those; the workspace preload lists all four (0.121708ms)
+✖ MSGR-16.2 AC1 hidden: a locked app's reaction notification names nothing: title "Messenger", body "New message", with a positive control unlocked (1.617917ms)
+✔ MSGR-16.2 AC1 a retained layout report exists for the current layout sources (0.39425ms)
+✖ MSGR-16.2 AC1 darwin-arm64.json: the report is for these sources and ran all six app-lock checks, passing (0.866ms)
+✖ MSGR-16.2 AC1 darwin-arm64.json: a real Cmd/Ctrl+L was consumed in the main process: the lock engaged, the page's keydown listener saw none of it, a plain L it saw (0.070917ms)
+✖ MSGR-16.2 AC1 darwin-arm64.json: at every probe width the cover fills the window on the page background and the composer, chat list and transcript hit the cover, hidden (0.100458ms)
+✖ MSGR-16.2 AC1 darwin-arm64.json: the composer rectangle's captured pixels are all the cover's colour while locked, and held more than one colour unlocked (0.065167ms)
+✖ MSGR-16.2 AC2 darwin-arm64.json: the Unlock button is at least 44 x 44 and focused, the cover holds no field and every other page child is inert (0.059833ms)
+✖ MSGR-16.2 AC1 darwin-arm64.json: the call window's cover, raised by the fixed signal alone, covers its whole content rect and hides the call controls (0.058125ms)
+✖ MSGR-16.2 AC1 darwin-arm64.json: after a main-process unlock the cover is gone, nothing is inert and the composer is visible again; the locked screenshot is retained (0.08675ms)
+✖ MSGR-16.2 AC1 hidden: a locked answer covers the window, makes every other page child inert and aria-hidden, and focuses Unlock; unlocking restores exactly that (3.720959ms)
+✖ MSGR-16.2 AC1 hidden: the cover holds no field of any kind to type a credential into, in either window (0.564375ms)
+✖ MSGR-16.2 AC2 credential: Unlock asks main ONCE with an empty request on a trusted click only, shows main's closed note on a refusal and keeps the cover (1.186583ms)
+✖ MSGR-16.2 AC1 hidden: the renderer fails OPEN on a refused status (main's gate is the authority), but keeps main's own `locked` word when the status cannot be read (1.348959ms)
+✖ MSGR-16.2 AC1 hidden: the page asks main again on focus and visibility changes and keeps a poll armed while visible (1.133042ms)
+✖ MSGR-16.2 AC1 settings: an unarmed lock shows main's availability note LOUDLY and its switch and chooser are disabled (the dormant production state) (1.066042ms)
+✖ MSGR-16.2 AC1 settings: an armed lock shows the switch on, the closed presets as a radiogroup (N), and Lock now; each asks main by name (0.939375ms)
+✖ MSGR-16.2 AC1 settings: a change main would not confirm shows main's closed note and the switch is not claimed changed (1.2795ms)
+✖ MSGR-16.2 AC1 hidden: app-lock.css is the ONE style file, uses existing tokens only and hides every other page child while main says locked (0.273583ms)
+✖ MSGR-16.2 AC1 idle: with no record the default is 5 minutes, locking at exactly 300 s of OS idle time and not at 299 (1.512292ms)
+✖ MSGR-16.2 AC1 idle: a configured N (1, 15, 30, 60 minutes) locks at its own boundary and not one second before (0.222375ms)
+✖ MSGR-16.2 AC1 idle: a computer that slept (a gap of N minutes between polls) locks even when the OS idle time reads 0 (0.134167ms)
+✖ MSGR-16.2 AC1 idle: idle time from before the last unlock never counts (the prompt itself may not reset the OS clock) (0.127417ms)
+✖ MSGR-16.2 AC1 idle: a changed N re-arms the poll under a new generation, so the OLD timer's tick is inert (explicit stop, apart from expiry) (0.153083ms)
+✖ MSGR-16.2 AC1 idle: the poll runs every 15 s and stop() cancels it (0.15475ms)
+✖ MSGR-16.2 AC1 shortcut: Cmd+L on macOS, Ctrl+L elsewhere, key down only, no other modifier (0.113542ms)
+✖ MSGR-16.2 AC1 shortcut: bound in the MAIN process, it locks synchronously (protect and every window's protection before it returns) and consumes the key (0.130167ms)
+✖ MSGR-16.2 AC1 shortcut: an unarmed lock engages nothing and does not swallow the key; an unlinked computer holds nothing to cover (0.09025ms)
+✖ MSGR-16.2 AC1 windows: locking runs ONE fixed literal in EVERY window (the workspace and the call window), and unlocking runs the other (0.188208ms)
+✖ MSGR-16.2 AC1 windows: a window that cannot run the script (destroyed) never keeps the lock off (0.135375ms)
+✖ MSGR-16.2 AC1 launch: a relaunch locks again at start() when armed, so a restart can never bypass the lock (0.131083ms)
+✖ MSGR-16.2 AC1 launch: a held lock whose record now reads disabled is released (0.191ms)
+✖ MSGR-16.2 AC1 system: the OS lock-screen and suspend events lock fail closed, with their own reason, distinct from idle (0.136208ms)
+✖ MSGR-16.2 AC1 hidden: the wipe (unlink, revocation, idle expiry) releases a held lock without a prompt: nothing is left to cover (0.332916ms)
+✖ MSGR-16.2 AC2 unlock: a successful native evaluation for THIS lock unlocks, only after the prompt resolved, with the current session nonce (0.137666ms)
+✖ MSGR-16.2 AC2 unlock: the production defaults (baseline report, EMPTY certifiedRecords) never arm, whatever the OS prompt could do (0.064625ms)
+✖ MSGR-16.2 AC2 unlock: without a certification record the lock cannot arm (so it cannot lock a user out), and a denied decision keeps a held lock locked (0.109917ms)
+✖ MSGR-16.2 AC2 cancel: a cancelled prompt stays locked with its own reason, and the next ask prompts again (0.090166ms)
+✖ MSGR-16.2 AC2 failure: a failed evaluation stays locked as `failed`, distinct from a cancel (0.091792ms)
+✖ MSGR-16.2 AC2 unavailable: a service that went away (no hardware, no API) while locked stays locked as `unavailable` (0.113917ms)
+✖ MSGR-16.2 AC2 unavailable: Windows Hello and Linux answer unavailable / unsupported (Electron 45 has no API there) and never arm (0.110917ms)
+✖ MSGR-16.2 AC2 storage: credential storage is not authentication, and a simulated success is not native (0.144084ms)
+✖ MSGR-16.2 AC2 stale: a success older than the freshness window stays locked, one at its edge unlocks (0.090208ms)
+✖ MSGR-16.2 AC2 replay: a success bound to a PREVIOUS lock's nonce stays locked after a re-lock (0.082417ms)
+✖ MSGR-16.2 AC2 replay: a re-lock DURING a pending prompt makes the late success stale (the lock generation moved) (0.085125ms)
+✖ MSGR-16.2 AC2 replay: two concurrent unlocks make exactly ONE prompt (single flight) and share its answer (0.08925ms)
+✖ MSGR-16.2 AC2 forged: turning the lock OFF needs its own fresh successful evaluation; cancel, failure and a locked app refuse it (0.097125ms)
+✖ MSGR-16.2 AC2 forged: the production composition cannot be switched off either (no certified unlock, so the confirmation can never succeed) (0.034333ms)
+✖ MSGR-16.2 AC1 record: an off-schema record reads as the locking default, is reported, and is NEVER overwritten (0.095208ms)
+✖ MSGR-16.2 AC1 record: a closed store reads as the default, the record is per computer (no sender or sync port) and a refused setting throws (0.106542ms)
+✖ MSGR-16.2 AC1 hidden: the window media protection reads an app lock as locked, so no thumbnail, viewer, GIF, voice, story or view-once reveals (0.604709ms)
+ℹ tests 58
+ℹ suites 0
+ℹ pass 1
+ℹ fail 57
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 107.870917
+
+✖ failing tests:
+
+test at test/app-lock-capability.test.mjs:22:1
+✖ MSGR-16.2 AC2 credential: the four lock channels are registered with the reviewed shapes, and lock.unlock takes NO field at all (0.447292ms)
+  TypeError [Error]: Cannot convert undefined or null to object
+      at Object.keys (<anonymous>)
+      at TestContext.<anonymous> (file://<base>/test/app-lock-capability.test.mjs:23:27)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+
+test at test/app-lock-capability.test.mjs:31:1
+✖ MSGR-16.2 AC2 credential: no password, result, nonce, method, key or timestamp is accepted from the renderer, and none is in any response shape (0.522625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-capability.test.mjs:32:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-capability.test.mjs:46:1
+✖ MSGR-16.2 AC2 credential: the responses carry closed main-process copy, and the dispatcher refuses any other text, field or state (0.65975ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock-capability.test.mjs:47:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-capability.test.mjs:67:1
+✖ MSGR-16.2 AC1 hidden: while locked EVERY registry channel except lock.status / lock.unlock / lock.now is refused before its handler runs; unlocked, every one answers unchanged (0.180042ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock-capability.test.mjs:68:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-capability.test.mjs:81:1
+✖ MSGR-16.2 AC1 hidden: a handler that was running when the lock engaged answers nothing (its content never crosses) (0.131041ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock-capability.test.mjs:82:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-capability.test.mjs:88:1
+✖ MSGR-16.2 AC2 forged: through the real dispatcher a locked app answers nothing but lock.* (the trusted routes too), and a forged lock.unlock payload is refused whole (0.144041ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock-capability.test.mjs:89:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-capability.test.mjs:102:1
+✖ MSGR-16.2 AC2 forged: nothing a renderer can invoke releases the lock except lock.unlock with an allowed native result (not lock.now, not lock.set, not lock.status) (0.14975ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock-capability.test.mjs:103:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-capability.test.mjs:111:1
+✖ MSGR-16.2 AC2 forged: the call window's sender may use lock.status / lock.unlock / lock.now only, and its preload lists exactly those; the workspace preload lists all four (0.121708ms)
+  AssertionError [ERR_ASSERTION]: lock.status
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-capability.test.mjs:112:78)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-capability.test.mjs:120:1
+✖ MSGR-16.2 AC1 hidden: a locked app's reaction notification names nothing: title "Messenger", body "New message", with a positive control unlocked (1.617917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      {
+        body: 'Alice Liddell liked your comment',
+        title: 'Alice Liddell'
+      },
+      {
+  +     body: 'Alice Liddell liked your comment',
+  +     title: 'Alice Liddell'
+  -     body: 'New message',
+  -     title: 'Messenger'
+      },
+      {
+  +     body: 'Alice Liddell liked your comment',
+  +     title: 'Alice Liddell'
+  -     body: 'New message',
+  -     title: 'Messenger'
+      }
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-capability.test.mjs:129:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { title: 'Alice Liddell', body: 'Alice Liddell liked your comment' }, { title: 'Alice Liddell', body: 'Alice Liddell liked your comment' }, { title: 'Alice Liddell', body: 'Alice Liddell liked your comment' } ],
+    expected: [ { title: 'Alice Liddell', body: 'Alice Liddell liked your comment' }, { title: 'Messenger', body: 'New message' }, { title: 'Messenger', body: 'New message' } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-layout.test.mjs:24:3
+✖ MSGR-16.2 AC1 darwin-arm64.json: the report is for these sources and ran all six app-lock checks, passing (0.866ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   "MSGR-16.2: a REAL Cmd/Ctrl+L key event is consumed by the main process: the production bindLockShortcut engages the lock (the protection and the fixed no-data signal ran) while the page's own keydown listener saw none of it, beside a plain L it did see",
+  -   'MSGR-16.2: while locked #app-lock covers the whole window at every probe width (fixed, 0,0 and the viewport, the opaque page background) and the composer, chat list and transcript centres hit the cover with computed visibility hidden, where the unlocked control hit themselves',
+  -   "MSGR-16.2: while locked the composer rectangle's captured pixels are all the cover's background colour, where the unlocked control held more than one colour",
+  -   "MSGR-16.2: the cover's Unlock button is at least 44 x 44 and takes focus, the cover holds no input, textarea, select or editable field, and every other page child is inert",
+  -   "MSGR-16.2: the call window's cover, raised by the fixed signal alone, covers its whole content rect and hides the call controls under it",
+  -   'MSGR-16.2: after a main-process unlock the cover is gone, nothing is inert and the composer is visible and hit-testable again'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-layout.test.mjs:28:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ "MSGR-16.2: a REAL Cmd/Ctrl+L key event is consumed by the main process: the production bindLockShortcut engages the lock (the protection and the fixed no-data signal ran) while the page's own keydown listener saw none of it, beside a plain L it did see", 'MSGR-16.2: while locked #app-lock covers the whole window at every probe width (fixed, 0,0 and the viewport, the opaque page background) and the composer, chat list and transcript centres hit the cover with computed visibility hidden, where the unlocked control hit themselves', "MSGR-16.2: while locked the composer rectangle's captured pixels are all the cover's background colour, where the unlocked control held more than one colour", "MSGR-16.2: the cover's Unlock button is at least 44 x 44 and takes focus, the cover holds no input, textarea, select or editable field, and every other page child is inert", "MSGR-16.2: the call window's cover, raised by the fixed signal alone, covers its whole content rect and hides the call controls under it", 'MSGR-16.2: after a main-process unlock the cover is gone, nothing is inert and the composer is visible and hit-testable again' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-layout.test.mjs:31:3
+✖ MSGR-16.2 AC1 darwin-arm64.json: a real Cmd/Ctrl+L was consumed in the main process: the lock engaged, the page's keydown listener saw none of it, a plain L it saw (0.070917ms)
+  AssertionError [ERR_ASSERTION]: the measurement was retained
+      at TestContext.<anonymous> (file://<base>/test/app-lock-layout.test.mjs:33:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/app-lock-layout.test.mjs:37:3
+✖ MSGR-16.2 AC1 darwin-arm64.json: at every probe width the cover fills the window on the page background and the composer, chat list and transcript hit the cover, hidden (0.100458ms)
+  TypeError [Error]: Cannot convert undefined or null to object
+      at Object.keys (<anonymous>)
+      at TestContext.<anonymous> (file://<base>/test/app-lock-layout.test.mjs:38:29)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-layout.test.mjs:53:3
+✖ MSGR-16.2 AC1 darwin-arm64.json: the composer rectangle's captured pixels are all the cover's colour while locked, and held more than one colour unlocked (0.065167ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'before')
+      at TestContext.<anonymous> (file://<base>/test/app-lock-layout.test.mjs:55:17)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-layout.test.mjs:60:3
+✖ MSGR-16.2 AC2 darwin-arm64.json: the Unlock button is at least 44 x 44 and focused, the cover holds no field and every other page child is inert (0.059833ms)
+  TypeError [Error]: Cannot read properties of undefined (reading '1280')
+      at TestContext.<anonymous> (file://<base>/test/app-lock-layout.test.mjs:62:27)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-layout.test.mjs:68:3
+✖ MSGR-16.2 AC1 darwin-arm64.json: the call window's cover, raised by the fixed signal alone, covers its whole content rect and hides the call controls (0.058125ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'cover')
+      at TestContext.<anonymous> (file://<base>/test/app-lock-layout.test.mjs:70:22)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-layout.test.mjs:74:3
+✖ MSGR-16.2 AC1 darwin-arm64.json: after a main-process unlock the cover is gone, nothing is inert and the composer is visible again; the locked screenshot is retained (0.08675ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'cover')
+      at TestContext.<anonymous> (file://<base>/test/app-lock-layout.test.mjs:76:25)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock-ui.test.mjs:56:1
+✖ MSGR-16.2 AC1 hidden: a locked answer covers the window, makes every other page child inert and aria-hidden, and focuses Unlock; unlocking restores exactly that (3.720959ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-ui.test.mjs:61:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-ui.test.mjs:71:1
+✖ MSGR-16.2 AC1 hidden: the cover holds no field of any kind to type a credential into, in either window (0.564375ms)
+  AssertionError [ERR_ASSERTION]: index.html carries the cover
+      at TestContext.<anonymous> (file://<base>/test/app-lock-ui.test.mjs:76:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/app-lock-ui.test.mjs:86:1
+✖ MSGR-16.2 AC2 credential: Unlock asks main ONCE with an empty request on a trusted click only, shows main's closed note on a refusal and keeps the cover (1.186583ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-ui.test.mjs:88:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-ui.test.mjs:99:1
+✖ MSGR-16.2 AC1 hidden: the renderer fails OPEN on a refused status (main's gate is the authority), but keeps main's own `locked` word when the status cannot be read (1.348959ms)
+  AssertionError [ERR_ASSERTION]: main said locked (its fixed script), and the status is unreadable: stay covered
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-ui.test.mjs:103:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-ui.test.mjs:107:1
+✖ MSGR-16.2 AC1 hidden: the page asks main again on focus and visibility changes and keeps a poll armed while visible (1.133042ms)
+  AssertionError [ERR_ASSERTION]: visibilitychange refreshes
+      at TestContext.<anonymous> (file://<base>/test/app-lock-ui.test.mjs:109:77)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/app-lock-ui.test.mjs:114:1
+✖ MSGR-16.2 AC1 settings: an unarmed lock shows main's availability note LOUDLY and its switch and chooser are disabled (the dormant production state) (1.066042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'Unavailable on this computer: its sign-in is not yet verified'
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-ui.test.mjs:117:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'Unavailable on this computer: its sign-in is not yet verified',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-ui.test.mjs:124:1
+✖ MSGR-16.2 AC1 settings: an armed lock shows the switch on, the closed presets as a radiogroup (N), and Lock now; each asks main by name (0.939375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 'true'
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-ui.test.mjs:126:94)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'true',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-ui.test.mjs:136:1
+✖ MSGR-16.2 AC1 settings: a change main would not confirm shows main's closed note and the switch is not claimed changed (1.2795ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'Not changed: the sign-in was not confirmed'
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-ui.test.mjs:140:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'Not changed: the sign-in was not confirmed',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/app-lock-ui.test.mjs:143:1
+✖ MSGR-16.2 AC1 hidden: app-lock.css is the ONE style file, uses existing tokens only and hides every other page child while main says locked (0.273583ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /html\[data-app-lock="locked"\] body > \*:not\(\.app-lock\) \{ visibility: hidden; \}/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file://<base>/test/app-lock-ui.test.mjs:145:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /html\[data-app-lock="locked"\] body > \*:not\(\.app-lock\) \{ visibility: hidden; \}/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/app-lock.test.mjs:17:1
+✖ MSGR-16.2 AC1 idle: with no record the default is 5 minutes, locking at exactly 300 s of OS idle time and not at 299 (1.512292ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:18:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+
+test at test/app-lock.test.mjs:24:1
+✖ MSGR-16.2 AC1 idle: a configured N (1, 15, 30, 60 minutes) locks at its own boundary and not one second before (0.222375ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:26:15)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/app-lock.test.mjs:32:1
+✖ MSGR-16.2 AC1 idle: a computer that slept (a gap of N minutes between polls) locks even when the OS idle time reads 0 (0.134167ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:33:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:38:1
+✖ MSGR-16.2 AC1 idle: idle time from before the last unlock never counts (the prompt itself may not reset the OS clock) (0.127417ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:39:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:46:1
+✖ MSGR-16.2 AC1 idle: a changed N re-arms the poll under a new generation, so the OLD timer's tick is inert (explicit stop, apart from expiry) (0.153083ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:47:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:56:1
+✖ MSGR-16.2 AC1 idle: the poll runs every 15 s and stop() cancels it (0.15475ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:57:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:62:1
+✖ MSGR-16.2 AC1 shortcut: Cmd+L on macOS, Ctrl+L elsewhere, key down only, no other modifier (0.113542ms)
+  TypeError [Error]: isLockShortcut is not a function
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:64:49)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:71:1
+✖ MSGR-16.2 AC1 shortcut: bound in the MAIN process, it locks synchronously (protect and every window's protection before it returns) and consumes the key (0.130167ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:72:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:84:1
+✖ MSGR-16.2 AC1 shortcut: an unarmed lock engages nothing and does not swallow the key; an unlinked computer holds nothing to cover (0.09025ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at production (file://<base>/test/fixtures/app-lock/harness.mjs:87:42)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:85:19)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:93:1
+✖ MSGR-16.2 AC1 windows: locking runs ONE fixed literal in EVERY window (the workspace and the call window), and unlocking runs the other (0.188208ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:94:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:101:1
+✖ MSGR-16.2 AC1 windows: a window that cannot run the script (destroyed) never keeps the lock off (0.135375ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:102:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:107:1
+✖ MSGR-16.2 AC1 launch: a relaunch locks again at start() when armed, so a restart can never bypass the lock (0.131083ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:108:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:113:1
+✖ MSGR-16.2 AC1 launch: a held lock whose record now reads disabled is released (0.191ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:114:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:118:1
+✖ MSGR-16.2 AC1 system: the OS lock-screen and suspend events lock fail closed, with their own reason, distinct from idle (0.136208ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:120:37)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:131:1
+✖ MSGR-16.2 AC1 hidden: the wipe (unlink, revocation, idle expiry) releases a held lock without a prompt: nothing is left to cover (0.332916ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:132:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:135:1
+✖ MSGR-16.2 AC2 unlock: a successful native evaluation for THIS lock unlocks, only after the prompt resolved, with the current session nonce (0.137666ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:136:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:144:1
+✖ MSGR-16.2 AC2 unlock: the production defaults (baseline report, EMPTY certifiedRecords) never arm, whatever the OS prompt could do (0.064625ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at production (file://<base>/test/fixtures/app-lock/harness.mjs:87:42)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:145:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:153:1
+✖ MSGR-16.2 AC2 unlock: without a certification record the lock cannot arm (so it cannot lock a user out), and a denied decision keeps a held lock locked (0.109917ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:154:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:162:1
+✖ MSGR-16.2 AC2 cancel: a cancelled prompt stays locked with its own reason, and the next ask prompts again (0.090166ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:163:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:168:1
+✖ MSGR-16.2 AC2 failure: a failed evaluation stays locked as `failed`, distinct from a cancel (0.091792ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:169:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:173:1
+✖ MSGR-16.2 AC2 unavailable: a service that went away (no hardware, no API) while locked stays locked as `unavailable` (0.113917ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:174:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:180:1
+✖ MSGR-16.2 AC2 unavailable: Windows Hello and Linux answer unavailable / unsupported (Electron 45 has no API there) and never arm (0.110917ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:182:15)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:187:1
+✖ MSGR-16.2 AC2 storage: credential storage is not authentication, and a simulated success is not native (0.144084ms)
+  TypeError [Error]: Cannot read properties of null (reading 'createAppLock')
+      at createAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:101)
+      at scriptedLock (file://<base>/test/fixtures/app-lock/harness.mjs:93:16)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:188:19)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:198:1
+✖ MSGR-16.2 AC2 stale: a success older than the freshness window stays locked, one at its edge unlocks (0.090208ms)
+  TypeError [Error]: Cannot read properties of null (reading 'createAppLock')
+      at createAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:101)
+      at scriptedLock (file://<base>/test/fixtures/app-lock/harness.mjs:93:16)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:199:15)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:207:1
+✖ MSGR-16.2 AC2 replay: a success bound to a PREVIOUS lock's nonce stays locked after a re-lock (0.082417ms)
+  TypeError [Error]: Cannot read properties of null (reading 'createAppLock')
+      at createAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:101)
+      at scriptedLock (file://<base>/test/fixtures/app-lock/harness.mjs:93:16)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:209:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:215:1
+✖ MSGR-16.2 AC2 replay: a re-lock DURING a pending prompt makes the late success stale (the lock generation moved) (0.085125ms)
+  TypeError [Error]: Cannot read properties of null (reading 'createAppLock')
+      at createAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:101)
+      at scriptedLock (file://<base>/test/fixtures/app-lock/harness.mjs:93:16)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:217:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:226:1
+✖ MSGR-16.2 AC2 replay: two concurrent unlocks make exactly ONE prompt (single flight) and share its answer (0.08925ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:227:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:233:1
+✖ MSGR-16.2 AC2 forged: turning the lock OFF needs its own fresh successful evaluation; cancel, failure and a locked app refuse it (0.097125ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:234:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:248:1
+✖ MSGR-16.2 AC2 forged: the production composition cannot be switched off either (no certified unlock, so the confirmation can never succeed) (0.034333ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at production (file://<base>/test/fixtures/app-lock/harness.mjs:87:42)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:249:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:252:1
+✖ MSGR-16.2 AC1 record: an off-schema record reads as the locking default, is reported, and is NEVER overwritten (0.095208ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:255:15)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:263:1
+✖ MSGR-16.2 AC1 record: a closed store reads as the default, the record is per computer (no sender or sync port) and a refused setting throws (0.106542ms)
+  TypeError [Error]: Cannot read properties of null (reading 'composeAppLock')
+      at composeAppLock (file://<base>/test/fixtures/app-lock/harness.mjs:11:42)
+      at lockHarness (file://<base>/test/fixtures/app-lock/harness.mjs:70:15)
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:264:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/app-lock.test.mjs:272:1
+✖ MSGR-16.2 AC1 hidden: the window media protection reads an app lock as locked, so no thumbnail, viewer, GIF, voice, story or view-once reveals (0.604709ms)
+  TypeError [Error]: wrapped.appLocked is not a function
+      at TestContext.<anonymous> (file://<base>/test/app-lock.test.mjs:277:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

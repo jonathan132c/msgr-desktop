@@ -20,6 +20,8 @@
 // focus left where it is) once a send that carried the quote was taken. Escape or a click elsewhere closes the menu and
 // hands focus back to the row's Reply action; the menu opens at the pointer, kept inside the window. Text is written with textContent only; nothing is stored or logged.
 // MSGR-14.7-DESKTOP: the menu's second item, Delete for me (#quote-menu-delete), hands the row to its Delete action (delete.js).
+// MSGR-13.9-DESKTOP: Cmd/Ctrl+R asks shortcuts.js's table and gate (strict per platform); an attachment row's menu also holds Save
+// (#quote-menu-save, forwarded to the row's own Save button), and Shift+F10 / ContextMenu on a focused control of a row opens it.
 // Signals (attributes only): #composer-quote data-state quoting | cancelled | cleared, data-quotes (quotes picked),
 // data-via (menu | action | swipe | keyboard), data-quote-ref / data-quote-chat (what compose.js sends).
 // MSGR-11.89-DESKTOP: the chip is no live region, so ONE always-present polite region (#quote-live) says "Replying to <author>:
@@ -53,14 +55,14 @@
    * named as the sent quote will name them; only a row without that name falls back (You / the direct chat's title / Someone). */
   const authorOf = (row, chat) => (row.className === 'msg-own' ? 'You' : row.dataset.sender
     || (chat.dataset.kind === 'direct' ? chat.dataset.title || 'Unknown' : 'Someone'));
-  const closeMenu = () => { if (menu && !menu.hidden) menu.hidden = true; menuRow = null; };
+  const closeMenu = () => { if (menu && !menu.hidden) menu.hidden = true; menuRow = null; menuOpener = null; };
   /** Closes the menu without quoting (Escape, a click elsewhere) and hands focus back to the row's Reply action (or the
    * composer), so it never drops to <body> from the now-hidden item. */
   const dismissMenu = () => {
-    const row = menuRow;
+    const row = menuRow, opener = menuOpener;
     closeMenu();
     const back = row ? Array.from(row.children).find((n) => n.className === 'msg-reply') : null;
-    (back ?? field)?.focus();
+    (opener !== null && opener.parentNode ? opener : back ?? field)?.focus();
   };
   /** A fixed-position coordinate kept inside the window: `room` the window's extent, `size` the menu's (unknown = no clamp). */
   const fit = (at, size, room) => { const r = Number(room); return Number.isFinite(r) && r > 0 ? Math.max(0, Math.min(at, r - size)) : at; };
@@ -82,24 +84,53 @@
     field?.focus();
     return true;
   };
-  // Right-click: the menu over the row (its one item quotes it). compose.js (loaded first) already took a right-click on an
-  // editable own bubble for its MSGR-14.6 Edit menu: that one stays the only menu (hover Reply, swipe and Cmd/Ctrl+R remain).
+  // Right-click: the menu over the row. compose.js (loaded first) already took a right-click on an editable own bubble for its
+  // MSGR-14.6 Edit menu: that one stays the only menu (hover Reply, swipe and Cmd/Ctrl+R remain).
+  // MSGR-13.9-DESKTOP: the menu also opens for a row that is not quotable but can be saved (an attachment without a caption, whose
+  // Save item forwards to the row's own Save button) or deleted, with Reply hidden then, never for a view-once row; and from the
+  // keyboard, Shift+F10 / ContextMenu on a focused control of a row (Save, Try again, a thumbnail, Reply, a link) opens it at the row
+  // unless an earlier handler (compose.js's own-bubble trigger, reactions.js's React) took the key. Escape returns focus to that control.
+  const find = (node, test) => { for (const c of Array.from(node.children)) { if (test(c)) return c; const deeper = find(c, test); if (deeper) return deeper; } return null; };
+  const saveOf = (row) => (row.dataset.kind === 'viewOnce' ? null : find(row, (c) => c.dataset?.action === 'save' && c.hidden !== true && c.disabled !== true));
+  const deleteOf = (row) => Array.from(row.children).find((n) => n.className === 'msg-delete') ?? null;
+  const offers = (row) => row !== null && row.dataset.kind !== 'viewOnce' && (quotable(row) || saveOf(row) !== null || deleteOf(row) !== null);
+  let menuOpener = null;
+  const openMenu = (row, x, y, opener) => {
+    menuRow = row; menuOpener = opener; menu.hidden = false;
+    menuReply.hidden = !quotable(row);
+    if (menuSave) menuSave.hidden = saveOf(row) === null;
+    if (menuDelete) menuDelete.hidden = deleteOf(row) === null;
+    if (menu.style) {
+      // At the pointer, but never past the window's right or bottom edge (the newest row sits right above the composer).
+      menu.style.left = `${fit(x, Number(menu.offsetWidth) || 0, window.innerWidth)}px`;
+      menu.style.top = `${fit(y, Number(menu.offsetHeight) || 0, window.innerHeight)}px`;
+    }
+    Array.from(menu.children).find((c) => !c.hidden)?.focus();
+  };
+  const menuSave = by('quote-menu-save'), menuDelete = by('quote-menu-delete');
   transcript.addEventListener('contextmenu', (event) => {
     if (event.defaultPrevented) return;
     const row = rowOf(event.target);
-    if (!menu || !menuReply || !quotable(row)) return;
+    if (!menu || !menuReply || !offers(row)) return;
     event.preventDefault();
-    menuRow = row; menu.hidden = false;
-    if (menu.style) {
-      // At the pointer, but never past the window's right or bottom edge (the newest row sits right above the composer).
-      menu.style.left = `${fit(Number(event.clientX) || 0, Number(menu.offsetWidth) || 0, window.innerWidth)}px`;
-      menu.style.top = `${fit(Number(event.clientY) || 0, Number(menu.offsetHeight) || 0, window.innerHeight)}px`;
-    }
-    menuReply.focus();
+    openMenu(row, Number(event.clientX) || 0, Number(event.clientY) || 0, null);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.isTrusted !== true || !menu || !menuReply || !(event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey === true))) return;
+    const row = rowOf(event.target);
+    if (!offers(row) || event.target === row) return;
+    event.preventDefault();
+    const box = typeof row.getBoundingClientRect === 'function' ? row.getBoundingClientRect() : { left: 0, bottom: 0 };
+    openMenu(row, Number(box.left) || 0, Number(box.bottom) || 0, event.target);
   });
   if (menuReply) menuReply.addEventListener('click', () => { quote(menuRow, 'menu'); });
+  // MSGR-13.9-DESKTOP: Save forwards to the row's own Save button (compose.js's handler, one attachments.save); a trusted click only.
+  if (menuSave) menuSave.addEventListener('click', (event) => {
+    if (event.isTrusted !== true) return;
+    const row = menuRow; closeMenu();
+    if (row && row.parentNode === transcript) saveOf(row)?.click();
+  });
   // MSGR-14.7-DESKTOP: the menu's Delete for me hands the row to its own Delete action (delete.js confirms first); no bridge here.
-  const menuDelete = by('quote-menu-delete');
   if (menuDelete) menuDelete.addEventListener('click', (event) => {
     if (event.isTrusted !== true) return;
     const row = menuRow; closeMenu();
@@ -136,8 +167,9 @@
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? n - 1 : event.key === 'ArrowDown' ? (i + 1) % n : (Math.max(i, 0) - 1 + n) % n;
       items[next].focus(); return;
     }
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'r') return;
-    if (document.body.dataset.view !== 'workspace' || event.target?.tagName === 'INPUT') return;
+    // MSGR-13.9-DESKTOP: Cmd+R (macOS) / Ctrl+R (Windows, Linux), strict per platform, through shortcuts.js's gate (a trusted key, no
+    // IME composition, no held key, no dialog or menu open, the composer or no field at all).
+    const sc = window.msgrShortcuts; if (!sc || sc.match(event) !== 'reply' || !sc.allowed(event, 'reply')) return;
     event.preventDefault();
     const last = Array.from(transcript.children).filter(quotable).pop();
     if (last) quote(last, 'keyboard');

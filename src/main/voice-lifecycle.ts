@@ -6,5 +6,6 @@ export function voiceProtection(policy: MediaProtection, voice: { protect(): voi
     ...policy,
     windowHidden: (hidden: boolean) => { policy.windowHidden(hidden); if (!policy.revealAllowed()) voice.protect(); },
     screenLocked: (locked: boolean) => { policy.screenLocked(locked); if (!policy.revealAllowed()) voice.protect(); },
+    appLocked: (locked: boolean) => { policy.appLocked(locked); if (!policy.revealAllowed()) voice.protect(); }, // MSGR-16.2-DESKTOP: the app lock protects like a screen lock
   });
 }

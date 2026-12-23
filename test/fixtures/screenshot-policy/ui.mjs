@@ -21,6 +21,14 @@ class Element {
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   addEventListener(type, fn) { (this.listeners.get(type) ?? this.listeners.set(type, []).get(type)).push(fn); }
   append(child) { child.parentNode = this; this.children.push(child); }
+  // MSGR-16.3-DESKTOP: the few tree operations screenshot-lock.js's locked-column note and kept-transcript removal use.
+  get nextSibling() { const p = this.parentNode, i = p ? p.children.indexOf(this) : -1; return i < 0 ? null : p.children[i + 1] ?? null; }
+  insertBefore(child, ref) { child.parentNode = this; const i = ref ? this.children.indexOf(ref) : -1; if (i < 0) this.children.push(child); else this.children.splice(i, 0, child); }
+  remove() { const p = this.parentNode; if (p) { const i = p.children.indexOf(this); if (i >= 0) p.children.splice(i, 1); } this.parentNode = null; }
+  replaceChildren(...nodes) { for (const c of this.children) c.parentNode = null; this.children.length = 0; for (const n of nodes) this.append(n); }
+  removeAttribute(name) { this.attributes.delete(name); }
+  /** MSGR-11.289-DESKTOP: the DOM's synchronous dispatch to the TARGET's own listeners for event.type (no bubbling); screenshot-lock.js's lane handshake and refresh use it. */
+  dispatchEvent(event) { for (const fn of this.listeners.get(event.type) ?? []) fn(event); return true; }
   /** A bubbling event: the target's listeners, then each ancestor's. Resolves once every async listener settled. */
   async dispatch(type, { isTrusted = true, ...init } = {}) {
     const event = { type, isTrusted, target: this, ...init }, pending = [];
@@ -29,8 +37,13 @@ class Element {
   }
 }
 
+/** MSGR-11.289-DESKTOP: the part of CustomEvent the script builds (a type and a detail). */
+class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail ?? null; } }
+
 /** The page: `order` is the conversation column's DOM order (what "above the composer" is judged on). */
-export async function loadScreenshotUi(answer, { rowsOnPage = true, focused: startFocused = true } = {}) {
+// MSGR-11.289-DESKTOP: the optional `lane` {readWindow, reconcile} answers the `msgr:arrivals-lane` handshake on #transcript exactly as search.js does (it fills
+// event.detail); without it no listener exists and the page is what it was before.
+export async function loadScreenshotUi(answer, { rowsOnPage = true, focused: startFocused = true, lane = null } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const source = await readFile(new URL('screenshot-lock.js', dir), 'utf8').catch(() => '');
   const byId = new Map(), el = (id, tag) => { const e = new Element(id, tag); byId.set(id, e); return e; };
@@ -51,7 +64,8 @@ export async function loadScreenshotUi(answer, { rowsOnPage = true, focused: sta
   let focused = startFocused;
   const calls = [], timers = [], document = new Element('document'), window = Object.assign(new Element('window'), { msgr: { invoke: async (channel, payload) => { calls.push({ channel, payload }); return answer(channel, payload); } } });
   Object.assign(document, { hidden: false, getElementById: (id) => byId.get(id) ?? null, hasFocus: () => focused, createElement: (tag) => new Element('', tag) });
-  const context = vm.createContext({ document, window, console, Promise, String, Array, Number, Symbol, Object, Set, Math,
+  if (lane) byId.get('transcript').addEventListener('msgr:arrivals-lane', (event) => { Object.assign(event.detail, lane); });
+  const context = vm.createContext({ document, window, console, Promise, String, Array, Number, Symbol, Object, Set, Math, CustomEvent,
     setTimeout: (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return t; }, clearTimeout: (t) => { if (t) t.cancelled = true; } });
   if (rowsOnPage) vm.runInContext(source, context);
   // Settled = no bridge call started and none answered for several event-loop turns (a real dispatcher answer takes more than one turn).
@@ -87,12 +101,14 @@ export async function loadScreenshotUi(answer, { rowsOnPage = true, focused: sta
     blur() { focused = false; return window.dispatch('blur'); },
     focus() { focused = true; return window.dispatch('focus'); },
     key(type, init = {}) { return document.dispatch(type, { key: '', code: '', metaKey: false, shiftKey: false, ctrlKey: false, isTrusted: true, ...init }); },
-    openColumns(refs) {
+    // MSGR-16.3-DESKTOP: `kept` > 0 gives each preview column a `.transcript` log holding that many kept message nodes (multichat.js keeps the moved transcript there).
+    openColumns(refs, kept = 0) {
       columns.children.splice(0, columns.children.length, conversation);
       for (const ref of refs) {
-        const node = new Element(`column-${ref}`, 'section'), head = new Element(`head-${ref}`, 'header');
-        node.className = 'conversation column column-preview'; node.dataset.ref = ref; head.className = 'conversation-head'; head.offsetHeight = 56;
-        node.append(head); node.parentNode = columns; columns.children.push(node);
+        const node = new Element(`column-${ref}`, 'section'), head = new Element(`head-${ref}`, 'header'), log = new Element(`log-${ref}`, 'div');
+        node.className = 'conversation column column-preview'; node.dataset.ref = ref; head.className = 'conversation-head'; head.offsetHeight = 56; log.className = 'transcript';
+        for (let i = 0; i < kept; i++) { const m = new Element(`msg-${ref}-${i}`, 'div'); m.className = 'msg'; m.textContent = `kept ${i}`; log.append(m); }
+        node.append(head); node.append(log); node.parentNode = columns; columns.children.push(node);
       }
     } };
 }

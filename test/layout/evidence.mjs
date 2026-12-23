@@ -20,6 +20,10 @@ import { verifiedBadgeChecks } from './verified-badge.mjs';
 import { timeGapsChecks } from './time-gaps.mjs';
 import { warnFadeCheck } from './warn-fade.mjs';
 import { storyViewerChecks } from './stories-viewer.mjs';
+import { viewOnceChecks } from './view-once.mjs';
+import { appLockChecks } from './app-lock.mjs';
+import { shortcutChecks } from './shortcuts.mjs';
+import { windowProtectionChecks } from './window-protection.mjs';
 
 // MSGR-13.2-DESKTOP re-ran the probe with the chat list's row states (badges, Pinned label, draft preview) and chats.js;
 // MSGR-13.3-DESKTOP with the typed search field, the in-chat search bar and the found-message highlight; MSGR-13.8-DESKTOP
@@ -140,7 +144,16 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // MSGR-15.11-DESKTOP: the call's own window (page, script, theme file, and the controller / factory the probe drives) and its measurement.
   'src/renderer/call-window.html', 'src/renderer/call-window.js', 'src/renderer/call-window.css', 'src/main/call-window.ts', 'src/main/call-window-electron.ts', 'test/layout/call-window.mjs',
   // MSGR-23.13-DESKTOP: the story viewer's script and its theme file (the viewer measured by test/layout/stories-viewer.mjs).
-  'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css', 'test/layout/stories-viewer.mjs']);
+  'src/renderer/story-viewer.js', 'src/renderer/story-viewer.css', 'test/layout/stories-viewer.mjs',
+  // MSGR-14.14-DESKTOP: the view-once viewer's script and theme file (its markup is index.html's) and the probe's measurement of it.
+  'src/renderer/view-once.js', 'src/renderer/view-once.css', 'test/layout/view-once.mjs',
+  // MSGR-16.2-DESKTOP: the app-lock cover's script and theme file (its markup is index.html's and call-window.html's), the production shortcut / signal it is driven by and the probe's measurement of it.
+  'src/renderer/app-lock.js', 'src/renderer/app-lock.css', 'src/main/app-lock.ts', 'src/main/app-lock-compose.ts', 'test/layout/app-lock.mjs',
+  // MSGR-16.3-DESKTOP: the window protection policy and the screenshots.status answer the locked card / column note are painted from, and the probe's measurement of them
+  // (the lock card and column note live in screenshot-lock.js / .css above, the call window's withheld note in call-window.html / .js / .css above).
+  'src/main/window-protection.ts', 'src/main/screenshot-boundary.ts', 'test/layout/window-protection.mjs',
+  // MSGR-13.9-DESKTOP: the shortcut table and gate, the main-process chord list, the menus and member menu they share a window with, and the probe's measurement of the rings and keys.
+  'src/renderer/shortcuts.js', 'src/main/shortcut-keys.ts', 'src/renderer/groups-members.js', 'test/layout/shortcuts.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
@@ -290,6 +303,10 @@ export const requiredChecks = Object.freeze([
   ...verifiedBadgeChecks,
   ...shotsDotChecks,
   ...timeGapsChecks,
+  ...viewOnceChecks,
+  ...appLockChecks,
+  ...shortcutChecks,
+  ...windowProtectionChecks,
   '800: crossing below 900 px closes the details by default',
   '800: open details overlay the conversation as a slide-over',
   '800: opening and closing the slide-over never reflows the conversation',

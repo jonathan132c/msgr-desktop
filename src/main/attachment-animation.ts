@@ -24,7 +24,7 @@ export type AnimationFile = Readonly<{ size: number; stored: boolean; contentTyp
 export interface AnimationPorts {
   live(messageRef: string): boolean;
   /** The message's attachment state as its row shows it and its first file; null when it is not an attachment message; throws off-schema. */
-  record(messageRef: string): Readonly<{ state: string; file: AnimationFile }> | null;
+  record(messageRef: string): Readonly<{ state: string; file: AnimationFile; viewOnce?: boolean }> | null;
   /** The file's whole plaintext opened in memory, null when no ciphertext is stored; throws when it does not open. */
   open(file: AnimationFile, signal?: AbortSignal): Promise<Buffer | null>;
   media: Pick<MediaDecoder, 'frames'>;
@@ -35,7 +35,7 @@ export async function animateImage(messageRef: string, ports: AnimationPorts, si
   if (signal?.aborted) return answer('cancelled');
   if (typeof messageRef !== 'string' || !/^[0-9a-f]{32}$/.test(messageRef) || !ports.live(messageRef)) throw new Error('attachment refused');
   const r = ports.record(messageRef);
-  if (!r) return answer('none');
+  if (!r || r.viewOnce === true) return answer('none'); // MSGR-14.14-DESKTOP: a view-once GIF never plays inline (view-once.ts is its only viewer)
   if (r.state === 'transport' || r.state === 'decrypt') return answer(r.state);
   if ((r.state !== 'ready' && r.state !== 'sent') || r.file.contentType !== 'image/gif' || !r.file.stored || r.file.size > maxImageBytes) return answer('none');
   let plain: Buffer | null;

@@ -12,7 +12,8 @@ import { createMediaProtection } from '../dist/main/media-protection.js';
 
 const src = new URL('../src/', import.meta.url);
 /** SHA-256 of src/main/media-protection.ts as MSGR-14.20-DESKTOP shipped it (f9fd38b), LF line ends. */
-const protectionDigest = '87a625f2d11372b0eb8840f7e55e0be4eddf0e4bb4682aa0260a07735081f425';
+// MSGR-16.2-DESKTOP re-pinned this on purpose: media-protection.ts gained ONE push, appLocked(), folded into the existing `locked` reason (reasons() keeps its three keys); reviewed against every reveal consumer.
+const protectionDigest = 'd007c6c4093d268f760e2b63fd68c407aaceb77ec08f6d30a72c4088aefc7cff';
 const read = (path) => readFile(new URL(path, src), 'utf8');
 
 test('shown, unlocked and linked: thumbnails may be revealed', () => {

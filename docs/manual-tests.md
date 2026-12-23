@@ -89,12 +89,12 @@ close, the computed fade in both themes, the accessibility tree and the banner; 
 macOS only so far). Pre-fix red run retained in `test/fixtures/calls/retained/msgr-15-11-prefix-red.log`. Named gaps, recorded as
 incomplete and never as passed: the board has no DesktopCall artboard (the window is the one-to-one subset of iPadCall.dc.html), there
 is no call duration, and Raise hand has no one-to-one wire form, so the AC2 raise-hand clause (operate with synced signaling) is
-**INCOMPLETE pending a spec decision**; Share screen is disabled until MSGR-15.12-DESKTOP.
+**INCOMPLETE pending a spec decision**; Share screen is MSGR-15.12-DESKTOP's (enabled in a video call, disabled in a voice call).
 
 On macOS 13+, Windows 10/11 and Linux, signed in to a phone-linked account with a peer on the msgr-ios build and a configured server:
 
 1. Place a call. Expect exactly ONE new OS window (taskbar / Dock entry) with the peer's name, "End-to-end encrypted", Mute microphone,
-   Share screen and Raise hand DISABLED, and Leave call (the hang-up icon, no visible text); the main window shows a "Return to call" banner and no Mute or camera.
+   Raise hand DISABLED (and Share screen DISABLED in a voice call; enabled in a connected video call, MSGR-15.12-DESKTOP), and Leave call (the hang-up icon, no visible text); the main window shows a "Return to call" banner and no Mute or camera.
 2. Switch chats, open Settings and reload the main window. Expect no second call window, no duplicated Mute / camera in the main
    window, and the banner's Return to call restores and focuses the same call window.
 3. Minimize the call window from the OS (title bar, Dock / taskbar, keyboard). Expect the call and the peer's audio continue, no
@@ -110,7 +110,7 @@ On macOS 13+, Windows 10/11 and Linux, signed in to a phone-linked account with 
 7. Press Leave call (the hang-up icon): one hangup, the window shows "Call ended" with Close, and Close dismisses it.
 8. Unlink this computer during a call: the call window disappears at once and nothing is sent. Lock the screen during a video call:
    the camera indicator goes out and the video shows nothing until unlocked.
-9. Tab through the call window with a screen reader: every control has its name, Share screen and Raise hand say why they are
+9. Tab through the call window with a screen reader: every control has its name, Raise hand (and Share screen in a voice call) say why they are
    disabled, and each new state line is announced once. Leave is announced as "Leave call", and a video call's camera control, when
    off, is filled with the accent fade as well as showing its slash.
 10. (MSGR-11.285-DESKTOP) Lock the screen BEFORE placing a video call (a call placed from a notification or a shortcut). Expect no video
@@ -118,6 +118,48 @@ On macOS 13+, Windows 10/11 and Linux, signed in to a phone-linked account with 
    peer who requires screenshot blocking shows no video in the call window at all.
 
 Record the date, host (`<os>-<arch>`), Electron version and result here, then change the status to PASSED or FAILED.
+
+## MSGR-15.12-DESKTOP — Share a screen or window in a video call, with a phone
+
+Status: **PENDING (attended) and INCOMPLETE: release stays blocked under MSGR-16.14-DESKTOP.** Nothing here was run on a real display, a
+real OS screen-capture consent, a real window manager or a real peer, and no native source picker or compositor is certified. The
+controlled proofs are `test/call-share.test.mjs` (the production share controller), `test/call-share-media.test.mjs` (the private media
+protocol, the host's display request handler and permission, and the production page script `src/renderer/call-media.js` over a fake
+platform), `test/call-share-chain.test.mjs` (the real call state machine, binding, controller, host, window factory and boundary over a fake
+Electron: the screen lock, the app lock, unlink, End call, the peer's hangup and the source disappearing each stop the ACTUAL capture track and
+release the controller; hide and minimize do not), `test/call-share-capability.test.mjs`, `test/call-share-protection.test.mjs` (the
+MSGR-12.2 conservative policy: `certifiedRecords()` stays empty, so a display share is withheld while protected content is shown) and
+`test/call-share-ui.test.mjs`; with the pinned runtime (`node node_modules/electron/install.js`), `npm run layout` measures the picker and the
+sharing bar, and `npm run call:share` (`test/call-media/share-launcher.mjs`, unregistered, never a gate input) records what Electron 45 does
+with `getDisplayMedia` in the private host (the permission calls, `displaySurface` and `deviceId`) and the encrypted media of a real share. A
+host without the Screen Recording grant or a display writes it INCOMPLETE, never passed. Pre-fix red run retained in
+`test/fixtures/calls/retained/msgr-15-12-prefix-red.log`. Named gaps: voice calls cannot share (no published wire step adds video mid-call),
+the board draws only the Share screen button (no picker, sharing bar or Stop sharing), no previews, no Wayland in-app selection (the portal's
+picker overrides it).
+
+On macOS 13+ (Screen Recording consent), Windows 10/11 and Debian / Ubuntu on X11 and on Wayland (the portal picker), with a peer on the
+msgr-ios and msgr-android builds:
+
+1. In a VOICE call Share screen is disabled and says "Screen sharing works in video calls". Place a VIDEO call: it is enabled once connected.
+2. Press Share screen. On macOS the FIRST time the OS asks for Screen Recording in context (never at launch); deny it: the note says access is
+   off and nothing is listed. Allow it (macOS may need an app restart), press again: a list of your screens and windows (names only, no
+   preview) appears, never Messenger's own windows. Press Cancel or Escape: nothing is captured, no OS capture indicator lights, focus is on
+   Share screen.
+3. Choose one window: the bar says "Sharing <name>" and Stop sharing, Share screen reads pressed and "Stop sharing", the camera control is
+   disabled, and the peer sees ONLY that window as the call's video (a real peer on iOS and Android). The OS capture indicator is on.
+4. Press Stop sharing: the indicator goes out, the peer's video stops showing the window, the call goes on.
+5. Share a screen (display). Open a chat whose peer requires screenshot blocking: the share stops, saying sharing is off while protected content
+   is shown (production never allows a display share while one is shown until MSGR-16.14-DESKTOP certifies). While a display share runs a
+   protected chat opens as its locked card.
+6. Share a window and close that window: the share ends ("the shared screen or window closed") and the call goes on.
+7. Share, then lock the screen (and, separately, Lock now of the app lock): the indicator goes out at once and, on unlock, nothing restarts.
+8. Share, then minimize the call window: the share continues (the peer still sees it) and the camera stays off.
+9. Share, then End call, then (separately) unlink this computer and the peer's hangup: the OS capture indicator goes out in each case and
+   exactly one sealed hangup is sent for End call only.
+10. Linux only: a call to a peer who requires screenshot blocking never starts a display share (nothing blocks screenshots there).
+
+Record the date, host (`<os>-<arch>`), Electron version and result here, then change the status to PASSED or FAILED. The release record stays
+INCOMPLETE under MSGR-16.14-DESKTOP whatever this says.
 
 ## MSGR-15.10-DESKTOP — Video call, camera and self view
 
@@ -268,6 +310,39 @@ Windows 10 version 2004 or later, and Windows 11:
 
 Record the date, OS and result here, then change the status to PASSED or FAILED.
 
+## MSGR-14.14-DESKTOP — Open view-once media in a protected viewer
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion. Release stays blocked on it: the certification
+owner is MSGR-16.14-DESKTOP, and until its records exist `certifiedRecords()` is empty, so this build REFUSES every view-once item
+(the tile's Open answers "This computer cannot confirm that view-once media is protected from screen capture, so it is not
+shown."). Nothing here has been marked certified, and no weaker exception is implied.
+
+The automated proof is `test/view-once.test.mjs` (consume-before-reveal, no reopen after close / restart / race, no plaintext copy,
+over the real encrypted store and the production attachment path), `test/view-once-policy.test.mjs` (the MSGR-12.2 policy over
+CONTROLLED fixture reports, hosts and records: unknown / unsupported / unprotected / uncertified / host-mismatch refuse; lock and
+unlink clear the viewer in the same synchronous call), `test/view-once-ui.test.mjs` (the production script over a fake DOM) and
+`test/view-once-layout.test.mjs` (the dialog measured in Electron). None can show what the operating system captures, and no
+fixture here is certification evidence. This entry is the operator's checklist per target (macOS 13+, Windows 10 and 11,
+Debian and Ubuntu on X11 and Wayland, x64): the macOS, Windows and Linux hosts of the MSGR-12.2 capability report
+(`npm run protection:report`) stay unexecuted until an operator runs them.
+
+For each target, with a build whose certification records for that target and both required capabilities
+(`screenshot-exclusion`, `view-once-window`) were added by the MSGR-16.14-DESKTOP review, and a phone sending one view-once photo:
+
+1. Open the tile (Open). Expect the photo in the viewer window only. Take a screenshot with the OS shortcut and start a
+   screen recording: the viewer is absent or blank in both. Photograph the screen with another device and record that the photo
+   IS capturable that way (documented bypass).
+2. Close the viewer. The tile reads "Opened" and there is no Open button; reopening is impossible. Quit and relaunch: still
+   "Opened". In the data directory (`device-store/`) no plaintext image and no thumbnail exists for it.
+3. Send a second view-once photo, open it, then lock the screen (macOS Ctrl+Cmd+Q, Windows Win+L, Linux the desktop's lock):
+   the picture is gone at once on unlock; the tile reads "Opened".
+4. Send a third, open it, then Settings > Linked devices > Unlink: the viewer closes before the unlink completes.
+5. On a target the report lists `unsupported` (Linux X11 and Wayland have no OS exclusion API) or `unknown`: the Open answer
+   is the refusal sentence and nothing is consumed; the tile still reads "View once".
+
+Record the date, OS, compositor, build and result per target here, then set the status. A target that was not run stays
+incomplete; do not generalize one OS's result to another.
+
 ## MSGR-23.7-DESKTOP — Reply to and react to a story, with a phone
 
 Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR.
@@ -378,3 +453,136 @@ Set up: a built app linked to a test account, a configured msgr-server with TURN
 
 Record the date, OS and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no Calls-list artboard
 (the column reuses the chat row vocabulary), the chat row preview does not show "Missed voice call" (it shows the draft only).
+
+## MSGR-12.2-DESKTOP — Native protection and authentication probes
+
+Status: **PENDING (attended; not executed).** Not a lane criterion, and not required before opening the PR. Release is BLOCKED until
+MSGR-16.14-DESKTOP records attended certification (and any explicit operator-approved exception) for every target below.
+
+The automated proof is `test/protection-capability.test.mjs`, `test/reauth-capability.test.mjs` and `test/protection-evidence.test.mjs`
+(the production policy and adapters over controlled inputs and a fake `systemPreferences` / `safeStorage`). They prove the rules (a window
+flag, a present API or a simulated adapter never counts; storage is never reauthentication; the baseline withholds protected display and
+denies unlock). They cannot observe what an operating system really captures or what a person really authenticates with. Only the probes do,
+and ONLY on the host they ran on: a Windows or Linux row of the retained report is `executed: false` (incomplete) until someone runs it there.
+
+Per target, on that host, after `npm ci --ignore-scripts` and `node node_modules/electron/install.js`:
+
+1. `npm run protection:native-evidence` records screenshot exclusion from captured pixels (a positive control first: the capturer must see
+   the window with protection off) into `test/fixtures/protection/retained/<digest16>/native-<platform>-<arch>.json`; recording history and
+   the view-once window are recorded `unknown` (they need an attended recorder and the protected view-once viewer of MSGR-14.14-DESKTOP; MSGR-16.2-DESKTOP
+   is the app lock, which consumes only the reauthentication rows).
+2. `npm run auth:native-evidence` (attended: touch the sensor when asked, within 60 seconds) records credential storage and, on macOS,
+   Touch ID into `native-auth-<platform>-<arch>.json`. Without `--attended` the Touch ID row stays `unknown` (`attended-required`).
+3. `npm run protection:report` rebuilds `capability-report.json` and `capability-report.md` from the files of that directory.
+
+| Target | Host requirement |
+| --- | --- |
+| macOS 13+ | Electron 45 runtime; Screen Recording permission granted to the Electron process (otherwise `screen-permission-<status>`, unknown); Touch ID hardware and enrolled finger for the attended step |
+| Windows 10 (version 2004+) / Windows 11 | the same commands in a desktop session; before version 2004 a window is shown black, not excluded; Windows Hello has no Electron 45 API (`unsupported`) |
+| Debian x64 and Ubuntu x64, X11 and Wayland | a desktop session of that compositor with Secret Service (libsecret) running; screenshot exclusion has no OS API (`unsupported`); Wayland capture asks through a portal |
+
+Documented bypasses to confirm or refute on each host: macOS ScreenCaptureKit capturers and an external camera; Windows Recall / history
+and remote desktop; X11 framebuffer readers and Wayland compositor dependence. The macOS account password, Windows Hello and Linux
+reauthentication have no Electron 45 API and answer `unavailable`; real support needs a reviewed native addon (a later ticket).
+
+Record the date, host, retained directory and result here, then change the status to PASSED or FAILED. Named gaps this cannot close: no
+Windows or Linux host was available to the lane; no certification record exists (MSGR-16.14-DESKTOP owns it).
+
+## MSGR-16.2-DESKTOP — Lock after idle and unlock through the OS
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion. Release stays blocked on it: the certification owner is
+MSGR-16.14-DESKTOP, and until its records exist `certifiedRecords()` is empty, so in THIS build the lock is DORMANT: it never arms (an
+unlock could never be allowed, and a lock nobody can open would lock every user out for good). The dormancy is not silent: Settings >
+Privacy > This computer shows its switch DISABLED with "Unavailable on this computer: its sign-in is not yet verified" (`lock.status`
+answers `armed: false`, availability `uncertified`). Nothing here has been marked certified, and no weaker exception is implied.
+
+The automated proof is `test/app-lock.test.mjs` (idle at N and default 5, the sleep gap, Cmd/Ctrl+L, launch, unlock success / cancel / failure /
+unavailable / storage / simulated / stale / replay / re-lock during the prompt / single flight, switching OFF needing a fresh evaluation, an
+off-schema record, and the production defaults staying unarmed), `test/app-lock-capability.test.mjs` (the registry shapes, the credential-free
+requests, and the ONE gate every renderer route reaches: every channel but `lock.*` refused while locked), `test/app-lock-ui.test.mjs` (the
+production cover script over a fake DOM) and `test/app-lock-layout.test.mjs` (the cover measured in Electron, a real key event, captured
+pixels). They use a FAKE `systemPreferences.promptTouchID` and a certification record that is only a fixture; none can show what a real Touch
+ID sensor, a Mac without one, Windows Hello or a Linux session does. Electron 45 offers a native prompt only through macOS Touch ID: the macOS
+account password, Windows Hello and Linux answer `unavailable` (a reviewed native addon would be needed; a named gap).
+
+For each target, with a build whose certification record for that target's reauthentication row (`reauth-touch-id`) was added by the
+MSGR-16.14-DESKTOP review (so the switch is enabled):
+
+1. macOS 13+ with Touch ID: set Lock after to 1 minute, leave the computer idle. Within about 15 seconds after the minute the window is
+   covered ("Messenger is locked", Unlock) and no chat, preview, draft or call video shows. Press Unlock: the OS Touch ID sheet opens;
+   Cancel keeps it locked ("Unlock cancelled"); a wrong finger keeps it locked; the right finger unlocks and the composer text is still there.
+2. Press Cmd+L: it locks at once. In the call window (a call in progress) Cmd+L locks too and its video hides. Lock now in Settings does the same.
+3. Quit and relaunch with the lock on: it opens locked.
+4. Turn the switch off: Touch ID is asked; Cancel leaves it on. A Mac without Touch ID (or with no enrolled finger): the switch stays
+   disabled with the unavailable note.
+5. Windows 10 / 11 and Debian / Ubuntu: the switch stays disabled ("no supported sign-in prompt"); Ctrl+L locks nothing.
+
+Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize
+one OS's result to another.
+
+## MSGR-16.3-DESKTOP — Window protection policy
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion. Release stays blocked on it: the certification owner is
+MSGR-16.14-DESKTOP, and until its records exist `certifiedRecords()` is empty, so in THIS build protected rendering is always WITHHELD.
+No weaker exception is granted: any rule weaker than "observed and certified" (for example keeping the MSGR-33.12 flag-only shield) needs
+explicit operator approval before release.
+
+What the build does: every sensitive window (the workspace window and the call window) has the platform flag
+(`setContentProtection(true)`) on before it is first shown, and nothing turns it off. A chat whose peer requires screenshot blocking (and the
+call video of that peer, and view-once) renders only when the MSGR-12.2 decision allows AND the flag applied; otherwise the chat is LOCKED with
+"This computer can't confirm screenshot blocking" (macOS and Windows; Linux keeps "This computer can't block screenshots"), a multi-chat
+column of such a chat loses its kept content and shows the same note, and the call window says "Video is hidden because this computer can't
+confirm screenshot blocking." while voice goes on. This is a deliberate change from MSGR-33.12, where macOS and Windows merely shielded it.
+
+The automated proof is `test/window-protection.test.mjs` (flag before show, the window inventory, the floor), `test/window-protection-policy.test.mjs`
+(unknown, unsupported, failed, mismatched, simulated and unprotected results all withhold; a certified FIXTURE is the positive control; missing
+native evidence never becomes a claim), `test/window-protection-ui.test.mjs` and `test/window-protection-layout.test.mjs` (the card, the column
+note and the call note, measured in Electron). The native observation is `npm run window-protection:native-evidence`
+(`test/fixtures/window-protection/retained/<digest16>/native-<platform>-<arch>.json`): screenshot exclusion is judged only from captured pixels
+after a positive control; recording and history are `requires-attended-recorder` (unknown); a missing Screen Recording permission is an
+executed unknown. None of this is a certification record.
+
+For each target (macOS 13+, Windows 10 2004+, Windows 11, Debian / Ubuntu on X11 and on Wayland):
+
+1. Launch against a linked test account. Open a chat whose peer requires screenshot blocking: it shows the locked card with the unverified
+   title and no messages. Open it in a second multi-chat column: the column shows the same note and no old content.
+2. Take a screenshot (Cmd+Shift+3 / Snipping Tool / the desktop's tool) and start a screen recording of the workspace window and of a call window
+   (voice call, then video call with that peer): record whether each is captured, blank or absent, and whether the call window's note appears.
+3. Check the history surfaces the OS keeps (Recent items, the task switcher thumbnail, Mission Control or Alt+Tab preview) and record what they show.
+4. A chat whose peer does not require it opens normally.
+
+Record the date, OS, build and result per target here. Windows and Linux hosts were NOT available to the lane, so they stay incomplete; do not
+generalize one OS's result to another, and never mark a row passed from the flag alone.
+
+## MSGR-13.9-DESKTOP — Keyboard shortcuts and right-click alternatives, on real keyboards
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion.
+
+The automated proof is `test/shortcuts-ui.test.mjs` (every row of the shortcut table per platform, with the other platform's modifier doing
+nothing), `test/shortcuts-gate-ui.test.mjs` (focused fields, IME composition by three signals, every dialog / menu / toolbar of index.html,
+a locked app, held keys, the column limits), `test/context-menus-ui.test.mjs` (right-click and Shift+F10 / ContextMenu on chat rows, folder tabs,
+bubbles, members and attachments), `test/shortcut-keys.test.mjs` (the main process's chord list and the lock shortcut) and
+`test/shortcuts-layout.test.mjs` (a REAL Tab key's focus rings, Shift+Enter, Cmd/Ctrl+W and Cmd/Ctrl+R measured in Electron). All of them
+inject keys through Chromium's own input path (`sendInputEvent`) or a fake DOM; none can show what a human's keyboard does through the OS
+and the real application menu, a real input method, or a screen reader.
+
+For each target (macOS 13+ with a US and an AZERTY layout, Windows 10 and 11, Debian / Ubuntu on X11 and on Wayland):
+
+1. Menu precedence: with the workspace focused, press Cmd/Ctrl+R (it must show the reply chip and NOT reload the page) and Cmd/Ctrl+W (it
+   must close the active Multi column and NOT close the window; with one column it does nothing). Cmd/Ctrl+Q, C, V, X, A, Z, H and M keep
+   their normal menu roles. Record any chord the OS or the shell takes first.
+2. Chords: Cmd/Ctrl+K (search), N, F (search in chat), comma (Settings), Cmd/Ctrl+1..4 and Cmd/Ctrl+Enter with Multi on, Ctrl+Alt (Windows /
+   Linux) or Cmd+Option (macOS) with Down / Up through the chat list. Ctrl+Alt+Up / Down is taken by some desktops (GNOME workspace switch,
+   Intel graphics rotation on Windows) and never reaches the app: record it; it cannot be fixed in the app.
+3. On macOS, Ctrl+K, Ctrl+F and Ctrl+N inside the composer stay the text field's own Emacs keys (kill line, forward, next line); on Windows
+   and Linux Cmd / Meta + K does nothing.
+4. Input method: with a Japanese or Chinese IME, composing text in the composer, Enter commits the composition and sends nothing; Cmd/Ctrl+K,
+   N, F, W, R and the arrows do nothing while the composition is open and work again after it ends.
+5. Dialogs: with the New message picker, a context menu, the image viewer or any confirm open, no shortcut moves focus behind it.
+6. Right-click alternatives: Shift+F10 (Windows / Linux) or the ContextMenu key opens the menu on a chat row, a folder tab, a bubble, a
+   member row (as an admin) and an attachment's Save button; arrows move, Escape returns focus to the control.
+7. Screen reader (VoiceOver on macOS, NVDA on Windows, Orca on Linux): the search field, New message, Search in chat, Settings and Close
+   window announce their `aria-keyshortcuts`; the focus ring is visible on every control above in dark and light.
+
+Record the date, OS, build and result per target here. Windows and Linux hosts were NOT available to the lane, so they stay incomplete; do not
+generalize one OS's result to another. Lock now (Cmd/Ctrl+L) is dormant in production until MSGR-16.14-DESKTOP certifies an unlock path.

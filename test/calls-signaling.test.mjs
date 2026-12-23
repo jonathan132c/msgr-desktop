@@ -55,7 +55,7 @@ test('MSGR-15.9 AC1 an incoming sealed offer rings; Accept sends ONE sealed answ
   const c = await callHarness();
   try {
     await c.fromAlice({ callId, type: 'offer', sdp: aliceSdp });
-    assert.deepEqual(await c.invoke('call.status'), { schemaVersion: 1, state: 'ringing', reason: '', incoming: true, muted: false, ringback: false, revision: 1, video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'none' });
+    assert.deepEqual(await c.invoke('call.status'), { schemaVersion: 1, state: 'ringing', reason: '', incoming: true, muted: false, ringback: false, revision: 1, video: false, camera: 'off', remoteVideo: false, cameraRef: '', window: 'none', withheld: false, withheldNote: '', share: 'off', shareLabel: '' });
     assert.deepEqual(await c.invoke('call.accept'), { schemaVersion: 1, accepted: true, state: 'connecting' });
     await c.f.settled('answer sent');
     const answers = await c.aliceReads();

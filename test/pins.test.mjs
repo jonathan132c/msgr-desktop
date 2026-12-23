@@ -344,7 +344,7 @@ test('MSGR-14.8 R3 VIEW-ONCE message: a forged messages.pin naming it is refused
     await f.deliver([await f.frame(a1, textDoc(T + 1, 'plain words'))]);
     await a.settled('received');
     const rows = await a.transcript(ALICE), by = (text) => rows.find((r) => r.text === text), ref = await f.ref(ALICE);
-    assert.deepEqual([by(caption).kind, by(caption).quotable, by('plain words').quotable], ['attachment', false, true]);
+    assert.deepEqual([by(caption).kind, by(caption).quotable, by('plain words').quotable], ['viewOnce', false, true]); // MSGR-14.14-DESKTOP: a view-once row is its own kind (was `attachment`)
     await f.h.phoneReads();
     const before = { state: stateOf(f), retained: retained(f), peer: f.puts(alice).length, requests: f.h.requests.length };
     await assert.rejects(pin(f, ref, by(caption).messageRef), /capability refused/, 'a view-once message is not a pin target');

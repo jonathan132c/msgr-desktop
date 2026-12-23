@@ -1,0 +1,21 @@
+# Blackboard contract record for MSGR-12.2-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# This ticket exposes NO renderer capability and no wire document: it adds the main-process capability policy that MSGR-14.14-DESKTOP,
+# MSGR-15.12-DESKTOP, MSGR-16.2-DESKTOP and MSGR-16.3-DESKTOP will consume (src/main/protection-capability.ts, src/main/reauth-native.ts), so the
+# capability ownership checked by test/architecture-record.test.mjs is unchanged. test/protection-capability.test.mjs, test/reauth-capability.test.mjs
+# and test/protection-evidence.test.mjs pin it; the native probes (test/probe/protection-native.mjs) record what a host actually did.
+key: MSGR-12.2-DESKTOP
+exposes: []
+dependsOn: []
+
+policy:
+  report: 'schema msgr-capability-report/1: per target (macOS 13+, Windows 10, Windows 11, Debian x64 X11/Wayland, Ubuntu x64 X11/Wayland) the host identity (OS, version, distribution, architecture, compositor, app and Electron build, probe id/schema/source digest), the exact commands and host requirement, the documented bypasses and one row per capability'
+  protectionCapabilities: 'screenshot-exclusion, recording-history, view-once-window (never merged)'
+  authCapabilities: 'reauth-password, reauth-touch-id, reauth-windows-hello, reauth-linux, credential-storage (storage is never reauthentication)'
+  statuses: 'unknown | unsupported | observed; a row is observed only from an EXECUTED NATIVE observation for an identical host identity (build, probe digest and target); a simulated observation or an API being present never counts'
+  decisionReasons: 'unknown | unsupported | unobserved | unprotected | host-mismatch | simulated | uncertified | not-authentication | cancelled | failed | unavailable | stale'
+  decisions: 'protectedDisplayDecision(report, host, required) and unlockDecision(report, host, result, sessionNonce, now) answer allow:false unless the row is observed AND a certification record exists; certifiedRecords() is empty in this build'
+  certification: 'owned by MSGR-16.14-DESKTOP (attended, per OS and compositor, with explicit operator exceptions); release stays blocked until those records exist'
+
+localState:
+  stored: 'nothing: the policy is pure; retained evidence lives under test/fixtures/protection/retained/<digest16>/ (native-*.json, capability-report.json, capability-report.md)'
+  noRenderer: 'no password, secret or credential is a parameter, a field or a log line; no new channel is added to security.ts'

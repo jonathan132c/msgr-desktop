@@ -6,8 +6,8 @@
 //   - "Search on this device" (#search-field, the chat list's 44 px field with the Ctrl K hint): typing (debounced) runs
 //     search.run over every listed chat and shows the newest-first results (#search-results, chat-row vocabulary: avatar,
 //     name + time, a one-line snippet) in place of the rows (#chat-list[data-searching]); ArrowUp/ArrowDown/Home/End move
-//     the active result, Enter or a click opens it; Escape (or emptying the field) restores the list. Ctrl/Cmd+K focuses
-//     the field from anywhere in the workspace (the rest of the shortcut table is MSGR-13.9-DESKTOP).
+//     the active result, Enter or a click opens it; Escape (or emptying the field) restores the list. Cmd/Ctrl+K focuses
+//     the field from the workspace: MSGR-13.9-DESKTOP moved that handler to shortcuts.js (the shortcut table and its gate).
 //   - "Search in chat" (#conversation-search, the header's 44 px button) opens #chat-search over the open chat only:
 //     typing runs search.run scoped to that chat's ref and jumps to the newest match; Enter / Next go to older matches,
 //     Shift+Enter / Previous to newer ones, "n of m" counts them; Escape or Close closes it and returns focus.
@@ -98,10 +98,10 @@
   // compose.js handles; nothing is downloaded or decoded here (the file stays in the main process's store). MSGR-14.20-DESKTOP:
   // a ready/sent image's block also shows its THUMBNAIL (see paintThumbs below), pixels the main process derived from the
   // sanitized image in its isolated worker.
-  const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment" });
-  const isFile = (kind) => kind === 'attachment' || kind === 'voice' || kind === 'video';
+  const fileStates = Object.freeze({ sent: 'Sent', downloading: 'Downloading…', ready: '', transport: "Couldn't download", decrypt: "Couldn't open attachment", unopened: 'View once', opened: 'Opened' }); // MSGR-14.14-DESKTOP: a view-once row (kind `viewOnce`) is a tile with NO thumbnail canvas (state unopened | opened, never ready): generic label, "View once" / "Opened", an Open button (view-once.js)
+  const isFile = (kind) => kind === 'attachment' || kind === 'voice' || kind === 'video' || kind === 'viewOnce';
   const paintFile = (box, m) => {
-    const state = str(m.attachmentState), [name, size, said, save, retry] = box.children;
+    const state = str(m.attachmentState), [name, size, said, save, retry, open] = box.children; if (open) open.hidden = state !== 'unopened';
     const voice = String(m.kind === 'voice'); if (box.dataset.voice !== voice) box.dataset.voice = voice;
     const put = (node, value) => { if (node.textContent !== value) node.textContent = value; };
     put(name, str(m.fileLabel)); put(size, str(m.sizeLabel)); put(said, fileStates[state] ?? '');
@@ -110,7 +110,7 @@
   };
   const fileBlock = (m) => {
     const box = el('span', 'msg-file'), button = (action, label) => { const b = el('button', 'msg-file-action', label); b.type = 'button'; b.dataset.action = action; return b; };
-    box.append(el('span', 'msg-file-name'), el('span', 'msg-file-size'), el('span', 'msg-file-state'), button('save', 'Save'), button('retry', 'Try again'));
+    box.append(el('span', 'msg-file-name'), el('span', 'msg-file-size'), el('span', 'msg-file-state'), button('save', 'Save'), button('retry', 'Try again')); if (m.kind === 'viewOnce') box.append(button('open', 'Open'));
     paintFile(box, m);
     return box;
   };
@@ -647,11 +647,6 @@
     if (s !== undefined) { activate(shown.indexOf(s)); void pick(s); }
   });
   results.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); field.value = ''; clear(true); field.focus(); } });
-  document.addEventListener('keydown', (event) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'k') return;
-    if (document.body.dataset.view !== 'workspace') return;
-    event.preventDefault(); field.focus();
-  });
 
   // Search in chat.
   let inQueries = 0, inTimer = null, matches = [], current = -1;

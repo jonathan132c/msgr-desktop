@@ -176,7 +176,7 @@ test('AC2 regression (VIEW-ONCE original): never quotable and never shown throug
     await a.settled('received');
     let rows = await a.transcript(ALICE);
     const by = (text) => rows.find((r) => r.text === text);
-    assert.deepEqual([by(caption).kind, by(caption).quotable, by('plain words').quotable], ['attachment', false, true]);
+    assert.deepEqual([by(caption).kind, by(caption).quotable, by('plain words').quotable], ['viewOnce', false, true]); // MSGR-14.14-DESKTOP: a view-once row is its own kind (was `attachment`)
     assert.deepEqual([by('about the words').quoteState, by('about the words').quoteText], ['available', 'plain words'], 'control: a live ordinary original resolves');
     const reply = by('about the photo');
     assert.deepEqual([reply.quoteState, reply.quoteSender, reply.quoteText, reply.quoteRef], ['unavailable', '', '', ''], 'the LIVE view-once original is not shown through the quote');

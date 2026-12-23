@@ -1,15 +1,18 @@
-import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, powerMonitor, session, systemPreferences } from 'electron';
-import { randomUUID } from 'node:crypto';
+import { app, BrowserWindow, MessageChannelMain, Notification, WebContentsView, desktopCapturer, powerMonitor, session, systemPreferences } from 'electron';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createCall, type CallPorts } from './call.js';
 import type { CallDevices } from './call-devices.js';
 import { createElectronCallMedia } from './call-media-electron.js';
 import { callPeers } from './call-ports.js';
+import { createElectronShare } from './call-share-electron.js';
+import { createShareController, shareDecision, type ShareController, type ShareDecisionInput } from './call-share.js';
 import { surfaceWindow, withRinging, type RingHandle, type RingingCall } from './call-ring.js';
 import { bindCallMedia } from './call-video.js';
 import { createCallWindows, type CallWindows } from './call-window.js';
-import { callWindowEntrypoint, createElectronCallWindows } from './call-window-electron.js';
+import { callWindowEntrypoint, createElectronCallWindows, type CallWindowDeps } from './call-window-electron.js';
 import type { ChatMember } from './chats.js';
 import { screenshotProtectionAvailable } from './screenshot-protection.js';
+import type { DisplayDecision } from './window-protection.js';
 
 /**
  * MSGR-15.9-DESKTOP: main.ts's voice-call composition, moved here unchanged for main.ts's size gate. One call at a time over
@@ -32,17 +35,33 @@ import { screenshotProtectionAvailable } from './screenshot-protection.js';
  * window (`window`) no longer owns the call's media, it only decides where the ring shows. `focusMain` is Back to chat (main.ts shows and
  * focuses, or reopens, the workspace window). The call window carries its OWN screenshot shield: content protection ON (before it is shown,
  * re-asked on every revision move and every call.status poll) while the peer's chat requires blocking (`redacted` over `member`, an unlisted chat or a throw protects).
+ * MSGR-16.3-DESKTOP: the flag is the floor (always on); a required peer's video also needs the `display` decision (MSGR-12.2: observed AND certified), else call.status says `withheld`.
  */
-export type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }> }>;
+export type ComposedCall = RingingCall & Readonly<{ windows: CallWindows<BrowserWindow> & Readonly<{ entrypoint: string }>; shares: ShareController }>;
 
+/**
+ * MSGR-15.12-DESKTOP: the call's screen share. `shares` is the ONE share controller (call-share.ts) over the Electron adapter: it is handed to bindCallMedia (the
+ * REQUIRED `share` port: the leg resolves the chosen ref in main) and to call-boundary.ts (the listing and the status poll's policy re-check). Its decision port is the
+ * MSGR-12.2 protectedDisplayDecision over `screenshot-exclusion` (shareDecision: the baseline report, this host's identity and the EMPTY certifiedRecords(), so production
+ * withholds a DISPLAY share whenever a protected chat is shown; tests inject report / identity / records through `share`, main.ts never does). `protectedNow` = the call
+ * window's own shield (the peer's chat requires blocking) OR the workspace window's (`protectedShown`, REQUIRED: main.ts screenshots.shielded()); `locked` = the screen lock
+ * or the app lock. The call window's lock binding runs Call.protectShare('locked') (`lockShare`). Nothing here ever calls setContentProtection(false).
+ */
 export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 'history' | 'seen'> & { members(): readonly ChatMember[]; member(ref: string): ChatMember | null; blocked(aci: string): boolean;
-  devices: CallDevices; window(): BrowserWindow | null; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void; focusMain(): void }): ComposedCall {
+  devices: CallDevices; window(): BrowserWindow | null; redacted(member: ChatMember): boolean; screenLocked(): boolean; open(): void; focusMain(): void;
+  appLock: CallWindowDeps['appLock']; /** MSGR-16.3-DESKTOP: window-protection.ts composeDisplayDecision (screenshots.display): protected rendering needs it to allow. */ display: Pick<DisplayDecision, 'certified'>;
+  protectedShown(): boolean; share?: ShareDecisionInput }): ComposedCall {
   let windows: CallWindows<BrowserWindow> | null = null;
   const host = createElectronCallMedia({ BrowserWindow, MessageChannelMain, WebContentsView, session },
     { microphone: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),
       camera: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('camera') : Promise.resolve(true)),
       window: () => windows?.current() ?? null, allowed: () => windows?.mayReveal() === true });
-  const media = bindCallMedia({ devices: ports.devices, host });
+  const adapter = createElectronShare({ desktopCapturer, systemPreferences }, { platform: process.platform, windows: () => [ports.window(), windows?.current() ?? null] });
+  const shares = createShareController({ list: () => adapter.list(), consent: () => adapter.consent(), ownSources: () => adapter.ownSources(),
+    decision: shareDecision({ app: { version: app.getVersion() }, ...ports.share }), protectedNow: () => shielded() || ports.protectedShown(),
+    locked: () => ports.screenLocked() || ports.appLock.locked(), timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
+    refs: () => randomBytes(16).toString('hex') });
+  const media = bindCallMedia({ devices: ports.devices, host, share: shares });
   const focused = () => { const w = ports.window(); return w !== null && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && w.isFocused(); };
   const call = withRinging(createCall, { now: Date.now, uuid: randomUUID, linked: () => ports.linked(),
     timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); },
@@ -66,7 +85,8 @@ export function composeCall(ports: Pick<CallPorts, 'linked' | 'send' | 'turn' | 
   const shielded = (): boolean => { try { const m = ports.member(call.view().peerRef); return m === null || ports.redacted(m); } catch { return true; } };
   const made = createCallWindows<BrowserWindow>({ call, focusMain: () => ports.focusMain(),
     create: createElectronCallWindows({ BrowserWindow, powerMonitor }, { linked: () => ports.linked(), protectCamera: () => call.protectCamera(), shielded,
-      protectable: () => screenshotProtectionAvailable(process.platform) }) });
+      lockShare: () => call.protectShare('locked'),
+      protectable: () => screenshotProtectionAvailable(process.platform), certified: () => ports.display.certified(), appLock: ports.appLock }) }); // MSGR-16.2-DESKTOP: a locked app hides every call window's video and Cmd/Ctrl+L locks from it
   windows = made;
-  return Object.freeze({ ...call, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });
+  return Object.freeze({ ...call, shares, windows: Object.freeze({ ...made, entrypoint: callWindowEntrypoint }) });
 }

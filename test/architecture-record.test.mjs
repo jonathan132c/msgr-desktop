@@ -213,11 +213,14 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(await owned('msgr-23-25-desktop.yaml'), ['stories.video', 'stories.frame', 'stories.playback'], 'MSGR-23.25-DESKTOP owns a video story\'s private playback');
   assert.deepEqual(await owned('msgr-23-21-desktop.yaml'), ['stories.pickMedia', 'stories.mediaPreview', 'stories.dropMedia'], 'MSGR-23.21-DESKTOP owns picking a story photo / video in the main process');
   assert.deepEqual(await owned('msgr-18-6-desktop.yaml'), ['nicknames.status', 'nicknames.set'], 'MSGR-18.6-DESKTOP owns a contact\'s private nickname');
+  assert.deepEqual(await owned('msgr-14-14-desktop.yaml'), ['viewOnce.status', 'viewOnce.open'], 'MSGR-14.14-DESKTOP owns the protected view-once viewer');
+  assert.deepEqual(await owned('msgr-16-2-desktop.yaml'), ['lock.status', 'lock.now', 'lock.unlock', 'lock.set'], 'MSGR-16.2-DESKTOP owns the app lock (cover, Lock now, unlock through the OS, the idle setting)');
   const callOwned = await owned('msgr-15-9-desktop.yaml');
   assert.deepEqual(callOwned, ['call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer'], 'MSGR-15.9-DESKTOP owns the voice calls');
   const videoOwned = await owned('msgr-15-10-desktop.yaml');
   assert.deepEqual(videoOwned, ['call.camera', 'call.switchCamera', 'call.videoArea'], 'MSGR-15.10-DESKTOP owns the camera controls and the video area (and widens call.status / call.place, owned by 15.9)');
   assert.deepEqual(await owned('msgr-15-11-desktop.yaml'), ['call.window'], 'MSGR-15.11-DESKTOP owns the call window\'s Return to call / Back to chat (and widens call.status, owned by 15.9, with `window`)');
+  assert.deepEqual(await owned('msgr-15-12-desktop.yaml'), ['call.shareList', 'call.shareSource', 'call.share', 'call.shareStop'], 'MSGR-15.12-DESKTOP owns the call\'s screen share (and widens call.status with `share` / `shareLabel`)');
   assertOwnedOnce(capabilities, ownedLists);
   assert.match(block('exposedSurface'), /registrationApi: false\n/); assert.match(block('exposedSurface'), /recoveryKeyApi: false\n/);
   assert.deepEqual(items('fields'), Object.keys(capabilities['boundary.status'].response));

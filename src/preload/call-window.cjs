@@ -7,11 +7,26 @@
 // call.camera, call.switchCamera and calls.allow open a device, so (as the workspace preload's) the generic invoke refuses them and they leave
 // ONLY through this file's trusted listeners: a trusted press or Enter / Space on #call-camera (call:trusted-camera, ONE route per press), a
 // trusted press or key on a row of #call-cameras (call:trusted-switch-camera) and the one consent a trusted click on #call-camera-choose
-// opens (calls:trusted-allow, camera only, within a second of the click). Share screen and Raise hand have NO listener and NO channel here
-// (screen sharing is MSGR-15.12-DESKTOP's, and no 1:1 wire form for a raised hand exists): their buttons are rendered disabled.
+// opens (calls:trusted-allow, camera only, within a second of the click). Raise hand has NO listener and NO channel here (no 1:1 wire form for a
+// raised hand exists): its button is rendered disabled.
+// MSGR-15.12-DESKTOP: screen sharing opens the OS's screen-recording consent and then captures, so (as the camera) its two opening channels leave ONLY
+// through this file: call.shareList (the picker's listing) is mapped by the generic invoke to call:trusted-share-list only within a second of a trusted
+// click on an ENABLED #call-share that is not already sharing, and a trusted press or Enter / Space on a row of #call-share-sources sends
+// call:trusted-share {ref} (a 32-hex ref only), then dispatches `call-trusted` on the list. call.share itself is NOT in the generic list. The generic list
+// carries call.shareSource (a bounded row read) and call.shareStop (Stop sharing and Cancel: nothing opens). No source id, label or thumbnail is held here.
 const { contextBridge, ipcRenderer } = require('electron');
-const channels = Object.freeze(['call.status', 'call.peer', 'call.end', 'call.mute', 'call.videoArea', 'call.window', 'calls.devices', 'calls.device']);
-let gesture = { at: 0 };
+const channels = Object.freeze(['call.status', 'call.peer', 'call.end', 'call.mute', 'call.videoArea', 'call.window', 'calls.devices', 'calls.device', 'lock.status', 'lock.unlock', 'lock.now',
+  'call.shareSource', 'call.shareStop']);
+let gesture = { at: 0 }, shareGesture = { at: 0 };
+document.addEventListener('click', (event) => {
+  const target = event.target, control = target?.id === 'call-share' ? target : target?.closest?.('#call-share') ?? null;
+  shareGesture = event.isTrusted && control !== null && !control.disabled && control.getAttribute('aria-pressed') !== 'true' ? { at: Date.now() } : { at: 0 };
+}, true);
+const listShare = () => {
+  const { at } = shareGesture;
+  shareGesture = { at: 0 };
+  return Date.now() - at < 1000 ? ipcRenderer.invoke('call:trusted-share-list', {}) : Promise.reject(new Error('capability refused'));
+};
 document.addEventListener('click', (event) => {
   gesture = event.isTrusted && event.target?.id === 'call-camera-choose' && event.target.getAttribute('aria-expanded') !== 'true' ? { at: Date.now() } : { at: 0 };
 }, true);
@@ -22,6 +37,7 @@ const allowCamera = (payload) => {
     ? ipcRenderer.invoke('calls:trusted-allow', { kind: 'camera' }) : Promise.reject(new Error('capability refused'));
 };
 contextBridge.exposeInMainWorld('msgr', Object.freeze({ invoke: (channel, payload) => (channel === 'calls.allow' ? allowCamera(payload)
+  : channel === 'call.shareList' ? listShare()
   : channels.includes(channel) ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('capability refused'))) }));
 
 // A trusted primary-button press or Enter / Space on `control` itself, then its trusted click: `run` (the workspace preload's rule).
@@ -61,5 +77,16 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     cameras.addEventListener('click', pick, true);
     cameras.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') pick(event); }, true);
+  }
+  const sources = document.getElementById('call-share-sources');
+  if (sources) {
+    const choose = (event) => {
+      const row = event.target?.closest?.('.call-share-option');
+      const ref = row?.dataset.ref;
+      if (!event.isTrusted || !row || !sources.contains(row) || !/^[0-9a-f]{32}$/.test(ref || '') || document.hidden) return;
+      void ipcRenderer.invoke('call:trusted-share', { ref }).then(answered(sources), answered(sources));
+    };
+    sources.addEventListener('click', choose, true);
+    sources.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') choose(event); }, true);
   }
 }, { once: true });
