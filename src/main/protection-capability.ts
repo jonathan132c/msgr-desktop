@@ -39,7 +39,7 @@ export interface StorageResult { kind: 'storage'; status: 'available' | 'locked'
 export interface Observation { host: HostIdentity; capability: Capability; result: ObservedResult | null; source: Source; executed: boolean; apiPresent: boolean | null; evidence: string; reason: string }
 export interface ReportRow { capability: Capability; status: CapabilityStatus; result: ObservedResult | null; apiPresent: boolean | null; evidence: string | null; reason: string; certified: false }
 export interface ReportTarget { id: string; os: Os; host: HostIdentity; requirement: string; commands: readonly string[]; documentedBypasses: readonly string[]; executed: boolean; rows: readonly ReportRow[] }
-export interface Refused { target: string; capability: string; reason: DenyReason | 'invalid-result' }
+export interface Refused { target: string; capability: string; reason: DenyReason | 'invalid-result' | 'conflict' }
 export interface CapabilityReport {
   schema: typeof reportSchema; build: Build; probe: Probe; targets: readonly ReportTarget[]; refused: readonly Refused[];
   release: { blocked: true; owner: typeof certificationOwner; outstanding: readonly string[] };
@@ -110,7 +110,8 @@ const sameBuild = (host: HostIdentity, report: CapabilityReport) => host.build.a
 /**
  * Folds executed native observations into the baseline. A row becomes `observed` only from source `native`, executed, for a host identity
  * of the report's own build and probe that belongs to the target; everything else is listed under `refused` and changes nothing.
- * One executed host identity per target: a second, different one is refused as `host-mismatch`.
+ * One executed host identity per target: a second, different one is refused as `host-mismatch`. An already-observed row is never overwritten:
+ * a later observation of it is refused as `conflict`, and an `unprotected` verdict wins over `protected` in either order.
  */
 export function buildCapabilityReport(baseline: CapabilityReport, observations: readonly Observation[]): CapabilityReport {
   const targets = baseline.targets.map((target) => ({ ...target, rows: target.rows.map((r) => ({ ...r })) }));
@@ -125,7 +126,10 @@ export function buildCapabilityReport(baseline: CapabilityReport, observations: 
     else if (!found) no('unknown');
     else if (found.status === 'unsupported') no('unsupported');
     else if (obs.result !== null && !resultFits(obs.capability, obs.result)) no('invalid-result');
-    else {
+    else if (found.status === 'observed') { // MSGR-11.286 nit 1: never last-writer-wins; only `unprotected` may replace `protected`, so either order ends fail closed
+      no('conflict');
+      if (found.result === 'protected' && obs.result === 'unprotected') Object.assign(found, { result: obs.result, apiPresent: obs.apiPresent, evidence: obs.evidence, reason: obs.reason });
+    } else {
       target.executed = true; target.host = obs.host;
       Object.assign(found, { status: obs.result === null ? 'unknown' : 'observed', result: obs.result, apiPresent: obs.apiPresent, evidence: obs.evidence, reason: obs.reason });
     }
@@ -178,7 +182,7 @@ export function parseCapabilityReport(input: unknown): CapabilityReport {
       commands: list(t.commands, (c) => text(c, line, 200), 8), documentedBypasses: list(t.documentedBypasses, (c) => text(c, line, 300), 8) };
   });
   const refused = (Array.isArray(r.refused) ? r.refused : refuse() as never).map((raw: unknown): Refused => { const x = record(raw, ['target', 'capability', 'reason']);
-    return { target: text(x.target, word, 64), capability: text(x.capability, word, 64), reason: oneOf(x.reason, ['simulated', 'host-mismatch', 'unobserved', 'unknown', 'unsupported', 'invalid-result']) }; });
+    return { target: text(x.target, word, 64), capability: text(x.capability, word, 64), reason: oneOf(x.reason, ['simulated', 'host-mismatch', 'unobserved', 'unknown', 'unsupported', 'invalid-result', 'conflict']) }; });
   const rel = record(r.release, ['blocked', 'owner', 'outstanding']);
   if (rel.blocked !== true || rel.owner !== certificationOwner) refuse();
   const report: CapabilityReport = { schema: reportSchema, build: { app: text(b.app, line, 64), electron: text(b.electron, line, 64) },

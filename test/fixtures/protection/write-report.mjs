@@ -4,6 +4,8 @@
 // unexecuted is incomplete, never passed. The report's top level carries no status, result or exit code (a per-row `unknown` is
 // not a failed run, and test/evidence-dir.mjs reportFailed() would otherwise mark the set stale forever); it is deterministic for
 // a given set of native files. Importable by the tests: the producer runs only as a main script.
+// MSGR-11.286-DESKTOP nit 2: `protection:report` no longer builds. The gate's setup phase (scripts/source-evidence.mjs heal()) builds once
+// before every producer; a hand run needs `npm run build` first (protection-evidence rebuilds this report from the current dist and fails on a stale one).
 import { readFile, readdir } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

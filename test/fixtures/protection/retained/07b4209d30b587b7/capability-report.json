@@ -1,0 +1,813 @@
+{
+  "schema": "msgr-capability-report/1",
+  "build": {
+    "app": "0.1.0",
+    "electron": "45.0.0"
+  },
+  "probe": {
+    "id": "protection-native",
+    "schema": "msgr-protection-native/1",
+    "sourceDigest": "07b4209d30b587b76580c737324721650e229e981c972ed4857bb0c228881c36"
+  },
+  "targets": [
+    {
+      "id": "macos-13-plus",
+      "os": "darwin",
+      "host": {
+        "os": "darwin",
+        "osVersion": ">=13",
+        "distro": "",
+        "arch": "any",
+        "compositor": "quartz",
+        "build": {
+          "app": "0.1.0",
+          "electron": "45.0.0"
+        },
+        "probe": {
+          "id": "protection-native",
+          "schema": "msgr-protection-native/1",
+          "sourceDigest": "07b4209d30b587b76580c737324721650e229e981c972ed4857bb0c228881c36"
+        }
+      },
+      "requirement": "macOS 13 or later, Screen Recording permission for the observing process, Touch ID hardware and an operator for the attended auth probe",
+      "executed": false,
+      "rows": [
+        {
+          "capability": "screenshot-exclusion",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "recording-history",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "view-once-window",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "reauth-password",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-touch-id",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "reauth-windows-hello",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-linux",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "credential-storage",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        }
+      ],
+      "commands": [
+        "npm run protection:native-evidence",
+        "npm run auth:native-evidence",
+        "npm run protection:report"
+      ],
+      "documentedBypasses": [
+        "ScreenCaptureKit-based capturers on newer macOS may ignore the window sharing flag",
+        "an external camera or phone pointed at the screen is never excluded",
+        "macOS system screenshot shortcuts do not reach the app, so only content protection covers them"
+      ]
+    },
+    {
+      "id": "windows-10",
+      "os": "win32",
+      "host": {
+        "os": "win32",
+        "osVersion": "10.0 build >=19041",
+        "distro": "",
+        "arch": "any",
+        "compositor": "dwm",
+        "build": {
+          "app": "0.1.0",
+          "electron": "45.0.0"
+        },
+        "probe": {
+          "id": "protection-native",
+          "schema": "msgr-protection-native/1",
+          "sourceDigest": "07b4209d30b587b76580c737324721650e229e981c972ed4857bb0c228881c36"
+        }
+      },
+      "requirement": "Windows 10 version 2004 or later with an attended operator",
+      "executed": false,
+      "rows": [
+        {
+          "capability": "screenshot-exclusion",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "recording-history",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "view-once-window",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "reauth-password",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-touch-id",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-applicable",
+          "certified": false
+        },
+        {
+          "capability": "reauth-windows-hello",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-linux",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "credential-storage",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        }
+      ],
+      "commands": [
+        "npm run protection:native-evidence",
+        "npm run auth:native-evidence",
+        "npm run protection:report"
+      ],
+      "documentedBypasses": [
+        "Windows before 10 version 2004 shows a black window (WDA_MONITOR) instead of excluding it",
+        "Windows Recall and activity history may capture the window",
+        "a remote desktop session or hardware capture is not covered by the window flag"
+      ]
+    },
+    {
+      "id": "windows-11",
+      "os": "win32",
+      "host": {
+        "os": "win32",
+        "osVersion": "10.0 build >=22000",
+        "distro": "",
+        "arch": "any",
+        "compositor": "dwm",
+        "build": {
+          "app": "0.1.0",
+          "electron": "45.0.0"
+        },
+        "probe": {
+          "id": "protection-native",
+          "schema": "msgr-protection-native/1",
+          "sourceDigest": "07b4209d30b587b76580c737324721650e229e981c972ed4857bb0c228881c36"
+        }
+      },
+      "requirement": "Windows 11 with an attended operator",
+      "executed": false,
+      "rows": [
+        {
+          "capability": "screenshot-exclusion",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "recording-history",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "view-once-window",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "reauth-password",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-touch-id",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-applicable",
+          "certified": false
+        },
+        {
+          "capability": "reauth-windows-hello",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-linux",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "credential-storage",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        }
+      ],
+      "commands": [
+        "npm run protection:native-evidence",
+        "npm run auth:native-evidence",
+        "npm run protection:report"
+      ],
+      "documentedBypasses": [
+        "Windows before 10 version 2004 shows a black window (WDA_MONITOR) instead of excluding it",
+        "Windows Recall and activity history may capture the window",
+        "a remote desktop session or hardware capture is not covered by the window flag"
+      ]
+    },
+    {
+      "id": "debian-x64-x11",
+      "os": "linux",
+      "host": {
+        "os": "linux",
+        "osVersion": "current",
+        "distro": "debian",
+        "arch": "x64",
+        "compositor": "x11",
+        "build": {
+          "app": "0.1.0",
+          "electron": "45.0.0"
+        },
+        "probe": {
+          "id": "protection-native",
+          "schema": "msgr-protection-native/1",
+          "sourceDigest": "07b4209d30b587b76580c737324721650e229e981c972ed4857bb0c228881c36"
+        }
+      },
+      "requirement": "Debian x64 with an X11 session, Secret Service (libsecret) running, an attended operator",
+      "executed": false,
+      "rows": [
+        {
+          "capability": "screenshot-exclusion",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "no-os-api",
+          "certified": false
+        },
+        {
+          "capability": "recording-history",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "view-once-window",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "reauth-password",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-touch-id",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-applicable",
+          "certified": false
+        },
+        {
+          "capability": "reauth-windows-hello",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-linux",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "credential-storage",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        }
+      ],
+      "commands": [
+        "npm run protection:native-evidence",
+        "npm run auth:native-evidence",
+        "npm run protection:report"
+      ],
+      "documentedBypasses": [
+        "X11: any client may read the whole framebuffer, so exclusion does not exist",
+        "Wayland has no window-exclusion API and protection depends on the compositor",
+        "a camera pointed at the screen is never excluded"
+      ]
+    },
+    {
+      "id": "debian-x64-wayland",
+      "os": "linux",
+      "host": {
+        "os": "linux",
+        "osVersion": "current",
+        "distro": "debian",
+        "arch": "x64",
+        "compositor": "wayland",
+        "build": {
+          "app": "0.1.0",
+          "electron": "45.0.0"
+        },
+        "probe": {
+          "id": "protection-native",
+          "schema": "msgr-protection-native/1",
+          "sourceDigest": "07b4209d30b587b76580c737324721650e229e981c972ed4857bb0c228881c36"
+        }
+      },
+      "requirement": "Debian x64 with an Wayland session, Secret Service (libsecret) running, an attended operator",
+      "executed": false,
+      "rows": [
+        {
+          "capability": "screenshot-exclusion",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "no-os-api",
+          "certified": false
+        },
+        {
+          "capability": "recording-history",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "view-once-window",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "reauth-password",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-touch-id",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-applicable",
+          "certified": false
+        },
+        {
+          "capability": "reauth-windows-hello",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-linux",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "credential-storage",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        }
+      ],
+      "commands": [
+        "npm run protection:native-evidence",
+        "npm run auth:native-evidence",
+        "npm run protection:report"
+      ],
+      "documentedBypasses": [
+        "X11: any client may read the whole framebuffer, so exclusion does not exist",
+        "Wayland has no window-exclusion API and protection depends on the compositor",
+        "a camera pointed at the screen is never excluded"
+      ]
+    },
+    {
+      "id": "ubuntu-x64-x11",
+      "os": "linux",
+      "host": {
+        "os": "linux",
+        "osVersion": "current",
+        "distro": "ubuntu",
+        "arch": "x64",
+        "compositor": "x11",
+        "build": {
+          "app": "0.1.0",
+          "electron": "45.0.0"
+        },
+        "probe": {
+          "id": "protection-native",
+          "schema": "msgr-protection-native/1",
+          "sourceDigest": "07b4209d30b587b76580c737324721650e229e981c972ed4857bb0c228881c36"
+        }
+      },
+      "requirement": "Ubuntu x64 with an X11 session, Secret Service (libsecret) running, an attended operator",
+      "executed": false,
+      "rows": [
+        {
+          "capability": "screenshot-exclusion",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "no-os-api",
+          "certified": false
+        },
+        {
+          "capability": "recording-history",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "view-once-window",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "reauth-password",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-touch-id",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-applicable",
+          "certified": false
+        },
+        {
+          "capability": "reauth-windows-hello",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-linux",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "credential-storage",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        }
+      ],
+      "commands": [
+        "npm run protection:native-evidence",
+        "npm run auth:native-evidence",
+        "npm run protection:report"
+      ],
+      "documentedBypasses": [
+        "X11: any client may read the whole framebuffer, so exclusion does not exist",
+        "Wayland has no window-exclusion API and protection depends on the compositor",
+        "a camera pointed at the screen is never excluded"
+      ]
+    },
+    {
+      "id": "ubuntu-x64-wayland",
+      "os": "linux",
+      "host": {
+        "os": "linux",
+        "osVersion": "current",
+        "distro": "ubuntu",
+        "arch": "x64",
+        "compositor": "wayland",
+        "build": {
+          "app": "0.1.0",
+          "electron": "45.0.0"
+        },
+        "probe": {
+          "id": "protection-native",
+          "schema": "msgr-protection-native/1",
+          "sourceDigest": "07b4209d30b587b76580c737324721650e229e981c972ed4857bb0c228881c36"
+        }
+      },
+      "requirement": "Ubuntu x64 with an Wayland session, Secret Service (libsecret) running, an attended operator",
+      "executed": false,
+      "rows": [
+        {
+          "capability": "screenshot-exclusion",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "no-os-api",
+          "certified": false
+        },
+        {
+          "capability": "recording-history",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "view-once-window",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        },
+        {
+          "capability": "reauth-password",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-touch-id",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-applicable",
+          "certified": false
+        },
+        {
+          "capability": "reauth-windows-hello",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "reauth-linux",
+          "status": "unsupported",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "electron-45-no-api",
+          "certified": false
+        },
+        {
+          "capability": "credential-storage",
+          "status": "unknown",
+          "result": null,
+          "apiPresent": null,
+          "evidence": null,
+          "reason": "not-observed",
+          "certified": false
+        }
+      ],
+      "commands": [
+        "npm run protection:native-evidence",
+        "npm run auth:native-evidence",
+        "npm run protection:report"
+      ],
+      "documentedBypasses": [
+        "X11: any client may read the whole framebuffer, so exclusion does not exist",
+        "Wayland has no window-exclusion API and protection depends on the compositor",
+        "a camera pointed at the screen is never excluded"
+      ]
+    }
+  ],
+  "refused": [],
+  "release": {
+    "blocked": true,
+    "owner": "MSGR-16.14-DESKTOP",
+    "outstanding": [
+      "macos-13-plus:screenshot-exclusion",
+      "macos-13-plus:recording-history",
+      "macos-13-plus:view-once-window",
+      "macos-13-plus:reauth-password",
+      "macos-13-plus:reauth-touch-id",
+      "macos-13-plus:reauth-windows-hello",
+      "macos-13-plus:reauth-linux",
+      "macos-13-plus:credential-storage",
+      "windows-10:screenshot-exclusion",
+      "windows-10:recording-history",
+      "windows-10:view-once-window",
+      "windows-10:reauth-password",
+      "windows-10:reauth-windows-hello",
+      "windows-10:reauth-linux",
+      "windows-10:credential-storage",
+      "windows-11:screenshot-exclusion",
+      "windows-11:recording-history",
+      "windows-11:view-once-window",
+      "windows-11:reauth-password",
+      "windows-11:reauth-windows-hello",
+      "windows-11:reauth-linux",
+      "windows-11:credential-storage",
+      "debian-x64-x11:screenshot-exclusion",
+      "debian-x64-x11:recording-history",
+      "debian-x64-x11:view-once-window",
+      "debian-x64-x11:reauth-password",
+      "debian-x64-x11:reauth-windows-hello",
+      "debian-x64-x11:reauth-linux",
+      "debian-x64-x11:credential-storage",
+      "debian-x64-wayland:screenshot-exclusion",
+      "debian-x64-wayland:recording-history",
+      "debian-x64-wayland:view-once-window",
+      "debian-x64-wayland:reauth-password",
+      "debian-x64-wayland:reauth-windows-hello",
+      "debian-x64-wayland:reauth-linux",
+      "debian-x64-wayland:credential-storage",
+      "ubuntu-x64-x11:screenshot-exclusion",
+      "ubuntu-x64-x11:recording-history",
+      "ubuntu-x64-x11:view-once-window",
+      "ubuntu-x64-x11:reauth-password",
+      "ubuntu-x64-x11:reauth-windows-hello",
+      "ubuntu-x64-x11:reauth-linux",
+      "ubuntu-x64-x11:credential-storage",
+      "ubuntu-x64-wayland:screenshot-exclusion",
+      "ubuntu-x64-wayland:recording-history",
+      "ubuntu-x64-wayland:view-once-window",
+      "ubuntu-x64-wayland:reauth-password",
+      "ubuntu-x64-wayland:reauth-windows-hello",
+      "ubuntu-x64-wayland:reauth-linux",
+      "ubuntu-x64-wayland:credential-storage"
+    ]
+  }
+}
