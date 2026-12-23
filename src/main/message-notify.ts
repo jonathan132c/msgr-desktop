@@ -14,7 +14,8 @@ import { messageRef, type MessageSearch } from './search.js';
  *     the text (a group: "<sender>: <text>"; an image "Photo", any other file "File"); name = the title and "New message"; nothing =
  *     "Messenger" / "New message". A view-once, empty or protected (screenshot-locked) message always says "New message". A message
  *     REQUEST (an unaccepted chat) says the sender's name and "New message" at the most. Locked (the app lock OR the screen lock): the
- *     generic copy whatever the level, with no action.
+ *     generic copy whatever the level, with no action. NAMED GAP: on Linux the screen lock does not hide message notifications, because
+ *     Electron emits no powerMonitor lock-screen event there (the same gap as media-protection.ts).
  *   - GROUPED by chat: at most ONE live notification per chat row; a newer message closes the previous handle (superseded) and posts
  *     one for the latest. At most maxTracked rows are tracked (the oldest closed). The window shown AND focused posts none (the in-window
  *     surfaces are the user's).
@@ -28,9 +29,12 @@ import { messageRef, type MessageSearch } from './search.js';
  *     LISTED row, a non-empty reply of at most maxSendLength), then go through the SAME send / markRead paths the renderer uses
  *     (messages.send: the blocked / group rules stay there; receipts.markRead: a read receipt only with the synced setting on in an
  *     accepted, unblocked direct chat). A refused action drops the reply text and sends nothing. A click only surfaces the window.
- *   - EXPIRY: a shown message with an expiry arms ONE cancellable timer that closes it then (reason `expired`).
+ *   - EXPIRY: a shown message with an expiry arms ONE cancellable timer that closes it then (reason `expired`); an expiry further than
+ *     maxTimerMs away re-arms in links of at most maxTimerMs, only one link live at a time.
  */
 export const maxTracked = 32;
+/** Node's setTimeout limit (2^31-1 ms); a longer expiry (the 4-week timer) is armed as a chain of links no longer than this. */
+export const maxTimerMs = 2147483647;
 export type CloseReason = 'superseded' | 'locked' | 'expired' | 'replied' | 'read' | 'cancelled' | 'refused';
 export type NotifyAction = { type: 'button'; text: string };
 export type MessageNotification = Readonly<{ title: string; body: string; silent?: true; hasReply?: true; replyPlaceholder?: string; actions?: NotifyAction[] }>;
@@ -136,7 +140,12 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
       void act(rec, 'replied', (m) => ports.send(m.row.ref, t));
     });
     if (expiresAt !== null) {
-      rec.cancel = ports.timer(() => { rec.cancel = null; close(rec, 'expired'); }, Math.max(0, expiresAt - ports.now()));
+      // A chain of links of at most maxTimerMs (Node clamps a longer setTimeout to 1 ms); each link re-checks the time left.
+      const arm = () => {
+        const left = expiresAt - ports.now();
+        rec.cancel = ports.timer(() => { rec.cancel = null; if (rec.closed) return; if (left > maxTimerMs) arm(); else close(rec, 'expired'); }, Math.max(0, Math.min(left, maxTimerMs)));
+      };
+      arm();
     }
   };
   /** The options for the actions this post may carry. */

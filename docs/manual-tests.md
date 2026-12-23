@@ -530,7 +530,8 @@ platform option table, Reply and Mark as read once, the target chat, receipts, r
 production script and measured layout). They use a FAKE Electron `Notification` class and the events the OS would send. None can show what the OS draws, stacks,
 plays or removes. The app lock is dormant in production until MSGR-16.14-DESKTOP, so its clause is proven over the armed-policy fixture only; the OS screen lock
 is the live trigger. Named gaps: Electron has no cross-platform thread id, so "grouped by chat" is one live notification per chat (close and replace); whether
-Electron 45 renders a Windows toast button, and a macOS reply field, is only observed here; Linux has no actions; the Notifications settings have no artboard
+Electron 45 renders a Windows toast button, and a macOS reply field, is only observed here; Linux has no actions; screen lock does not hide message notifications on
+Linux, because Electron emits no lock-screen event there (same gap as media-protection.ts); the Notifications settings have no artboard
 (`Desktop.dc.html` has only Group details > Mentions only, MSGR-16.7).
 
 Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account with two contacts and a group, notifications allowed
@@ -549,7 +550,7 @@ macOS:
 8. A message from someone not in your chats (a request): expect their name and "New message" with no reply or button.
 
 Windows 10 / 11: repeat 1 to 8 with the window minimized; record whether a Mark as read button appears and works (a named gap) and that no reply field is offered.
-Debian / Ubuntu: repeat 1 to 4 and 7 with the window hidden; expect no buttons and a click to bring the window forward.
+Debian / Ubuntu: repeat 1 to 4 with the window hidden (not 7: the named Linux screen-lock gap above); expect no buttons and a click to bring the window forward.
 
 Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize one OS's result to another.
 

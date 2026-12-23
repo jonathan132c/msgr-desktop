@@ -115,6 +115,27 @@ test('MSGR-16.6 AC1 ui: a set that main refuses is not shown as chosen: the stat
   assert.deepEqual(p.radios().map((b) => b.getAttribute('aria-checked')), ['false', 'true', 'false'], 'a rejected set changes nothing either');
 });
 
+test('MSGR-16.6 AC1 ui: a set main answers unavailable, or a set that rejects, reverts the radio AND says the save failed in the status line; the next saved set clears it', async () => {
+  const failure = 'Couldn\'t save this choice. It is unchanged.';
+  const p = page({ answer: status({ level: 'name' }) }); await p.flush();
+  p.answers['notifications.set'] = { schemaVersion: 1, done: false, state: 'unavailable' };
+  await p.click(p.radios()[2]);
+  assert.deepEqual(p.radios().map((b) => b.getAttribute('aria-checked')), ['false', 'true', 'false'], 'reverted to the stored level');
+  assert.equal(p.said.textContent, failure, 'a failed save is said, not silent');
+  assert.equal(p.said.textContent !== '', true);
+  p.said.textContent = '';
+  p.answers['notifications.set'] = new Error('refused');
+  await p.click(p.radios()[0]);
+  assert.deepEqual([p.radios().map((b) => b.getAttribute('aria-checked')), p.said.textContent], [['false', 'true', 'false'], failure], 'a rejected set says so too');
+  p.answers['notifications.set'] = { schemaVersion: 1, done: true, state: 'saved' };
+  p.answers['notifications.status'] = status({ level: 'nothing' });
+  await p.click(p.radios()[2]);
+  assert.deepEqual([p.radios().map((b) => b.getAttribute('aria-checked')), p.said.textContent], [['false', 'false', 'true'], ''], 'control: a saved set shows main\'s note (empty)');
+  p.answers['notifications.set'] = { schemaVersion: 1, done: false, state: 'unchanged' };
+  await p.click(p.radios()[2]);
+  assert.equal(p.said.textContent, '', 'control: unchanged is not a failure');
+});
+
 test('MSGR-16.6 AC1 ui: index.html carries the section (data-settings-only, hidden, unavailable until main answers), the radiogroup in the Privacy vocabulary, the script once, and the named design gap', () => {
   const at = indexHtml.indexOf('<section id="notifications"'), end = indexHtml.indexOf('</section>', at), section = indexHtml.slice(at, end);
   assert.match(section, /^<section id="notifications" class="devices settings-section" aria-labelledby="notifications-title" data-state="unavailable" data-settings-only hidden>/);

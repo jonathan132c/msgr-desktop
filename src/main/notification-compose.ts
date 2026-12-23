@@ -15,6 +15,8 @@ import type { CapabilityHandlersFor } from './security.js';
  * Electron `Notification` is reached only through the structural adapter below (no renderer permission, nothing logs):
  * it reads both of Electron's event shapes for a reply ((event, text) or {reply}) and a button ((event, index) or {actionIndex}), the way
  * call-ring.ts reads an action. Nothing here decides what a notification says: that is message-notify.ts / reaction-notify.ts.
+ * NAMED GAP: bindPower's powerMonitor `lock-screen` is emitted on macOS and Windows only, so on Linux the screen lock does not hide
+ * message notifications (the same gap as media-protection.ts); no Linux lock signal is invented here.
  */
 export interface ElectronNotificationLike { show(): void; close(): void; on(event: string, listener: (...args: unknown[]) => void): unknown }
 export interface ElectronNotificationCtor { new (options: Record<string, unknown>): ElectronNotificationLike; isSupported(): boolean }

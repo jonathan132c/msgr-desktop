@@ -1,6 +1,6 @@
 // TEST BUILD ONLY (MSGR-16.6-DESKTOP): the retained PRE-FIX red run of the tests named MSGR-16.6 (the fix-cause rubric: the signal before the
 // diff). `node test/fixtures/notifications/prefix-red-msgr-16-6.mjs <base-commit>` exports the base tree (git archive) into ./.prefix-red inside
-// this checkout, overlays ONLY the test files (the six suites, the extended messages harness, the shared notification senders and the layout
+// this checkout, overlays ONLY the test files (the seven suites, the extended messages harness, the shared notification senders and the layout
 // module the layout suite imports; no production file), builds it with the base sources, runs the suites there and writes
 // retained/msgr-16-6-prefix-red.log (the command, the base, the host, and the node:test output, absolute paths redacted), then removes
 // ./.prefix-red. Nothing here is part of `npm run check`; the log is retained once. On base there is no message notification, so it must be
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../../', import.meta.url)), work = `${root}.prefix-red/`;
 const base = process.argv[2];
 if (!/^[0-9a-f]{7,40}$/.test(base ?? '')) { process.stderr.write('usage: node test/fixtures/notifications/prefix-red-msgr-16-6.mjs <base-commit>\n'); process.exit(2); }
-export const suites = ['test/message-notify.test.mjs', 'test/message-notify-lock.test.mjs', 'test/message-notify-actions.test.mjs', 'test/notification-settings-capability.test.mjs',
+export const suites = ['test/message-notify.test.mjs', 'test/message-notify-lock.test.mjs', 'test/message-notify-actions.test.mjs', 'test/message-notify-expiry.test.mjs', 'test/notification-settings-capability.test.mjs',
   'test/notification-settings-ui.test.mjs', 'test/notification-settings-layout.test.mjs'];
 const overlay = [...suites, 'test/fixtures/messages/harness.mjs', 'test/fixtures/notifications/peers.mjs', 'test/layout/notification-settings.mjs'];
 
