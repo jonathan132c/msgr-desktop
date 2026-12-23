@@ -9,7 +9,8 @@
 //     on unlock) and Unlock takes focus. app-lock.css hides those children by the same attribute, so content never waits for this script.
 //   - Fail open: a missing or refused lock.status leaves the page as main last said (unlocked if it never said). The AUTHORITY is main's gate,
 //     which already refuses every content channel while locked; this script is only the cover.
-//   - Refresh: on the event above, on focus and visibility changes, and a 1 s poll while the page is visible.
+//   - Refresh: on the event above, on focus and visibility changes and after this page's own lock.* calls; there is NO poll. Main pushes every
+//     lock-state change through its fixed signal, so only availability or record changes made elsewhere wait for the next focus or visibility.
 //   - Settings: the switch is DISABLED, with main's availability note, whenever the lock is not armed on this computer, so a lock that cannot
 //     engage here is said out loud, never silently idle. N is a radiogroup over main's closed presets; Lock now asks lock.now.
 // No reference artboard for the cover or the chooser (named gap, app-lock.css); the switch row is DesktopSettings.dc.html's.
@@ -21,9 +22,8 @@
   if (!bridge || !cover || !unlock || !said) return;
   const root = document.documentElement;
   const sw = by('lock-switch'), label = by('lock-label'), hint = by('lock-hint'), note = by('lock-note'), options = by('lock-options'), now = by('lock-now');
-  const pollMs = 1000;
   const str = (v) => (typeof v === 'string' ? v : '');
-  let locked = false, steps = 0, asks = 0, timer = null, asking = false, back = null, last = null;
+  let locked = false, steps = 0, asks = 0, asking = false, back = null, last = null;
   const touched = [];
   const signal = (state) => { cover.dataset.state = state; cover.dataset.step = String(++steps); };
   const text = (node, value) => { if (node && node.textContent !== value) node.textContent = value; };
@@ -83,8 +83,8 @@
     paintCover(s.state === 'locked');
     paintCard(s);
   };
-  const arm = () => { if (timer === null && !document.hidden) timer = setTimeout(() => { timer = null; void refresh().then(arm); }, pollMs); };
-  const kick = () => { if (timer !== null) { clearTimeout(timer); timer = null; } if (!document.hidden) void refresh().then(arm); };
+  // No poll (MSGR-11.288-DESKTOP): a hidden page asks nothing, and a visible one asks on main's signal, focus, visibility and its own lock.* calls.
+  const kick = () => { if (!document.hidden) void refresh(); };
 
   unlock.addEventListener('click', async (event) => {
     if (event.isTrusted !== true || asking) return;

@@ -38,6 +38,9 @@ const minutesWord = (m: number) => (m === 1 ? '1 minute' : `${m} minutes`);
 export const lockPresetLabelsText = lockPresets.map(minutesWord).join('\n');
 /** The Settings row label (DesktopSettings.dc.html Privacy: 'Lock after 5 minutes idle'). */
 export const lockLabel = (minutes: number): string => `Lock after ${minutesWord(minutes)} idle`;
+// MSGR-11.288-DESKTOP nit 5, a NAMED GAP: DesktopSettings.dc.html says 'Ask for your computer password to reopen', a macOS artboard. macOS always takes
+// the 'touch-id' hint here (app-lock-compose.ts method), so `other` shows only on Windows (Windows Hello: a PIN or biometric, not necessarily a
+// password) and Linux, where 'sign-in' is the accurate word. The closed copy is unchanged, so the dispatcher's list stays valid.
 export const lockHints = Object.freeze({ 'touch-id': 'Ask for Touch ID to reopen', other: 'Ask for your computer sign-in to reopen' } as const);
 export const availabilityNotes = Object.freeze({
   ready: '',

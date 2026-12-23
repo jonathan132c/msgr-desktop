@@ -105,11 +105,40 @@ test('MSGR-16.2 AC1 hidden: the renderer fails OPEN on a refused status (main\'s
   const garbage = page({ status: 'nope' }); await garbage.flush(); assert.equal(garbage.cover.hidden, true);
 });
 
-test('MSGR-16.2 AC1 hidden: the page asks main again on focus and visibility changes and keeps a poll armed while visible', async () => {
+test('MSGR-16.2 AC1 hidden: the page asks main again on focus and visibility changes and arms no poll (MSGR-11.288 nit 2)', async () => {
   const p = page({ status: status() }); await p.flush();
   const before = p.invokes.length; await p.emit('visibilitychange'); assert.ok(p.invokes.length > before, 'visibilitychange refreshes');
   const mid = p.invokes.length; for (const fn of p.win.listeners.get('focus') ?? []) await fn({}); await p.flush(); assert.ok(p.invokes.length > mid, 'focus refreshes');
-  assert.ok(p.timers.length > 0, 'a 1 s poll is armed');
+  assert.equal(p.timers.length, 0, 'no poll is armed');
+});
+
+const statusAsks = (p) => p.invokes.filter(([channel]) => channel === 'lock.status').length;
+const focusEvent = async (p) => { for (const fn of p.win.listeners.get('focus') ?? []) await fn({}); await p.flush(); };
+
+test('MSGR-11.288 N2a the page never schedules a timer: not at load, not on main\'s signal, focus or visibility', async () => {
+  const p = page({ status: status() }); await p.flush();
+  assert.equal(p.timers.length, 0, 'load');
+  await p.emit('app-lock:changed'); await focusEvent(p); await p.emit('visibilitychange');
+  assert.equal(p.timers.length, 0, 'after every refresh trigger');
+  assert.doesNotMatch(source, /setTimeout|setInterval|requestAnimationFrame/, 'and the script holds no timer at all');
+});
+
+test('MSGR-11.288 N2b guard: each trigger asks lock.status exactly once, and a hidden page asks nothing', async () => {
+  const p = page({ status: status() }); await p.flush();
+  assert.equal(statusAsks(p), 1, 'the load asks once');
+  await p.emit('app-lock:changed'); assert.equal(statusAsks(p), 2);
+  await focusEvent(p); assert.equal(statusAsks(p), 3);
+  await p.emit('visibilitychange'); assert.equal(statusAsks(p), 4);
+  p.document.hidden = true; await p.emit('visibilitychange'); await p.emit('app-lock:changed'); await focusEvent(p); assert.equal(statusAsks(p), 4, 'hidden: no ask');
+  p.document.hidden = false; await p.emit('visibilitychange'); assert.equal(statusAsks(p), 5, 'visible again: one ask');
+});
+
+test('MSGR-11.288 N2c guard: with no poll, main\'s locked signal still covers, makes the other children inert and focuses Unlock, and the unlocked signal restores them', async () => {
+  const p = page({ status: status() }); await p.flush();
+  p.answers['lock.status'] = status({ state: 'locked', reason: 'idle' }); await p.emit('app-lock:changed');
+  assert.equal(p.cover.hidden, false); assert.equal(p.app.inert, true); assert.equal(p.toasts.inert, true); assert.equal(p.document.activeElement, p.unlock);
+  p.answers['lock.status'] = status(); await p.emit('app-lock:changed');
+  assert.equal(p.cover.hidden, true); assert.equal(p.app.inert, false); assert.equal(p.toasts.inert, false);
 });
 
 test('MSGR-16.2 AC1 settings: an unarmed lock shows main\'s availability note LOUDLY and its switch and chooser are disabled (the dormant production state)', async () => {
