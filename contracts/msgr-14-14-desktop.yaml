@@ -25,6 +25,8 @@ key: MSGR-14.14-DESKTOP
 # tells the page ONE no-payload fact on every protect (hide, minimize, lock, unlink, revocation, idle expiry): it runs a FIXED literal
 # (webContents.executeJavaScript of a constant that dispatches the bare DOM event `view-once:clear`; no data in or out), so the workspace
 # preload gains no listener, route or port. The renderer also polls viewOnce.status '' every 250 ms as a backstop.
+# MSGR-11.287-DESKTOP: viewOnce.open (it consumes the item) reaches main only over the private route view-once:trusted-open, after a trusted
+# Open / Try again click, and is answered only for the focused, current workspace window. The capabilities list is unchanged.
 exposedSurface:
   capabilities:
     - viewOnce.status
