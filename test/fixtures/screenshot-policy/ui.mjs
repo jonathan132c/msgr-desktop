@@ -27,6 +27,8 @@ class Element {
   remove() { const p = this.parentNode; if (p) { const i = p.children.indexOf(this); if (i >= 0) p.children.splice(i, 1); } this.parentNode = null; }
   replaceChildren(...nodes) { for (const c of this.children) c.parentNode = null; this.children.length = 0; for (const n of nodes) this.append(n); }
   removeAttribute(name) { this.attributes.delete(name); }
+  /** MSGR-11.289-DESKTOP: the DOM's synchronous dispatch to the TARGET's own listeners for event.type (no bubbling); screenshot-lock.js's lane handshake and refresh use it. */
+  dispatchEvent(event) { for (const fn of this.listeners.get(event.type) ?? []) fn(event); return true; }
   /** A bubbling event: the target's listeners, then each ancestor's. Resolves once every async listener settled. */
   async dispatch(type, { isTrusted = true, ...init } = {}) {
     const event = { type, isTrusted, target: this, ...init }, pending = [];
@@ -35,8 +37,13 @@ class Element {
   }
 }
 
+/** MSGR-11.289-DESKTOP: the part of CustomEvent the script builds (a type and a detail). */
+class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail ?? null; } }
+
 /** The page: `order` is the conversation column's DOM order (what "above the composer" is judged on). */
-export async function loadScreenshotUi(answer, { rowsOnPage = true, focused: startFocused = true } = {}) {
+// MSGR-11.289-DESKTOP: the optional `lane` {readWindow, reconcile} answers the `msgr:arrivals-lane` handshake on #transcript exactly as search.js does (it fills
+// event.detail); without it no listener exists and the page is what it was before.
+export async function loadScreenshotUi(answer, { rowsOnPage = true, focused: startFocused = true, lane = null } = {}) {
   const dir = process.env.MSGR_RENDERER_SRC ? pathToFileURL(`${process.env.MSGR_RENDERER_SRC.replace(/\/$/, '')}/`) : new URL('../../../src/renderer/', import.meta.url);
   const source = await readFile(new URL('screenshot-lock.js', dir), 'utf8').catch(() => '');
   const byId = new Map(), el = (id, tag) => { const e = new Element(id, tag); byId.set(id, e); return e; };
@@ -57,7 +64,8 @@ export async function loadScreenshotUi(answer, { rowsOnPage = true, focused: sta
   let focused = startFocused;
   const calls = [], timers = [], document = new Element('document'), window = Object.assign(new Element('window'), { msgr: { invoke: async (channel, payload) => { calls.push({ channel, payload }); return answer(channel, payload); } } });
   Object.assign(document, { hidden: false, getElementById: (id) => byId.get(id) ?? null, hasFocus: () => focused, createElement: (tag) => new Element('', tag) });
-  const context = vm.createContext({ document, window, console, Promise, String, Array, Number, Symbol, Object, Set, Math,
+  if (lane) byId.get('transcript').addEventListener('msgr:arrivals-lane', (event) => { Object.assign(event.detail, lane); });
+  const context = vm.createContext({ document, window, console, Promise, String, Array, Number, Symbol, Object, Set, Math, CustomEvent,
     setTimeout: (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return t; }, clearTimeout: (t) => { if (t) t.cancelled = true; } });
   if (rowsOnPage) vm.runInContext(source, context);
   // Settled = no bridge call started and none answered for several event-loop turns (a real dispatcher answer takes more than one turn).

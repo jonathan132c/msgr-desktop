@@ -128,7 +128,7 @@ const polled = (options) => {
 test('MSGR-15.11 R2b a mid-call policy flip with NO call revision move is applied on the next call.status poll (MSGR-16.3: the flag is already on; the video is withheld when uncertified)', async () => {
   const p = polled();
   p.state.certified = false;                                      // production: nothing certified
-  assert.equal(await p.f.call.place(rowRef), true);
+  assert.equal(await p.f.call.place(rowRef, { video: true }), true); // MSGR-11.289: a VIDEO call (the note says "Video is hidden"; a voice call answers withheld false, window-protection-nits.test.mjs N3)
   assert.deepEqual(p.e.log, ['protect:true', 'show'], 'the floor: protection precedes the first show even for an unprotected peer');
   assert.equal(p.status({}).withheld, false, 'an unprotected peer: nothing to withhold');
   const revision = p.f.call.view().revision;

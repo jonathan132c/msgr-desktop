@@ -25,6 +25,9 @@
 //   - MSGR-16.3-DESKTOP: LOCKED because protection is not VERIFIED (macOS / Windows with no observed, certified evidence) reads the same, with
 //     main's title "This computer can't confirm screenshot blocking"; the answer's `lockedOpen` / `openNote` do the same per OTHER column
 //     (the kept transcript nodes are removed, a `.screenshot-open-note` says why; data-locked on the column).
+//   - MSGR-11.289-DESKTOP: when main's valid answer says such a column is no longer locked, the nodes this script removed are restored THROUGH
+//     search.js's read lane (the `msgr:arrivals-lane` handshake toasts.js uses: one messages.open / messages.list read, no new channel) and ONE
+//     `msgr:column-refresh` on #columns hands multichat.js the reconciler. This script never writes message nodes itself.
 // Signals (attributes only): #conversation data-locked; each preview column data-locked; #screenshot-lock-card data-state locked | none; #screenshot-banner data-state
 // shown | none; each switch data-state idle | saving | refused; #screenshot-lock-card data-polls (statuses answered); #columns data-whiteout
 // on | off and each cover's data-state shown | none.
@@ -94,7 +97,31 @@
   // (role=group, aria-label = visible text = `openNote`, main's closed copy). The note is cleared when the chat leaves lockedOpen.
   const logOf = (section) => Array.from(section.children).find((c) => String(c.className).split(' ').includes('transcript')) ?? null;
   const openNotes = new WeakMap();
-  const paintOpenLocked = (lockedOpen, text) => {
+  // MSGR-11.289-DESKTOP nit 2: the way back. search.js (loaded earlier) hands over its window reader and reconciler on a synchronous event, as toasts.js
+  // borrows them. `emptied` = the columns THIS script emptied; `gens` = a generation per column that every lock bumps, so a read in flight when the
+  // column locks again is dropped; `reading` = at most one read in flight per column. Without the lane (search.js returned early) a restore is a
+  // silent no-op, the earlier behavior, never a new failure.
+  const lane = {};
+  if (typeof CustomEvent === 'function' && transcript && typeof transcript.dispatchEvent === 'function') transcript.dispatchEvent(new CustomEvent('msgr:arrivals-lane', { detail: lane }));
+  const canRestore = typeof lane.readWindow === 'function' && typeof lane.reconcile === 'function' && !!columns && typeof columns.dispatchEvent === 'function' && typeof CustomEvent === 'function';
+  const emptied = new WeakSet(), gens = new WeakMap(), reading = new WeakSet();
+  // A DECLINED partial case: multichat.js admits a column-refresh only for a LIVE (newest-window) preview. A column that showed an older, navigated
+  // window (data-live 'false') is refused by that admission by design, so it stays blank after the unlock until it is activated, and activation re-fetches
+  // because nothing was kept (the same as before this ticket). Opening that admission would digest-stale multichat.js's probe and transcript evidence.
+  const restore = async (section, ref) => {
+    const gen = gens.get(section) ?? 0;
+    reading.add(section);
+    let result = null;
+    try { result = await lane.readWindow(ref, '', ''); } catch { result = null; } finally { reading.delete(section); }
+    // Dropped, never applied: the column locked again meanwhile, was replaced or re-pointed, or is locked now.
+    if (gens.get(section) !== gen || section.parentNode !== columns || section.dataset.ref !== ref || section.dataset.locked === 'true') return;
+    // A failed or not-found read keeps the column in `emptied`, so the next unlocked poll retries (one read in flight at a time).
+    if (!result || result.failed === true || !result.o || result.o.found !== true || !Array.isArray(result.answers)) return;
+    emptied.delete(section);
+    const answers = result.answers;
+    columns.dispatchEvent(new CustomEvent('msgr:column-refresh', { detail: { ref, apply: (log) => lane.reconcile(answers, log, ref) } }));
+  };
+  const paintOpenLocked = (lockedOpen, text, answered) => {
     const locked = new Set(lockedOpen === '' || text === '' ? [] : lockedOpen.split(' ').filter(isRef));
     for (const section of sections()) {
       if (section === conversation) continue;
@@ -103,6 +130,7 @@
       if (on) {
         const log = logOf(section);
         if (log && log.children.length > 0) log.replaceChildren();
+        emptied.add(section); gens.set(section, (gens.get(section) ?? 0) + 1);
         if (!note) {
           note = document.createElement('p'); note.className = 'screenshot-open-note'; note.setAttribute('role', 'group');
           const head = headOf(section);
@@ -112,6 +140,8 @@
         write(note, text); note.setAttribute('aria-label', text); note.hidden = false;
       } else if (note) { note.remove(); openNotes.delete(section); }
       section.dataset.locked = String(on);
+      // Restore only on a VALID answer of main that says unlocked (a bridge failure paints null and never unlocks), for a column this script emptied.
+      if (!on && answered && canRestore && emptied.has(section) && !reading.has(section)) void restore(section, section.dataset.ref);
     }
   };
   const cover = (on) => {
@@ -144,7 +174,7 @@
     if (groupNote && (ref !== shown || (!mayGroup && !refused))) { groupNote.hidden = true; write(groupNote, ''); }
     shown = ref;
     shielded = a !== null && a.shielded === true; paintCover();
-    paintOpenLocked(a ? str(a.lockedOpen) : '', a ? str(a.openNote) : '');
+    paintOpenLocked(a ? str(a.lockedOpen) : '', a ? str(a.openNote) : '', a !== null);
   };
   const clear = () => { cover(false); paint('', null); };
   const arm = () => { if (timer === null && !document.hidden) timer = setTimeout(() => { timer = null; void ask(); }, pollMs); };

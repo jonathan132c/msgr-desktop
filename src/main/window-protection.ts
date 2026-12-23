@@ -1,5 +1,5 @@
 import { release as osRelease } from 'node:os';
-import { baselineMatrix, certifiedRecords, protectedDisplayDecision, type CapabilityReport, type Decision, type HostIdentity, type ProtectionCapability } from './protection-capability.js';
+import { baselineMatrix, certifiedRecords, protectedDisplayDecision, type Build, type CapabilityReport, type Decision, type HostIdentity, type Probe, type ProtectionCapability } from './protection-capability.js';
 import type { ScreenshotShield } from './screenshot-window.js';
 import { hostIdentity, type ViewOnceHostInput } from './view-once-compose.js';
 
@@ -37,6 +37,8 @@ export interface DisplayDeps {
   report?: CapabilityReport;
   identity?: HostIdentity;
   records?: readonly string[];
+  /** Tests only: the baseline builder (default baselineMatrix), the counting seam that proves the matrix is built once, not per decision. */
+  baseline?: (build: Build, probe: Probe) => CapabilityReport;
 }
 export interface DisplayDecision { decision(): Decision; certified(): boolean }
 const unknownDenied: Decision = Object.freeze({ allow: false, reason: 'unknown' });
@@ -45,10 +47,22 @@ export function composeDisplayDecision(deps: DisplayDeps): DisplayDecision {
   const probeDigest = '0'.repeat(64);
   const host = deps.host ?? { platform: process.platform, release: osRelease(), arch: process.arch, env: process.env };
   const own = hostIdentity(host, deps.app.version, deps.app.electron ?? process.versions.electron ?? 'unknown', probeDigest);
+  // MSGR-11.289-DESKTOP nit 1: decision() runs once per listed chat and per call, so the baseline matrix is memoized, ONE entry keyed by the build and probe
+  // values it is built from. Sharing it is safe because baselineMatrix() deep-freezes its result. The key is read on EVERY call, never fixed at compose time,
+  // because deps.identity may change between calls (tests inject it); records and an injected report are still read per call, never memoized. A throwing
+  // builder caches nothing (the catch below denies) and the next call builds again.
+  let memo: { key: string; report: CapabilityReport } | null = null;
+  const baselineOf = ({ build, probe }: HostIdentity): CapabilityReport => {
+    const key = JSON.stringify([build.app, build.electron, probe.id, probe.schema, probe.sourceDigest]);
+    if (memo?.key === key) return memo.report;
+    const report = (deps.baseline ?? baselineMatrix)(build, probe);
+    memo = { key, report };
+    return report;
+  };
   const decision = (): Decision => {
     try {
       const identity = deps.identity ?? own;
-      return protectedDisplayDecision(deps.report ?? baselineMatrix(identity.build, identity.probe), identity, protectedRenderingRequires, deps.records ?? certifiedRecords());
+      return protectedDisplayDecision(deps.report ?? baselineOf(identity), identity, protectedRenderingRequires, deps.records ?? certifiedRecords());
     } catch { return unknownDenied; }
   };
   return Object.freeze({ decision, certified: () => decision().allow === true });
