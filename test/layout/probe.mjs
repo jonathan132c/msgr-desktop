@@ -36,6 +36,7 @@ import { probeTimeGaps } from './time-gaps.mjs';
 import { probeViewOnce } from './view-once.mjs';
 import { probeAppLock } from './app-lock.mjs';
 import { probeNotificationSettings } from './notification-settings.mjs';
+import { probeChatMute } from './chat-mute.mjs';
 import { probeBackground } from './background.mjs';
 import { probeShortcuts } from './shortcuts.mjs';
 import { bindWorkspaceShortcuts } from '../../dist/main/shortcut-keys.js';
@@ -412,6 +413,8 @@ async function probe(win) {
   await probeAppLock({ win, run, until, check, report, resize, widths, reportsDir: await evidenceDir, BrowserWindow, windowPreferences });
   // MSGR-16.6-DESKTOP: Settings > Notifications' radiogroup built by the production script from a controlled bridge, measured at every width, and a real ArrowDown.
   await probeNotificationSettings({ win, run, until, check, report, resize, widths });
+  // MSGR-16.7-DESKTOP: Group details' Notifications row and the mute menu built by the production script from a controlled bridge, a real click, a real ArrowDown and a real Escape.
+  await probeChatMute({ win, run, until, check, report, resize, widths });
   // MSGR-16.8-DESKTOP: Settings > Notifications' "When the window is closed" switches built by the production script from a controlled bridge, measured at every width, a real click and a real Tab.
   await probeBackground({ win, run, until, check, report, resize, widths });
   // MSGR-13.9-DESKTOP: the keyboard focus rings by a real Tab, a real Shift+Enter / Enter, Cmd/Ctrl+W and Cmd/Ctrl+R through the production binding.

@@ -130,12 +130,16 @@
     // the kind is re-checked here) shows only "Locked: screenshots allowed", over any draft (the main process sends none for it).
     const locked = r.locked === true && (d.kind === 'direct' || d.kind === 'group');
     d.locked = String(locked);
+    // MSGR-16.7-DESKTOP: chats.list's `notify` (decided in the main process, at the poll's time): a chat that does not alert (muted) or alerts only for a
+    // mention (mentions). A missing field reads `all`; a word outside the closed three reads `muted` (no alert). sounds.js and toasts.js read data-notify.
+    const notify = r.notify === undefined || r.notify === 'all' ? 'all' : r.notify === 'mentions' ? 'mentions' : 'muted';
+    d.notify = notify;
     write(p.preview, locked ? 'Locked: screenshots allowed' : draft !== '' ? `Draft: ${draft}` : '');
     p.mention.hidden = r.mentioned !== true;
     p.badge.hidden = unread === 0; write(p.badge, unread === 0 ? '' : String(unread));
     // MSGR-22.5-DESKTOP: the typing phrase joins the label as ONE more phrase while .row-typing shows (MSGR-22.3-DESKTOP: direct
     // and group rows; a group row's phrase is its composingPhrase, "Ines is typing" / "Ines and Jonas are typing" / "3 people are typing").
-    p.label = [title, verified ? 'verified' : '', shots ? 'allows screenshots' : '', locked ? 'locked' : '', time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
+    p.label = [title, verified ? 'verified' : '', shots ? 'allows screenshots' : '', locked ? 'locked' : '', notify === 'muted' ? 'muted' : notify === 'mentions' ? 'mentions only' : '', time, unread > 0 ? `${unread} unread` : ''].filter((s) => s !== '').join(', ');
     const group = d.kind === 'group' && typeof r.composingPhrase === 'string' && r.composingPhrase !== '';
     // MSGR-11.269 nit 3: typing never replaces "Locked: screenshots allowed" (the main process withholds it for a locked row; re-checked here).
     p.typing = !locked && r.composing === true && (d.kind === 'direct' || group);

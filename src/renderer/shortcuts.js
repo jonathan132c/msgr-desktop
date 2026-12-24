@@ -54,7 +54,7 @@
   const covers = ['picker', 'requests', 'group-create', 'pin-replace', 'reaction-picker', 'reaction-bar', 'viewer', 'view-once', 'nickname-sheet', 'unlink-dialog',
     'folder-delete-confirm', 'chat-delete-confirm', 'report-confirm', 'message-delete-confirm', 'block-confirm', 'group-leave-confirm', 'group-disband-confirm',
     'group-invite-confirm', 'group-join-dialog', 'group-add-dialog', 'story-discard', 'story-list-new', 'story-compose', 'app-lock', 'row-menu', 'folder-menu',
-    'message-menu', 'quote-menu', 'timer-menu', 'story-menu', 'member-menu'];
+    'message-menu', 'quote-menu', 'timer-menu', 'mute-menu', 'story-menu', 'member-menu'];
   let composing = false;
   document.addEventListener('compositionstart', () => { composing = true; }, true);
   document.addEventListener('compositionend', () => { composing = false; }, true);

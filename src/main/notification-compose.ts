@@ -1,5 +1,6 @@
 import type { Chats, ChatMember, ChatsStore } from './chats.js';
 import { createMessageNotifier, platformActions, type CloseReason, type MessageNotification, type MessageNotifier, type NotifyHandle } from './message-notify.js';
+import type { NotifyLevel } from './chat-mute.js';
 import { notifyBoundary } from './notify-boundary.js';
 import { levelLabelsText, levelsText, stateNotes } from './notification-security.js';
 import { contentLevels, createNotificationSettings, type NotificationSettings } from './notification-settings.js';
@@ -32,6 +33,8 @@ export interface NotificationComposeDeps {
   attachmentKind(messageRef: string): 'image' | 'file' | null;
   /** screenshots.redactedMember: a locked or protected chat. */
   redacted(member: ChatMember): boolean;
+  /** MSGR-16.7-DESKTOP, REQUIRED: what a listed chat does with a message NOW (chat-mute-service.ts notify), read at alert time by BOTH notifiers. */
+  chatNotify(member: ChatMember): NotifyLevel;
   /** The app lock holds now (app-lock.ts). */
   appLocked(): boolean;
   /** The app lock OR the screen lock holds now (media-protection.ts reasons().locked). */
@@ -61,6 +64,8 @@ export interface Notifications {
   bindPower(power: PowerEvents): void;
   /** A wiped group's notifications. */
   cancel(refs: readonly string[]): void;
+  /** MSGR-16.7-DESKTOP: a mute was applied on this computer: that chat's live notifications and pending in-window items close. */
+  muted(ref: string): void;
   /** Unlink, wipe or idle expiry. */
   reset(): void;
 }
@@ -88,7 +93,7 @@ export function composeNotifications(deps: NotificationComposeDeps): Notificatio
   const settings = createNotificationSettings({ store: deps.store });
   const reactions = createReactionNotifier({ members: () => deps.chats().members(), history: () => deps.search() as Pick<MessageSearch, 'quotable'> | null,
     locked: (member) => deps.appLocked() || deps.redacted(member), generic: () => deps.appLocked(), // MSGR-16.2: a locked app names nothing; MSGR-33.11/33.12: a locked or protected chat's body is "New message"
-    attachmentKind: deps.attachmentKind, focused: deps.focused,
+    attachmentKind: deps.attachmentKind, focused: deps.focused, muted: (member) => deps.chatNotify(member) !== 'all',
     notify: (title, body) => { if (!deps.Notification.isSupported()) return undefined; const n = new deps.Notification({ title, body }); n.show(); return n; } });
   const adapt = (options: MessageNotification): NotifyHandle | null => {
     const n = new deps.Notification({ ...options, ...(options.actions ? { actions: options.actions.map((a) => ({ ...a })) } : {}) });
@@ -103,7 +108,7 @@ export function composeNotifications(deps: NotificationComposeDeps): Notificatio
     });
   };
   const messages = createMessageNotifier({ members: () => deps.chats().members(), pending: () => deps.chats().pending(), history: deps.search, attachmentKind: deps.attachmentKind,
-    names: (acis) => deps.chats().memberNames(acis), level: () => settings.read().level, focused: deps.focused, locked: deps.locked, redacted: deps.redacted,
+    names: (acis) => deps.chats().memberNames(acis), level: () => settings.read().level, focused: deps.focused, locked: deps.locked, redacted: deps.redacted, chatNotify: deps.chatNotify,
     platform: () => platformActions(deps.platform()), supported: () => deps.Notification.isSupported(), notify: adapt,
     send: (ref, text) => { const m = deps.messages(); return m ? m.send(ref, text, '') : Promise.reject(new Error('messages unavailable')); },
     markRead: (ref) => { const r = deps.receipts(); return r ? r.markRead(ref) : Promise.reject(new Error('receipts unavailable')); },
@@ -132,6 +137,7 @@ export function composeNotifications(deps: NotificationComposeDeps): Notificatio
     lockChanged: (locked: boolean) => messages.lockChanged(locked),
     bindPower: (power: PowerEvents) => { power.on('lock-screen', () => messages.lockChanged(true)); },
     cancel: (refs: readonly string[]) => { reactions.cancel(refs); messages.cancel(refs); },
+    muted: (ref: string) => { reactions.cancel([ref]); messages.cancel([ref]); },
     reset: () => { reactions.reset(); messages.reset(); },
   });
 }

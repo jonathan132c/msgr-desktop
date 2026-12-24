@@ -43,7 +43,7 @@ test('MSGR-33.14 reaction-notify cancel(): closes only the wiped chat\'s shown n
   let focused = false;
   const members = [1, 2].map((n) => ({ id: `c${n}`, aci: peer(n), row: { ref: ref(n), kind: 'direct', title: `Name ${n}` } }));
   const notes = createReactionNotifier({ members: () => members, history: () => ({ quotable: () => ({ id: `${own}:5`, outgoing: true, system: null, messageRef: 'm' }) }),
-    attachmentKind: () => null, focused: () => focused,
+    attachmentKind: () => null, muted: () => false, focused: () => focused,
     notify: (title) => { shown.push(title); return { close: () => { closed.push(title); if (title === 'Name 2') throw new Error('already gone'); } }; } });
   const react = (n) => notes.reacted(`c${n}`, peer(n), own, { kind: 'reaction', timestamp: 6, targetTimestamp: 5, targetAuthorAci: own, emoji: '\u{1F44D}', remove: false }, 'applied');
   react(1); react(2); react(1);

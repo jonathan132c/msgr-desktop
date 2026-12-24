@@ -63,7 +63,13 @@
 
   const rowFor = (ref) => Array.from(rows.children).find((r) => r.dataset.ref === ref) ?? null;
   const selectedRef = () => Array.from(rows.children).find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.ref ?? '';
-  const muted = (ref) => rowFor(ref)?.dataset.muted === 'true';
+  // MSGR-16.7-DESKTOP: a chat the main process says does not alert (chats.list `notify`, chats.js data-notify) plays no incoming sound either;
+  // a `mentions` chat sounds only on a MENTION EDGE (the row's mention part of data-activity going false -> true in the poll just read), and
+  // a word outside all / mentions / muted is silent. The window-local data-muted (MSGR-20.3) is independent and keeps its own meaning.
+  const mentionOf = (row) => (row.dataset.activity ?? '').split(' ')[2] === 'true';
+  let mentioned = new Map(), edge = new Set();
+  const silent = (ref) => { const n = rowFor(ref)?.dataset.notify ?? 'all'; return n === 'all' ? false : n === 'mentions' ? !edge.has(ref) : true; };
+  const muted = (ref) => rowFor(ref)?.dataset.muted === 'true' || silent(ref);
   let shownChat = selectedRef();
   // A selection can change before its asynchronous load lands: the previous chat's data-live is not the new chat's.
   const liveRef = () => !document.hidden && transcript.dataset.live === 'true' && shownChat === selectedRef() ? shownChat : '';
@@ -128,11 +134,13 @@
   const scanRows = () => {
     const state = rows.dataset.state;
     // Unlinked: the rows are gone, and the next linked list is a fresh baseline. A failed poll changes nothing.
-    if (state === 'unlinked') { counts.clear(); owed.clear(); counted = false; return; }
+    if (state === 'unlinked') { counts.clear(); owed.clear(); counted = false; mentioned = new Map(); edge = new Set(); return; }
     if (state !== 'linked') return;
     age();
-    const now = new Map();
-    for (const row of Array.from(rows.children)) { const ref = row.dataset.ref; if (typeof ref === 'string' && ref !== '') now.set(ref, unreadOf(row)); }
+    const now = new Map(), mentionsNow = new Map();
+    for (const row of Array.from(rows.children)) { const ref = row.dataset.ref; if (typeof ref === 'string' && ref !== '') { now.set(ref, unreadOf(row)); mentionsNow.set(ref, mentionOf(row)); } }
+    edge = new Set(counted ? Array.from(mentionsNow).filter(([ref, on]) => on && mentioned.get(ref) !== true).map(([ref]) => ref) : []);
+    mentioned = mentionsNow;
     // Deleted / no-longer-listed chats cannot settle a later arrival. Keep no history of their opaque refs.
     for (const ref of owed.keys()) if (!now.has(ref)) owed.delete(ref);
     const live = liveRef();

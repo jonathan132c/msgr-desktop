@@ -53,6 +53,8 @@ const groupWipeModule = await import('../../../dist/main/group-wipe.js').catch((
 const groupDisbandModule = await import('../../../dist/main/group-disband.js').catch(() => ({}));
 // MSGR-16.6-DESKTOP: likewise (a pre-fix base has no notification composition: no message notifier, no notifications.* handlers; retained red run fixtures/notifications/prefix-red-msgr-16-6.mjs).
 const notificationComposeModule = await import('../../../dist/main/notification-compose.js').catch(() => ({}));
+// MSGR-16.7-DESKTOP: likewise (a pre-fix base has no chat mute composition: nothing is ever muted, no chats.mute / chats.setMute handler, no `notify` word; retained red run fixtures/notifications/prefix-red-msgr-16-7.mjs).
+const chatMuteModule = await import('../../../dist/main/chat-mute-compose.js').catch(() => ({}));
 // MSGR-33.11-DESKTOP: likewise (a pre-fix base has no screenshot composition: no `screenshots` port, no screenshots.* handlers; retained red run
 // fixtures/screenshot-policy/prefix-red.mjs).
 const screenshotComposeModule = await import('../../../dist/main/screenshot-compose.js').catch(() => ({}));
@@ -240,8 +242,11 @@ function compose(h, state) {
     emit(event, ...args) { for (const fn of this.listeners.get(event) ?? []) fn({}, ...args); }
   }
   const closeReasons = [];
+  // MSGR-16.7-DESKTOP: the chat mute composed by the SAME composeChatMute main.ts calls (the account sync's emit, the harness clock); `applied` closes the chat's live notifications as main.ts does.
+  const chatMute = chatMuteModule.composeChatMute?.({ store: () => h.store(), linked: () => h.context().state === 'ready-for-initial-sync', ownAci: () => h.ctx.aci,
+    chats: () => h.chats, emit: (event) => h.account.emit(event), now: () => h.clock.now, applied: (ref) => { notes?.muted(ref); } }) ?? null;
   // MSGR-33.11-DESKTOP: `locked` as main.ts passes it (the screenshot lock rule over the listed member); absent on a pre-fix base.
-  const notes = notificationComposeModule.composeNotifications?.({ platform: () => state.notifyPlatform ?? 'linux', focused: () => notifyWindow.focused, Notification: FakeNotification,
+  const notes = notificationComposeModule.composeNotifications?.({ chatNotify: (member) => chatMute?.notify(member) ?? 'all', platform: () => state.notifyPlatform ?? 'linux', focused: () => notifyWindow.focused, Notification: FakeNotification,
     chats: () => h.chats, search: () => h.search, store: () => h.store(), attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
     redacted: (member) => (screenshots?.redactedMember ?? screenshots?.lockedMember)?.(member) ?? false, appLocked: () => lock.app?.locked() ?? false, locked: () => (lock.app?.locked() ?? false) || lock.screen,
     messages: () => messages, receipts: () => receipts, now: () => h.clock.now, surface: () => { surfaces.push(h.clock.now); },
@@ -249,12 +254,13 @@ function compose(h, state) {
   if (notes) notes.bindPower({ on: (event, listener) => { power.set(event, listener); } });
   const reactionNotes = notes?.reactions ?? reactionNotifyModule.createReactionNotifier?.({ members: () => h.chats.members(), history: () => h.search,
     attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
+    muted: (member) => (chatMute?.notify(member) ?? 'all') !== 'all',
     focused: () => notifyWindow.focused, notify: (title, body) => { osNotifications.push({ title, body }); return { close: () => { closedNotifications.push({ title, body }); } }; },
     locked: (member) => (screenshots?.redactedMember ?? screenshots?.lockedMember)?.(member) ?? false }) ?? null;
   if (reactionNotes) gate.reactionNotify = (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome);
   // MSGR-16.6-DESKTOP: the optional message port is bound only when a scenario asks (`notifications: true`), as main.ts binds it, so every
   // earlier suite (which counts osNotifications for reactions) keeps its exact expectations.
-  if (notes && state.notifications) gate.messageNotify = (conversationId, aci, timestamp) => notes.messages.received(conversationId, aci, timestamp);
+  if (notes && state.notifications) gate.messageNotify = (conversationId, aci, timestamp, mentioned) => notes.messages.received(conversationId, aci, timestamp, mentioned);
   // MSGR-33.14-DESKTOP: the group wipe and the disband service composed as main.ts composes them (the same store, lane, search, chat
   // list, mailbox, stories and notifier; the group client is the production httpsGroups over the harness's http with its gone()
   // observer). Read through the namespaces, so this harness still loads on a pre-fix base (no modules: no port, as before).
@@ -317,7 +323,7 @@ function compose(h, state) {
   // MSGR-30.3-DESKTOP: and the safety numbers' verifiedPeers() for each row's `verified`, the same `() => safety` main.ts passes.
   // MSGR-33.11-DESKTOP: the lock readers main.ts passes each content boundary (absent on a pre-fix base: nothing is ever locked).
   const lockedRef = (ref) => screenshots?.lockedRef(ref) ?? false;
-  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing, () => safety, () => null, () => screenshots?.lockedMember ?? null, () => screenshots?.redactedMember ?? null), ...messageDeleteBoundary(() => deletes),
+  const handlers = Object.freeze({ ...chatsBoundary(() => h.chats, () => h.clock.now, () => 0, () => typing, () => safety, () => null, () => screenshots?.lockedMember ?? null, () => screenshots?.redactedMember ?? null, () => chatMute?.notify ?? null), ...messageDeleteBoundary(() => deletes), ...(chatMute ? chatMute.boundary : {}),
     // MSGR-14.5-DESKTOP: the reactions view needs this account's aci (main.ts: the linked context's), and messages.react.
     ...searchBoundary(() => h.search, () => h.chats, () => h.clock.now, () => receipts, () => null, () => quotes, () => h.ctx.aci, () => 0, screenshots?.searchLocks,
       (aci, timestamp) => storyReplyModule.ownStory?.(stories, aci, h.clock.now, timestamp) != null),
@@ -343,7 +349,7 @@ function compose(h, state) {
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
-    reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
+    chatMute, reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
     /** MSGR-16.6-DESKTOP: the notifications composition (null on a pre-fix base), the fake Notification instances, surface calls, content-free close reasons and the seams. */
     notes, handles, surfaces, closeReasons, notifyTimers: () => notifyTimers.filter((t) => !t.cancelled),
     setNotifyPlatform(platform) { state.notifyPlatform = platform; }, setNotifySupported(on) { state.notifySupported = on; },

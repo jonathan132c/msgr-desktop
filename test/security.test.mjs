@@ -121,7 +121,9 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
       // (MSGR-16.1's pin keeps about.js, privacy.js, appearance.js and voice.js adjacent).
       ['src="./notification-settings.js" defer', ''],
       // MSGR-16.8-DESKTOP: the background switches (its one authority: background.status / set), right after the content radiogroup it sits beside.
-      ['src="./background.js" defer', ''], ['src="./profile.js" defer', ''],
+      ['src="./background.js" defer', ''],
+      // MSGR-16.7-DESKTOP: the chat notification mute (its one authority: chats.mute / chats.setMute over the frozen bridge), after the row-menu scripts (folders.js) whose menu and rows it reads.
+      ['src="./chat-mute.js" defer', ''], ['src="./profile.js" defer', ''],
       // MSGR-6.15-DESKTOP: the group photo (groups.avatar over the avatars profile.js also paints), deferred right after profile.js.
       ['src="./group-avatar.js" defer', ''],
       // MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2, Settings > Profile), deferred last.

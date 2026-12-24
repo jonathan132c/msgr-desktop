@@ -1,3 +1,4 @@
+import type { NotifyLevel } from './chat-mute.js';
 import type { ChatMember, RequestMember } from './chats.js';
 import { maxSendLength } from './messages-codec.js';
 import { messageNotifyCopy } from './notification-security.js';
@@ -16,6 +17,10 @@ import { messageRef, type MessageSearch } from './search.js';
  *     REQUEST (an unaccepted chat) says the sender's name and "New message" at the most. Locked (the app lock OR the screen lock): the
  *     generic copy whatever the level, with no action. NAMED GAP: on Linux the screen lock does not hide message notifications, because
  *     Electron emits no powerMonitor lock-screen event there (the same gap as media-protection.ts).
+ *   - MUTE and MENTIONS-ONLY (MSGR-16.7-DESKTOP): a LISTED chat's level is asked at alert time through the REQUIRED `chatNotify` port (chat-mute.ts: `muted` while a
+ *     mute runs, `mentions` for a mentions-only group, else `all`; a throw or an unknown word reads `muted`). `muted` posts nothing; `mentions` posts only when
+ *     messages.ts says the message validly mentions this account (`mentioned`). Neither closes or supersedes the chat's live notification and neither arms a timer;
+ *     a request has no preference. A lock re-posts no generic replacement for a chat that is `muted` now. Everything after the gate (levels, lock copy, actions) is unchanged.
  *   - GROUPED by chat: at most ONE live notification per chat row; a newer message closes the previous handle (superseded) and posts
  *     one for the latest. At most maxTracked rows are tracked (the oldest closed). The window shown AND focused posts none (the in-window
  *     surfaces are the user's).
@@ -57,6 +62,11 @@ export interface MessageNotifyPorts {
   names(acis: readonly string[]): ReadonlyMap<string, string>;
   /** This computer's content level (notification-settings.ts read(): an unreadable record already reads `nothing`). */
   level(): ContentLevel;
+  /**
+   * MSGR-16.7-DESKTOP, REQUIRED (a missing gate could never fail loudly): what the LISTED chat does with a message NOW (chat-mute.ts via
+   * chat-mute-service.ts notify), read at alert time. A throw or a word outside all | mentions | muted reads `muted`.
+   */
+  chatNotify(member: ChatMember): NotifyLevel;
   /** The app window is shown and focused (main.ts's rule). */
   focused(): boolean;
   /** The app lock OR the screen lock holds now (media-protection.ts reasons().locked). A throw counts as locked. */
@@ -82,8 +92,12 @@ export interface MessageNotifyPorts {
   closed?(chatRef: string, reason: CloseReason): void;
 }
 export interface MessageNotifier {
-  /** messages.ts record(): one FRESH incoming message. Never throws. */
-  received(conversationId: string, authorAci: string, timestamp: number): void;
+  /**
+   * messages.ts record(): one FRESH incoming message. Never throws. MSGR-16.7-DESKTOP: `mentioned` is REQUIRED, the valid-mention signal
+   * messages.ts derives from the decrypted document (a GROUP text naming this account): a `mentions` chat alerts only when it is true, a
+   * `muted` chat never does, and neither case closes or supersedes the chat's live notification or arms a timer.
+   */
+  received(conversationId: string, authorAci: string, timestamp: number, mentioned: boolean): void;
   /** A lock engaged or released (app lock or screen lock). One way: only `true` acts. */
   lockChanged(locked: boolean): void;
   /** The chat `chatRef` was read in the app: its notification closes. */
@@ -102,6 +116,8 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
   let generation = 0;
   const safe = <T>(fn: () => T, doubt: T): T => { try { return fn(); } catch { return doubt; } };
   const isLocked = () => safe(() => ports.locked() === true, true);
+  /** MSGR-16.7-DESKTOP: the listed chat's level now; anything but the three closed words (a throw included) reads `muted`. */
+  const chatLevel = (member: ChatMember): NotifyLevel => { const w = safe<unknown>(() => ports.chatNotify(member), 'muted'); return w === 'all' || w === 'mentions' ? w : 'muted'; };
   const close = (rec: Live, reason: CloseReason) => {
     if (rec.closed) return;
     rec.closed = true;
@@ -168,12 +184,14 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
   }
 
   return Object.freeze({
-    received(conversationId: string, authorAci: string, timestamp: number) {
+    received(conversationId: string, authorAci: string, timestamp: number, mentioned: boolean) {
       try {
         if (ports.focused() || !ports.supported()) return;
         const member = ports.members().find((m) => m.id === conversationId), request = member ? undefined : ports.pending().find((p) => p.id === conversationId);
         const chatRef = member?.row.ref ?? request?.ref;
         if (!chatRef) return;
+        // MSGR-16.7-DESKTOP: a listed chat's mute / mentions-only, before anything is read or shown (a request has no preference).
+        if (member) { const level = chatLevel(member); if (level === 'muted' || (level === 'mentions' && mentioned !== true)) return; }
         const mref = messageRef(conversationId, `${authorAci}:${timestamp}`), history = ports.history();
         if (!history) return;
         const found = history.quotable(chatRef, mref), opaque = found === null;
@@ -195,7 +213,9 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
         const tracked = [...live.values()], focused = safe(() => ports.focused(), false);
         for (const rec of tracked) close(rec, 'locked');
         if (focused || !safe(() => ports.supported(), false)) return;
-        for (const rec of tracked) post(rec.chatRef, Object.freeze({ ...generic, silent: true as const }), false, false, rec.expiresAt);
+        // MSGR-16.7-DESKTOP: a chat muted since its notification was shown gets no replacement (one muted before a lock is dropped, never re-alerted).
+        const listed = safe(() => ports.members(), [] as readonly ChatMember[]);
+        for (const rec of tracked) { const member = listed.find((m) => m.row.ref === rec.chatRef); if (member && chatLevel(member) === 'muted') continue; post(rec.chatRef, Object.freeze({ ...generic, silent: true as const }), false, false, rec.expiresAt); }
       } catch { /* fail closed */ }
     },
     read(chatRef: string) { const rec = live.get(chatRef); if (rec) close(rec, 'read'); },

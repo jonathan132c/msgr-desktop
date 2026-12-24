@@ -15,7 +15,7 @@ import { accountVersions, attachmentDestination, authorizeEnvelope, blockedDirec
 import { emptyProgress as empty, isGroupItem, maxGroups, maxPeers, maxRetained, maxRoster, processedEnvelope, readMessagesProgress, sameItem, writeMessagesProgress, type Outbound,
   type Progress, type Retained, type RetainedGroup } from './messages-progress.js';
 import { maxDraftLength } from './outbox.js';
-import { groupSentAttachment, groupSentText } from './group-sent-sync.js';
+import { groupSentAttachment, groupSentText } from './group-sent-sync.js'; import { mentionsMe } from './chat-mute.js'; // MSGR-16.7-DESKTOP: a valid mention (a GROUP text naming this account)
 import { quoteOf } from './quotes.js';
 import { applyPeerReaction, replayOwnReaction, sendReaction, type ReactLane } from './reactions.js';
 import { applyPeerPin } from './pins.js';
@@ -332,7 +332,7 @@ export function createMessages(ports: MessagePorts): Messages {
   }
 
   async function record(conversationId: string, author: string, timestamp: number, body: string, timer: number, quote: string | null = null, viewOnce = false,
-    preview: StoredPreview | null = null, versions: AccountVersions | null = null, absoluteExpiry?: number, story: PeerStoryContext | null = null) {
+    preview: StoredPreview | null = null, versions: AccountVersions | null = null, absoluteExpiry?: number, story: PeerStoryContext | null = null, mention = false) {
     const history = ports.history(), chats = ports.chats();
     if (!history || !chats) { counts.unavailable++; return; }
     const r = ready(), msg = messageKey(author, timestamp);
@@ -350,7 +350,7 @@ export function createMessages(ports: MessagePorts): Messages {
     // MSGR-14.5-DESKTOP: this account's reaction to it, synced before it arrived (an out-of-order backlog), lands now.
     try { if (r && state) await replayOwnReaction(state, history, conversationId, msg, r.ctx.aci); } catch { /* fail closed: none */ }
     const before = chats.activity(conversationId);
-    await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false }); ports.messageNotify?.(conversationId, author, timestamp); // MSGR-16.6-DESKTOP: one FRESH message (message-notify.ts)
+    await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: (before?.mentioned ?? false) || mention }); ports.messageNotify?.(conversationId, author, timestamp, mention); // MSGR-16.6-DESKTOP: one FRESH message (message-notify.ts); MSGR-16.7: and whether it validly mentions this account (the chat's @)
     // MSGR-14.2-DESKTOP: owed a delivery receipt, acknowledged at the batch's flush only if its direct chat is listed (accepted).
     deliveries.set(author, [...(deliveries.get(author) ?? []), [conversationId, timestamp]]);
   }
@@ -415,7 +415,7 @@ export function createMessages(ports: MessagePorts): Messages {
           // only when its url is one of the body's links (sanitized, its image pointer never fetched: nothing contacts the linked site).
           await record(verdict.conversation, aci, doc.timestamp, doc.body, doc.expireTimerSeconds ?? verdict.timer, doc.quote ? messageKey(doc.quote.authorAci, doc.quote.timestamp) : null,
             false, doc.linkPreview && doc.storyContext?.authorAci !== r.ctx.aci ? receivedCard(doc.body, doc.linkPreview) : null, null, undefined,
-            doc.storyContext?.authorAci === r.ctx.aci ? doc.storyContext : null); // MSGR-23.7: a storyContext naming another author is a plain text; a reply to this account's story keeps no card
+            doc.storyContext?.authorAci === r.ctx.aci ? doc.storyContext : null, verdict.group !== null && mentionsMe(doc, r.ctx.aci)); // MSGR-16.7: a mention counts in a GROUP envelope only. MSGR-23.7: a storyContext naming another author is a plain text; a reply to this account's story keeps no card
           if (doc.profileKey) await ports.learnedProfile?.(aci, doc.profileKey); if (doc.blockScreenshotters === true && verdict.group === null) await ports.screenshots()?.relearn(aci, doc.timestamp); // MSGR-33.11-DESKTOP: a text restating the requirement (no row)
           // A text from the sender ends its typing indicator in that chat (MSGR-14.3-DESKTOP).
           ports.typing(verdict.conversation, aci, 'stopped', e.timestamp);

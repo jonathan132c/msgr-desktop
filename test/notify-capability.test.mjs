@@ -37,7 +37,7 @@ test('the preload bridges notify.next and main.ts serves it over the one notifie
 });
 
 test('refused WHOLE: an extended payload, a foreign sender frame or a malformed answer never crosses; with nothing pending found is false', async () => {
-  const notes = createReactionNotifier({ members: () => [], history: () => null, attachmentKind: () => null, focused: () => true, notify: () => assert.fail('no OS notification') });
+  const notes = createReactionNotifier({ members: () => [], history: () => null, attachmentKind: () => null, muted: () => false, focused: () => true, notify: () => assert.fail('no OS notification') });
   const handlers = boundaryModule.notifyBoundary(() => notes);
   const call = (payload, senderUrl = entry) => dispatchCapability(handlers, { senderUrl, entrypoint: entry, channel: 'notify.next', payload });
   assert.deepEqual(await call({}), { schemaVersion: 1, found: false, ref: '', title: '', body: '' });

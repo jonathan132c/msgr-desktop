@@ -554,6 +554,37 @@ Debian / Ubuntu: repeat 1 to 4 with the window hidden (not 7: the named Linux sc
 
 Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize one OS's result to another.
 
+## MSGR-16.7-DESKTOP — Mute a chat, and Mentions only for a group, on real OS notifications and a second computer
+
+Status: **PENDING (attended; not executed on any OS or second computer).** Not a lane criterion, and not required before opening the PR. INCOMPLETE until run.
+
+The automated proof is `test/chat-mute-notify.test.mjs` (every duration at the millisecond, Always past the timer limit, expiry versus explicit Unmute, the mentions-only
+clauses, mute plus mentions, the lock levels, read state and duplicates, over real libsignal frames and the production notifiers with a FAKE Electron `Notification`),
+`test/chat-mute.test.mjs` (the policy table, the proposed `muteSync`, persistence across a relaunch, the sealed own-device send, the fail-closed reads),
+`test/chat-mute-capability.test.mjs` (registry, preload, refusals, the contract record), `test/chat-mute-ui.test.mjs` (the Notifications row, the menu, the sound
+gate in a fake DOM) and `test/chat-mute-layout.test.mjs` (the measured Electron layout). None can show what an OS draws or suppresses, and none can show a
+second computer or a phone converging. Named gaps: `muteSync` is desktop-PROPOSED, so a phone ignores it and a phone's own mute never reaches desktop (the
+"settings sync" clause is established between this account's linked computers only); desktop never sends a mention; the Dock / launcher / tray unread badge still
+counts muted chats; `Desktop.dc.html` draws only Group details > Notifications, so the mute menu, the row-menu item and the row's "Muted" word are named gaps.
+
+Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account with a direct chat, a group and a phone that can send
+(and, for 9, a second linked computer), notifications allowed for the app in the OS, the window hidden or minimized.
+
+1. Chat row menu > Mute notifications… > Mute for 1 hour on the direct chat. Have the contact send a text. Expect NO banner and NO sound, the chat's unread badge to
+   still count, and "Muted" in the row's time column. Nothing is posted when the hour ends for what arrived during it.
+2. Wait past the end (or set the system clock forward) and send again. Expect a normal banner at the current content level.
+3. Mute Always, relaunch the app, send a text. Expect no banner. Choose Unmute notifications: the next text banners at once.
+4. With a banner showing, mute that chat: expect the banner to be removed. On macOS and Windows check Notification Center / Action Center holds none for it.
+5. A muted direct chat's contact reacts to a message of yours: expect no banner and no in-window toast while focused on another chat.
+6. Group details > Notifications > Mentions only. A text without a mention: no banner. A text that @-mentions this account (from the phone): one banner titled with the
+   group, "<sender>: <text>". Mute the group for 1 hour and mention: no banner. After the hour, a plain text is silent and a mention banners.
+7. Lock the screen with a mention banner showing: expect ONE quiet "Messenger" / "New message" replacement with no field or button; a plain text while locked posts nothing.
+8. Mark the group read in the app: the banner goes and the chat's @ clears.
+9. With a second linked computer open, mute a chat on the first: expect the second to follow (its row says Muted and a text does not banner there either).
+
+Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize one OS's result to another.
+Windows and Linux hosts were not available for this ticket.
+
 ## MSGR-16.8-DESKTOP — Tray / menu bar, badge and start at login
 
 Status: **PENDING (attended; not executed on any OS).** Not a lane criterion, and not required before opening the PR. INCOMPLETE until run.
