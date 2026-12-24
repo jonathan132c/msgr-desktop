@@ -24,7 +24,13 @@
   const signal = (state) => { section.dataset.state = state; section.dataset.step = String(++steps); };
   const show = (s) => {
     const ready = s !== null && typeof s === 'object' && s.state === 'ready';
-    if (!ready) { options.hidden = true; options.replaceChildren(); delete options.dataset.levels; status.textContent = s !== null && typeof s === 'object' && str(s.note) !== '' ? str(s.note) : unavailable; signal('unavailable'); return; }
+    if (!ready) {
+      // MSGR-11.291-DESKTOP nit 7: emptying the group would drop a focused radio to <body>; focus goes to the status line (role=status) that now carries main's note.
+      const had = Array.from(options.children).includes(document.activeElement);
+      options.hidden = true; options.replaceChildren(); delete options.dataset.levels; status.textContent = s !== null && typeof s === 'object' && str(s.note) !== '' ? str(s.note) : unavailable;
+      if (had) { status.tabIndex = -1; status.focus(); }
+      signal('unavailable'); return;
+    }
     const levels = str(s.levels).split(' '), words = str(s.labels).split('\n');
     if (options.dataset.levels !== str(s.levels)) {
       options.dataset.levels = str(s.levels);
@@ -34,10 +40,12 @@
         return b;
       }));
     }
-    const list = Array.from(options.children), focused = list.includes(document.activeElement);
+    const list = Array.from(options.children), active = list.find((b) => b === document.activeElement);
     for (const b of list) b.setAttribute('aria-checked', b.dataset.value === s.level ? 'true' : 'false');
-    // Roving tabindex (privacy.js's pattern): ONE tab stop, the checked level (else the first); a re-read never steals it from the focused one.
-    if (!focused) { const on = list.find((b) => b.getAttribute('aria-checked') === 'true') ?? list[0]; for (const b of list) b.tabIndex = b === on ? 0 : -1; }
+    // Roving tabindex (privacy.js's pattern): ONE tab stop, the focused radio (MSGR-11.291-DESKTOP nit 6: after a mouse click that is the CLICKED one, so
+    // the tab stop follows what the user chose, not the level checked before it), else the checked level, else the first; a re-read never moves focus.
+    const on = active ?? list.find((b) => b.getAttribute('aria-checked') === 'true') ?? list[0];
+    for (const b of list) b.tabIndex = b === on ? 0 : -1;
     options.hidden = false; status.textContent = str(s.note); signal('ready');
   };
   const refresh = async () => {
