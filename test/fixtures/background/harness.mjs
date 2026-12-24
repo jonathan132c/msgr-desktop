@@ -14,12 +14,12 @@ export function memoryStore() {
 }
 export const member = (unreadCount) => ({ row: { unreadCount } });
 
-export function backgroundHarness({ platform = 'linux', dark = false, packaged = true, loginFails = false, store = memoryStore(), unread = [], windowOpen = true, linked = true } = {}) {
+export function backgroundHarness({ platform = 'linux', dark = false, packaged = true, loginFails = false, store = memoryStore(), unread = [], windowOpen = true, linked = true, execPath = '/opt/Messenger/messenger' } = {}) {
   const electron = fakeElectron({ platform, dark, loginFails }), fs = fakeFs();
   const state = { store, unread, windowOpen, linked, opened: 0, home: '/home/ada', env: {} };
   const background = composeBackground({ electron, platform, packaged, store: () => state.store, linked: () => state.linked, chats: () => ({ members: () => state.unread.map(member) }),
-    windowOpen: () => state.windowOpen, openWindow: () => { state.opened++; }, iconPath: () => '/app/assets/app-icon-light.png', tokensCss: () => tokensCss,
-    execPath: '/opt/Messenger/messenger', env: state.env, home: state.home, fs });
+    windowOpen: () => state.windowOpen, openWindow: () => { state.opened++; }, iconPath: () => (electron.state.dark ? '/app/assets/app-icon-dark.png' : '/app/assets/app-icon-light.png'), tokensCss: () => tokensCss, // as app-icon.ts: the variant follows the OS appearance
+    execPath, env: state.env, home: state.home, fs });
   const call = (channel, payload = {}) => dispatchCapability(background.boundary, { senderUrl: entry, entrypoint: entry, channel, payload });
   return { background, electron, fs, state, call, log: electron.log, platform };
 }

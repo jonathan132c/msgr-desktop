@@ -41,6 +41,8 @@ export interface Presence {
   windowAllClosed(): void;
   apply(): void;
   refresh(): void;
+  /** MSGR-11.292-DESKTOP nit 4: re-image the tray for the OS appearance now (a no-op while there is no tray or the image is unchanged). */
+  restyle(): void;
   open(): void;
   quit(): void;
   beforeQuit(): void;
@@ -54,14 +56,15 @@ export interface Presence {
 }
 
 export function createPresence(ports: PresencePorts): Presence {
-  let tray: TrayLike | null = null, shownDot = false, quitting = false;
+  let tray: TrayLike | null = null, shownDot = false, shownImage: unknown = null, shownCount: number | null = null, quitting = false;
   const optedIn = (): boolean => { const r = ports.settings.read(); return r.intact && r.enabled; };
   const dropTray = (): void => {
-    const t = tray; tray = null; shownDot = false;
+    const t = tray; tray = null; shownDot = false; shownImage = null;
     try { t?.destroy(); } catch { /* a tray that is already gone is gone */ }
   };
   const open = (): void => { try { ports.openWindow(); } catch { /* the next Open tries again */ } };
-  const clearBadge = (): void => { try { ports.app.setBadgeCount(0); } catch { /* no badge surface here */ } };
+  // An explicit stop or wipe always clears, whatever was last shown.
+  const clearBadge = (): void => { shownCount = 0; try { ports.app.setBadgeCount(0); } catch { /* no badge surface here */ } };
   /** The badge count and the dot now: only a number and a boolean, derived from the synchronized state (unread-badge.ts). */
   const view = () => {
     let total = 0;
@@ -71,20 +74,27 @@ export function createPresence(ports: PresencePorts): Presence {
   const ensureTray = (): void => {
     if (tray) return;
     try {
-      const dot = view().dot, t = ports.createTray(ports.image(dot));
+      const dot = view().dot, img = ports.image(dot), t = ports.createTray(img);
       t.setToolTip(trayCopy.tooltip);
       t.setContextMenu(ports.menu([{ label: trayCopy.open, click: open }, { type: 'separator' }, { label: trayCopy.quit, click: () => quit() }]));
       t.on('click', open);
-      tray = t; shownDot = dot;
+      tray = t; shownDot = dot; shownImage = img;
     } catch { tray = null; }
   };
   const refresh = (): void => {
     const { count, dot } = view();
-    try { ports.app.setBadgeCount(count); } catch { /* no badge surface here */ }
-    if (tray && dot !== shownDot) { try { tray.setImage(ports.image(dot)); shownDot = dot; } catch { /* the previous icon stays */ } }
+    // MSGR-11.292-DESKTOP nit 2: the badge is written only when the count moved; a throw forgets what was shown, so the next refresh retries.
+    if (count !== shownCount) { try { ports.app.setBadgeCount(count); shownCount = count; } catch { shownCount = null; /* no badge surface here */ } }
+    if (tray && dot !== shownDot) { try { const img = ports.image(dot); tray.setImage(img); shownDot = dot; shownImage = img; } catch { /* the previous icon stays */ } }
+  };
+  // MSGR-11.292-DESKTOP nit 4: the OS appearance changed: the image for the dot now shown, set only when the composition made a new one.
+  const restyle = (): void => {
+    if (!tray) return;
+    try { const img = ports.image(shownDot); if (img !== shownImage) { tray.setImage(img); shownImage = img; } } catch { /* the previous icon stays */ }
   };
   const apply = (): void => {
     if (optedIn() && !quitting) ensureTray(); else dropTray();
+    shownCount = null; // a store opening re-asserts the badge from the current state (a badge a crash left behind)
     refresh();
   };
   const quit = (): void => {
@@ -100,7 +110,7 @@ export function createPresence(ports: PresencePorts): Presence {
   };
   return Object.freeze({
     windowAllClosed: (): void => { if (ports.platform !== 'darwin' && !optedIn()) ports.app.quit(); },
-    apply, refresh, open, quit, status, tray: () => tray !== null,
+    apply, refresh, restyle, open, quit, status, tray: () => tray !== null,
     beforeQuit: (): void => { quitting = true; clearBadge(); dropTray(); },
     wiped: (): void => { try { ports.login.set(false); } catch { /* the OS state is re-read on the next status */ } dropTray(); clearBadge(); },
     launchHidden: (argv: readonly string[]): boolean => (argv.includes(backgroundFlag) || ports.login.wasOpenedAtLogin()) && optedIn(),

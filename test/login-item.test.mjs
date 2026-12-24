@@ -56,7 +56,9 @@ test('MSGR-16.8 AC2 login: XDG_CONFIG_HOME is honoured when absolute, ignored wh
   assert.deepEqual([...rel.fs.files.keys()], [`/home/ada/.config/autostart/${autostartFile}`], 'a relative XDG_CONFIG_HOME is not trusted');
   const e = fakeElectron({ platform: 'linux' }), fs = fakeFs();
   createLoginItem({ platform: 'linux', app: e.app, fs, env: {}, home: '/h', execPath: '/opt/My "App"/m$x' }).set(true);
-  assert.match([...fs.files.values()][0], /Exec="\/opt\/My \\"App\\"\/m\\\$x" --msgr-background\n/);
+  // MSGR-11.292-DESKTOP nit 5 deliberately changed these bytes: the Exec quoting is followed by the Desktop Entry string escape (every backslash
+  // doubled), so the old `\"` (an invalid GKeyFile escape) is now `\\"`; test/background-nits.test.mjs N5a decodes them back with a spec reader.
+  assert.match([...fs.files.values()][0], /Exec="\/opt\/My \\\\"App\\\\"\/m\\\\\$x" --msgr-background\n/);
   const pct = fakeFs();
   createLoginItem({ platform: 'linux', app: e.app, fs: pct, env: {}, home: '/h', execPath: '/opt/100%/m' }).set(true);
   assert.match([...pct.files.values()][0], /Exec="\/opt\/100%%\/m" --msgr-background\n/, 'a percent sign is not a field code');

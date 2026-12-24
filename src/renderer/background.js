@@ -29,7 +29,14 @@
     if (!ready) {
       last = null;
       for (const r of rows) { r.sw.disabled = true; r.sw.setAttribute('aria-checked', 'false'); }
-      note.textContent = s !== null && typeof s === 'object' && str(s.note) !== '' ? str(s.note) : unavailable;
+      const answered = s !== null && typeof s === 'object';
+      // MSGR-11.292-DESKTOP nit 3: an answer from main (even `unavailable`) carries the closed words for both switches, so they are named
+      // while disabled and OFF, exactly as in the ready branch. MSGR-11.292-DESKTOP nit 3 DECLINED for the no-answer case (no bridge answer,
+      // a refused or failed invoke, the moment before the first answer): this script holds no copy of the labels (the menu bar / tray word is
+      // per platform and main's alone, pinned by background-ui's 'the script holds no ...'); #notifications is hidden until Settings opens,
+      // by which time the status asked at load has answered; the disabled switches sit in a role=group card whose role=status note says so.
+      if (answered) { rows[0].label.textContent = str(s.label); rows[1].label.textContent = str(s.loginLabel); if (rows[0].hint) rows[0].hint.textContent = str(s.hint); }
+      note.textContent = answered && str(s.note) !== '' ? str(s.note) : unavailable;
       signal('unavailable'); return;
     }
     last = s;

@@ -24,7 +24,7 @@ export interface BackgroundElectron {
   Tray: new (image: unknown) => TrayLike;
   Menu: { buildFromTemplate(template: readonly MenuTemplate[]): unknown };
   nativeImage: { createFromPath(path: string): ImageLike; createFromBitmap(bitmap: Uint8Array, options: { width: number; height: number; scaleFactor: number }): unknown };
-  nativeTheme: { shouldUseDarkColors: boolean };
+  nativeTheme: { shouldUseDarkColors: boolean; on(event: 'updated', listener: () => void): unknown };
 }
 export interface BackgroundDeps {
   electron: BackgroundElectron;
@@ -61,7 +61,7 @@ export function composeBackground(deps: BackgroundDeps): Background {
   const images = new Map<string, unknown>();
   /** The tray image for the current appearance: the app icon at the platform's edge, with the unread dot when asked. */
   const image = (dot: boolean): unknown => {
-    const dark = electron.nativeTheme.shouldUseDarkColors === true, key = `${dark ? 'dark' : 'light'}:${dot ? 'dot' : 'plain'}`, kept = images.get(key);
+    const dark = electron.nativeTheme.shouldUseDarkColors === true, key = `${deps.iconPath()}|${dark ? 'dark' : 'light'}|${dot ? 'dot' : 'plain'}`, kept = images.get(key);
     if (kept) return kept;
     const edge = trayEdge(platform), scale = trayScale(platform), px = edge * scale;
     const bitmap = electron.nativeImage.createFromPath(deps.iconPath()).resize({ width: px, height: px, quality: 'best' }).toBitmap();
@@ -73,5 +73,7 @@ export function composeBackground(deps: BackgroundDeps): Background {
   const presence = createPresence({ platform, app: electron.app, createTray: (img) => new electron.Tray(img), menu: (template) => electron.Menu.buildFromTemplate(template), image,
     login, settings, storeOpen: () => deps.store() !== null, windowOpen: deps.windowOpen, openWindow: deps.openWindow,
     unread: () => { try { return deps.linked() && deps.store() !== null ? unreadTotal(deps.chats().members()) : 0; } catch { return 0; } } });
+  // MSGR-11.292-DESKTOP nit 4: the tray follows an appearance change (the icon variant and the dot's accent are part of the image key).
+  electron.nativeTheme.on('updated', () => presence.restyle());
   return Object.freeze({ ...presence, settings, login, boundary: backgroundBoundary(() => presence, () => platform) });
 }

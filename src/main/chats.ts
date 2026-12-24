@@ -220,7 +220,14 @@ export function createChats(ports: ChatsPorts): Chats {
   /** The per-launch contact-ref key: in memory only, never stored, logged or sent. */
   const refKey = randomBytes(32);
   const contactRef = (aci: string) => createHmac('sha256', refKey).update(`msgr-contact-ref/1\0${aci}`, 'utf8').digest('hex').slice(0, 32);
-  const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
+  // MSGR-11.292-DESKTOP nit 1: a write marks `changed` only when it can move the unread total, and the signal fires once per queue DRAIN
+  // (search.ts's MSGR-11.186 shape): in the finally of the job still at the tail, so a burst costs the badge one rebuild, and a failed last
+  // job still delivers an earlier job's mark.
+  let marked = false;
+  const serial = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(async () => { try { return await work(); } finally { if (queue === tail && marked) { marked = false; changed(); } } });
+    const tail = next.catch(() => undefined); queue = tail; return next;
+  };
   const changed = (): void => { try { ports.changed?.(); } catch { /* a badge never fails a write */ } };
   /** Throws on an off-schema record; null when unlinked or the store is closed. */
   const view = (): View | null => {
@@ -503,7 +510,8 @@ export function createChats(ports: ChatsPorts): Chats {
       if (!previous && rest.length >= maxActivityRecords) throw new Error('activity refused');
       await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: [...rest, next] }, commit?.batch);
       if (commit) await commit.finish();
-      changed();
+      // The listed total moves with the unread count, or when an unread chat's newer activity brings a removed chat back (removedFilter).
+      if ((previous?.unreadCount ?? 0) !== unread || (unread > 0 && previous?.lastActivityAt !== next.lastActivityAt)) marked = true;
     }),
     // MSGR-14.9-DESKTOP: read from the open store whether or not the link already reports ready (the launch expiry sweep runs
     // before it does, and lowers the unread count of what expired); the writer below never needed the link either.
@@ -527,7 +535,7 @@ export function createChats(ports: ChatsPorts): Chats {
       // The tombstone lands first: an interrupted delete still hides the chat; the activity entry (unread, time) goes next.
       await store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: next });
       if (activity.some((a) => a.conversationId === id)) await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: activity.filter((a) => a.conversationId !== id) });
-      changed();
+      if (activity.some((a) => a.conversationId === id && a.unreadCount > 0)) marked = true;
     }),
     forget: (id: string) => serial(async () => {
       if (!conversationId(id)) throw new Error('forget refused');
@@ -539,7 +547,7 @@ export function createChats(ports: ChatsPorts): Chats {
       if (activity.some((a) => a.conversationId === id)) await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: activity.filter((a) => a.conversationId !== id) });
       if (removed.some((r) => r.conversationId === id)) await store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: removed.filter((r) => r.conversationId !== id) });
       if (started.some((s) => s.id === id)) await store.put(chatsNamespace, startedRecordId, { format: startedFormat, started: started.filter((s) => s.id !== id) });
-      changed();
+      if (activity.some((a) => a.conversationId === id && a.unreadCount > 0)) marked = true;
     }),
     settled: async () => { await queue.catch(() => undefined); },
   });
