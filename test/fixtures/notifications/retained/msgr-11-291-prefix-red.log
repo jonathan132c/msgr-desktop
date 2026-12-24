@@ -1,0 +1,386 @@
+# MSGR-11.291-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 4f0e34cc (git archive), overlaid with ONLY these test files: test/notification-nits.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/notifications/peers.mjs, test/fixtures/notifications/settings-dom.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11\.291 test/notification-nits.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/notifications/prefix-red-msgr-11-291.mjs.
+✖ MSGR-11.291 N1a lowering the level to `nothing` closes the named notification (reason `level`), posts nothing new, and the old handle is inert (725.952ms)
+✖ MSGR-11.291 N1b lowering the level to `name` closes the notification that carried the text (nothing reposted); at `name` a notification names the chat only, so lowering again to `nothing` closes that one too (570.364375ms)
+✔ MSGR-11.291 N1c raising the level, the same level and a refused set close nothing (raising never re-reveals) (657.291375ms)
+✖ MSGR-11.291 N1d lowering to `nothing` closes a message REQUEST's notification (it named the sender) (467.823208ms)
+✖ MSGR-11.291 N2a Delete for me of the shown message closes its notification (reason `deleted`) and posts nothing (832.376666ms)
+✖ MSGR-11.291 N2b the phone's deleteSync of the shown message closes its notification too (reason `deleted`) (1118.740791ms)
+✖ MSGR-11.291 N2c (the signal pin) main.ts's search `changed` calls notes.historyChanged(), beside the voice revalidation it already ran (1.613625ms)
+✖ MSGR-11.291 N3a with the `member` port the notifier builds ONE listed row per message (members() never called) and posts the same options as the members() path (1.494875ms)
+✖ MSGR-11.291 N3b through the production composition, three fresh messages cost the notifier no members() build (it asks listedMember, one row each) (1313.712125ms)
+✖ MSGR-11.291 N3c the declined part of nit 3 (the history re-derive) is a source comment on received() (1.405375ms)
+✖ MSGR-11.291 N4 burst coalescing is DECLINED with its reason, as a source comment on post() (0.817292ms)
+✖ MSGR-11.291 N5a one OS lock reaching the notifier through BOTH triggers (the armed app lock and bindPower's lock-screen) closes and reposts each chat once (927.01375ms)
+✖ MSGR-11.291 N5b the replacement of a doubly-triggered lock is still the live handle: its click surfaces the window (560.207958ms)
+✖ MSGR-11.291 N6a after a mouse click the clicked radio is the ONE tab stop and keeps focus (not the level checked before) (2.381334ms)
+✔ MSGR-11.291 N6b a re-read while a radio is focused never moves focus (the arrow keys' roving stop survives it) (1.609208ms)
+✖ MSGR-11.291 N7a when the answer after a click is unavailable, focus lands on the status line that carries the note, not on <body> (0.95625ms)
+✔ MSGR-11.291 N7b with focus OUTSIDE the radiogroup an unavailable re-read moves no focus (1.285125ms)
+✔ MSGR-11.291 R1 raising the level never re-reveals a notification shown at the lower one; the NEXT message shows the raised content (690.4865ms)
+✔ MSGR-11.291 R2 a refused or unchanged set closes nothing and every answer keeps its shape (494.043208ms)
+✔ MSGR-11.291 R3 three texts to ONE chat still mean three posts and two `superseded` closes (no coalescing) (1136.9535ms)
+✔ MSGR-11.291 R4 a disappearing message still closes `expired` on its injected timer, distinct from `deleted`, and no timer stays armed after either (804.672167ms)
+✔ MSGR-11.291 R5 deleting a DIFFERENT message of the same chat, or a message of another chat, keeps the shown notification (1617.415375ms)
+✔ MSGR-11.291 R6 the first lock still closes every handle and posts ONE silent generic copy per chat; a message after the unlock shows content (1425.056ms)
+✔ MSGR-11.291 R7 a message REQUEST still shows the sender's name and "New message" with no action (the member port answers null, the request path runs) (736.408833ms)
+✔ MSGR-11.291 R8 with no `member` port (hand-built ports) received() behaves as before, and a port answering ANOTHER chat's row is not trusted (0.683583ms)
+✔ MSGR-11.291 R9 the radiogroup's keys and its ONE trusted set per click hold under the focus-following DOM (17.329417ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 12
+ℹ fail 14
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14493.522167
+
+✖ failing tests:
+
+test at test/notification-nits.test.mjs:55:1
+✖ MSGR-11.291 N1a lowering the level to `nothing` closes the named notification (reason `level`), posts nothing new, and the old handle is inert (725.952ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   0,
+  +   [],
+      1,
+  -   [
+  -     'level'
+  -   ],
+  -   1,
+      []
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:63:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, [], 1, [] ],
+    expected: [ 1, [ 'level' ], 1, [] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:71:1
+✖ MSGR-11.291 N1b lowering the level to `name` closes the notification that carried the text (nothing reposted); at `name` a notification names the chat only, so lowering again to `nothing` closes that one too (570.364375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   0,
+  +   [],
+      1,
+  -   [
+  -     'level'
+  -   ],
+      1,
+  -   0
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:76:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, [], 1, 1 ],
+    expected: [ 1, [ 'level' ], 1, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:98:1
+✖ MSGR-11.291 N1d lowering to `nothing` closes a message REQUEST's notification (it named the sender) (467.823208ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      [
+  +     0
+  -     1
+      ],
+  +   []
+  -   [
+  -     'level'
+  -   ]
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:108:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 0 ], [] ],
+    expected: [ [ 1 ], [ 'level' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:113:1
+✖ MSGR-11.291 N2a Delete for me of the shown message closes its notification (reason `deleted`) and posts nothing (832.376666ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   0,
+  +   [],
+      1,
+  -   [
+  -     'deleted'
+  -   ],
+      1,
+  -   0
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:119:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, [], 1, 1 ],
+    expected: [ 1, [ 'deleted' ], 1, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:123:1
+✖ MSGR-11.291 N2b the phone's deleteSync of the shown message closes its notification too (reason `deleted`) (1118.740791ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   0,
+  +   [],
+      1,
+  -   [
+  -     'deleted'
+  -   ],
+  -   1
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:130:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, [], 1 ],
+    expected: [ 1, [ 'deleted' ], 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:134:1
+✖ MSGR-11.291 N2c (the signal pin) main.ts's search `changed` calls notes.historyChanged(), beside the voice revalidation it already ran (1.613625ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /changed: \(\) => \{ voice\.revalidateSoon\(\); notes\.historyChanged\(\); \}/. Input:
+  
+  "createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,\n" +
+    '  changed: () => voice.revalidateSoon() });'
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:137:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,\n  changed: () => voice.revalidateSoon() });",
+    expected: /changed: \(\) => \{ voice\.revalidateSoon\(\); notes\.historyChanged\(\); \}/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:143:1
+✖ MSGR-11.291 N3a with the `member` port the notifier builds ONE listed row per message (members() never called) and posts the same options as the members() path (1.494875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   10,
+      0,
+      10,
+  -   10
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:148:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 10, 0, 10 ],
+    expected: [ 0, 10, 10 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:152:1
+✖ MSGR-11.291 N3b through the production composition, three fresh messages cost the notifier no members() build (it asks listedMember, one row each) (1313.712125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   3,
+      0,
+  -   3
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:157:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 3, 0 ],
+    expected: [ 0, 3 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:161:1
+✖ MSGR-11.291 N3c the declined part of nit 3 (the history re-derive) is a source comment on received() (1.405375ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /MSGR-11\.291-DESKTOP nit 3[\s\S]*DECLINED[\s\S]*RE-DERIVED from the encrypted history on purpose/. Input:
+  
+  'timestamp: number) {\n' +
+    '      try {\n' +
+    '        if (ports.focused() || !ports.supported()) return;\n' +
+    '        const member = ports.members().find((m) => m.id === conversationId), request = member ? undefined : ports.pending().find((p) => p.id === conversationId);\n' +
+    '        const chatRef = member?.row.ref ?? request?.ref;\n' +
+    '        if (!chatRef) return;\n' +
+    '        const mref = messageRef(conversationId, `${authorAci}:${timestamp}`), history = ports.history();\n' +
+    '        if (!history) return;\n' +
+    '        const found = history.quotable(chatRef, mref), opaque = found === null;\n' +
+    '        if (opaque && !history.holds(chatRef, mref)) return; // not live (deleted, expired or never stored): nothing to show\n' +
+    '        const expiresAt = found?.expiresAt ?? null;\n' +
+    '        if (expiresAt !== null && expiresAt <= ports.now()) return;\n' +
+    '        const level = ports.level(), name = (member?.row.title ?? request?.title) || unknownLabel;\n' +
+    "        if (isLocked() || level === 'nothing') { post(chatRef, withActions(generic, false).options, false, false, expiresAt); return; }\n" +
+    '        if (request || !member) { post(chatRef, withActions({ title: name, body: messageNotifyCopy.genericBody }, false).options, false, false, expiresAt); return; }\n' +
+    "        const body = level === 'name' ? messageNotifyCopy.genericBody : bodyOf(member, authorAci, mref, found?.text ?? '', opaque);\n" +
+    '        const a = withActions({ title: name, body }, true);\n' +
+    '        post(chatRef, a.options, a.reply, a.markRead, expiresAt);\n' +
+    '      } catch { /* fail closed: no notification */ }\n' +
+    '    },\n' +
+    '    '
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:164:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "timestamp: number) {\n      try {\n        if (ports.focused() || !ports.supported()) return;\n        const member = ports.members().find((m) => m.id === conversationId), request = member ? undefined : ports.pending().find((p) => p.id === conversationId);\n        const chatRef = member?.row.ref ?? request?.ref;\n        if (!chatRef) return;\n        const mref = messageRef(conversationId, `${authorAci}:${timestamp}`), history = ports.history();\n        if (!history) return;\n        const found = history.quotable(chatRef, mref), opaque = found === null;\n        if (opaque && !history.holds(chatRef, mref)) return; // not live (deleted, expired or never stored): nothing to show\n        const expiresAt = found?.expiresAt ?? null;\n        if (expiresAt !== null && expiresAt <= ports.now()) return;\n        const level = ports.level(), name = (member?.row.title ?? request?.title) || unknownLabel;\n        if (isLocked() || level === 'nothing') { post(chatRef, withActions(generic, false).options, false, false, expiresAt); return; }\n        if (request || !member) { post(chatRef, withActions({ title: name, body: messageNotifyCopy.genericBody }, false).options, false, false, expiresAt); return; }\n        const body = level === 'name' ? messageNotifyCopy.genericBody : bodyOf(member, authorAci, mref, found?.text ?? '', opaque);\n        const a = withActions({ title: name, body }, true);\n        post(chatRef, a.options, a.reply, a.markRead, expiresAt);\n      } catch { /* fail closed: no notification */ }\n    },\n    ",
+    expected: /MSGR-11\.291-DESKTOP nit 3[\s\S]*DECLINED[\s\S]*RE-DERIVED from the encrypted history on purpose/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:168:1
+✖ MSGR-11.291 N4 burst coalescing is DECLINED with its reason, as a source comment on post() (0.817292ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /MSGR-11\.291-DESKTOP nit 4 DECLINED[\s\S]*ONE notification per chat[\s\S]*debounce[\s\S]*batch-end/. Input:
+  
+  '/** Shows `options` for `chatRef`, replacing its live one; tracks the handle and arms its expiry. */\n' +
+    '  '
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:171:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '/** Shows `options` for `chatRef`, replacing its live one; tracks the handle and arms its expiry. */\n  ',
+    expected: /MSGR-11\.291-DESKTOP nit 4 DECLINED[\s\S]*ONE notification per chat[\s\S]*debounce[\s\S]*batch-end/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:175:1
+✖ MSGR-11.291 N5a one OS lock reaching the notifier through BOTH triggers (the armed app lock and bindPower's lock-screen) closes and reposts each chat once (927.01375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   6,
+      4,
+  -   2,
+      [
+  +     1,
+  +     1,
+        0,
+        0
+      ]
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:183:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 6, 4, [ 1, 1, 0, 0 ] ],
+    expected: [ 4, 2, [ 0, 0 ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:188:1
+✖ MSGR-11.291 N5b the replacement of a doubly-triggered lock is still the live handle: its click surfaces the window (560.207958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   0,
+      1,
+  -   0
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:195:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, 1 ],
+    expected: [ 1, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:200:1
+✖ MSGR-11.291 N6a after a mouse click the clicked radio is the ONE tab stop and keeps focus (not the level checked before) (2.381334ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      [
+        -1,
+  +     0,
+        -1,
+  -     0
+      ],
+      true
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:207:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ -1, 0, -1 ], true ],
+    expected: [ [ -1, -1, 0 ], true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/notification-nits.test.mjs:222:1
+✖ MSGR-11.291 N7a when the answer after a click is unavailable, focus lands on the status line that carries the note, not on <body> (0.95625ms)
+  AssertionError [ERR_ASSERTION]: focus did not drop to <body>
+      at TestContext.<anonymous> (file://<base>/test/notification-nits.test.mjs:228:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [El],
+    expected: [El],
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }

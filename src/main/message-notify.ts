@@ -34,13 +34,19 @@ import { messageRef, type MessageSearch } from './search.js';
  *     LISTED row, a non-empty reply of at most maxSendLength), then go through the SAME send / markRead paths the renderer uses
  *     (messages.send: the blocked / group rules stay there; receipts.markRead: a read receipt only with the synced setting on in an
  *     accepted, unblocked direct chat). A refused action drops the reply text and sends nothing. A click only surfaces the window.
+ *   - REVIEW NITS (MSGR-11.291-DESKTOP): nit 1 levelChanged() closes (reason `level`) every live notification that revealed MORE than
+ *     the level now allows, with no replacement (raising the level touches nothing; the next message shows at the new level); nit 2
+ *     historyChanged() closes (reason `deleted`) a notification whose message left the encrypted history (this computer's Delete for me,
+ *     the phone's deleteSync, any other removal), re-derived from holds(), never from the renderer or the relay; nit 5 a lock already in
+ *     force (every tracked notification is already a lock copy) is not applied twice, so one OS lock seen through two triggers closes
+ *     and reposts each chat once; nit 3 (members() built per message) is cut to one listed row through the optional `member` port.
  *   - EXPIRY: a shown message with an expiry arms ONE cancellable timer that closes it then (reason `expired`); an expiry further than
  *     maxTimerMs away re-arms in links of at most maxTimerMs, only one link live at a time.
  */
 export const maxTracked = 32;
 /** Node's setTimeout limit (2^31-1 ms); a longer expiry (the 4-week timer) is armed as a chain of links no longer than this. */
 export const maxTimerMs = 2147483647;
-export type CloseReason = 'superseded' | 'locked' | 'expired' | 'replied' | 'read' | 'cancelled' | 'refused';
+export type CloseReason = 'superseded' | 'locked' | 'expired' | 'replied' | 'read' | 'cancelled' | 'refused' | 'level' | 'deleted';
 export type NotifyAction = { type: 'button'; text: string };
 export type MessageNotification = Readonly<{ title: string; body: string; silent?: true; hasReply?: true; replyPlaceholder?: string; actions?: NotifyAction[] }>;
 /** The shown notification as far as this module drives it (the compose adapter normalizes Electron's event shapes). */
@@ -52,10 +58,15 @@ export const platformActions = (platform: string): PlatformActions => (platform 
 export interface MessageNotifyPorts {
   /** The chats listed now (chats.ts members()). */
   members(): readonly ChatMember[];
+  /**
+   * MSGR-11.291-DESKTOP nit 3, optional: exactly the ChatMember members() lists for this conversation id, built from ONE read (chats.ts
+   * listedMember(chatRef(id))); null = not a listed chat. Absent (a hand-built policy port): members().find as before.
+   */
+  member?(conversationId: string): ChatMember | null;
   /** The message requests listed now (chats.ts pending()). */
   pending(): readonly RequestMember[];
-  /** The encrypted history (search.ts), or null. */
-  history(): Pick<MessageSearch, 'quotable' | 'holds'> | null;
+  /** The encrypted history (search.ts), or null; chatStamp / holdsMany (optional for a hand-built port) let historyChanged() skip an unchanged chat. */
+  history(): (Pick<MessageSearch, 'quotable' | 'holds'> & Partial<Pick<MessageSearch, 'chatStamp' | 'holdsMany'>>) | null;
   /** The message's attachment kind from its sealed pointer record (attachments.ts attachmentKind): null = no attachment; throws on an unreadable one. */
   attachmentKind(messageRef: string): 'image' | 'file' | null;
   /** How a group names these senders (chats.ts memberNames). */
@@ -100,6 +111,10 @@ export interface MessageNotifier {
   received(conversationId: string, authorAci: string, timestamp: number, mentioned: boolean): void;
   /** A lock engaged or released (app lock or screen lock). One way: only `true` acts. */
   lockChanged(locked: boolean): void;
+  /** MSGR-11.291-DESKTOP nit 1: the content level was changed: a notification that revealed more than it now allows is closed (reason `level`), not replaced. */
+  levelChanged(): void;
+  /** MSGR-11.291-DESKTOP nit 2: the encrypted history changed (one drain of writes): a notification whose message is gone is closed. Never throws. */
+  historyChanged(): void;
   /** The chat `chatRef` was read in the app: its notification closes. */
   read(chatRef: string): void;
   /** Closes the notifications of these chat rows (a wiped group). */
@@ -109,7 +124,15 @@ export interface MessageNotifier {
 }
 
 type Live = { chatRef: string; generation: number; spent: boolean; closed: boolean; handle: NotifyHandle; cancel: (() => void) | null;
-  reply: boolean; markRead: boolean; expiresAt: number | null };
+  reply: boolean; markRead: boolean; expiresAt: number | null } & Meta;
+/**
+ * What a post remembers of itself (MSGR-11.291-DESKTOP): its message, how much it revealed, whether it is a lock copy (generic, no action),
+ * and `stamp`, the chat's search.ts chatStamp() at the last historyChanged() that found the message still held (null = not checked yet).
+ */
+type Meta = { mref: string | null; level: ContentLevel; lockCopy: boolean; stamp?: readonly unknown[] | null };
+/** Two chatStamp() answers name the same stored chat (element-wise identical; null never matches), call-history.ts's rule. */
+const sameStamp = (a: readonly unknown[] | null | undefined, b: readonly unknown[] | null) => a != null && b !== null && a.length === b.length && a.every((v, i) => v === b[i]);
+const rank: Readonly<Record<ContentLevel, number>> = Object.freeze({ nothing: 0, name: 1, nameAndMessage: 2 });
 
 export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifier {
   const live = new Map<string, Live>();
@@ -139,13 +162,19 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
     } catch { /* a failed action changes nothing else */ }
     close(rec, reason);
   };
-  /** Shows `options` for `chatRef`, replacing its live one; tracks the handle and arms its expiry. */
-  const post = (chatRef: string, options: MessageNotification, reply: boolean, markRead: boolean, expiresAt: number | null) => {
+  /**
+   * Shows `options` for `chatRef`, replacing its live one; tracks the handle and arms its expiry.
+   * MSGR-11.291-DESKTOP nit 4 DECLINED (burst coalescing): grouping already keeps at most ONE notification per chat on screen (each newer
+   * message closes the previous one and posts the latest at once, MSGR-16.6 AC1, pinned by message-notify.test.mjs). A debounce would hold
+   * every notification on a timer and delay or drop what that AC shows now, and messages.ts (at the size gate) exposes no batch-end signal
+   * to coalesce a burst without a delay; nit 3's listedMember and search.ts's derive cache bound the per-message cost instead.
+   */
+  const post = (chatRef: string, options: MessageNotification, reply: boolean, markRead: boolean, expiresAt: number | null, meta: Meta) => {
     const old = live.get(chatRef);
     if (old) close(old, 'superseded');
     const handle = ports.notify(options);
     if (!handle) return;
-    const rec: Live = { chatRef, generation, spent: false, closed: false, handle, cancel: null, reply, markRead, expiresAt };
+    const rec: Live = { chatRef, generation, spent: false, closed: false, handle, cancel: null, reply, markRead, expiresAt, ...meta, stamp: meta.stamp ?? null };
     live.set(chatRef, rec);
     if (live.size > maxTracked) { const oldest = live.values().next().value as Live; close(oldest, 'cancelled'); }
     handle.on('click', () => { if (!current(rec)) return; safe(() => ports.surface(), undefined); });
@@ -187,7 +216,12 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
     received(conversationId: string, authorAci: string, timestamp: number, mentioned: boolean) {
       try {
         if (ports.focused() || !ports.supported()) return;
-        const member = ports.members().find((m) => m.id === conversationId), request = member ? undefined : ports.pending().find((p) => p.id === conversationId);
+        // MSGR-11.291-DESKTOP nit 3: ONE listed row through the optional `member` port (accepted only for this conversation id), else members().find.
+        // DECLINED (the rest of nit 3): the text, the attachment kind and liveness are RE-DERIVED from the encrypted history on purpose (the
+        // MSGR-16.6 rule: nothing shown is taken from the relay or the caller's arguments), and search.ts's derive cache makes that read of an
+        // unchanged chat read nothing from the store.
+        const listed = ports.member ? safe(() => ports.member?.(conversationId) ?? null, null) : null;
+        const member = listed && listed.id === conversationId ? listed : ports.members().find((m) => m.id === conversationId), request = member ? undefined : ports.pending().find((p) => p.id === conversationId);
         const chatRef = member?.row.ref ?? request?.ref;
         if (!chatRef) return;
         // MSGR-16.7-DESKTOP: a listed chat's mute / mentions-only, before anything is read or shown (a request has no preference).
@@ -199,24 +233,63 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
         const expiresAt = found?.expiresAt ?? null;
         if (expiresAt !== null && expiresAt <= ports.now()) return;
         const level = ports.level(), name = (member?.row.title ?? request?.title) || unknownLabel;
-        if (isLocked() || level === 'nothing') { post(chatRef, withActions(generic, false).options, false, false, expiresAt); return; }
-        if (request || !member) { post(chatRef, withActions({ title: name, body: messageNotifyCopy.genericBody }, false).options, false, false, expiresAt); return; }
+        const locked = isLocked(), meta: Meta = { mref, level: 'name', lockCopy: false };
+        if (locked || level === 'nothing') { post(chatRef, withActions(generic, false).options, false, false, expiresAt, { ...meta, level: 'nothing', lockCopy: locked }); return; }
+        if (request || !member) { post(chatRef, withActions({ title: name, body: messageNotifyCopy.genericBody }, false).options, false, false, expiresAt, meta); return; }
         const body = level === 'name' ? messageNotifyCopy.genericBody : bodyOf(member, authorAci, mref, found?.text ?? '', opaque);
         const a = withActions({ title: name, body }, true);
-        post(chatRef, a.options, a.reply, a.markRead, expiresAt);
+        post(chatRef, a.options, a.reply, a.markRead, expiresAt, { ...meta, level: body === messageNotifyCopy.genericBody ? 'name' : 'nameAndMessage' });
       } catch { /* fail closed: no notification */ }
     },
     lockChanged(locked: boolean) {
       if (!locked) return; // one way: unlocking never re-reveals
       try {
+        const tracked = [...live.values()];
+        // MSGR-11.291-DESKTOP nit 5: one OS lock reaches here twice (the app lock's subscriber and the powerMonitor `lock-screen`); when every
+        // tracked notification is already a lock copy (generic, no action, silent or posted while locked) there is nothing to close or repost.
+        if (tracked.every((rec) => rec.lockCopy)) return;
         generation++;
-        const tracked = [...live.values()], focused = safe(() => ports.focused(), false);
+        const focused = safe(() => ports.focused(), false);
         for (const rec of tracked) close(rec, 'locked');
         if (focused || !safe(() => ports.supported(), false)) return;
         // MSGR-16.7-DESKTOP: a chat muted since its notification was shown gets no replacement (one muted before a lock is dropped, never re-alerted).
         const listed = safe(() => ports.members(), [] as readonly ChatMember[]);
-        for (const rec of tracked) { const member = listed.find((m) => m.row.ref === rec.chatRef); if (member && chatLevel(member) === 'muted') continue; post(rec.chatRef, Object.freeze({ ...generic, silent: true as const }), false, false, rec.expiresAt); }
+        for (const rec of tracked) {
+          const member = listed.find((m) => m.row.ref === rec.chatRef);
+          if (member && chatLevel(member) === 'muted') continue;
+          post(rec.chatRef, Object.freeze({ ...generic, silent: true as const }), false, false, rec.expiresAt, { mref: rec.mref, level: 'nothing', lockCopy: true, stamp: rec.stamp });
+        }
       } catch { /* fail closed */ }
+    },
+    levelChanged() {
+      try {
+        const now = safe<ContentLevel>(() => ports.level(), 'nothing'); // an unreadable record reads `nothing`
+        const over = [...live.values()].filter((rec) => rank[rec.level] > rank[now]); // only what revealed MORE than the level allows now
+        if (over.length === 0) return; // raising (or the same level) touches nothing
+        // CLOSE only, no replacement: a new post would be one more notification the user did not ask for, and the next message shows at the new level.
+        for (const rec of over) close(rec, 'level');
+      } catch { /* fail closed */ }
+    },
+    historyChanged() {
+      try {
+        // MSGR-11.291-DESKTOP nit 2: search.ts bumps ONE store-wide generation before `changed`, so every derive cache is cold here. A
+        // chat whose chatStamp (its manifest slot and segment record tokens) equals the one taken when its message was last found held is
+        // skipped with no derive, so a write re-derives only the chats it touched (plus, once, a chat posted since the last drain; the
+        // stamp is taken here, never at post time, where a write in flight could pair new tokens with a stale cached derive). The check is
+        // holdsMany (keep false: it never evicts search.ts's 4-entry derive LRU), holds() only for a hand-built port; a null stamp (doubt)
+        // always re-checks, and a throw or a null answer reads as gone (fail closed).
+        if (live.size === 0) return;
+        const history = safe(() => ports.history(), null);
+        if (!history) return;
+        for (const rec of [...live.values()]) {
+          const ref = rec.mref;
+          if (ref === null) continue;
+          const stamp = safe(() => history.chatStamp?.(rec.chatRef) ?? null, null);
+          if (sameStamp(rec.stamp, stamp)) continue;
+          const held = safe(() => (history.holdsMany ? history.holdsMany(rec.chatRef, [ref])?.[0] === true : history.holds(rec.chatRef, ref)), false);
+          if (held) rec.stamp = stamp; else close(rec, 'deleted');
+        }
+      } catch { /* never throws: search.ts calls this inside a finally */ }
     },
     read(chatRef: string) { const rec = live.get(chatRef); if (rec) close(rec, 'read'); },
     cancel(refs: readonly string[]) { for (const ref of refs) { const rec = live.get(ref); if (rec) close(rec, 'cancelled'); } },
