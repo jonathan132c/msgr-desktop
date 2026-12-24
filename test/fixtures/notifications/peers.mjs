@@ -22,15 +22,25 @@ export async function aliceSays(f, body, extra = {}) {
   return T;
 }
 /** `member` (Alice or Bob, an active member of the synced group) sends a group text; its sender key reaches this computer first. */
-export async function saysInGroup(f, member, body) {
+export async function saysInGroup(f, member, body, extra = {}) {
   f.h.clock.now += 1000;
   const d = f.device(member), T = f.h.clock.now;
   await pair(f, d);
   if (!keyed.has(d)) { keyed.add(d); await f.deliver([await f.frame(d, await d.distribution(groupId))]); }
-  await f.deliver([messageFrame({ type: 'ciphertext', sourceAci: member, sourceDeviceId: 1, timestamp: T, groupId, content: await d.groupSeal(groupId, textDoc(T, body)) })]);
+  await f.deliver([messageFrame({ type: 'ciphertext', sourceAci: member, sourceDeviceId: 1, timestamp: T, groupId, content: await d.groupSeal(groupId, textDoc(T, body, extra)) })]);
   return T;
 }
-export const bobSaysInGroup = (f, body) => saysInGroup(f, bob, body);
+export const bobSaysInGroup = (f, body, extra = {}) => saysInGroup(f, bob, body, extra);
+/** MSGR-16.7-DESKTOP: sets a chat's mute through the production chats.setMute (ref = the chat list's opaque row ref). */
+export const setMute = (f, ref, preset, mentionsOnly = false) => f.call('chats.setMute', { ref, preset, mentionsOnly });
+/** MSGR-16.7-DESKTOP: moves the controlled clock so the NEXT message (sent 1000 ms later by the helpers) is processed at `time`. */
+export const arriveAt = (f, time) => { f.h.clock.now = time - 1000; };
+/** MSGR-16.7-DESKTOP: one chat-list row by title (production chats.status then chats.list). */
+export async function rowOf(f, title) {
+  const s = await f.call('chats.status');
+  for (let index = 0; index < s.rows; index++) { const row = await f.call('chats.list', { index }); if (row.title === title) return row; }
+  throw new Error(`no listed chat ${title}`);
+}
 /** The content level, set through the production notifications.set. */
 export const level = async (f, value) => assert.equal((await f.call('notifications.set', { level: value })).done, true, `fixture: level ${value}`);
 /** The options every OS notification was shown with since the last call. */

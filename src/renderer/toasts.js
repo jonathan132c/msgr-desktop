@@ -103,9 +103,12 @@
     while (cards.size > cap) drop(cards.values().next().value);
     p.remaining = lifetime; arm(p); signal();
   };
+  // MSGR-16.7-DESKTOP: a chat the main process says does not alert (chats.list `notify`, chats.js data-notify) raises no toast: `muted` never, `mentions`
+  // only for an arrival that carried a MENTION EDGE (the row's mention part of data-activity going false -> true), a word outside the closed three never.
+  const quietNotify = (row, mention) => { const n = row.dataset.notify ?? 'all'; return n === 'all' ? false : n === 'mentions' ? mention !== true : true; };
   region.addEventListener('msgr:incoming', (event) => {
     const { ref, messages } = event.detail, row = rowFor(ref);
-    if (!row || !foreground() || isOpen(ref) || !messages.length) return;
+    if (!row || !foreground() || isOpen(ref) || !messages.length || quietNotify(row, event.detail.mention)) return;
     const latest = messages[messages.length - 1], text = latest.text || latest.fileLabel || '';
     raise(ref, row, row.dataset.title || 'Unknown', (p) => { p.count += messages.length; return p.count > 1 ? `${p.count} new messages · ${text}` : text; }, '');
   });
@@ -122,7 +125,7 @@
         const a = await bridge.invoke('notify.next', {}).catch(() => null);
         if (!a || a.found !== true || typeof a.ref !== 'string' || typeof a.title !== 'string' || typeof a.body !== 'string') break;
         const row = rowFor(a.ref);
-        if (row && foreground() && !isOpen(a.ref)) raise(a.ref, row, a.title, () => a.body, 'reaction');
+        if (row && foreground() && !isOpen(a.ref) && !quietNotify(row, false)) raise(a.ref, row, a.title, () => a.body, 'reaction');
       }
     } finally { taking = false; region.dataset.reactionTakes = String(++takes); }
   };
@@ -178,6 +181,7 @@
           const consume = suppress || entry.quiet || mine !== epoch || !foreground();
           if (result.failed || result.o.found !== true) { entry.retry = true; entry.quiet ||= consume; continue; }
           const answers = result.same ? entry.answers : result.answers, added = unread - entry.unread;
+          const mention = str(entry.activity).split(' ')[2] !== 'true' && activity.split(' ')[2] === 'true'; // MSGR-16.7: the mention edge of this move
           const incoming = answers.filter((m) => m.outgoing !== true && m.kind !== 'system' && m.sequence > (entry.sequence ?? 0))
             .sort((a, b) => a.sequence - b.sequence);
           const fresh = entry.sequence !== null ? incoming : added > 0 ? incoming.slice(-added) : [];
@@ -189,16 +193,16 @@
           // MSGR-6.11-DESKTOP: `ref` names THIS chat, so a group's preview column re-derives its rows with the group's author lines.
           if (columns) columns.dispatchEvent(new CustomEvent('msgr:column-refresh', { detail: { ref, apply: (log) => reconcile(answers, log, ref) } }));
           if (fresh.length && !consume && !openInColumn(ref)) {
-            arrivals.push({ ref, messages: fresh, row, order: clamp(Number(row.dataset.order), Number.MAX_SAFE_INTEGER) });
+            arrivals.push({ ref, messages: fresh, row, mention, order: clamp(Number(row.dataset.order), Number.MAX_SAFE_INTEGER) });
           }
         }
         // Row order groups pinned chats ahead of unpinned ones. Use the rows' opaque activity tokens (chats.list numbers them
         // in the order their latest activity moved; no timestamp crosses IPC), not scan order or minute-resolution labels,
         // for aggregation, eviction and Escape. Recheck the focus epoch after the WHOLE batch.
         arrivals.sort((a, b) => a.order - b.order);
-        if (mine === epoch && foreground()) for (const { ref, messages, row } of arrivals) {
+        if (mine === epoch && foreground()) for (const { ref, messages, row, mention } of arrivals) {
           if (rowFor(ref) === row && rows.dataset.state === 'linked' && !openInColumn(ref)) {
-            region.dispatchEvent(new CustomEvent('msgr:incoming', { detail: { ref, messages } }));
+            region.dispatchEvent(new CustomEvent('msgr:incoming', { detail: { ref, messages, mention } }));
           }
         }
       } finally {

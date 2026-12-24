@@ -23,6 +23,7 @@ import { storyViewerChecks } from './stories-viewer.mjs';
 import { viewOnceChecks } from './view-once.mjs';
 import { appLockChecks } from './app-lock.mjs';
 import { notificationSettingsChecks } from './notification-settings.mjs';
+import { chatMuteChecks } from './chat-mute.mjs';
 import { backgroundChecks } from './background.mjs';
 import { shortcutChecks } from './shortcuts.mjs';
 import { windowProtectionChecks } from './window-protection.mjs';
@@ -153,6 +154,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/app-lock.js', 'src/renderer/app-lock.css', 'src/main/app-lock.ts', 'src/main/app-lock-compose.ts', 'test/layout/app-lock.mjs',
   // MSGR-16.6-DESKTOP: Settings > Notifications' script (its markup is index.html's, its radios the Privacy card's workspace.css vocabulary) and the probe's measurement of it.
   'src/renderer/notification-settings.js', 'test/layout/notification-settings.mjs',
+  // MSGR-16.7-DESKTOP: the chat mute script and theme file (its Notifications row and menu markup are index.html's) and the probe's measurement of them.
+  'src/renderer/chat-mute.js', 'src/renderer/chat-mute.css', 'test/layout/chat-mute.mjs',
   // MSGR-16.8-DESKTOP: the background card's script (its markup is index.html's, its switches the Privacy card's workspace.css vocabulary) and the probe's measurement of it.
   'src/renderer/background.js', 'test/layout/background.mjs',
   // MSGR-16.3-DESKTOP: the window protection policy and the screenshots.status answer the locked card / column note are painted from, and the probe's measurement of them
@@ -312,6 +315,7 @@ export const requiredChecks = Object.freeze([
   ...viewOnceChecks,
   ...appLockChecks,
   ...notificationSettingsChecks,
+  ...chatMuteChecks,
   ...backgroundChecks,
   ...shortcutChecks,
   ...windowProtectionChecks,

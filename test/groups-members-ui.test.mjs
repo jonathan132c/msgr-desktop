@@ -50,7 +50,8 @@ test('MSGR-15.4 AC1 (UI): an admin sees the roster, role / remove controls and t
     assert.equal(ui.used('groups.setRole')[0].payload.role, 'admin');
     assert.deepEqual([ui.said, region.dataset.answer, ui.by('group-members-note').hidden], [['Done. Everyone in the group sees the change.'], 'saved', true]);
     assert.deepEqual(ui.roster()[other].slice(1), ['Admin', ['Remove as admin', 'Remove']], 'reflected from the re-read');
-    const sendRow = ui.by('group-rules').children[0], change = sendRow.children.find((c) => c.className.includes('group-rule-change'));
+    // MSGR-16.7-DESKTOP: the card's FIRST row is now Notifications (chat-mute.js), so the permission rows are found by their data-permission.
+    const sendRow = ui.by('group-rules').children.find((r) => r.dataset.permission === 'sendMessages'), change = sendRow.children.find((c) => c.className.includes('group-rule-change'));
     ui.click(change); await ui.idle('permission');
     assert.deepEqual(ui.used('groups.setPermission').map((c) => c.payload.level), ['admins']);
     assert.deepEqual(ui.rules()[0], ['sendMessages', 'Only admins', true]);
@@ -132,7 +133,7 @@ test('MSGR-15.4 review (UI): the roster is ONE groups.members call per read, sen
     assert.match(reads()[1].payload.stamp, /^[0-9a-f]{16}$/, 'the poll carries the shown stamp');
     assert.equal(list.children[0], firstRow, 'unchanged: the rows are not rebuilt');
     x.relay.mode.patch = 'forbidden';
-    ui.click(ui.by('group-rules').children[0].children.find((c) => c.className.includes('group-rule-change'))); await ui.idle('refused');
+    ui.click(ui.by('group-rules').children.find((r) => r.dataset.permission === 'sendMessages').children.find((c) => c.className.includes('group-rule-change'))); await ui.idle('refused');
     assert.deepEqual([reads().length, reads()[2].payload.stamp, list.children[0]], [3, reads()[1].payload.stamp, firstRow], 'a refused change re-reads ONCE and redraws nothing');
   } finally { await x.cleanup(); }
 });

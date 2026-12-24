@@ -8,6 +8,7 @@ import { editInWindow } from './message-edit.js';
 import { replayOwnReaction, validEmoji } from './reactions.js';
 import { purgeDeleted } from './message-delete.js';
 import { groupSentChange } from './group-sent-sync.js';
+import { mutePrefix, muteKey, muteValue } from './chat-mute.js';
 import { linkedStateRecordId, readApplied, syncNamespace, type AppliedState, type SyncStore } from './sync.js';
 
 /**
@@ -326,6 +327,8 @@ export const accountReducers: Readonly<Record<LinkedFamily, Reducer>> = Object.f
   // MSGR-13.7-DESKTOP: a chat's pinned state is last-writer-wins per chat identity (chatpin:<scope>:<target>, "1" / "0"; never the
   // message-scoped pin:<author>:<ts> keys above). chats.ts reads it as an overlay over the snapshot's `pinned` (conversationPins).
   convPinSync: (state, e) => (e.kind !== 'convPinSync' ? null : lww(state, conversationPinKey(e.scope, e.target), [e.timestamp, e.pinned ? '1' : '0'])),
+  // MSGR-16.7-DESKTOP: a chat's mute / mentions-only preference, last-writer-wins per chat (mute:<scope>:<target>, chat-mute.ts muteValue; never evicted).
+  muteSync: (state, e) => (e.kind !== 'muteSync' ? null : lww(state, muteKey(e.scope, e.target), [e.timestamp, muteValue({ state: e.state, until: e.until, mentionsOnly: e.mentionsOnly })])),
   // MSGR-16.4-DESKTOP: this account's username, last-writer-wins on the one account-wide key `username` (value nickname.NN).
   // username.ts reads it FIRST (syncedUsername), over the snapshot's settings.username, so a later snapshot cannot bring back an
   // older name; the closed initial-state schema is never rewritten.
@@ -442,7 +445,7 @@ export const verifyKey = (peerAci: string) => `verify:${peerAci}`;
 export const draftKey = (scope: DraftScope, target: string) => `draft:${scope}:${target}`;
 
 const accountWide = (key: string) => !key.includes(':') || key.startsWith('block:') || key.startsWith('timer:') || key.startsWith('accept:') || key.startsWith('verify:')
-  || key.startsWith('chatpin:') || key.startsWith('shotsreq:') || key.startsWith(nicknamePrefix);
+  || key.startsWith('chatpin:') || key.startsWith('shotsreq:') || key.startsWith(nicknamePrefix) || key.startsWith(mutePrefix);
 /** Applies one decoded event: 'applied' when it changed state (one record put), 'unchanged' when the rules made it a no-op. */
 export async function applyAccountEvent(ports: ReducerPorts, event: LinkedEvent): Promise<'applied' | 'unchanged'> {
   const state = readAccountState(ports.store);

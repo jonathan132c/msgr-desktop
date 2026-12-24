@@ -1,0 +1,331 @@
+# MSGR-16.7-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 4f0e34cc (git archive), overlaid with ONLY these test files: test/chat-mute.test.mjs, test/chat-mute-notify.test.mjs, test/message-mentions.test.mjs, test/chat-mute-capability.test.mjs, test/chat-mute-ui.test.mjs, test/chat-mute-layout.test.mjs, test/fixtures/messages/harness.mjs, test/fixtures/notifications/peers.mjs, test/fixtures/notifications/mentions-vector.json, test/fixtures/chats/chats-ui.mjs, test/layout/chat-mute.mjs, contracts/msgr-16-7-desktop.yaml; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-16\.7 test/chat-mute.test.mjs test/chat-mute-notify.test.mjs test/message-mentions.test.mjs test/chat-mute-capability.test.mjs test/chat-mute-ui.test.mjs test/chat-mute-layout.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/notifications/prefix-red-msgr-16-7.mjs.
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/chat-mute-security.js' imported from <base>/test/chat-mute-capability.test.mjs
+Did you mean to import "../../dist/main/chat-mute-security.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/chat-mute-security.js'
+}
+
+Node.js v26.13.1
+✖ test/chat-mute-capability.test.mjs (253.624166ms)
+✔ MSGR-16.7 AC2 a retained layout report exists for the current layout sources (0.806625ms)
+✖ MSGR-16.7 AC2 the gate's sources include the script, its theme file and its measurement; the verdicts reject a row that is not the card's first, or a menu outside the window (3.002875ms)
+✖ MSGR-16.7 AC2 darwin-arm64.json: the report is for these sources and ran both chat-mute checks, passing (2.684042ms)
+✖ MSGR-16.7 AC2 darwin-arm64.json: the Notifications row is the card's first row, 44 px tall, label and value at the two ends in the muted colour, padded as the rows beside it (0.368916ms)
+✖ MSGR-16.7 AC2 darwin-arm64.json: the real click opened the menu inside the window under the row, items at least 44 px tall, Mentions only last; a real ArrowDown moved focus and Escape closed it (0.129708ms)
+✖ MSGR-16.7 AC1 durations: for each of 1 hour, 8 hours, 1 day and 7 days a message ONE ms before the end posts nothing and one AT the end posts exactly one notification (967.680625ms)
+✖ MSGR-16.7 AC1 forever: Always still silences ten years later (past the 2^31-1 ms timer limit), with no timer of any kind armed for the mute (288.650125ms)
+✖ MSGR-16.7 AC1 surfaces: a muted chat posts no OS message notification (direct and group), closes the one already shown with reason `cancelled`, and a muted chat's reaction raises neither an OS notification nor an in-window item (691.909625ms)
+✖ MSGR-16.7 AC1 expiry restores the CURRENT content level, with no catch-up burst; an explicit stop is distinct and alerts at once (470.910041ms)
+✖ MSGR-16.7 AC2 mentions-only: only a valid mention of THIS account in THAT group alerts; each clause asserted on its own (362.026375ms)
+✖ MSGR-16.7 AC2 mentions-only: a group that is NOT mentions-only alerts for every message (regression), and a direct chat cannot be set mentions-only (466.251625ms)
+✖ MSGR-16.7 AC2 mute wins: a muted mentions-only group is silent even for a mention; at the end a mention alerts and a plain text does not; Unmute keeps mentions-only; turning it off while muted stays silent (284.811875ms)
+✖ MSGR-16.7 AC2 lock levels: a valid mention follows the content level and the lock's generic copy; a lock replaces a live mention with ONE silent generic notification; a chat muted since gets none (282.818167ms)
+✖ MSGR-16.7 AC2 read state: reading the group closes the live mention notification (`read`) and clears the @; the next mention alerts once (201.611625ms)
+✖ MSGR-16.7 AC2 no duplicate alerts: a redelivered envelope and a relaunch replay alert once; a later mention supersedes; a non-mention never closes or replaces a live mention (202.666083ms)
+✖ MSGR-16.7 AC1 synced: a mute set on ANOTHER own computer applies here (the next text does not alert); an older one is ignored; a foreign sender's muteSync changes nothing (230.845167ms)
+✖ MSGR-16.7 markup: Notifications is the FIRST row of Group details' card, above Who can send; a button with a menu, and the row menu's item is distinct from the window-local sound mute (2.532541ms)
+✖ MSGR-16.7 row menu: a trusted click on "Mute notifications…" opens the menu of main's presets; Escape sends nothing and returns focus; ONE setMute per trusted choice; the row says muted and the item becomes Unmute (531.160917ms)
+✖ MSGR-16.7 group details: the Notifications row shows main's value for the selected group; its menu adds Mentions only; the checkbox sends `keep` with the flipped flag (338.437416ms)
+✖ MSGR-16.7 sounds: a muted chat plays no incoming sound while an audible chat in the same second still does; Unmute restores it (309.850709ms)
+✖ MSGR-16.7 sounds: a mentions-only group sounds only on a MENTION edge, never for a plain text (313.273416ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/chat-mute.js' imported from <base>/test/chat-mute.test.mjs
+Did you mean to import "../../dist/main/chat-mute.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/chat-mute.js'
+}
+
+Node.js v26.13.1
+✖ test/chat-mute.test.mjs (347.52475ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/chat-mute.js' imported from <base>/test/message-mentions.test.mjs
+Did you mean to import "../../dist/main/chat-mute.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/chat-mute.js'
+}
+
+Node.js v26.13.1
+✖ test/message-mentions.test.mjs (236.19425ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 1
+ℹ fail 23
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5123.439375
+
+✖ failing tests:
+
+test at test/chat-mute-capability.test.mjs:1:1
+✖ test/chat-mute-capability.test.mjs (253.624166ms)
+  'test failed'
+
+test at test/chat-mute-layout.test.mjs:22:1
+✖ MSGR-16.7 AC2 the gate's sources include the script, its theme file and its measurement; the verdicts reject a row that is not the card's first, or a menu outside the window (3.002875ms)
+  AssertionError [ERR_ASSERTION]: src/renderer/chat-mute.js is a layout source
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-layout.test.mjs:24:121)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/chat-mute-layout.test.mjs:38:3
+✖ MSGR-16.7 AC2 darwin-arm64.json: the report is for these sources and ran both chat-mute checks, passing (2.684042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   "MSGR-16.7: Group details' Notifications row is the FIRST row of the card, above Who can send: at least 44 px tall, its label at the start and its value at the end on one line, the value in the muted token colour, the same padding as the card's other rows",
+  -   'MSGR-16.7: a real click opens the mute menu inside the window, under the Notifications row, of at least 44 px items with the Mentions only checkbox last; a real ArrowDown moves focus one item and a real Escape closes it with focus back on the row'
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-layout.test.mjs:42:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ "MSGR-16.7: Group details' Notifications row is the FIRST row of the card, above Who can send: at least 44 px tall, its label at the start and its value at the end on one line, the value in the muted token colour, the same padding as the card's other rows", 'MSGR-16.7: a real click opens the mute menu inside the window, under the Notifications row, of at least 44 px items with the Mentions only checkbox last; a real ArrowDown moves focus one item and a real Escape closes it with focus back on the row' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-mute-layout.test.mjs:45:3
+✖ MSGR-16.7 AC2 darwin-arm64.json: the Notifications row is the card's first row, 44 px tall, label and value at the two ends in the muted colour, padded as the rows beside it (0.368916ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'firstChild')
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-layout.test.mjs:47:20)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-layout.test.mjs:55:3
+✖ MSGR-16.7 AC2 darwin-arm64.json: the real click opened the menu inside the window under the row, items at least 44 px tall, Mentions only last; a real ArrowDown moved focus and Escape closed it (0.129708ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'items')
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-layout.test.mjs:57:23)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:26:1
+✖ MSGR-16.7 AC1 durations: for each of 1 hour, 8 hours, 1 day and 7 days a message ONE ms before the end posts nothing and one AT the end posts exactly one notification (967.680625ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at settleMute (file://<base>/test/chat-mute-notify.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:34:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/chat-mute-notify.test.mjs:46:1
+✖ MSGR-16.7 AC1 forever: Always still silences ten years later (past the 2^31-1 ms timer limit), with no timer of any kind armed for the mute (288.650125ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at settleMute (file://<base>/test/chat-mute-notify.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:50:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:64:1
+✖ MSGR-16.7 AC1 surfaces: a muted chat posts no OS message notification (direct and group), closes the one already shown with reason `cancelled`, and a muted chat's reaction raises neither an OS notification nor an in-window item (691.909625ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at settleMute (file://<base>/test/chat-mute-notify.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:70:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:99:1
+✖ MSGR-16.7 AC1 expiry restores the CURRENT content level, with no catch-up burst; an explicit stop is distinct and alerts at once (470.910041ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at settleMute (file://<base>/test/chat-mute-notify.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:107:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:131:1
+✖ MSGR-16.7 AC2 mentions-only: only a valid mention of THIS account in THAT group alerts; each clause asserted on its own (362.026375ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at settleMute (file://<base>/test/chat-mute-notify.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:135:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:155:1
+✖ MSGR-16.7 AC2 mentions-only: a group that is NOT mentions-only alerts for every message (regression), and a direct chat cannot be set mentions-only (466.251625ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:161:55)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:173:1
+✖ MSGR-16.7 AC2 mute wins: a muted mentions-only group is silent even for a mention; at the end a mention alerts and a plain text does not; Unmute keeps mentions-only; turning it off while muted stays silent (284.811875ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at settleMute (file://<base>/test/chat-mute-notify.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:178:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:203:1
+✖ MSGR-16.7 AC2 lock levels: a valid mention follows the content level and the lock's generic copy; a lock replaces a live mention with ONE silent generic notification; a chat muted since gets none (282.818167ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at settleMute (file://<base>/test/chat-mute-notify.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:208:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:241:1
+✖ MSGR-16.7 AC2 read state: reading the group closes the live mention notification (`read`) and clears the @; the next mention alerts once (201.611625ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at settleMute (file://<base>/test/chat-mute-notify.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:245:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:256:1
+✖ MSGR-16.7 AC2 no duplicate alerts: a redelivered envelope and a relaunch replay alert once; a later mention supersedes; a non-mention never closes or replaces a live mention (202.666083ms)
+  Error: capability refused
+      at dispatchCapability (file://<base>/dist/main/security.js:540:15)
+      at Object.call (file://<base>/test/fixtures/messages/harness.mjs:337:26)
+      at setMute (file://<base>/test/fixtures/notifications/peers.mjs:35:68)
+      at settleMute (file://<base>/test/chat-mute-notify.test.mjs:18:24)
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:261:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/chat-mute-notify.test.mjs:279:1
+✖ MSGR-16.7 AC1 synced: a mute set on ANOTHER own computer applies here (the next text does not alert); an older one is ignored; a foreign sender's muteSync changes nothing (230.845167ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-notify.test.mjs:284:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/chat-mute-ui.test.mjs:54:1
+✖ MSGR-16.7 markup: Notifications is the FIRST row of Group details' card, above Who can send; a button with a menu, and the row menu's item is distinct from the window-local sound mute (2.532541ms)
+  AssertionError [ERR_ASSERTION]: Notifications precedes Who can send in the same card
+      at TestContext.<anonymous> (file://<base>/test/chat-mute-ui.test.mjs:58:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/chat-mute-ui.test.mjs:72:1
+✖ MSGR-16.7 row menu: a trusted click on "Mute notifications…" opens the menu of main's presets; Escape sends nothing and returns focus; ONE setMute per trusted choice; the row says muted and the item becomes Unmute (531.160917ms)
+  [Error: ENOENT: no such file or directory, open '<base>/dist/renderer/chat-mute.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/dist/renderer/chat-mute.js' }
+
+test at test/chat-mute-ui.test.mjs:114:1
+✖ MSGR-16.7 group details: the Notifications row shows main's value for the selected group; its menu adds Mentions only; the checkbox sends `keep` with the flipped flag (338.437416ms)
+  [Error: ENOENT: no such file or directory, open '<base>/dist/renderer/chat-mute.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/dist/renderer/chat-mute.js' }
+
+test at test/chat-mute-ui.test.mjs:145:1
+✖ MSGR-16.7 sounds: a muted chat plays no incoming sound while an audible chat in the same second still does; Unmute restores it (309.850709ms)
+  [Error: ENOENT: no such file or directory, open '<base>/dist/renderer/chat-mute.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/dist/renderer/chat-mute.js' }
+
+test at test/chat-mute-ui.test.mjs:168:1
+✖ MSGR-16.7 sounds: a mentions-only group sounds only on a MENTION edge, never for a plain text (313.273416ms)
+  [Error: ENOENT: no such file or directory, open '<base>/dist/renderer/chat-mute.js'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/dist/renderer/chat-mute.js' }
+
+test at test/chat-mute.test.mjs:1:1
+✖ test/chat-mute.test.mjs (347.52475ms)
+  'test failed'
+
+test at test/message-mentions.test.mjs:1:1
+✖ test/message-mentions.test.mjs (236.19425ms)
+  'test failed'

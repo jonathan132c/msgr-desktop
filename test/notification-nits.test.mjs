@@ -47,6 +47,7 @@ const ports = (over = {}) => {
   const calls = { members: 0, member: 0 }, posted = [];
   return { members, calls, posted, ports: { members: () => { calls.members++; return members; }, pending: () => [], history: () => ({ quotable: () => ({ text: 'hi', expiresAt: null }), holds: () => true }),
     attachmentKind: () => null, names: () => new Map(), level: () => 'nameAndMessage', focused: () => false, locked: () => false, redacted: () => false,
+    chatNotify: () => 'all', // MSGR-16.7-DESKTOP: the REQUIRED per-chat level port (absent reads `muted`); every chat here alerts
     platform: () => notifyModule.platformActions('linux'), supported: () => true, notify: (o) => { posted.push(o); return { close: () => undefined, on: () => undefined }; },
     send: async () => undefined, markRead: async () => undefined, surface: () => undefined, timer: () => () => undefined, now: () => 0, ...over } };
 };
@@ -160,7 +161,7 @@ test('MSGR-11.291 N3b through the production composition, three fresh messages c
 
 test('MSGR-11.291 N3c the declined part of nit 3 (the history re-derive) is a source comment on received()', async () => {
   const source = await src('message-notify.ts');
-  const received = source.slice(source.indexOf('timestamp: number) {'), source.indexOf('lockChanged(locked: boolean) {'));
+  const received = source.slice(source.indexOf('timestamp: number, mentioned: boolean) {'), source.indexOf('lockChanged(locked: boolean) {'));
   assert.match(received, /MSGR-11\.291-DESKTOP nit 3[\s\S]*DECLINED[\s\S]*RE-DERIVED from the encrypted history on purpose/);
 });
 

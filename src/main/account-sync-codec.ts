@@ -159,6 +159,25 @@ export const conversationPinNullable = Object.freeze([] as const);
 export const conversationPinEnums = Object.freeze({ 'convPinSync.kind': conversationPinKinds, 'convPinSync.scope': draftScopes } as const);
 export type ConvPinSync = Readonly<{ v: 1; kind: 'convPinSync'; timestamp: number; scope: DraftScope; target: string; pinned: boolean }>;
 /**
+ * MSGR-16.7-DESKTOP: msgr-linked-conversation-mute-v1, a desktop-PROPOSED extension on the same own-device channel
+ * (contracts/msgr-16-7-desktop.yaml), kept apart exactly like convPinSync: the published inventory has no mute kind and is unchanged;
+ * until an iOS / Android ticket transcribes it a phone refuses it as an unknown kind (ignored), so it converges this account's OTHER
+ * linked computers only, and a phone's own mute never reaches desktop (named gap). One document, EVERY field required, none nullable:
+ *   muteSync {v, kind, timestamp, scope, target, state, until, mentionsOnly}: this account's notification preference for one chat, named
+ *   as convPinSync names it (scope `direct` + the peer's aci, `group` + the groupId, `noteToSelf` + this account's own aci). state `off`
+ *   (not muted), `timed` (muted until the absolute time `until`, ms) or `always`. until is 0 unless state is `timed`, and > 0 then.
+ *   mentionsOnly (alert only for a mention) may be true only for scope `group`. Last-writer-wins per chat (account-sync-reducers.ts).
+ */
+export const muteKinds = Object.freeze(['muteSync'] as const);
+export const muteStateValues = Object.freeze(['off', 'timed', 'always'] as const);
+export const muteWire = Object.freeze({ v: 'v', 'muteSync.kind': 'kind', 'muteSync.timestamp': 'timestamp', 'muteSync.scope': 'scope', 'muteSync.target': 'target',
+  'muteSync.state': 'state', 'muteSync.until': 'until', 'muteSync.mentionsOnly': 'mentionsOnly' } as const);
+export const muteOptional = Object.freeze([] as const);
+export const muteNullable = Object.freeze([] as const);
+export const muteEnums = Object.freeze({ 'muteSync.kind': muteKinds, 'muteSync.scope': draftScopes, 'muteSync.state': muteStateValues } as const);
+export type MuteSync = Readonly<{ v: 1; kind: 'muteSync'; timestamp: number; scope: DraftScope; target: string; state: (typeof muteStateValues)[number];
+  until: number; mentionsOnly: boolean }>;
+/**
  * MSGR-16.4-DESKTOP: msgr-linked-username-v1, a fifth desktop-PROPOSED extension on the same own-device channel
  * (contracts/msgr-16-4-desktop.yaml), kept apart exactly like the four above: the published inventory has no username kind
  * and is unchanged; until an iOS ticket transcribes it a phone refuses it as an unknown kind (ignored), so it converges this
@@ -291,10 +310,10 @@ export const groupSentContentKinds = Object.freeze(['text', 'attachment'] as con
 export type GroupAttachmentContent = Readonly<{ kind: 'attachment'; groupId: string; [field: string]: unknown }>;
 export type GroupSentSync = Readonly<{ v: 1; kind: 'groupSentSync'; groupId: string; timestamp: number; content: TextContent | GroupAttachmentContent }>;
 /** Everything the own-device channel applies: the published inventory plus the proposed extensions. */
-export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | UsernameSync | UsernameLinkSync | BackupStatusSync
+export type LinkedEvent = AccountEvent | AcceptSync | DraftSync | VerifySync | ConvPinSync | MuteSync | UsernameSync | UsernameLinkSync | BackupStatusSync
   | NumberPrivacySync | GroupSentSync | NicknameSync;
-export type LinkedFamily = AccountFamily | ScreenshotPolicyContent['kind'] | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | UsernameSync['kind']
-  | UsernameLinkSync['kind'] | BackupStatusSync['kind'] | NumberPrivacySync['kind'] | GroupSentSync['kind'] | NicknameSync['kind'];
+export type LinkedFamily = AccountFamily | ScreenshotPolicyContent['kind'] | AcceptSync['kind'] | DraftSync['kind'] | VerifySync['kind'] | ConvPinSync['kind'] | MuteSync['kind']
+  | UsernameSync['kind'] | UsernameLinkSync['kind'] | BackupStatusSync['kind'] | NumberPrivacySync['kind'] | GroupSentSync['kind'] | NicknameSync['kind'];
 export const familyOf = (e: LinkedEvent): LinkedFamily => (e.kind === 'sentSync' ? e.content.kind : e.kind);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -352,6 +371,11 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync' | 'groupSentSync'>, (v
     && (v.identityKey === '' || strictBase64(v.identityKey, verifyKeyLength)?.[0] === 0x05),
   convPinSync: (v) => head(v, 'convPinSync', ['scope', 'target', 'pinned']) && (draftScopes as readonly unknown[]).includes(v.scope) && bool(v.pinned)
     && (v.scope === 'group' ? typeof v.target === 'string' && v.target.length > 0 && v.target.length <= 128 : isLowerUuid(v.target)),
+  // MSGR-16.7-DESKTOP: until is 0 unless timed (> 0 then); mentionsOnly only for a group chat.
+  muteSync: (v) => head(v, 'muteSync', ['scope', 'target', 'state', 'until', 'mentionsOnly']) && (draftScopes as readonly unknown[]).includes(v.scope)
+    && (v.scope === 'group' ? typeof v.target === 'string' && v.target.length > 0 && v.target.length <= 128 : isLowerUuid(v.target))
+    && (muteStateValues as readonly unknown[]).includes(v.state) && count(v.until) && (v.state === 'timed' ? v.until > 0 : v.until === 0)
+    && bool(v.mentionsOnly) && (v.scope === 'group' || v.mentionsOnly === false),
   usernameSync: (v) => head(v, 'usernameSync', ['username']) && typeof v.username === 'string' && syncedUsernamePattern.test(v.username),
   usernameLinkSync: (v) => head(v, 'usernameLinkSync', ['username', 'linkId', 'key']) && typeof v.username === 'string' && syncedUsernamePattern.test(v.username)
     && typeof v.linkId === 'string' && syncedLinkIdPattern.test(v.linkId) && typeof v.key === 'string' && syncedLinkKeyPattern.test(v.key),
@@ -360,7 +384,7 @@ const top: Record<Exclude<LinkedEvent['kind'], 'sentSync' | 'groupSentSync'>, (v
     && (findByNumberValues as readonly unknown[]).includes(v.findByNumber),
   nicknameSync: (v) => head(v, 'nicknameSync', ['peerAci', 'nickname']) && isLowerUuid(v.peerAci) && validNickname(v.nickname),
 };
-const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds,
+const knownKinds: readonly string[] = [...accountEventKinds, ...requestStateKinds, ...draftStateKinds, ...verifyStateKinds, ...conversationPinKinds, ...muteKinds,
   ...usernameStateKinds, ...usernameLinkStateKinds, ...backupStatusKinds, ...numberPrivacyKinds, ...nicknameKinds];
 /** A group's UUID is read case-insensitively and kept lowercase (the producer's rule). */
 const anyCaseUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

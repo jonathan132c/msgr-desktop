@@ -38,6 +38,8 @@ export interface ReactionNotifyPorts {
   history(): Pick<MessageSearch, 'quotable'> | null;
   /** The message's attachment kind from its sealed record (attachments.ts attachmentKind): null = no attachment (a text); throws on an unreadable one. */
   attachmentKind(messageRef: string): 'image' | 'file' | null;
+  /** MSGR-16.7-DESKTOP, REQUIRED: the direct chat is muted (or its level could not be read) NOW; true notifies nothing. */
+  muted(member: ChatMember): boolean;
   /** The app window is focused and shown (main.ts: BrowserWindow focus / visibility). */
   focused(): boolean;
   /** Shows one OS notification (main.ts: Electron Notification); never called while focused. MSGR-33.14-DESKTOP: it may answer the shown notification's handle. */
@@ -67,6 +69,10 @@ export function createReactionNotifier(ports: ReactionNotifyPorts): ReactionNoti
     if (doc.remove || senderAci === ownAci || doc.targetAuthorAci !== ownAci) return null;
     const m = ports.members().find((x) => x.id === conversationId && x.row.kind === 'direct' && x.aci === senderAci), history = ports.history();
     if (!m || !history) return null;
+    // MSGR-16.7-DESKTOP: a MUTED direct chat shows neither an OS notification nor an in-window item; a doubt (a throw) is muted. Reactions are direct-only, so mentions-only never applies.
+    let silenced = true;
+    try { silenced = ports.muted(m) !== false; } catch { silenced = true; }
+    if (silenced) return null;
     // MSGR-11.196-DESKTOP: use the indexed message lookup so another chat's cached transcript stays in place.
     const id = `${ownAci}:${doc.targetTimestamp}`, target = history.quotable(m.row.ref, messageRef(conversationId, id));
     if (!target || target.id !== id || !target.outgoing || target.system !== null) return null;

@@ -1,0 +1,121 @@
+# Blackboard contract record for MSGR-16.7-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/chat-mute-capability.test.mjs pins the schema and the exposes entry to the production
+# codec (src/main/account-sync-codec.ts muteWire / muteEnums / muteOptional / muteNullable) and the consumed `text.mentions` field
+# to src/main/messages-codec.ts (mentionsWire / mentionsOptional).
+key: MSGR-16.7-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated; shapes and the CLOSED copy in
+# src/main/chat-mute-security.ts). A chat crosses only as the chat list's opaque 32-hex row ref, re-derived against the rows listed now.
+#   chats.mute {ref} -> {found, kind, state, mentionsOnly, mentionsAllowed, settable, label, value, presets, presetLabels}: the chat's
+#     converged notification preference as the Notifications row and the chat row menu show it. state off | timed | always (an expired
+#     timed mute reads off), kind direct | group | noteToSelf, mentionsAllowed only for a group, value main's word ("All messages",
+#     "Mentions only", "Muted", "Muted until <time>"), label the row menu item ("Mute notifications…" / "Unmute notifications"),
+#     presets / presetLabels the space-joined / newline-joined closed list (off 1h 8h 1d 7d always) and main's labels. found: false is
+#     wholly empty; a message request has no preference (found: false).
+#   chats.setMute {ref, preset, mentionsOnly} -> {done, state, announcement}: preset one of the six names or `keep` (change only
+#     mentionsOnly); state applied | unchanged | unsupported | unavailable; the announcement is main's closed sentence. The renderer
+#     never supplies a time: `until` is main's clock + the preset's duration.
+# chats.list (owned by MSGR-13.2-DESKTOP) gains the REQUIRED closed word `notify` (all | mentions | muted), derived in main at poll time
+# (a timed mute's end shows on the next poll with no timer). No aci, groupId, conversation id, timestamp or key crosses.
+exposedSurface:
+  capabilities:
+    - chats.mute
+    - chats.setMute
+  registrationApi: false
+  recoveryKeyApi: false
+
+# PROPOSED producer fact (desktop is the first producer and consumer). Neither msgr-ios nor msgr-android publishes a chat mute kind, and
+# desktop's closed msgr-linked-initial-state-v1 snapshot decoder carries no `muted`; a mute therefore travels as its own closed v1
+# content document on the same own-device channel: canonical JSON, 160-byte zero padding, own-device Signal ciphertext inside an
+# own-aci `sync` envelope, applied only after the sync.ts authorize-before-decrypt checks. Every field is REQUIRED and none is nullable:
+# until is 0 unless state is `timed` (> 0 then), and mentionsOnly may be true only for scope `group`; anything else is refused whole.
+# Ordering: last-writer-wins per chat (profile/account-state key mute:<scope>:<target>, value <state>:<until>:<0|1>, UTF-8 tie-break,
+# account-wide so never evicted). Until an iOS / Android ticket transcribes this kind a phone refuses it as an unknown kind (ignored),
+# so it converges this account's other linked computers only, and a phone's own mute never reaches desktop; a live phone producing or
+# consuming it is a deferred cross-device observation, not established here.
+exposes:
+- name: msgr-linked-conversation-mute-v1
+  type: mock
+  spec:
+    owner: src/main/account-sync-codec.ts
+    channel: own-device sync envelope (msgr-linked-account-state-v1 transport, MSGR-12.11-DESKTOP account-sync.ts)
+    producerPaths: chat-mute-service.ts set() -> account-sync.ts emit()
+    consumerPaths: sync.ts -> account-sync.ts apply() -> account-sync-reducers.ts muteSync -> chat-mute-service.ts notify() at alert time
+    rendererCapability: chats.setMute
+    fields:
+    - v
+    - muteSync.kind
+    - muteSync.timestamp
+    - muteSync.scope
+    - muteSync.target
+    - muteSync.state
+    - muteSync.until
+    - muteSync.mentionsOnly
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      muteSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - muteSync
+      muteSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      muteSync.scope:
+        name: scope
+        nullable: false
+        optional: false
+        enum:
+        - direct
+        - group
+        - noteToSelf
+      muteSync.target:
+        name: target
+        nullable: false
+        optional: false
+      muteSync.state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - off
+        - timed
+        - always
+      muteSync.until:
+        name: until
+        nullable: false
+        optional: false
+      muteSync.mentionsOnly:
+        name: mentionsOnly
+        nullable: false
+        optional: false
+
+# Consumed, not produced: the OPTIONAL text field `mentions` (msgr-android docs/content-schema.md, MSGR-6.2-ANDROID; iOS MSGR-6.3-IOS reads
+# and writes the same; vector `text-mentions`, retained as test/fixtures/notifications/mentions-vector.json). Desktop READS it with the
+# producer's rule and never WRITES one (a named gap: desktop sends no mention).
+consumes:
+  textMentions: 'the text document''s optional `mentions`, the array of ACIs a GROUP text mentions (wire name `mentions`, optional, never nullable). A `mentions` that is not an array of strings is DROPPED and the text still reads (never refused); only lowercase-uuid entries are kept, deduplicated, at most 64. A valid mention = a TEXT in a GROUP envelope from an authorized active member (authorize-before-decrypt) whose mentions include THIS account''s aci: a 1:1 text, an attachment, a mention of another member and a malformed list are never one.'
+
+localState:
+  mute: 'one muteSync at max(now, stored + 1) through account-sync.ts emit: applied locally first (mute:<scope>:<target> in profile/account-state msgr-account-state/1, account-wide, never evicted), then one sealed own-aci sync outbox entry to every other own device; the same effective value again sends nothing; offline it waits in the encrypted outbox and is sent once on the next authenticated connect'
+  evaluation: 'at ALERT time and per chat-list poll, never by a timer: muted while state is always, or timed and now < until (at until it is restored; nothing is posted for what arrived while muted); mute WINS over mentions-only; after the end the stored mentionsOnly decides (a group answers mentions when set, else all); a message request is always all; an unreadable value or account state reads muted (no alert)'
+  surfaces: 'the OS message notification (message-notify.ts) and a direct chat''s OS reaction notification and in-window item (reaction-notify.ts) read the same rule; applying a mute here closes that chat''s live notifications and pending in-window items; the renderer toast and incoming sound (toasts.js, sounds.js) follow chats.list `notify` (mentions: only on a mention edge); the unread badge (MSGR-16.8) still counts muted chats'
+  mentionedBit: 'messages.ts record() stamps the chat activity''s `mentioned` true only for a valid mention (it was always false before), cleared by a read as before; chats.list `mentioned` shows the @'
+  wipe: 'every record above lives in the encrypted device store and goes with the one wipe (unlink, revocation, idle expiry)'
+  noLog: 'nothing in chat-mute*.ts or chat-mute.js logs'
+
+prerequisites:
+  accountSync: 'MSGR-12.11-DESKTOP (blocked-by): the own-device account-state transport muteSync rides'
+  rows: 'MSGR-13.2-DESKTOP (blocked-by): the chat list rows, refs and chats.list this ticket widens with `notify`'
+  notifications: 'MSGR-16.6-DESKTOP (blocked-by): the message notifier and its content levels, lock copy and grouping this ticket gates'
+  mentionsProducer: 'MSGR-6.2-ANDROID / MSGR-6.3-IOS: the producers of the text `mentions` field'
+  phoneTranscription: 'an iOS / Android ticket must transcribe msgr-linked-conversation-mute-v1 (produce on mute, apply to the conversation) so a phone and this computer converge; until then the phone ignores the kind and its own mute never reaches desktop'
+  designArtboard: 'Desktop.dc.html draws only Group details'' Notifications row ("Mentions only"); the mute menu, the direct-chat row menu item and the muted row indicator have no artboard and reuse the folder menu / timer menu / details-row vocabulary (named gap for design review); the artboard card also holds Who can send and Invite link under this panel''s Permissions heading'
+  deferredObservations: 'NOT passed here: a real OS banner suppressed or shown per OS on macOS, Windows and Linux; a second linked computer converging on a mute; a phone producing or consuming the mute (docs/manual-tests.md MSGR-16.7, PENDING, attended)'
+  namedGaps: 'desktop never sends a mention; a phone''s own mute never reaches desktop; the Dock / tray unread badge still counts muted chats; no Windows or Linux host was available'

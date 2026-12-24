@@ -121,7 +121,7 @@ test('MSGR-16.2 AC1 hidden: a locked app\'s reaction notification names nothing:
   const sent = [];
   const member = { id: 'conv-1', aci: 'alice-aci', row: { kind: 'direct', ref: 'a'.repeat(32), title: 'Alice Liddell' } };
   const make = (generic) => createReactionNotifier({ members: () => [member], history: () => ({ quotable: () => ({ id: 'own-aci:5', messageRef: 'm'.repeat(32), outgoing: true, system: null }) }),
-    attachmentKind: () => null, focused: () => false, notify: (title, body) => { sent.push({ title, body }); }, generic });
+    attachmentKind: () => null, muted: () => false, focused: () => false, notify: (title, body) => { sent.push({ title, body }); }, generic });
   const doc = { v: 1, kind: 'reaction', timestamp: 9, targetTimestamp: 5, targetAuthorAci: 'own-aci', emoji: '👍', remove: false };
   make(() => false).reacted('conv-1', 'alice-aci', 'own-aci', doc, 'applied');
   make(() => true).reacted('conv-1', 'alice-aci', 'own-aci', doc, 'applied');

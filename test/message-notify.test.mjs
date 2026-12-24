@@ -112,7 +112,7 @@ test('MSGR-16.6 AC1 group: at most 32 chats keep a live notification (the oldest
   const closed = [], posted = [];
   const members = Array.from({ length: 33 }, (_, i) => ({ id: `conv-${i}`, aci: `aci-${i}`, groupId: null, timerSeconds: 0, row: { ref: `ref-${i}`, title: `Chat ${i}`, kind: 'direct' } }));
   const n = notifyModule.createMessageNotifier({ members: () => members, pending: () => [], history: () => ({ quotable: () => ({ text: 'hi', expiresAt: null }), holds: () => true }), attachmentKind: () => null, names: () => new Map(),
-    level: () => 'nameAndMessage', focused: () => false, locked: () => false, redacted: () => false, platform: () => notifyModule.platformActions('linux'), supported: () => true,
+    level: () => 'nameAndMessage', chatNotify: () => 'all', focused: () => false, locked: () => false, redacted: () => false, platform: () => notifyModule.platformActions('linux'), supported: () => true,
     notify: (o) => { posted.push(o); const handle = { close: () => closed.push(o.title), on: () => undefined }; return handle; },
     send: async () => undefined, markRead: async () => undefined, surface: () => undefined, timer: () => () => undefined, now: () => 0 });
   members.forEach((m, i) => n.received(m.id, `aci-${i}`, 1000 + i));
@@ -186,12 +186,14 @@ test('MSGR-16.6 AC1 freshness: a duplicate of a recorded message (a second guid,
 test('MSGR-16.6 AC1 wiring (the signal pin): main.ts passes `messageNotify` to the message path and composes notifications through composeNotifications', async () => {
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');
   const compose = main.slice(main.indexOf('function composeMessages()'), main.indexOf('// Encrypted attachments (MSGR-14.10-DESKTOP)'));
-  assert.match(compose, /messageNotify: \(c, a, t\) => notes\.messages\.received\(c, a, t\)/, 'composeMessages passes the optional port');
+  assert.match(compose, /messageNotify: \(c, a, t, m\) => notes\.messages\.received\(c, a, t, m\)/, 'composeMessages passes the optional port');
   assert.match(main, /const notes = composeNotifications\(\{/);
   assert.match(main, /appLock\.subscribe\(\(on\) => \{ protection\.appLocked\(on\); notes\.lockChanged\(on\); \}\)/, 'the app lock reaches the notifier');
   assert.match(main, /notes\.bindPower\(powerMonitor\)/, 'the OS screen lock reaches the notifier');
   assert.match(main, /\.\.\.notes\.boundary/, 'the capabilities are served');
   assert.equal(/reactionNotes/.test(main), false, 'no leftover pre-move composition');
   const messages = await readFile(new URL('../src/main/messages.ts', import.meta.url), 'utf8');
-  assert.match(messages, /recordConversationActivity\(conversationId, \{[^\n]*\}\); ports\.messageNotify\?\.\(conversationId, author, timestamp\);/, 'record() hands over a fresh message after its activity write');
+  assert.match(messages, /recordConversationActivity\(conversationId, \{[^\n]*\}\); ports\.messageNotify\?\.\(conversationId, author, timestamp, mention\);/, 'record() hands over a fresh message after its activity write, with its valid-mention bit (MSGR-16.7)');
+  assert.match(messages, /mentioned: \(before\?\.mentioned \?\? false\) \|\| mention/, 'the chat\'s @ is set by a valid mention only');
+  assert.match(messages, /verdict\.group !== null && mentionsMe\(doc, r\.ctx\.aci\)/, 'a mention counts in a GROUP envelope only, from the decrypted document');
 });

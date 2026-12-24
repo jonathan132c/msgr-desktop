@@ -16,7 +16,7 @@ function scenario(expiresIn = fourWeeksMs) {
   const member = { id: 'conv-a', aci: 'aci-a', groupId: null, timerSeconds: 2419200, row: { ref: 'ref-a', title: 'Alice', kind: 'direct' } };
   let locked = false;
   const n = notifyModule.createMessageNotifier({ members: () => [member], pending: () => [], history: () => ({ quotable: () => ({ text: 'hi', expiresAt }), holds: () => true }),
-    attachmentKind: () => null, names: () => new Map(), level: () => 'nameAndMessage', focused: () => false, locked: () => locked, redacted: () => false,
+    attachmentKind: () => null, names: () => new Map(), level: () => 'nameAndMessage', chatNotify: () => 'all', focused: () => false, locked: () => locked, redacted: () => false,
     platform: () => notifyModule.platformActions('linux'), supported: () => true,
     notify: (o) => { posted.push(o); return { close: () => undefined, on: () => undefined }; },
     send: async () => undefined, markRead: async () => undefined, surface: () => undefined,
