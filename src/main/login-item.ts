@@ -31,8 +31,15 @@ export interface LoginItem {
   wasOpenedAtLogin(): boolean;
 }
 
-/** A Desktop Entry Exec argument: double-quoted, with the quote, backslash, dollar and backtick escaped and `%` doubled (a field code otherwise). */
-const quote = (path: string): string => `"${path.replace(/[\\"$`]/g, (c) => `\\${c}`).replaceAll('%', '%%')}"`;
+/**
+ * A Desktop Entry Exec argument, in the spec's two layers (MSGR-11.292-DESKTOP nit 5). First the Exec quoting: double-quoted, with the quote,
+ * backtick, dollar and backslash each escaped by a backslash. Then the string-type escape of the whole value, applied to that result (the
+ * spec: the string escape is undone BEFORE the quoting rule is read), so every backslash is doubled; a literal backslash is four. `%` is
+ * doubled last (a field code otherwise).
+ */
+const quote = (path: string): string => `"${path.replace(/[\\"$`]/g, (c) => `\\${c}`)}"`.replaceAll('\\', '\\\\').replaceAll('%', '%%');
+/** A line break or any other control character would end the Exec line or the entry: such a path is refused, never written. */
+const validExecPath = (path: string): boolean => !/[\u0000-\u001f\u007f]/.test(path);
 const joinPath = (...parts: string[]): string => parts.join('/').replace(/\/{2,}/g, '/');
 
 export function createLoginItem(ports: LoginPorts): LoginItem {
@@ -57,6 +64,7 @@ export function createLoginItem(ports: LoginPorts): LoginItem {
         if (platform === 'darwin') app.setLoginItemSettings({ openAtLogin: on, type: 'mainAppService' });
         else if (platform === 'win32') app.setLoginItemSettings({ openAtLogin: on, args: [backgroundFlag] });
         else if (on) {
+          if (!validExecPath(ports.execPath)) return false;
           fs.mkdirSync(dir, { recursive: true });
           const temp = `${file}.tmp`;
           fs.writeFileSync(temp, entry(), { mode: 0o644 });

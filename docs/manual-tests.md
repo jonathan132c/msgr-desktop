@@ -589,6 +589,13 @@ Windows 10 / 11 and Debian / Ubuntu: repeat 1 to 6 with the tray (notification a
 Run key; no Task Scheduler entry) and that no count shows on the taskbar (a named gap: the dot is the surface); on Linux check `~/.config/autostart/msgr-desktop.desktop` is the only file written, that
 turning the switch off removes it, and, on a Unity-compatible launcher, that the count shows. With the tray off, closing the last window must quit the app on both.
 
+MSGR-11.292-DESKTOP (review nits of MSGR-16.8), PENDING, attended, not executed on any OS (the automated proof is `test/background-nits.test.mjs` over a fake Electron and a spec reader of the Desktop Entry format, not GLib):
+7. Linux: install the packaged app at a path containing a space, a double quote and a `$` (for example `/opt/My "App"/m$x/messenger`), turn on "Open Messenger when you sign in", and log out and in.
+   Expect the app to start (GLib parsed the Exec line back to that exact path) and `~/.config/autostart/msgr-desktop.desktop` to hold `\\"` for each quote and `\\$` for the dollar. A path with a line break
+   cannot be installed by hand-made means here: the switch must answer "This computer didn't allow it" and write no file.
+8. macOS: with the menu bar item shown and a chat unread (the dot), flip System Settings > Appearance between Light, Dark and Auto while the window stays closed. Expect the menu bar icon and its dot to re-colour
+   at once, without a relaunch. Repeat with the window open (the plain icon). Windows: flip Settings > Personalization > Colors > Choose your mode and expect the same for the tray icon.
+
 Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize one OS's result to another.
 
 ## MSGR-16.3-DESKTOP — Window protection policy

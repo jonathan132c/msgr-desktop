@@ -17,7 +17,7 @@ export function fakeFs() {
 }
 
 export function fakeElectron({ platform = 'linux', dark = false, loginFails = false } = {}) {
-  const log = { quits: 0, badges: [], loginSets: [], loginReads: [], trays: [], menus: [], images: [], order: [] };
+  const log = { quits: 0, badges: [], loginSets: [], loginReads: [], trays: [], menus: [], images: [], order: [], paths: [] };
   const state = { login: false, openedAtLogin: false, dark };
   const app = {
     quit() { log.quits++; log.order.push('quit'); },
@@ -36,11 +36,14 @@ export function fakeElectron({ platform = 'linux', dark = false, loginFails = fa
   const Menu = { buildFromTemplate: (template) => { const menu = { template }; log.menus.push(menu); return menu; } };
   const bitmapOf = (px) => { const b = new Uint8Array(px * px * 4); for (let i = 0; i < b.length; i += 4) { b[i] = 0x40; b[i + 1] = 0x80; b[i + 2] = 0xC0; b[i + 3] = 255; } return b; };
   const nativeImage = {
-    createFromPath: (path) => ({ path, resize: ({ width, height }) => ({ toBitmap: () => bitmapOf(width), width, height }) }),
+    createFromPath: (path) => { log.paths.push(path); return { path, resize: ({ width, height }) => ({ toBitmap: () => bitmapOf(width), width, height }) }; },
     createFromBitmap: (bitmap, options) => { const image = { bitmap, ...options }; log.images.push(image); return image; },
   };
-  const nativeTheme = { get shouldUseDarkColors() { return state.dark; } };
-  return { app, Tray, Menu, nativeImage, nativeTheme, log, state, platform };
+  // MSGR-11.292-DESKTOP nit 4: the OS appearance: `on('updated')` is the real nativeTheme's event; setDark(v) flips it and emits like the OS does.
+  const themeListeners = [];
+  const nativeTheme = { get shouldUseDarkColors() { return state.dark; }, on(event, listener) { if (event === 'updated') themeListeners.push(listener); return nativeTheme; } };
+  const setDark = (value) => { state.dark = value; for (const listener of themeListeners) listener(); };
+  return { app, Tray, Menu, nativeImage, nativeTheme, log, state, platform, setDark, emitUpdated: () => { for (const listener of themeListeners) listener(); } };
 }
 
 /** True when a tray image's bitmap carries the painted dot (some pixel differs from the plain icon's fill). */
