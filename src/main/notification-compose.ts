@@ -1,4 +1,4 @@
-import type { Chats, ChatMember, ChatsStore } from './chats.js';
+import { chatRef, type Chats, type ChatMember, type ChatsStore } from './chats.js';
 import { createMessageNotifier, platformActions, type CloseReason, type MessageNotification, type MessageNotifier, type NotifyHandle } from './message-notify.js';
 import { notifyBoundary } from './notify-boundary.js';
 import { levelLabelsText, levelsText, stateNotes } from './notification-security.js';
@@ -17,6 +17,10 @@ import type { CapabilityHandlersFor } from './security.js';
  * call-ring.ts reads an action. Nothing here decides what a notification says: that is message-notify.ts / reaction-notify.ts.
  * NAMED GAP: bindPower's powerMonitor `lock-screen` is emitted on macOS and Windows only, so on Linux the screen lock does not hide
  * message notifications (the same gap as media-protection.ts); no Linux lock signal is invented here.
+ * MSGR-11.291-DESKTOP (review nits of MSGR-16.6): notifications.set answered `saved` also tells the message notifier the level changed (nit 1:
+ * what revealed more than the new level closes, `level`; nothing is reposted); historyChanged() is main.ts's search
+ * `changed` signal (nit 2: a deleted message's notification closes, `deleted`); the notifier reads ONE listed row through
+ * chats.listedMember (nit 3); one OS lock that reaches lockChanged twice closes and reposts once (nit 5, in message-notify.ts).
  */
 export interface ElectronNotificationLike { show(): void; close(): void; on(event: string, listener: (...args: unknown[]) => void): unknown }
 export interface ElectronNotificationCtor { new (options: Record<string, unknown>): ElectronNotificationLike; isSupported(): boolean }
@@ -25,7 +29,7 @@ export interface NotificationComposeDeps {
   /** The workspace window is shown, not minimized and focused. */
   focused(): boolean;
   Notification: ElectronNotificationCtor;
-  chats(): Pick<Chats, 'members' | 'pending' | 'memberNames'>;
+  chats(): Pick<Chats, 'members' | 'pending' | 'memberNames' | 'listedMember'>;
   search(): Pick<MessageSearch, 'quotable' | 'holds'> | null;
   store(): ChatsStore | null;
   /** attachments.ts attachmentKind over the open store. */
@@ -55,10 +59,16 @@ export interface Notifications {
   readonly boundary: CapabilityHandlersFor<'notify.next' | 'notifications.status' | 'notifications.set'>;
   /** messages.read's receipts: an in-app read also closes that chat's notification. */
   receipts(get: () => Pick<Receipts, 'markRead'> | null): () => Pick<Receipts, 'markRead'> | null;
-  /** The app lock's subscriber: a lock closes every shown notification and says only "New message". */
+  /**
+   * The app lock's subscriber: a lock closes every shown notification and says only "New message". MSGR-11.291-DESKTOP nit 5: with the app
+   * lock armed ONE OS lock reaches the notifier twice (app-lock-compose's lock-screen to its subscribers, and bindPower below); the second
+   * is a no-op because every tracked notification is already a lock copy (message-notify.ts), so main.ts's two bindings stay as they are.
+   */
   lockChanged(locked: boolean): void;
-  /** The OS screen lock (powerMonitor `lock-screen`) is the same trigger. */
+  /** The OS screen lock (powerMonitor `lock-screen`) is the same trigger (the second one of nit 5's pair). */
   bindPower(power: PowerEvents): void;
+  /** MSGR-11.291-DESKTOP nit 2: the encrypted history changed (main.ts's search `changed`): a deleted message's notification closes. Never throws. */
+  historyChanged(): void;
   /** A wiped group's notifications. */
   cancel(refs: readonly string[]): void;
   /** Unlink, wipe or idle expiry. */
@@ -102,7 +112,7 @@ export function composeNotifications(deps: NotificationComposeDeps): Notificatio
       },
     });
   };
-  const messages = createMessageNotifier({ members: () => deps.chats().members(), pending: () => deps.chats().pending(), history: deps.search, attachmentKind: deps.attachmentKind,
+  const messages = createMessageNotifier({ members: () => deps.chats().members(), member: (id) => deps.chats().listedMember(chatRef(id)), pending: () => deps.chats().pending(), history: deps.search, attachmentKind: deps.attachmentKind,
     names: (acis) => deps.chats().memberNames(acis), level: () => settings.read().level, focused: deps.focused, locked: deps.locked, redacted: deps.redacted,
     platform: () => platformActions(deps.platform()), supported: () => deps.Notification.isSupported(), notify: adapt,
     send: (ref, text) => { const m = deps.messages(); return m ? m.send(ref, text, '') : Promise.reject(new Error('messages unavailable')); },
@@ -120,6 +130,7 @@ export function composeNotifications(deps: NotificationComposeDeps): Notificatio
       const before = settings.read();
       if (before.intact && deps.store() !== null && before.level === known) return { schemaVersion: 1, done: true, state: 'unchanged' as const };
       const saved = await settings.save(known).catch(() => false);
+      if (saved) messages.levelChanged(); // MSGR-11.291-DESKTOP nit 1: only a kept change; unchanged / unavailable answers close nothing
       return { schemaVersion: 1, done: saved, state: saved ? 'saved' as const : 'unavailable' as const };
     },
   });
@@ -131,6 +142,7 @@ export function composeNotifications(deps: NotificationComposeDeps): Notificatio
     },
     lockChanged: (locked: boolean) => messages.lockChanged(locked),
     bindPower: (power: PowerEvents) => { power.on('lock-screen', () => messages.lockChanged(true)); },
+    historyChanged: () => messages.historyChanged(),
     cancel: (refs: readonly string[]) => { reactions.cancel(refs); messages.cancel(refs); },
     reset: () => { reactions.reset(); messages.reset(); },
   });

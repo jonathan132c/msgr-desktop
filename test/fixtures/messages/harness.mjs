@@ -76,7 +76,7 @@ export const extraMemberAcis = (n) => Array.from({ length: n }, (_, i) => `00000
  * MSGR-33.5-DESKTOP: `ownOthers` is the number of further own devices of this account besides the phone and this computer (live from the
  * start, each a real libsignal device, fixtures/sync/harness.mjs `others`); the default 0 leaves every existing suite unchanged.
  */
-export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, aliceInGroup = false, typing = false, safety = false, previews = null, settleMs = 60_000, ownOthers = 0, notifications = false } = {}) {
+export async function messagesHarness({ paired = true, aliceDevices = 2, extraMembers = 0, aliceInGroup = false, typing = false, safety = false, previews = null, settleMs = 60_000, ownOthers = 0, notifications = false, countChats = false } = {}) {
   const h = paired ? await pairedHarness({ settleMs, others: ownOthers }) : await unpairedHarness({ settleMs, others: ownOthers });
   // MSGR-22.3-DESKTOP: `aliceInGroup` also makes Alice (who keeps her direct chat) an active member of the synced group.
   const extra = [...(aliceInGroup ? [alice] : []), ...extraMemberAcis(extraMembers)];
@@ -94,7 +94,7 @@ export async function messagesHarness({ paired = true, aliceDevices = 2, extraMe
   const accounts = new Map([[alice, Array.from({ length: aliceDevices }, (_, i) => peerDevice({ aci: alice, deviceId: i + 1, identity: aliceIdentity }))],
     [bob, [peerDevice({ aci: bob, deviceId: 1, identity: bobIdentity })]], ...extra.filter((aci) => aci !== alice).map((aci) => [aci, [peerDevice({ aci })]])]);
   // The server's roster of the synced group (its snapshot: this account + Bob); a scenario edits it to differ from the snapshot.
-  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]), typing, safety, previews, notifications });
+  return compose(h, { accounts, reads: new Map(), rosters: new Map([[groupId, [h.ctx.aci, bob, ...extra]]]), typing, safety, previews, notifications, countChats });
 }
 /** MSGR-22.3-DESKTOP: the typing ports for group rows, as main.ts composes them (a pre-fix base has neither reader nor port). */
 function groupTypingPorts(h) {
@@ -240,13 +240,20 @@ function compose(h, state) {
     emit(event, ...args) { for (const fn of this.listeners.get(event) ?? []) fn({}, ...args); }
   }
   const closeReasons = [];
+  // MSGR-11.291-DESKTOP: with `countChats` the notifier's chat-list reads are COUNTED (members() builds every row, listedMember() one); every call still reaches the production chat list.
+  const notifyReads = { members: 0, listedMember: 0 };
+  const notifyChats = () => (state.countChats ? Object.freeze({ ...h.chats, members: () => { notifyReads.members++; return h.chats.members(); },
+    listedMember: (ref) => { notifyReads.listedMember++; return h.chats.listedMember(ref); } }) : h.chats);
   // MSGR-33.11-DESKTOP: `locked` as main.ts passes it (the screenshot lock rule over the listed member); absent on a pre-fix base.
   const notes = notificationComposeModule.composeNotifications?.({ platform: () => state.notifyPlatform ?? 'linux', focused: () => notifyWindow.focused, Notification: FakeNotification,
-    chats: () => h.chats, search: () => h.search, store: () => h.store(), attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
+    chats: notifyChats, search: () => h.search, store: () => h.store(), attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
     redacted: (member) => (screenshots?.redactedMember ?? screenshots?.lockedMember)?.(member) ?? false, appLocked: () => lock.app?.locked() ?? false, locked: () => (lock.app?.locked() ?? false) || lock.screen,
     messages: () => messages, receipts: () => receipts, now: () => h.clock.now, surface: () => { surfaces.push(h.clock.now); },
     timer: (fn, ms) => { const t = { at: h.clock.now + ms, fn, cancelled: false }; notifyTimers.push(t); return () => { t.cancelled = true; }; }, closed: (ref, reason) => { closeReasons.push({ ref, reason }); } }) ?? null;
   if (notes) notes.bindPower({ on: (event, listener) => { power.set(event, listener); } });
+  // MSGR-11.291-DESKTOP: search.ts's `changed` reaches the notifier as main.ts's does (the sync harness reads `hooks.historyChanged ?? hooks.protectedChanged`, so the
+  // old fallback keeps running). Optional chaining keeps the pre-fix base loadable (no historyChanged on its notifier).
+  if (state.notifications) h.hooks.historyChanged = () => { h.hooks.protectedChanged?.(); notes?.historyChanged?.(); };
   const reactionNotes = notes?.reactions ?? reactionNotifyModule.createReactionNotifier?.({ members: () => h.chats.members(), history: () => h.search,
     attachmentKind: (ref) => { const s = h.store(); return s ? attachmentsModule.attachmentKind(s, ref) : null; },
     focused: () => notifyWindow.focused, notify: (title, body) => { osNotifications.push({ title, body }); return { close: () => { closedNotifications.push({ title, body }); } }; },
@@ -345,7 +352,7 @@ function compose(h, state) {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
     reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
     /** MSGR-16.6-DESKTOP: the notifications composition (null on a pre-fix base), the fake Notification instances, surface calls, content-free close reasons and the seams. */
-    notes, handles, surfaces, closeReasons, notifyTimers: () => notifyTimers.filter((t) => !t.cancelled),
+    notes, handles, surfaces, closeReasons, notifyReads, notifyTimers: () => notifyTimers.filter((t) => !t.cancelled),
     setNotifyPlatform(platform) { state.notifyPlatform = platform; }, setNotifySupported(on) { state.notifySupported = on; },
     /** The app lock (fixtures/app-lock/harness.mjs's PRODUCTION composition over the armed-policy fixture) drives the lock, as main.ts subscribes it. */
     bindAppLock(appLock) { lock.app = appLock; appLock.subscribe((on) => notes?.lockChanged(on)); },

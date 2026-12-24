@@ -179,7 +179,8 @@ test('main.ts wires recording and playback invalidation into the production comp
   assert.ok(main.includes(`app.on('before-quit', () => { ${suspend}`), 'quit stops output');
   assert.equal(main.split('changed: revalidateVoice').length - 1, 2, 'snapshot and account-state changes revalidate the active note directly');
   // History writes are the hot path (every receive, receipt, edit and import batch): coalesced per microtask turn.
-  assert.equal(main.split('changed: () => voice.revalidateSoon()').length - 1, 1, 'history changes revalidate the active note');
+  // MSGR-11.291-DESKTOP: the same `changed` also closes a deleted message's notification (notes.historyChanged()).
+  assert.equal(main.split('changed: () => { voice.revalidateSoon(); notes.historyChanged(); }').length - 1, 1, 'history changes revalidate the active note');
   assert.ok(main.includes('...voiceBoundary(() => voice, screenshots.lockedRef)'), 'the voice capabilities are registered');
   assert.ok(main.includes('...voiceRecordBoundary(voiceRecorder)'));
   // MSGR-16.2-DESKTOP: the table is the app lock's gate over `handlers` (the ONE enforcement point: every route, the trusted recording route included, reaches dispatchCapability over it).
