@@ -101,6 +101,12 @@ export interface ChatsPorts {
   /** outbox.ts drafts (msgr-drafts/1). */
   drafts(): readonly Draft[];
   now(): number;
+  /**
+   * MSGR-16.8-DESKTOP (main process only; carries nothing): called after every successful write of the activity record (an incoming
+   * message, a read, an expiry, a delete, Delete for this device, a forgotten group), so the unread badge follows the synchronized state.
+   * A throw is swallowed: a badge never fails a write.
+   */
+  changed?(): void;
 }
 export interface Chats {
   linked(): boolean;
@@ -215,6 +221,7 @@ export function createChats(ports: ChatsPorts): Chats {
   const refKey = randomBytes(32);
   const contactRef = (aci: string) => createHmac('sha256', refKey).update(`msgr-contact-ref/1\0${aci}`, 'utf8').digest('hex').slice(0, 32);
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
+  const changed = (): void => { try { ports.changed?.(); } catch { /* a badge never fails a write */ } };
   /** Throws on an off-schema record; null when unlinked or the store is closed. */
   const view = (): View | null => {
     const store = ports.linked() ? ports.store() : null;
@@ -496,6 +503,7 @@ export function createChats(ports: ChatsPorts): Chats {
       if (!previous && rest.length >= maxActivityRecords) throw new Error('activity refused');
       await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: [...rest, next] }, commit?.batch);
       if (commit) await commit.finish();
+      changed();
     }),
     // MSGR-14.9-DESKTOP: read from the open store whether or not the link already reports ready (the launch expiry sweep runs
     // before it does, and lowers the unread count of what expired); the writer below never needed the link either.
@@ -519,6 +527,7 @@ export function createChats(ports: ChatsPorts): Chats {
       // The tombstone lands first: an interrupted delete still hides the chat; the activity entry (unread, time) goes next.
       await store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: next });
       if (activity.some((a) => a.conversationId === id)) await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: activity.filter((a) => a.conversationId !== id) });
+      changed();
     }),
     forget: (id: string) => serial(async () => {
       if (!conversationId(id)) throw new Error('forget refused');
@@ -530,6 +539,7 @@ export function createChats(ports: ChatsPorts): Chats {
       if (activity.some((a) => a.conversationId === id)) await store.put(chatsNamespace, activityRecordId, { format: activityFormat, activity: activity.filter((a) => a.conversationId !== id) });
       if (removed.some((r) => r.conversationId === id)) await store.put(chatsNamespace, removedRecordId, { format: removedFormat, removed: removed.filter((r) => r.conversationId !== id) });
       if (started.some((s) => s.id === id)) await store.put(chatsNamespace, startedRecordId, { format: startedFormat, started: started.filter((s) => s.id !== id) });
+      changed();
     }),
     settled: async () => { await queue.catch(() => undefined); },
   });
