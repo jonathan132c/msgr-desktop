@@ -30,6 +30,7 @@
     "auth:native-evidence": "npm run build && electron test/probe/protection-native.mjs --auth --attended",
     "window-protection:native-evidence": "npm run build && electron test/probe/window-protection-native.mjs",
     "protection:report": "node test/fixtures/protection/write-report.mjs",
+    "background:evidence": "npm run build && node test/probe/background-launcher.mjs",
     "profile:evidence": "node test/fixtures/profile/write-retained.mjs",
     "profile:ui-evidence": "electron test/probe/profile.mjs",
     "profile:edit-evidence": "npm run build && node test/fixtures/profile-edit/write-retained.mjs",

@@ -119,7 +119,9 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
       ['src="./voice.js" defer', ''],
       // MSGR-16.6-DESKTOP: Settings > Notifications' content radiogroup (its one authority: notifications.status / set), right after voice.js
       // (MSGR-16.1's pin keeps about.js, privacy.js, appearance.js and voice.js adjacent).
-      ['src="./notification-settings.js" defer', ''], ['src="./profile.js" defer', ''],
+      ['src="./notification-settings.js" defer', ''],
+      // MSGR-16.8-DESKTOP: the background switches (its one authority: background.status / set), right after the content radiogroup it sits beside.
+      ['src="./background.js" defer', ''], ['src="./profile.js" defer', ''],
       // MSGR-6.15-DESKTOP: the group photo (groups.avatar over the avatars profile.js also paints), deferred right after profile.js.
       ['src="./group-avatar.js" defer', ''],
       // MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2, Settings > Profile), deferred last.
@@ -145,7 +147,7 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'view-once.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'group-avatar.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'groups-add.js', 'group-invite.js', 'contact-profile.js', 'story-compose.js', 'story-media.js', 'story-viewer.js', 'call.js', 'call-history.js', 'call-media.js', 'press.js', 'call-settings.js', 'screenshot-lock.js', 'app-lock.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'view-once.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'group-avatar.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'groups-add.js', 'group-invite.js', 'contact-profile.js', 'story-compose.js', 'story-media.js', 'story-viewer.js', 'call.js', 'call-history.js', 'call-media.js', 'press.js', 'call-settings.js', 'screenshot-lock.js', 'app-lock.js', 'background.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

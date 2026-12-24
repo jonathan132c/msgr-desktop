@@ -124,7 +124,7 @@ export async function syncHarness({ device = null, store: reopened = null, phone
   // history (search.ts) and chat activity (chats.ts) writers of the same store.
   const search = account ? createMessageSearch({ store: () => observed(store), linked: () => true, now: () => clock.now,
     changed: () => (hooks.historyChanged ?? hooks.protectedChanged)?.() }) : null;
-  const chats = account ? createChats({ store: () => observed(store), linked: () => true, drafts: () => mailbox.drafts(), now: () => clock.now }) : null;
+  const chats = account ? createChats({ store: () => observed(store), linked: () => true, drafts: () => mailbox.drafts(), now: () => clock.now, changed: () => hooks.chatsChanged?.() }) : null; // MSGR-16.8-DESKTOP: the unread badge's signal (main.ts passes `changed: () => background.refresh()`)
   if (account) {
     accountSync = createAccountSync({ context, store: () => observed(store), sessions, fetchBundle: httpsKeyBundle(http),
       enqueue: (input) => session.enqueue(input), now: () => clock.now, history: () => search, activity: () => chats,

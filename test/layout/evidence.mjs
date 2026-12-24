@@ -23,6 +23,7 @@ import { storyViewerChecks } from './stories-viewer.mjs';
 import { viewOnceChecks } from './view-once.mjs';
 import { appLockChecks } from './app-lock.mjs';
 import { notificationSettingsChecks } from './notification-settings.mjs';
+import { backgroundChecks } from './background.mjs';
 import { shortcutChecks } from './shortcuts.mjs';
 import { windowProtectionChecks } from './window-protection.mjs';
 
@@ -152,6 +153,8 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   'src/renderer/app-lock.js', 'src/renderer/app-lock.css', 'src/main/app-lock.ts', 'src/main/app-lock-compose.ts', 'test/layout/app-lock.mjs',
   // MSGR-16.6-DESKTOP: Settings > Notifications' script (its markup is index.html's, its radios the Privacy card's workspace.css vocabulary) and the probe's measurement of it.
   'src/renderer/notification-settings.js', 'test/layout/notification-settings.mjs',
+  // MSGR-16.8-DESKTOP: the background card's script (its markup is index.html's, its switches the Privacy card's workspace.css vocabulary) and the probe's measurement of it.
+  'src/renderer/background.js', 'test/layout/background.mjs',
   // MSGR-16.3-DESKTOP: the window protection policy and the screenshots.status answer the locked card / column note are painted from, and the probe's measurement of them
   // (the lock card and column note live in screenshot-lock.js / .css above, the call window's withheld note in call-window.html / .js / .css above).
   'src/main/window-protection.ts', 'src/main/screenshot-boundary.ts', 'test/layout/window-protection.mjs',
@@ -309,6 +312,7 @@ export const requiredChecks = Object.freeze([
   ...viewOnceChecks,
   ...appLockChecks,
   ...notificationSettingsChecks,
+  ...backgroundChecks,
   ...shortcutChecks,
   ...windowProtectionChecks,
   '800: crossing below 900 px closes the details by default',

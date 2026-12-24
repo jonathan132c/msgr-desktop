@@ -1,0 +1,35 @@
+# Blackboard contract record for MSGR-16.8-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# test/architecture-record.test.mjs keeps the capability list below, the other tickets' lists and the registry in
+# src/main/security.ts in agreement; test/background-capability.test.mjs pins the shapes.
+key: MSGR-16.8-DESKTOP
+
+# The renderer-reachable capabilities this ticket adds over window.msgr.invoke (dispatcher-validated).
+#   background.status {} -> {enabled, openAtLogin, loginSupported, label, loginLabel, hint, state, note}: the two switches as the main
+#     process holds them (the login one re-read from the OS), whether this platform has a login item, main's closed copy (the label says
+#     "menu bar" on macOS and "tray" elsewhere), state ready | unavailable (closed store or off-schema record: both OFF) and main's note.
+#   background.set {enabled, openAtLogin} -> {done, state}: both booleans at once; state saved | unchanged | unavailable (the sealed
+#     record could not be saved) | refused (the record saved, but the OS refused the login registration: the login switch is reverted).
+# Booleans and closed words only: no count, name, path or key crosses either way. The tray, its menu, the unread badge and the login item
+# are made in the main process only; there is NO renderer tray, badge or login API and no channel carries a count.
+exposedSurface:
+  capabilities:
+    - background.status
+    - background.set
+  registrationApi: false
+  recoveryKeyApi: false
+
+localState:
+  record: 'ONE sealed per-computer record inbox/background, msgr-background/1 {format, enabled, openAtLogin}; never synced (no sender, outbox or account-sync port); goes with the one store wipe; absent reads OFF / OFF and an off-schema record fails toward NO hidden process and NO login registration (read OFF / OFF, never overwritten)'
+  closeWhileOptedIn: 'window-all-closed no longer quits on Windows and Linux while the record reads enabled and intact (macOS keeps its existing behaviour, the process stays up); a closed window is destroyed exactly as before (never hidden or vetoed) and Open recreates it through the one openWindow path, so window protection, the screenshot shield and the app lock bind to every reopened window; delivery, the prekey / sync services and call ringing keep running because they stop only at will-quit'
+  tray: 'a tray / menu bar item exists only while opted in: tooltip "Messenger"; menu exactly Open Messenger, a separator, Quit Messenger; a tray click opens; never a count, name or message text; every visual value sits in src/main/tray-theme.ts (the app icon resized, the unread dot painted in the shared accent token read from tokens.css by name)'
+  quit: 'Quit Messenger, Cmd+Q and an OS logout clear the badge and the tray, then app.quit(); an explicit stop is distinct from a window close and from a wipe'
+  badge: 'app.setBadgeCount(total unread of the listed, accepted chats) from chats.ts members(), refreshed by chats.ts ChatsPorts.changed after every write of the activity record (an incoming message, a read here, a read synced from the phone, a disappearing expiry, Delete for me, Delete (this device only), a forgotten group), by the window closing or focusing, and when the store opens (a crash-left badge is overwritten); unlinked, closed or unreadable reads 0; the tray dot shows only with unread AND the window closed'
+  login: 'ONE registration per platform and no extra background service: macOS setLoginItemSettings type mainAppService; Windows the Run value with --msgr-background; Linux one XDG autostart file msgr-desktop.desktop; the OS state is re-read after every write (a mismatch is `refused`); a launch by it stays windowless only with --msgr-background (or the macOS signal) AND an intact opted-in record, any doubt shows the window; the item is removed by turning it off and by a wipe; not offered in a development run (not packaged)'
+  wipe: 'unlink, revocation and idle expiry run background.wiped(): the login item, the tray and the badge go; the record goes with the store'
+  noLog: 'nothing in background-state.ts, background-presence.ts, background-security.ts, background-boundary.ts, background-compose.ts, login-item.ts, unread-badge.ts, tray-theme.ts or background.js logs'
+
+prerequisites:
+  notifications: 'MSGR-16.6-DESKTOP: Settings > Notifications, where the card sits (the OS notification surface the badge and tray belong to)'
+  link: 'MSGR-12.12-DESKTOP: the delivery session whose socket keeps running while the window is closed'
+  design: 'NAMED GAP: the board has no tray, menu bar, dock badge or login-item artboard and no Settings row for them (design/msgr/Desktop.dc.html, DesktopSettings.dc.html); the card reuses the Privacy card switch vocabulary and the tray the app icon'
+  deferredObservations: 'NOT passed here: the real menu bar / tray / dock / taskbar / launcher rendering of the icon, the dot and the badge on macOS 13+ / Windows 10 / 11 / Debian and Ubuntu, a real login at boot, a live relay delivery and a real ring with the window closed, the process exiting on Quit and the badge absent after exit (post-exit), and the measured layout of the new card and the native tray probe (they need the Electron runtime and a window server); Windows has no setBadgeCount (the tray dot is its surface) and Linux badges only under Unity-compatible launchers; docs/manual-tests.md MSGR-16.8 (PENDING, attended)'

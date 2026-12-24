@@ -1,0 +1,24 @@
+{
+  "ticket": "MSGR-16.8-DESKTOP",
+  "platform": "darwin",
+  "arch": "arm64",
+  "electron": "45.0.0",
+  "note": "composeBackground over the real Electron app / Tray / Menu / nativeImage / BrowserWindow; the parent observed the exit. Not main.ts; real tray / menu bar rendering, a real login, and Windows / Linux hosts are attended (docs/manual-tests.md MSGR-16.8).",
+  "observed": {
+    "aliveWhenParentChecked": true,
+    "exitCode": 0,
+    "exitSignal": null
+  },
+  "verdicts": {
+    "trayCreated": true,
+    "menuLabels": true,
+    "badgeSetWhileOpen": true,
+    "closeDidNotQuit": true,
+    "badgeKeptAfterClose": true,
+    "dotShownOnClose": true,
+    "openRecreatesOneWindow": true,
+    "quitStoppedTheProcess": true,
+    "badgeClearedBeforeQuit": true
+  },
+  "failure": null
+}
