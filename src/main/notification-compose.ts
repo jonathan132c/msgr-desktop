@@ -30,7 +30,7 @@ export interface NotificationComposeDeps {
   focused(): boolean;
   Notification: ElectronNotificationCtor;
   chats(): Pick<Chats, 'members' | 'pending' | 'memberNames' | 'listedMember'>;
-  search(): Pick<MessageSearch, 'quotable' | 'holds'> | null;
+  search(): Pick<MessageSearch, 'quotable' | 'holds' | 'chatStamp' | 'holdsMany'> | null;
   store(): ChatsStore | null;
   /** attachments.ts attachmentKind over the open store. */
   attachmentKind(messageRef: string): 'image' | 'file' | null;

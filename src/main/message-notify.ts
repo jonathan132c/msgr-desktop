@@ -60,8 +60,8 @@ export interface MessageNotifyPorts {
   member?(conversationId: string): ChatMember | null;
   /** The message requests listed now (chats.ts pending()). */
   pending(): readonly RequestMember[];
-  /** The encrypted history (search.ts), or null. */
-  history(): Pick<MessageSearch, 'quotable' | 'holds'> | null;
+  /** The encrypted history (search.ts), or null; chatStamp / holdsMany (optional for a hand-built port) let historyChanged() skip an unchanged chat. */
+  history(): (Pick<MessageSearch, 'quotable' | 'holds'> & Partial<Pick<MessageSearch, 'chatStamp' | 'holdsMany'>>) | null;
   /** The message's attachment kind from its sealed pointer record (attachments.ts attachmentKind): null = no attachment; throws on an unreadable one. */
   attachmentKind(messageRef: string): 'image' | 'file' | null;
   /** How a group names these senders (chats.ts memberNames). */
@@ -111,8 +111,13 @@ export interface MessageNotifier {
 
 type Live = { chatRef: string; generation: number; spent: boolean; closed: boolean; handle: NotifyHandle; cancel: (() => void) | null;
   reply: boolean; markRead: boolean; expiresAt: number | null } & Meta;
-/** What a post remembers of itself (MSGR-11.291-DESKTOP): its message, how much it revealed, whether it is a lock copy (generic, no action). */
-type Meta = { mref: string | null; level: ContentLevel; lockCopy: boolean };
+/**
+ * What a post remembers of itself (MSGR-11.291-DESKTOP): its message, how much it revealed, whether it is a lock copy (generic, no action),
+ * and `stamp`, the chat's search.ts chatStamp() at the last historyChanged() that found the message still held (null = not checked yet).
+ */
+type Meta = { mref: string | null; level: ContentLevel; lockCopy: boolean; stamp?: readonly unknown[] | null };
+/** Two chatStamp() answers name the same stored chat (element-wise identical; null never matches), call-history.ts's rule. */
+const sameStamp = (a: readonly unknown[] | null | undefined, b: readonly unknown[] | null) => a != null && b !== null && a.length === b.length && a.every((v, i) => v === b[i]);
 const rank: Readonly<Record<ContentLevel, number>> = Object.freeze({ nothing: 0, name: 1, nameAndMessage: 2 });
 
 export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifier {
@@ -153,7 +158,7 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
     if (old) close(old, 'superseded');
     const handle = ports.notify(options);
     if (!handle) return;
-    const rec: Live = { chatRef, generation, spent: false, closed: false, handle, cancel: null, reply, markRead, expiresAt, ...meta };
+    const rec: Live = { chatRef, generation, spent: false, closed: false, handle, cancel: null, reply, markRead, expiresAt, ...meta, stamp: meta.stamp ?? null };
     live.set(chatRef, rec);
     if (live.size > maxTracked) { const oldest = live.values().next().value as Live; close(oldest, 'cancelled'); }
     handle.on('click', () => { if (!current(rec)) return; safe(() => ports.surface(), undefined); });
@@ -229,7 +234,7 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
         const focused = safe(() => ports.focused(), false);
         for (const rec of tracked) close(rec, 'locked');
         if (focused || !safe(() => ports.supported(), false)) return;
-        for (const rec of tracked) post(rec.chatRef, Object.freeze({ ...generic, silent: true as const }), false, false, rec.expiresAt, { mref: rec.mref, level: 'nothing', lockCopy: true });
+        for (const rec of tracked) post(rec.chatRef, Object.freeze({ ...generic, silent: true as const }), false, false, rec.expiresAt, { mref: rec.mref, level: 'nothing', lockCopy: true, stamp: rec.stamp });
       } catch { /* fail closed */ }
     },
     levelChanged() {
@@ -243,13 +248,22 @@ export function createMessageNotifier(ports: MessageNotifyPorts): MessageNotifie
     },
     historyChanged() {
       try {
-        // MSGR-11.291-DESKTOP nit 2: at most maxTracked holds() per drain, each over search.ts's derive cache; a throw reads as gone (fail closed).
+        // MSGR-11.291-DESKTOP nit 2: search.ts bumps ONE store-wide generation before `changed`, so every derive cache is cold here. A
+        // chat whose chatStamp (its manifest slot and segment record tokens) equals the one taken when its message was last found held is
+        // skipped with no derive, so a write re-derives only the chats it touched (plus, once, a chat posted since the last drain; the
+        // stamp is taken here, never at post time, where a write in flight could pair new tokens with a stale cached derive). The check is
+        // holdsMany (keep false: it never evicts search.ts's 4-entry derive LRU), holds() only for a hand-built port; a null stamp (doubt)
+        // always re-checks, and a throw or a null answer reads as gone (fail closed).
         if (live.size === 0) return;
         const history = safe(() => ports.history(), null);
         if (!history) return;
         for (const rec of [...live.values()]) {
           const ref = rec.mref;
-          if (ref !== null && !safe(() => history.holds(rec.chatRef, ref), false)) close(rec, 'deleted');
+          if (ref === null) continue;
+          const stamp = safe(() => history.chatStamp?.(rec.chatRef) ?? null, null);
+          if (sameStamp(rec.stamp, stamp)) continue;
+          const held = safe(() => (history.holdsMany ? history.holdsMany(rec.chatRef, [ref])?.[0] === true : history.holds(rec.chatRef, ref)), false);
+          if (held) rec.stamp = stamp; else close(rec, 'deleted');
         }
       } catch { /* never throws: search.ts calls this inside a finally */ }
     },

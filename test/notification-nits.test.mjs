@@ -299,6 +299,80 @@ test('MSGR-11.291 R5 deleting a DIFFERENT message of the same chat, or a message
   } finally { await f.cleanup(); }
 });
 
+// Round 1 review: historyChanged() re-derived EVERY live chat on each history write (search.ts's generation bump drops its cache).
+/** Hand-built history whose per-chat chatStamp the test moves; counts every derive the notifier asks for (holds / holdsMany). */
+const stampedHistory = () => {
+  const stamps = new Map(), gone = new Set(), asked = { derives: 0, refs: [] };
+  const history = { quotable: () => ({ text: 'hi', expiresAt: null }), chatStamp: (ref) => [stamps.get(ref) ?? 0],
+    holds: (ref, m) => { asked.derives++; asked.refs.push(ref); return !gone.has(m); },
+    holdsMany: (ref, ms) => { asked.derives++; asked.refs.push(ref); return ms.map((m) => !gone.has(m)); } };
+  return { history, stamps, gone, asked };
+};
+test('MSGR-11.291 R10 a history write to ONE chat re-derives only that chat: the other live chats (unchanged chatStamp) cost no derive', () => {
+  const p = ports(), s = stampedHistory();
+  p.ports.history = () => s.history;
+  const notifier = notifyModule.createMessageNotifier(p.ports);
+  p.members.forEach((m, i) => notifier.received(m.id, `aci-${i}`, 1000 + i));
+  assert.equal(p.posted.length, 10, 'control: ten live chats');
+  notifier.historyChanged();
+  assert.equal(s.asked.derives, 10, 'control: the first drain after a post checks each chat once and keeps its stamp');
+  s.asked.derives = 0; s.asked.refs = [];
+  notifier.historyChanged();
+  assert.deepEqual([s.asked.derives], [0], 'no chat changed: nothing re-derived');
+  s.stamps.set('ref-3', 1);
+  notifier.historyChanged();
+  assert.deepEqual(s.asked.refs, ['ref-3'], 'only the chat whose stored segments changed is re-derived');
+  notifier.historyChanged();
+  assert.deepEqual(s.asked.refs, ['ref-3'], 'its new stamp is remembered: the next unrelated drain derives nothing');
+});
+test('MSGR-11.291 R11 a changed chat whose shown message is gone still closes `deleted`; a null stamp (store closed, doubt) re-checks', () => {
+  const closed = [], p = ports({ closed: (ref, reason) => closed.push([ref, reason]) }), s = stampedHistory();
+  p.ports.history = () => s.history;
+  const notifier = notifyModule.createMessageNotifier(p.ports);
+  p.members.slice(0, 2).forEach((m, i) => notifier.received(m.id, `aci-${i}`, 1000 + i));
+  notifier.historyChanged();
+  assert.deepEqual(closed, [], 'control: both held at the baseline drain');
+  s.history.holds = (ref) => { s.asked.derives++; s.asked.refs.push(ref); return ref !== 'ref-0'; };
+  s.history.holdsMany = (ref, ms) => { s.asked.derives++; s.asked.refs.push(ref); return ms.map(() => ref !== 'ref-0'); };
+  notifier.historyChanged();
+  assert.deepEqual(closed, [], 'unchanged stamps: kept without a derive');
+  s.stamps.set('ref-0', 1);
+  notifier.historyChanged();
+  assert.deepEqual(closed, [['ref-0', 'deleted']]);
+  s.history.chatStamp = () => null;
+  s.asked.refs = [];
+  notifier.historyChanged();
+  assert.deepEqual([s.asked.refs, closed.length], [['ref-1'], 1], 'a null stamp is doubt: the chat is re-checked (still held, kept)');
+});
+test('MSGR-11.291 R12 the stamp skip asks holdsMany (keep false) so it never churns search.ts\'s 4-entry derive LRU; holds() is the fallback only', () => {
+  const p = ports(), s = stampedHistory(), used = [];
+  p.ports.history = () => s.history;
+  const notifier = notifyModule.createMessageNotifier(p.ports);
+  notifier.received('conv-0', 'aci-0', 1000);
+  s.history.holds = () => { used.push('holds'); return true; };
+  s.history.holdsMany = (ref, ms) => { used.push('holdsMany'); return ms.map(() => true); };
+  notifier.historyChanged();
+  assert.deepEqual(used, ['holdsMany']);
+  delete s.history.holdsMany; delete s.history.chatStamp;
+  notifier.historyChanged(); notifier.historyChanged();
+  assert.deepEqual(used, ['holdsMany', 'holds', 'holds'], 'a hand-built port without chatStamp / holdsMany re-checks every drain through holds(), as before');
+});
+
+test('MSGR-11.291 R13 (the signal pin) over the PRODUCTION search, a write to another chat leaves the shown chat\'s chatStamp identical, and a delete in it moves it', async () => {
+  const f = await messagesFixture({ notifications: true });
+  try {
+    await aliceSays(f, 'stamped'); await aliceSays(f, 'stamped too');
+    const ref = await f.ref(ALICE), same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+    const before = f.h.search.chatStamp(ref);
+    assert.ok(Array.isArray(before) && before.length > 2, 'control: a real per-segment stamp (record tokens supported)');
+    await bobSaysInGroup(f, 'elsewhere');
+    assert.ok(same(before, f.h.search.chatStamp(ref)), 'another chat\'s write keeps the stamp, so historyChanged() skips this chat');
+    await deleteForMe(f, 'stamped');
+    assert.ok(!same(before, f.h.search.chatStamp(ref)), 'a delete in this chat moves its stamp, so it is re-checked');
+    assert.deepEqual(live(f).map((h) => h.options.body), ['stamped too', 'Someone: elsewhere'], 'the shown notifications stay');
+  } finally { await f.cleanup(); }
+});
+
 test('MSGR-11.291 R6 the first lock still closes every handle and posts ONE silent generic copy per chat; a message after the unlock shows content', async () => {
   const f = await messagesFixture({ notifications: true });
   try {
