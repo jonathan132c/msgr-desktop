@@ -215,6 +215,8 @@ test('the contract record exposes exactly the registry capabilities and no regis
   assert.deepEqual(await owned('msgr-18-6-desktop.yaml'), ['nicknames.status', 'nicknames.set'], 'MSGR-18.6-DESKTOP owns a contact\'s private nickname');
   assert.deepEqual(await owned('msgr-14-14-desktop.yaml'), ['viewOnce.status', 'viewOnce.open'], 'MSGR-14.14-DESKTOP owns the protected view-once viewer');
   assert.deepEqual(await owned('msgr-16-2-desktop.yaml'), ['lock.status', 'lock.now', 'lock.unlock', 'lock.set'], 'MSGR-16.2-DESKTOP owns the app lock (cover, Lock now, unlock through the OS, the idle setting)');
+  assert.deepEqual(await owned('msgr-16-6-desktop.yaml'), ['notifications.status', 'notifications.set'], 'MSGR-16.6-DESKTOP owns Settings > Notifications\' content level (the OS notifications themselves are main-process only)');
+  assert.deepEqual(await owned('msgr-16-8-desktop.yaml'), ['background.status', 'background.set'], 'MSGR-16.8-DESKTOP owns the keep-running-in-the-tray and start-at-login switches (the tray, badge and login item themselves are main-process only)');
   const callOwned = await owned('msgr-15-9-desktop.yaml');
   assert.deepEqual(callOwned, ['call.status', 'call.place', 'call.accept', 'call.end', 'call.mute', 'call.peer'], 'MSGR-15.9-DESKTOP owns the voice calls');
   const videoOwned = await owned('msgr-15-10-desktop.yaml');

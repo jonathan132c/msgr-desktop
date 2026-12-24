@@ -350,7 +350,7 @@ export function createMessages(ports: MessagePorts): Messages {
     // MSGR-14.5-DESKTOP: this account's reaction to it, synced before it arrived (an out-of-order backlog), lands now.
     try { if (r && state) await replayOwnReaction(state, history, conversationId, msg, r.ctx.aci); } catch { /* fail closed: none */ }
     const before = chats.activity(conversationId);
-    await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false });
+    await chats.recordConversationActivity(conversationId, { at: timestamp, unreadCount: (before?.unreadCount ?? 0) + 1, mentioned: before?.mentioned ?? false }); ports.messageNotify?.(conversationId, author, timestamp); // MSGR-16.6-DESKTOP: one FRESH message (message-notify.ts)
     // MSGR-14.2-DESKTOP: owed a delivery receipt, acknowledged at the batch's flush only if its direct chat is listed (accepted).
     deliveries.set(author, [...(deliveries.get(author) ?? []), [conversationId, timestamp]]);
   }

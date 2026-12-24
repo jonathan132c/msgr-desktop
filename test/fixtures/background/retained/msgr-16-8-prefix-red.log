@@ -1,0 +1,454 @@
+# MSGR-16.8-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: ac3e3368b3f71e539ac9a5e17e43b23cfc3b6b39 (git archive), overlaid with ONLY these test files: test/background-state.test.mjs, test/background-presence.test.mjs, test/background-chats-signal.test.mjs, test/background-signal.test.mjs, test/unread-badge.test.mjs, test/login-item.test.mjs, test/background-capability.test.mjs, test/background-ui.test.mjs, test/background-regressions.test.mjs, test/fixtures/background/harness.mjs, test/fixtures/background/fake-electron.mjs, test/fixtures/sync/harness.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-16\.8 test/background-state.test.mjs test/background-presence.test.mjs test/background-chats-signal.test.mjs test/background-signal.test.mjs test/unread-badge.test.mjs test/login-item.test.mjs test/background-capability.test.mjs test/background-ui.test.mjs test/background-regressions.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/background/prefix-red-msgr-16-8.mjs.
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/background-compose.js' imported from <base>/test/fixtures/background/harness.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/background-compose.js'
+}
+
+Node.js v26.13.1
+✖ test/background-capability.test.mjs (255.443792ms)
+✖ MSGR-16.8 AC2 signal (iv, vi): recordConversationActivity, Delete (this device only) and a forgotten (disbanded) group each fire `changed` once AFTER their write; a failed write fires none; a throwing listener fails nothing (3.134583ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/background-compose.js' imported from <base>/test/fixtures/background/harness.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/background-compose.js'
+}
+
+Node.js v26.13.1
+✖ test/background-presence.test.mjs (274.231042ms)
+✖ MSGR-16.8 R11 size gates: main.ts stays within its 700-line gate (edited in place), and every new source file is far under the 500-line warning (6.786792ms)
+✖ MSGR-16.8 R1 R2 close: window-all-closed is the presence policy and nothing else quits there; the window is never intercepted, hidden or vetoed (0.641417ms)
+✖ MSGR-16.8 AC1 wiring: the services stop only at will-quit (so an opted-in close keeps delivery and call ringing alive); before-quit also clears the badge and tray (0.610541ms)
+✖ MSGR-16.8 AC2 wiring: the chats service signals every activity write to the badge; a store opening applies the stored choice; a wipe removes the login item, tray and badge (0.226834ms)
+✖ MSGR-16.8 AC2 wiring: a hidden login launch is decided by the record AFTER the store opened, and ONLY that call skips the first window (0.315208ms)
+✖ MSGR-16.8 R4 the tray adds no window and nothing here logs: no BrowserWindow in the new modules, no console or logger call, no network or fs authority beyond the one autostart file (3.596166ms)
+✖ MSGR-16.8 AC1 the tray's closed copy and the count never travel: the tray copy is main's constants and security.ts holds no count, badge or tray channel (0.721625ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/background-compose.js' imported from <base>/test/background-signal.test.mjs
+Did you mean to import "../../dist/main/background-compose.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/background-compose.js'
+}
+
+Node.js v26.13.1
+✖ test/background-signal.test.mjs (257.813292ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/background-state.js' imported from <base>/test/background-state.test.mjs
+Did you mean to import "../../dist/main/background-state.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/background-state.js'
+}
+
+Node.js v26.13.1
+✖ test/background-state.test.mjs (251.849417ms)
+✖ MSGR-16.8 AC1 ui: once main says ready the card shows two role=switch rows with main's labels, aria-checked from main's answer, and nothing else (9.965792ms)
+✖ MSGR-16.8 AC1 ui: every word is main's (other labels are shown as given); the script holds no label, no storage, network, notification or tray API, and its only authority is background.* (6.786125ms)
+✖ MSGR-16.8 AC1 ui: a TRUSTED click sends exactly ONE background.set carrying BOTH booleans (the clicked one flipped), then re-reads; an untrusted click sends nothing (9.264167ms)
+✖ MSGR-16.8 AC1 ui: each change is SAID in the status line: saved, and a set that is not kept (unavailable, rejected) or that the OS refused; an unchanged one says nothing (7.762917ms)
+✖ MSGR-16.8 AC1 ui: with no bridge, a refused or failed status, or main saying unavailable the card says unavailable: both switches disabled and OFF, main's note when it gave one (9.475792ms)
+✖ MSGR-16.8 AC2 ui: where the platform has no login item (loginSupported false) the login switch is disabled while the tray switch works (13.689125ms)
+✖ MSGR-16.8 AC1 ui: index.html carries the card inside #notifications (two role=switch privacy-switch rows, disabled until main answers), the script once after notification-settings.js, and the named design gap (0.581458ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/login-item.js' imported from <base>/test/login-item.test.mjs
+Did you mean to import "../../dist/main/login-item.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/login-item.js'
+}
+
+Node.js v26.13.1
+✖ test/login-item.test.mjs (250.612709ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/unread-badge.js' imported from <base>/test/unread-badge.test.mjs
+Did you mean to import "../../dist/main/unread-badge.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/unread-badge.js'
+}
+
+Node.js v26.13.1
+✖ test/unread-badge.test.mjs (269.992291ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 0
+ℹ fail 21
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 350.103458
+
+✖ failing tests:
+
+test at test/background-capability.test.mjs:1:1
+✖ test/background-capability.test.mjs (255.443792ms)
+  'test failed'
+
+test at test/background-chats-signal.test.mjs:10:1
+✖ MSGR-16.8 AC2 signal (iv, vi): recordConversationActivity, Delete (this device only) and a forgotten (disbanded) group each fire `changed` once AFTER their write; a failed write fires none; a throwing listener fails nothing (3.134583ms)
+  AssertionError [ERR_ASSERTION]: one signal, after the activity record landed
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     3
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/background-chats-signal.test.mjs:14:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ 3 ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-presence.test.mjs:1:1
+✖ test/background-presence.test.mjs (274.231042ms)
+  'test failed'
+
+test at test/background-regressions.test.mjs:14:1
+✖ MSGR-16.8 R11 size gates: main.ts stays within its 700-line gate (edited in place), and every new source file is far under the 500-line warning (6.786792ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/main/background-state.ts'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/main/background-state.ts' }
+
+test at test/background-regressions.test.mjs:20:1
+✖ MSGR-16.8 R1 R2 close: window-all-closed is the presence policy and nothing else quits there; the window is never intercepted, hidden or vetoed (0.641417ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^\(\) => background\.windowAllClosed\(\)/. Input:
+  
+  "() => { if (process.platform !== 'darwin') app.quit(); }"
+  
+      at TestContext.<anonymous> (file://<base>/test/background-regressions.test.mjs:23:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "() => { if (process.platform !== 'darwin') app.quit(); }",
+    expected: /^\(\) => background\.windowAllClosed\(\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/background-regressions.test.mjs:29:1
+✖ MSGR-16.8 AC1 wiring: the services stop only at will-quit (so an opted-in close keeps delivery and call ringing alive); before-quit also clears the badge and tray (0.610541ms)
+  AssertionError [ERR_ASSERTION]: R8: before-quit still runs background.beforeQuit()
+      at TestContext.<anonymous> (file://<base>/test/background-regressions.test.mjs:35:167)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/background-regressions.test.mjs:38:1
+✖ MSGR-16.8 AC2 wiring: the chats service signals every activity write to the badge; a store opening applies the stored choice; a wipe removes the login item, tray and badge (0.226834ms)
+  AssertionError [ERR_ASSERTION]: ChatsPorts.changed -> background.refresh()
+      at TestContext.<anonymous> (file://<base>/test/background-regressions.test.mjs:39:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "import { app, BrowserWindow, clipboard, dialog, ipcMain, MessageChannelMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, systemPreferences, utilityProcess } from 'electron';\nimport { join } from 'node:path';\nimport { callBoundary } from './call-boundary.js'; import { composeCall } from './call-compose.js'; import { httpsTurn, turnResponseLimit } from './call-ports.js'; import { blockedDirect } from './messages-policy.js'; import { createCallHistory } from './call-history.js'; import { callHistoryBoundary } from './call-history-boundary.js'; // MSGR-15.9-DESKTOP: voice calls; MSGR-15.15-DESKTOP: call history\nimport { performance } from 'node:perf_hooks';\nimport { fileURLToPath, pathToFileURL } from 'node:url';\nimport { aboutBoundary } from './about-boundary.js'; import { appIconPath, updateAppIcon } from './app-icon.js';\nimport { backupsBoundary } from './backups-boundary.js';\nimport { createAppearance, type AppearanceMode } from './appearance.js';\nimport { appearanceBoundary } from './appearance-boundary.js';\nimport { attachmentRoutes, electronDialogs, readPicked, routeResponseLimit, signedTransfer, writeChosenFile } from './attachment-ports.js';\nimport { attachmentKind, createAttachments, liveMessage, type Attachments } from './attachments.js';\nimport { attachmentsBoundary } from './attachments-boundary.js';\nimport { createChatActions } from './chat-actions.js'; import { chatActionsBoundary } from './chat-actions-boundary.js';\nimport { createChatFolders } from './chat-folders.js'; import { chatFoldersBoundary } from './chat-folders-boundary.js';\nimport { createChatLayout } from './chat-layout.js'; import { chatLayoutBoundary } from './chat-layout-boundary.js';\nimport { createChatRequests } from './chat-requests.js'; import { chatRequestsBoundary } from './chat-requests-boundary.js';\nimport { createChatReport } from './chat-report.js'; import { chatReportBoundary } from './chat-report-boundary.js';\nimport { createChatBlock } from './chat-block.js'; import { chatBlockBoundary } from './chat-block-boundary.js';\nimport { createNicknames } from './nicknames.js'; import { nicknameOf } from './account-sync-reducers.js'; import { nicknameBoundary } from './nickname-boundary.js';\nimport { httpsChatBlocks } from './chat-block-ports.js';\nimport { chatsBoundary } from './chats-boundary.js';\nimport { createChats } from './chats.js';\nimport { createDeliverySession } from './delivery.js';\nimport { createConversationDisbands } from './conversation-disbands.js';\nimport { deliveryBoundary } from './delivery-boundary.js';\nimport { protocolHeader, protocolHeaders, protocolVersion } from './delivery-codec.js';\nimport { deliveryResponseLimit, httpsSendMessages, observingCompat } from './delivery-ports.js';\nimport { openDeviceStore, type DeviceStore, type DeviceStoreOpenResult } from './device-store.js';\nimport { openDiagnosticsCipher, type DiagnosticsCipher } from './diagnostics-crypto.js';\nimport { guardProcessEarly, startPrivateDiagnostics, type PrivateDiagnostics } from './diagnostics.js';\nimport { appendCrashRecord, loadConsent, migrateDiagnostics, saveConsent } from './diagnostics-store.js';\nimport { createHistoryImport, type HistoryImport } from './history-import.js';\nimport { idleBoundary } from './idle-boundary.js';\nimport { checkIntervalMs, createIdleExpiry, idleUseNamespace, idleUseRecordId, renewingPorts } from './idle-expiry.js';\nimport { linkBoundary } from './link-boundary.js';\nimport { linksBoundary } from './links-boundary.js';\nimport { createLinkPreviews, linkPreviewsOn } from './link-preview.js';\nimport { linkPreviewBoundary } from './link-preview-boundary.js';\nimport { previewFetcher } from './link-preview-ports.js';\nimport { linkNative } from './link-native.js';\nimport { httpsPutLink, loadServerConfig, serverConfigFile, socketChannel } from './link-ports.js';\nimport { createMediaDecoder, mediaWorkerForkOptions, utilityChannel, type MediaChannel } from './media-decoder.js';\nimport { bindScreenLock, bindWindow, createMediaProtection } from './media-protection.js';\nimport { createVoicePlayback } from './voice-playback.js';\nimport { findVoiceTarget, voiceBoundary } from './voice-boundary.js';\nimport { voiceProtection } from './voice-lifecycle.js'; import { composeViewOnce } from './view-once-compose.js'; import { bindWorkspaceShortcuts, composeAppLock } from './app-lock-compose.js'; // MSGR-14.14-DESKTOP; MSGR-16.2-DESKTOP: the app lock\nimport { electronVoiceOutput } from './voice-media-electron.js';\nimport { createVoiceRecorder } from './voice-record.js';\nimport { bindWorkspaceCapabilities, canRecordVoice, createVoiceRecordConsent, voiceRecordBoundary } from './voice-record-boundary.js'; import { callDevicesBoundary, composeCallDevices } from './call-devices-boundary.js'; // MSGR-15.14-DESKTOP\nimport { electronCapture, electronMicrophones } from './voice-record-electron.js';\nimport { nativeBoundary } from './native-boundary.js';\nimport { createMessages, type Messages } from './messages.js';\nimport { messagesBoundary } from './messages-boundary.js';\nimport { createMessageDeletes } from './message-delete.js';\nimport { messageDeleteBoundary } from './message-delete-boundary.js';\nimport { createOnboarding } from './onboarding.js';\nimport { onboardingBoundary } from './onboarding-boundary.js';\nimport { httpsUsernames, usernameResponseLimit } from './onboarding-ports.js';\nimport { createTyping, typingIndicatorsOn } from './typing.js';\nimport { typingBoundary } from './typing-boundary.js';\nimport { createMailbox } from './outbox.js';\nimport { createLinkFlow, staticLinkFlow, type LinkFlow } from './provisioning.js';\nimport { createReceipts } from './receipts.js';\nimport { composeUpdater, loadReleaseConfig, releaseConfigFile } from './release-config.js';\nimport { createPrekeyWorker } from './prekey-ports.js';\nimport { createSafetyNumbers } from './safety-numbers.js';\nimport { safetyBoundary } from './safety-boundary.js';\nimport { electronSecretStore } from './secret-store.js';\nimport { mayNavigate, mayRequest, permissionDecision, windowOpenAction,\n  windowPreferences, type CapabilityHandlers } from './security.js';\nimport { createQuoteAuthors } from './quotes.js';\nimport { reactionsBoundary } from './reactions-boundary.js';\nimport { composeNotifications } from './notification-compose.js'; // MSGR-16.6-DESKTOP: the ONE composition of OS notifications (reactions MSGR-19.6 + messages)\nimport { surfaceWindow } from './call-ring.js';\nimport { createPins } from './pins.js';\nimport { pinsBoundary } from './pins-boundary.js';\nimport { createMessageSearch } from './search.js';\nimport { defaultFontSizeFor, execTextSize, osTextScale } from './text-size.js';\nimport { createDisappearing } from './disappearing.js'; import { composeScreenshots } from './screenshot-compose.js'; // MSGR-33.11-DESKTOP\nimport { disappearingBoundary } from './disappearing-boundary.js';\nimport { createStories } from './stories.js';\nimport { storiesBoundary } from './stories-boundary.js';\nimport { storyMedia } from './story-media.js'; import { createStoryPick } from './story-media-pick.js'; // MSGR-23.21-DESKTOP: the story photo / video picker\nimport { createStoryPoster } from './stories-post.js';\nimport { createStoryLists } from './story-lists.js'; import { createStoryGroups } from './story-groups.js'; // MSGR-23.10-DESKTOP: group audiences\nimport { storyListsBoundary } from './story-lists-boundary.js'; import { storyGroupsBoundary } from './story-groups-boundary.js'; import { createStoryReplies, ownStory, receivedStoryReaction, storyExcerpt } from './story-reply.js'; import { createStoryViewer } from './stories-viewer.js'; import { storyViewerBoundary } from './stories-viewer-boundary.js'; import { electronStoryVideo } from './story-video-electron.js';\nimport { createPrivacy } from './privacy.js';\nimport { privacyBoundary } from './privacy-boundary.js';\nimport { searchBoundary } from './search-boundary.js';\nimport { createAccountSync, type AccountSync } from './account-sync.js';\nimport { createInitialSync, type InitialSync } from './sync.js';\nimport { conversationTitle, createProfiles, httpsProfile, profileResponseLimit } from './profile.js';\nimport { profileBoundary } from './profile-boundary.js';\nimport { profileCodec } from './profile-codec.js';\nimport { createProfileEdit, type ProfileEdit } from './profile-edit.js';\nimport { profileEditBoundary } from './profile-edit-boundary.js';\nimport { httpsProfileEdit, profileEditResponseLimit } from './profile-edit-ports.js';\nimport { createGroups, type Groups } from './groups.js'; import type { GroupRecord } from './groups-codec.js';\nimport { groupsBoundary } from './groups-boundary.js';\nimport { createGroupServices } from './groups-members.js';\nimport { createGroupWipe } from './group-wipe.js';\nimport { createGroupDisband, type GroupDisband } from './group-disband.js';\nimport { groupDisbandBoundary } from './group-disband-boundary.js';\nimport { createGroupDisbander } from './group-disband-send.js';\nimport { groupInviteBoundary, groupMembersBoundary } from './groups-members-boundary.js';\nimport { groupsResponseLimit, httpsGroups } from './groups-ports.js';\nimport { syncBoundary } from './sync-boundary.js';\nimport { bundleResponseLimit, httpsKeyBundle, messagePeers, syncSessions } from './sync-ports.js';\nimport { unlinkBoundary } from './unlink-boundary.js';\nimport { httpsAuthed, httpsDeleteDevice, httpsProbe, systemDelay, watchSocket } from './unlink-ports.js';\nimport { createUnlinkService, wipeSequence, type UnlinkService } from './unlink.js';\nimport { updateBoundary } from './update-boundary.js';\nimport { createUsernames } from './username.js';\nimport { usernameBoundary } from './username-boundary.js';\nimport { httpsUsernameChange, httpsUsernameLink, linkResponseLimit } from './username-ports.js';\nimport { fileStage, httpsFetch, openerInstall, systemTimer } from './update-ports.js';\nimport { completeWipeAtStartup, readPendingRevocation, recordUnlinkIntent, wipeDeviceState } from './wipe"... 68822 more characters,
+    expected: /createChats\(\{[^;]*changed: \(\) => background\.refresh\(\) \}\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/background-regressions.test.mjs:45:1
+✖ MSGR-16.8 AC2 wiring: a hidden login launch is decided by the record AFTER the store opened, and ONLY that call skips the first window (0.315208ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/background-regressions.test.mjs:47:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-regressions.test.mjs:52:1
+✖ MSGR-16.8 R4 the tray adds no window and nothing here logs: no BrowserWindow in the new modules, no console or logger call, no network or fs authority beyond the one autostart file (3.596166ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/main/background-state.ts'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/main/background-state.ts' }
+
+test at test/background-regressions.test.mjs:60:1
+✖ MSGR-16.8 AC1 the tray's closed copy and the count never travel: the tray copy is main's constants and security.ts holds no count, badge or tray channel (0.721625ms)
+  [Error: ENOENT: no such file or directory, open '<base>/src/main/background-security.ts'] { errno: -2, code: 'ENOENT', syscall: 'open', path: '<base>/src/main/background-security.ts' }
+
+test at test/background-signal.test.mjs:1:1
+✖ test/background-signal.test.mjs (257.813292ms)
+  'test failed'
+
+test at test/background-state.test.mjs:1:1
+✖ test/background-state.test.mjs (251.849417ms)
+  'test failed'
+
+test at test/background-ui.test.mjs:40:1
+✖ MSGR-16.8 AC1 ui: once main says ready the card shows two role=switch rows with main's labels, aria-checked from main's answer, and nothing else (9.965792ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'unavailable'
+  - 'ready'
+  
+      at TestContext.<anonymous> (file://<base>/test/background-ui.test.mjs:42:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'unavailable',
+    expected: 'ready',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-ui.test.mjs:51:1
+✖ MSGR-16.8 AC1 ui: every word is main's (other labels are shown as given); the script holds no label, no storage, network, notification or tray API, and its only authority is background.* (6.786125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   '',
+  +   '',
+  +   '',
+  +   'Background settings are not available on this computer yet.'
+  -   'Alpha',
+  -   'Beta',
+  -   'Gamma',
+  -   'Main says so'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/background-ui.test.mjs:53:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '', '', '', 'Background settings are not available on this computer yet.' ],
+    expected: [ 'Alpha', 'Beta', 'Gamma', 'Main says so' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-ui.test.mjs:60:1
+✖ MSGR-16.8 AC1 ui: a TRUSTED click sends exactly ONE background.set carrying BOTH booleans (the clicked one flipped), then re-reads; an untrusted click sends nothing (9.264167ms)
+  AssertionError [ERR_ASSERTION]: ONE set; the login value is what main last said
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     'background.set',
+  -     {
+  -       enabled: false,
+  -       openAtLogin: false
+  -     }
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (file://<base>/test/background-ui.test.mjs:66:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ 'background.set', [Object] ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-ui.test.mjs:75:1
+✖ MSGR-16.8 AC1 ui: each change is SAID in the status line: saved, and a set that is not kept (unavailable, rejected) or that the OS refused; an unchanged one says nothing (7.762917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Background settings are not available on this computer yet.'
+  - 'Saved.'
+  
+      at TestContext.<anonymous> (file://<base>/test/background-ui.test.mjs:78:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Background settings are not available on this computer yet.',
+    expected: 'Saved.',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-ui.test.mjs:92:1
+✖ MSGR-16.8 AC1 ui: with no bridge, a refused or failed status, or main saying unavailable the card says unavailable: both switches disabled and OFF, main's note when it gave one (9.475792ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'unavailable',
+      true,
+  +   'Background settings are not available on this computer yet.'
+  -   "Main's own note"
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/background-ui.test.mjs:98:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'unavailable', true, 'Background settings are not available on this computer yet.' ],
+    expected: [ 'unavailable', true, "Main's own note" ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-ui.test.mjs:102:1
+✖ MSGR-16.8 AC2 ui: where the platform has no login item (loginSupported false) the login switch is disabled while the tray switch works (13.689125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  -   false,
+      true,
+  +   true
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/background-ui.test.mjs:104:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ true, true ],
+    expected: [ false, true ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-ui.test.mjs:108:1
+✖ MSGR-16.8 AC1 ui: index.html carries the card inside #notifications (two role=switch privacy-switch rows, disabled until main answers), the script once after notification-settings.js, and the named design gap (0.581458ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^<div id="background-card" class="privacy-card" role="group" aria-labelledby="background-heading" data-state="unavailable">/. Input:
+  
+  '>'
+  
+      at TestContext.<anonymous> (file://<base>/test/background-ui.test.mjs:111:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '>',
+    expected: /^<div id="background-card" class="privacy-card" role="group" aria-labelledby="background-heading" data-state="unavailable">/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/login-item.test.mjs:1:1
+✖ test/login-item.test.mjs (250.612709ms)
+  'test failed'
+
+test at test/unread-badge.test.mjs:1:1
+✖ test/unread-badge.test.mjs (269.992291ms)
+  'test failed'

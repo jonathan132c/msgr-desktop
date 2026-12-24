@@ -51,6 +51,8 @@
 // own name and the main process's meta line only, never an aci or id (MSGR-23.22-DESKTOP).
 // privacy.status and privacy.set read and change the Privacy screen's four synced settings by name + value (MSGR-16.1-DESKTOP).
 // notify.next takes the next in-window reaction notification: title, body and an opaque row ref (MSGR-19.6-DESKTOP).
+// notifications.status / notifications.set read and choose this computer's OS-notification content level from a closed list; the OS notification itself is main-process only (MSGR-16.6-DESKTOP).
+// background.status / background.set read and change two booleans, keep running in the tray / menu bar and start at login; the tray, the badge and the login item are main-process only (MSGR-16.8-DESKTOP).
 // profiles.editView, profiles.pickPicture and profiles.editSave edit and publish this account's own profile: the prefill, the
 // main-process picker's state word and the publish answer, never a key, path, URL or byte (MSGR-15.1-DESKTOP).
 // groups.create, groups.info, groups.pickPicture and groups.edit create a group of picker contacts by opaque refs and show / edit a
@@ -119,7 +121,8 @@ const channels = Object.freeze(['boundary.status', 'diagnostics.consent', 'diagn
   'nicknames.status', 'nicknames.set',
   'stories.open', 'stories.view', 'stories.markViewed', 'stories.media', 'stories.openLink', 'stories.video', 'stories.frame', 'stories.playback',
   'stories.reply', 'stories.react', 'callHistory.status', 'callHistory.row',
-  'viewOnce.status', 'viewOnce.open', 'lock.status', 'lock.now', 'lock.unlock', 'lock.set']);
+  'viewOnce.status', 'viewOnce.open', 'lock.status', 'lock.now', 'lock.unlock', 'lock.set',
+  'notifications.status', 'notifications.set', 'background.status', 'background.set']);
 // The microphone-opening channels are never on the generic bridge: voice.recordStart (MSGR-14.13-DESKTOP) and call.place /
 // call.accept (MSGR-15.9-DESKTOP) are reached only through the preload-owned trusted listeners below.
 // MSGR-15.10-DESKTOP: call.camera and call.switchCamera open the camera, so they are reached the same way (call:trusted-camera /

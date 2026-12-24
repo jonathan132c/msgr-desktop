@@ -1,9 +1,9 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, MessageChannelMain, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, systemPreferences, utilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, MessageChannelMain, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, session, shell, systemPreferences, Tray, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import { callBoundary } from './call-boundary.js'; import { composeCall } from './call-compose.js'; import { httpsTurn, turnResponseLimit } from './call-ports.js'; import { blockedDirect } from './messages-policy.js'; import { createCallHistory } from './call-history.js'; import { callHistoryBoundary } from './call-history-boundary.js'; // MSGR-15.9-DESKTOP: voice calls; MSGR-15.15-DESKTOP: call history
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { aboutBoundary } from './about-boundary.js'; import { appIconPath, updateAppIcon } from './app-icon.js';
+import { aboutBoundary } from './about-boundary.js'; import { appIconPath, updateAppIcon } from './app-icon.js'; import { composeBackground } from './background-compose.js'; // MSGR-16.8-DESKTOP: tray / menu bar, badge, start at login
 import { backupsBoundary } from './backups-boundary.js';
 import { createAppearance, type AppearanceMode } from './appearance.js';
 import { appearanceBoundary } from './appearance-boundary.js';
@@ -70,8 +70,8 @@ import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { createQuoteAuthors } from './quotes.js';
 import { reactionsBoundary } from './reactions-boundary.js';
-import { createReactionNotifier } from './reaction-notify.js';
-import { notifyBoundary } from './notify-boundary.js';
+import { composeNotifications } from './notification-compose.js'; // MSGR-16.6-DESKTOP: the ONE composition of OS notifications (reactions MSGR-19.6 + messages)
+import { surfaceWindow } from './call-ring.js';
 import { createPins } from './pins.js';
 import { pinsBoundary } from './pins-boundary.js';
 import { createMessageSearch } from './search.js';
@@ -281,7 +281,7 @@ function composeMessages(): Messages {
     attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories, groupDisband: () => groupDisband, groupJoins: () => groupJoins,
     learnedProfile: (aci, key) => profiles.learned(aci, key), calls: (aci, doc, sentAt) => call.received(aci, doc, sentAt),
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt),
-    reactionNotify: (conversationId, aci, own, doc, outcome) => reactionNotes.reacted(conversationId, aci, own, doc, outcome), screenshots: () => screenshots.port,
+    reactionNotify: (conversationId, aci, own, doc, outcome) => notes.reactions.reacted(conversationId, aci, own, doc, outcome), messageNotify: (c, a, t) => notes.messages.received(c, a, t), screenshots: () => screenshots.port,
     // MSGR-23.7-DESKTOP: a received story reaction is a system row (story-reply.ts); a reply to this account's own story stores that story's excerpt
     storyReaction: (conversationId, aci, own, doc) => receivedStoryReaction(search, (id) => chats.members().find((m) => m.id === id)?.row.title ?? '', conversationId, aci, own, doc, Date.now()),
     storyExcerpt: (timestamp) => { const s = ownStory(stories, ownAci(), Date.now(), timestamp); return s ? storyExcerpt(s) : ''; } });
@@ -309,7 +309,7 @@ export const media = createMediaDecoder(spawnMediaWorker);
 // screen is locked, or this computer is unlinked (link not ready, or the store closed: an explicit unlink, a revocation and
 // the idle expiry all close it first). Hidden until the window first shows; the image viewer must reuse this same object.
 export const protection = voiceProtection(createMediaProtection({ linked: () => openStore !== null && link.context().state === 'ready-for-initial-sync' }),
-  { protect: protectVoice }); export const appLock = composeAppLock({ store: () => openStore, content: () => openStore !== null && link.context().state === 'ready-for-initial-sync', protect: () => protectVoice(), windows: () => [mainWindow, call.windows.current()], systemPreferences, app: { version: app.getVersion() }, idleSeconds: () => powerMonitor.getSystemIdleTime() }); appLock.subscribe((on) => protection.appLocked(on)); // MSGR-16.2-DESKTOP: app-lock-compose.ts (dormant until MSGR-16.14 certifies an unlock path; its gate wraps serveCapabilities)
+  { protect: protectVoice }); export const appLock = composeAppLock({ store: () => openStore, content: () => openStore !== null && link.context().state === 'ready-for-initial-sync', protect: () => protectVoice(), windows: () => [mainWindow, call.windows.current()], systemPreferences, app: { version: app.getVersion() }, idleSeconds: () => powerMonitor.getSystemIdleTime() }); appLock.subscribe((on) => { protection.appLocked(on); notes.lockChanged(on); }); // MSGR-16.6: a lock closes every shown message notification; MSGR-16.2-DESKTOP: app-lock-compose.ts (dormant until MSGR-16.14 certifies an unlock path; its gate wraps serveCapabilities)
 const ownAci = () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; };
 function composeProfiles() {
   const send = httpsAuthed(deliveryOrigin, 20_000, profileResponseLimit, compatHeaders);
@@ -321,7 +321,7 @@ export const refreshOwn = () => profiles.refreshOwn();
 // MSGR-15.18-DESKTOP: once a stored account's store is open, the known-contact sweep and own refresh start (launch). The
 // renderer learns of profile, access and protection changes only by asking: profiles.view's revision moves with them.
 function profilesOpened(): void {
-  void profiles.refreshKnown('launch'); void refreshOwn();
+  void profiles.refreshKnown('launch'); void refreshOwn(); background.apply(); // MSGR-16.8: and the tray and the badge follow the stored choice from the moment the store opens
 }
 // MSGR-15.1-DESKTOP: the own-profile editor, the ONE publisher (PUT /v1/profile + the presigned avatar PUT, sealed only by the
 // shared codec, picture checked/stripped in the isolated worker); it refreshes only through profiles.refreshOwn.
@@ -371,7 +371,7 @@ let historyImport = composeHistoryImport();
 // mailbox's drafts and the local activity/started records). Starting a conversation resolves the picked contact here and
 // sends nothing; the renderer reaches it only through chats-boundary.ts. During a wipe it finds no store and lists nothing.
 const chats = createChats({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
-  drafts: () => mailbox.drafts(), now: Date.now, profileName: (aci) => profiles.name(aci) });
+  drafts: () => mailbox.drafts(), now: Date.now, profileName: (aci) => profiles.name(aci), changed: () => background.refresh() }); // MSGR-16.8: every unread writer moves the badge
 // The multi-chat columns (MSGR-13.8-DESKTOP): one sealed inbox/chat-layout record of the same store, holding the open
 // chats as the chat list's opaque row refs. It is restored against the rows listed now (inaccessible ones dropped) and
 // written only after every relayed ref was re-derived against those rows; it goes with the store on unlink.
@@ -527,15 +527,15 @@ const linkPreviews = createLinkPreviews({ enabled: () => linkPreviewsOn(openStor
 // Pinned messages (MSGR-14.8-DESKTOP): the converged account-state pin keys over the live history (read time); a pin is applied
 // locally and synced to this account's devices (emit), then sealed 1:1 to the peer over the message path's lane. At most three.
 const pins = createPins({ members: () => chats.members(), lane: () => messages.pinLane(), emit: (event) => accountSync.emit(event) });
-// Reaction notifications (MSGR-19.6-DESKTOP): composed here from the decrypted reaction and the encrypted history; window
-// unfocused = ONE main-process OS Notification (no renderer permission), focused = ONE pending in-window toast (notify.next).
-const reactionNotes = createReactionNotifier({ members: () => chats.members(), history: () => search, locked: (member) => appLock.locked() || screenshots.redactedMember(member), generic: () => appLock.locked(), // MSGR-16.2: a locked app names nothing; MSGR-33.11/33.12-DESKTOP: a locked or protected chat's notification body is "New message"
-  attachmentKind: (ref) => (openStore ? attachmentKind(openStore, ref) : null),
-  focused: () => mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused(),
-  notify: (title, body) => { if (!Notification.isSupported()) return undefined; const n = new Notification({ title, body }); n.show(); return n; } });
+// OS notifications (notification-compose.ts is the ONE composition, shared with the test harness): reactions (MSGR-19.6-DESKTOP: window unfocused = ONE
+// main-process OS Notification, no renderer permission, focused = ONE pending in-window toast) and messages (MSGR-16.6-DESKTOP: private, grouped by chat, generic while locked).
+const notes = composeNotifications({ platform: () => process.platform, Notification: Notification as never, chats: () => chats, search: () => search, store: () => openStore,
+  attachmentKind: (ref) => (openStore ? attachmentKind(openStore, ref) : null), redacted: (member) => screenshots.redactedMember(member), appLocked: () => appLock.locked(), locked: () => protection.reasons().locked,
+  messages: () => messages, receipts: () => receipts, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, now: Date.now, surface: () => surfaceWindow(mainWindow, () => void openWindow()),
+  focused: () => mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused() }); const background = composeBackground({ electron: { app, Tray, Menu, nativeImage, nativeTheme } as never, platform: process.platform, packaged: app.isPackaged, store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', chats: () => chats, windowOpen: () => mainWindow !== null && !mainWindow.isDestroyed(), openWindow: () => surfaceWindow(mainWindow, () => void openWindow()), iconPath: appIconPath });
 // A disbanded group (MSGR-33.14-DESKTOP): ONE wipe routine (group-wipe.ts) and the groupDisband hint + any group-route 404 that trigger it (group-disband.ts).
 const groupWipe = createGroupWipe({ store: () => openStore, exclusive: (work) => initialSync.exclusive(work), search: () => search, chats: () => chats,
-  mailbox: () => mailbox, stories: () => stories, cancel: (refs) => reactionNotes.cancel(refs), now: Date.now });
+  mailbox: () => mailbox, stories: () => stories, cancel: (refs) => notes.cancel(refs), now: Date.now });
 const groupDisband: GroupDisband = createGroupDisband({ store: () => openStore, context: () => link.context(), wipe: groupWipe,
   client: () => (deliveryOrigin ? httpsGroups(groupsSend, deviceAuth, (id) => groupDisband.gone(id), seenGroup) : null) });
 const conversationDisbands = createConversationDisbands({ store: () => openStore, auth: deviceAuth, ownAci, chats,
@@ -555,13 +555,13 @@ function composeUnlink(): UnlinkService {
   const send = httpsAuthed(origin);
   const probeSend = observingCompat(httpsAuthed(origin, 20000, 4096, compatHeaders), (advice) => delivery.incompatible(advice));
   const sequence = wipeSequence({
-    stopLink: () => { voiceSuspended = true; protectVoice(); call.unlinked(); appLock.wiped(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
+    stopLink: () => { voiceSuspended = true; protectVoice(); call.unlinked(); appLock.wiped(); background.wiped(); link.stop(); link = staticLinkFlow(server.state === 'configured' ? 'connecting' : 'unconfigured'); },
     // MSGR-11.118-DESKTOP: stop synchronously cancels the running prekey tick before draining it. It cannot initiate another PUT; already-started network/storage operations settle before store closure. Relink gets a fresh worker.
     // MSGR-12.7-DESKTOP: the initial sync stops too, and a fresh (storeless until relink) coordinator replaces it.
     // MSGR-12.8-DESKTOP: the history import stops too (a pending decision's key discarded, its channel closed, downloads aborted).
     // MSGR-11.76-DESKTOP: once those settled, search drops its cached derives (a chat's decrypted history) and the old store.
     // MSGR-15.18-DESKTOP: the profile resolver is stopped (its transfers aborted) once the store is unreachable, and drained before it closes.
-    closeStore: async () => { stories.stop(); openStore = null; await storyPoster.clear(); await voice.settled(); await prekeys.stop(); storyPick.clear(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); const groupsStopped = groups.stop(); typing.reset(); reactionNotes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await storyLists.settled(); await attachments.settled(); await viewOnce.settled(); await historyImport.settled(); await profileStopped; await editStopped; await groupsStopped; await groupMembers.settled(); await groupJoins.settled(); await groupDisband.settled(); await groupDisbander.settled(); await conversationDisbands.settled(); await screenshots.settled(); await callHistory.settled(); callHistory.release(); search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); groups = composeGroups(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
+    closeStore: async () => { stories.stop(); openStore = null; await storyPoster.clear(); await voice.settled(); await prekeys.stop(); storyPick.clear(); const profileStopped = profiles.stop(); const editStopped = profileEdit.stop(); const groupsStopped = groups.stop(); typing.reset(); notes.reset(); linkPreviews.reset(); initialSync.stop(); accountSync.stop(); messages.stop(); attachments.stop(); historyImport.stop(); await initialSync.settled(); await accountSync.settled(); await messages.settled(); await stories.settled(); await storyLists.settled(); await attachments.settled(); await viewOnce.settled(); await historyImport.settled(); await profileStopped; await editStopped; await groupsStopped; await groupMembers.settled(); await groupJoins.settled(); await groupDisband.settled(); await groupDisbander.settled(); await conversationDisbands.settled(); await screenshots.settled(); await callHistory.settled(); callHistory.release(); search.release(); profiles = composeProfiles(); profileEdit = composeProfileEdit(); groups = composeGroups(); initialSync = composeSync(); accountSync = composeAccountSync(); messages = composeMessages(); attachments = composeAttachments(); historyImport = composeHistoryImport(); const opened = await deviceStoreOpen; deviceStoreOpen = null; if (opened?.ok) opened.store.close(); },
     wipeState: (pending) => wipeDeviceState(app.getPath('userData'), pending),
     resetWindows: () => { paintTheme('system'); call.windows.closeAll(); for (const win of BrowserWindow.getAllWindows()) void win.webContents.loadURL(entrypoint); }, // MSGR-15.11: the call window is destroyed first, never navigated to the workspace
     relink: async () => { prekeys = composePrekeys(); await composeLink(); unlink = composeUnlink(); unlink.start(); },
@@ -610,8 +610,8 @@ async function openWindow(pending?: Promise<number>): Promise<void> {
   mainWindow.webContents.on('did-fail-load', () => withDiagnostics((d) => d.log('window.load-failed')));
   mainWindow.once('ready-to-show', () => { if (mainWindow) screenshots.reveal(mainWindow); }); // MSGR-16.3-DESKTOP: flag first, then show
   bindWindow(mainWindow, protection); appLock.bindWindow(mainWindow); bindWorkspaceShortcuts(mainWindow, process.platform); // Keep media protected until the window shows. MSGR-16.2: Cmd/Ctrl+L, in the main process. MSGR-13.9: the workspace chords outrank the default menu (shortcut-keys.ts).
-  mainWindow.on('focus', () => { void conversationDisbands.sync(); });
-  mainWindow.on('closed', () => { mainWindow = null; if (call.windows.word() === 'none') call.windowClosed(); }); // MSGR-15.9: no card left to end it, so the hidden call host goes too (MSGR-15.13: a RINGING call goes to the OS notification instead); MSGR-15.11: a call in its own window goes on
+  mainWindow.on('focus', () => { void conversationDisbands.sync(); background.refresh(); }); // MSGR-16.8: a read made elsewhere (an accept, a block) shows in the badge once the window is used
+  mainWindow.on('closed', () => { mainWindow = null; if (call.windows.word() === 'none') call.windowClosed(); }); mainWindow.on('closed', () => background.refresh()); // MSGR-16.8: the dot appears once the window is gone. // MSGR-15.9: no card left to end it, so the hidden call host goes too (MSGR-15.13: a RINGING call goes to the OS notification instead); MSGR-15.11: a call in its own window goes on
   void mainWindow.loadURL(entrypoint);
 }
 void app.whenReady().then(async () => {
@@ -633,7 +633,7 @@ void app.whenReady().then(async () => {
     ...groupDisbandBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupDisbander : null)),
     ...searchBoundary(() => search, () => chats, Date.now, () => receipts, () => attachments, () => quoteAuthors,
       ownAci, () => profiles.revision(), screenshots.searchLocks, (aci, timestamp) => ownStory(stories, aci, Date.now(), timestamp) !== null), ...chatLayoutBoundary(() => chatLayout), ...screenshots.boundary,
-    ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, () => receipts),
+    ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, notes.receipts(() => receipts)),
     ...typingBoundary(() => typing, screenshots.lock.lockedRef),...attachmentsBoundary(() => attachments, () => protection, screenshots.lockedMessage), ...safetyBoundary(() => safety),
     ...voiceBoundary(() => voice, screenshots.lockedRef), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true || call.windows.current()?.isFocused() === true, () => mainWindow?.isFocused() === true),
     ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
@@ -667,10 +667,10 @@ void app.whenReady().then(async () => {
     ...storyListsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? storyLists : null)), ...storyGroupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? storyGroups : null)), ...storyViewerBoundary(() => (link.context().state === 'ready-for-initial-sync' ? storyViewer : null)), // MSGR-23.22-DESKTOP custom lists; MSGR-23.10-DESKTOP group audiences (names, meta, opaque refs); MSGR-23.13-DESKTOP the viewer.
     // MSGR-16.1-DESKTOP: the Privacy screen's four effective settings and one change by name + value.
     ...privacyBoundary(() => privacy),
-    // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once.
-    ...notifyBoundary(() => reactionNotes) }));
+    // MSGR-19.6-DESKTOP: the next in-window reaction notification (title, body, opaque row ref), taken once; MSGR-16.6-DESKTOP: and Settings > Notifications' content level.
+    ...notes.boundary, ...background.boundary })); // MSGR-16.8-DESKTOP: background.status / set
   // MSGR-14.20-DESKTOP: the screen lock drives the media protection; a lock already in place at launch counts.
-  bindScreenLock(powerMonitor, protection); appLock.start(powerMonitor); // MSGR-16.2: the idle poll, the launch lock and the OS lock-screen / suspend triggers
+  bindScreenLock(powerMonitor, protection); notes.bindPower(powerMonitor); appLock.start(powerMonitor); // MSGR-16.2: the idle poll, the launch lock and the OS lock-screen / suspend triggers
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(permissionDecision()));
   session.defaultSession.setPermissionCheckHandler(() => permissionDecision());
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !mayRequest(details.url, rendererRoot) }));
@@ -688,12 +688,12 @@ void app.whenReady().then(async () => {
   paintTheme(await restoredAppearance());
   updateAppIcon(mainWindow);
   nativeTheme.on('updated', () => updateAppIcon(mainWindow));
-  void openWindow(firstScale);
+  if (!background.launchHidden(process.argv)) void openWindow(firstScale); // MSGR-16.8: a login-item launch stays windowless ONLY with the opt-in record intact; any doubt shows the window
   updater.start();
   app.on('activate', () => { if (mainWindow === null) void openWindow(); }); // never counts a hidden media host (call, voice) as the workspace
 });
 // MSGR-16.4-DESKTOP: a Copied username link still within its 60 s is cleared now (only if the clipboard still holds it).
-app.on('before-quit', () => { voiceSuspended = true; protectVoice(); call.end(); updater.stop(); void usernamesSettings.flushCopy(); });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', () => { voiceSuspended = true; protectVoice(); call.end(); updater.stop(); void usernamesSettings.flushCopy(); }); app.on('before-quit', () => background.beforeQuit()); // MSGR-16.8: Cmd+Q, a logout or Quit clears the badge and the tray
+app.on('window-all-closed', () => background.windowAllClosed()); // MSGR-16.8: quit unless opted in (macOS never quits here); the window is destroyed as before, Open recreates it
 let idleTimer: ReturnType<typeof setInterval> | null = null;
 app.on('will-quit', () => { const profileStopped = profiles.stop(); void profileEdit.stop(); void groups.stop(); if (idleTimer) clearInterval(idleTimer); disappearing.stop(); stories.stop(); void storyPoster.clear(); storyPick.clear(); void prekeys.stop(); initialSync.stop(); accountSync.stop(); messages.stop(); typing.stop(); linkPreviews.stop(); attachments.stop(); historyImport.stop(); media.stop(); link.stop(); unlink.stop(); delivery.stop(); void deviceStoreOpen?.then(async (result) => { await profileStopped; if (result.ok) result.store.close(); }); });

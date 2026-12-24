@@ -32,7 +32,7 @@ test('the registry gains exactly the seven chats.folder* channels: typed, flat, 
     }
   }
   assertPreloadRun(await read('src/preload/preload.cjs'), [...folderChannels, 'chats.folderUndo']);
-  assert.match(await read('src/main/main.ts'), /\.\.\.chatFoldersBoundary\(\(\) => chatFolders\), \.\.\.messagesBoundary\(\(\) => messages, \(\) => receipts\),/, 'main.ts serves the folder table');
+  assert.match(await read('src/main/main.ts'), /\.\.\.chatFoldersBoundary\(\(\) => chatFolders\), \.\.\.messagesBoundary\(\(\) => messages, notes\.receipts\(\(\) => receipts\)\),/, 'main.ts serves the folder table'); // MSGR-16.6-DESKTOP: an in-app read also closes the chat's notification
 });
 
 // MSGR-13.5-DESKTOP: chats.folderUndo, the one new channel (the slot it restores lives in the main process only).

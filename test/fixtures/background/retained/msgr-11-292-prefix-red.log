@@ -1,0 +1,283 @@
+# MSGR-11.292-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 21a4cbbde3bc262d308864080c84e6cf2d3c4f45 (git archive), overlaid with ONLY these test files: test/background-nits.test.mjs, test/fixtures/background/harness.mjs, test/fixtures/background/fake-electron.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-11\.292 test/background-nits.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/background/prefix-red-msgr-11-292.mjs.
+✖ MSGR-11.292 N1a: a write that cannot move the unread total fires no signal (the record still changes) (2.227708ms)
+✖ MSGR-11.292 N1b: a burst queued without awaiting fires `changed` once, after the last record landed (0.628584ms)
+✔ MSGR-11.292 N1c: an unread change, a removal or forget of unread, a returning unread chat and a failed last write still signal (0.532709ms)
+✖ MSGR-11.292 N1d: a real sender (messages.send in a chat with nothing unread) rebuilds no chat list for the badge (702.923917ms)
+✖ MSGR-11.292 N2a: refresh() with an unchanged count writes the badge once (0.666917ms)
+✔ MSGR-11.292 N2b: a changed count still writes; quit, beforeQuit and a wipe write 0 even when 0 was the last value (2.6285ms)
+✔ MSGR-11.292 N2c: a setBadgeCount that throws is retried by the next refresh (0.287916ms)
+✔ MSGR-11.292 N2d: apply() (a store opening) re-asserts the badge from the current state (0.180417ms)
+✖ MSGR-11.292 N3a: main answers `unavailable`: both switches are named by main's words, disabled and OFF (4.535875ms)
+✖ MSGR-11.292 N3b: no answer at all (no bridge, a refused or failed status) leaves the labels empty and the switches disabled; the decline is stated in the source (4.416583ms)
+✔ MSGR-11.292 N3c: the script still holds no label copy of its own (0.720167ms)
+✖ MSGR-11.292 N4a: an appearance change re-images the tray once, with the new appearance's accent (0.934916ms)
+✖ MSGR-11.292 N4b: the new image is built from the dark icon variant (0.797875ms)
+✔ MSGR-11.292 N4c: an `updated` with no change swaps nothing, and one while not opted in creates no tray (0.414167ms)
+✖ MSGR-11.292 N4d: the plain icon (window open, no dot) follows the appearance too (0.264958ms)
+✖ MSGR-11.292 N5a: the Exec line is the spec's two layers; a spec reader gets the exact path back (0.538042ms)
+✖ MSGR-11.292 N5b: a path with a line break or control character is refused before anything is written; turning off still works (0.217791ms)
+✖ MSGR-11.292 N5c: through the composition a refused path answers `refused`, the record keeps the login switch off and the tray stays (0.6455ms)
+✔ MSGR-11.292 R1: the badge still follows the count down and up, and the dot only while the window is closed (0.393916ms)
+✔ MSGR-11.292 R2: Quit clears the badge, destroys the tray and then quits; a window close keeps the count (0.262ms)
+✔ MSGR-11.292 R3: after a wipe, opening the store again re-asserts the badge from the current state (0.193208ms)
+✔ MSGR-11.292 R4: an unchanged refresh swaps no tray image (1.072375ms)
+✔ MSGR-11.292 R5: a refused write signals nothing and a throwing listener fails nothing (0.738542ms)
+✔ MSGR-11.292 R6: a plain path and a percent sign keep their bytes; macOS and Windows registrations are unchanged (0.54925ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 12
+ℹ fail 12
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 909.664375
+
+✖ failing tests:
+
+test at test/background-nits.test.mjs:25:1
+✖ MSGR-11.292 N1a: a write that cannot move the unread total fires no signal (the record still changes) (2.227708ms)
+  AssertionError [ERR_ASSERTION]: unread 0 -> 0 at a newer time: the badge total cannot move
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:30:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:39:1
+✖ MSGR-11.292 N1b: a burst queued without awaiting fires `changed` once, after the last record landed (0.628584ms)
+  AssertionError [ERR_ASSERTION]: ONE signal, with the final record already stored
+  + actual - expected
+  
+    [
+      [
+  +     1
+  +   ],
+  +   [
+  +     2
+  +   ],
+  +   [
+  +     3
+  +   ],
+  +   [
+  +     4
+  +   ],
+  +   [
+        5
+      ]
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:42:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 1 ], [ 2 ], [ 3 ], [ 4 ], [ 5 ] ],
+    expected: [ [ 5 ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:61:1
+✖ MSGR-11.292 N1d: a real sender (messages.send in a chat with nothing unread) rebuilds no chat list for the badge (702.923917ms)
+  AssertionError [ERR_ASSERTION]: no unread moved, so the badge asked for no chat list
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:78:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:83:1
+✖ MSGR-11.292 N2a: refresh() with an unchanged count writes the badge once (0.666917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      2,
+  +   2,
+  +   2
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:86:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 2, 2, 2 ],
+    expected: [ 2 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:143:1
+✖ MSGR-11.292 N3a: main answers `unavailable`: both switches are named by main's words, disabled and OFF (4.535875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   '',
+  +   '',
+  +   ''
+  -   'Keep Messenger in the tray when closed',
+  -   'Open Messenger when you sign in to this computer',
+  -   'Messages and calls keep arriving while the window is closed.'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:146:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '', '', '' ],
+    expected: [ 'Keep Messenger in the tray when closed', 'Open Messenger when you sign in to this computer', 'Messages and calls keep arriving while the window is closed.' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:156:1
+✖ MSGR-11.292 N3b: no answer at all (no bridge, a refused or failed status) leaves the labels empty and the switches disabled; the decline is stated in the source (4.416583ms)
+  AssertionError [ERR_ASSERTION]: the declined case carries its reason where the fill logic lives
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:162:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "if (!ready) {\n      last = null;\n      for (const r of rows) { r.sw.disabled = true; r.sw.setAttribute('aria-checked', 'false'); }\n      note.textContent = s !== null && typeof s === 'object' && str(s.note) !== '' ? str(s.note) : unavailable;\n      ",
+    expected: /MSGR-11\.292-DESKTOP nit 3 DECLINED for the no-answer case/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:173:1
+✖ MSGR-11.292 N4a: an appearance change re-images the tray once, with the new appearance's accent (0.934916ms)
+  AssertionError [ERR_ASSERTION]: ONE new image
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:177:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:181:1
+✖ MSGR-11.292 N4b: the new image is built from the dark icon variant (0.797875ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /app-icon-dark\.png$/. Input:
+  
+  '/app/assets/app-icon-light.png'
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:184:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '/app/assets/app-icon-light.png',
+    expected: /app-icon-dark\.png$/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:196:1
+✖ MSGR-11.292 N4d: the plain icon (window open, no dot) follows the appearance too (0.264958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:200:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:236:1
+✖ MSGR-11.292 N5a: the Exec line is the spec's two layers; a spec reader gets the exact path back (0.538042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '"/opt/My \\"App\\"/m\\$x\\`y\\\\z%%w" --msgr-background'
+  - '"/opt/My \\\\"App\\\\"/m\\\\$x\\\\`y\\\\\\\\z%%w" --msgr-background'
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:240:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '"/opt/My \\"App\\"/m\\$x\\`y\\\\z%%w" --msgr-background',
+    expected: '"/opt/My \\\\"App\\\\"/m\\\\$x\\\\`y\\\\\\\\z%%w" --msgr-background',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:244:1
+✖ MSGR-11.292 N5b: a path with a line break or control character is refused before anything is written; turning off still works (0.217791ms)
+  AssertionError [ERR_ASSERTION]: "/opt/a\nb"
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:247:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/background-nits.test.mjs:253:1
+✖ MSGR-11.292 N5c: through the composition a refused path answers `refused`, the record keeps the login switch off and the tray stays (0.6455ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'saved' !== 'refused'
+  
+      at TestContext.<anonymous> (file://<base>/test/background-nits.test.mjs:256:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'saved',
+    expected: 'refused',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

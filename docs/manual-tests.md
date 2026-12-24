@@ -520,6 +520,84 @@ MSGR-16.14-DESKTOP review (so the switch is enabled):
 Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize
 one OS's result to another.
 
+## MSGR-16.6-DESKTOP — Private OS-native message notifications
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion, and not required before opening the PR. INCOMPLETE until run.
+
+The automated proof is `test/message-notify.test.mjs` (content per level, group, Photo / File, view-once, grouping, expiry, focus), `test/message-notify-lock.test.mjs`
+(the app lock FIXTURE and the OS screen-lock signal close and replace every shown notification; nothing reveals again), `test/message-notify-actions.test.mjs` (the
+platform option table, Reply and Mark as read once, the target chat, receipts, requests) and `test/notification-settings-*.test.mjs` (the setting's record, dispatcher,
+production script and measured layout). They use a FAKE Electron `Notification` class and the events the OS would send. None can show what the OS draws, stacks,
+plays or removes. The app lock is dormant in production until MSGR-16.14-DESKTOP, so its clause is proven over the armed-policy fixture only; the OS screen lock
+is the live trigger. Named gaps: Electron has no cross-platform thread id, so "grouped by chat" is one live notification per chat (close and replace); whether
+Electron 45 renders a Windows toast button, and a macOS reply field, is only observed here; Linux has no actions; screen lock does not hide message notifications on
+Linux, because Electron emits no lock-screen event there (same gap as media-protection.ts); the Notifications settings have no artboard
+(`Desktop.dc.html` has only Group details > Mentions only, MSGR-16.7).
+
+Set up: a built app (`npm run build`, `node node_modules/electron/install.js`) linked to a test account with two contacts and a group, notifications allowed
+for the app in the OS, and a phone that can send.
+
+macOS:
+1. Settings > Notifications shows Name and message (selected), Name only and No name or message. Hide the app (Cmd+H) and have a contact send a text. Expect ONE
+   notification titled with the contact's name, the text as its body, a reply field and a Mark as read button (they may sit under an Options menu).
+2. Have the same contact send three more texts. Expect Notification Center to show one entry for that chat (the newest), not four; a second chat is a second entry.
+3. Choose Name only, then No name or message, and repeat 1. Expect "New message" under the contact's name, then "Messenger" / "New message", and never the text.
+4. Send a photo, then a PDF, then a view-once item. Expect "Photo", "File" and "New message".
+5. Type a reply in the field and send it. Expect exactly ONE text on the contact's phone, the notification to go away, and nothing sent to another chat.
+6. Press Mark as read. Expect the chat's unread count to clear, the phone to show it read, and a read receipt on the phone ONLY with Read receipts on.
+7. With a notification showing, lock the screen. Expect it to be replaced by a quiet "Messenger" / "New message" one with no field or button, and no text on the lock
+   screen. Unlock: nothing reappears. A message arriving while locked is "Messenger" / "New message". Try a reply from a notification that showed before the lock.
+8. A message from someone not in your chats (a request): expect their name and "New message" with no reply or button.
+
+Windows 10 / 11: repeat 1 to 8 with the window minimized; record whether a Mark as read button appears and works (a named gap) and that no reply field is offered.
+Debian / Ubuntu: repeat 1 to 4 with the window hidden (not 7: the named Linux screen-lock gap above); expect no buttons and a click to bring the window forward.
+
+Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize one OS's result to another.
+
+## MSGR-16.8-DESKTOP — Tray / menu bar, badge and start at login
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion, and not required before opening the PR. INCOMPLETE until run.
+
+The automated proof is `test/background-state.test.mjs` (the sealed per-computer record), `test/background-presence.test.mjs` (the close policy per platform, the tray's
+closed copy, Open, Quit, the dot, a hidden login launch), `test/background-signal.test.mjs` and `test/background-chats-signal.test.mjs` (each unread writer moves the badge),
+`test/unread-badge.test.mjs`, `test/login-item.test.mjs` (one registration per platform, no extra service), `test/background-capability.test.mjs` /
+`test/background-ui.test.mjs` / `test/background-layout.test.mjs` (the two switches: dispatcher, production script, measured layout on the host that ran
+`npm run layout`) and `test/background-evidence.test.mjs` (the real Electron tray on macOS arm64, `npm run background:evidence`: a node parent saw the process alive
+after the window closed and exit 0 after Quit). They use a FAKE Electron (or, for the probe, the real one without `main.ts`) and cannot show what the OS draws.
+Named gaps: the board has no tray, menu bar, dock badge or login-item artboard and no Settings row for them (the switches reuse the Privacy card, the tray icon is the app
+icon resized, the dot is the shared accent token, every value in `src/main/tray-theme.ts`); Windows has no `setBadgeCount`, so its only unread surface while the window is closed
+is the tray dot; Linux badges only under Unity-compatible launchers; the badge follows every activity write, a window close and focus, so a request accepted or a chat blocked
+corrects it at the next one of those; there is no single-instance lock, so starting the app a second time while it runs in the tray starts a second process (a pre-existing
+gap that this ticket makes easier to reach); `--msgr-background` is not passed by the macOS login item (the OS signal `wasOpenedAtLogin` is used there, unverified); the
+login item is not offered in a development run (`electron .`).
+
+Set up: a built, PACKAGED app linked to a test account with two contacts and a phone that can send.
+
+macOS 13+:
+1. Settings > Notifications > "When the window is closed": turn on "Keep Messenger in the menu bar when closed". Expect a menu bar icon (the app icon) whose menu is exactly
+   Open Messenger, a separator, Quit Messenger, and whose tooltip is "Messenger".
+2. Close the window (the red button). Expect the app to keep running, the icon to stay, and a phone message to arrive (a notification). The icon gets a dot while a chat is unread and
+   no dot when the window is open or nothing is unread. The Dock icon shows the unread count.
+3. Read that chat on the phone: expect the Dock badge and the dot to clear without opening the window. Open Messenger from the menu: expect ONE window (with the app lock or the
+   screenshot protection, if on, applied as at launch).
+4. Quit Messenger from the menu. Expect the process to end (Activity Monitor), the menu bar icon and the Dock badge to be gone, and no stale badge on the next launch.
+5. Turn on "Open Messenger when you sign in", log out and in. Expect it to start with no window while "Keep Messenger in the menu bar" is on, and with a window if that is off. Check
+   System Settings > General > Login Items lists Messenger once and nothing under background items. Turn the switch off: it disappears.
+6. Unlink this computer: expect the menu bar icon, the badge and the login item to go.
+
+Windows 10 / 11 and Debian / Ubuntu: repeat 1 to 6 with the tray (notification area / status area) in place of the menu bar; on Windows check Settings > Apps > Startup lists Messenger once (the
+Run key; no Task Scheduler entry) and that no count shows on the taskbar (a named gap: the dot is the surface); on Linux check `~/.config/autostart/msgr-desktop.desktop` is the only file written, that
+turning the switch off removes it, and, on a Unity-compatible launcher, that the count shows. With the tray off, closing the last window must quit the app on both.
+
+MSGR-11.292-DESKTOP (review nits of MSGR-16.8), PENDING, attended, not executed on any OS (the automated proof is `test/background-nits.test.mjs` over a fake Electron and a spec reader of the Desktop Entry format, not GLib):
+7. Linux: install the packaged app at a path containing a space, a double quote and a `$` (for example `/opt/My "App"/m$x/messenger`), turn on "Open Messenger when you sign in", and log out and in.
+   Expect the app to start (GLib parsed the Exec line back to that exact path) and `~/.config/autostart/msgr-desktop.desktop` to hold `\\"` for each quote and `\\$` for the dollar. A path with a line break
+   cannot be installed by hand-made means here: the switch must answer "This computer didn't allow it" and write no file.
+8. macOS: with the menu bar item shown and a chat unread (the dot), flip System Settings > Appearance between Light, Dark and Auto while the window stays closed. Expect the menu bar icon and its dot to re-colour
+   at once, without a relaunch. Repeat with the window open (the plain icon). Windows: flip Settings > Personalization > Colors > Choose your mode and expect the same for the tray icon.
+
+Record the date, OS, build and result per target here, then set the status. A target that was not run stays incomplete; do not generalize one OS's result to another.
+
 ## MSGR-16.3-DESKTOP — Window protection policy
 
 Status: **PENDING (attended; not executed on any OS).** Not a lane criterion. Release stays blocked on it: the certification owner is

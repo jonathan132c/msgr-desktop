@@ -1,6 +1,7 @@
 /* MSGR-16.2-DESKTOP: the app-lock cover (app-lock.js) and its Settings > Privacy "This computer" card. Named gap: Desktop.dc.html has no lock
    screen and no idle chooser (its only lock reference is screenshot copy); the one reference is DesktopSettings.dc.html's Privacy switch row
-   ('Lock after 5 minutes idle' / 'Ask for your computer password to reopen'), which the card reuses (workspace.css .privacy-*). The cover follows
+   ('Lock after 5 minutes idle' / 'Ask for your computer password to reopen'), which the card reuses (workspace.css .privacy-*); the hint says
+   'sign-in' where the artboard says 'password' (a macOS artboard: Windows Hello and Linux are not passwords; MSGR-11.288-DESKTOP named gap, app-lock-security.ts). The cover follows
    the iOS MSGR-4.8 rule: an OPAQUE full-window view with the wordmark and an Unlock button, no field of any kind. Every value is an existing
    tokens.css custom property, all in THIS ONE file, so the whole screen can be swapped for design-system tokens later. This file loads in
    the workspace AND the call window (call-window.html), so it names nothing that only workspace.css defines.

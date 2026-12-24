@@ -25,7 +25,7 @@ key: MSGR-16.2-DESKTOP
 #     renderer is accepted (malformed-request). main binds the prompt to a nonce minted for THIS lock and unlocks only when the
 #     MSGR-12.2 unlockDecision allows the result AND the same lock (generation) is still held.
 #   lock.set {enabled, idleMinutes (1 | 5 | 15 | 30 | 60)} -> {done, state saved | unchanged | refused | unconfirmed | unavailable, note}:
-#     switching OFF needs its own fresh successful OS evaluation in main; refused while locked.
+#     switching OFF, or lengthening N while on, needs its own fresh successful OS evaluation in main; refused while locked.
 # Every label, hint and note is closed main-process copy; the dispatcher refuses any other text. No aci, id, key, nonce or time crosses.
 # While locked, main's gate (src/main/app-lock.ts gate(), the one table every renderer route reaches dispatchCapability over) refuses
 # EVERY other channel, the trusted routes included. The call window's sender may use lock.status / lock.unlock / lock.now only.
@@ -44,7 +44,7 @@ exposedSurface:
 localState:
   setting: 'inbox/app-lock msgr-app-lock/1 {format, enabled, idleMinutes}, sealed in the encrypted device store; an absent record means enabled, 5 minutes; an off-schema record reads as enabled with 5 minutes and is NEVER overwritten (lock.set answers unavailable); per computer, never synced (no sender, outbox or account-sync port); wiped with the store'
   lockState: 'in main-process memory only: locked | unlocked, the reason, a per-lock session nonce (24 base64url characters from randomBytes(18)) and a generation; nothing is stored or logged'
-  idle: 'powerMonitor.getSystemIdleTime() polled every 15 s (so a lock lands up to about 15 s after N); a gap of N minutes between polls (the computer slept) also locks; idle time from before the last unlock never counts; some Linux / Wayland sessions report 0 (a named gap)'
+  idle: 'powerMonitor.getSystemIdleTime() polled every min(15 s, N x 3 s) (so a lock lands at most 5% of N after N); a gap of N minutes between polls (the computer slept) also locks; idle time from before the last unlock never counts; some Linux / Wayland sessions report 0 (a named gap)'
   noNetwork: 'locking and unlocking make no request'
   dependsOn: 'MSGR-12.2-DESKTOP conservative capability policy (unlockPathDecision / unlockDecision, certifiedRecords() EMPTY) and MSGR-12.4-DESKTOP encrypted device store'
   releaseBlocked: 'MSGR-16.14-DESKTOP owns attended per-OS certification and any explicit operator-approved exception; until then certifiedRecords() is empty and the lock never arms in production'

@@ -29,14 +29,16 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
     // MSGR-16.12-DESKTOP: the Settings list, Appearance / Privacy, the generated license list and release notes and Help and About.
     // MSGR-16.5-DESKTOP: appearance.js, the per-device appearance.
     // MSGR-15.9-DESKTOP: the Call control and the call card (call.js, sorted after MSGR-15.14-DESKTOP's call-settings.js).
-    ['<script src="./about.js" defer>', '<script src="./app-lock.js" defer>' /* MSGR-16.2-DESKTOP: the app-lock cover (sorted before appearance.js) */, '<script src="./appearance.js" defer>', '<script src="./block.js" defer>', '<script src="./call-history.js" defer>', '<script src="./call-settings.js" defer>', '<script src="./call.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
+    ['<script src="./about.js" defer>', '<script src="./app-lock.js" defer>' /* MSGR-16.2-DESKTOP: the app-lock cover (sorted before appearance.js) */, '<script src="./appearance.js" defer>', '<script src="./background.js" defer>' /* MSGR-16.8-DESKTOP: the background switches (sorted between appearance.js and block.js) */, '<script src="./block.js" defer>', '<script src="./call-history.js" defer>', '<script src="./call-settings.js" defer>', '<script src="./call.js" defer>', '<script src="./chats.js" defer>', '<script src="./compose.js" defer>',
       // MSGR-18.3-DESKTOP: the contact profile in the details panel.
       '<script src="./contact-profile.js" defer>', '<script src="./conversation-video.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">',
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.
       '<script src="./emoji-only.js" defer>', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       // MSGR-15.3-DESKTOP: New group and the details panel's group info.
       // MSGR-6.15-DESKTOP: the group photo (sorted before group-invite.js).
-      '<script src="./gif.js" defer>', '<script src="./group-avatar.js" defer>', '<script src="./group-invite.js" defer>', '<script src="./groups-add.js" defer>', '<script src="./groups-members.js" defer>', '<script src="./groups.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>',
+      '<script src="./gif.js" defer>', '<script src="./group-avatar.js" defer>', '<script src="./group-invite.js" defer>', '<script src="./groups-add.js" defer>', '<script src="./groups-members.js" defer>', '<script src="./groups.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>',
+      // MSGR-16.6-DESKTOP: Settings > Notifications' content radiogroup (sorted between multichat.js and onboarding.js).
+      '<script src="./notification-settings.js" defer>', '<script src="./onboarding.js" defer>', '<script src="./pins.js" defer>',
       // MSGR-27.3-DESKTOP: the authority-free keyboard half of the shared press style (sorted before preview.js).
       '<script src="./press.js" defer>', '<script src="./preview.js" defer>',
       // MSGR-16.1-DESKTOP: the Settings > Privacy script; MSGR-15.1-DESKTOP: the own-profile editor (onboarding step 2 and Settings > Profile), sorted before profile.js.

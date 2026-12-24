@@ -46,6 +46,8 @@ import { createPins } from '../dist/main/pins.js';
 import { createPrivacy } from '../dist/main/privacy.js';
 import { privacyBoundary } from '../dist/main/privacy-boundary.js';
 import { notifyBoundary } from '../dist/main/notify-boundary.js';
+import { composeNotifications } from '../dist/main/notification-compose.js'; // MSGR-16.6-DESKTOP
+import { backgroundBoundary } from '../dist/main/background-boundary.js'; // MSGR-16.8-DESKTOP
 import { callBoundary } from '../dist/main/call-boundary.js';
 import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
@@ -200,6 +202,10 @@ test('MSGR-16.1-DESKTOP: on an unlinked computer privacy.status is unsynced and 
 
 // MSGR-19.6-DESKTOP: the in-window reaction notification feed with no notifier composed (nothing pending, nothing named).
 const notifyHandlers = notifyBoundary(() => null);
+// MSGR-16.6-DESKTOP: notifications.status / notifications.set come from the ONE composition main.ts calls (notify.next stays notifyHandlers' above).
+const notificationsHandlers = Object.fromEntries(Object.entries(composeNotifications({ platform: () => 'linux', focused: () => false, Notification: { isSupported: () => false }, chats: () => null, search: () => null, store: () => null,
+  attachmentKind: () => null, redacted: () => false, appLocked: () => false, locked: () => false, messages: () => null, receipts: () => null, timer: () => () => undefined, now: () => 0, surface: () => undefined }).boundary)
+  .filter(([channel]) => channel.startsWith('notifications.')));
 const profileHandlers = profileBoundary({ profiles: () => null, store: () => null, chats: () => null, own: () => null,
   protection: { revealAllowed: () => false, revision: () => 0 } });
 // MSGR-15.1-DESKTOP: the own-profile editor with no service composed (unlinked): unavailable, nothing picked or published.
@@ -352,6 +358,8 @@ test('the boundary tables and inline disband handlers cover the capability regis
     callHistoryBoundary(() => null), // MSGR-15.15-DESKTOP: callHistory.status / callHistory.row
     viewOnceBoundary(() => { throw new Error('no service'); }, () => ({ revealAllowed: () => false })), // MSGR-14.14-DESKTOP: viewOnce.status / viewOnce.open
     appLockBoundary(() => { throw new Error('no lock'); }, () => 'touch-id'), // MSGR-16.2-DESKTOP: lock.status / lock.now / lock.unlock / lock.set
+    notificationsHandlers, // MSGR-16.6-DESKTOP: notifications.status / notifications.set
+    backgroundBoundary(() => null, () => 'linux'), // MSGR-16.8-DESKTOP: background.status / background.set (no presence composed: unavailable, both OFF)
     storyPickHandlers, // MSGR-23.21-DESKTOP: stories.pickMedia / mediaPreview / dropMedia (story-media-pick.ts)
     storyViewerHandlers].map((table) => Object.keys(table)); // MSGR-23.13-DESKTOP: the story viewer
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');

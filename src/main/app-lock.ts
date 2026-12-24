@@ -10,18 +10,22 @@ import { isIdlePreset, type AppLockRead, type AppLockSetting, type AppLockState 
  *     is EMPTY until MSGR-16.14-DESKTOP, so in production this is FALSE and the lock never engages: engaging it with no possible unlock would
  *     lock every user out for good. The dormancy is reported (status().availability), never hidden.
  *   - lock: Cmd/Ctrl+L (a before-input-event in the main process, so the renderer never sees the key), the idle clock (powerMonitor idle
- *     seconds, polled; a gap between ticks of N minutes also locks, the computer slept), launch, and the OS screen lock / suspend. Locking is
+ *     seconds, polled every min(15 s, N x 3 s), so a lock lands at most 5% of N late; a gap between ticks of N minutes also locks, the computer slept), launch, and the OS screen lock / suspend. Locking is
  *     SYNCHRONOUS: protect() (voice, recorder, call devices, story video, view-once) and the subscribers (media protection of every window)
  *     run before lockNow() returns, then the renderers are told by one fixed no-data signal.
  *   - unlock: ONE OS-owned prompt (Reauth.authenticate) bound to this lock's session nonce, accepted only when the MSGR-12.2 unlockDecision
  *     allows the result AND the SAME lock (generation) is still held. Cancel, failure, an unavailable service, a stale or replayed result, a
  *     storage answer and a simulated one all stay locked with a closed reason word. The renderer supplies no part of the result.
+ *   - setSettings(): refused while locked; turning the lock OFF, or lengthening N while it is on, needs its own fresh successful OS evaluation
+ *     (`unconfirmed` otherwise); turning it on or shortening N needs none.
  *   - gate(): the ONE enforcement point renderer IPC cannot bypass. Every handler except lock.status / lock.unlock / lock.now refuses
  *     (`capability refused`, as dispatchCapability treats a throw) while locked, before and after the handler runs.
  * Nothing here logs; no password, nonce or timestamp leaves this module except through the closed answers below.
  */
 export const lockOpenChannels = Object.freeze(['lock.status', 'lock.unlock', 'lock.now'] as const);
 export const idlePollMs = 15_000;
+/** The idle poll's period for N minutes (MSGR-11.288-DESKTOP): at most 5% of N (3 s x N), never above the 15 s ceiling, so a lock lands at most one poll after N. */
+export const idlePollFor = (minutes: number): number => Math.min(idlePollMs, minutes * 3_000);
 export type LockReason = 'idle' | 'manual' | 'launch' | 'system' | 'none';
 export const unlockReasons = Object.freeze(['cancelled', 'failed', 'unavailable', 'stale', 'simulated', 'not-authentication', 'uncertified', 'host-mismatch', 'unknown'] as const);
 export type UnlockReason = (typeof unlockReasons)[number];
@@ -150,7 +154,7 @@ export function createAppLock(ports: AppLockPorts): AppLock {
     cancelTimer?.();
     const generationNow = ++tickGeneration;
     lastTick = unlockedAt = ports.clock.monotonic();
-    cancelTimer = ports.timer(() => { if (generationNow === tickGeneration) tick(); }, idlePollMs);
+    cancelTimer = ports.timer(() => { if (generationNow === tickGeneration) tick(); }, idlePollFor(read().idleMinutes));
   };
   const run = async (): Promise<UnlockAnswer> => {
     const own = nonce, mine = generation;
@@ -182,11 +186,13 @@ export function createAppLock(ports: AppLockPorts): AppLock {
       const current = read();
       if (!current.intact) return 'unavailable';
       if (current.enabled === setting.enabled && current.idleMinutes === setting.idleMinutes) return 'unchanged';
-      if (current.enabled && !setting.enabled) {
-        // Turning the lock OFF needs its own fresh, successful evaluation (the iOS rule), bound to a nonce minted for this ask alone.
+      const off = current.enabled && !setting.enabled, longer = current.enabled && setting.enabled && setting.idleMinutes > current.idleMinutes;
+      if (off || longer) {
+        // Turning the lock OFF, or lengthening N while it is on (a longer window weakens it the same way), needs its own fresh, successful
+        // evaluation (the iOS rule), bound to a nonce minted for this ask alone. Turning it on, or a shorter N, tightens it: no prompt.
         const own = ports.nonce();
         let allowed = false;
-        try { const result = await ports.reauth.authenticate('turn off the Messenger lock', own, ports.method); allowed = ports.decide.unlock(result, own, ports.clock.now()).allow === true; } catch { allowed = false; }
+        try { const result = await ports.reauth.authenticate(off ? 'turn off the Messenger lock' : 'lengthen the Messenger lock timeout', own, ports.method); allowed = ports.decide.unlock(result, own, ports.clock.now()).allow === true; } catch { allowed = false; }
         if (!allowed) return 'unconfirmed';
         if (isLocked) return 'refused';
       }
