@@ -1,13 +1,13 @@
 /* MSGR-16.7-DESKTOP: chat notification mute and mentions-only (chat-mute.js), the ONE style file of this ticket; existing tokens only, no new value.
    - Group details' Notifications row is Desktop.dc.html's first row of the details card: [Notifications | value], 44 px (--size-control via .details-row),
      14 px side padding in the artboard (the shared .details-row padding), label and value at the two ends, the value in --color-muted (.details-value).
-     It is a button, so the reset below is contact-profile.css's button.cp-row rule.
+     It is a button, so the reset below is contact-profile.css's button.cp-row rule, except that it keeps .details-row's bottom divider (the artboard's line under the row).
    - #mute-menu reuses .folder-menu / .timer-menu (workspace.css: the surface panel, position: fixed, placed by chat-mute.js under its opener).
    - A chat that does not alert says so in its time column, in the time's own size and --color-muted, like MSGR-11.164's " · Sounds muted".
      Named gap: no muted-indicator artboard (renderer copy). chats.js adds ", muted" / ", mentions only" to the row's accessible name. */
-.chat-notify-row { width: 100%; border: 0; background: none; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.chat-notify-row { width: 100%; border-top: 0; border-left: 0; border-right: 0; background: none; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
 .chat-notify-row .details-value { margin-left: auto; overflow-wrap: anywhere; }
-.chat-notify-row[hidden] { display: none; }
+.chat-notify-row[hidden], .chat-notify-card:has(> .chat-notify-row[hidden]) { display: none; }
 .chat-notify-row:focus-visible, .mute-menu .folder-menu-item:focus-visible { outline: var(--ws-focus-ring) solid var(--color-accent); outline-offset: var(--ws-focus-ring); }
 .mute-menu[hidden] { display: none; }
 .chat-row[data-notify="muted"] .chat-row-time::after { content: " · Muted"; }

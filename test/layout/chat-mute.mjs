@@ -1,7 +1,7 @@
 // MSGR-16.7-DESKTOP: Group details' Notifications row and the mute menu MEASURED in the production-sandboxed layout window (no Electron import at module
 // level: the gate, test/chat-mute-layout.test.mjs, re-derives the verdicts from the retained measurements). The design of record (Desktop.dc.html, Group
 // details card) draws ONE row, [Notifications | Mentions only]: 44 px tall, its two texts at the two ends (space-between), the value in the muted colour, the
-// FIRST row of the card above Who can send. It has no mute menu (named gap: the menu reuses the folder menu / timer menu surface). The card's rows are the
+// FIRST row of the card above Who can send (here a card of its own above the "Permissions" heading, outside that group: a named gap). It has no mute menu (named gap: the menu reuses the folder menu / timer menu surface). The card's rows are the
 // shared .details-row (this panel pads them with --space-4, the artboard's 14 px is a known difference of the shared vocabulary, not a new value).
 // The probe window has no preload bridge, so the entrypoint's chat-mute.js returned at load; the probe installs a controlled layout-only bridge, adds the one
 // selected group row the script reads, shows the (otherwise roster-gated) card, and runs the SAME shipped source once more. A REAL mouse click opens the menu
@@ -10,14 +10,15 @@
 import { readFile } from 'node:fs/promises';
 
 export const chatMuteChecks = Object.freeze([
-  'MSGR-16.7: Group details\' Notifications row is the FIRST row of the card, above Who can send: at least 44 px tall, its label at the start and its value at the end on one line, the value in the muted token colour, the same padding as the card\'s other rows',
+  'MSGR-16.7: Group details\' Notifications row is the FIRST row of its card, above Who can send and outside the Permissions group: at least 44 px tall, its label at the start and its value at the end on one line, the value in the muted token colour, the same padding as the card\'s other rows',
   'MSGR-16.7: a real click opens the mute menu inside the window, under the Notifications row, of at least 44 px items with the Mentions only checkbox last; a real ArrowDown moves focus one item and a real Escape closes it with focus back on the row']);
 
 const near = (a, b, t = 1.5) => Math.abs(a - b) <= t;
 /** The row, judged. `m` is the row measurement; `next` the following (Who can send) row's. */
 export function rowVerdict(m) {
   if (!m?.row || !m.next || !m.label || !m.value) return { ok: false };
-  const first = m.firstChild === true && m.row.tag === 'BUTTON';
+  // The first row of its OWN card, outside the "Permissions" group (#group-rules), so that group's name never covers it.
+  const first = m.firstChild === true && m.outsideRules === true && m.row.tag === 'BUTTON';
   const tall = m.row.h >= 44 - 0.5 && m.minHeight === m.token;
   const ends = near(m.label.x, m.row.x + m.padLeft) && near(m.value.x + m.value.w, m.row.x + m.row.w - m.padRight) && m.value.x > m.label.x + m.label.w;
   const online = near(m.label.y + m.label.h / 2, m.value.y + m.value.h / 2, 2) && near(m.row.y + m.row.h / 2, m.label.y + m.label.h / 2, 2);
@@ -66,7 +67,7 @@ const measure = `(() => { const by = (id) => document.getElementById(id), row = 
   const label = row.children[0], value = row.children[1], cs = getComputedStyle(row), next = rules.querySelector('[data-permission="sendMessages"]'), ns = getComputedStyle(next);
   const probe = document.createElement('i'); probe.style.color = 'var(--color-muted)'; document.body.appendChild(probe); const mutedColor = getComputedStyle(probe).color; probe.remove();
   const root = getComputedStyle(document.documentElement);
-  return { row: { ...box(row), tag: row.tagName }, firstChild: rules.firstElementChild === row, label: { ...box(label), color: getComputedStyle(label).color }, value: { ...box(value), color: getComputedStyle(value).color },
+  return { row: { ...box(row), tag: row.tagName }, firstChild: row.parentElement?.firstElementChild === row, outsideRules: !rules.contains(row), label: { ...box(label), color: getComputedStyle(label).color }, value: { ...box(value), color: getComputedStyle(value).color },
     minHeight: cs.minHeight, token: root.getPropertyValue('--size-control').trim(), padLeft: parseFloat(cs.paddingLeft), padRight: parseFloat(cs.paddingRight), justify: cs.justifyContent, display: cs.display,
     mutedColor, haspopup: row.getAttribute('aria-haspopup'), valueText: value.textContent, hidden: row.hidden,
     next: { ...box(next), padLeft: parseFloat(ns.paddingLeft), padRight: parseFloat(ns.paddingRight) } }; })()`;

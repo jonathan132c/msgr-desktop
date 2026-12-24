@@ -15,7 +15,7 @@
 //     menuitemcheckbox. ArrowUp / ArrowDown / Home / End move, Escape closes and returns focus to the opener, Tab closes. Only a TRUSTED
 //     choice sends ONE chats.setMute (a preset choice keeps mentionsOnly; the checkbox sends `keep` with the flipped flag, so a running
 //     timed mute is not restarted); Escape, a click outside and a script-made click send nothing. #mute-live says main's announcement once.
-//   - It re-reads on a chat switch, on becoming visible, after each answer and every pollMs while visible (a timed mute's end and another
+//   - It re-reads on a chat switch, on becoming visible, after each answer and every pollMs while visible and a GROUP is selected (a timed mute's end and another
 //     computer's change show without a timer of main's); a failure leans toward `unavailable`: the row stays hidden, nothing is invented.
 // Text is written with textContent only. Signals: #mute-menu data-sends (requests sent), #chat-notify-row data-state.
 (() => {
@@ -46,10 +46,12 @@
     notifyRow.dataset.state = ok ? 'ready' : 'unavailable';
     if (ok) { write(notifyValue, answer.value); notifyRow.setAttribute('aria-label', `Notifications, ${answer.value}`); notifyRow.dataset.ref = ref; } else { write(notifyValue, ''); delete notifyRow.dataset.ref; }
   };
-  const arm = () => { if (timer === null && !document.hidden) timer = setTimeout(() => { timer = null; void refresh(); }, pollMs); };
+  // Only a GROUP row has the Notifications row, so only a selected group is asked and polled (the row menu asks on its own when it opens).
+  const groupSelected = () => selectedRow()?.dataset.kind === 'group';
+  const arm = () => { if (timer === null && !document.hidden && groupSelected()) timer = setTimeout(() => { timer = null; void refresh(); }, pollMs); };
   const refresh = async () => {
     const ref = selectedRef(), mine = ++asks;
-    const answer = ref === '' ? null : await ask(ref);
+    const answer = ref === '' || !groupSelected() ? null : await ask(ref);
     if (mine !== asks) return;
     if (selectedRef() === ref) { shown = answer; shownRef = ref; paintRow(answer, ref); }
     arm();
@@ -106,7 +108,10 @@
     const answer = await ask(ref);
     if ((rowMenu.dataset.ref ?? '') !== ref || rowMenu.hidden === true) return;
     if (!usable(answer) || answer.settable !== true || typeof answer.label !== 'string' || answer.label === '') return;
-    itemRef = ref; itemAnswer = answer; write(item, answer.label); item.hidden = false;
+    itemRef = ref; itemAnswer = answer; write(item, answer.label);
+    // "Unmute notifications" acts at once and opens no menu, so only "Mute notifications…" announces a submenu.
+    if (answer.state === 'off') { item.setAttribute('aria-haspopup', 'menu'); item.setAttribute('aria-controls', 'mute-menu'); } else { item.removeAttribute('aria-haspopup'); item.removeAttribute('aria-controls'); }
+    item.hidden = false;
   };
   if (item && rowMenu) {
     new MutationObserver(() => { if (String(rowMenu.dataset.state ?? '').startsWith('open-')) void labelItem(); else { item.hidden = true; } }).observe(rowMenu, { attributes: true, attributeFilter: ['data-state'] });

@@ -243,8 +243,12 @@ function compose(h, state) {
   }
   const closeReasons = [];
   // MSGR-16.7-DESKTOP: the chat mute composed by the SAME composeChatMute main.ts calls (the account sync's emit, the harness clock); `applied` closes the chat's live notifications as main.ts does.
+  // With `countChats` its chat-list reads are COUNTED apart from the notifier's (muteReads: members() builds every row, listedMember() one).
+  const muteReads = { members: 0, listedMember: 0 };
+  const muteChats = () => (state.countChats ? Object.freeze({ ...h.chats, members: () => { muteReads.members++; return h.chats.members(); },
+    listedMember: (ref) => { muteReads.listedMember++; return h.chats.listedMember(ref); } }) : h.chats);
   const chatMute = chatMuteModule.composeChatMute?.({ store: () => h.store(), linked: () => h.context().state === 'ready-for-initial-sync', ownAci: () => h.ctx.aci,
-    chats: () => h.chats, emit: (event) => h.account.emit(event), now: () => h.clock.now, applied: (ref) => { notes?.muted(ref); } }) ?? null;
+    chats: muteChats, emit: (event) => h.account.emit(event), now: () => h.clock.now, applied: (ref) => { notes?.muted(ref); } }) ?? null;
   // MSGR-11.291-DESKTOP: with `countChats` the notifier's chat-list reads are COUNTED (members() builds every row, listedMember() one); every call still reaches the production chat list.
   const notifyReads = { members: 0, listedMember: 0 };
   const notifyChats = () => (state.countChats ? Object.freeze({ ...h.chats, members: () => { notifyReads.members++; return h.chats.members(); },
@@ -356,7 +360,7 @@ function compose(h, state) {
   const groupPuts = (gid = groupId) => putsTo(`/v1/groups/${gid}/messages`);
   const f = {
     h, messages, receipts, typing, safety, previews, deletes, accounts, rosters, handlers, call, responses, decrypts, me, puts, groupPuts, fetches, quotes, pins, stories, memberReads, messagePuts,
-    chatMute, reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
+    chatMute, muteReads, reactionNotes, notifyWindow, osNotifications, closedNotifications, groupWipe, groupDisband, wipeCancels, joinsHolder,
     /** MSGR-16.6-DESKTOP: the notifications composition (null on a pre-fix base), the fake Notification instances, surface calls, content-free close reasons and the seams. */
     notes, handles, surfaces, closeReasons, notifyReads, notifyTimers: () => notifyTimers.filter((t) => !t.cancelled),
     setNotifyPlatform(platform) { state.notifyPlatform = platform; }, setNotifySupported(on) { state.notifySupported = on; },

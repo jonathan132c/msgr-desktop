@@ -8,7 +8,7 @@ import type { DeviceStore } from './device-store.js';
 
 /**
  * The chat mute service (MSGR-16.7-DESKTOP), main process only; nothing here logs. The renderer names a chat ONLY by the chat list's opaque
- * row ref; every call re-derives it HERE against the rows listed NOW (chats.ts members()), so a ref the list no longer shows does nothing and
+ * row ref; every call re-derives it HERE against the rows listed NOW (chats.ts listedMember(), the one row members() would find), so a ref the list no longer shows does nothing and
  * a message REQUEST (never listed in members()) has no preference at all. The time is ALWAYS main's own clock (`now`): the renderer supplies a
  * preset name, never a time or a duration.
  *   - notify(member): what the chat does with an incoming message right now (chat-mute.ts effectiveNotify over the converged account-state
@@ -30,7 +30,8 @@ export interface ChatMutePorts {
   linked(): boolean;
   /** This account's aci (Note to Self's target), or null. */
   ownAci(): string | null;
-  chats(): Pick<Chats, 'members'>;
+  /** chats.ts listedMember: the ONE listed row a ref names, built alone (no other row titled, nothing sorted). */
+  chats(): Pick<Chats, 'listedMember'>;
   /** account-sync.ts emit(): local apply first, then one sealed own-device send. */
   emit(event: MuteSync): Promise<EmitResult>;
   now(): number;
@@ -49,7 +50,7 @@ export function createChatMute(ports: ChatMutePorts): ChatMute {
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work); queue = next.catch(() => undefined); return next; };
   const linked = () => { try { return ports.linked(); } catch { return false; } };
-  const listed = (ref: unknown): ChatMember | undefined => { if (!isRef(ref)) return undefined; try { return ports.chats().members().find((m) => m.row.ref === ref); } catch { return undefined; } };
+  const listed = (ref: unknown): ChatMember | undefined => { if (!isRef(ref)) return undefined; try { return ports.chats().listedMember(ref) ?? undefined; } catch { return undefined; } };
   /** The stored preference of `member`: null = never set (or the chat has no identity), 'unreadable' = the account state or the value could not be read. */
   function prefOf(store: Pick<DeviceStore, 'get'>, member: ChatMember): { pref: MutePref | null | 'unreadable'; stored: number } {
     const id = pinTarget(member, ports.ownAci());

@@ -51,18 +51,22 @@ async function openRowMenu(u, title) {
   return r;
 }
 
-test('MSGR-16.7 markup: Notifications is the FIRST row of Group details\' card, above Who can send; a button with a menu, and the row menu\'s item is distinct from the window-local sound mute', async () => {
+test('MSGR-16.7 markup: Notifications is the FIRST row of Group details, above Who can send but OUTSIDE the "Permissions" group; a button with a menu, and the row menu\'s item is distinct from the window-local sound mute', async () => {
   const html = await src('index.html');
-  const rules = html.slice(html.indexOf('<div id="group-rules"'));
-  const first = rules.indexOf('id="chat-notify-row"'), send = rules.indexOf('data-permission="sendMessages"');
-  assert.ok(first > 0 && first < send, 'Notifications precedes Who can send in the same card');
-  assert.match(rules.slice(first - 40, first + 330), /<button id="chat-notify-row" class="details-row chat-notify-row" type="button" aria-haspopup="menu" aria-controls="mute-menu"[^>]*hidden><span>Notifications<\/span><span id="chat-notify-value" class="details-value"><\/span>/);
+  const row = html.indexOf('id="chat-notify-row"'), title = html.indexOf('id="group-rules-title"'), rules = html.indexOf('<div id="group-rules"'), send = html.indexOf('data-permission="sendMessages"');
+  assert.ok(row > 0 && row < title && title < rules && rules < send, 'Notifications precedes the Permissions heading, its group and Who can send');
+  assert.match(html, /<div id="chat-notify-card" class="details-rows chat-notify-card"><button id="chat-notify-row" class="details-row chat-notify-row" type="button" aria-haspopup="menu" aria-controls="mute-menu"[^>]*hidden><span>Notifications<\/span><span id="chat-notify-value" class="details-value"><\/span><\/button><\/div>/,
+    'the FIRST and only row of its own card, so the Permissions group\'s accessible name never covers it');
   assert.match(html, /<div id="mute-menu" class="folder-menu timer-menu mute-menu" role="menu"/);
   assert.match(html, /<button id="row-menu-notify" class="folder-menu-item" type="button" role="menuitem"[^>]*hidden>/);
   assert.match(html, /id="row-menu-mute"[^>]*>Mute sounds until window closes</, 'MSGR-20.3\'s window-local item stays');
   assert.doesNotMatch(html, /No Mute row: desktop has no mute setting/, 'the stale comment is corrected');
   const css = await src('chat-mute.css');
   assert.match(css, /\.chat-row\[data-notify="muted"\] \.chat-row-time::after \{ content: " · Muted"; \}/);
+  const rowRule = css.match(/\.chat-notify-row \{[^}]*\}/)?.[0] ?? '';
+  assert.doesNotMatch(rowRule, /border(-bottom)?:/, 'the button reset keeps .details-row\'s bottom divider');
+  assert.match(rowRule, /border-top: 0; border-left: 0; border-right: 0;/);
+  assert.match(css, /\.chat-notify-card:has\(> \.chat-notify-row\[hidden\]\) \{ display: none; \}/, 'the empty card takes no space');
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|\d+px/, 'no new colour or pixel value: existing tokens only');
   const script = await src('chat-mute.js');
   assert.deepEqual([...new Set([...script.matchAll(/invoke\('([a-zA-Z.]+)'/g)].map((m) => m[1]))].sort(), ['chats.mute', 'chats.setMute']);
@@ -76,6 +80,7 @@ test('MSGR-16.7 row menu: a trusted click on "Mute notifications…" opens the m
     assert.equal(u.item.hidden, true, 'hidden until chats.mute has answered');
     const row = await openRowMenu(u, ALICE);
     assert.equal(u.item.textContent, 'Mute notifications…', 'main\'s label');
+    assert.deepEqual([u.item.getAttribute('aria-haspopup'), u.item.getAttribute('aria-controls')], ['menu', 'mute-menu'], 'it opens the preset menu');
     u.item.dispatch('click', { isTrusted: false });
     assert.deepEqual([u.menu.hidden, u.calls('chats.setMute').length], [true, 0], 'a script-made click opens nothing and sends nothing');
     await openRowMenu(u, ALICE);
@@ -94,6 +99,8 @@ test('MSGR-16.7 row menu: a trusted click on "Mute notifications…" opens the m
     u.menu.children[1].dispatch('click', { isTrusted: false });
     assert.equal(u.calls('chats.setMute').length, 0, 'an untrusted choice sends nothing');
     u.press(u.menu.children[1]);
+    // A direct chat is selected, so no chats.mute re-read follows the answer to wake the waiter (review nit 2): settle the bridge first.
+    await u.view.idle();
     await u.view.until(() => u.calls('chats.setMute').length === 1 && u.live.textContent !== '', 'the answer was announced');
     assert.deepEqual(u.calls('chats.setMute'), [{ ref: row.dataset.ref, preset: '1h', mentionsOnly: false }]);
     assert.equal(u.live.textContent, 'Notification setting saved.', 'main\'s sentence, not the script\'s');
@@ -102,12 +109,16 @@ test('MSGR-16.7 row menu: a trusted click on "Mute notifications…" opens the m
     assert.match(row.getAttribute('aria-label'), /, muted/, 'the accessible name says muted');
     await openRowMenu(u, ALICE);
     assert.equal(u.item.textContent, 'Unmute notifications');
+    assert.deepEqual([u.item.getAttribute('aria-haspopup'), u.item.getAttribute('aria-controls')], [null, null], 'a direct Unmute announces no submenu');
     u.press(u.item);
     await u.view.until(() => u.calls('chats.setMute').length === 2, 'one unmute');
+    assert.equal(u.menu.hidden, true, 'and opens none');
     assert.deepEqual(u.calls('chats.setMute').at(-1), { ref: row.dataset.ref, preset: 'off', mentionsOnly: false });
     await second(u.view);
     assert.equal(row.dataset.notify, 'all');
     assert.doesNotMatch(row.getAttribute('aria-label'), /muted/);
+    await openRowMenu(u, ALICE);
+    assert.deepEqual([u.item.textContent, u.item.getAttribute('aria-haspopup'), u.item.getAttribute('aria-controls')], ['Mute notifications…', 'menu', 'mute-menu'], 'unmuted again: the submenu is back');
   } finally { await f.cleanup(); }
 });
 
@@ -139,6 +150,23 @@ test('MSGR-16.7 group details: the Notifications row shows main\'s value for the
     await u.view.until(() => u.calls('chats.setMute').length === 2, 'a preset keeps mentions-only');
     assert.deepEqual(u.calls('chats.setMute').at(-1), { ref: group.dataset.ref, preset: '8h', mentionsOnly: true });
     await u.view.until(() => u.value.textContent.startsWith('Muted until '), 'a timed mute shows its end');
+  } finally { await f.cleanup(); }
+});
+
+test('MSGR-16.7 review nit 2: the 3 s chats.mute poll runs only while a GROUP is selected; a direct chat asks nothing on the timer', async () => {
+  const f = await messagesFixture({ notifications: true, aliceInGroup: true });
+  try {
+    const u = await ui(f);
+    u.view.row(ALICE).click();
+    await u.view.idle();
+    const before = u.calls('chats.mute').length;
+    await u.view.advance(10_000);
+    assert.equal(u.calls('chats.mute').length, before, 'a direct chat: no chats.mute on the poll (its answer would be thrown away)');
+    u.view.row(GROUP).click();
+    await u.view.until(() => !u.row.hidden, 'the group\'s Notifications row');
+    const shown = u.calls('chats.mute').length;
+    await u.view.advance(10_000);
+    assert.ok(u.calls('chats.mute').length >= shown + 3, 'a group: the poll still re-reads every 3 s (a timed mute\'s end, another computer\'s change)');
   } finally { await f.cleanup(); }
 });
 

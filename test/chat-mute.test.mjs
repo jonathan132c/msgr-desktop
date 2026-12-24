@@ -169,4 +169,15 @@ test('MSGR-16.7 AC1 fail closed: an off-schema stored value and an unreadable ac
     assert.equal(f.chatMute.notify(f.h.chats.members().find((m) => m.row.ref === ref)), 'muted', 'an unreadable account state alerts nobody');
   } finally { await f.cleanup(); }
 });
+test('MSGR-16.7 review nit 1: chats.mute and chats.setMute re-derive the ref through chats.listedMember (one row), never a whole members() rebuild', async () => {
+  const f = await messagesFixture({ notifications: true, countChats: true });
+  try {
+    const ref = await f.ref(GROUP);
+    f.muteReads.members = 0; f.muteReads.listedMember = 0;
+    assert.equal((await f.call('chats.mute', { ref })).found, true);
+    assert.equal((await setMute(f, ref, '1h')).state, 'applied');
+    assert.equal((await f.call('chats.mute', { ref: 'f'.repeat(32) })).found, false, 'an unlisted ref still reads as not found');
+    assert.deepEqual([f.muteReads.members, f.muteReads.listedMember], [0, 3]);
+  } finally { await f.cleanup(); }
+});
 async function rowOfAlice(f) { const s = await f.call('chats.status'); for (let index = 0; index < s.rows; index++) { const r = await f.call('chats.list', { index }); if (r.title === ALICE) return r; } throw new Error('no row'); }
