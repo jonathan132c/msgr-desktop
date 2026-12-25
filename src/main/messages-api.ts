@@ -165,7 +165,7 @@ export interface MessagePorts extends Pick<SyncPorts, 'context' | 'store' | 'fet
   /** MSGR-19.6-DESKTOP reaction-notify.ts reacted(): every decrypted 1:1 peer reaction that was not dropped, with applyPeerReaction()'s outcome (it decides whether to notify). */
   reactionNotify?(conversationId: string, senderAci: string, ownAci: string, doc: PeerReaction, outcome: 'applied' | 'unchanged'): void;
   /** MSGR-16.6-DESKTOP: one FRESH incoming message was recorded (record()'s `fresh !== 0`: never a duplicate, a deleted message, an edit, a reaction, typing or an imported history); message-notify.ts re-derives everything it shows from storage. Must not throw. */
-  messageNotify?(conversationId: string, authorAci: string, timestamp: number): void;
+  messageNotify?(conversationId: string, authorAci: string, timestamp: number, mentioned: boolean): void;
   /**
    * MSGR-23.7-DESKTOP story-reply.ts receivedStoryReaction(): a decrypted 1:1 reaction with `story: true`, never a reactions-table entry or a
    * reaction notification; `dropped` (also when absent) = `unsupported`. storyExcerpt(): the first line (or Photo / Video) of this account's OWN

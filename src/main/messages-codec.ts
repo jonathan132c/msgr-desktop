@@ -138,6 +138,15 @@ export const storyContextWire = Object.freeze({ 'text.storyContext': 'storyConte
 export const storyContextOptional = Object.freeze(['text.storyContext'] as const);
 export const reactionStoryWire = Object.freeze({ 'reaction.story': 'story' } as const);
 export const reactionStoryOptional = Object.freeze(['reaction.story'] as const);
+/**
+ * MSGR-16.7-DESKTOP: the text's optional `mentions`, the ACIs a GROUP text mentions (msgr-android docs/content-schema.md, MSGR-6.2-ANDROID;
+ * iOS MSGR-6.3-IOS the same; vector `text-mentions`). READ only (desktop never writes a mention: a named gap). The producer's rule: a
+ * `mentions` that is not an array of strings is DROPPED and the text still reads; here only lowercase-uuid entries are kept, deduplicated, at
+ * most maxMentions. It is a claim of the sender, never trusted alone: chat-mute.ts mentionsMe() decides from it for a GROUP envelope only.
+ */
+export const mentionsWire = Object.freeze({ 'text.mentions': 'mentions' } as const);
+export const mentionsOptional = Object.freeze(['text.mentions'] as const);
+export const maxMentions = 64;
 /** The story a text replies to: its author's aci and its content timestamp. */
 export type PeerStoryContext = Readonly<{ authorAci: string; timestamp: number }>;
 /**
@@ -162,6 +171,8 @@ import { profileKey } from './profile-codec.js';
 export type PeerText = Readonly<{ kind: 'text'; timestamp: number; body: string; expireTimerSeconds: number | null; quote?: PeerQuote; linkPreview?: PeerLinkPreview; profileKey?: string;
   /** MSGR-33.11-DESKTOP: present (true) only when the sender's text restated its screenshot requirement. */
   blockScreenshotters?: true;
+  /** MSGR-16.7-DESKTOP: the valid, deduplicated mentioned ACIs; present only when the document carried a readable, non-empty list. */
+  mentions?: readonly string[];
   /** MSGR-23.7-DESKTOP: present only when the text replies to a story (strict: exactly {authorAci lowercase uuid, timestamp integer}). */
   storyContext?: PeerStoryContext }>;
 /** MSGR-22.3-DESKTOP: `groupId` present only when the document names a group (a safe groupKey segment). */
@@ -359,6 +370,13 @@ export function encodeGroupDisband(groupId: string, timestamp: number): Buffer {
   return pad(Buffer.from(canonicalJson({ v: syncDocumentVersion, kind: groupDisbandKind, groupId, timestamp }), 'utf8'));
 }
 
+/** MSGR-16.7-DESKTOP: the readable mentions, or null (absent, not an array of strings: dropped; nothing valid left). */
+function readMentions(v: unknown): readonly string[] | null {
+  if (!Array.isArray(v) || !v.every((m) => typeof m === 'string')) return null;
+  const kept = [...new Set((v as string[]).filter(isLowerUuid))].slice(0, maxMentions);
+  return kept.length > 0 ? Object.freeze(kept) : null;
+}
+
 /** One decrypted, padded peer document, or null when it is not a v1 document at all (or a text / distribution that mistypes a field). */
 export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
   let value: unknown;
@@ -373,10 +391,10 @@ export function decodePeerDocument(padded: Uint8Array): PeerDocument | null {
     const linkPreview = value.linkPreview === undefined ? null : readLinkPreview(value.linkPreview);
     const key = profileKey(value.profileKey);
     // MSGR-23.7-DESKTOP: a present storyContext must be exactly {authorAci lowercase uuid, timestamp integer}, else the text is Unsupported WHOLE (the producer's rule).
-    const sc = value.storyContext;
+    const sc = value.storyContext, mentions = readMentions(value.mentions);
     if (sc !== undefined && !(isObject(sc) && isLowerUuid(sc.authorAci) && count(sc.timestamp))) return null;
     return Object.freeze({ kind: 'text', timestamp: value.timestamp, body: value.body, expireTimerSeconds: timer === undefined || timer === 0 ? null : timer,
-      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(key ? { profileKey: key } : {}),
+      ...(quote ? { quote } : {}), ...(linkPreview ? { linkPreview } : {}), ...(key ? { profileKey: key } : {}), ...(mentions ? { mentions } : {}),
       ...(sc !== undefined ? { storyContext: Object.freeze({ authorAci: (sc as { authorAci: string }).authorAci, timestamp: (sc as { timestamp: number }).timestamp }) } : {}),
       ...(value.blockScreenshotters === true ? { blockScreenshotters: true as const } : {}) });
   }

@@ -70,7 +70,7 @@ import { mayNavigate, mayRequest, permissionDecision, windowOpenAction,
   windowPreferences, type CapabilityHandlers } from './security.js';
 import { createQuoteAuthors } from './quotes.js';
 import { reactionsBoundary } from './reactions-boundary.js';
-import { composeNotifications } from './notification-compose.js'; // MSGR-16.6-DESKTOP: the ONE composition of OS notifications (reactions MSGR-19.6 + messages)
+import { composeNotifications } from './notification-compose.js'; import { composeChatMute } from './chat-mute-compose.js'; // MSGR-16.7-DESKTOP: chat mute (chat-mute-compose.ts). MSGR-16.6-DESKTOP: the ONE composition of OS notifications (reactions MSGR-19.6 + messages)
 import { surfaceWindow } from './call-ring.js';
 import { createPins } from './pins.js';
 import { pinsBoundary } from './pins-boundary.js';
@@ -281,7 +281,7 @@ function composeMessages(): Messages {
     attachments: () => attachments.sink(), receipts: () => receipts, safety: () => safety, previews: () => linkPreviews, stories: () => stories, groupDisband: () => groupDisband, groupJoins: () => groupJoins,
     learnedProfile: (aci, key) => profiles.learned(aci, key), calls: (aci, doc, sentAt) => call.received(aci, doc, sentAt),
     typing: (conversationId, aci, action, sentAt) => typing.received(conversationId, aci, action, sentAt),
-    reactionNotify: (conversationId, aci, own, doc, outcome) => notes.reactions.reacted(conversationId, aci, own, doc, outcome), messageNotify: (c, a, t) => notes.messages.received(c, a, t), screenshots: () => screenshots.port,
+    reactionNotify: (conversationId, aci, own, doc, outcome) => notes.reactions.reacted(conversationId, aci, own, doc, outcome), messageNotify: (c, a, t, m) => notes.messages.received(c, a, t, m), screenshots: () => screenshots.port,
     // MSGR-23.7-DESKTOP: a received story reaction is a system row (story-reply.ts); a reply to this account's own story stores that story's excerpt
     storyReaction: (conversationId, aci, own, doc) => receivedStoryReaction(search, (id) => chats.members().find((m) => m.id === id)?.row.title ?? '', conversationId, aci, own, doc, Date.now()),
     storyExcerpt: (timestamp) => { const s = ownStory(stories, ownAci(), Date.now(), timestamp); return s ? storyExcerpt(s) : ''; } });
@@ -411,7 +411,7 @@ const chatRequests = createChatRequests({ store: () => openStore, linked: () => 
 // given no network port, so no query can leave; the renderer reaches it only through search-boundary.ts. Disappearing
 // messages are excluded the moment their timer passes and purged by the MSGR-14.9-DESKTOP expiry scheduler below.
 const search = createMessageSearch({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', now: Date.now,
-  changed: () => voice.revalidateSoon() });
+  changed: () => { voice.revalidateSoon(); notes.historyChanged(); } }); // MSGR-11.291: a deleted message's notification closes (once per queue drain)
 export const voice = createVoicePlayback({
   allowed: () => !voiceSuspended && protection.revealAllowed(),
   target: (chatRef, messageRef) => findVoiceTarget(chats, search, attachments, chatBlock, chatRef, messageRef),
@@ -453,7 +453,7 @@ const privacy = createPrivacy({ store: () => openStore, linked: () => link.conte
 // (emit); Delete (this device only) purges this computer's copy behind a local tombstone and is given no sender at all.
 const chatActions = createChatActions({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync',
   ownAci: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' ? c.aci : null; }, chats: () => chats, search: () => search,
-  saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now, callHistory: () => callHistory });
+  saveDraft: (id, text, at) => mailbox.saveDraft(id, text, at), emit: (event) => accountSync.emit(event), now: Date.now, callHistory: () => callHistory }); const chatMute = composeChatMute({ store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', ownAci, chats: () => chats, emit: (event) => accountSync.emit(event), now: Date.now, applied: (ref) => notes.muted(ref) }); // MSGR-16.7-DESKTOP: chat mute / mentions-only (one muteSync, applied locally first; chat-mute-compose.ts)
 // Delete for me (MSGR-14.7-DESKTOP): the message re-derived from the listed chat's encrypted history, removed here through the
 // account-state deleteSync reducer (applied locally first) and sealed to this account's other devices only; never to the peer.
 const messageDeletes = createMessageDeletes({ ready: () => { const c = link.context(); return c.state === 'ready-for-initial-sync' && openStore ? { ownAci: c.aci, store: openStore } : null; },
@@ -530,7 +530,7 @@ const pins = createPins({ members: () => chats.members(), lane: () => messages.p
 // OS notifications (notification-compose.ts is the ONE composition, shared with the test harness): reactions (MSGR-19.6-DESKTOP: window unfocused = ONE
 // main-process OS Notification, no renderer permission, focused = ONE pending in-window toast) and messages (MSGR-16.6-DESKTOP: private, grouped by chat, generic while locked).
 const notes = composeNotifications({ platform: () => process.platform, Notification: Notification as never, chats: () => chats, search: () => search, store: () => openStore,
-  attachmentKind: (ref) => (openStore ? attachmentKind(openStore, ref) : null), redacted: (member) => screenshots.redactedMember(member), appLocked: () => appLock.locked(), locked: () => protection.reasons().locked,
+  attachmentKind: (ref) => (openStore ? attachmentKind(openStore, ref) : null), redacted: (member) => screenshots.redactedMember(member), chatNotify: (member) => chatMute.notify(member), appLocked: () => appLock.locked(), locked: () => protection.reasons().locked,
   messages: () => messages, receipts: () => receipts, timer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return () => clearTimeout(t); }, now: Date.now, surface: () => surfaceWindow(mainWindow, () => void openWindow()),
   focused: () => mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused() }); const background = composeBackground({ electron: { app, Tray, Menu, nativeImage, nativeTheme } as never, platform: process.platform, packaged: app.isPackaged, store: () => openStore, linked: () => link.context().state === 'ready-for-initial-sync', chats: () => chats, windowOpen: () => mainWindow !== null && !mainWindow.isDestroyed(), openWindow: () => surfaceWindow(mainWindow, () => void openWindow()), iconPath: appIconPath });
 // A disbanded group (MSGR-33.14-DESKTOP): ONE wipe routine (group-wipe.ts) and the groupDisband hint + any group-route 404 that trigger it (group-disband.ts).
@@ -626,7 +626,7 @@ void app.whenReady().then(async () => {
   serveCapabilities(Object.freeze({ ...nativeBoundary, ...updateBoundary(updater), ...linkBoundary(linkFlow),
     ...diagnosticsHandlers, ...unlinkBoundary({ context: () => link.context(), unlink: unlinkService,
       pendingRevocation: () => readPendingRevocation(profileDir).then((pending) => pending !== null) }), ...idleBoundary(() => idle),
-    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing, () => safety, () => profiles, () => screenshots.lockedMember, () => screenshots.redactedMember),
+    ...deliveryBoundary(() => delivery), ...syncBoundary(() => initialSync), ...chatsBoundary(() => chats, Date.now, () => profiles.revision(), () => typing, () => safety, () => profiles, () => screenshots.lockedMember, () => screenshots.redactedMember, () => chatMute.notify),
     ...profileView, ...callHistoryBoundary(() => callHistory), ...callBoundary(() => call, (ref) => profileView['profiles.view']({ ref, index: -1 }), call.windows, () => call.shares), // MSGR-15.12-DESKTOP: the screen share's listing. MSGR-15.9-DESKTOP: the peer as profiles.view shows the row; MSGR-15.11: and the call window's word / actions
     ...profileEditBoundary(() => profileEdit), ...groupsBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groups : null)),
     ...groupMembersBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupMembers : null)), ...groupInviteBoundary(() => (link.context().state === 'ready-for-initial-sync' ? groupInvites : null), () => (link.context().state === 'ready-for-initial-sync' ? groupJoins : null)),
@@ -636,7 +636,7 @@ void app.whenReady().then(async () => {
     ...chatRequestsBoundary(() => chatRequests), ...chatFoldersBoundary(() => chatFolders), ...messagesBoundary(() => messages, notes.receipts(() => receipts)),
     ...typingBoundary(() => typing, screenshots.lock.lockedRef),...attachmentsBoundary(() => attachments, () => protection, screenshots.lockedMessage), ...safetyBoundary(() => safety),
     ...voiceBoundary(() => voice, screenshots.lockedRef), ...voiceRecordBoundary(voiceRecorder), ...callDevicesBoundary(callDevices, () => mainWindow?.isFocused() === true || call.windows.current()?.isFocused() === true, () => mainWindow?.isFocused() === true),
-    ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions),
+    ...onboardingBoundary(() => onboarding), ...chatActionsBoundary(() => chatActions), ...chatMute.boundary,
     'chats.disbandAllowed': ({ ref }) => ({ schemaVersion: 1, done: conversationDisbands.allowed(ref) }),
     'chats.disband': async ({ ref }) => ({ schemaVersion: 1, done: await conversationDisbands.disband(ref) }),
     // MSGR-14.15-DESKTOP: a re-derived, allowed message link goes to the OS default browser, never into this window.

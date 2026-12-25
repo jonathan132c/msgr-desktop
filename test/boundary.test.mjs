@@ -48,6 +48,7 @@ import { privacyBoundary } from '../dist/main/privacy-boundary.js';
 import { notifyBoundary } from '../dist/main/notify-boundary.js';
 import { composeNotifications } from '../dist/main/notification-compose.js'; // MSGR-16.6-DESKTOP
 import { backgroundBoundary } from '../dist/main/background-boundary.js'; // MSGR-16.8-DESKTOP
+import { chatMuteBoundary } from '../dist/main/chat-mute-boundary.js'; // MSGR-16.7-DESKTOP
 import { callBoundary } from '../dist/main/call-boundary.js';
 import { profileBoundary } from '../dist/main/profile-boundary.js';
 import { profileEditBoundary } from '../dist/main/profile-edit-boundary.js';
@@ -328,6 +329,15 @@ test('MSGR-14.9-DESKTOP: on an unlinked computer chats.timer finds nothing, a se
   await assert.rejects(call('chats.timer', { ref: 'nope' }), /capability refused/);
 });
 
+test('MSGR-16.7-DESKTOP: with no mute service chats.mute finds nothing (wholly empty), chats.setMute is done: false / unavailable with no sentence, a non-preset or a malformed ref refuses whole', async () => {
+  const entry = 'file:///app/dist/renderer/index.html', ref = 'a'.repeat(32);
+  const call = (channel, payload) => dispatchCapability(chatMuteBoundary(() => null, () => 0), { senderUrl: entry, entrypoint: entry, channel, payload });
+  assert.deepEqual(await call('chats.mute', { ref }), { schemaVersion: 1, found: false, kind: '', state: 'off', mentionsOnly: false, mentionsAllowed: false, settable: false, label: '', value: '', presets: '', presetLabels: '' });
+  assert.deepEqual(await call('chats.setMute', { ref, preset: '1h', mentionsOnly: false }), { schemaVersion: 1, done: false, state: 'unavailable', announcement: '' });
+  await assert.rejects(call('chats.setMute', { ref, preset: '2h', mentionsOnly: false }), /capability refused/);
+  await assert.rejects(call('chats.mute', { ref: 'nope' }), /capability refused/);
+});
+
 test('the native boundary module exports only its capability handler table, holding the native-seam channel', () => {
   assert.deepEqual(Object.keys(boundaryModule), ['nativeBoundary']);
   // The diagnostics consent pair (MSGR-16.15-DESKTOP, diagnostics.ts), the update capabilities (MSGR-16.17-DESKTOP,
@@ -360,6 +370,7 @@ test('the boundary tables and inline disband handlers cover the capability regis
     appLockBoundary(() => { throw new Error('no lock'); }, () => 'touch-id'), // MSGR-16.2-DESKTOP: lock.status / lock.now / lock.unlock / lock.set
     notificationsHandlers, // MSGR-16.6-DESKTOP: notifications.status / notifications.set
     backgroundBoundary(() => null, () => 'linux'), // MSGR-16.8-DESKTOP: background.status / background.set (no presence composed: unavailable, both OFF)
+    chatMuteBoundary(() => null, () => 0), // MSGR-16.7-DESKTOP: chats.mute / chats.setMute (no service composed: nothing found, nothing set)
     storyPickHandlers, // MSGR-23.21-DESKTOP: stories.pickMedia / mediaPreview / dropMedia (story-media-pick.ts)
     storyViewerHandlers].map((table) => Object.keys(table)); // MSGR-23.13-DESKTOP: the story viewer
   const main = await readFile(new URL('../src/main/main.ts', import.meta.url), 'utf8');

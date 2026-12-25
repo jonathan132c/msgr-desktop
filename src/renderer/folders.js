@@ -75,8 +75,9 @@
   act.block = by('row-menu-block');
   act.disband = by('row-menu-disband');
   act.mute = by('row-menu-mute');
+  act.notify = by('row-menu-notify'); // MSGR-16.7-DESKTOP: chat-mute.js labels, shows and handles it (a notification mute, not this window's sound mute)
   const actions = rowActions && act.pin && act.read && act.window && act.remove && chatBox && chatName && chatCancel && chatOk
-    ? [act.pin, ...(act.mute ? [act.mute] : []), act.read, act.window, ...(act.block ? [act.block] : []), act.remove, ...(act.disband ? [act.disband] : [])] : [];
+    ? [act.pin, ...(act.mute ? [act.mute] : []), ...(act.notify ? [act.notify] : []), act.read, act.window, ...(act.block ? [act.block] : []), act.remove, ...(act.disband ? [act.disband] : [])] : [];
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const count = (n, max) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
@@ -470,6 +471,7 @@
     if (!b || b.disabled || b.hidden || ref === null) return;
     if (b === act.mute && event.isTrusted !== true) return;
     closeMenu(rowMenu, false);
+    if (b === act.notify) return; // MSGR-16.7-DESKTOP: chat-mute.js opened its mute menu (or sent its one unmute) from the item's own click
     if (b === act.block) return; // MSGR-15.7-DESKTOP: block.js opened its confirm from the item's own click (before this bubbled here)
     if (b === act.remove || b === act.disband) askChatDelete(ref, opener, b === act.disband); else void chatAction(b, ref);
   });
