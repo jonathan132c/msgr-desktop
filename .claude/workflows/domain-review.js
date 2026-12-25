@@ -30,59 +30,136 @@ agent = async function modelFallback(prompt, opts = {}) {
 // Domains generated from the project's subsystems — each reviews only its own paths.
 const DOMAINS = [
   {
-    "key": "electron-security-kernel",
+    "key": "electron-security",
     "paths": [
       "src/main/security.ts",
       "src/main/main.ts",
       "src/main/*-security.ts",
       "src/main/*-boundary.ts",
-      "src/main/native-boundary.ts",
+      "src/main/diagnostics*.ts",
       "src/preload/",
       "src/renderer/index.html",
       "test/security.test.mjs",
+      "test/diagnostics*.test.mjs",
       "test/capabilities.test.mjs"
     ],
-    "desc": "Electron hardening and the renderer trust boundary: windowPreferences, navigation/request/permission denial, the frozen preload bridge, the typed capability registry + dispatchCapability, and the renderer CSP."
+    "desc": "Security kernel and renderer authority boundary: windowPreferences, navigation/request/permission denial, the frozen preload bridge, the capability registry + dispatchCapability, CSP, and private diagnostics."
   },
   {
-    "key": "main-process-protocol-and-storage",
+    "key": "protocol-and-storage",
     "paths": [
-      "src/main/",
-      "test/"
+      "src/main/link-native.ts",
+      "src/main/link-codec.ts",
+      "src/main/link-ports.ts",
+      "src/main/provisioning.ts",
+      "src/main/prekeys.ts",
+      "src/main/prekey-ports.ts",
+      "src/main/device-store.ts",
+      "src/main/secret-store.ts",
+      "src/main/identity-adapter.ts",
+      "src/main/unlink*.ts",
+      "src/main/idle-expiry.ts",
+      "src/main/wipe.ts",
+      "src/main/history-*.ts",
+      "src/main/safety-numbers.ts",
+      "docs/adr/"
     ],
-    "desc": "Main-process messaging core: linking/unlinking/idle wipe, encrypted device store and secret store, libsignal sessions and prekeys, delivery socket and outbox, initial/account/history sync, messages, attachments, media worker, search, privacy, stories, groups, diagnostics and signed updates."
+    "desc": "Main-process native crypto and persistence: libsignal adapter, device linking/provisioning, prekeys, encrypted device store, OS secret store, unlink/idle wipe, history transfer import."
+  },
+  {
+    "key": "messaging-and-sync",
+    "paths": [
+      "src/main/delivery*.ts",
+      "src/main/outbox.ts",
+      "src/main/sync*.ts",
+      "src/main/account-sync*.ts",
+      "src/main/messages*.ts",
+      "src/main/message-*.ts",
+      "src/main/receipts.ts",
+      "src/main/typing.ts",
+      "src/main/reactions.ts",
+      "src/main/pins.ts",
+      "src/main/quotes.ts",
+      "src/main/disappearing.ts",
+      "src/main/chat*.ts",
+      "src/main/search*.ts",
+      "src/main/privacy*.ts",
+      "src/main/groups*.ts",
+      "src/main/group-*.ts",
+      "src/main/stories*.ts",
+      "src/main/story-*.ts",
+      "src/main/profile*.ts",
+      "src/main/username*.ts",
+      "src/main/nickname*.ts"
+    ],
+    "desc": "Delivery socket/outbox, own-device initial and account-state sync, 1:1 and group messaging, receipts, typing, edits, deletes, reactions, pins, quotes, disappearing messages, chats, search, privacy and stories in the main process."
+  },
+  {
+    "key": "media-and-calls",
+    "paths": [
+      "src/main/media-*.ts",
+      "src/main/image-*.ts",
+      "src/main/attachment*.ts",
+      "src/main/link-preview*.ts",
+      "src/main/links.ts",
+      "src/main/voice-*.ts",
+      "src/main/call*.ts",
+      "src/main/story-video*.ts",
+      "src/main/screenshot-*.ts",
+      "src/preload/*-media.cjs",
+      "src/renderer/*-media.js",
+      "src/renderer/*-media.html"
+    ],
+    "desc": "Isolated media worker (image/GIF sanitize, decode, link-preview HTML parse), media protection, attachments, voice notes/recording, story video and 1:1 voice calls with their sandboxed media hosts."
   },
   {
     "key": "renderer-ui",
     "paths": [
-      "src/renderer/",
-      "src/assets/",
-      "test/layout/",
-      "test/*-ui.test.mjs"
+      "src/renderer/*.js",
+      "src/renderer/*.css",
+      "src/renderer/sounds/",
+      "scripts/copy-ui.mjs",
+      "test/*-ui.test.mjs",
+      "test/layout/"
     ],
-    "desc": "Authority-free static renderer: workspace, chat list, transcript, composer, settings, viewer, voice, stories and toasts, talking only through window.msgr.invoke with opaque refs."
+    "desc": "Authority-free renderer scripts and styles (chat list, transcript, composer, settings, viewer, stories, calls UI) that talk only through window.msgr.invoke."
+  },
+  {
+    "key": "updater-and-release",
+    "paths": [
+      "src/main/update*.ts",
+      "src/main/updater.ts",
+      "src/main/release-config.ts",
+      "scripts/installer.mjs",
+      "scripts/release-config.mjs",
+      "scripts/server-config.mjs",
+      "scripts/licenses.mjs",
+      "scripts/release-notes.mjs",
+      "release-notes.json"
+    ],
+    "desc": "Signed update manifest, updater state machine, release/server config, installers, license and release-notes generation."
   },
   {
     "key": "design-tokens",
     "paths": [
-      "design/tokens/",
-      "design/exports/",
+      "design/",
       "scripts/render-tokens.mjs",
       "scripts/import-tokens.mjs",
-      "src/renderer/tokens.css"
+      "src/renderer/tokens.css",
+      "test/design-tokens.test.mjs"
     ],
-    "desc": "Versioned platform-neutral MSGR token artifact derived from verbatim board exports, and the generated renderer theme (tokens.css)."
+    "desc": "Shared MSGR design token artifact, board exports and the generated renderer theme."
   },
   {
     "key": "wire-contracts",
     "paths": [
       "contracts/",
-      "docs/content-schema.md",
       "scripts/*-contract-receipts.mjs",
       "scripts/contract-receipt-helpers.mjs",
-      "test/fixtures/contracts/"
+      "test/fixtures/contracts/",
+      "docs/content-schema.md"
     ],
-    "desc": "Cross-repo wire contract proposals (contracts/*.yaml), the content schema transcribed from producer repos, and the contract_gate.py receipt collectors and their retained receipts."
+    "desc": "Cross-repo wire contract proposals, content schema and their pinned receipts."
   },
   {
     "key": "retained-evidence",
@@ -90,48 +167,43 @@ const DOMAINS = [
       "test/evidence-dir.mjs",
       "scripts/source-evidence.mjs",
       "scripts/evidence-prune.mjs",
+      "scripts/search-bench.mjs",
       ".github/workflows/evidence-prune.yml",
       "test/probe/",
-      "test/perf/",
       "test/fixtures/",
-      "scripts/search-bench.mjs"
+      "test/perf/"
     ],
-    "desc": "Digest-bound, write-once retained evidence sets (probe, layout, voice-notes, profile, transcript, messages, search bench) and their heal/prune machinery."
+    "desc": "Digest-bound, write-once retained evidence: producers, the source-evidence heal phase, benches and the weekly deletions-only prune."
   },
   {
-    "key": "toolchain-build-release",
+    "key": "toolchain-and-ci",
     "paths": [
       "package.json",
       "package-lock.json",
       "tsconfig.json",
       ".gitignore",
-      "scripts/copy-ui.mjs",
+      ".gitattributes",
       "scripts/check-syntax.mjs",
-      "scripts/release-config.mjs",
-      "scripts/server-config.mjs",
-      "scripts/licenses.mjs",
-      "scripts/release-notes.mjs",
-      "scripts/installer.mjs",
-      "release-notes.json",
-      "build/",
+      "scripts/coverage*.mjs",
       "tools/node-test.mjs",
-      ".github/workflows/",
-      "coverage-floors.json"
+      "coverage-floors.json",
+      ".github/workflows/claude-quality-gate.yml",
+      ".github/workflows/nightly.yml",
+      ".claude/gate-plan.json"
     ],
-    "desc": "Pinned toolchain, build pipeline (tsc + copy/config/licenses/release-notes steps), test runner, CI workflows and signed per-OS installers."
+    "desc": "Package manifest, pinned toolchain, TS config, lint script, test runner, coverage floors and CI workflows (every change is a gate change)."
   },
   {
-    "key": "product-spec-docs",
+    "key": "product-spec",
     "paths": [
       "docs/product/",
-      "docs/adr/",
+      "README.md",
+      "docs/manual-tests.md",
       "docs/signal-blueprint.md",
       "docs/third-party.md",
-      "docs/manual-tests.md",
-      "docs/in-app-toasts.md",
-      "README.md"
+      "docs/in-app-toasts.md"
     ],
-    "desc": "Desktop product spec, coverage table, epic drafts, ADRs and README; must match the MSGR board and never describe planned features as built."
+    "desc": "Desktop product spec, coverage table and epic drafts that must match the MSGR board and non-goals."
   }
 ];
 

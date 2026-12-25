@@ -562,9 +562,12 @@ Run `/quality-gate` to run the full gate automatically.
 - the `desktop-shell-engineer` agent — Use when implementing an MSGR ticket or any code change in the desktop shell — main process, renderer, copy script, or tests.
 - the `electron-security-reviewer` agent — Use when a change touches src/main/, test/security.test.mjs, or the renderer CSP — any diff that could widen renderer, navigation, or request authority.
 - the `product-spec-auditor` agent — Use when editing docs/product/ or README.md, or when checking that the desktop spec, coverage table and epic drafts still match the MSGR board and the stated non-goals.
+- the `retained-evidence-reviewer` agent — Use when a diff touches test/evidence-dir.mjs, scripts/source-evidence.mjs, scripts/evidence-prune.mjs, scripts/search-bench.mjs, .github/workflows/evidence-prune.yml, or any retained/ or reports/ set under test/ — any change to how evidence is written, digested, regenerated, healed or pruned.
 - the `toolchain-reviewer` agent — Use when a diff touches package.json, package-lock.json, tsconfig.json, or .gitignore — every change there is a gate change.
 - the `wire-contract-reviewer` agent — Use when a diff touches contracts/*.yaml, any scripts/*-contract-receipts.mjs, or test/fixtures/contracts/ — cross-repo wire contract proposals and their pinned contract_gate.py receipts.
-- the `retained-evidence-reviewer` agent — Use when a diff touches test/evidence-dir.mjs, scripts/source-evidence.mjs, scripts/evidence-prune.mjs, scripts/search-bench.mjs, .github/workflows/evidence-prune.yml, or any retained/ or reports/ set under test/ — any change to how evidence is written, digested, regenerated, healed or pruned.
+- the `messaging-sync-reviewer` agent — Use when a diff touches main-process messaging or sync — delivery socket, outbox, sync/account-sync, messages, receipts, typing, reactions, pins, quotes, disappearing messages, chats, search, privacy, groups, stories, or profile state.
+- the `media-worker-reviewer` agent — Use when a diff touches media handling — the media worker, image/GIF sanitize, decode, link previews, attachments, voice notes, calls, story video, or their preload/renderer media hosts.
+- the `updater-release-reviewer` agent — Use when a diff touches the updater or release pipeline — src/main/update*.ts, updater.ts, release-config, installer/licenses/release-notes scripts, or release-notes.json.
 
 ## Custom Workflows
 - `/domain-review` — Review the current diff across msgr-desktop's domains, adversarially verify each finding, then run the quality gate.
