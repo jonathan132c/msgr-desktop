@@ -1,0 +1,282 @@
+# Signed release matrix and publication gate (MSGR-16.14-DESKTOP). Not the generated PR gate (claude-quality-gate.yml): a separate file with no gantry markers.
+# package      one native runner per installer target (scripts/installer.mjs, the MSGR-16.17-DESKTOP runner): signs, packages and verifies with the vendor tools; the
+#              signing IDENTIFIERS (never key material) and the operator's release configuration come from the protected `release` environment's secrets.
+# release-check the SAME target's exact artifact, evidence and signed update manifest on a native runner: `npm run release:check` re-derives the artifact digest,
+#              commit, version, build, signing identity, updater trust/feed and native module and re-runs the OS verification tools. Its nonzero exit fails the job.
+# release-gate  the whole release (every target, attended obligations, certification records, threshold approvals): `npm run release:check -- --aggregate`.
+# publish       needs release-check AND release-gate, re-checks the exact files it uploads and uploads only those. In this build the certification records and
+#              threshold approvals are empty, so the gate can never pass and nothing is published until MSGR-16.14-DESKTOP's attended work is recorded.
+# There is no `if:`, continue-on-error, `|| true`, `;`, `&` or multi-line run anywhere in this file: no route skips or ignores the gate (test/release-workflow.test.mjs).
+# MSGR_RELEASE_POLICY (msgr-release-policy/1: the trusted evidence issuers) comes only from a protected secret, never from the repository.
+# Every release:check step (per target AND both aggregate steps) binds every signing identifier: the aggregate re-derives every target's identifier
+# shapes, so a step without them reads signing-identity-absent for every target and could never pass (test/release-workflow.test.mjs pins it).
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release tag whose release receives the checked artifacts'
+        required: true
+        type: string
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Package ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    environment: release
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            runner: macos-14
+            ext: dmg
+            evidence_secret: MSGR_EVIDENCE_DARWIN_ARM64_B64
+            manifest_secret: MSGR_MANIFEST_DARWIN_ARM64_B64
+          - target: darwin-x64
+            runner: macos-13
+            ext: dmg
+            evidence_secret: MSGR_EVIDENCE_DARWIN_X64_B64
+            manifest_secret: MSGR_MANIFEST_DARWIN_X64_B64
+          - target: win32-x64
+            runner: windows-latest
+            ext: exe
+            evidence_secret: MSGR_EVIDENCE_WIN32_X64_B64
+            manifest_secret: MSGR_MANIFEST_WIN32_X64_B64
+          - target: win32-arm64
+            runner: windows-11-arm
+            ext: exe
+            evidence_secret: MSGR_EVIDENCE_WIN32_ARM64_B64
+            manifest_secret: MSGR_MANIFEST_WIN32_ARM64_B64
+          - target: linux-x64
+            runner: ubuntu-22.04
+            ext: deb
+            evidence_secret: MSGR_EVIDENCE_LINUX_X64_B64
+            manifest_secret: MSGR_MANIFEST_LINUX_X64_B64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        shell: bash
+        run: npm ci --ignore-scripts
+      - name: Electron runtime
+        shell: bash
+        run: node node_modules/electron/install.js
+      - name: Release configuration
+        shell: bash
+        env:
+          RELEASE_CONFIG_B64: ${{ secrets.MSGR_RELEASE_CONFIG_B64 }}
+        run: printf '%s' "$RELEASE_CONFIG_B64" | base64 --decode > "$RUNNER_TEMP/release-config.json"
+      - name: Installer
+        shell: bash
+        env:
+          MSGR_RELEASE_CONFIG: ${{ runner.temp }}/release-config.json
+          MSGR_MAC_SIGN_IDENTITY: ${{ secrets.MSGR_MAC_SIGN_IDENTITY }}
+          MSGR_MAC_NOTARY_PROFILE: ${{ secrets.MSGR_MAC_NOTARY_PROFILE }}
+          MSGR_APP_ID: ${{ secrets.MSGR_APP_ID }}
+          MSGR_WIN_CERT_SHA1: ${{ secrets.MSGR_WIN_CERT_SHA1 }}
+          MSGR_WIN_TIMESTAMP_URL: ${{ secrets.MSGR_WIN_TIMESTAMP_URL }}
+          MSGR_DEB_SIGN_KEYID: ${{ secrets.MSGR_DEB_SIGN_KEYID }}
+          MSGR_DEB_MAINTAINER: ${{ secrets.MSGR_DEB_MAINTAINER }}
+        run: npm run installer -- ${{ matrix.target }}
+      - name: Signed evidence
+        shell: bash
+        env:
+          EVIDENCE_B64: ${{ secrets[matrix.evidence_secret] }}
+        run: printf '%s' "$EVIDENCE_B64" | base64 --decode > "out/installer/${{ matrix.target }}-evidence.signed.json"
+      - name: Signed update manifest
+        shell: bash
+        env:
+          MANIFEST_B64: ${{ secrets[matrix.manifest_secret] }}
+        run: printf '%s' "$MANIFEST_B64" | base64 --decode > "out/installer/${{ matrix.target }}-update-manifest.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            out/installer/messenger-desktop-*-${{ matrix.target }}.${{ matrix.ext }}
+            out/installer/${{ matrix.target }}-evidence.signed.json
+            out/installer/${{ matrix.target }}-update-manifest.json
+
+  release-check:
+    name: Release check ${{ matrix.target }}
+    needs: [package]
+    runs-on: ${{ matrix.runner }}
+    environment: release
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            runner: macos-14
+            ext: dmg
+          - target: darwin-x64
+            runner: macos-13
+            ext: dmg
+          - target: win32-x64
+            runner: windows-latest
+            ext: exe
+          - target: win32-arm64
+            runner: windows-11-arm
+            ext: exe
+          - target: linux-x64
+            runner: ubuntu-22.04
+            ext: deb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        shell: bash
+        run: npm ci --ignore-scripts
+      - name: Release configuration
+        shell: bash
+        env:
+          RELEASE_CONFIG_B64: ${{ secrets.MSGR_RELEASE_CONFIG_B64 }}
+        run: printf '%s' "$RELEASE_CONFIG_B64" | base64 --decode > "$RUNNER_TEMP/release-config.json"
+      - name: Build
+        shell: bash
+        env:
+          MSGR_RELEASE_CONFIG: ${{ runner.temp }}/release-config.json
+        run: npm run build
+      - name: Release policy
+        shell: bash
+        env:
+          RELEASE_POLICY_B64: ${{ secrets.MSGR_RELEASE_POLICY_B64 }}
+        run: printf '%s' "$RELEASE_POLICY_B64" | base64 --decode > "$RUNNER_TEMP/release-policy.json"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist-artifacts/${{ matrix.target }}
+      - name: Release check
+        shell: bash
+        env:
+          MSGR_RELEASE_POLICY: ${{ runner.temp }}/release-policy.json
+          MSGR_MAC_SIGN_IDENTITY: ${{ secrets.MSGR_MAC_SIGN_IDENTITY }}
+          MSGR_MAC_NOTARY_PROFILE: ${{ secrets.MSGR_MAC_NOTARY_PROFILE }}
+          MSGR_APP_ID: ${{ secrets.MSGR_APP_ID }}
+          MSGR_WIN_CERT_SHA1: ${{ secrets.MSGR_WIN_CERT_SHA1 }}
+          MSGR_WIN_TIMESTAMP_URL: ${{ secrets.MSGR_WIN_TIMESTAMP_URL }}
+          MSGR_DEB_SIGN_KEYID: ${{ secrets.MSGR_DEB_SIGN_KEYID }}
+          MSGR_DEB_MAINTAINER: ${{ secrets.MSGR_DEB_MAINTAINER }}
+        run: npm run release:check -- --target ${{ matrix.target }} --artifact dist-artifacts/${{ matrix.target }}/messenger-desktop-*-${{ matrix.target }}.${{ matrix.ext }} --evidence dist-artifacts/${{ matrix.target }}/${{ matrix.target }}-evidence.signed.json --manifest dist-artifacts/${{ matrix.target }}/${{ matrix.target }}-update-manifest.json
+
+  release-gate:
+    name: Release gate
+    needs: [release-check]
+    runs-on: ubuntu-22.04
+    environment: release
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        shell: bash
+        run: npm ci --ignore-scripts
+      - name: Release configuration
+        shell: bash
+        env:
+          RELEASE_CONFIG_B64: ${{ secrets.MSGR_RELEASE_CONFIG_B64 }}
+        run: printf '%s' "$RELEASE_CONFIG_B64" | base64 --decode > "$RUNNER_TEMP/release-config.json"
+      - name: Build
+        shell: bash
+        env:
+          MSGR_RELEASE_CONFIG: ${{ runner.temp }}/release-config.json
+        run: npm run build
+      - name: Release policy
+        shell: bash
+        env:
+          RELEASE_POLICY_B64: ${{ secrets.MSGR_RELEASE_POLICY_B64 }}
+        run: printf '%s' "$RELEASE_POLICY_B64" | base64 --decode > "$RUNNER_TEMP/release-policy.json"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-*'
+          path: dist-artifacts
+      - name: Release gate
+        shell: bash
+        env:
+          MSGR_RELEASE_POLICY: ${{ runner.temp }}/release-policy.json
+          MSGR_MAC_SIGN_IDENTITY: ${{ secrets.MSGR_MAC_SIGN_IDENTITY }}
+          MSGR_MAC_NOTARY_PROFILE: ${{ secrets.MSGR_MAC_NOTARY_PROFILE }}
+          MSGR_APP_ID: ${{ secrets.MSGR_APP_ID }}
+          MSGR_WIN_CERT_SHA1: ${{ secrets.MSGR_WIN_CERT_SHA1 }}
+          MSGR_WIN_TIMESTAMP_URL: ${{ secrets.MSGR_WIN_TIMESTAMP_URL }}
+          MSGR_DEB_SIGN_KEYID: ${{ secrets.MSGR_DEB_SIGN_KEYID }}
+          MSGR_DEB_MAINTAINER: ${{ secrets.MSGR_DEB_MAINTAINER }}
+        run: npm run release:check -- --aggregate --artifacts dist-artifacts
+
+  publish:
+    name: Publish
+    needs: [release-check, release-gate]
+    runs-on: ubuntu-22.04
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        shell: bash
+        run: npm ci --ignore-scripts
+      - name: Release configuration
+        shell: bash
+        env:
+          RELEASE_CONFIG_B64: ${{ secrets.MSGR_RELEASE_CONFIG_B64 }}
+        run: printf '%s' "$RELEASE_CONFIG_B64" | base64 --decode > "$RUNNER_TEMP/release-config.json"
+      - name: Build
+        shell: bash
+        env:
+          MSGR_RELEASE_CONFIG: ${{ runner.temp }}/release-config.json
+        run: npm run build
+      - name: Release policy
+        shell: bash
+        env:
+          RELEASE_POLICY_B64: ${{ secrets.MSGR_RELEASE_POLICY_B64 }}
+        run: printf '%s' "$RELEASE_POLICY_B64" | base64 --decode > "$RUNNER_TEMP/release-policy.json"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-*'
+          path: dist-artifacts
+      - name: Re-check the exact files to upload
+        shell: bash
+        env:
+          MSGR_RELEASE_POLICY: ${{ runner.temp }}/release-policy.json
+          MSGR_MAC_SIGN_IDENTITY: ${{ secrets.MSGR_MAC_SIGN_IDENTITY }}
+          MSGR_MAC_NOTARY_PROFILE: ${{ secrets.MSGR_MAC_NOTARY_PROFILE }}
+          MSGR_APP_ID: ${{ secrets.MSGR_APP_ID }}
+          MSGR_WIN_CERT_SHA1: ${{ secrets.MSGR_WIN_CERT_SHA1 }}
+          MSGR_WIN_TIMESTAMP_URL: ${{ secrets.MSGR_WIN_TIMESTAMP_URL }}
+          MSGR_DEB_SIGN_KEYID: ${{ secrets.MSGR_DEB_SIGN_KEYID }}
+          MSGR_DEB_MAINTAINER: ${{ secrets.MSGR_DEB_MAINTAINER }}
+        run: npm run release:check -- --aggregate --artifacts dist-artifacts
+      - name: Upload the checked artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: gh release upload "$RELEASE_TAG" dist-artifacts/*/messenger-desktop-*

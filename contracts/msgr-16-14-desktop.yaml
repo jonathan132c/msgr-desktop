@@ -1,0 +1,183 @@
+key: MSGR-16.14-DESKTOP
+provenance:
+  source: input/desktop-2026-10-23/original-spec.md
+  sourceLines:
+  - 'line 22: Signed installers per OS.'
+  ownershipMap: input/desktop-2026-10-23/coverage.md
+  ownershipLines:
+  - 'line 75 (MSGR-16.14-DESKTOP): distribution, native module packaging, platform signing.'
+  ownershipNote: this ticket owns the CI packaging matrix and the fail-closed release gate
+releaseGate:
+  readiness: src/main/release-readiness.ts
+  evidence: src/main/release-evidence.ts
+  decision: src/main/release-gate.ts
+  command: scripts/release-check.mjs
+  workflow: .github/workflows/release.yml
+  readinessFormat: msgr-release-readiness/1
+  evidenceFormat: msgr-release-evidence/1
+  policyFormat: msgr-release-policy/1
+  trust: only the configured policy issuers, evidence never carries its own trust root
+  publication: certification records and threshold approvals are empty, so nothing publishes
+  consumes: msgr-update-manifest/1 through verifyEnvelope and the build time trust root
+exposedSurface:
+  capabilities: []
+  registrationApi: false
+  recoveryKeyApi: false
+  keyMaterial: false
+exposes: []
+dependsOn:
+- name: msgr-update-manifest
+  requires:
+    fields:
+    - format
+    - version
+    - platform
+    - notes
+    - artifact
+    wire:
+      format:
+        name: format
+        nullable: false
+        optional: false
+        enum:
+        - msgr-update-manifest/1
+      version:
+        name: version
+        nullable: false
+        optional: false
+      platform:
+        name: platform
+        nullable: false
+        optional: false
+      notes:
+        name: notes
+        nullable: false
+        optional: false
+      artifact:
+        name: artifact
+        nullable: false
+        optional: false
+- name: desktop-capability-update-status
+  requires:
+    fields:
+    - schemaVersion
+    - state
+    - reason
+    - offeredVersion
+    - notes
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unconfigured
+        - idle
+        - checking
+        - current
+        - downloading
+        - ready
+        - installing
+        - failed
+      reason:
+        name: reason
+        nullable: false
+        optional: false
+        enum:
+        - ''
+        - download
+        - verification
+        - rollback
+        - install
+      offeredVersion:
+        name: offeredVersion
+        nullable: false
+        optional: false
+      notes:
+        name: notes
+        nullable: false
+        optional: false
+- name: desktop-capability-update-install
+  requires:
+    fields:
+    - schemaVersion
+    - state
+    wire:
+      state:
+        name: state
+        nullable: false
+        optional: false
+        enum:
+        - unconfigured
+        - idle
+        - checking
+        - current
+        - downloading
+        - ready
+        - installing
+        - failed
+vectors:
+- test/fixtures/update/make-fixtures.mjs
+- test/fixtures/update/retained/trusted.json
+- test/fixtures/release/make-evidence.mjs
+retainedEvidence:
+  command: npm run release:evidence
+  runner: test/fixtures/release/write-retained.mjs
+  prefixRed: test/fixtures/release/retained/msgr-16-14-prefix-red.log
+  receipts: test/fixtures/contracts/release-receipts.json
+incomplete:
+- item: signing of each installer target
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind sign
+- item: notarization of each macOS installer
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind notarize
+- item: clean install on each native host
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind clean-install
+- item: signed update on each native host
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind update
+- item: uninstall on each native host
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind uninstall
+- item: native crypto and storage module load on each target
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind native-crypto-storage-load
+- item: updater trust root and feed for each target
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind updater-trust-feed
+- item: capture, recording, view-once, share and authentication certification per target
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind protection
+- item: aggregate accessibility on every native host
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind accessibility
+- item: every performance target on every required host
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind performance
+- item: engineering decision for the memory budget unit and classification
+  status: incomplete
+  owner: MSGR operator
+  releaseBlocking: MSGR-16.14-DESKTOP
+  manifest: src/main/release-readiness.ts kind memory-decision
