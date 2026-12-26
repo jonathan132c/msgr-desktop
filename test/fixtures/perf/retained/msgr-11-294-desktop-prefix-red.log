@@ -1,0 +1,236 @@
+# MSGR-11.294-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 74438a5 (git archive), overlaid with ONLY these test files: test/perf-nits.test.mjs, test/perf-release-check.test.mjs; built with the base sources. No fix site is overlaid.
+# Command: node --test test/perf-nits.test.mjs test/perf-release-check.test.mjs test/perf-startup.test.mjs   (exit 1)
+# BEHAVIOURAL red: N1a (the graph walk reaches seed.mjs), N2a (allow on trust), N2b (no evidence-stale item), N2c, N3a / N3b (no hop gap, no marks.frameMs), N3c (no comment), and the adapted
+# perf-release-check test 4 (the base allows a report citing a missing artifact). STRUCTURAL red: N1b (secret-store.mjs is absent on the base) and N1c (not in startupSources).
+# Controls, green on the base: N2d and the unchanged perf-startup suite.
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/perf/prefix-red-msgr-11-294.mjs.
+✖ MSGR-11.294 N1a: the timed startup child never statically reaches seed.mjs or the sync / provisioning / attachments harness (3.287208ms)
+✖ MSGR-11.294 N1b: secret-store.mjs imports only node: builtins, and seed.mjs re-exports the very same wrap (0.509708ms)
+✖ MSGR-11.294 N1c: the startup digest covers secret-store.mjs, the file the child now reads its key wrap from (3.186917ms)
+✖ MSGR-11.294 N2a: a hand-written report citing an artifact that does not exist is refused with evidence-missing, never allowed, even with every approval (14.35825ms)
+✖ MSGR-11.294 N2b: the retained report with one outcome edited by hand is refused with evidence-stale for that item (9.116458ms)
+✖ MSGR-11.294 N2c: an artifact cited under another producer's target is evidence-missing, and an unreadable one is too; a faithful citation allows (22.728291ms)
+✔ MSGR-11.294 N2d: no output line echoes the report path or a host path (8.823291ms)
+✖ MSGR-11.294 N3a: the startup artifact names the renderer-to-main reply hop as a gap inside spawnToVisibleMs (0.100042ms)
+✖ MSGR-11.294 N3b: every measured retained launch records marks.frameMs, between the rows being listed and the child reading the reply (2.106458ms)
+✖ MSGR-11.294 N3c: the declining comment sits directly above the stdout write (0.301584ms)
+✔ npm run perf:release-check over the retained current report REFUSES with exit 1 and lists the closed reasons and outstanding items (72.411167ms)
+✔ the same refusal over the report given as a path argument; no path or name is echoed (69.817166ms)
+✔ a malformed, wrongly shaped, widened or missing report exits 2 and judges nothing (never a refusal list, never an allow) (511.81075ms)
+✖ check() allows only with injected approvals AND evidence over complete, current evidence; the production approvals, and the production evidence, refuse the very same report (13.191958ms)
+✔ the check is a CLI only: it is not wired into the installer, the updater or `npm run check` (0.815209ms)
+✔ at least one retained startup artifact exists for the current sources (0.799209ms)
+✔ startup-darwin-arm64.json: a MSGR-16.16-DESKTOP benchmark of the reproducible 40-chat fixture on this device and build (0.474334ms)
+✔ startup-darwin-arm64.json: the artifact proves the current startup path and bench sources (re-run `npm run bench:startup` after changing them) (0.048792ms)
+✔ startup-darwin-arm64.json: every launch is a fresh process with raw marks, and "visible" is a MEASURED rect, never element presence (0.369791ms)
+✔ startup-darwin-arm64.json: the proposed 1500 ms target is re-derived from the per-launch results (p95 of the warm launches; the first reported apart) (0.179625ms)
+✔ startup-darwin-arm64.json: the artifact names its gaps, is not a failed-run report, and carries no host-absolute path (0.278792ms)
+✔ classifyLaunch keeps timeout, stopped, harness-failed and measured distinct (judged from what the parent observed) (0.104834ms)
+✔ "visible" is judged on the measured layout: an empty, offscreen or covered list is not visible however many rows exist (0.116ms)
+✔ observeLaunch: a launch that prints the visible line and exits 0 is measured from spawn (the parent's own clock) (0.246958ms)
+✔ observeLaunch: a hung child is killed when the launcher's own bound expires and is a `timeout` that records no time and no pass (0.13175ms)
+✔ observeLaunch: a forwarded SIGTERM is `stopped` (never `timeout`, never measured), even after the visible line was printed (0.121333ms)
+✔ observeLaunch: a child that exits 0 without the visible line, a crash, and a spawn error are `harness-failed` (0.410209ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 17
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 739.191167
+
+✖ failing tests:
+
+test at test/perf-nits.test.mjs:46:1
+✖ MSGR-11.294 N1a: the timed startup child never statically reaches seed.mjs or the sync / provisioning / attachments harness (3.287208ms)
+  AssertionError [ERR_ASSERTION]: test/fixtures/perf/seed.mjs is test harness the production launch never loads
+      at TestContext.<anonymous> (file://<base>/test/perf-nits.test.mjs:49:36)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'test/fixtures/perf/seed.mjs',
+    expected: /fixtures\/perf\/seed\.mjs|fixtures\/(sync|provisioning|attachments)\//,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+
+test at test/perf-nits.test.mjs:52:1
+✖ MSGR-11.294 N1b: secret-store.mjs imports only node: builtins, and seed.mjs re-exports the very same wrap (0.509708ms)
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/test/fixtures/perf/secret-store.mjs' imported from <base>/test/perf-nits.test.mjs
+      at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+      at moduleResolve (node:internal/modules/esm/resolve:846:10)
+      at defaultResolve (node:internal/modules/esm/resolve:973:11)
+      at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+      at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+      at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+      at #resolve (node:internal/modules/esm/loader:690:17)
+      at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+      at node:internal/modules/esm/loader:639:32
+      at TracingChannel.tracePromise (node:diagnostics_channel:582:22) {
+    code: 'ERR_MODULE_NOT_FOUND',
+    url: 'file://<base>/test/fixtures/perf/secret-store.mjs'
+  }
+
+test at test/perf-nits.test.mjs:62:1
+✖ MSGR-11.294 N1c: the startup digest covers secret-store.mjs, the file the child now reads its key wrap from (3.186917ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(startupSources.includes('test/fixtures/perf/secret-store.mjs'))
+  
+      at TestContext.<anonymous> (file://<base>/test/perf-nits.test.mjs:63:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/perf-nits.test.mjs:67:1
+✖ MSGR-11.294 N2a: a hand-written report citing an artifact that does not exist is refused with evidence-missing, never allowed, even with every approval (14.35825ms)
+  AssertionError [ERR_ASSERTION]: perf-release-check: the performance policy allows this release
+  
+  0 !== 1
+  
+      at file://<base>/test/perf-nits.test.mjs:70:12
+      at async withFile (file://<base>/test/perf-nits.test.mjs:27:84)
+      at async TestContext.<anonymous> (file://<base>/test/perf-nits.test.mjs:68:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/perf-nits.test.mjs:76:1
+✖ MSGR-11.294 N2b: the retained report with one outcome edited by hand is refused with evidence-stale for that item (9.116458ms)
+  AssertionError [ERR_ASSERTION]: perf-release-check: REFUSED (owner MSGR-16.14-DESKTOP)
+  reasons: threshold-unapproved, conflict-unresolved, evidence-incomplete, host-missing
+  outstanding: 13
+    - threshold:startup
+    - threshold:chatOpenPaint
+    - threshold:scrolling
+    - threshold:search
+    - threshold:delivery
+    - threshold:memory
+    - conflict:memory
+    - evidence:startup:macos-13-plus
+    - evidence:delivery:macos-13-plus
+    - host:windows-10
+    - host:windows-11
+    - host:debian-x64
+    - host:ubuntu-x64
+      at file://<base>/test/perf-nits.test.mjs:82:37
+      at async withFile (file://<base>/test/perf-nits.test.mjs:27:84)
+      at async TestContext.<anonymous> (file://<base>/test/perf-nits.test.mjs:80:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/perf-nits.test.mjs:87:1
+✖ MSGR-11.294 N2c: an artifact cited under another producer's target is evidence-missing, and an unreadable one is too; a faithful citation allows (22.728291ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at file://<base>/test/perf-nits.test.mjs:95:12
+      at async withFile (file://<base>/test/perf-nits.test.mjs:27:84)
+      at async TestContext.<anonymous> (file://<base>/test/perf-nits.test.mjs:93:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/perf-nits.test.mjs:111:1
+✖ MSGR-11.294 N3a: the startup artifact names the renderer-to-main reply hop as a gap inside spawnToVisibleMs (0.100042ms)
+  AssertionError [ERR_ASSERTION]: main.ts composeLink with a configured server is not on the timed path: no dist/server-config.json and no phone-linked identity exist locally, so the production composition is rebound over the seeded store at browser-window-created
+  cold start after a reboot is not measured: only the first launch of this session and warm launches
+  the OS keychain unwrap is excluded: the seeded store is wrapped by a fixed bench key (seed.mjs perfSecretStore), as the 13.3 / 13.10 benches use a fake secret store
+  the spec's "mid-range laptop" has no defined reference machine: this host is recorded, never claimed as one
+      at TestContext.<anonymous> (file://<base>/test/perf-nits.test.mjs:112:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/perf-nits.test.mjs:115:1
+✖ MSGR-11.294 N3b: every measured retained launch records marks.frameMs, between the rows being listed and the child reading the reply (2.106458ms)
+  AssertionError [ERR_ASSERTION]: {"appReadyMs":296.31,"windowCreatedMs":414.14,"boundMs":461.95,"didFinishLoadMs":751.08,"firstContentfulPaintMs":556.15,"rowsListedMs":751.65,"visibleMs":751.93}
+      at TestContext.<anonymous> (file://<base>/test/perf-nits.test.mjs:123:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/perf-nits.test.mjs:128:1
+✖ MSGR-11.294 N3c: the declining comment sits directly above the stdout write (0.301584ms)
+  AssertionError [ERR_ASSERTION]:     marks.boundMs = since();
+      await within(domReady, bounds.rendererMs, 'entrypoint dom-ready');
+      const shown = await within(wc.executeJavaScript(visibleFrame(expectedRows)), bounds.rendererMs, 'the chat list visible in a measured frame');
+      marks.visibleMs = since(); process.stdout.write('CHAT-LIST-VISIBLE\n');
+      at TestContext.<anonymous> (file://<base>/test/perf-nits.test.mjs:130:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/perf-release-check.test.mjs:67:1
+✖ check() allows only with injected approvals AND evidence over complete, current evidence; the production approvals, and the production evidence, refuse the very same report (13.191958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at file://<base>/test/perf-release-check.test.mjs:73:12
+      at async withFile (file://<base>/test/perf-release-check.test.mjs:30:84)
+      at async TestContext.<anonymous> (file://<base>/test/perf-release-check.test.mjs:69:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
