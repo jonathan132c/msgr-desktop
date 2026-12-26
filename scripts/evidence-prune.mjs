@@ -31,7 +31,10 @@ export async function currentSets() {
   const transcript = await import('../test/fixtures/transcript/bench-evidence.mjs'), search = await import('../test/fixtures/search/bench-evidence.mjs');
   const messages = await import('../test/fixtures/messages/latency-evidence.mjs'), edit = await import('../test/fixtures/profile-edit/evidence.mjs');
   const protection = await import('../test/fixtures/protection/evidence.mjs');
-  return [[protection.retained, [await protection.digest()]],[probe.reportsDir, [await probe.launchDigest()]], [layout.reportsDir, [await layout.layoutDigest()]],
+  const startup = await import('../test/fixtures/perf/startup-evidence.mjs'), memory = await import('../test/fixtures/perf/memory-evidence.mjs');
+  const perfReport = await import('../test/fixtures/perf/report-evidence.mjs');
+  return [[perfReport.retained, [await startup.startupDigest(), await memory.memoryDigest(), await perfReport.reportDigest()]],
+    [protection.retained, [await protection.digest()]],[probe.reportsDir, [await probe.launchDigest()]], [layout.reportsDir, [await layout.layoutDigest()]],
     [voice.retained, [await voice.digest(), await voice.digest(voice.recordingSources)]], [profile.retained, [await profile.digest()]],
     [edit.retained, [await edit.digest()]],
     [transcript.retainedDir, [await transcript.benchDigest()]], [search.retainedDir, [await search.benchDigest()]],
