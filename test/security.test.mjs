@@ -71,7 +71,9 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
       // MSGR-33.8-DESKTOP: shots-dot.js, the authority-free screenshot dot, right after the badge it defers to (before chats.js).
       ['src="./shots-dot.js" defer', ''],
       // MSGR-13.9-DESKTOP: shortcuts.js, the authority-free shortcut table and gate (no bridge), right after shots-dot.js (before chats.js and quote.js).
-      ['src="./shortcuts.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
+      ['src="./shortcuts.js" defer', ''],
+      // MSGR-13.11-DESKTOP: focus-trap.js, the modal focus trap (a window-level bubble keydown listener, so it runs after every owner's own Tab handling whatever the order; no bridge, no storage), right after shortcuts.js.
+      ['src="./focus-trap.js" defer', ''], ['src="./update.js" defer', ''],['src="./link.js" defer', ''], ['src="./settings.js" defer', ''], ['src="./footer.js" defer', ''],
       // MSGR-12.13-DESKTOP: onboarding.js right after sync.js (ui.js observes the #onboarding route it writes, whatever the order).
       ['src="./delivery.js" defer', ''], ['src="./sync.js" defer', ''], ['src="./onboarding.js" defer', ''], ['src="./chats.js" defer', ''], ['src="./ui.js" defer', ''],
       ['src="./search.js" defer', ''], ['src="./conversation-video.js" defer', ''], ['src="./multichat.js" defer', ''], ['src="./folders.js" defer', ''], ['src="./transcript.js" defer', ''],
@@ -149,7 +151,7 @@ test('the renderer CSP admits bundled scripts and local media only and the page 
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'no inline event handlers');
   assert.doesNotMatch(html, /\sstyle=/i, 'no inline style: style-src stays \'self\'');
   assert.doesNotMatch(html, /https?:\/\/|\/\/fonts\.|@import/i, 'no remote stylesheet, font or script');
-  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'view-once.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'group-avatar.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'groups-add.js', 'group-invite.js', 'contact-profile.js', 'story-compose.js', 'story-media.js', 'story-viewer.js', 'call.js', 'call-history.js', 'call-media.js', 'press.js', 'call-settings.js', 'screenshot-lock.js', 'app-lock.js', 'background.js']) {
+  for (const script of ['update.js', 'link.js', 'diagnostics.js', 'ui.js', 'chats.js', 'transcript.js', 'folders.js', 'compose.js', 'quote.js', 'view-once.js', 'onboarding.js', 'gif.js', 'settings-nav.js', 'settings-sections.js', 'about.js', 'voice.js', 'voice-record.js', 'sounds.js', 'sounds-settings.js', 'profile.js', 'group-avatar.js', 'profile-edit.js', 'groups.js', 'groups-members.js', 'groups-add.js', 'group-invite.js', 'contact-profile.js', 'story-compose.js', 'story-media.js', 'story-viewer.js', 'call.js', 'call-history.js', 'call-media.js', 'press.js', 'call-settings.js', 'screenshot-lock.js', 'app-lock.js', 'background.js', 'focus-trap.js']) {
     const ui = await readFile(new URL(`../src/renderer/${script}`, import.meta.url), 'utf8');
     assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket/, script);
     assert.match(ui, /^'use strict';\n/, script); assert.match(ui, /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/, `${script} wrapped: adds no global`);

@@ -33,7 +33,9 @@ test('UI: the renderer toggle uses only the reviewed bridge channels and loads a
       // MSGR-18.3-DESKTOP: the contact profile in the details panel.
       '<script src="./contact-profile.js" defer>', '<script src="./conversation-video.js" defer>', '<script src="./delete.js" defer>', '<script src="./delivery.js" defer>', '<script src="./diagnostics.js">',
       // MSGR-14.28-DESKTOP: the authority-free emoji-only row tagging script.
-      '<script src="./emoji-only.js" defer>', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
+      '<script src="./emoji-only.js" defer>',
+      // MSGR-13.11-DESKTOP: the modal focus trap (sorted between emoji-only.js and folders.js; in the document it follows shortcuts.js).
+      '<script src="./focus-trap.js" defer>', '<script src="./folders.js" defer>', '<script src="./footer.js" defer>',
       // MSGR-15.3-DESKTOP: New group and the details panel's group info.
       // MSGR-6.15-DESKTOP: the group photo (sorted before group-invite.js).
       '<script src="./gif.js" defer>', '<script src="./group-avatar.js" defer>', '<script src="./group-invite.js" defer>', '<script src="./groups-add.js" defer>', '<script src="./groups-members.js" defer>', '<script src="./groups.js" defer>', '<script src="./licenses.js" defer>', '<script src="./link.js" defer>', '<script src="./multichat.js" defer>',

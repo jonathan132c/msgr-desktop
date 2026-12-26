@@ -1,0 +1,546 @@
+# MSGR-13.11-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 4ae65b44e44196342e39f5b54c0120b19776ffed (git archive), overlaid with ONLY these test files: test/workspace-a11y-ui.test.mjs, test/workspace-a11y-motion.test.mjs, test/workspace-a11y-contrast.test.mjs, test/fixtures/a11y/dom.mjs, test/fixtures/a11y/inventory.mjs; built with the base sources.
+# Command: node --test --test-name-pattern=MSGR-13\.11 test/workspace-a11y-ui.test.mjs test/workspace-a11y-motion.test.mjs test/workspace-a11y-contrast.test.mjs   (exit 1)
+# Preservation controls (green on base, proving nothing about the fix): the typing row single phrase, the numbered columns labels, the contrast and hit-target token checks,
+# the inventory (owners Escape proofs) and the negative controls of the analyses themselves.
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/a11y/prefix-red-msgr-13-11.mjs.
+✔ MSGR-13.11 AC2 the light theme: every text pair is >= 4.5:1, every pair is evaluated, none is skipped (0.7865ms)
+✔ MSGR-13.11 AC2 the dark theme: every text pair is >= 4.5:1, every pair is evaluated, none is skipped (0.108125ms)
+✔ MSGR-13.11 AC2 negative control: a pair below 4.5:1 is a failure, and a missing value is unevaluated, never a pass (0.664709ms)
+✔ MSGR-13.11 AC2 interactive hit targets: the artifact declares 32 px desktop and 44 px touch minima and every interactive size token meets them (0.161166ms)
+✔ MSGR-13.11 AC2 negative control: a 31 px interactive token is reported against the desktop floor, a 43 px touch one against the touch floor (0.19775ms)
+✔ MSGR-13.11 AC2 the pairs the artifact lists are the pairs the workspace paints text with: the page text, muted text and accent ink resolve in both themes (0.102ms)
+✖ MSGR-13.11 AC2 every animation of the workspace stops (or fades by opacity only) under prefers-reduced-motion: reduce (4.671958ms)
+✖ MSGR-13.11 AC2 the typing row stops in every form: shimmer, dots, the swap-in and the exit that slid 6 px (#typing[data-out], the new stop) (3.046875ms)
+✔ MSGR-13.11 AC2 the documented reduced form of an arrival is opacity only: the fade-only keyframes animate nothing else (0.870292ms)
+✔ MSGR-13.11 AC2 the shared press style stops every transition under reduce, and no other sheet carries a transition (2.082459ms)
+✔ MSGR-13.11 AC2 negative control: the analysis reports the pre-fix cascade (workspace.css without a11y.css leaves #typing[data-out] animating) (3.697667ms)
+✖ MSGR-13.11 AC2 the accessibility sheet is linked after every theme file and just before press.css (which MSGR-27.3 keeps last), so its stop wins at equal specificity (0.368833ms)
+✖ MSGR-13.11 AC1 the focus-ring baseline in a11y.css uses the workspace ring tokens only, leaves text fields to their row, and never outranks a control's own ring (0.081791ms)
+✔ MSGR-13.11 AC1 the inventory is the production markup: every listed dialog and menu exists with its kind, and none of the page is missing from it (6.583584ms)
+✖ MSGR-13.11 AC1 every control, dialog and menu of the workspace has a meaningful accessible name; every aria reference resolves (34.068125ms)
+✔ MSGR-13.11 AC1 a control the markup leaves empty is named at run time by its owner script, which reads the node and writes the name (4.984458ms)
+✔ MSGR-13.11 AC1 icon-only buttons are named by their aria-label (the svg is aria-hidden), and the name is words, not an id or a glyph (2.713708ms)
+✔ MSGR-13.11 AC1 negative control: a stripped aria-label, a dangling reference and an unnamed dialog are each reported (31.808833ms)
+✔ MSGR-13.11 AC1 typing is announced as ONE phrase: the visible row and its dots are out of the accessibility tree, one polite atomic status holds the phrase (2.265125ms)
+✔ MSGR-13.11 AC1 numbered columns keep their accessible names: "Window N: <title>", "Close window N", "Message <title>", "Open in window N" (0.698583ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #app-lock on Tab or Shift+Tab, and wraps first <-> last (7.659291ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #pin-replace on Tab or Shift+Tab, and wraps first <-> last (6.765208ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #reaction-picker on Tab or Shift+Tab, and wraps first <-> last (5.814ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #viewer on Tab or Shift+Tab, and wraps first <-> last (5.592792ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #view-once on Tab or Shift+Tab, and wraps first <-> last (5.593916ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #folder-delete-confirm on Tab or Shift+Tab, and wraps first <-> last (6.30625ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #chat-delete-confirm on Tab or Shift+Tab, and wraps first <-> last (2.970125ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #report-confirm on Tab or Shift+Tab, and wraps first <-> last (3.02325ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #message-delete-confirm on Tab or Shift+Tab, and wraps first <-> last (3.045084ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #block-confirm on Tab or Shift+Tab, and wraps first <-> last (3.3715ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-leave-confirm on Tab or Shift+Tab, and wraps first <-> last (3.796542ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-disband-confirm on Tab or Shift+Tab, and wraps first <-> last (2.898625ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-invite-confirm on Tab or Shift+Tab, and wraps first <-> last (2.843125ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-join-dialog on Tab or Shift+Tab, and wraps first <-> last (3.967583ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-add-dialog on Tab or Shift+Tab, and wraps first <-> last (2.928833ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #story-discard on Tab or Shift+Tab, and wraps first <-> last (3.392708ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #story-list-new on Tab or Shift+Tab, and wraps first <-> last (2.801917ms)
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #story-compose-panel on Tab or Shift+Tab, and wraps first <-> last (2.964958ms)
+✔ MSGR-13.11 AC1 without the trap, Tab leaves a modal dialog (the signal the trap tests are red against) (2.90225ms)
+✔ MSGR-13.11 AC1 the trap is the last word, never the first: an owner that already handled Tab is not doubled, a popover and a closed page are never trapped (1.218667ms)
+✖ MSGR-13.11 AC1 the trap skips disabled, hidden and inert controls, wraps from a roving tabindex=-1 item, and honours the topmost of two modals (0.30775ms)
+✖ MSGR-13.11 AC1 the trap adds no authority: no bridge, storage, network, global or markup writes (0.250042ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 17
+ℹ fail 25
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 239.159166
+
+✖ failing tests:
+
+test at test/workspace-a11y-motion.test.mjs:46:1
+✖ MSGR-13.11 AC2 every animation of the workspace stops (or fades by opacity only) under prefers-reduced-motion: reduce (4.671958ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'workspace.css: #typing[data-out]'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-motion.test.mjs:47:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'workspace.css: #typing[data-out]' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-motion.test.mjs:50:1
+✖ MSGR-13.11 AC2 the typing row stops in every form: shimmer, dots, the swap-in and the exit that slid 6 px (#typing[data-out], the new stop) (3.046875ms)
+  AssertionError [ERR_ASSERTION]: one reduce rule
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-motion.test.mjs:55:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-motion.test.mjs:88:1
+✖ MSGR-13.11 AC2 the accessibility sheet is linked after every theme file and just before press.css (which MSGR-27.3 keeps last), so its stop wins at equal specificity (0.368833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'app-lock.css',
+  -   'a11y.css',
+      'press.css'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-motion.test.mjs:90:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'app-lock.css', 'press.css' ],
+    expected: [ 'a11y.css', 'press.css' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-motion.test.mjs:95:1
+✖ MSGR-13.11 AC1 the focus-ring baseline in a11y.css uses the workspace ring tokens only, leaves text fields to their row, and never outranks a control's own ring (0.081791ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'replace')
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-motion.test.mjs:96:35)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/workspace-a11y-ui.test.mjs:77:1
+✖ MSGR-13.11 AC1 every control, dialog and menu of the workspace has a meaningful accessible name; every aria reference resolves (34.068125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'unnamed menu #story-menu'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:79:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'unnamed menu #story-menu' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #app-lock on Tab or Shift+Tab, and wraps first <-> last (7.659291ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#rail-chats, expected button#app-lock-unlock
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #pin-replace on Tab or Shift+Tab, and wraps first <-> last (6.765208ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on textarea#composer-field, expected button#pin-replace-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #reaction-picker on Tab or Shift+Tab, and wraps first <-> last (5.814ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on textarea#composer-field, expected button#reaction-picker-close
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #viewer on Tab or Shift+Tab, and wraps first <-> last (5.592792ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#details-close, expected button#viewer-close
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #view-once on Tab or Shift+Tab, and wraps first <-> last (5.593916ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#details-close, expected button#view-once-close
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #folder-delete-confirm on Tab or Shift+Tab, and wraps first <-> last (6.30625ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected button#folder-delete-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #chat-delete-confirm on Tab or Shift+Tab, and wraps first <-> last (2.970125ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected button#chat-delete-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #report-confirm on Tab or Shift+Tab, and wraps first <-> last (3.02325ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected button#report-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #message-delete-confirm on Tab or Shift+Tab, and wraps first <-> last (3.045084ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected button#message-delete-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #block-confirm on Tab or Shift+Tab, and wraps first <-> last (3.3715ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected button#block-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-leave-confirm on Tab or Shift+Tab, and wraps first <-> last (3.796542ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected button#group-leave-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-disband-confirm on Tab or Shift+Tab, and wraps first <-> last (2.898625ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected button#group-disband-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-invite-confirm on Tab or Shift+Tab, and wraps first <-> last (2.843125ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected button#group-invite-confirm-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-join-dialog on Tab or Shift+Tab, and wraps first <-> last (3.967583ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected input#group-join-link
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #group-add-dialog on Tab or Shift+Tab, and wraps first <-> last (2.928833ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#story-own-previous, expected button#group-add-close
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #story-discard on Tab or Shift+Tab, and wraps first <-> last (3.392708ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#rail-chats, expected button#story-discard-keep
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #story-list-new on Tab or Shift+Tab, and wraps first <-> last (2.801917ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#rail-chats, expected input#story-list-name
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:156:3
+✖ MSGR-13.11 AC1 modal trap: focus never leaves #story-compose-panel on Tab or Shift+Tab, and wraps first <-> last (2.964958ms)
+  AssertionError [ERR_ASSERTION]: Tab on the last control wraps to the first: focus is on button#rail-chats, expected button#story-compose-cancel
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:160:31)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:201:1
+✖ MSGR-13.11 AC1 the trap skips disabled, hidden and inert controls, wraps from a roving tabindex=-1 item, and honours the topmost of two modals (0.30775ms)
+  AssertionError [ERR_ASSERTION]: the topmost modal owns Tab: focus is on button#l, expected button#tf
+      at focusOn (file://<base>/test/workspace-a11y-ui.test.mjs:142:58)
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:212:30)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/workspace-a11y-ui.test.mjs:222:1
+✖ MSGR-13.11 AC1 the trap adds no authority: no bridge, storage, network, global or markup writes (0.250042ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^'use strict';\n/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file://<base>/test/workspace-a11y-ui.test.mjs:224:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /^'use strict';\n/,
+    operator: 'match',
+    diff: 'simple'
+  }

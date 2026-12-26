@@ -695,3 +695,43 @@ For each target (macOS 13+ with a US and an AZERTY layout, Windows 10 and 11, De
 
 Record the date, OS, build and result per target here. Windows and Linux hosts were NOT available to the lane, so they stay incomplete; do not
 generalize one OS's result to another. Lock now (Cmd/Ctrl+L) is dormant in production until MSGR-16.14-DESKTOP certifies an unlock path.
+
+## MSGR-13.11-DESKTOP — Keyboard and screen-reader workspace, on real assistive technology
+
+Status: **PENDING (attended; not executed on any OS).** Not a lane criterion. MSGR-16.14-DESKTOP owns the aggregate release accessibility
+certification; this entry covers only the controls the workspace has TODAY (a later feature ticket proves the keyboard, focus, accessible
+name and reduced-motion behaviour of the controls it adds).
+
+The automated proof is `test/workspace-a11y-ui.test.mjs` (the production index.html: every control, dialog and menu has an accessible name,
+every aria reference resolves, and the production `focus-trap.js` keeps focus inside each of the eighteen aria-modal dialogs on Tab and
+Shift+Tab, in a fake DOM with a native-Tab model), `test/workspace-a11y-motion.test.mjs` (a static cascade: every animation stops, or fades by
+opacity only, under `prefers-reduced-motion: reduce`, including the typing row's exit) and `test/workspace-a11y-contrast.test.mjs` (both token
+themes >= 4.5:1, the 32 / 44 px hit-target tokens). The owners' own suites prove Escape and focus return for each non-modal popover and menu
+(named in `test/fixtures/a11y/inventory.mjs`). MEASURED in the real Electron window by `test/layout/a11y.mjs` (in `npm run layout`; the
+retained report is re-derived by `test/workspace-a11y-layout.test.mjs`): the scaled layout at the 16, 24 and 36 px rem bases (36 = Windows
+225%) and 1280 / 800 px (no region overlap, no sideways overflow, overflowing labels ellipsize, every shown control >= 32 px and the touch
+controls >= 44 px), the reduced-motion stops with a no-preference positive control, REAL Tab / Shift+Tab inside a modal dialog, and a REAL Tab
+walk of the whole workspace (every rail, chat-list, column and composer control reached in document order with a painted focus ring, each
+numbered Multi column reached and named "Window N: <chat>"). The scaled-layout step is therefore automated and no longer listed below. None
+of these can show what a real screen reader, the OS settings themselves, another OS's host or a finger does.
+
+For each target (macOS 13+ with VoiceOver, Windows 10 and 11 with Narrator and NVDA, Ubuntu with Orca):
+
+1. Tab through the workspace from the rail to the list, the active column and the composer, in the light and dark themes: every control is
+   reached, none is skipped or hidden, and every one shows the focus ring. Open each modal dialog (a delete / block / report / leave confirm, the
+   reaction picker, the image viewer, a story dialog, Add members): Tab and Shift+Tab never leave it, Escape or Close returns focus to the
+   control that opened it. The New message picker, New group, Message requests and the nickname sheet are NOT traps (anchored popovers): Escape
+   returns focus to the opener.
+2. Screen reader: icon-only buttons (Close, Previous / Next image, Search in chat, Details) announce their names; a dialog announces its title;
+   a menu announces its name and its items; with Multi on, Cmd/Ctrl+1..3 announces "Window N: <chat>"; a chat that is typing announces "<Name>
+   is typing" ONCE (a group: "Ines and Jonas are typing"), not letter by letter and not twice.
+3. Reduced motion: turn on the OS setting (macOS Reduce motion, Windows Show animations off, GNOME Enable animations off). The typing shimmer and
+   dots hold still, a typing row that goes away does not slide, a toast and a received message arrive without movement (a fade only), and a story
+   bar does not run.
+4. Touch (a Windows touch screen): New message, Search in chat, Add attachment and the quiet buttons are comfortable to hit at 44 px.
+
+Named gaps, none claimed passed: Desktop.dc.html has no focus, reduced-motion or large-text artboard; the measured probe runs only on the
+lane's host (no Windows or Linux report) and sets the rem base directly, not through the OS text-size control (macOS has none text-size.ts
+reads); the accessibility tree and the painted contrast are not measured in Electron (the contrast is a token computation); controls of
+undelivered tickets are not required to exist. Record the date, OS,
+assistive technology, build and result per target here. Windows and Linux hosts were NOT available to the lane, so they stay incomplete.
