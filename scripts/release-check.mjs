@@ -49,11 +49,13 @@ export const verifyStepTimeoutMs = 120_000;
 // MSGR-11.295-DESKTOP nit 4: stdio is ignored (no pipe an orphaned grandchild, e.g. xcrun -> stapler, could hold open) and the result is read on 'exit', not
 // 'close'. A timed-out tool is SIGKILLed and reads 1 = 'failed', never 'unavailable': 'unavailable' raises no reason in the aggregate scope
 // (release-gate.ts:95), so a hung dpkg-sig on the ubuntu aggregate runner must not read as a pass-through.
+// The kill timer is our own, cleared on 'error' as well as 'exit': spawn()'s `timeout` option clears its timer only on 'exit', which Node 22 never emits
+// for a tool that is not installed (ENOENT), so that timer held the CLI's event loop open for the whole bound after the verdict was printed.
 const run = (tool, args, timeoutMs) => new Promise((resolve) => {
-  let child;
-  try { child = spawn(tool, args, { windowsHide: true, stdio: 'ignore', timeout: timeoutMs, killSignal: 'SIGKILL' }); } catch { resolve(1); return; }
-  let settled = false;
-  const settle = (value) => { if (!settled) { settled = true; resolve(value); } };
+  let child, timer, settled = false;
+  const settle = (value) => { clearTimeout(timer); if (!settled) { settled = true; resolve(value); } };
+  try { child = spawn(tool, args, { windowsHide: true, stdio: 'ignore' }); } catch { resolve(1); return; }
+  timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch { settle(1); } }, timeoutMs);
   child.on('error', (error) => settle(error.code === 'ENOENT' ? 'missing' : 1));
   child.on('exit', (code, signal) => settle(code === 0 && signal === null ? 0 : 1));
 });

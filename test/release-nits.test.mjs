@@ -12,6 +12,8 @@ import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { importScript, subjectPath } from './fixtures/release/subject.mjs';
 
 const { systemCheckPorts, verifySteps, verifyStepTimeoutMs } = await importScript('release-check.mjs');
@@ -125,6 +127,19 @@ test('MSGR-11.295 R1 a tool that exits nonzero reads failed, quickly', bounded, 
 test('MSGR-11.295 R2 a tool that is not installed reads unavailable, not failed', bounded, async (t) => {
   await fakeTools(t, {}, { emptyPath: true });
   assert.equal(await systemCheckPorts.verify(host, artifact), 'unavailable');
+});
+
+// Repair round 1 (CI build, ubuntu / Node 22): spawn()'s own `timeout` timer is cleared only on 'exit', never emitted for ENOENT on Node 22, so a missing
+// dpkg-sig held the real CLI open for the whole 120 s bound. A process that only asks verify() with no tool on PATH must exit at once, not at the bound.
+test('MSGR-11.295 R2b a missing tool leaves no timer behind: the process exits well before the per-step bound', bounded, async (t) => {
+  const dir = await fakeTools(t, {}, { emptyPath: true });
+  const code = `const m = await import(${JSON.stringify(pathToFileURL(subjectPath('scripts/release-check.mjs')).href)});`
+    + `process.stdout.write(await m.systemCheckPorts.verify(${JSON.stringify(host)}, '/nonexistent/artifact', 10000));`;
+  const started = Date.now();
+  const out = await new Promise((resolve, reject) => execFile(process.execPath, ['--input-type=module', '-e', code], { env: { PATH: dir }, timeout: 14_000 },
+    (error, stdout) => (error ? reject(error) : resolve(stdout))));
+  assert.equal(out, 'unavailable');
+  assert.ok(Date.now() - started < 8000, `exited in ${Date.now() - started} ms (the bound was 10000 ms)`);
 });
 
 test('MSGR-11.295 R3 every tool exiting 0 reads verified', bounded, async (t) => {
