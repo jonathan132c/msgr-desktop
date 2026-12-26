@@ -1,5 +1,6 @@
-/* MSGR-13.11-DESKTOP: the ONE style file of the workspace's keyboard / screen-reader / reduced-motion pass. Linked LAST in index.html, so
-   at equal specificity it wins over every earlier sheet. Existing tokens and --ws- names only (no new value, tokens.css is generated),
+/* MSGR-13.11-DESKTOP: the ONE style file of the workspace's keyboard / screen-reader / reduced-motion pass. Linked after every theme sheet and
+   just before press.css (which MSGR-27.3 keeps last; press.css sets no outline, animation or .list-head rule), so at equal specificity it
+   wins over every earlier theme sheet. Existing tokens and --ws- names only (no new value, tokens.css is generated),
    so the whole file swaps with the design system's. No artboard of Desktop.dc.html draws a focus, reduced-motion or large-text state
    (named gap): the ring below is the workspace's own, --ws-focus-ring solid in --color-accent (workspace.css), not an invented one.
 
