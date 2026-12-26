@@ -6,14 +6,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sign } from 'node:crypto';
 import { importDist } from './fixtures/release/subject.mjs';
-import { artifactBytes, certifiedAll, commit, evidenceObject, feedUrl, fixtureRelease, issuer, issuerId, manifestFor, performanceReportMet, policyBytes, policyObject, rederived,
-  rogue, sha256, signEvidence, signEvidenceBytes, targetInput, targets } from './fixtures/release/make-evidence.mjs';
+import { artifactBytes, certifiedAll, commit, evidenceObject, feedUrl, fixtureRelease as untaggedRelease, issuer, issuerId, manifestFor, performanceReportMet, policyBytes,
+  policyObject, rederived as untagged, rogue, sha256, signEvidence, signEvidenceBytes, targetInput, targets, version } from './fixtures/release/make-evidence.mjs';
 import { trusted, stranger } from './fixtures/update/make-fixtures.mjs';
 
 const { releaseDecision, releaseReasons, incompleteReasons } = await importDist('release-gate.js');
 const { authenticateEvidence, readEvidence, readPolicy, selfAuthorizing } = await importDist('release-evidence.js');
 const { obligations } = await importDist('release-readiness.js');
 
+// The release tag re-derived by scripts/release-check.mjs (v<version>, resolving to the checked commit). Added here rather than in make-evidence.mjs, whose
+// bytes the retained contract-gate receipts pin as a vector; only the whole-release scope consults it.
+const rederived = (over = {}) => untagged({ tag: `v${version}`, tagCommit: commit, ...over });
+const fixtureRelease = (over = {}) => untaggedRelease({ rederived: rederived(), ...over });
 const target = 'linux-x64';
 /** One target judged by the production gate logic (scope target, production mode): `evidence` / `input` / `sign` override that target's fixture pieces. */
 const one = (over = {}, rest = {}) => releaseDecision({ mode: 'production', scope: 'target', policy: policyObject(), rederived: rederived(), targets: [targetInput(target, over)], ...rest });
@@ -202,6 +206,19 @@ test('R18 the policy is independent: unset, malformed, or missing a required tar
   assert.ok(narrow.reasons.includes('policy-unconfigured') && !narrow.allow, 'a policy that requires fewer targets is not a release policy');
   const missingTarget = releaseDecision(fixtureRelease({ mode: 'production', targets: targets.slice(1).map((t, i) => targetInput(t, {}, i === 0)) }));
   assert.ok(missingTarget.reasons.includes('evidence-missing') && !missingTarget.allow, 'every installer target needs its evidence');
+});
+
+test('R18b the release tag is bound to the checked commit and version: a missing tag, a tag of another commit or of another version is refused as tag-mismatch', () => {
+  assert.deepEqual(only(releaseDecision(fixtureRelease({ mode: 'production' }))), [], 'v<version> resolving to the checked commit passes');
+  const cases = { 'a tag of another commit': { tagCommit: 'ef56'.repeat(10) }, 'a tag of another version': { tag: 'v9.9.9' }, 'no tag': { tag: null, tagCommit: null },
+    'an empty tag': { tag: '', tagCommit: null }, 'a tag that does not resolve': { tagCommit: null }, 'a bare version': { tag: '1.2.3' } };
+  for (const [name, over] of Object.entries(cases)) {
+    const verdict = releaseDecision(fixtureRelease({ mode: 'production', rederived: rederived(over) }));
+    assert.deepEqual([name, verdict.status, verdict.allow, only(verdict)], [name, 'refused', false, ['tag-mismatch']]);
+    assert.ok(verdict.outstanding.includes('tag-mismatch:release-tag'), name);
+  }
+  assert.ok(releaseReasons.includes('tag-mismatch') && !incompleteReasons.includes('tag-mismatch'), 'a missing or wrong tag is a refusal, never merely incomplete');
+  assert.deepEqual(only(one({}, { rederived: rederived({ tag: null, tagCommit: null }) })), [], 'one target is never published, so its check does not consult the tag');
 });
 
 test('R19 the policy parser is strict (exact fields, Ed25519 SPKI keys, unique ids and keys, known targets) and a private key is no issuer key', () => {

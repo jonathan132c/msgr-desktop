@@ -74,7 +74,7 @@ export async function runCases() {
       release: async () => ({ release: facts.release, sha256: facts.releaseConfigSha256 }), policy: async () => policyBytes(), signingMissing: async () => [],
       listDir: async (d) => [...files.keys()].filter((p) => p.startsWith(`${d}/`)).map((p) => p.slice(d.length + 1)).sort(), readBytes: async (p) => files.get(p) ?? null,
       artifact: async (p) => (files.has(p) ? { file: p.split('/').at(-1), size: files.get(p).length, sha256: sha256(files.get(p)) } : null),
-      nativeModule: async (t) => targetInput(t).nativeModule, verify: async () => 'verified', performance: async () => ({ report: JSON.stringify(performanceReportMet()), digest: 'a'.repeat(64) }) };
+      nativeModule: async (t) => targetInput(t).nativeModule, verify: async () => 'verified', tag: async () => `v${facts.version}`, tagCommit: async () => facts.commit, performance: async () => ({ report: JSON.stringify(performanceReportMet()), digest: 'a'.repeat(64) }) };
     const fixture = await releaseCheck(['--aggregate', '--artifacts', '/virtual'], ports);
     cases.push({ name: 'the whole release over a complete FIXTURE (fixture ports: test-only issuer, injected files)', command: 'releaseCheck(--aggregate, fixture ports)', env: [],
       exit: fixture.code, status: fixture.verdict.status, reasons: fixture.verdict.reasons, usage: undefined });

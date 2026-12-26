@@ -10,6 +10,8 @@
 # MSGR_RELEASE_POLICY (msgr-release-policy/1: the trusted evidence issuers) comes only from a protected secret, never from the repository.
 # Every release:check step (per target AND both aggregate steps) binds every signing identifier: the aggregate re-derives every target's identifier
 # shapes, so a step without them reads signing-identity-absent for every target and could never pass (test/release-workflow.test.mjs pins it).
+# Both aggregate steps bind MSGR_RELEASE_TAG to the SAME expression the upload names: the check refuses (tag-mismatch) a tag that is not v<package version>
+# or does not resolve to the checked-out HEAD (those two jobs check out with fetch-depth: 0, so the tags exist), so nothing is attached to another release.
 name: Release
 
 on:
@@ -187,6 +189,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -224,6 +228,7 @@ jobs:
           MSGR_WIN_TIMESTAMP_URL: ${{ secrets.MSGR_WIN_TIMESTAMP_URL }}
           MSGR_DEB_SIGN_KEYID: ${{ secrets.MSGR_DEB_SIGN_KEYID }}
           MSGR_DEB_MAINTAINER: ${{ secrets.MSGR_DEB_MAINTAINER }}
+          MSGR_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: npm run release:check -- --aggregate --artifacts dist-artifacts
 
   publish:
@@ -236,6 +241,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -273,6 +280,7 @@ jobs:
           MSGR_WIN_TIMESTAMP_URL: ${{ secrets.MSGR_WIN_TIMESTAMP_URL }}
           MSGR_DEB_SIGN_KEYID: ${{ secrets.MSGR_DEB_SIGN_KEYID }}
           MSGR_DEB_MAINTAINER: ${{ secrets.MSGR_DEB_MAINTAINER }}
+          MSGR_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: npm run release:check -- --aggregate --artifacts dist-artifacts
       - name: Upload the checked artifacts
         shell: bash

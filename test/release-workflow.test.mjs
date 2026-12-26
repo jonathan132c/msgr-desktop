@@ -84,7 +84,8 @@ export function violations(source) {
     if (/^npm ci/.test(value) && value !== 'npm ci --ignore-scripts') found.push('install is not npm ci --ignore-scripts');
   }
   const uses = lines(source).map((line) => /^\s+- uses:\s*(.*)$/.exec(line)).filter(Boolean).map((m) => m[1].trim());
-  for (const used of uses) if (!['actions/checkout@v4', 'actions/setup-node@v4', 'actions/upload-artifact@v4', 'actions/download-artifact@v4'].includes(used)) found.push(`action ${used}`);
+  // The four first-party actions, by major tag or (preferably) by a full 40-hex commit SHA; a branch or a short SHA is mutable or ambiguous.
+  for (const used of uses) if (!/^actions\/(checkout|setup-node|upload-artifact|download-artifact)@(v4|[0-9a-f]{40})$/.test(used)) found.push(`action ${used}`);
   if (!/node-version: '22'/.test(all)) found.push('setup-node is not node 22');
   // The matrix: the installer's five targets on native runners, identical in the two matrix jobs.
   const packageMatrix = matrixOf(jobs.get('package') ?? []), checkMatrix = matrixOf(jobs.get('release-check') ?? []);
@@ -129,6 +130,17 @@ export function violations(source) {
     const missing = identifiers.filter((name) => !step.some((line) => line.trim() === `${name}: \${{ secrets.${name} }}`));
     if (missing.length) found.push(`a release:check step lacks ${missing.join(', ')}`);
   }
+  // The tag the upload names is the tag both aggregate checks were given: scripts/release-check.mjs refuses (tag-mismatch) a tag that is not
+  // v<package version> or does not resolve to the checked-out HEAD, so checked artifacts cannot be attached to another commit's or version's release.
+  const tagExpr = '${{ inputs.tag || github.ref_name }}';
+  const aggregateSteps = checkSteps.filter((step) => step.some((line) => line.trim() === `run: ${gate}`));
+  if (aggregateSteps.length !== 2 || aggregateSteps.some((step) => !step.some((line) => line.trim() === `MSGR_RELEASE_TAG: ${tagExpr}`))) found.push('an aggregate release:check step does not bind MSGR_RELEASE_TAG to the release tag');
+  const uploadStep = stepsOf(source).find((step) => step.some((line) => /^\s+(?:- )?run:\s*gh release upload\b/.test(line)));
+  if (!uploadStep || !uploadStep.some((line) => line.trim() === `RELEASE_TAG: ${tagExpr}`)) found.push('the upload does not name the tag the gate checked');
+  const tagEnv = lines(source).filter((line) => /^\s+(?:MSGR_)?RELEASE_TAG:/.test(line));
+  if (tagEnv.length !== 3 || tagEnv.some((line) => line.split(': ').slice(1).join(': ') !== tagExpr)) found.push('a release tag binding differs from the one the upload names');
+  // Resolving the tag needs the tags: both aggregate jobs check out the full history (fetch-depth: 0 fetches every tag).
+  for (const id of ['release-gate', 'publish']) if (!(jobs.get(id) ?? []).some((line) => line.trim() === 'fetch-depth: 0')) found.push(`${id} does not fetch the tags it resolves`);
   const policyEnv = lines(source).filter((line) => /^\s+MSGR_RELEASE_POLICY:/.test(line));
   if (policyEnv.length !== 3 || policyEnv.some((line) => line.trim() !== 'MSGR_RELEASE_POLICY: ${{ runner.temp }}/release-policy.json')) found.push('MSGR_RELEASE_POLICY is not a runner-temp file');
   const policyWrites = runs.filter((value) => value.includes('release-policy.json'));
@@ -193,6 +205,12 @@ test('MSGR-16.14 AC4 the matcher goes red on every way to skip, ignore, mask or 
     topWrite: text.replace('permissions:\n  contents: read', 'permissions:\n  contents: write'),
     prTrigger: text.replace('  workflow_dispatch:\n', '  pull_request:\n  workflow_dispatch:\n'),
     unpinnedAction: text.replace('actions/download-artifact@v4', 'actions/download-artifact@main'),
+    shortShaAction: text.replace('actions/download-artifact@v4', 'actions/download-artifact@0123abc'),
+    recheckWithoutTag: text.replace(/(- name: Re-check the exact files to upload\n(?: {8}.*\n)*?) {10}MSGR_RELEASE_TAG: .*\n/, '$1'),
+    gateWithoutTag: text.replace(/(- name: Release gate\n(?: {8}.*\n)*?) {10}MSGR_RELEASE_TAG: .*\n/, '$1'),
+    gateOtherTag: text.replace(/(- name: Release gate\n(?: {8}.*\n)*? {10}MSGR_RELEASE_TAG: ).*\n/, '$1${{ github.ref_name }}\n'),
+    uploadOtherTag: text.replace('RELEASE_TAG: ${{ inputs.tag || github.ref_name }}\n        run: gh release upload', 'RELEASE_TAG: ${{ inputs.tag }}\n        run: gh release upload'),
+    publishWithoutTags: text.replace(/(\n {2}publish:\n(?:.*\n)*?) {10}fetch-depth: 0\n/, '$1'),
     extraUpload: text.replace('dist-artifacts/*/messenger-desktop-*\n', 'dist-artifacts/*/messenger-desktop-* out/installer/evil\n'),
   };
   for (const [name, mutated] of Object.entries(mutations)) {
@@ -200,6 +218,27 @@ test('MSGR-16.14 AC4 the matcher goes red on every way to skip, ignore, mask or 
     assert.notDeepEqual(violations(mutated), [], `${name} mutation must be refused`);
   }
   assert.ok(Object.keys(mutations).length >= 20);
+});
+
+test('MSGR-16.14 a full 40-hex commit SHA pin of the same four actions is accepted (a trailing `# v4` comment included)', () => {
+  const sha = '0123456789abcdef0123456789abcdef01234567';
+  let pinned = text;
+  for (const action of ['checkout', 'setup-node', 'upload-artifact', 'download-artifact']) pinned = pinned.replaceAll(`actions/${action}@v4`, `actions/${action}@${sha} # v4`);
+  assert.notEqual(pinned, text);
+  assert.deepEqual(violations(pinned), []);
+  assert.notDeepEqual(violations(pinned.replace(`actions/checkout@${sha}`, 'evil/checkout@' + sha)), [], 'only the four first-party actions');
+});
+
+test('MSGR-16.14 both aggregate checks bind MSGR_RELEASE_TAG with the exact expression the upload step names, and both aggregate jobs fetch the tags', () => {
+  const expr = '${{ inputs.tag || github.ref_name }}';
+  const steps = stepsOf(text);
+  const aggregate = steps.filter((step) => step.some((line) => line.trim() === `run: ${gate}`));
+  assert.equal(aggregate.length, 2);
+  for (const step of aggregate) assert.ok(step.some((line) => line.trim() === `MSGR_RELEASE_TAG: ${expr}`), step[0]);
+  const upload = steps.find((step) => step.some((line) => line.trim().startsWith('run: gh release upload')));
+  assert.ok(upload.some((line) => line.trim() === `RELEASE_TAG: ${expr}`));
+  const jobs = jobsOf(text);
+  for (const id of ['release-gate', 'publish']) assert.ok(jobs.get(id).some((line) => line.trim() === 'fetch-depth: 0'), id);
 });
 
 test('MSGR-16.14 the workflow holds no secret material and reads every signing identifier and the policy from protected secrets', () => {

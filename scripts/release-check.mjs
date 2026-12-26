@@ -4,6 +4,8 @@
 // version, the dist/ digest, dist/release-config.json, the signing identifiers' shapes, the packaged libsignal prebuild, and the OS's own verification
 // tools on a native host) and authenticating the producer's signed evidence ONLY against the independently configured release policy
 // (MSGR_RELEASE_POLICY: a file of msgr-release-policy/1; unset = unconfigured). The decision is src/main/release-gate.ts releaseDecision().
+// The whole-release check also reads the tag the publish step uploads to (MSGR_RELEASE_TAG) and resolves it with git in this checkout: a missing tag,
+// one that is not v<package.json version> or one that does not resolve to HEAD is refused (tag-mismatch), so checked files reach only their own release.
 //   node scripts/release-check.mjs --target <installer target> --artifact <file> [--evidence <signed evidence>] [--manifest <signed update manifest>]
 //   node scripts/release-check.mjs --aggregate --artifacts <dir>     (<dir>/<target>/{messenger-desktop-*-<target>.<ext>, <target>-evidence.signed.json,
 //                                                                      <target>-update-manifest.json}: every installer target, certification and approvals)
@@ -12,7 +14,7 @@
 // verdict: any other port set (the tests') is judged in `fixture` mode, reported SIMULATED and never exits 0. There is deliberately no flag or
 // environment variable that injects records, approvals, ports or a mode. Output names reasons and identifier NAMES only, never an environment value.
 // MSGR-16.16-DESKTOP: the performance policy is read from the same report scripts/perf-release-check.mjs reads (its decision, owner this ticket).
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, realpathSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
@@ -60,6 +62,14 @@ async function artifactFacts(path) {
     return { file: basename(path), size: info.size, sha256: hash.digest('hex') };
   } catch { return null; }
 }
+/** The commit a release tag names in this checkout (refs/tags/<tag> peeled, no shell), or null: only a v<semver> name ever reaches git. */
+function tagCommit(cwd, tag) {
+  if (typeof tag !== 'string' || !/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(tag)) return null;
+  try {
+    const out = execFileSync('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return /^[0-9a-f]{40}$/.test(out) ? out : null;
+  } catch { return null; }
+}
 async function boundedBytes(path) {
   try { const info = await stat(path); return info.isFile() && info.size > 0 && info.size <= maxFileBytes ? new Uint8Array(await readFile(path)) : null; } catch { return null; }
 }
@@ -75,6 +85,8 @@ export const systemCheckPorts = Object.freeze({
     if (!path) return null;
     return (await boundedBytes(path)) ?? new Uint8Array(0); // set but unreadable: a malformed policy, never an unset one
   },
+  tag: async () => process.env.MSGR_RELEASE_TAG || null,
+  tagCommit: async (tag) => tagCommit(root, tag),
   signingMissing: (target) => Object.entries(signingEnv[osOf(target)]).filter(([name, shape]) => !(typeof process.env[name] === 'string' && shape.test(process.env[name]))).map(([name]) => name),
   listDir: async (dir) => (await readdir(dir).catch(() => [])).sort(),
   readBytes: boundedBytes,
@@ -125,8 +137,9 @@ export async function releaseCheck(argv, ports = systemCheckPorts) {
       : { artifact: args.artifact, evidence: args.evidence ?? null, manifest: args.manifest ?? null }));
   }
   const perf = args.aggregate ? await ports.performance() : null;
+  const tag = args.aggregate ? await ports.tag() : null, tagged = tag ? await ports.tagCommit(tag) : null;
   const verdict = releaseDecision({ mode: production ? 'production' : 'fixture', scope: args.aggregate ? 'release' : 'target', policy,
-    rederived: { commit, version, buildDigest, release: config.release, releaseConfigSha256: config.sha256 }, targets, perfReport: perf?.report ?? null, perfDigest: perf?.digest });
+    rederived: { commit, version, buildDigest, release: config.release, releaseConfigSha256: config.sha256, tag, tagCommit: tagged }, targets, perfReport: perf?.report ?? null, perfDigest: perf?.digest });
   const ok = production && (verdict.status === 'publishable' || verdict.status === 'authentic');
   const code = ok ? 0 : verdict.status === 'incomplete' ? 3 : 1;
   const shown = verdict.outstanding.slice(0, 40);

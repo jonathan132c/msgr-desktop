@@ -19,6 +19,7 @@
       "reasons": [
         "policy-unconfigured",
         "evidence-incomplete",
+        "tag-mismatch",
         "uncertified",
         "threshold-unapproved",
         "conflict-unresolved"
@@ -35,6 +36,7 @@
       "reasons": [
         "evidence-missing",
         "evidence-incomplete",
+        "tag-mismatch",
         "uncertified",
         "threshold-unapproved",
         "conflict-unresolved"

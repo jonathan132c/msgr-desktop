@@ -18,7 +18,7 @@ import { verifyEnvelope } from './update-manifest.js';
  * or mode of its own, and only its production ports ever reach `production`.
  */
 export const releaseReasons = Object.freeze(['malformed', 'policy-unconfigured', 'evidence-missing', 'evidence-incomplete', 'evidence-simulated', 'evidence-tampered', 'untrusted-issuer',
-  'self-authorizing', 'stale-source', 'wrong-version', 'wrong-platform', 'wrong-digest', 'signing-identity-absent', 'updater-unconfigured', 'updater-mismatch', 'native-module-missing',
+  'self-authorizing', 'stale-source', 'wrong-version', 'wrong-platform', 'wrong-digest', 'tag-mismatch', 'signing-identity-absent', 'updater-unconfigured', 'updater-mismatch', 'native-module-missing',
   'native-unverified', 'native-verification-failed', 'uncertified', 'threshold-unapproved', 'conflict-unresolved'] as const);
 export type ReleaseReason = (typeof releaseReasons)[number];
 export type ReleaseStatus = 'publishable' | 'authentic' | 'refused' | 'incomplete' | 'simulated';
@@ -48,6 +48,9 @@ export interface TargetInput {
 export interface Rederived {
   readonly commit: string | null; readonly version: string | null; readonly buildDigest: string | null;
   readonly release: ReleaseConfig; readonly releaseConfigSha256: string | null;
+  /** The release tag the publish step uploads to (MSGR_RELEASE_TAG) and the commit it resolves to in this checkout, null when absent or unresolved. Only
+   * scope `release` consults them: a missing tag, a tag that is not `v<version>` or one that does not resolve to `commit` is `tag-mismatch`. */
+  readonly tag: string | null; readonly tagCommit: string | null;
 }
 export interface ReleaseInput {
   readonly mode: 'production' | 'fixture';
@@ -81,6 +84,9 @@ function judgeTarget(input: ReleaseInput, policy: NonNullable<ReturnType<typeof 
   if (!t.artifact) add('evidence-incomplete', at('artifact'));
   else if (ev.artifact.sha256 !== t.artifact.sha256 || ev.artifact.size !== t.artifact.size || ev.artifact.file !== t.artifact.file) add('wrong-digest', at('artifact'));
   if (t.signingMissing.length > 0) add('signing-identity-absent', at('signing'));
+  // DECLINED (review nit, MSGR-16.14 round 1): the configured identifier is not compared with `ev.signer`. The identifiers differ in kind per OS (a macOS
+  // identity name, a Windows certificate SHA1, a Debian key id) and the producer's signer string has no uniform format to compare them with; pinning the
+  // identity in the native verifySteps (codesign -R, signtool /sha1, a dpkg-sig key id) is the named gap, left to the attended signing rows.
   const tools = verifyTools[osOf(t.target)] ?? [];
   if (!tools.every((tool) => ev.verifiedBy.includes(tool))) add('evidence-incomplete', at('verified-by'));
   // The OS verification tools run only on their own native host. The single-target check (one native runner per target) must run them; the
@@ -129,6 +135,9 @@ export function releaseDecision(input: ReleaseInput): ReleaseVerdict {
     if (ev) evidences.push(ev);
   }
   if (input.scope === 'release') {
+    // The tag the artifacts are uploaded to must be this version's tag AND resolve to the commit every target's evidence was checked against.
+    const r = input.rederived;
+    if (!r.tag || r.version === null || r.tag !== `v${r.version}` || r.commit === null || r.tagCommit !== r.commit) add('tag-mismatch', 'release-tag');
     const covered = new Set(evidences.flatMap((ev) => ev.attended.filter((a) => a.status === 'recorded' && a.source === 'native').map((a) => a.id)));
     const rows = input.readiness ?? obligations();
     for (const row of rows) if (!covered.has(row.id)) add('evidence-incomplete', `attended:${row.id}`);

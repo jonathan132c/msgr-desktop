@@ -26,6 +26,7 @@ function fixturePorts(files = new Map(), over = {}) {
     readBytes: spy('readBytes', async (path) => files.get(path) ?? null),
     artifact: spy('artifact', async (path) => (files.has(path) ? { file: basename(path), size: files.get(path).length, sha256: sha256(files.get(path)) } : null)),
     nativeModule: spy('nativeModule', async (target) => nativeModule(target)), verify: spy('verify', async () => 'verified'),
+    tag: spy('tag', async () => `v${version}`), tagCommit: spy('tagCommit', async (tag) => (tag === `v${version}` ? commit : null)),
     performance: spy('performance', async () => ({ report: JSON.stringify(performanceReportMet()), digest: 'a'.repeat(64) })), ...over };
   return { ports, calls };
 }
@@ -71,9 +72,9 @@ test('only systemCheckPorts itself is production: a copy of it is judged fixture
   assert.ok(!/^release-check: (INCOMPLETE|REFUSED|AUTHENTIC|PUBLISHABLE)/.test(result.lines[0]));
 });
 
-test('the command has no injection channel in its source: one environment variable (the policy file), no records / approvals / mode input', async () => {
+test('the command has no injection channel in its source: two environment variables (the policy file, the release tag), no records / approvals / mode input', async () => {
   const source = await readFile(subjectPath('scripts/release-check.mjs'), 'utf8');
-  assert.deepEqual([...new Set([...source.matchAll(/process\.env\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))], ['MSGR_RELEASE_POLICY']);
+  assert.deepEqual([...new Set([...source.matchAll(/process\.env\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))], ['MSGR_RELEASE_POLICY', 'MSGR_RELEASE_TAG']);
   assert.ok(!/certifiedRecords|thresholdApprovals|records:|approvals:|mode: ['"]production['"]/.test(source.replace(/\/\/.*$/gm, '')), 'the production caller passes neither records nor approvals');
   assert.match(source, /const production = ports === systemCheckPorts;/);
   assert.match(source, /const known = new Set\(\['--target', '--artifact', '--evidence', '--manifest', '--artifacts'\]\)/);
@@ -206,6 +207,32 @@ test('native verification runs only on its own host with the OS tools over the d
   for (const target of Object.keys(installerTargets)) assert.ok(verifySteps(target, 'A').every((step) => step.at(-1) === 'A'), `${target}: every tool reads the artifact itself`);
   const performance = await systemCheckPorts.performance();
   assert.match(performance.digest, /^[0-9a-f]{64}$/);
+});
+
+test('the whole-release check reads the release tag and resolves it; a tag of another version or commit, or none, is tag-mismatch; one target never reads it', async () => {
+  const files = virtualRelease();
+  const good = fixturePorts(files);
+  const whole = await releaseCheck(['--aggregate', '--artifacts', '/virtual'], good.ports);
+  assert.ok(good.calls.includes('tag') && good.calls.includes('tagCommit'));
+  assert.ok(!whole.verdict.reasons.includes('tag-mismatch'), 'v<version> at the checked commit');
+  for (const over of [{ tag: async () => 'v9.9.9' }, { tag: async () => null }, { tagCommit: async () => 'ef56'.repeat(10) }]) {
+    const result = await releaseCheck(['--aggregate', '--artifacts', '/virtual'], fixturePorts(files, over).ports);
+    assert.ok(result.verdict.outstanding.includes('tag-mismatch:release-tag'), JSON.stringify(result.verdict.reasons));
+  }
+  const dir = join('/virtual', 'linux-x64'), single = fixturePorts(files);
+  await releaseCheck(['--target', 'linux-x64', '--artifact', join(dir, artifactFile('linux-x64'))], single.ports);
+  assert.ok(!single.calls.includes('tag') && !single.calls.includes('tagCommit'));
+});
+
+test('production CLI: the whole release with no MSGR_RELEASE_TAG, or a tag that is not a tag of HEAD, is refused as tag-mismatch; an unsafe tag never reaches git', async (t) => {
+  const s = await scratch(t);
+  for (const env of [{}, { MSGR_RELEASE_TAG: '' }, { MSGR_RELEASE_TAG: 'v0.0.0-no-such-release-tag' }]) {
+    const result = await cli(['--aggregate', '--artifacts', s.dir], env);
+    assert.equal(result.code, 1, result.stdout);
+    assert.ok(/^reasons: (.*)$/m.exec(result.stdout)[1].split(', ').includes('tag-mismatch'), JSON.stringify(env));
+  }
+  assert.equal(await systemCheckPorts.tagCommit('v0.0.0-no-such-release-tag'), null);
+  for (const unsafe of ['--output=x', 'HEAD', 'main', 'v1.0.0^{tree}', 'v1.0.0 ', '']) assert.equal(await systemCheckPorts.tagCommit(unsafe), null, unsafe);
 });
 
 test('the aggregate listing finds exactly one artifact per target directory; two candidates are refused as incomplete', async () => {
