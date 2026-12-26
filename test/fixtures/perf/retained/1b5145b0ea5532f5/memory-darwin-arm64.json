@@ -1,0 +1,1780 @@
+{
+  "schema": "msgr-memory-bench/1",
+  "ticket": "MSGR-16.16-DESKTOP",
+  "platform": "darwin",
+  "arch": "arm64",
+  "startedAt": "2026-12-26T11:09:41.893Z",
+  "device": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "osVersion": "26.6.2",
+    "osRelease": "25.6.0",
+    "distro": "",
+    "cpuModel": "Apple M3 Max",
+    "cpus": 16,
+    "memoryGiB": 128,
+    "displayHz": 120.00000762939453,
+    "scaleFactor": 2
+  },
+  "build": {
+    "electron": "45.0.0",
+    "chrome": "156.0.8078.48",
+    "node": "24.22.0",
+    "commit": "74438a5e9024a02815f1526820927c4284f00460",
+    "sourceDigest": "1b5145b0ea5532f5ad811f54f917ce43b1ae0a17e92b5656cb7c91701a2a65d3",
+    "secretStore": "test fixture wrap (fake-secret-store.mjs), real AES-256-GCM records",
+    "window": {
+      "width": 1700,
+      "height": 900
+    }
+  },
+  "dataset": {
+    "seed": 5649,
+    "columns": 3,
+    "imagesPerColumn": 4,
+    "textMessagesPerChat": 40,
+    "image": {
+      "width": 800,
+      "height": 600
+    },
+    "imagesDigest": "d4216f6c5e53b1996f87152970e553ed23a7e73264068c4bb951efb3a1be5884",
+    "titles": 3
+  },
+  "workload": {
+    "columns": [
+      {
+        "column": 1,
+        "x": 392,
+        "y": 0,
+        "width": 435.328125,
+        "height": 900,
+        "thumbnails": 4,
+        "painted": 4
+      },
+      {
+        "column": 2,
+        "x": 828.328125,
+        "y": 0,
+        "width": 435.3359375,
+        "height": 900,
+        "thumbnails": 4,
+        "painted": 4
+      },
+      {
+        "column": 3,
+        "x": 1264.6640625,
+        "y": 0,
+        "width": 435.3359375,
+        "height": 900,
+        "thumbnails": 4,
+        "painted": 4
+      }
+    ],
+    "columnCheck": {
+      "valid": true,
+      "reason": null
+    },
+    "media": {
+      "states": [
+        "ready",
+        "ready",
+        "ready",
+        "ready",
+        "ready",
+        "ready",
+        "ready",
+        "ready",
+        "ready",
+        "ready",
+        "ready",
+        "ready"
+      ],
+      "valid": true,
+      "reason": null,
+      "reasons": []
+    },
+    "viewer": {
+      "width": 800,
+      "height": 600
+    },
+    "sampling": {
+      "samples": 12,
+      "intervalMs": 250
+    }
+  },
+  "samples": {
+    "thumbnails": [
+      {
+        "atMs": 0.03,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 297856,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99904,
+            "peakWorkingSetKB": 100496,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 175424,
+            "peakWorkingSetKB": 175424,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47408,
+            "peakWorkingSetKB": 47408,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 253.67,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 297952,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99696,
+            "peakWorkingSetKB": 100496,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 175472,
+            "peakWorkingSetKB": 175472,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 522.87,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 297952,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99696,
+            "peakWorkingSetKB": 100496,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 175504,
+            "peakWorkingSetKB": 175504,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 776.51,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 298064,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 100608,
+            "peakWorkingSetKB": 100608,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 178368,
+            "peakWorkingSetKB": 178368,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 1027.22,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 298064,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99856,
+            "peakWorkingSetKB": 101152,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 177888,
+            "peakWorkingSetKB": 178752,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 1279.96,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 298064,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99840,
+            "peakWorkingSetKB": 101152,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 177888,
+            "peakWorkingSetKB": 178752,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 1533.61,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 298080,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99840,
+            "peakWorkingSetKB": 101152,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 177888,
+            "peakWorkingSetKB": 178752,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 1786.25,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 298128,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99856,
+            "peakWorkingSetKB": 101152,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 177920,
+            "peakWorkingSetKB": 178752,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 2038.23,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 298128,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99856,
+            "peakWorkingSetKB": 101152,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 177920,
+            "peakWorkingSetKB": 178752,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 2290.69,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 298128,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99856,
+            "peakWorkingSetKB": 101152,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 177952,
+            "peakWorkingSetKB": 178752,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 2543.35,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 298128,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99856,
+            "peakWorkingSetKB": 101152,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 177952,
+            "peakWorkingSetKB": 178752,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 2795.93,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 298128,
+            "peakWorkingSetKB": 302240,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 99856,
+            "peakWorkingSetKB": 101152,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 177952,
+            "peakWorkingSetKB": 178752,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47456,
+            "privateKB": null
+          }
+        ]
+      }
+    ],
+    "viewer": [
+      {
+        "atMs": 8886.28,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299440,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 98768,
+            "peakWorkingSetKB": 101152,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203296,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47360,
+            "peakWorkingSetKB": 47472,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 9138.57,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299440,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 102304,
+            "peakWorkingSetKB": 102336,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203360,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47360,
+            "peakWorkingSetKB": 47472,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 9393.16,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299504,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 102304,
+            "peakWorkingSetKB": 102336,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203392,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47360,
+            "peakWorkingSetKB": 47472,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 9648.08,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299504,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 102336,
+            "peakWorkingSetKB": 102384,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203472,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47360,
+            "peakWorkingSetKB": 47472,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 9902.15,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299504,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 102368,
+            "peakWorkingSetKB": 102400,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203536,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47488,
+            "peakWorkingSetKB": 47488,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 10155.6,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299504,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 96048,
+            "peakWorkingSetKB": 102400,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203520,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47504,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 10408.78,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299504,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 96064,
+            "peakWorkingSetKB": 102400,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203536,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47504,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 10660.9,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299504,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 96048,
+            "peakWorkingSetKB": 102400,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203536,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47504,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 10913.27,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299504,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 96048,
+            "peakWorkingSetKB": 102400,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203536,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47504,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 11165.59,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299520,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 96096,
+            "peakWorkingSetKB": 102400,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203616,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47504,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 11418.4,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299520,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 96080,
+            "peakWorkingSetKB": 102400,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203616,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47504,
+            "privateKB": null
+          }
+        ]
+      },
+      {
+        "atMs": 11672.93,
+        "processes": [
+          {
+            "type": "Browser",
+            "workingSetKB": 299520,
+            "peakWorkingSetKB": 311008,
+            "privateKB": null
+          },
+          {
+            "type": "GPU",
+            "workingSetKB": 96080,
+            "peakWorkingSetKB": 102400,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 48080,
+            "peakWorkingSetKB": 48080,
+            "privateKB": null
+          },
+          {
+            "type": "Tab",
+            "workingSetKB": 203632,
+            "peakWorkingSetKB": 205760,
+            "privateKB": null
+          },
+          {
+            "type": "Utility",
+            "workingSetKB": 47456,
+            "peakWorkingSetKB": 47504,
+            "privateKB": null
+          }
+        ]
+      }
+    ]
+  },
+  "summaries": {
+    "thumbnails": {
+      "samples": 12,
+      "peakBytes": 688717824,
+      "medianBytes": 687456256,
+      "minBytes": 684703744
+    },
+    "viewer": {
+      "samples": 12,
+      "peakBytes": 717799424,
+      "medianBytes": 711442432,
+      "minBytes": 711278592
+    }
+  },
+  "peak": {
+    "state": "viewer",
+    "sample": 4,
+    "bytes": 717799424,
+    "byType": {
+      "Browser": 306692096,
+      "GPU": 104824832,
+      "Utility": 97861632,
+      "Tab": 208420864
+    }
+  },
+  "scroll": {
+    "columns": [
+      {
+        "column": 1,
+        "scrollRangePx": 3593,
+        "viewportPx": 751,
+        "trace": [
+          0,
+          16.8,
+          25,
+          33.4,
+          40.5,
+          48.4,
+          57.5,
+          65.1,
+          73.7,
+          82.5,
+          90.4,
+          99.1,
+          108.6,
+          115.1,
+          125.4,
+          132.3,
+          142,
+          149.9,
+          157.5,
+          165,
+          175.3,
+          183.3,
+          191.7,
+          200,
+          208.4,
+          215.7,
+          223.5,
+          233.4,
+          241.7,
+          249.7,
+          257,
+          265.2,
+          275.4,
+          282,
+          291.9,
+          298.4,
+          307,
+          316.7,
+          323.4,
+          332.4,
+          341.6,
+          350.1,
+          358.2,
+          365.4,
+          373.4,
+          381.8,
+          390.5,
+          399,
+          408.5,
+          415.1,
+          424.1,
+          433.6,
+          440.7,
+          449.7,
+          458.4,
+          466.7,
+          475,
+          483.3,
+          491.7,
+          500.1,
+          508.4,
+          516.7,
+          525,
+          533.4,
+          541.7,
+          550.1,
+          558.4,
+          566.6,
+          575.1,
+          583.4,
+          591.7,
+          600.1,
+          607,
+          615.1,
+          624.1,
+          633.6,
+          641.5,
+          648.9,
+          657,
+          665.6,
+          675.1,
+          683.4,
+          691.7,
+          700,
+          708.3,
+          715.3,
+          723.6,
+          733.7,
+          741.6,
+          749.9,
+          758.3,
+          766.7,
+          775.1,
+          783.3,
+          791.8,
+          799.4,
+          806.7,
+          817.1,
+          824.1,
+          832.4,
+          840.1,
+          848.4,
+          856.8,
+          865.3,
+          873.5,
+          882.4,
+          891.9,
+          900,
+          907.2,
+          915.8,
+          923.7,
+          931.8,
+          940.2,
+          950.4,
+          957.4,
+          966.3,
+          974.4,
+          982.4,
+          991.9,
+          1000,
+          1007.7,
+          1015.1,
+          1023.5,
+          1031.8,
+          1041.3,
+          1048.4,
+          1058.8,
+          1065.5,
+          1073.4,
+          1083.7,
+          1091.6,
+          1100.1,
+          1108.3,
+          1116.4,
+          1125.1,
+          1132,
+          1142,
+          1149.4,
+          1157.5,
+          1165.9,
+          1173.7,
+          1183.6,
+          1191.5,
+          1199.8,
+          1207.9,
+          1215.4,
+          1224,
+          1233.1,
+          1240.7,
+          1250.2,
+          1258.4,
+          1266.4,
+          1274.5,
+          1281.8,
+          1290.5,
+          1299.2,
+          1308.5,
+          1316.7,
+          1324.1,
+          1332,
+          1342.1,
+          1349.4,
+          1357.8,
+          1366.1,
+          1375.2,
+          1382.3,
+          1391.7,
+          1400,
+          1408.4,
+          1415.8,
+          1425,
+          1433.3,
+          1441.6,
+          1448.4,
+          1458.7,
+          1465.1,
+          1473.9,
+          1481.8,
+          1491.6,
+          1500.1,
+          1508.4,
+          1516.7,
+          1525,
+          1533.3,
+          1541.7,
+          1550,
+          1558.3,
+          1566.7,
+          1575.1,
+          1583.3,
+          1591.7,
+          1600,
+          1607.2,
+          1616.7,
+          1625.1,
+          1633.3,
+          1641.7,
+          1650,
+          1658.3,
+          1666.7,
+          1674.9,
+          1682.3,
+          1690.4,
+          1708.6,
+          1718.3,
+          1725.9,
+          1733.2,
+          1741.7,
+          1749.9,
+          1758.2,
+          1765.5,
+          1774.1,
+          1782.9,
+          1791.7,
+          1798.5,
+          1806.7,
+          1816.6,
+          1823.5,
+          1832.5,
+          1841.9,
+          1849.4,
+          1856.7,
+          1865.1,
+          1875.3,
+          1882.3,
+          1891.9,
+          1899.7,
+          1908.4,
+          1916.7,
+          1923.9,
+          1932.6,
+          1940.8,
+          1948.4,
+          1958,
+          1966.8,
+          1975.1,
+          1981.7,
+          1990.1,
+          1998.6,
+          2007.5,
+          2016.9
+        ],
+        "summary": {
+          "frames": 241,
+          "durationMs": 2016.9,
+          "meanFps": 118.99,
+          "p50FrameMs": 8.3,
+          "p95FrameMs": 10.1,
+          "maxFrameMs": 18.2,
+          "longFrames": 0
+        }
+      },
+      {
+        "column": 2,
+        "scrollRangePx": 3540,
+        "viewportPx": 751,
+        "trace": [
+          0,
+          8,
+          16.5,
+          24.8,
+          32.1,
+          39.8,
+          49.6,
+          58.2,
+          66.3,
+          74.7,
+          81.9,
+          89.9,
+          98.9,
+          107,
+          114.9,
+          123.4,
+          133.5,
+          140.4,
+          148.3,
+          157.3,
+          164.8,
+          173.1,
+          181.5,
+          190.5,
+          199.1,
+          207.8,
+          216.5,
+          224.7,
+          233,
+          240.2,
+          250.1,
+          257.3,
+          265.3,
+          273.4,
+          283.4,
+          289.8,
+          298.5,
+          308.3,
+          316.4,
+          323.1,
+          332.7,
+          340.5,
+          349.9,
+          358,
+          365.5,
+          373.4,
+          383.4,
+          390.1,
+          398.5,
+          407.1,
+          416.7,
+          424.6,
+          433.1,
+          440.2,
+          450,
+          457.8,
+          465.5,
+          473.3,
+          481.4,
+          491.8,
+          499.3,
+          506.4,
+          516.7,
+          523.3,
+          533.4,
+          541.3,
+          549.8,
+          558,
+          566.4,
+          574.7,
+          583.1,
+          591.4,
+          599.8,
+          608.1,
+          616.4,
+          624.7,
+          633.1,
+          641.4,
+          649.8,
+          656.4,
+          666.7,
+          674.6,
+          683.1,
+          691.4,
+          699.7,
+          706.5,
+          715.2,
+          725,
+          733,
+          741.4,
+          749.7,
+          758.1,
+          766.4,
+          774.7,
+          782.8,
+          789.9,
+          799.5,
+          807.2,
+          815,
+          825.1,
+          831.5,
+          840.1,
+          850,
+          856.8,
+          866.7,
+          874.7,
+          881.7,
+          891.8,
+          899.6,
+          908.1,
+          916.4,
+          924.7,
+          933.1,
+          941.4,
+          949.8,
+          958,
+          966.4,
+          974.8,
+          982.1,
+          991.2,
+          998.2,
+          1008.4,
+          1014.8,
+          1023.9,
+          1033.3,
+          1041,
+          1049.5,
+          1057,
+          1066.7,
+          1074.5,
+          1081.7,
+          1091.2,
+          1098.1,
+          1108.1,
+          1116.4,
+          1124.8,
+          1132.9,
+          1140.2,
+          1150,
+          1165.9,
+          1174.9,
+          1182.2,
+          1191.7,
+          1198.8,
+          1208,
+          1216.3,
+          1224.7,
+          1233.1,
+          1241.4,
+          1249.8,
+          1256.7,
+          1266.7,
+          1273.4,
+          1281.4,
+          1290.2,
+          1299.3,
+          1308.2,
+          1314.8,
+          1324.7,
+          1331.5,
+          1340.4,
+          1348.2,
+          1356.4,
+          1366.7,
+          1373.6,
+          1383.3,
+          1389.8,
+          1400.1,
+          1407.6,
+          1416.5,
+          1423.6,
+          1431.6,
+          1441.4,
+          1448.2,
+          1457,
+          1465.6,
+          1473.7,
+          1481.6,
+          1490.4,
+          1498.5,
+          1508.4,
+          1514.8,
+          1523.1,
+          1533.5,
+          1541.3,
+          1549.8,
+          1558.1,
+          1564.7,
+          1573.1,
+          1583.5,
+          1591.3,
+          1599.8,
+          1608.1,
+          1616.3,
+          1624.7,
+          1633,
+          1641.4,
+          1649.7,
+          1658.1,
+          1666.4,
+          1674.7,
+          1683,
+          1689.7,
+          1698.1,
+          1706.4,
+          1716.7,
+          1724.6,
+          1732,
+          1741.6,
+          1749.7,
+          1758.1,
+          1764.8,
+          1773.7,
+          1781.4,
+          1791.8,
+          1799.2,
+          1808.2,
+          1816.3,
+          1824.8,
+          1831.7,
+          1841.4,
+          1849.8,
+          1858.1,
+          1866.5,
+          1873.6,
+          1882.2,
+          1891.7,
+          1899.7,
+          1908.1,
+          1915.6,
+          1924.9,
+          1931.4,
+          1940.5,
+          1948.4,
+          1958.4,
+          1965.2,
+          1975.1,
+          1981.4,
+          1990.7,
+          1998.3,
+          2008.4
+        ],
+        "summary": {
+          "frames": 241,
+          "durationMs": 2008.4,
+          "meanFps": 119.5,
+          "p50FrameMs": 8.3,
+          "p95FrameMs": 10.1,
+          "maxFrameMs": 15.9,
+          "longFrames": 0
+        }
+      },
+      {
+        "column": 3,
+        "scrollRangePx": 4521,
+        "viewportPx": 599,
+        "trace": [
+          0,
+          8.4,
+          16.7,
+          23.5,
+          33.8,
+          40.9,
+          50.4,
+          58.4,
+          65.6,
+          74.4,
+          83.3,
+          90.7,
+          98.7,
+          108.7,
+          115.5,
+          125.4,
+          132.9,
+          141.9,
+          150.1,
+          158.3,
+          165.1,
+          174.7,
+          183.5,
+          191.4,
+          199.5,
+          207,
+          217.2,
+          224.2,
+          233.6,
+          240.5,
+          250.5,
+          258.3,
+          266.8,
+          275,
+          282.7,
+          290.9,
+          300.3,
+          307.4,
+          317.1,
+          323.6,
+          332.8,
+          340.6,
+          348.7,
+          358.1,
+          366.8,
+          373.5,
+          383.8,
+          390.3,
+          399.2,
+          407.8,
+          416.9,
+          423.5,
+          433.8,
+          441.5,
+          450,
+          457.4,
+          465.2,
+          473.9,
+          481.8,
+          491,
+          499.2,
+          508,
+          515.6,
+          525,
+          533.5,
+          541.8,
+          550.1,
+          556.8,
+          566.8,
+          575.1,
+          581.8,
+          591.4,
+          600.2,
+          608.5,
+          616.7,
+          624,
+          633.4,
+          640.9,
+          648.8,
+          658.8,
+          666.6,
+          675.1,
+          683.4,
+          691.8,
+          700.1,
+          708.4,
+          716.8,
+          725.1,
+          733.4,
+          741.8,
+          750.1,
+          758.4,
+          766.8,
+          775.1,
+          783.5,
+          790.5,
+          798.9,
+          808.2,
+          816.8,
+          824.7,
+          833.5,
+          840.2,
+          850.3,
+          857.5,
+          866.8,
+          873.9,
+          883.7,
+          893.4,
+          899.8,
+          906.9,
+          917.1,
+          924.5,
+          933.3,
+          941.8,
+          950.1,
+          956.8,
+          967.2,
+          974.3,
+          982.2,
+          992.1,
+          1000,
+          1008.4,
+          1016.7,
+          1023.8,
+          1031.9,
+          1040.8,
+          1050.4,
+          1057.3,
+          1067,
+          1075,
+          1083.5,
+          1091.7,
+          1099.7,
+          1107.8,
+          1115.8,
+          1125.2,
+          1133.2,
+          1141.1,
+          1150.1,
+          1158.4,
+          1166.8,
+          1174.7,
+          1183.5,
+          1191.7,
+          1200.1,
+          1208.4,
+          1216.8,
+          1225.1,
+          1233.5,
+          1241.8,
+          1250,
+          1258.5,
+          1266.7,
+          1275.1,
+          1283.4,
+          1291.7,
+          1300.1,
+          1308.4,
+          1316.8,
+          1325.1,
+          1333.4,
+          1340.8,
+          1350.3,
+          1358.3,
+          1366.8,
+          1375.1,
+          1383.4,
+          1391.8,
+          1400,
+          1408.4,
+          1416.7,
+          1425.1,
+          1433.4,
+          1441.8,
+          1449.4,
+          1458.5,
+          1466.8,
+          1475.1,
+          1482.1,
+          1491.7,
+          1500.1,
+          1506.9,
+          1516.2,
+          1525.3,
+          1532.8,
+          1542,
+          1549.5,
+          1558.6,
+          1566.3,
+          1575.2,
+          1583.4,
+          1590.5,
+          1599.8,
+          1608.6,
+          1615.9,
+          1625.3,
+          1633.4,
+          1640.1,
+          1648.7,
+          1660.9,
+          1666.9,
+          1674.1,
+          1681.8,
+          1690.2,
+          1699.1,
+          1707.7,
+          1717,
+          1724.5,
+          1733.5,
+          1741.8,
+          1750.1,
+          1758.5,
+          1766.8,
+          1773.4,
+          1781.7,
+          1790,
+          1798.5,
+          1806.7,
+          1815.1,
+          1825.4,
+          1833.3,
+          1841.8,
+          1850.1,
+          1858.4,
+          1865.2,
+          1874.2,
+          1881.9,
+          1891.9,
+          1898.8,
+          1907.5,
+          1916.1,
+          1923.8,
+          1933.8,
+          1941.7,
+          1950.1,
+          1958.5,
+          1966.8,
+          1973.5,
+          1983.8,
+          1991.7,
+          2000.2
+        ],
+        "summary": {
+          "frames": 241,
+          "durationMs": 2000.2,
+          "meanFps": 119.99,
+          "p50FrameMs": 8.3,
+          "p95FrameMs": 10,
+          "maxFrameMs": 12.2,
+          "longFrames": 0
+        }
+      }
+    ],
+    "proposedFps": 60,
+    "floorFps": 59,
+    "perColumnFps": [
+      118.99,
+      119.5,
+      119.99
+    ],
+    "minMeanFps": 118.99,
+    "met": true
+  },
+  "target": {
+    "proposedBytes": 400000000,
+    "comparison": "<",
+    "proposedMiB": 381.47,
+    "metric": "peak total working set over every Electron process (app.getAppMetrics: browser, renderer, GPU, utility), over both states (thumbnails loaded in three columns; the image viewer open), strictly below the threshold",
+    "outcome": "measured",
+    "reason": null,
+    "peakBytes": 717799424,
+    "peakMiB": 684.55,
+    "medianBytes": 711442432,
+    "met": false
+  },
+  "namedGaps": [
+    "getAppMetrics workingSetSize counts shared pages, so the per-process sum over-counts memory pages shared between processes",
+    "the isolated media decoder runs in-process (attachments harness inProcessMedia, the utilityProcess seam), so its memory is part of the main process, not a utility process",
+    "the main (Browser) process also hosts the fixture composition (three in-process libsignal peers, the relay and object-store fakes, the harness store), so its working set over-counts a production main process",
+    "the three columns are the harness's own messages composition (real encrypted store, real libsignal peers, the production receive path and decoder) rebound over the production renderer: not main.ts composeLink",
+    "the unit of the spec's \"400 MB\" is unstated and the proposal-versus-hard-limit conflict is unresolved (MSGR-16.14-DESKTOP): both the byte and MiB figures are recorded",
+    "the spec's \"mid-range laptop\" has no defined reference machine: this host is recorded, never claimed as one"
+  ]
+}
