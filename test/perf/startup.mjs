@@ -5,8 +5,8 @@
 // seeded, linked, synced store (the onboarding-relaunch.mjs pattern; main.ts composeLink needs a configured server and a phone-linked
 // identity, a named gap). In the renderer it waits on the page's own signal, never a sleep: a MutationObserver on #chat-rows until the
 // fixture's rows are listed, then requestAnimationFrame until a frame in which the first row has a MEASURED rect (height > 0, inside the
-// viewport) and the onboarding route is hidden. That frame prints CHAT-LIST-VISIBLE, which the launcher (a node PARENT, so launch time is
-// observed from outside this process) times from spawn. It also records its own marks. Exit 0 once the result is written, 1 if this harness failed.
+// viewport) and the onboarding route is hidden. Once main receives that frame's reply it prints CHAT-LIST-VISIBLE, which the launcher (a node PARENT, so launch time is
+// observed from outside this process) times from spawn (the reply hop is a named gap, startup-evidence.mjs). It also records its own marks (marks.frameMs is the frame itself). Exit 0 once the result is written, 1 if this harness failed.
 import { probeProfile } from '../probe/user-data.mjs';
 import { app, BrowserWindow, screen } from 'electron';
 import { readFileSync } from 'node:fs';
@@ -26,14 +26,14 @@ import { syncBoundary } from '../../dist/main/sync-boundary.js';
 import { syncSessions } from '../../dist/main/sync-ports.js';
 import { updateBoundary } from '../../dist/main/update-boundary.js';
 import { bounds, chatListVisible } from '../fixtures/perf/startup-evidence.mjs';
-import { perfSecretStore } from '../fixtures/perf/seed.mjs';
+import { perfSecretStore } from '../fixtures/perf/secret-store.mjs'; // MSGR-11.294-DESKTOP: not seed.mjs, whose imports would load the sync / provisioning harness inside the timed window
 
 const [storeDir, out, expectedArg] = process.argv.slice(-3), expectedRows = Number(expectedArg);
 const origin = performance.timeOrigin, since = () => Math.round((performance.timeOrigin + performance.now() - origin) * 100) / 100;
 const within = (promise, ms, name) => Promise.race([promise, new Promise((_resolve, reject) => setTimeout(() => reject(new Error(`timed out waiting for: ${name}`)), ms).unref())]);
 // The store opens while Electron boots (fs and crypto only), so it is ready by the time the window exists.
 const opening = openDeviceStore(storeDir, perfSecretStore());
-const marks = { appReadyMs: null, windowCreatedMs: null, boundMs: null, didFinishLoadMs: null, firstContentfulPaintMs: null, rowsListedMs: null, visibleMs: null };
+const marks = { appReadyMs: null, windowCreatedMs: null, boundMs: null, didFinishLoadMs: null, firstContentfulPaintMs: null, rowsListedMs: null, frameMs: null, visibleMs: null };
 // The window's own signals are subscribed in the same turn it is created, so none can fire before its listener exists.
 const created = new Promise((resolve) => app.once('browser-window-created', (_event, win) => {
   marks.windowCreatedMs = since();
@@ -79,9 +79,11 @@ async function launched() {
     marks.boundMs = since();
     await within(domReady, bounds.rendererMs, 'entrypoint dom-ready');
     const shown = await within(wc.executeJavaScript(visibleFrame(expectedRows)), bounds.rendererMs, 'the chat list visible in a measured frame');
+    // MSGR-11.294-DESKTOP nit 3 (declined in part): the line leaves only after the renderer-to-main reply hop, which the parent's spawn-to-line time includes. Any renderer signal
+    // (console-message, IPC, a title change) costs the same hop, and subtracting it would mix the renderer's clock into a figure observed from outside the process; marks.frameMs records its in-child part.
     marks.visibleMs = since(); process.stdout.write('CHAT-LIST-VISIBLE\n');
     marks.rowsListedMs = Math.round((shown.listedAt - origin) * 100) / 100;
-    const frameMs = Math.round((shown.frameAt - origin) * 100) / 100;
+    const frameMs = marks.frameMs = Math.round((shown.frameAt - origin) * 100) / 100;
     const paint = await within(wc.executeJavaScript(`(() => { const p = performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint'); return p ? performance.timeOrigin + p.startTime : null; })()`), 10_000, 'first contentful paint entry');
     marks.firstContentfulPaintMs = paint === null ? null : Math.round((paint - origin) * 100) / 100;
     const verdict = chatListVisible(shown.rect, shown.computed, shown.rows, { expectedRows, viewport: shown.viewport });

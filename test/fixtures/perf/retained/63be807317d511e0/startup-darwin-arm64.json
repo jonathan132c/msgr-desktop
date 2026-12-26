@@ -1,0 +1,862 @@
+{
+  "schema": "msgr-startup-bench/1",
+  "ticket": "MSGR-16.16-DESKTOP",
+  "platform": "darwin",
+  "arch": "arm64",
+  "startedAt": "2026-12-26T11:09:13.009Z",
+  "device": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "osVersion": "26.6.2",
+    "osRelease": "25.6.0",
+    "distro": "",
+    "cpuModel": "Apple M3 Max",
+    "cpus": 16,
+    "memoryGiB": 128,
+    "displayHz": 120.00000762939453,
+    "scaleFactor": 2
+  },
+  "build": {
+    "electron": "45.0.0",
+    "chrome": "156.0.8078.48",
+    "node": "24.22.0",
+    "commit": "74438a5e9024a02815f1526820927c4284f00460",
+    "sourceDigest": "63be807317d511e008723964a3445f3c8132377196d372f472eca15d4922f7ca",
+    "secretStore": "bench wrap (seed.mjs perfSecretStore), real AES-256-GCM records; the OS keychain unwrap is not on this path",
+    "window": {
+      "width": 1120,
+      "height": 728
+    }
+  },
+  "dataset": {
+    "seed": 5648,
+    "chats": 40,
+    "listed": 40,
+    "titlesDigest": "bc7c3e0c247760bc8d8d0f3be8668b191a21657ea10edecbbd0c3334d47c9dae"
+  },
+  "launches": {
+    "first": 1,
+    "warm": 20
+  },
+  "runs": [
+    {
+      "index": 0,
+      "kind": "first",
+      "outcome": "measured",
+      "spawnToVisibleMs": 3495.66,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 402.51,
+        "windowCreatedMs": 601.83,
+        "boundMs": 647.5,
+        "didFinishLoadMs": 855.14,
+        "firstContentfulPaintMs": 743.53,
+        "rowsListedMs": 855.53,
+        "frameMs": 855.73,
+        "visibleMs": 855.75
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 1,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 595.93,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 217.03,
+        "windowCreatedMs": 320.76,
+        "boundMs": 363.17,
+        "didFinishLoadMs": 561.24,
+        "firstContentfulPaintMs": 445.39,
+        "rowsListedMs": 561.79,
+        "frameMs": 561.89,
+        "visibleMs": 561.99
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 2,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 601.65,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 222.28,
+        "windowCreatedMs": 325.99,
+        "boundMs": 368.04,
+        "didFinishLoadMs": 566.84,
+        "firstContentfulPaintMs": 445.02,
+        "rowsListedMs": 567.42,
+        "frameMs": 567.52,
+        "visibleMs": 567.59
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 3,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 589.29,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 206.7,
+        "windowCreatedMs": 311.84,
+        "boundMs": 356.54,
+        "didFinishLoadMs": 553.72,
+        "firstContentfulPaintMs": 436.66,
+        "rowsListedMs": 554.06,
+        "frameMs": 554.26,
+        "visibleMs": 554.44
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 4,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 572.36,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 200.44,
+        "windowCreatedMs": 301.87,
+        "boundMs": 345.49,
+        "didFinishLoadMs": 537.9,
+        "firstContentfulPaintMs": 420.85,
+        "rowsListedMs": 538.35,
+        "frameMs": 538.45,
+        "visibleMs": 538.59
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 5,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 608.6,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 219.84,
+        "windowCreatedMs": 322.97,
+        "boundMs": 366.1,
+        "didFinishLoadMs": 573.59,
+        "firstContentfulPaintMs": 439.8,
+        "rowsListedMs": 574,
+        "frameMs": 574.2,
+        "visibleMs": 574.27
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 6,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 552.63,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 193.07,
+        "windowCreatedMs": 288.12,
+        "boundMs": 336.27,
+        "didFinishLoadMs": 514.73,
+        "firstContentfulPaintMs": 400.31,
+        "rowsListedMs": 515.11,
+        "frameMs": 515.31,
+        "visibleMs": 515.45
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 7,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 587.57,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 209.32,
+        "windowCreatedMs": 305.42,
+        "boundMs": 343.37,
+        "didFinishLoadMs": 550.19,
+        "firstContentfulPaintMs": 423.15,
+        "rowsListedMs": 550.54,
+        "frameMs": 550.65,
+        "visibleMs": 550.85
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 8,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 613.2,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 202.35,
+        "windowCreatedMs": 308.26,
+        "boundMs": 351.42,
+        "didFinishLoadMs": 575.86,
+        "firstContentfulPaintMs": 425.62,
+        "rowsListedMs": 576.22,
+        "frameMs": 576.42,
+        "visibleMs": 576.52
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 9,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 586.91,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 204.75,
+        "windowCreatedMs": 297.85,
+        "boundMs": 338.31,
+        "didFinishLoadMs": 551.14,
+        "firstContentfulPaintMs": 410.78,
+        "rowsListedMs": 551.68,
+        "frameMs": 551.88,
+        "visibleMs": 551.9
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 10,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 578.23,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 204.78,
+        "windowCreatedMs": 310.69,
+        "boundMs": 362.42,
+        "didFinishLoadMs": 540.72,
+        "firstContentfulPaintMs": 428.91,
+        "rowsListedMs": 541.21,
+        "frameMs": 541.41,
+        "visibleMs": 541.43
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 11,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 567.38,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 193.11,
+        "windowCreatedMs": 290.99,
+        "boundMs": 329.29,
+        "didFinishLoadMs": 530.12,
+        "firstContentfulPaintMs": 407.24,
+        "rowsListedMs": 530.54,
+        "frameMs": 530.64,
+        "visibleMs": 530.81
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 12,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 571.36,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 201.27,
+        "windowCreatedMs": 298.17,
+        "boundMs": 333.89,
+        "didFinishLoadMs": 534.18,
+        "firstContentfulPaintMs": 407.47,
+        "rowsListedMs": 534.57,
+        "frameMs": 534.77,
+        "visibleMs": 534.94
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 13,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 579.89,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 200.77,
+        "windowCreatedMs": 299.07,
+        "boundMs": 337.16,
+        "didFinishLoadMs": 542.92,
+        "firstContentfulPaintMs": 415.28,
+        "rowsListedMs": 543.28,
+        "frameMs": 543.48,
+        "visibleMs": 543.62
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 14,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 541.75,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 195.08,
+        "windowCreatedMs": 287.15,
+        "boundMs": 325.23,
+        "didFinishLoadMs": 504.75,
+        "firstContentfulPaintMs": 399.39,
+        "rowsListedMs": 505.19,
+        "frameMs": 505.39,
+        "visibleMs": 505.41
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 15,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 575.82,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 196.28,
+        "windowCreatedMs": 297.89,
+        "boundMs": 339.39,
+        "didFinishLoadMs": 538.21,
+        "firstContentfulPaintMs": 424.16,
+        "rowsListedMs": 538.66,
+        "frameMs": 538.86,
+        "visibleMs": 538.95
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 16,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 567.8,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 194.57,
+        "windowCreatedMs": 292.47,
+        "boundMs": 329.9,
+        "didFinishLoadMs": 530.73,
+        "firstContentfulPaintMs": 400.95,
+        "rowsListedMs": 531.15,
+        "frameMs": 531.35,
+        "visibleMs": 531.37
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 17,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 577.06,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 193.79,
+        "windowCreatedMs": 294.24,
+        "boundMs": 354.91,
+        "didFinishLoadMs": 542.91,
+        "firstContentfulPaintMs": 431.69,
+        "rowsListedMs": 543.39,
+        "frameMs": 543.49,
+        "visibleMs": 543.6
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 18,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 589.08,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 216.55,
+        "windowCreatedMs": 316.82,
+        "boundMs": 360.7,
+        "didFinishLoadMs": 555.27,
+        "firstContentfulPaintMs": 435.95,
+        "rowsListedMs": 555.75,
+        "frameMs": 555.95,
+        "visibleMs": 556.07
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 19,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 558.84,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 193.3,
+        "windowCreatedMs": 289.59,
+        "boundMs": 339.58,
+        "didFinishLoadMs": 521.21,
+        "firstContentfulPaintMs": 398.81,
+        "rowsListedMs": 521.71,
+        "frameMs": 522.01,
+        "visibleMs": 522.02
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    },
+    {
+      "index": 20,
+      "kind": "warm",
+      "outcome": "measured",
+      "spawnToVisibleMs": 567.27,
+      "exitCode": 0,
+      "marks": {
+        "appReadyMs": 197.11,
+        "windowCreatedMs": 292.67,
+        "boundMs": 332.44,
+        "didFinishLoadMs": 529.94,
+        "firstContentfulPaintMs": 409.92,
+        "rowsListedMs": 530.52,
+        "frameMs": 530.52,
+        "visibleMs": 530.64
+      },
+      "rows": 40,
+      "rect": {
+        "left": 84,
+        "top": 242.5,
+        "width": 295,
+        "height": 64
+      },
+      "computed": {
+        "display": "flex",
+        "visibility": "visible",
+        "onboardingHidden": true
+      },
+      "viewport": {
+        "width": 1120,
+        "height": 728
+      },
+      "visible": {
+        "visible": true,
+        "reason": "visible"
+      }
+    }
+  ],
+  "summary": {
+    "measured": 21,
+    "firstMs": 3495.66,
+    "warmMs": [
+      541.75,
+      552.63,
+      558.84,
+      567.27,
+      567.38,
+      567.8,
+      571.36,
+      572.36,
+      575.82,
+      577.06,
+      578.23,
+      579.89,
+      586.91,
+      587.57,
+      589.08,
+      589.29,
+      595.93,
+      601.65,
+      608.6,
+      613.2
+    ]
+  },
+  "target": {
+    "proposedMs": 1500,
+    "metric": "process spawn (the launcher's performance.now()) to the CHAT-LIST-VISIBLE line: the chat rows listed, then the first frame after them with a measured rect (height > 0, inside the viewport) and the onboarding route hidden",
+    "measuredMs": 608.6,
+    "firstMs": 3495.66,
+    "warmMeasured": 20,
+    "complete": true,
+    "met": true
+  },
+  "namedGaps": [
+    "main.ts composeLink with a configured server is not on the timed path: no dist/server-config.json and no phone-linked identity exist locally, so the production composition is rebound over the seeded store at browser-window-created",
+    "cold start after a reboot is not measured: only the first launch of this session and warm launches",
+    "the OS keychain unwrap is excluded: the seeded store is wrapped by a fixed bench key (seed.mjs perfSecretStore), as the 13.3 / 13.10 benches use a fake secret store",
+    "the spec's \"mid-range laptop\" has no defined reference machine: this host is recorded, never claimed as one",
+    "the renderer-to-main reply hop (executeJavaScript) plus the stdout pipe is inside spawnToVisibleMs, always against the proposal: any renderer signal costs that hop, and subtracting it would mix the renderer clock into a figure observed from outside the process; each run's marks.frameMs records the in-child part (marks.visibleMs - marks.frameMs)"
+  ]
+}

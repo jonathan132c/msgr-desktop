@@ -51,7 +51,8 @@ name one. Per target (`targetHostWorkload` in the policy, pinned against the pro
 The report records, per target and per required host, `measured-met`, `measured-missed` or `incomplete` with a reason: `no-artifact`, `stale-digest`,
 `host-unavailable` (no artifact from that host at all), `harness-failed`, `controlled-only` (delivery) or `target-host-undefined` (startup). Only a macOS
 arm64 host was available: Windows 10 / 11 and Debian / Ubuntu x64 are `host-unavailable`. A miss on this host is recorded, not hidden. Named gaps: the
-startup path rebinds the production composition over a seeded store (no configured server, no OS keychain unwrap); the memory harness's main process also
+startup path rebinds the production composition over a seeded store (no configured server, no OS keychain unwrap); the startup time includes the child's renderer-to-main reply hop and the stdout pipe (always against
+the proposal; each run's `marks.frameMs` records the in-child part, MSGR-11.294-DESKTOP); the memory harness's main process also
 hosts its fixture composition and an in-process media decoder; working set counts shared pages.
 
 ## The refusal
@@ -59,4 +60,5 @@ hosts its fixture composition and an in-process media decoder; working set count
 `npm run perf:release-check` applies `performanceReleaseDecision(report)` with the production approvals, which are EMPTY, so it exits 1 with the closed
 reasons (`threshold-unapproved`, `conflict-unresolved`, `evidence-missing`, `evidence-stale`, `evidence-incomplete`, `host-missing`, `target-missed`,
 `malformed-report`) and the outstanding `<kind>:<target>[:<host>]` items. It is deliberately a CLI only: it is not wired into `scripts/installer.mjs` or the
-updater, so no installer is refused today; MSGR-16.14-DESKTOP consumes it. The allow path exists only for injected approvals in a test and authorizes no release.
+updater, so no installer is refused today; MSGR-16.14-DESKTOP consumes it. The allow path exists only for injected approvals in a test and authorizes no release. It never trusts what a supplied report cites
+(MSGR-11.294-DESKTOP): every cited artifact is opened and every outcome re-derived, so a missing artifact is `evidence-missing` and a differing outcome `evidence-stale`.
