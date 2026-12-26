@@ -1,0 +1,96 @@
+# MSGR-11.293-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: a66f5cbfd3b11325737e14f0d8350dc8669f15eb (git archive), overlaid with ONLY this test file: test/a11y-nits.test.mjs; no build (the suite reads source text only).
+# Command: node --test --test-name-pattern=MSGR-11\.293 test/a11y-nits.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/a11y/prefix-red-msgr-11-293.mjs.
+✖ MSGR-11.293 N1a nit 1 is declined in a source comment directly above touchIds, naming the ticket and the quiet buttons (1.057542ms)
+✔ MSGR-11.293 N1b the decline's reasons are true: the quiet buttons take the 44 px token, the scale scan matches touch by id only (0.183375ms)
+✖ MSGR-11.293 N2a the a11y.css header no longer says it is linked LAST and names press.css as following it (0.226958ms)
+✔ MSGR-11.293 N2b the header is true: index.html links a11y.css once, immediately before press.css, after workspace.css (0.342709ms)
+✖ MSGR-11.293 N3 the CLAUDE.md a11y.css entry names the large-text list-head title truncation beside the other two rules (0.117708ms)
+✔ MSGR-11.293 R1 a11y.css still holds exactly its three rules (comments stripped) (0.10075ms)
+✔ MSGR-11.293 R2 touchIds is still exactly the three design touch controls (0.108833ms)
+✔ MSGR-11.293 R3 a11yChecks still lists its five MSGR-13.11 checks in order (0.148666ms)
+✔ MSGR-11.293 R4 index.html is untouched in effect: one a11y.css link and no inline style competing with it (0.180583ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 6
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 79.909167
+
+✖ failing tests:
+
+test at test/a11y-nits.test.mjs:16:1
+✖ MSGR-11.293 N1a nit 1 is declined in a source comment directly above touchIds, naming the ticket and the quiet buttons (1.057542ms)
+  AssertionError [ERR_ASSERTION]: the decline names the ticket
+      at TestContext.<anonymous> (file://<base>/test/a11y-nits.test.mjs:21:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "import electron from 'electron';\nimport { fileURLToPath } from 'node:url';\nimport { windowPreferences } from '../../dist/main/security.js';\nimport { contentHeight, fixtureRows } from './evidence.mjs';\n\nconst entry = fileURLToPath(new URL('../../dist/renderer/index.html', import.meta.url));\n\nexport const a11yScales = Object.freeze([16, 24, 36]);\nexport const a11yWidths = Object.freeze([1280, 800]);\n/** Hit-target floors in CSS px: 32 for a desktop pointer control, 44 for the design's touch controls (design/tokens hitTarget). */\nexport const desktopTarget = 32, touchTarget = 44;\n/** The touch controls (Desktop.dc.html: New message 44, Search in chat 44, Add attachment 48). */",
+    expected: /MSGR-11\.293/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/a11y-nits.test.mjs:32:1
+✖ MSGR-11.293 N2a the a11y.css header no longer says it is linked LAST and names press.css as following it (0.226958ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /Linked LAST/. Input:
+  
+  "/* MSGR-13.11-DESKTOP: the ONE style file of the workspace's keyboard / screen-reader / reduced-motion pass. Linked LAST in index.html, so\n" +
+    '   at equal specificity it wins over every earlier sheet. Existing tokens and --ws- names only (no new value, tokens.css is generated),\n' +
+    "   so the whole file swaps with the design system's. No artboard of Desktop.dc.html draws a focus, reduced-motion or large-text state\n" +
+    "   (named gap): the ring below is the workspace's own, --ws-focus-ring solid in --color-accent (workspace.css), not an invented one.\n" +
+    '\n' +
+    '   1. Focus ring baseline. Every earlier control that draws a ring does it with a class selector (0,2,0 and up), which this zero\n' +
+    '      specificity :where() baseline never overrides; it only reaches a control that drew none. Text fields are left out on purpose:\n' +
+    "      the reference drops the field's own outline and its ROW carries the focus ring (workspace.css, `:focus-within`), so a second\n" +
+    '      ring on the input would double it. A roving item with tabindex="-1" is still a button, so it is covered.\n' +
+    "   2. Reduced motion. The typing row's exit (#typing[data-out], MSGR-21.3's typing-out: opacity to 0 while sliding 6 px up) is the one\n" +
+    '      workspace motion no reduce block stopped. Under reduce it ends at once in its end state (invisible), with no movement; the\n' +
+    "      arrival's opacity-only fade (MSGR-21.3, workspace.css) is the reference's own reduced form and stays. search.js's typingOutMs\n" +
+    '      is a timer, not animationend, so nothing waits on the animation.\n' +
+    `   3. Large text. At the largest OS text size (a 36 px rem base, Windows 225%) the list head's "Chats" title, Multi and New message no\n` +
+    '      longer fit the 320 px list: the title (flex: 1, but min-width auto) pushed New message out of the column. The title may now shrink\n' +
+    '      and ellipsizes, so both controls stay inside the list at full size (measured by test/layout/a11y.mjs). '
+  
+      at TestContext.<anonymous> (file://<base>/test/a11y-nits.test.mjs:34:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '/* MSGR-13.11-DESKTOP: the ONE style file of the workspace\'s keyboard / screen-reader / reduced-motion pass. Linked LAST in index.html, so\n   at equal specificity it wins over every earlier sheet. Existing tokens and --ws- names only (no new value, tokens.css is generated),\n   so the whole file swaps with the design system\'s. No artboard of Desktop.dc.html draws a focus, reduced-motion or large-text state\n   (named gap): the ring below is the workspace\'s own, --ws-focus-ring solid in --color-accent (workspace.css), not an invented one.\n\n   1. Focus ring baseline. Every earlier control that draws a ring does it with a class selector (0,2,0 and up), which this zero\n      specificity :where() baseline never overrides; it only reaches a control that drew none. Text fields are left out on purpose:\n      the reference drops the field\'s own outline and its ROW carries the focus ring (workspace.css, `:focus-within`), so a second\n      ring on the input would double it. A roving item with tabindex="-1" is still a button, so it is covered.\n   2. Reduced motion. The typing row\'s exit (#typing[data-out], MSGR-21.3\'s typing-out: opacity to 0 while sliding 6 px up) is the one\n      workspace motion no reduce block stopped. Under reduce it ends at once in its end state (invisible), with no movement; the\n      arrival\'s opacity-only fade (MSGR-21.3, workspace.css) is the reference\'s own reduced form and stays. search.js\'s typingOutMs\n      is a timer, not animationend, so nothing waits on the animation.\n   3. Large text. At the largest OS text size (a 36 px rem base, Windows 225%) the list head\'s "Chats" title, Multi and New message no\n      longer fit the 320 px list: the title (flex: 1, but min-width auto) pushed New message out of the column. The title may now shrink\n      and ellipsizes, so both controls stay inside the list at full size (measured by test/layout/a11y.mjs). ',
+    expected: /Linked LAST/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+
+test at test/a11y-nits.test.mjs:44:1
+✖ MSGR-11.293 N3 the CLAUDE.md a11y.css entry names the large-text list-head title truncation beside the other two rules (0.117708ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /\.list-head h1/. Input:
+  
+  "    a11y.css           MSGR-13.11-DESKTOP: the ONE accessibility style file, linked just before press.css (which stays last): a zero-specificity `:where(a[href], button, select, summary, [tabindex]:not(...))` focus-visible ring in --ws-focus-ring solid --color-accent (never reaching a control that already draws its own ring; text fields excluded, their row carries the ring) and, under prefers-reduced-motion: reduce, the stop of the typing row's exit (`#typing[data-out]`: animation none, opacity 0, no movement; search.js's typingOutMs is a timer, not animationend); existing tokens only"
+  
+      at TestContext.<anonymous> (file://<base>/test/a11y-nits.test.mjs:46:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "    a11y.css           MSGR-13.11-DESKTOP: the ONE accessibility style file, linked just before press.css (which stays last): a zero-specificity `:where(a[href], button, select, summary, [tabindex]:not(...))` focus-visible ring in --ws-focus-ring solid --color-accent (never reaching a control that already draws its own ring; text fields excluded, their row carries the ring) and, under prefers-reduced-motion: reduce, the stop of the typing row's exit (`#typing[data-out]`: animation none, opacity 0, no movement; search.js's typingOutMs is a timer, not animationend); existing tokens only",
+    expected: /\.list-head h1/,
+    operator: 'match',
+    diff: 'simple'
+  }

@@ -39,6 +39,7 @@ import { probeNotificationSettings } from './notification-settings.mjs';
 import { probeChatMute } from './chat-mute.mjs';
 import { probeBackground } from './background.mjs';
 import { probeShortcuts } from './shortcuts.mjs';
+import { probeA11y } from './a11y.mjs';
 import { bindWorkspaceShortcuts } from '../../dist/main/shortcut-keys.js';
 import { anchorImage, contentHeight, fixtureDetails, fixtureFolders, fixtureRows, fixtureTranscript, layoutDigest, longFolderName, railLabels, reportName, reportsDir, shotName,
   ticket, tolerance, widths } from './evidence.mjs';
@@ -664,6 +665,7 @@ async function main() {
     win.showInactive();
     await probe(win);
     await probeTextSize({ check, report, within });
+    await probeA11y({ check, report, within }); // MSGR-13.11-DESKTOP: OS text scales, hit targets, reduced motion, the modal Tab trap
     report.sourceDigest = await layoutDigest();
     report.result = report.checks.length > 0 && report.checks.every((c) => c.pass) ? 'pass' : 'fail';
     code = report.result === 'pass' ? 0 : 1;

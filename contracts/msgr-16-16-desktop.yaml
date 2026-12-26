@@ -1,0 +1,23 @@
+# Blackboard contract record for MSGR-16.16-DESKTOP (proposed copy; the lane's Contracts phase decides whether to publish it).
+# This ticket exposes NO renderer capability and no wire document: it adds the main-process performance policy and the release-policy check that
+# MSGR-16.14-DESKTOP will consume (src/main/performance-policy.ts, scripts/perf-release-check.mjs), plus the startup and memory benches and the aggregate
+# report. The capability ownership checked by test/architecture-record.test.mjs is unchanged. test/perf-policy.test.mjs, perf-startup.test.mjs,
+# perf-memory.test.mjs, perf-report.test.mjs and perf-release-check.test.mjs pin it.
+key: MSGR-16.16-DESKTOP
+exposes: []
+dependsOn: []
+
+policy:
+  module: 'src/main/performance-policy.ts (pure, no electron import, nothing logs, frozen returns, fail closed; protection-capability.ts shape)'
+  targets: 'startup <= 1500 ms; chatOpenPaint <= 300 ms; scrolling 60 fps (met at the 59 fps floor); search <= 500 ms; delivery <= 1000 ms; memory STRICTLY below 400,000,000 bytes (the MiB figure is recorded too); every target status proposed'
+  producers: 'startup and memory: this ticket (npm run bench:startup, bench:memory); chatOpenPaint and scrolling (single column): MSGR-13.10-DESKTOP; search: MSGR-13.3-DESKTOP; delivery: MSGR-14.1-DESKTOP; scrolling also per column of three: this ticket. The aggregate npm run perf:report reads only current-digest artifacts and copies thresholds from the policy, never from a producer'
+  specConflict: 'docs/product/desktop-spec.md lines 320 / 334 call the targets proposals to confirm with engineering, line 370 calls the 400 MB budget a hard limit, and MB versus MiB is unstated: UNRESOLVED, carried verbatim into the report, owned by MSGR-16.14-DESKTOP'
+  workload: 'targetHostWorkload in the policy: the exact datasets, seeds, window sizes, run counts and the three-column media workload per target, the required hosts (macOS 13+, Windows 10, Windows 11, Debian x64, Ubuntu x64) and the spec''s UNDEFINED "mid-range laptop" reference machine'
+  outcomes: 'per target and required host: measured-met | measured-missed | incomplete; incomplete reasons no-artifact | stale-digest | host-unavailable | harness-failed | controlled-only | target-host-undefined (delivery is controlled-only for "reaches the phone"; startup is target-host-undefined until a reference machine is named)'
+  approvals: 'thresholdApprovals() is EMPTY in this build (certifiedRecords() shape): no engineering approval exists'
+  releaseDecision: 'performanceReleaseDecision(report, approvals, currentDigest) -> {allow, reasons, outstanding, owner MSGR-16.14-DESKTOP}; reasons threshold-unapproved | conflict-unresolved | evidence-missing | evidence-stale | evidence-incomplete | host-missing | target-missed | malformed-report; it allows only with every target approved at its exact threshold, the memory conflict approved with a unit AND a classification, and measured, current evidence that met every target on every required host'
+  cli: 'npm run perf:release-check [report.json]: exit 1 refused (always, in this build), 2 malformed / missing / usage, 0 allowed (only with injected approvals in a test). Deliberately a CLI only: NOT wired into scripts/installer.mjs or the updater; MSGR-16.14-DESKTOP consumes the decision'
+
+localState:
+  stored: 'nothing: the policy is pure; retained evidence lives under test/fixtures/perf/retained/<digest16>/ (startup-*.json, memory-*.json, performance-report.json, performance-report.md)'
+  noRenderer: 'no new channel is added to security.ts and no preload or renderer authority changes; the benches drive the production renderer through its existing capabilities only'

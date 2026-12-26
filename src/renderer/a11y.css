@@ -1,0 +1,25 @@
+/* MSGR-13.11-DESKTOP: the ONE style file of the workspace's keyboard / screen-reader / reduced-motion pass. Linked after every theme sheet and
+   just before press.css (which MSGR-27.3 keeps last; press.css sets no outline, animation or .list-head rule), so at equal specificity it
+   wins over every earlier theme sheet. Existing tokens and --ws- names only (no new value, tokens.css is generated),
+   so the whole file swaps with the design system's. No artboard of Desktop.dc.html draws a focus, reduced-motion or large-text state
+   (named gap): the ring below is the workspace's own, --ws-focus-ring solid in --color-accent (workspace.css), not an invented one.
+
+   1. Focus ring baseline. Every earlier control that draws a ring does it with a class selector (0,2,0 and up), which this zero
+      specificity :where() baseline never overrides; it only reaches a control that drew none. Text fields are left out on purpose:
+      the reference drops the field's own outline and its ROW carries the focus ring (workspace.css, `:focus-within`), so a second
+      ring on the input would double it. A roving item with tabindex="-1" is still a button, so it is covered.
+   2. Reduced motion. The typing row's exit (#typing[data-out], MSGR-21.3's typing-out: opacity to 0 while sliding 6 px up) is the one
+      workspace motion no reduce block stopped. Under reduce it ends at once in its end state (invisible), with no movement; the
+      arrival's opacity-only fade (MSGR-21.3, workspace.css) is the reference's own reduced form and stays. search.js's typingOutMs
+      is a timer, not animationend, so nothing waits on the animation.
+   3. Large text. At the largest OS text size (a 36 px rem base, Windows 225%) the list head's "Chats" title, Multi and New message no
+      longer fit the 320 px list: the title (flex: 1, but min-width auto) pushed New message out of the column. The title may now shrink
+      and ellipsizes, so both controls stay inside the list at full size (measured by test/layout/a11y.mjs). */
+:where(a[href], button, select, summary, [tabindex]:not([tabindex="-1"], input, textarea)):focus-visible {
+  outline: var(--ws-focus-ring) solid var(--color-accent);
+  outline-offset: var(--ws-focus-ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  #typing[data-out] { animation: none; opacity: 0; }
+}
+.list-head h1 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

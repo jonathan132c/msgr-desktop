@@ -25,6 +25,9 @@ import * as transcript from '../test/fixtures/transcript/bench-evidence.mjs';
 import * as search from '../test/fixtures/search/bench-evidence.mjs';
 import * as messages from '../test/fixtures/messages/latency-evidence.mjs';
 import * as protection from '../test/fixtures/protection/evidence.mjs';
+import * as startup from '../test/fixtures/perf/startup-evidence.mjs';
+import * as memory from '../test/fixtures/perf/memory-evidence.mjs';
+import * as perfReport from '../test/fixtures/perf/report-evidence.mjs';
 
 const host = `${process.platform}-${process.arch}`;
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -45,6 +48,11 @@ export async function evidenceSets() {
     ['messages latency', messages.retainedDir, await messages.latencyDigest(), [['messages:evidence', messages.reportName(process.platform, process.arch)]]],
     // The capability report only (node, no Electron); the native probes depend on TCC and an operator and stay unregistered (voice-native precedent).
     ['protection capability', protection.retained, await protection.digest(), [['protection:report', 'capability-report.json']]],
+    // MSGR-16.16-DESKTOP: the startup and memory benches, then the aggregate report LAST (its digest folds in the upstream digests, so the
+    // report is built only after every set it reads is fresh).
+    ['startup bench', startup.retained, await startup.startupDigest(), [['bench:startup', startup.reportName(process.platform, process.arch)]]],
+    ['memory bench', memory.retained, await memory.memoryDigest(), [['bench:memory', memory.reportName(process.platform, process.arch)]]],
+    ['performance report', perfReport.retained, await perfReport.reportDigest(), [['perf:report', perfReport.reportFile]]],
   ];
 }
 

@@ -1,0 +1,177 @@
+# MSGR-16.16-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base: 8d7defc02049869dc324dacb199282a4d3c7bf0d (git archive), overlaid with ONLY these test files: test/perf-policy.test.mjs, test/perf-startup.test.mjs, test/perf-memory.test.mjs, test/perf-report.test.mjs, test/perf-release-check.test.mjs, test/evidence-prune.test.mjs, test/fixtures/perf/policy.mjs, test/fixtures/perf/seed.mjs, test/fixtures/perf/startup-evidence.mjs, test/fixtures/perf/memory-evidence.mjs, test/fixtures/perf/report-evidence.mjs, test/fixtures/perf/write-report.mjs, test/perf/startup-launcher.mjs, test/perf/startup.mjs, test/perf/memory-bench.mjs; built with the base sources.
+# Command: node --test test/perf-policy.test.mjs test/perf-startup.test.mjs test/perf-memory.test.mjs test/perf-report.test.mjs test/perf-release-check.test.mjs test/evidence-prune.test.mjs   (exit 1)
+# Red here is mostly STRUCTURAL: the base has no performance-policy module, no perf:release-check CLI, no startup / memory / report artifact and no evidenceSets() entry for them.
+# The behavioural red is the extended evidence-prune assertion (the pinned labels and producers); the green evidence-prune tests are controls the ticket does not change.
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/perf/prefix-red-msgr-16-16.mjs.
+✔ prune deletes only stale 16-hex digest directories; a producer adding a digest dir keeps its siblings (13.684542ms)
+✔ a digest directory is never named from a missing or non-hex digest (0.651708ms)
+✔ no producer output sits directly in a converted evidence base (122.870417ms)
+✔ writeEvidence refuses to rewrite a file main holds, allows new and branch-local files, and honors the override (492.180042ms)
+✖ the gate heals exactly the producers whose current-digest sentinel is missing (82.145791ms)
+✔ heal retries a producer once, counts exit 0 without a fresh sentinel as failure, and drops sentinels on giving up (0.704042ms)
+✔ reportFailed reads a failed or incomplete run; heldByMain is false for a file only this branch has (379.075875ms)
+✔ voice:evidence skips a set whose report main already holds, before running that set (0.963709ms)
+source-evidence: profile edit is stale (profile:edit-evidence)
+probe cleanup left something behind: ENOTEMPTY: directory not empty
+probe cleanup left something behind: ENOTEMPTY: directory not empty
+✔ MSGR-11.234 N1: evidenceSets() and currentSets() register the profile-edit set at its current digest (349.936209ms)
+✔ MSGR-660: a cleanup that races Electron still leaves the report and keeps the probe outcome (0.34775ms)
+✔ MSGR-660: a report that was not written exits non-zero, even when the probe passed (0.117166ms)
+✔ MSGR-660: a failing probe keeps its failing code (0.098416ms)
+✔ MSGR-660: the profile probe finishes through finishProbe with its temp profile outside the repository (0.789625ms)
+✔ the heal drops stale digest directories only this branch had, restores main's, and never touches the current one or other names (0.425125ms)
+✔ heldOutsideBranch keeps every directory but one this branch alone added (1346.869167ms)
+✔ restoreEvidence undoes only the failed run's own evidence writes and keeps prior dirt and other paths (313.033166ms)
+✔ healClean undoes a failed heal's writes, keeps a passing heal's, and survives git errors (420.656791ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+[Error: ENOENT: no such file or directory, open '<base>/src/main/performance-policy.ts'] {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '<base>/src/main/performance-policy.ts'
+}
+
+Node.js v26.13.1
+✖ test/perf-memory.test.mjs (402.249833ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/performance-policy.js' imported from <base>/test/perf-policy.test.mjs
+Did you mean to import "../../dist/main/performance-policy.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/performance-policy.js'
+}
+
+Node.js v26.13.1
+✖ test/perf-policy.test.mjs (199.464ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/performance-policy.js' imported from <base>/test/perf-release-check.test.mjs
+Did you mean to import "../../dist/main/performance-policy.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/performance-policy.js'
+}
+
+Node.js v26.13.1
+✖ test/perf-release-check.test.mjs (199.3335ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base>/dist/main/performance-policy.js' imported from <base>/test/perf-report.test.mjs
+Did you mean to import "../../dist/main/performance-policy.js"?
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base>/dist/main/performance-policy.js'
+}
+
+Node.js v26.13.1
+✖ test/perf-report.test.mjs (197.80975ms)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+[Error: ENOENT: no such file or directory, open '<base>/src/main/performance-policy.ts'] {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '<base>/src/main/performance-policy.ts'
+}
+
+Node.js v26.13.1
+✖ test/perf-startup.test.mjs (205.056ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 16
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3744.014291
+
+✖ failing tests:
+
+test at test/evidence-prune.test.mjs:75:1
+✖ the gate heals exactly the producers whose current-digest sentinel is missing (82.145791ms)
+  AssertionError [ERR_ASSERTION]: every converted set (scripts/evidence-prune.mjs) is healed, the aggregate performance report LAST (its digest folds in the upstream digests)
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      'launch probe',
+      'layout',
+      'voice playback',
+      'voice recording',
+  ...
+      'protection capability',
+  -   'startup bench',
+  -   'memory bench',
+  -   'performance report'
+    ]
+  
+      at TestContext.<anonymous> (file://<base>/test/evidence-prune.test.mjs:77:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'launch probe', 'layout', 'voice playback', 'voice recording', 'profile', 'profile edit', 'transcript bench', 'search bench', 'messages latency', 'protection capability' ],
+    expected: [ 'launch probe', 'layout', 'voice playback', 'voice recording', 'profile', 'profile edit', 'transcript bench', 'search bench', 'messages latency', 'protection capability', 'startup bench', 'memory bench', 'performance report' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/perf-memory.test.mjs:1:1
+✖ test/perf-memory.test.mjs (402.249833ms)
+  'test failed'
+
+test at test/perf-policy.test.mjs:1:1
+✖ test/perf-policy.test.mjs (199.464ms)
+  'test failed'
+
+test at test/perf-release-check.test.mjs:1:1
+✖ test/perf-release-check.test.mjs (199.3335ms)
+  'test failed'
+
+test at test/perf-report.test.mjs:1:1
+✖ test/perf-report.test.mjs (197.80975ms)
+  'test failed'
+
+test at test/perf-startup.test.mjs:1:1
+✖ test/perf-startup.test.mjs (205.056ms)
+  'test failed'

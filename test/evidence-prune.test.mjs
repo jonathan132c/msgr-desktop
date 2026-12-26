@@ -75,10 +75,12 @@ test('writeEvidence refuses to rewrite a file main holds, allows new and branch-
 test('the gate heals exactly the producers whose current-digest sentinel is missing', async () => {
   const sets = await evidenceSets();
   assert.deepEqual(sets.map(([label]) => label), ['launch probe', 'layout', 'voice playback', 'voice recording', 'profile',
-    'profile edit', 'transcript bench', 'search bench', 'messages latency', 'protection capability'], 'every converted set (scripts/evidence-prune.mjs) is healed');
+    'profile edit', 'transcript bench', 'search bench', 'messages latency', 'protection capability', 'startup bench', 'memory bench', 'performance report'],
+  'every converted set (scripts/evidence-prune.mjs) is healed, the aggregate performance report LAST (its digest folds in the upstream digests)');
   const all = await staleProducers(sets, { exists: () => false, fresh: async () => false, failed: () => false });
   assert.deepEqual(all, ['probe', 'layout', 'voice:evidence', 'voice:ui-evidence', 'voice:record-ui-evidence', 'profile:evidence',
-    'profile:ui-evidence', 'profile:edit-evidence', 'bench:transcript', 'bench:search', 'messages:evidence', 'protection:report'], 'each producer once, voice:evidence deduplicated');
+    'profile:ui-evidence', 'profile:edit-evidence', 'bench:transcript', 'bench:search', 'messages:evidence', 'protection:report', 'bench:startup', 'bench:memory', 'perf:report'],
+  'each producer once, voice:evidence deduplicated, perf:report after both benches it aggregates');
   assert.deepEqual(await staleProducers(sets, { exists: () => true, fresh: async () => true, failed: () => false }), [], 'nothing stale, nothing runs');
   assert.deepEqual(await staleProducers(sets, { exists: () => true, fresh: async () => false, failed: () => false }), ['probe'], 'an unfresh probe report re-runs the probe');
   const missingUi = (url) => !url.href.endsWith(`/record-ui-${process.platform}-${process.arch}.json`);
