@@ -33,7 +33,14 @@ export const a11yScales = Object.freeze([16, 24, 36]);
 export const a11yWidths = Object.freeze([1280, 800]);
 /** Hit-target floors in CSS px: 32 for a desktop pointer control, 44 for the design's touch controls (design/tokens hitTarget). */
 export const desktopTarget = 32, touchTarget = 44;
-/** The touch controls (Desktop.dc.html: New message 44, Search in chat 44, Add attachment 48). */
+/** The touch controls (Desktop.dc.html: New message 44, Search in chat 44, Add attachment 48).
+ *  MSGR-11.293-DESKTOP nit 1 (the per-message quiet buttons are not listed here) DECLINED: .msg-reply, .msg-delete, React / More actions, the file
+ *  block's Save / Try again, the GIF Play / Pause, the composer chip's Generate preview / Remove and the Group details quiet buttons are created per
+ *  message or per state and carry NO element id, and scaleScan matches touch by el.id only. They sit at opacity 0 / pointer-events none until the row
+ *  is hovered or focused, and the scale window renders no transcript row, attachment or chip, so they are never in the measured set; listing them
+ *  would break targetVerdict's `touch.length === touchIds.length` or need a transcript fixture plus class matching (probe behavior beyond the nit).
+ *  Their 44 px is the px token --size-control (tokens.css), which does not move with the rem base (workspace-a11y-contrast.test.mjs pins the token
+ *  floor); touch hardware stays the attended docs/manual-tests.md MSGR-13.11 step 4. */
 export const touchIds = Object.freeze(['new-message', 'conversation-search', 'composer-attach']);
 export const a11yChecks = Object.freeze([
   'MSGR-13.11 AC2: at the OS text sizes 16, 24 and 36 px (225%) and widths 1280 and 800 the workspace regions do not overlap, nothing overflows horizontally, overflowing single-line labels ellipsize, and the composer type measures size / 16 times the 16 px window\'s',
