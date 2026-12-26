@@ -96,6 +96,12 @@ jobs:
           MSGR_DEB_SIGN_KEYID: ${{ secrets.MSGR_DEB_SIGN_KEYID }}
           MSGR_DEB_MAINTAINER: ${{ secrets.MSGR_DEB_MAINTAINER }}
         run: npm run installer -- ${{ matrix.target }}
+      # MSGR-11.295-DESKTOP nit 2 DECLINED: the evidence and the signed update manifest name the artifact's sha256 and carry attended rows (clean install /
+      # update / uninstall, native load) that an operator produces against the BUILT artifact. That artifact is not reproducible (codesign, notarization
+      # staple and Authenticode timestamps change it on every build), so no step inside this run can produce trusted evidence for it without making CI the
+      # issuer, which the policy-only trust of authenticateEvidence forbids. A static secret that names another build's digest is refused downstream as
+      # wrong-digest (release-check and the aggregate gate), so nothing mismatched is published. Handing a retained artifact to the attended evidence (build
+      # once, attend, sign, re-check those same bytes) is MSGR-16.14-DESKTOP's attended work; in this build the gate cannot pass anyway (records and approvals are empty).
       - name: Signed evidence
         shell: bash
         env:
@@ -240,9 +246,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      # MSGR-11.295-DESKTOP nit 3: the write-scoped GITHUB_TOKEN is not left in .git/config while npm ci / npm run build run. Tag resolution
+      # (release-check.mjs tagCommit) is a local `git rev-parse`, and `gh release upload` takes its own GH_TOKEN env.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
