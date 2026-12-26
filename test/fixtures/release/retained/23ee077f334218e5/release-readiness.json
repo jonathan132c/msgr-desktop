@@ -107,7 +107,7 @@
         "MSGR_APP_ID"
       ],
       "produce": "npm run probe (on this host: the pinned @signalapp/libsignal-client prebuild loads and the encrypted device store opens)",
-      "verify": "test/probe/reports/darwin-arm64.json holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/darwin-arm64/*.node is inside the installed app",
+      "verify": "the launch probe's darwin-arm64 report (judged by test/probe-evidence.test.mjs) holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/darwin-arm64/*.node is inside the installed app",
       "detail": "",
       "status": "incomplete"
     },
@@ -233,7 +233,7 @@
         "MSGR_APP_ID"
       ],
       "produce": "npm run probe (on this host: the pinned @signalapp/libsignal-client prebuild loads and the encrypted device store opens)",
-      "verify": "test/probe/reports/darwin-x64.json holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/darwin-x64/*.node is inside the installed app",
+      "verify": "the launch probe's darwin-x64 report (judged by test/probe-evidence.test.mjs) holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/darwin-x64/*.node is inside the installed app",
       "detail": "",
       "status": "incomplete"
     },
@@ -387,7 +387,7 @@
         "MSGR_WIN_TIMESTAMP_URL"
       ],
       "produce": "npm run probe (on this host: the pinned @signalapp/libsignal-client prebuild loads and the encrypted device store opens)",
-      "verify": "test/probe/reports/win32-x64.json holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/win32-x64/*.node is inside the installed app",
+      "verify": "the launch probe's win32-x64 report (judged by test/probe-evidence.test.mjs) holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/win32-x64/*.node is inside the installed app",
       "detail": "",
       "status": "incomplete"
     },
@@ -540,7 +540,7 @@
         "MSGR_WIN_TIMESTAMP_URL"
       ],
       "produce": "npm run probe (on this host: the pinned @signalapp/libsignal-client prebuild loads and the encrypted device store opens)",
-      "verify": "test/probe/reports/win32-arm64.json holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/win32-arm64/*.node is inside the installed app",
+      "verify": "the launch probe's win32-arm64 report (judged by test/probe-evidence.test.mjs) holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/win32-arm64/*.node is inside the installed app",
       "detail": "",
       "status": "incomplete"
     },
@@ -693,7 +693,7 @@
         "MSGR_DEB_MAINTAINER"
       ],
       "produce": "npm run probe (on this host: the pinned @signalapp/libsignal-client prebuild loads and the encrypted device store opens)",
-      "verify": "test/probe/reports/linux-x64.json holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/linux-x64/*.node is inside the installed app",
+      "verify": "the launch probe's linux-x64 report (judged by test/probe-evidence.test.mjs) holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/linux-x64/*.node is inside the installed app",
       "detail": "",
       "status": "incomplete"
     },

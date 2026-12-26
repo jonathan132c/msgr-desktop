@@ -91,7 +91,7 @@ const installerRows = (): Obligation[] => {
       add(target, 'uninstall', variant, remove, verifyRemove);
     }
     add(target, 'native-crypto-storage-load', '', 'npm run probe (on this host: the pinned @signalapp/libsignal-client prebuild loads and the encrypted device store opens)',
-      `test/probe/reports/${target}.json holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/${target}/*.node is inside the installed app`);
+      `the launch probe's ${target} report (judged by test/probe-evidence.test.mjs) holds every required check passed, and resources/app/node_modules/@signalapp/libsignal-client/prebuilds/${target}/*.node is inside the installed app`);
     add(target, 'updater-trust-feed', '', `MSGR_RELEASE_CONFIG=<operator msgr-release-config/1 file> npm run build, then ${produceInstaller(target)}`,
       releaseCheck(target), 'the build-time trust root and https feed are the operator\'s; the signed manifest must verify against that trust root and name this artifact\'s digest');
   }
