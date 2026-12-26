@@ -162,7 +162,9 @@ export const layoutSources = Object.freeze(['src/main/security.ts', 'src/rendere
   // (the lock card and column note live in screenshot-lock.js / .css above, the call window's withheld note in call-window.html / .js / .css above).
   'src/main/window-protection.ts', 'src/main/screenshot-boundary.ts', 'test/layout/window-protection.mjs',
   // MSGR-13.9-DESKTOP: the shortcut table and gate, the main-process chord list, the menus and member menu they share a window with, and the probe's measurement of the rings and keys.
-  'src/renderer/shortcuts.js', 'src/main/shortcut-keys.ts', 'src/renderer/groups-members.js', 'test/layout/shortcuts.mjs']);
+  'src/renderer/shortcuts.js', 'src/main/shortcut-keys.ts', 'src/renderer/groups-members.js', 'test/layout/shortcuts.mjs',
+  // MSGR-13.11-DESKTOP: the modal focus trap and the ONE accessibility style file (focus ring, reduced-motion stop of the typing row's exit).
+  'src/renderer/focus-trap.js', 'src/renderer/a11y.css', 'test/layout/a11y.mjs']);
 /** MSGR-22.5-DESKTOP: the chat row's typing state measured by text-size.mjs (rowTypingScan) in both active themes. */
 export const rowTypingCheck = 'MSGR-22.5: a direct row\'s .row-typing measures the accent (#141A16 light / #F2F4F1 dark, MSGR-27.16) at 15 px weight 500, a baseline-aligned flex box (inline-flex, blockified as the bottom line\'s flex item) with a 3 px gap; its three 4 px accent dots run typing-bounce 1.2s ease-in-out infinite with 0 / .15s / .3s delays; MSGR-11.213: its dots wrapper pads 0 0 4px 0 (ChatListTyping.dc.html) while the transcript row\'s keeps 0 0 4px 1px';
 /** MSGR-22.5-DESKTOP: the measured row typing state (text-size.mjs rowTypingScan, one per theme) judged; the probe and the gate use it.
