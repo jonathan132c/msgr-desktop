@@ -141,6 +141,10 @@ export function violations(source) {
   if (tagEnv.length !== 3 || tagEnv.some((line) => line.split(': ').slice(1).join(': ') !== tagExpr)) found.push('a release tag binding differs from the one the upload names');
   // Resolving the tag needs the tags: both aggregate jobs check out the full history (fetch-depth: 0 fetches every tag).
   for (const id of ['release-gate', 'publish']) if (!(jobs.get(id) ?? []).some((line) => line.trim() === 'fetch-depth: 0')) found.push(`${id} does not fetch the tags it resolves`);
+  // MSGR-11.295-DESKTOP nit 3: the publish job holds a write-scoped token, so its checkout must not persist it into .git/config for the later npm steps.
+  const checkoutAt = publish.findIndex((line) => /^ {6}- uses: actions\/checkout@/.test(line)), checkoutEnd = publish.findIndex((line, i) => i > checkoutAt && /^ {6}- /.test(line));
+  const checkoutStep = checkoutAt < 0 ? [] : publish.slice(checkoutAt, checkoutEnd < 0 ? undefined : checkoutEnd);
+  if (!checkoutStep.some((line) => line.trim() === 'persist-credentials: false')) found.push('publish checkout persists its write-scoped token');
   const policyEnv = lines(source).filter((line) => /^\s+MSGR_RELEASE_POLICY:/.test(line));
   if (policyEnv.length !== 3 || policyEnv.some((line) => line.trim() !== 'MSGR_RELEASE_POLICY: ${{ runner.temp }}/release-policy.json')) found.push('MSGR_RELEASE_POLICY is not a runner-temp file');
   const policyWrites = runs.filter((value) => value.includes('release-policy.json'));
@@ -211,7 +215,9 @@ test('MSGR-16.14 AC4 the matcher goes red on every way to skip, ignore, mask or 
     gateOtherTag: text.replace(/(- name: Release gate\n(?: {8}.*\n)*? {10}MSGR_RELEASE_TAG: ).*\n/, '$1${{ github.ref_name }}\n'),
     uploadOtherTag: text.replace('RELEASE_TAG: ${{ inputs.tag || github.ref_name }}\n        run: gh release upload', 'RELEASE_TAG: ${{ inputs.tag }}\n        run: gh release upload'),
     publishWithoutTags: text.replace(/(\n {2}publish:\n(?:.*\n)*?) {10}fetch-depth: 0\n/, '$1'),
-    extraUpload: text.replace('dist-artifacts/*/messenger-desktop-*\n', 'dist-artifacts/*/messenger-desktop-* out/installer/evil\n'),
+    publishPersistsCredentials: text.replace(/(\n {2}publish:\n(?:.*\n)*?) {10}persist-credentials: false\n/, '$1'),
+    publishPersistsTrue: text.replace(/(\n {2}publish:\n(?:.*\n)*? {10})persist-credentials: false\n/, '$1persist-credentials: true\n'),
+    extraUpload:text.replace('dist-artifacts/*/messenger-desktop-*\n', 'dist-artifacts/*/messenger-desktop-* out/installer/evil\n'),
   };
   for (const [name, mutated] of Object.entries(mutations)) {
     assert.notEqual(mutated, text, `${name} mutation applied`);

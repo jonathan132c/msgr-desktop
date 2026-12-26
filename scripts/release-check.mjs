@@ -1,8 +1,8 @@
 // `npm run release:check` (MSGR-16.14-DESKTOP): the executable release-check / publication gate. It binds installer signing and notarization, the clean
 // install / update / uninstall record, the updater trust root and feed, and the native crypto/storage load to the EXACT source, build, version,
 // platform and artifact digest, by re-deriving what it can from the bytes and the tree (the artifact's sha256 and size, the git commit, package.json's
-// version, the dist/ digest, dist/release-config.json, the signing identifiers' shapes, the packaged libsignal prebuild, and the OS's own verification
-// tools on a native host) and authenticating the producer's signed evidence ONLY against the independently configured release policy
+// version, the dist/ digest, dist/release-config.json, the signing identifiers' shapes, the libsignal prebuild this commit installs (see systemCheckPorts.nativeModule),
+// and the OS's own verification tools on a native host) and authenticating the producer's signed evidence ONLY against the independently configured release policy
 // (MSGR_RELEASE_POLICY: a file of msgr-release-policy/1; unset = unconfigured). The decision is src/main/release-gate.ts releaseDecision().
 // The whole-release check also reads the tag the publish step uploads to (MSGR_RELEASE_TAG) and resolves it with git in this checkout: a missing tag,
 // one that is not v<package.json version> or one that does not resolve to HEAD is refused (tag-mismatch), so checked files reach only their own release.
@@ -14,7 +14,7 @@
 // verdict: any other port set (the tests') is judged in `fixture` mode, reported SIMULATED and never exits 0. There is deliberately no flag or
 // environment variable that injects records, approvals, ports or a mode. Output names reasons and identifier NAMES only, never an environment value.
 // MSGR-16.16-DESKTOP: the performance policy is read from the same report scripts/perf-release-check.mjs reads (its decision, owner this ticket).
-import { execFile, execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, realpathSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
@@ -41,13 +41,28 @@ export const verifySteps = (target, artifact) => ({
   win32: [['signtool', 'verify', '/pa', '/all', '/v', artifact]],
   linux: [['dpkg-sig', '--verify', artifact]],
 })[osOf(target)];
-const run = (tool, args) => new Promise((resolve) => {
-  execFile(tool, args, { windowsHide: true }, (error) => resolve(error ? (error.code === 'ENOENT' ? 'missing' : 1) : 0));
+/**
+ * MSGR-11.295-DESKTOP nit 4: the longest one OS verification tool (codesign, xcrun stapler, spctl, signtool, dpkg-sig) may run before it is killed. The worst
+ * case is every darwin step timing out: 3 x 120 s, far under the release-check job's 60 minutes. Not configurable: no flag or environment variable.
+ */
+export const verifyStepTimeoutMs = 120_000;
+// MSGR-11.295-DESKTOP nit 4: stdio is ignored (no pipe an orphaned grandchild, e.g. xcrun -> stapler, could hold open) and the result is read on 'exit', not
+// 'close'. A timed-out tool is SIGKILLed and reads 1 = 'failed', never 'unavailable': 'unavailable' raises no reason in the aggregate scope
+// (release-gate.ts:95), so a hung dpkg-sig on the ubuntu aggregate runner must not read as a pass-through.
+// The kill timer is our own, cleared on 'error' as well as 'exit': spawn()'s `timeout` option clears its timer only on 'exit', which Node 22 never emits
+// for a tool that is not installed (ENOENT), so that timer held the CLI's event loop open for the whole bound after the verdict was printed.
+const run = (tool, args, timeoutMs) => new Promise((resolve) => {
+  let child, timer, settled = false;
+  const settle = (value) => { clearTimeout(timer); if (!settled) { settled = true; resolve(value); } };
+  try { child = spawn(tool, args, { windowsHide: true, stdio: 'ignore' }); } catch { resolve(1); return; }
+  timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch { settle(1); } }, timeoutMs);
+  child.on('error', (error) => settle(error.code === 'ENOENT' ? 'missing' : 1));
+  child.on('exit', (code, signal) => settle(code === 0 && signal === null ? 0 : 1));
 });
-async function nativeVerify(target, artifact) {
+async function nativeVerify(target, artifact, timeoutMs = verifyStepTimeoutMs) {
   if (host !== target) return 'unavailable'; // a foreign host cannot verify: incomplete, never verified
   for (const [tool, ...args] of verifySteps(target, artifact)) {
-    const result = await run(tool, args);
+    const result = await run(tool, args, timeoutMs);
     if (result === 'missing') return 'unavailable';
     if (result !== 0) return 'failed';
   }
@@ -91,6 +106,11 @@ export const systemCheckPorts = Object.freeze({
   listDir: async (dir) => (await readdir(dir).catch(() => [])).sort(),
   readBytes: boundedBytes,
   artifact: artifactFacts,
+  // MSGR-11.295-DESKTOP nit 1 DECLINED: this re-derives the libsignal prebuild that THIS commit's lockfile installs (npm ci --ignore-scripts, at the commit the
+  // stale-source check binds), the same tree installer.mjs stage() copies into the app (refusing native-module-missing before signing when the staged app lacks
+  // it) and provenance() records. Reading the published artifact would mean unpacking a dmg / NSIS exe / deb with per-OS tools (hdiutil attach, 7-Zip, dpkg-deb)
+  // that this check does not run: behavior beyond the nit. The artifact's own bytes are bound to the trusted evidence by sha256 (wrong-digest) and its payload by
+  // the OS signature tools (codesign, signtool, dpkg-sig); loading the module from the INSTALLED artifact is the attended native-crypto-storage-load row.
   nativeModule: async (target) => nativeModuleFacts(target, root),
   verify: nativeVerify,
   performance: async () => {
