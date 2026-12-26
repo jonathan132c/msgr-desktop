@@ -8,10 +8,13 @@
 // status 'incomplete' with nothing executed; incomplete is never reported as passed. So does a build without a valid
 // release update configuration (dist/release-config.json). Nothing here logs a value. MSGR-16.14-DESKTOP owns
 // running this on each native host with the release identity; tests run it with simulated tools only.
-import { execFile } from 'node:child_process';
+// MSGR-16.14-DESKTOP adds PROVENANCE to a verified or simulated result (source commit, dist digest, Electron version, release-config digest
+// and the packaged native module) and refuses to ship an app whose native libsignal prebuild is absent (`native-module-missing`, before any
+// signing step). scripts/release-check.mjs re-derives the same facts from the bytes and the tree and never trusts the recorded ones.
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { chmod, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const productName = 'Messenger Desktop';
@@ -59,7 +62,7 @@ export function installerPlan({ target, host, version, env, release, out = 'out/
   if (os === 'darwin') {
     const app = join(out, `${productName}.app`), plist = join(app, 'Contents/Info.plist');
     const entitlements = 'build/entitlements.mac.plist';
-    steps = [{ op: 'stage', from: join(runtime, 'Electron.app'), to: app, appDir: join(app, 'Contents/Resources/app'),
+    steps = [{ op: 'stage', target, from: join(runtime, 'Electron.app'), to: app, appDir: join(app, 'Contents/Resources/app'),
       bundleIcon: join(app, 'Contents/Resources/AppIcon.icns') },
       ...[['CFBundleIdentifier', id.MSGR_APP_ID], ['CFBundleName', productName], ['CFBundleDisplayName', productName],
         ['CFBundleIconFile', 'AppIcon.icns'], ['NSMicrophoneUsageDescription', 'Messenger uses the microphone when you record a voice note.'],
@@ -75,7 +78,7 @@ export function installerPlan({ target, host, version, env, release, out = 'out/
   } else if (os === 'win32') {
     const dir = join(out, productName), exe = join(dir, `${packageName}.exe`);
     const sign = (file) => exec('signtool', 'sign', '/sha1', id.MSGR_WIN_CERT_SHA1, '/fd', 'SHA256', '/tr', id.MSGR_WIN_TIMESTAMP_URL, '/td', 'SHA256', file);
-    steps = [{ op: 'stage', from: runtime, to: dir, appDir: join(dir, 'resources/app'), rename: ['electron.exe', `${packageName}.exe`] },
+    steps = [{ op: 'stage', target, from: runtime, to: dir, appDir: join(dir, 'resources/app'), rename: ['electron.exe', `${packageName}.exe`] },
       sign(exe),
       exec('makensis', `/DPRODUCT=${productName}`, `/DVERSION=${version}`, `/DSRC=${dir}`, `/DOUT=${artifact}`, `/DEXE=${packageName}.exe`, 'build/installer.nsi'),
       sign(artifact),
@@ -83,7 +86,7 @@ export function installerPlan({ target, host, version, env, release, out = 'out/
       { ...exec('signtool', 'verify', '/pa', '/all', '/v', artifact), verify: true }];
   } else {
     const root = join(out, 'deb'), opt = join(root, 'opt', packageName);
-    steps = [{ op: 'stage', from: runtime, to: opt, appDir: join(opt, 'resources/app'), rename: ['electron', packageName] },
+    steps = [{ op: 'stage', target, from: runtime, to: opt, appDir: join(opt, 'resources/app'), rename: ['electron', packageName] },
       { op: 'write', path: join(root, 'DEBIAN/control'), text: [`Package: ${packageName}`, `Version: ${version}`, `Architecture: ${debArch[arch]}`,
         `Maintainer: ${id.MSGR_DEB_MAINTAINER}`, 'Section: net', 'Priority: optional', `Description: ${productName}`,
         ' Linked-device MSGR desktop client.', ''].join('\n') },
@@ -122,10 +125,51 @@ export async function runtimeModules(root = '.') {
   return [...seen].sort().map((name) => join('node_modules', name));
 }
 
+/** The pinned native crypto/storage module the main process loads (MSGR-12.6-DESKTOP); every installer must package its prebuild for the target. */
+export const nativePackage = '@signalapp/libsignal-client';
+/**
+ * The native module as packaged under `base`/node_modules, re-derived from the files: its package name, installed version and the prebuild's path
+ * relative to the package (`prebuilds/<target>/<file>.node`). Null when the package or that target's prebuild is absent.
+ */
+export async function nativeModuleFacts(target, base = '.') {
+  const dir = join(base, 'node_modules', nativePackage);
+  try {
+    const { version } = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'));
+    const files = (await readdir(join(dir, 'prebuilds', target))).filter((name) => name.endsWith('.node')).sort();
+    return files.length > 0 && typeof version === 'string' ? { package: nativePackage, version, prebuild: `prebuilds/${target}/${files[0]}` } : null;
+  } catch { return null; }
+}
+const textFile = /\.(?:c?js|mjs|json|html|css|md|txt|svg)$/;
+/**
+ * sha256 over every file of the built `dist/` (sorted, path then bytes; a text file with CRLF line ends read as LF, so a Windows checkout and a
+ * Linux one agree) except the operator's release-config.json, which is digested apart.
+ */
+export async function distDigest(dist = 'dist') {
+  const hash = createHash('sha256');
+  const walk = async (dir) => {
+    for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      const path = join(dir, entry.name), shown = relative(dist, path).split('\\').join('/');
+      if (entry.isDirectory()) await walk(path);
+      else if (shown !== 'release-config.json') {
+        const bytes = await readFile(path);
+        hash.update(shown).update('\0').update(textFile.test(shown) ? Buffer.from(bytes.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : bytes).update('\0');
+      }
+    }
+  };
+  await walk(dist);
+  return hash.digest('hex');
+}
+/** sha256 of one file, or null when it cannot be read. */
+export const fileDigest = async (path) => { try { return createHash('sha256').update(await readFile(path)).digest('hex'); } catch { return null; } };
+/** The HEAD commit of the checkout (40 hex), or null outside a git work tree. */
+export function gitCommit(cwd = '.') {
+  try { const out = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); return /^[0-9a-f]{40}$/.test(out) ? out : null; } catch { return null; }
+}
+
 /** Production ports: vendor tools via execFile (no shell), the built app copied into the runtime, real files. */
 export const systemPorts = Object.freeze({
   exec: (tool, args) => new Promise((resolve) => { execFile(tool, args, { windowsHide: true }, (error) => resolve(error ? 1 : 0)); }),
-  stage: async ({ from, to, appDir, rename: names, bundleIcon }) => {
+  stage: async ({ from, to, appDir, rename: names, bundleIcon, target }) => {
     await rm(to, { recursive: true, force: true }); await cp(from, to, { recursive: true, verbatimSymlinks: true });
     if (names) await rename(join(to, names[0]), join(to, names[1]));
     if (bundleIcon) await cp('build/app-icon.icns', bundleIcon);
@@ -133,9 +177,14 @@ export const systemPorts = Object.freeze({
     await cp('dist', join(appDir, 'dist'), { recursive: true }); await cp('package.json', join(appDir, 'package.json'));
     for (const module of await runtimeModules()) await cp(module, join(appDir, module), { recursive: true });
     await cp('LICENSE', join(appDir, 'LICENSE')); // AGPL-3.0-only: every distributed installer carries the license
+    // Re-derived from the STAGED app, before any signing step: an app without this target's libsignal prebuild would fail to load its native module.
+    if (target && !(await nativeModuleFacts(target, appDir))) throw Object.assign(new Error('the native module prebuild is absent from the staged app'), { code: 'native-module-missing' });
   },
   write: async (path, text, mode = 0o644) => { await mkdir(join(path, '..'), { recursive: true }); await writeFile(path, text); await chmod(path, mode); },
   digest: async (path) => createHash('sha256').update(await readFile(path)).digest('hex'),
+  /** What this build packaged (MSGR-16.14-DESKTOP): recorded beside the evidence and re-derived, never trusted, by scripts/release-check.mjs. */
+  provenance: async (plan) => ({ commit: gitCommit(), buildDigest: await distDigest(), electron: JSON.parse(await readFile('package.json', 'utf8')).devDependencies?.electron ?? null,
+    releaseConfigSha256: await fileDigest(join('dist', 'release-config.json')), nativeModule: await nativeModuleFacts(plan.target) }),
 });
 
 /**
@@ -147,14 +196,18 @@ export const systemPorts = Object.freeze({
 export async function runInstaller(plan, ports = systemPorts) {
   if (plan.status !== 'ready') return { status: plan.status, target: plan.target, missing: plan.missing };
   for (const [index, step] of plan.steps.entries()) {
-    if (step.op === 'stage') await ports.stage(step);
-    else if (step.op === 'write') await ports.write(step.path, step.text, step.mode);
+    if (step.op === 'stage') {
+      try { await ports.stage(step); } catch (error) {
+        if (error?.code === 'native-module-missing') return { status: 'failed', target: plan.target, step: index, tool: 'native-module', verify: false, reason: 'native-module-missing' };
+        throw error;
+      }
+    } else if (step.op === 'write') await ports.write(step.path, step.text, step.mode);
     else if ((await ports.exec(step.tool, step.args)) !== 0) return { status: 'failed', target: plan.target, step: index, tool: step.tool, verify: step.verify === true };
   }
   const native = ports === systemPorts;
   return { status: native ? 'verified' : 'simulated', ...(native ? {} : { simulated: true }), target: plan.target, floor: plan.floor,
     version: plan.version, artifact: plan.artifact, sha256: await ports.digest(plan.artifact), signer: plan.signer,
-    verifiedBy: plan.steps.filter((s) => s.verify).map((s) => s.tool) };
+    verifiedBy: plan.steps.filter((s) => s.verify).map((s) => s.tool), ...(ports.provenance ? { provenance: await ports.provenance(plan) } : {}) };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

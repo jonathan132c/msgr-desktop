@@ -28,6 +28,7 @@ import * as protection from '../test/fixtures/protection/evidence.mjs';
 import * as startup from '../test/fixtures/perf/startup-evidence.mjs';
 import * as memory from '../test/fixtures/perf/memory-evidence.mjs';
 import * as perfReport from '../test/fixtures/perf/report-evidence.mjs';
+import * as release from '../test/fixtures/release/evidence.mjs';
 
 const host = `${process.platform}-${process.arch}`;
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -53,6 +54,8 @@ export async function evidenceSets() {
     ['startup bench', startup.retained, await startup.startupDigest(), [['bench:startup', startup.reportName(process.platform, process.arch)]]],
     ['memory bench', memory.retained, await memory.memoryDigest(), [['bench:memory', memory.reportName(process.platform, process.arch)]]],
     ['performance report', perfReport.retained, await perfReport.reportDigest(), [['perf:report', perfReport.reportFile]]],
+    // MSGR-16.14-DESKTOP: the release gate's retained negative-path run (node only), after the performance report its aggregate check reads.
+    ['release gate', release.retained, await release.digest(), [['release:evidence', release.casesFile]]],
   ];
 }
 

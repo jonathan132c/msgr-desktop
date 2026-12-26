@@ -1,0 +1,152 @@
+{
+  "schema": "msgr-release-gate-cases/1",
+  "ticket": "MSGR-16.14-DESKTOP",
+  "owner": "MSGR operator",
+  "production": {
+    "certifiedRecords": 0,
+    "thresholdApprovals": 0,
+    "readinessRows": 99,
+    "readinessRowsComplete": 0
+  },
+  "publishable": false,
+  "cases": [
+    {
+      "name": "the whole release in this tree, no policy",
+      "command": "node scripts/release-check.mjs --aggregate --artifacts <empty directory>",
+      "env": [],
+      "exit": 1,
+      "status": "refused",
+      "reasons": [
+        "policy-unconfigured",
+        "evidence-incomplete",
+        "tag-mismatch",
+        "uncertified",
+        "threshold-unapproved",
+        "conflict-unresolved"
+      ]
+    },
+    {
+      "name": "the whole release with a configured policy and no evidence",
+      "command": "node scripts/release-check.mjs --aggregate --artifacts <empty directory>",
+      "env": [
+        "MSGR_RELEASE_POLICY"
+      ],
+      "exit": 1,
+      "status": "refused",
+      "reasons": [
+        "evidence-missing",
+        "evidence-incomplete",
+        "tag-mismatch",
+        "uncertified",
+        "threshold-unapproved",
+        "conflict-unresolved"
+      ]
+    },
+    {
+      "name": "one target, no policy configured",
+      "command": "node scripts/release-check.mjs --target linux-x64 --artifact <artifact>",
+      "env": [],
+      "exit": 3,
+      "status": "incomplete",
+      "reasons": [
+        "policy-unconfigured"
+      ]
+    },
+    {
+      "name": "one target, policy configured, no evidence file",
+      "command": "node scripts/release-check.mjs --target linux-x64 --artifact <artifact>",
+      "env": [
+        "MSGR_RELEASE_POLICY"
+      ],
+      "exit": 3,
+      "status": "incomplete",
+      "reasons": [
+        "evidence-missing"
+      ]
+    },
+    {
+      "name": "one target, evidence from an issuer the policy does not name",
+      "command": "node scripts/release-check.mjs --target linux-x64 --artifact <artifact> --evidence <evidence>",
+      "env": [
+        "MSGR_RELEASE_POLICY"
+      ],
+      "exit": 1,
+      "status": "refused",
+      "reasons": [
+        "untrusted-issuer"
+      ]
+    },
+    {
+      "name": "one target, evidence that carries its own trust root",
+      "command": "node scripts/release-check.mjs --target linux-x64 --artifact <artifact> --evidence <evidence>",
+      "env": [
+        "MSGR_RELEASE_POLICY"
+      ],
+      "exit": 1,
+      "status": "refused",
+      "reasons": [
+        "self-authorizing"
+      ]
+    },
+    {
+      "name": "one target, evidence that carries an approved flag",
+      "command": "node scripts/release-check.mjs --target linux-x64 --artifact <artifact> --evidence <evidence>",
+      "env": [
+        "MSGR_RELEASE_POLICY"
+      ],
+      "exit": 1,
+      "status": "refused",
+      "reasons": [
+        "self-authorizing"
+      ]
+    },
+    {
+      "name": "one target, evidence whose signature is not the trusted issuer's",
+      "command": "node scripts/release-check.mjs --target linux-x64 --artifact <artifact> --evidence <evidence>",
+      "env": [
+        "MSGR_RELEASE_POLICY"
+      ],
+      "exit": 1,
+      "status": "refused",
+      "reasons": [
+        "evidence-tampered"
+      ]
+    },
+    {
+      "name": "one target, correctly signed fixture evidence of another commit, version and build",
+      "command": "node scripts/release-check.mjs --target linux-x64 --artifact <artifact> --evidence <evidence>",
+      "env": [
+        "MSGR_RELEASE_POLICY"
+      ],
+      "exit": 1,
+      "status": "refused",
+      "present": {
+        "stale-source": true,
+        "wrong-version": true,
+        "signing-identity-absent": true
+      }
+    },
+    {
+      "name": "usage: a flag that would inject ports, records or approvals",
+      "command": "node scripts/release-check.mjs --records all",
+      "env": [],
+      "exit": 2,
+      "status": null,
+      "reasons": [],
+      "usage": true
+    },
+    {
+      "name": "the whole release over a complete FIXTURE (fixture ports: test-only issuer, injected files)",
+      "command": "releaseCheck(--aggregate, fixture ports)",
+      "env": [],
+      "exit": 1,
+      "status": "simulated",
+      "reasons": [
+        "evidence-simulated",
+        "uncertified",
+        "threshold-unapproved",
+        "conflict-unresolved"
+      ]
+    }
+  ]
+}

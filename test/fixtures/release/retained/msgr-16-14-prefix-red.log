@@ -1,0 +1,133 @@
+# MSGR-16.14-DESKTOP pre-fix red run (fix-cause rubric: the signal before the diff).
+# Base tree: origin/main (src/, scripts/, contracts/, docs/, .github/, package.json laid out in <base-tree>, its src compiled to <base-tree>/dist; the release gate modules are new source).
+# Command: env MSGR_RELEASE_SUBJECT=<base-tree> node --test test/release-gate.test.mjs test/release-check.test.mjs test/release-readiness.test.mjs test/release-workflow.test.mjs test/release-contract.test.mjs   (exit 1)
+# Host: darwin-arm64, node v26.13.1. Absolute paths redacted. Written by test/fixtures/release/prefix-red-msgr-16-14.mjs.
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base-tree>/dist/main/release-readiness.js' imported from <repo>/test/fixtures/release/subject.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at node:internal/modules/esm/loader:639:32
+    at TracingChannel.tracePromise (node:diagnostics_channel:582:22) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base-tree>/dist/main/release-readiness.js'
+}
+
+Node.js v26.13.1
+✖ test/release-check.test.mjs (72.980042ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base-tree>/scripts/release-contract-receipts.mjs' imported from <repo>/test/fixtures/release/subject.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at node:internal/modules/esm/loader:639:32
+    at TracingChannel.tracePromise (node:diagnostics_channel:582:22) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base-tree>/scripts/release-contract-receipts.mjs'
+}
+
+Node.js v26.13.1
+✖ test/release-contract.test.mjs (78.263458ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base-tree>/dist/main/release-readiness.js' imported from <repo>/test/fixtures/release/subject.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at node:internal/modules/esm/loader:639:32
+    at TracingChannel.tracePromise (node:diagnostics_channel:582:22) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base-tree>/dist/main/release-readiness.js'
+}
+
+Node.js v26.13.1
+✖ test/release-gate.test.mjs (71.184958ms)
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<base-tree>/dist/main/release-readiness.js' imported from <repo>/test/fixtures/release/subject.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at node:internal/modules/esm/loader:639:32
+    at TracingChannel.tracePromise (node:diagnostics_channel:582:22) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://<base-tree>/dist/main/release-readiness.js'
+}
+
+Node.js v26.13.1
+✖ test/release-readiness.test.mjs (70.584042ms)
+node:fs:624
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: ENOENT: no such file or directory, open '<base-tree>/.github/workflows/release.yml'
+    at readFileSync (node:fs:624:20)
+    at file://<repo>/test/release-workflow.test.mjs:14:14 {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '<base-tree>/.github/workflows/release.yml'
+}
+
+Node.js v26.13.1
+✖ test/release-workflow.test.mjs (68.561167ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 0
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 85.299834
+
+✖ failing tests:
+
+test at test/release-check.test.mjs:1:1
+✖ test/release-check.test.mjs (72.980042ms)
+  'test failed'
+
+test at test/release-contract.test.mjs:1:1
+✖ test/release-contract.test.mjs (78.263458ms)
+  'test failed'
+
+test at test/release-gate.test.mjs:1:1
+✖ test/release-gate.test.mjs (71.184958ms)
+  'test failed'
+
+test at test/release-readiness.test.mjs:1:1
+✖ test/release-readiness.test.mjs (70.584042ms)
+  'test failed'
+
+test at test/release-workflow.test.mjs:1:1
+✖ test/release-workflow.test.mjs (68.561167ms)
+  'test failed'

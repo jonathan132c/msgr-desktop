@@ -4,7 +4,8 @@
 // exists, so it REFUSES with the closed reasons and the outstanding items, never names or paths. Exit 1 = refused (always, in this build),
 // 2 = usage error or a missing / malformed report, 0 = allowed (only ever with injected approvals in a test). It is deliberately a CLI only: it is NOT
 // wired into scripts/installer.mjs or the updater, so `npm run installer` does not start refusing; MSGR-16.14-DESKTOP owns release certification and
-// consumes this decision (contracts/msgr-16-16-desktop.yaml).
+// consumes this decision (contracts/msgr-16-16-desktop.yaml): scripts/release-check.mjs --aggregate reads the SAME retained report and applies the same
+// performanceReleaseDecision() with the same EMPTY production approvals, so a release cannot be publishable while this check refuses.
 import { readFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
