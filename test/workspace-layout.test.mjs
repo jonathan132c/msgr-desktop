@@ -19,6 +19,7 @@ import { disabledCaseVerdict, disabledVerdict, neutralFadeExpected, neutralFadeS
 import { pressCaseVerdict, pressCases, pressExpected, pressInputs, pressMotionVerdict, pressShots, pressVerdict } from './layout/press.mjs';
 import { shotsDotAxVerdict, shotsDotExpected, shotsDotShots, shotsDotVerdict } from './layout/shots-dot.mjs';
 import { warnFadeExpected, warnFadeShots, warnFadeVerdict } from './layout/warn-fade.mjs';
+import { a11yChecks } from './layout/a11y.mjs';
 import { verifiedBadgeAxVerdict, verifiedBadgeExpected, verifiedBadgeGroupVerdict, verifiedBadgeShots, verifiedBadgeVerdict } from './layout/verified-badge.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('package.json', repoRoot), 'utf8'));
@@ -62,7 +63,8 @@ for (const { name, report } of reports) {
     assert.equal(report.electron, pkg.devDependencies.electron); assert.equal(report.result, 'pass');
   });
   test(`${name}: every required layout check ran and passed`, () => {
-    assert.deepEqual(report.checks.map((c) => c.name), [...requiredChecks]);
+    // MSGR-13.11-DESKTOP: test/layout/a11y.mjs's checks run last in the probe (probe.mjs probeA11y), after every requiredChecks entry.
+    assert.deepEqual(report.checks.map((c) => c.name), [...requiredChecks, ...a11yChecks]);
     assert.deepEqual(report.checks.filter((c) => c.pass !== true).map((c) => c.name), []);
   });
   test(`MSGR-15.9 ${name}: #call-place re-derived visible from its measurement at the launcher's window size`, () => {
