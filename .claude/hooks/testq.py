@@ -269,6 +269,7 @@ def acquire(label="", cancel=None, resource=None, ui=None, workspace=None, argv=
 
 
 def _acquire(label, cancel=None, resource=None, ui=None, workspace=None, pool=None):
+    entered = time.time()  # before the first sweep + lock: `ts - entered` bounds ALL queue work
     _ensure_dirs()
     _, holders, waiters, lockp = _paths()
     token = f"{os.getpid()}-{int(time.time() * 1000)}-{random.randrange(1 << 30)}"
@@ -307,7 +308,9 @@ def _acquire(label, cancel=None, resource=None, ui=None, workspace=None, pool=No
                     registered = False
                     # `ts` becomes the admission time; the backfill rule needs the ARRIVAL to tell an
                     # original holder from a prior backfill (DOCK-545), so carry it as `arrived`.
-                    _write_rec(holders, token, _self_rec(label, {**extra, 'arrived': rec['ts']}))
+                    # `entered` (pre-sweep) lets a check bound the sweep and lock too (DK-65.4-FORGE).
+                    _write_rec(holders, token, _self_rec(label, {**extra, 'arrived': rec['ts'],
+                                                                 'entered': entered}))
                     return token
             # OBSERVABLE WAITING. A single line followed by silence is indistinguishable from a
             # hang, and a watcher (human or agent) that reads a slow suite as a hung one starts

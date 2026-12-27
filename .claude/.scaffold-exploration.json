@@ -1,23 +1,24 @@
 {
   "schema_version": 1,
-  "head_sha": "2e6e1994e47c01a1c435f35b6f80b24b4bb2ceb6",
+  "head_sha": "e5af73977e3d43b73e67ae2ea84d656820922360",
   "exploration": {
     "project_name": "msgr-desktop",
     "primary_language": "TypeScript",
     "tech_stack": [
-      "Electron 45.0.0 (pinned exact; sandboxed renderer, context isolation, utilityProcess media worker)",
-      "TypeScript 7.0.2 (pinned exact; tsc strict, noUncheckedIndexedAccess, NodeNext ESM, rootDir src -> outDir dist)",
-      "Node.js >=22 (ESM, node: built-in imports)",
-      "node:test + node:assert/strict (plain .mjs suites against compiled dist/, run whole by tools/node-test.mjs)",
-      "@signalapp/libsignal-client 0.105.0 (pinned exact runtime dependency, AGPL-3.0-only, main process only)",
-      "Plain HTML/CSS/JS renderer copied as-is (scripts/copy-ui.mjs; no bundler, no linter/formatter dependency)",
-      "Lint = node --check over git-listed .js/.mjs/.cjs (scripts/check-syntax.mjs)",
-      "Electron safeStorage (Keychain / DPAPI / Secret Service) wrapping an AES-256-GCM encrypted device store",
-      "W3C-style MSGR design tokens (design/tokens/msgr-tokens.json -> src/renderer/tokens.css)",
-      "Cross-repo YAML wire contracts verified by gantry contract_gate.py receipts",
-      "Per-OS signed installers (notarized dmg, Authenticode NSIS, dpkg-sig deb) via scripts/installer.mjs",
-      "GitHub Actions (claude-quality-gate.yml PR gate, nightly.yml, evidence-prune.yml)",
-      "npm (npm ci --ignore-scripts, package-lock.json)"
+      "TypeScript 7.0.2 (strict, noUncheckedIndexedAccess, NodeNext ESM; tsc build, no bundler)",
+      "Electron 45.0.0 (sandboxed, context-isolated renderer; main process + sandboxed preload; utilityProcess media worker)",
+      "Node.js >=22 (ESM, node: built-ins)",
+      "@signalapp/libsignal-client 0.105.0 (pinned exact, AGPL-3.0-only, main process only)",
+      "node:test + node:assert/strict (.mjs tests over compiled dist/)",
+      "Plain JS/HTML/CSS renderer (no framework) with generated design tokens (tokens.css)",
+      "npm (npm ci --ignore-scripts; package-lock.json)",
+      "Custom lint: node --check syntax validation (scripts/check-syntax.mjs)",
+      "Build scripts: copy-ui, release-config, server-config, licenses, release-notes (.mjs)",
+      "Cross-repo wire contracts (contracts/*.yaml + contract-receipts scripts)",
+      "Digest-bound retained evidence (probe/layout/bench reports under test/**/retained, test/**/reports)",
+      "GitHub Actions (claude-quality-gate.yml, nightly.yml, evidence-prune.yml)",
+      "OS installers: notarized dmg, Authenticode NSIS, dpkg-sig deb (scripts/installer.mjs)",
+      "Ed25519-signed update manifests (msgr-update-manifest/1)"
     ],
     "quality_gate": {
       "commands": [
@@ -30,130 +31,204 @@
     },
     "domains": [
       {
-        "name": "electron-security-kernel",
-        "description": "Electron hardening and the renderer trust boundary: windowPreferences, navigation/request/permission denial, the frozen preload bridge, the typed capability registry + dispatchCapability, and the renderer CSP.",
+        "name": "electron-security",
+        "description": "Security kernel and renderer authority boundary: windowPreferences, navigation/request/permission denial, the frozen preload bridge, the capability registry + dispatchCapability, CSP, and private diagnostics.",
         "paths": [
           "src/main/security.ts",
           "src/main/main.ts",
           "src/main/*-security.ts",
           "src/main/*-boundary.ts",
-          "src/main/native-boundary.ts",
+          "src/main/diagnostics*.ts",
           "src/preload/",
           "src/renderer/index.html",
           "test/security.test.mjs",
+          "test/diagnostics*.test.mjs",
           "test/capabilities.test.mjs"
         ]
       },
       {
-        "name": "main-process-protocol-and-storage",
-        "description": "Main-process messaging core: linking/unlinking/idle wipe, encrypted device store and secret store, libsignal sessions and prekeys, delivery socket and outbox, initial/account/history sync, messages, attachments, media worker, search, privacy, stories, groups, diagnostics and signed updates.",
+        "name": "protocol-and-storage",
+        "description": "Main-process native crypto and persistence: libsignal adapter, device linking/provisioning, prekeys, encrypted device store, OS secret store, unlink/idle wipe, history transfer import.",
         "paths": [
-          "src/main/",
-          "test/"
+          "src/main/link-native.ts",
+          "src/main/link-codec.ts",
+          "src/main/link-ports.ts",
+          "src/main/provisioning.ts",
+          "src/main/prekeys.ts",
+          "src/main/prekey-ports.ts",
+          "src/main/device-store.ts",
+          "src/main/secret-store.ts",
+          "src/main/identity-adapter.ts",
+          "src/main/unlink*.ts",
+          "src/main/idle-expiry.ts",
+          "src/main/wipe.ts",
+          "src/main/history-*.ts",
+          "src/main/safety-numbers.ts",
+          "docs/adr/"
+        ]
+      },
+      {
+        "name": "messaging-and-sync",
+        "description": "Delivery socket/outbox, own-device initial and account-state sync, 1:1 and group messaging, receipts, typing, edits, deletes, reactions, pins, quotes, disappearing messages, chats, search, privacy and stories in the main process.",
+        "paths": [
+          "src/main/delivery*.ts",
+          "src/main/outbox.ts",
+          "src/main/sync*.ts",
+          "src/main/account-sync*.ts",
+          "src/main/messages*.ts",
+          "src/main/message-*.ts",
+          "src/main/receipts.ts",
+          "src/main/typing.ts",
+          "src/main/reactions.ts",
+          "src/main/pins.ts",
+          "src/main/quotes.ts",
+          "src/main/disappearing.ts",
+          "src/main/chat*.ts",
+          "src/main/search*.ts",
+          "src/main/privacy*.ts",
+          "src/main/groups*.ts",
+          "src/main/group-*.ts",
+          "src/main/stories*.ts",
+          "src/main/story-*.ts",
+          "src/main/profile*.ts",
+          "src/main/username*.ts",
+          "src/main/nickname*.ts"
+        ]
+      },
+      {
+        "name": "media-and-calls",
+        "description": "Isolated media worker (image/GIF sanitize, decode, link-preview HTML parse), media protection, attachments, voice notes/recording, story video and 1:1 voice calls with their sandboxed media hosts.",
+        "paths": [
+          "src/main/media-*.ts",
+          "src/main/image-*.ts",
+          "src/main/attachment*.ts",
+          "src/main/link-preview*.ts",
+          "src/main/links.ts",
+          "src/main/voice-*.ts",
+          "src/main/call*.ts",
+          "src/main/story-video*.ts",
+          "src/main/screenshot-*.ts",
+          "src/preload/*-media.cjs",
+          "src/renderer/*-media.js",
+          "src/renderer/*-media.html"
         ]
       },
       {
         "name": "renderer-ui",
-        "description": "Authority-free static renderer: workspace, chat list, transcript, composer, settings, viewer, voice, stories and toasts, talking only through window.msgr.invoke with opaque refs.",
+        "description": "Authority-free renderer scripts and styles (chat list, transcript, composer, settings, viewer, stories, calls UI) that talk only through window.msgr.invoke.",
         "paths": [
-          "src/renderer/",
-          "src/assets/",
-          "test/layout/",
-          "test/*-ui.test.mjs"
+          "src/renderer/*.js",
+          "src/renderer/*.css",
+          "src/renderer/sounds/",
+          "scripts/copy-ui.mjs",
+          "test/*-ui.test.mjs",
+          "test/layout/"
+        ]
+      },
+      {
+        "name": "updater-and-release",
+        "description": "Signed update manifest, updater state machine, release/server config, installers, license and release-notes generation.",
+        "paths": [
+          "src/main/update*.ts",
+          "src/main/updater.ts",
+          "src/main/release-config.ts",
+          "scripts/installer.mjs",
+          "scripts/release-config.mjs",
+          "scripts/server-config.mjs",
+          "scripts/licenses.mjs",
+          "scripts/release-notes.mjs",
+          "release-notes.json"
         ]
       },
       {
         "name": "design-tokens",
-        "description": "Versioned platform-neutral MSGR token artifact derived from verbatim board exports, and the generated renderer theme (tokens.css).",
+        "description": "Shared MSGR design token artifact, board exports and the generated renderer theme.",
         "paths": [
-          "design/tokens/",
-          "design/exports/",
+          "design/",
           "scripts/render-tokens.mjs",
           "scripts/import-tokens.mjs",
-          "src/renderer/tokens.css"
+          "src/renderer/tokens.css",
+          "test/design-tokens.test.mjs"
         ]
       },
       {
         "name": "wire-contracts",
-        "description": "Cross-repo wire contract proposals (contracts/*.yaml), the content schema transcribed from producer repos, and the contract_gate.py receipt collectors and their retained receipts.",
+        "description": "Cross-repo wire contract proposals, content schema and their pinned receipts.",
         "paths": [
           "contracts/",
-          "docs/content-schema.md",
           "scripts/*-contract-receipts.mjs",
           "scripts/contract-receipt-helpers.mjs",
-          "test/fixtures/contracts/"
+          "test/fixtures/contracts/",
+          "docs/content-schema.md"
         ]
       },
       {
         "name": "retained-evidence",
-        "description": "Digest-bound, write-once retained evidence sets (probe, layout, voice-notes, profile, transcript, messages, search bench) and their heal/prune machinery.",
+        "description": "Digest-bound, write-once retained evidence: producers, the source-evidence heal phase, benches and the weekly deletions-only prune.",
         "paths": [
           "test/evidence-dir.mjs",
           "scripts/source-evidence.mjs",
           "scripts/evidence-prune.mjs",
+          "scripts/search-bench.mjs",
           ".github/workflows/evidence-prune.yml",
           "test/probe/",
-          "test/perf/",
           "test/fixtures/",
-          "scripts/search-bench.mjs"
+          "test/perf/"
         ]
       },
       {
-        "name": "toolchain-build-release",
-        "description": "Pinned toolchain, build pipeline (tsc + copy/config/licenses/release-notes steps), test runner, CI workflows and signed per-OS installers.",
+        "name": "toolchain-and-ci",
+        "description": "Package manifest, pinned toolchain, TS config, lint script, test runner, coverage floors and CI workflows (every change is a gate change).",
         "paths": [
           "package.json",
           "package-lock.json",
           "tsconfig.json",
           ".gitignore",
-          "scripts/copy-ui.mjs",
+          ".gitattributes",
           "scripts/check-syntax.mjs",
-          "scripts/release-config.mjs",
-          "scripts/server-config.mjs",
-          "scripts/licenses.mjs",
-          "scripts/release-notes.mjs",
-          "scripts/installer.mjs",
-          "release-notes.json",
-          "build/",
+          "scripts/coverage*.mjs",
           "tools/node-test.mjs",
-          ".github/workflows/",
-          "coverage-floors.json"
+          "coverage-floors.json",
+          ".github/workflows/claude-quality-gate.yml",
+          ".github/workflows/nightly.yml",
+          ".claude/gate-plan.json"
         ]
       },
       {
-        "name": "product-spec-docs",
-        "description": "Desktop product spec, coverage table, epic drafts, ADRs and README; must match the MSGR board and never describe planned features as built.",
+        "name": "product-spec",
+        "description": "Desktop product spec, coverage table and epic drafts that must match the MSGR board and non-goals.",
         "paths": [
           "docs/product/",
-          "docs/adr/",
+          "README.md",
+          "docs/manual-tests.md",
           "docs/signal-blueprint.md",
           "docs/third-party.md",
-          "docs/manual-tests.md",
-          "docs/in-app-toasts.md",
-          "README.md"
+          "docs/in-app-toasts.md"
         ]
       }
     ],
     "key_invariants": [
-      "The renderer stays sandboxed and context-isolated with no Node, network or file authority; its only IPC authority is the frozen window.msgr.invoke bridge over the reviewed capability registry, and every request goes through dispatchCapability(), which refuses unknown channels, malformed payloads, non-entrypoint senders and off-schema responses.",
+      "The renderer has no Node, network or file authority; its only IPC is the frozen window.msgr.invoke bridge (src/preload/preload.cjs) over the reviewed capability registry in security.ts, and every request goes through dispatchCapability(), which refuses unknown channels, malformed payloads, non-entrypoint senders and off-schema responses.",
       "windowPreferences() keeps sandbox:true, contextIsolation:true, nodeIntegration:false, webSecurity:true, allowRunningInsecureContent:false, webviewTag:false (pinned by test/security.test.mjs); the preload is added in main.ts by spread, never inside windowPreferences().",
-      "Navigation never leaves the exact bundled entrypoint (mayNavigate strict equality); main.ts denies every window.open, every permission request/check, and cancels every web request that is not devtools: or a file: URL inside dist/renderer/; app.enableSandbox() runs before ready.",
-      "The renderer CSP stays at least default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none' with no inline or remote scripts.",
-      "New network/crypto capabilities only behind explicit, typed, validated boundaries introduced by the corresponding MSGR ticket; protocol/storage crypto stays native in the main process; no capability carries protocol key material.",
-      "Desktop never registers an account and never creates, holds or restores the backup recovery key; the phone owns registration, device-link authorization and backups.",
-      "Preserve end-to-end encryption, sealed delivery, encrypted managed storage and private diagnostics; never log content, names, keys, URLs, SDP or ICE. Main-process logging goes only through createDiagnosticLog(); Electron's crashReporter is never started.",
-      "The renderer names chats/messages only by opaque refs; the main process re-derives every target from the encrypted store and refuses the whole call on any doubt.",
-      "Received envelopes are authorized BEFORE decryption; a refusal writes nothing. Envelopes are acknowledged only after their encrypted inbox write landed; outbox entries are never dropped.",
-      "Unlink, server revocation and idle expiry share ONE wipe: marker first, key.wrapped first, completed at startup before the store opens or a window shows.",
-      "@signalapp/libsignal-client is loaded only by src/main/link-native.ts; image/GIF/link-preview parsers are imported only by the isolated media worker and nothing ever falls back to original unsanitized bytes.",
-      "Use only the board's shared design exports and tokens; never invent artboards or token values; theme values stay the generated tokens.css's.",
-      "Electron (45.0.0) and TypeScript (7.0.2) are pinned exact; install with `npm ci --ignore-scripts` and download Electron explicitly via node node_modules/electron/install.js.",
-      "Tests import compiled dist/, so build before testing and never point tests at stale dist output; lint covers git-listed files automatically, never add per-file lint entries.",
-      "Retained evidence under test/**/retained/ and test/**/reports/ is digest-bound and write-once (writeEvidence via test/evidence-dir.mjs), holds only plain .tap/.json/.png/.log/.md files, is regenerated only by scripts/source-evidence.mjs, and is never pruned on a ticket or repair branch (only the weekly evidence-prune PR).",
-      "A source change in a digested surface (launch sources, search/store, transcript/renderer) needs fresh probe / layout / bench evidence, or the gate fails; unavailable OS/device/signing evidence stays recorded as incomplete, never passed.",
-      "Do not describe planned features as built; deferred observations are named as NOT passed.",
-      "Gantry owns generated .claude/ artifacts and the gate plan: change the canonical generator/input and regenerate; .claude/gate-plan.json, the quality-gate SKILL table and the CI phase steps must stay in step (gate_contract.py enforces it).",
-      "Licensed AGPL-3.0-only; .env and secrets stay out of git."
+      "Navigation never leaves the exact bundled entrypoint (mayNavigate strict equality); every window.open, permission request/check is denied, and only devtools: or file: URLs inside dist/renderer/ are allowed; app.enableSandbox() runs before ready.",
+      "Renderer CSP stays at least default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; no inline or remote scripts.",
+      "Desktop never registers an account and never creates, restores or holds the backup recovery key; the phone owns registration and links desktop by QR.",
+      "Preserve end-to-end encryption and sealed delivery; protocol/storage crypto stays native in the main process; never log content, names, keys, URLs, SDP or ICE — main-process logging only via createDiagnosticLog() ({ts, event, errorName, errorCode}); crash reports encrypted, opt-in, never uploaded; Electron crashReporter never started.",
+      "Network and crypto capabilities are added only behind reviewed, typed, validated boundaries introduced by the corresponding MSGR ticket, never ad hoc to the renderer; no capability carries protocol key material.",
+      "@signalapp/libsignal-client is a pinned exact runtime dependency loaded only by src/main/link-native.ts; the image/GIF sanitizer, pixel decoder and link-preview HTML parser are imported only by media-worker.ts (isolated utilityProcess); never fall back to original/unsanitized bytes.",
+      "Received envelopes are authorized BEFORE decryption; a refusal writes nothing. Encrypted inbox writes land before acknowledgement; outbox entries are marked sent only on 200 and never dropped; an exact 426 PROTOCOL_INCOMPATIBLE stops sending for good.",
+      "Unlink and idle expiry share ONE wipe: marker written first, key.wrapped deleted first, completeWipeAtStartup() awaited before the store opens or a window shows; credentials are never written back.",
+      "Disappearing-message sweep runs at launch before the link flow and every 60 s; expired messages are excluded from reads immediately; tombstoned ids are never stored again.",
+      "Tests import compiled dist/ output, so build always runs before tests; never point tests at stale dist.",
+      "Electron (45.0.0) and TypeScript (7.0.2) are pinned exact; installs use `npm ci --ignore-scripts`; Electron is downloaded explicitly via `node node_modules/electron/install.js`.",
+      "Lint is node --check over every git-listed .js/.mjs/.cjs under src/, test/, scripts/, design/, tools/ via scripts/check-syntax.mjs; never add per-file entries to the package.json lint script.",
+      "Product styling tokens come only from the shared design export; src/renderer/tokens.css is generated by `npm run tokens` and must not drift from design/tokens/msgr-tokens.json; never invent missing artboards or token values.",
+      "Retained evidence is digest-bound and write-once under <base>/<digest16>/ via writeEvidence; producers only add directories; evidence roots hold only .tap .json .png .log .md; stale sets are removed only by the weekly evidence-prune workflow's deletions-only PR, never on a ticket or repair branch; a source change in a digested set needs its producer re-run (probe, layout, bench:search, bench:transcript, messages:evidence).",
+      "Unavailable OS/device/signing/live-phone evidence remains recorded as incomplete/deferred, never counted as passed; do not describe planned features as built.",
+      "Source file size: >500 lines warns, >700 lines fails the gate.",
+      "ESM throughout with NodeNext resolution (relative imports carry .js); Node built-ins use the node: prefix; strict TypeScript; deny-by-default handlers.",
+      "Gantry owns generated .claude/ artifacts and the BEGIN/END gantry block in CLAUDE.md: change the canonical generator/input and regenerate, never hand-edit.",
+      ".env and secrets stay out of git; the server origin comes only from dist/server-config.json; licensed AGPL-3.0-only."
     ],
     "has_first_class_js": true
   }
