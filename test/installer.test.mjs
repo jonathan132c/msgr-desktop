@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { installerPlan, installerTargets, runInstaller, signingEnv, systemPorts } from '../scripts/installer.mjs';
+import { distDigest, installerPlan, installerTargets, nativeModuleFacts, runInstaller, signingEnv, systemPorts } from '../scripts/installer.mjs';
 import { parseReleaseConfig, releaseConfigFormat } from '../dist/main/release-config.js';
 import { feedUrl, trusted } from './fixtures/update/make-fixtures.mjs';
 import { osFloors } from './probe/evidence.mjs';
@@ -118,6 +118,12 @@ test('the production runner and staging ports lay out the Debian package; a fail
     };
     const result = await runInstaller(p, { ...systemPorts, exec });
     assert.equal(result.status, 'simulated'); assert.equal(result.simulated, true);
+    // MSGR-16.14-DESKTOP: the production ports record what was packaged (re-derived by scripts/release-check.mjs, never trusted from here).
+    assert.match(result.provenance.buildDigest, /^[0-9a-f]{64}$/); assert.equal(result.provenance.buildDigest, await distDigest('dist'));
+    assert.ok(result.provenance.commit === null || /^[0-9a-f]{40}$/.test(result.provenance.commit));
+    assert.equal(result.provenance.electron, JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).devDependencies.electron);
+    assert.deepEqual(result.provenance.nativeModule, { package: '@signalapp/libsignal-client', version: JSON.parse(await readFile(new URL('../node_modules/@signalapp/libsignal-client/package.json', import.meta.url), 'utf8')).version,
+      prebuild: 'prebuilds/linux-x64/@signalapp+libsignal-client.node' });
     assert.deepEqual(tools, ['dpkg-deb --build', 'dpkg-sig --sign', 'dpkg-sig --verify']);
     const opt = join(dir, 'out/deb/opt/messenger-desktop');
     for (const file of ['messenger-desktop', 'chrome-sandbox', 'resources/app/package.json', 'resources/app/LICENSE',
@@ -138,6 +144,46 @@ test('the production runner and staging ports lay out the Debian package; a fail
       { ...systemPorts, exec: async (tool) => (tool === 'dpkg-sig' ? 2 : 0) });
     assert.deepEqual({ status: failing.status, tool: failing.tool }, { status: 'failed', tool: 'dpkg-sig' });
     assert.equal('sha256' in failing, false);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('MSGR-16.14: an app staged without the target\'s libsignal prebuild fails native-module-missing before any signing step', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'msgr-installer-native-'));
+  try {
+    const runtime = join(dir, 'runtime'); await mkdir(runtime);
+    await writeFile(join(runtime, 'electron'), 'runtime'); await writeFile(join(runtime, 'chrome-sandbox'), 'sandbox');
+    const executed = [];
+    const exec = async (tool) => { executed.push(tool); return 0; };
+    // The same production staging, asked for a target whose prebuild the installed package does not carry.
+    const stage = (step) => systemPorts.stage({ ...step, target: 'plan9-x64' });
+    const result = await runInstaller(plan('linux-x64', { out: join(dir, 'out'), runtime }), { ...systemPorts, exec, stage });
+    assert.deepEqual(result, { status: 'failed', target: 'linux-x64', step: 0, tool: 'native-module', verify: false, reason: 'native-module-missing' });
+    assert.deepEqual(executed, [], 'nothing was signed, packaged or verified');
+    // A stage failure that is not this one still propagates (never swallowed into a result).
+    await assert.rejects(runInstaller(plan('linux-x64', { out: join(dir, 'out2'), runtime }), { ...systemPorts, exec, stage: async () => { throw new Error('disk full'); } }), /disk full/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+  for (const target of Object.keys(installerTargets)) {
+    const facts = await nativeModuleFacts(target);
+    assert.equal(facts.package, '@signalapp/libsignal-client', target);
+    assert.match(facts.prebuild, new RegExp(`^prebuilds/${target}/[^/]+\\.node$`));
+    for (const step of plan(target).steps.filter((s) => s.op === 'stage')) assert.equal(step.target, target, 'every stage step names its target');
+  }
+  assert.equal(await nativeModuleFacts('plan9-x64'), null);
+});
+test('MSGR-16.14: the dist digest is over the built bytes (CRLF-insensitive for text), and the operator\'s release-config.json is digested apart', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'msgr-dist-digest-'));
+  try {
+    const dist = join(dir, 'dist'); await mkdir(join(dist, 'main'), { recursive: true });
+    await writeFile(join(dist, 'main', 'a.js'), 'one\ntwo\n'); await writeFile(join(dist, 'logo.png'), Buffer.from([1, 2, 3, 13, 10, 4]));
+    const base = await distDigest(dist);
+    assert.match(base, /^[0-9a-f]{64}$/);
+    await writeFile(join(dist, 'release-config.json'), '{"format":"msgr-release-config/1"}');
+    assert.equal(await distDigest(dist), base, 'the release configuration is not part of the build digest');
+    await writeFile(join(dist, 'main', 'a.js'), 'one\r\ntwo\r\n');
+    assert.equal(await distDigest(dist), base, 'a Windows checkout and a Linux one agree on text');
+    await writeFile(join(dist, 'logo.png'), Buffer.from([1, 2, 3, 10, 4]));
+    assert.notEqual(await distDigest(dist), base, 'binary bytes are never normalized');
+    await writeFile(join(dist, 'logo.png'), Buffer.from([1, 2, 3, 13, 10, 4])); await writeFile(join(dist, 'main', 'a.js'), 'one\ntwo!\n');
+    assert.notEqual(await distDigest(dist), base, 'a changed source byte is a different build');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 test('the NSIS script and entitlements the plan names exist; entitlements grant JIT and audio input', async () => {

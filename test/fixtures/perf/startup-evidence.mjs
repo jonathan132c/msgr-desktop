@@ -28,12 +28,13 @@ export const namedGaps = Object.freeze([
   'cold start after a reboot is not measured: only the first launch of this session and warm launches',
   'the OS keychain unwrap is excluded: the seeded store is wrapped by a fixed bench key (seed.mjs perfSecretStore), as the 13.3 / 13.10 benches use a fake secret store',
   'the spec\'s "mid-range laptop" has no defined reference machine: this host is recorded, never claimed as one',
+  'the renderer-to-main reply hop (executeJavaScript) plus the stdout pipe is inside spawnToVisibleMs, always against the proposal: any renderer signal costs that hop, and subtracting it would mix the renderer clock into a figure observed from outside the process; each run\'s marks.frameMs records the in-child part (marks.visibleMs - marks.frameMs)',
 ]);
 
 export const startupSources = Object.freeze(['src/main/performance-policy.ts', 'src/main/main.ts', 'src/main/security.ts', 'src/main/chats.ts', 'src/main/chats-boundary.ts', 'src/main/sync.ts',
   'src/main/sync-boundary.ts', 'src/main/onboarding.ts', 'src/main/onboarding-boundary.ts', 'src/main/device-store.ts', 'src/preload/preload.cjs', 'src/renderer/index.html', 'src/renderer/ui.js',
   'src/renderer/chats.js', 'src/renderer/onboarding.js', 'src/renderer/workspace.css', 'test/perf/startup-launcher.mjs', 'test/perf/startup.mjs', 'test/fixtures/perf/startup-evidence.mjs',
-  'test/fixtures/perf/seed.mjs', 'test/fixtures/perf/policy.mjs']);
+  'test/fixtures/perf/seed.mjs', 'test/fixtures/perf/secret-store.mjs', 'test/fixtures/perf/policy.mjs']);
 
 export async function startupDigest(root = repoRoot) {
   const hash = createHash('sha256');

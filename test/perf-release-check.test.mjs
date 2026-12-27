@@ -2,6 +2,8 @@
 // PRODUCTION approvals (EMPTY) it REFUSES, listing the closed reasons and outstanding items (no names, no host paths) and exiting 1; a malformed, missing or
 // mis-invoked report exits 2; it exits 0 only with injected approvals over complete, current evidence (a controlled fixture, never a release authorization). It is a
 // CLI only: it is not wired into the installer or the updater, so `npm run installer` is not refused today (MSGR-16.14-DESKTOP consumes the decision).
+// MSGR-11.294-DESKTOP nit 2: the check also OPENS every artifact a report cites and re-derives every outcome, so the allow case needs the `evidence` seam ({ derive, read }) beside
+// `approvals`; the production evidence refuses the constructed fixture (its cited test/x/y.json is not there). Tests 1, 2, 3 and 5 are unchanged regression controls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -62,17 +64,19 @@ test('a malformed, wrongly shaped, widened or missing report exits 2 and judges 
   assert.equal(run('a.json', 'b.json').status, 2, 'usage: at most one path');
 });
 
-test('check() allows only with injected approvals over complete, current evidence; the production approvals refuse the very same report', async () => {
-  const body = JSON.stringify(await complete());
+test('check() allows only with injected approvals AND evidence over complete, current evidence; the production approvals, and the production evidence, refuse the very same report', async () => {
+  const report = await complete(), body = JSON.stringify(report), evidence = { derive: async () => report.outcomes, read: async () => Buffer.alloc(0) };
   await withFile(body, async (file) => {
-    const refused = await check([file]);
+    const refused = await check([file], { evidence });
     assert.equal(refused.code, 1); assert.ok(refused.lines.some((l) => /threshold-unapproved/.test(l)));
-    assert.deepEqual(await check([file], { approvals }), { code: 0, lines: ['perf-release-check: the performance policy allows this release'] });
-    assert.equal((await check([file], { approvals: approvals.filter((a) => a.target !== 'startup') })).code, 1, 'one missing approval refuses again');
+    const uncited = await check([file], { approvals }); // MSGR-11.294-DESKTOP nit 2: the cited test/x/y.json does not exist, so approvals alone never allow
+    assert.equal(uncited.code, 1); assert.ok(uncited.lines.some((l) => /evidence-missing/.test(l)));
+    assert.deepEqual(await check([file], { approvals, evidence }), { code: 0, lines: ['perf-release-check: the performance policy allows this release'] });
+    assert.equal((await check([file], { approvals: approvals.filter((a) => a.target !== 'startup'), evidence })).code, 1, 'one missing approval refuses again');
   });
   const stale = await complete(); stale.build.sourceDigest = 'f'.repeat(64);
   await withFile(JSON.stringify(stale), async (file) => {
-    const r = await check([file], { approvals });
+    const r = await check([file], { approvals, evidence });
     assert.equal(r.code, 1); assert.ok(r.lines.includes('  - evidence:report'), 'a report built for other sources is stale even with every approval');
   });
 });

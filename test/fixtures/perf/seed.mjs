@@ -5,14 +5,17 @@
 // The one deviation: the store's key wrap is `perfSecretStore()` (real AES-256-GCM under a fixed bench key, never an OS keychain), because
 // a store seeded once by the node parent must reopen in each launched Electron process (the fake-secret-store.mjs key lives in memory).
 // The OS keychain unwrap is therefore NOT on the measured path: a named gap in the startup artifact.
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
+import { perfSecretStore } from './secret-store.mjs';
 import { openDeviceStore } from '../../../dist/main/device-store.js';
 import { createChats } from '../../../dist/main/chats.js';
 import { syncHarness } from '../sync/harness.mjs';
 import { chunkSnapshot } from '../sync/phone.mjs';
 import { linkHarness, phoneEnvelope } from '../provisioning/flow.mjs';
 import { chunk } from '../attachments/exif-fixtures.mjs';
+
+// MSGR-11.294-DESKTOP: perfSecretStore() lives in secret-store.mjs (the timed startup child imports it from there); re-exported so every other importer is unchanged.
+export { perfSecretStore };
 
 /** mulberry32: a small deterministic PRNG, so the same seed always yields the same fixture. */
 export const prng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -21,16 +24,6 @@ const last = ['Okafor', 'Lal', 'Reyes', 'Novak', 'Haddad', 'Silva', 'Berg', 'Ito
 const hex = (rand, n) => Array.from({ length: n }, () => Math.floor(rand() * 16).toString(16)).join('');
 /** A lowercase v4-shaped aci drawn from `rand`. */
 export const aciFrom = (rand) => `${hex(rand, 8)}-${hex(rand, 4)}-4${hex(rand, 3)}-8${hex(rand, 3)}-${hex(rand, 12)}`;
-
-/** The wrap the bench's seeded store uses: AES-256-GCM under a fixed bench key (a test fixture, never an OS keychain). */
-export function perfSecretStore() {
-  const osKey = createHash('sha256').update('msgr-perf-bench-store-wrap/1').digest();
-  return {
-    availability: async () => 'available',
-    async wrapKey(key) { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', osKey, iv); const body = Buffer.concat([c.update(key.toString('hex'), 'utf8'), c.final()]); return Buffer.concat([iv, c.getAuthTag(), body]); },
-    async unwrapKey(blob) { const d = createDecipheriv('aes-256-gcm', osKey, blob.subarray(0, 12)); d.setAuthTag(blob.subarray(12, 28)); return Buffer.from(Buffer.concat([d.update(blob.subarray(28)), d.final()]).toString('utf8'), 'hex'); },
-  };
-}
 
 /** The closed phone snapshot: `chats` direct conversations (one pinned in six, unread and a request mixed in), a username so onboarding routes to `done`. */
 export function chatSnapshot({ seed, chats }) {

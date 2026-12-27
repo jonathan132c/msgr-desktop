@@ -20,6 +20,7 @@ export const collectors = Object.freeze([
   ['quote-contract-receipts.mjs', 'MSGR-14.4-DESKTOP', false],
   ['reaction-contract-receipts.mjs', 'MSGR-14.5-DESKTOP', false],
   ['pin-contract-receipts.mjs', 'MSGR-14.8-DESKTOP', false],
+  ['release-contract-receipts.mjs', 'MSGR-16.14-DESKTOP', false],
 ].map(([script, ticket, supersedes]) => ({ script, ticket, supersedes })));
 export const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -103,6 +104,8 @@ export async function stageCollectors(dir, { baseline, trace = true } = {}) {
   }
   // update-incompat binds these local vectors as well as contracts/schemas; copy their exact source bytes.
   await cp(join(repoRoot, 'test/fixtures/update'), join(dir, 'test/fixtures/update'), { recursive: true });
+  // MSGR-16.14-DESKTOP binds its evidence fixture as a referenced vector the same way.
+  await put(dir, 'test/fixtures/release/make-evidence.mjs', await readFile(join(repoRoot, 'test/fixtures/release/make-evidence.mjs')));
   await put(dir, 'test/fixtures/delivery/server-compat-vectors.json',
     await readFile(join(repoRoot, 'test/fixtures/delivery/server-compat-vectors.json')));
   for (const { script } of collectors) {

@@ -1,0 +1,499 @@
+{
+  "schema": "msgr-performance-report/1",
+  "ticket": "MSGR-16.16-DESKTOP",
+  "build": {
+    "sourceDigest": "d438f4cab4e19e2d802ac88414330549ca25a78eba69d6d145076f0e761115c9",
+    "electron": "45.0.0"
+  },
+  "sources": {
+    "search": "615e414c2f933170",
+    "transcript": "95770efb5d01f8da",
+    "messages": "8aa84c640d13c18b",
+    "startup": "63be807317d511e0",
+    "memory": "1b5145b0ea5532f5"
+  },
+  "thresholds": [
+    {
+      "id": "startup",
+      "label": "Startup",
+      "comparison": "<=",
+      "threshold": 1500,
+      "unit": "ms",
+      "floor": null,
+      "specLine": 324,
+      "producers": [
+        "MSGR-16.16-DESKTOP"
+      ],
+      "status": "proposed",
+      "metric": "process spawn to the chat list visible (measured layout, not element presence), p95 over warm launches; the first launch of a session is reported apart"
+    },
+    {
+      "id": "chatOpenPaint",
+      "label": "Chat with 10,000 messages paints",
+      "comparison": "<=",
+      "threshold": 300,
+      "unit": "ms",
+      "floor": null,
+      "specLine": 326,
+      "producers": [
+        "MSGR-13.10-DESKTOP"
+      ],
+      "status": "proposed",
+      "metric": "row click to the presented frame, warm p95 and the cold first open both judged (MSGR-13.10 artifact)"
+    },
+    {
+      "id": "scrolling",
+      "label": "Scrolling holds 60 fps in every multi-chat window",
+      "comparison": "<=",
+      "threshold": 60,
+      "unit": "fps",
+      "floor": 59,
+      "specLine": 326,
+      "producers": [
+        "MSGR-13.10-DESKTOP",
+        "MSGR-16.16-DESKTOP"
+      ],
+      "status": "proposed",
+      "metric": "mean frames per second over a programmatic scroll, met at the 59 fps floor of a perfect 60 Hz trace; the single-column run (13.10) AND each of three columns (16.16)"
+    },
+    {
+      "id": "search",
+      "label": "On-device search over 100,000 messages",
+      "comparison": "<=",
+      "threshold": 500,
+      "unit": "ms",
+      "floor": null,
+      "specLine": 328,
+      "producers": [
+        "MSGR-13.3-DESKTOP"
+      ],
+      "status": "proposed",
+      "metric": "worst warm p95 over the named queries (MSGR-13.3 artifact)"
+    },
+    {
+      "id": "delivery",
+      "label": "A message sent while both devices are online reaches the phone",
+      "comparison": "<=",
+      "threshold": 1000,
+      "unit": "ms",
+      "floor": null,
+      "specLine": 330,
+      "producers": [
+        "MSGR-14.1-DESKTOP"
+      ],
+      "status": "proposed",
+      "metric": "send and receive maximum over the controlled relay (MSGR-14.1 artifact); the clause \"reaches the phone\" over a real network is never measured here"
+    },
+    {
+      "id": "memory",
+      "label": "Memory with 3 windows open and media loaded",
+      "comparison": "<",
+      "threshold": 400000000,
+      "unit": "bytes",
+      "floor": null,
+      "specLine": 334,
+      "producers": [
+        "MSGR-16.16-DESKTOP"
+      ],
+      "status": "proposed",
+      "metric": "peak total working set over every Electron process (app.getAppMetrics), three media-loaded columns and the viewer open, strictly below 400,000,000 bytes (the MiB figure is recorded too)"
+    }
+  ],
+  "specConflict": {
+    "where": [
+      {
+        "line": 320,
+        "quote": "Targets are proposals to confirm with engineering; none has been measured yet."
+      },
+      {
+        "line": 334,
+        "quote": "Under 400 MB with 3 windows open and media loaded."
+      },
+      {
+        "line": 370,
+        "quote": "so the 400 MB budget above stays a hard limit."
+      }
+    ],
+    "unit": "The spec does not say whether \"MB\" is 10^6 or 2^20 bytes: the harness judges strictly below 400,000,000 bytes and records the MiB figure too.",
+    "decision": "unresolved",
+    "owner": "MSGR-16.14-DESKTOP"
+  },
+  "workload": {
+    "requiredHosts": [
+      "macos-13-plus",
+      "windows-10",
+      "windows-11",
+      "debian-x64",
+      "ubuntu-x64"
+    ],
+    "referenceMachine": {
+      "requirement": "The spec says \"a mid-range laptop\" and defines no reference machine; engineering must name one, and the startup target stays target-host-undefined until it does",
+      "status": "undefined"
+    },
+    "startup": {
+      "seed": 5648,
+      "chats": 40,
+      "firstLaunches": 1,
+      "warmLaunches": 20,
+      "window": "1120x760 (the production window)",
+      "freshProcessAndProfile": "every launch",
+      "visible": "chat rows listed AND a measured rect (height > 0, inside the viewport) with the onboarding route hidden",
+      "coldAfterReboot": "not measured by the harness: the attended run must reboot first"
+    },
+    "memory": {
+      "seed": 5649,
+      "columns": 3,
+      "chatsOnePerColumn": 3,
+      "imagesPerColumn": 4,
+      "textMessagesPerChat": 40,
+      "imageWidth": 800,
+      "imageHeight": 600,
+      "windowWidth": 1700,
+      "windowHeight": 900,
+      "states": "thumbnails loaded; image viewer open on one image",
+      "samplesPerState": 12,
+      "sampleIntervalMs": 250,
+      "judged": "peak total working set strictly below 400,000,000 bytes"
+    },
+    "scrolling": {
+      "singleColumnPasses": 5,
+      "singleColumnFrames": 240,
+      "perColumnFrames": 240,
+      "columns": 3,
+      "floorFps": 59,
+      "source": "MSGR-13.10 single column and MSGR-16.16 each of three columns"
+    },
+    "search": {
+      "seed": 77875,
+      "messages": 100000,
+      "conversations": 200,
+      "runsPerQuery": 40,
+      "source": "MSGR-13.3"
+    },
+    "chatOpenPaint": {
+      "seed": 4880,
+      "messages": 10000,
+      "opens": 41,
+      "firstOpenCold": "reported apart and judged too",
+      "window": "1280x800",
+      "source": "MSGR-13.10"
+    },
+    "delivery": {
+      "runs": 20,
+      "network": "controlled in-process relay; the attended run needs a real phone on a real network",
+      "source": "MSGR-14.1"
+    }
+  },
+  "hosts": [
+    "macos-13-plus",
+    "windows-10",
+    "windows-11",
+    "debian-x64",
+    "ubuntu-x64"
+  ],
+  "outcomes": [
+    {
+      "target": "startup",
+      "host": "macos-13-plus",
+      "outcome": "incomplete",
+      "reason": "target-host-undefined",
+      "measured": 608.6,
+      "current": true,
+      "artifacts": [
+        "test/fixtures/perf/retained/63be807317d511e0/startup-darwin-arm64.json"
+      ]
+    },
+    {
+      "target": "chatOpenPaint",
+      "host": "macos-13-plus",
+      "outcome": "measured-met",
+      "reason": null,
+      "measured": 221.3,
+      "current": true,
+      "artifacts": [
+        "test/fixtures/transcript/retained/95770efb5d01f8da/bench-darwin-arm64.json"
+      ]
+    },
+    {
+      "target": "scrolling",
+      "host": "macos-13-plus",
+      "outcome": "measured-met",
+      "reason": null,
+      "measured": 118.99,
+      "current": true,
+      "artifacts": [
+        "test/fixtures/transcript/retained/95770efb5d01f8da/bench-darwin-arm64.json",
+        "test/fixtures/perf/retained/1b5145b0ea5532f5/memory-darwin-arm64.json"
+      ]
+    },
+    {
+      "target": "search",
+      "host": "macos-13-plus",
+      "outcome": "measured-met",
+      "reason": null,
+      "measured": 95.19,
+      "current": true,
+      "artifacts": [
+        "test/fixtures/search/retained/615e414c2f933170/bench-darwin-arm64.json"
+      ]
+    },
+    {
+      "target": "delivery",
+      "host": "macos-13-plus",
+      "outcome": "incomplete",
+      "reason": "controlled-only",
+      "measured": 298.21,
+      "current": true,
+      "artifacts": [
+        "test/fixtures/messages/retained/8aa84c640d13c18b/latency-darwin-arm64.json"
+      ]
+    },
+    {
+      "target": "memory",
+      "host": "macos-13-plus",
+      "outcome": "measured-missed",
+      "reason": null,
+      "measured": 717799424,
+      "current": true,
+      "artifacts": [
+        "test/fixtures/perf/retained/1b5145b0ea5532f5/memory-darwin-arm64.json"
+      ]
+    },
+    {
+      "target": "startup",
+      "host": "windows-10",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "chatOpenPaint",
+      "host": "windows-10",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "scrolling",
+      "host": "windows-10",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "search",
+      "host": "windows-10",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "delivery",
+      "host": "windows-10",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "memory",
+      "host": "windows-10",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "startup",
+      "host": "windows-11",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "chatOpenPaint",
+      "host": "windows-11",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "scrolling",
+      "host": "windows-11",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "search",
+      "host": "windows-11",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "delivery",
+      "host": "windows-11",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "memory",
+      "host": "windows-11",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "startup",
+      "host": "debian-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "chatOpenPaint",
+      "host": "debian-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "scrolling",
+      "host": "debian-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "search",
+      "host": "debian-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "delivery",
+      "host": "debian-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "memory",
+      "host": "debian-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "startup",
+      "host": "ubuntu-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "chatOpenPaint",
+      "host": "ubuntu-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "scrolling",
+      "host": "ubuntu-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "search",
+      "host": "ubuntu-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "delivery",
+      "host": "ubuntu-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    },
+    {
+      "target": "memory",
+      "host": "ubuntu-x64",
+      "outcome": "incomplete",
+      "reason": "host-unavailable",
+      "measured": null,
+      "current": true,
+      "artifacts": []
+    }
+  ],
+  "release": {
+    "blocked": true,
+    "owner": "MSGR-16.14-DESKTOP",
+    "outstanding": [
+      "threshold:startup",
+      "threshold:chatOpenPaint",
+      "threshold:scrolling",
+      "threshold:search",
+      "threshold:delivery",
+      "threshold:memory",
+      "conflict:memory",
+      "evidence:startup:macos-13-plus",
+      "evidence:delivery:macos-13-plus",
+      "target:memory:macos-13-plus",
+      "host:windows-10",
+      "host:windows-11",
+      "host:debian-x64",
+      "host:ubuntu-x64"
+    ]
+  }
+}

@@ -32,8 +32,8 @@ export async function currentSets() {
   const messages = await import('../test/fixtures/messages/latency-evidence.mjs'), edit = await import('../test/fixtures/profile-edit/evidence.mjs');
   const protection = await import('../test/fixtures/protection/evidence.mjs');
   const startup = await import('../test/fixtures/perf/startup-evidence.mjs'), memory = await import('../test/fixtures/perf/memory-evidence.mjs');
-  const perfReport = await import('../test/fixtures/perf/report-evidence.mjs');
-  return [[perfReport.retained, [await startup.startupDigest(), await memory.memoryDigest(), await perfReport.reportDigest()]],
+  const perfReport = await import('../test/fixtures/perf/report-evidence.mjs'), release = await import('../test/fixtures/release/evidence.mjs');
+  return [[release.retained, [await release.digest()]], [perfReport.retained,[await startup.startupDigest(), await memory.memoryDigest(), await perfReport.reportDigest()]],
     [protection.retained, [await protection.digest()]],[probe.reportsDir, [await probe.launchDigest()]], [layout.reportsDir, [await layout.layoutDigest()]],
     [voice.retained, [await voice.digest(), await voice.digest(voice.recordingSources)]], [profile.retained, [await profile.digest()]],
     [edit.retained, [await edit.digest()]],

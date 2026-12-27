@@ -766,3 +766,41 @@ What the lane could NOT establish, and an operator must, per host (macOS 13+, Wi
 
 Record the date, OS, build and result per target here. A target that was not run stays incomplete; do not generalize one OS's result to another, and never
 mark a row passed from a controlled or undefined host.
+
+## MSGR-16.14-DESKTOP — Signed release matrix and the fail-closed certification gate, on the native hosts
+
+Status: **PENDING (attended; nothing below was executed by the lane).** Owner: the **MSGR operator**. Not a lane criterion. This build contains the gate, not a
+certified release: `certifiedRecords()` (`src/main/protection-capability.ts`) and `thresholdApprovals()` (`src/main/performance-policy.ts`) are EMPTY, so
+`npm run release:check -- --aggregate` can never exit 0 and `.github/workflows/release.yml` can never publish until the operator records every row below.
+The manifest is `src/main/release-readiness.ts` (`msgr-release-readiness/1`, one row per obligation, every row `incomplete`); the durable record of the
+unresolved decisions is `docs/evidence/release-readiness-msgr-16.14-desktop.md`; the retained negative-path run is
+`test/fixtures/release/retained/<digest16>/release-gate-cases.json` (`npm run release:evidence`).
+
+The automated proof is `test/release-gate.test.mjs` (every refusal by its own fixture), `test/release-check.test.mjs` (the real CLI), `test/release-readiness.test.mjs`,
+`test/release-workflow.test.mjs` and `test/release-contract.test.mjs`; their pre-fix red run is `test/fixtures/release/retained/msgr-16-14-prefix-red.log`. They ran on
+ONE macOS arm64 host with no signing identity, no policy and no release configuration, so every native claim below is still open.
+
+Host and credential requirements (identifier NAMES only; never put a value in this file, a log or argv): macOS 13+ on arm64 and on x64 with `MSGR_MAC_SIGN_IDENTITY`,
+`MSGR_MAC_NOTARY_PROFILE`, `MSGR_APP_ID`; Windows 10 and Windows 11 on x64 and arm64 with `MSGR_WIN_CERT_SHA1`, `MSGR_WIN_TIMESTAMP_URL`; Debian and Ubuntu x64 with
+`MSGR_DEB_SIGN_KEYID`, `MSGR_DEB_MAINTAINER`. Every host also needs the operator's `msgr-release-config/1` file (`MSGR_RELEASE_CONFIG`) and the independently held
+`msgr-release-policy/1` file (`MSGR_RELEASE_POLICY`: the trusted evidence issuers; it is never read from this repository).
+
+Per installer target (`darwin-arm64`, `darwin-x64`, `win32-x64`, `win32-arm64`, `linux-x64`), on its own native host, record each row of the manifest:
+
+1. `sign`: `MSGR_RELEASE_CONFIG=<operator file> npm run installer -- <target>`, then the OS verification of the manifest row (`codesign --verify --deep --strict` and
+   `spctl --assess` on macOS, `signtool verify /pa /all /v` on Windows, `dpkg-sig --verify` on Debian / Ubuntu).
+2. `notarize` (macOS only): the same installer run submits and staples; verify with `xcrun stapler validate <dmg>`.
+3. `clean-install`: install the signed artifact on a CLEAN host (Windows 10 and 11 separately, Debian and Ubuntu separately) and observe the link screen.
+4. `update`: build version N and N+1, publish N+1's signed update manifest at the operator's feed, launch N, observe the signed offer and `update.install`.
+5. `uninstall`: remove the app with the platform's own mechanism and observe no install tree and no Messenger process.
+6. `native-crypto-storage-load`: `npm run probe` on the host (the pinned libsignal prebuild loads and the encrypted device store opens), plus the prebuild inside the
+   installed app.
+7. `updater-trust-feed`: `npm run release:check -- --target <target> --artifact <file> --evidence <signed evidence> --manifest <signed update manifest>`; it must
+   exit 0 on the native host (it re-derives the digest, commit, version, signing identity, build-time trust root and feed, native module, and re-runs the OS tools).
+
+Then, for the whole release: the protection rows of MSGR-12.2 / 16.2 / 16.3 / 14.14 / 15.12 on each of the seven protection targets (`npm run protection:native-evidence`,
+`npm run auth:native-evidence`, `npm run protection:report`, and a certification record per row; no weaker exception without the operator's approval), the aggregate
+accessibility row (VoiceOver, Narrator, Orca), every performance row of MSGR-16.16 on its hosts, and the engineering decision for the memory budget (unit MB or MiB,
+classification hard-limit or proposal). Issue the signed evidence with the operator's issuer key (the issuer tool is held by the operator, not by this repository),
+configure its public key in the policy, then run `npm run release:check -- --aggregate --artifacts <dir>`. Record the date, host, build and result per row here.
+A row that was not run stays incomplete; the gate refuses a handwritten flag, a recording fake, evidence that carries its own trust root, and any untrusted issuer.
